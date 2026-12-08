@@ -56,6 +56,7 @@ import { useChartWidth } from './useChartWidth'
 import { pickInsight, type InsightInput } from '../../utils/chartInsight'
 import { drillThen, frameOfBounds } from '../../utils/heroZoom'
 import { bubbleKeyCounts, countBubbleRadiusPx } from '../../utils/censusMapTransforms'
+import { nudgeBubbles } from '../../utils/bubbleNudge'
 import ChartFrame, { Swatch, type LegendItem } from '../chart/ChartFrame'
 import { splitCountyKey } from './countyMapKey'
 import { drawableSites, type MapSite } from './siteMarkers'
@@ -654,6 +655,18 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     return isScopeCity(p) ? Math.max(base, 7) : base
   }
   const bubbleR = (p: PlaceCount) => bubblePx(p) * unit
+  // #2411: the bubbles, pulled apart a few pixels where a cluster would hide the smaller ones. Sizes are the real counts';
+  // only places move. A bubble that moved farther than its own radius keeps a thin leader line to its true place.
+  const nudged = new Map(
+    nudgeBubbles(
+      rings.map((g) => ({ id: g.place.jurisdiction_id, x: g.x, y: g.y, r: bubblePx(g.place) })),
+      { scale: unit },
+    ).map((m) => [m.id, m] as const),
+  )
+  const drawnRings = rings.map((g) => {
+    const m = nudged.get(g.place.jurisdiction_id)
+    return m ? { ...g, x: m.x, y: m.y, ox: m.ox, oy: m.oy, leader: m.leader } : { ...g, ox: g.x, oy: g.y, leader: false }
+  })
   const labelSize = labelUnits(grid.step * 1.5, vbW, drawnWidth, Math.max(13, MAP_MIN_LABEL_PX))
   const countySize = labelUnits(labelSize * 0.82, vbW, drawnWidth, MAP_MIN_COUNTY_PX)
   const labels = (() => {
@@ -661,7 +674,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     const x1 = bx1 + pad
     const out: { key: string; x: number; y: number; anchor: 'start' | 'middle' | 'end'; text: string; county: string; ring: boolean; mine: boolean }[] = []
     const cands = [
-      ...rings.map((g) => ({ place: g.place, x: g.x, y: g.y, county: g.county, ring: true })),
+      ...drawnRings.map((g) => ({ place: g.place, x: g.x, y: g.y, county: g.county, ring: true })),
     ].sort((a, b) => Number(isScopeCity(b.place)) - Number(isScopeCity(a.place)) || b.place.meetings - a.place.meetings)
     // Every circle is named where there is room. A lower-priority label (fewer meetings) that would collide with a higher one is
     // hidden and shows on hover or focus of its ring (#1707); county names stay off the map (#1835).
@@ -884,7 +897,18 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
               )
             })}
           </g>
-          {shown === 'cities' && [...rings].sort((x, y) => (y.place.meetings || 0) - (x.place.meetings || 0)).map((g) => {
+          {shown === 'cities' && (
+            <g pointerEvents="none" data-leaders="">
+              {drawnRings.filter((g) => g.leader).map((g) => (
+                <g key={g.place.jurisdiction_id} data-leader={g.place.jurisdiction_id}>
+                  <line x1={g.ox} y1={g.oy} x2={g.x} y2={g.y} stroke="#0f172a" strokeOpacity={0.55} strokeWidth={unit} />
+                  <circle cx={g.ox} cy={g.oy} r={1.6 * unit} fill="#0f172a" fillOpacity={0.7} stroke="#ffffff" strokeWidth={0.6 * unit} />
+                </g>
+              ))}
+            </g>
+          )}
+          {/* Larger first, so the smaller bubbles are drawn on top and stay hoverable (#2411). */}
+          {shown === 'cities' && [...drawnRings].sort((x, y) => (y.place.meetings || 0) - (x.place.meetings || 0) || (x.place.jurisdiction_id < y.place.jurisdiction_id ? -1 : 1)).map((g) => {
             const school = isSchoolDistrict(g.place)
             const mine = isScopeCity(g.place)
             // #2402: a bubble's area grows with its real meetings (square-root scale, the Census bubble map's), at least a
@@ -944,7 +968,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
           {/* The count inside the larger bubbles (#2402); every bubble shows its count on hover or focus (the hint below). */}
           {shown === 'cities' && (
             <g pointerEvents="none" aria-hidden="true" data-bubble-counts="">
-              {rings.filter((g) => bubblePx(g.place) >= BUBBLE_MIN_LABEL_PX * 1.15).map((g) => (
+              {drawnRings.filter((g) => bubblePx(g.place) >= BUBBLE_MIN_LABEL_PX * 1.15).map((g) => (
                 <text
                   key={g.place.jurisdiction_id}
                   x={g.x}
@@ -1022,7 +1046,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
             ))}
           </g>
           {shown === 'cities' && ringHover && (() => {
-            const g = rings.find((x) => x.place.jurisdiction_id === ringHover)
+            const g = drawnRings.find((x) => x.place.jurisdiction_id === ringHover)
             return g ? (
               <text
                 className="stance-map-place-hint"

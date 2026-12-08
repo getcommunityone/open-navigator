@@ -11,6 +11,7 @@ import { HOUSE_THEME } from '../../utils/houseTheme'
 import { restrictsTopic } from '../../utils/propositionColor'
 import { sumStances, speakersOf } from '../../utils/boxSplit'
 import { countBubbleRadiusPx } from '../../utils/censusMapTransforms'
+import { nudgeBubbles } from '../../utils/bubbleNudge'
 import { excerptAroundMark } from '../../lib/highlight'
 import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion'
 import { useMapKeyboard } from '../../hooks/useMapKeyboard'
@@ -468,6 +469,19 @@ export default function HomeShapeMap(p: Props) {
   const frameW = target[2]
   const unit = frameW / 640
   const ringMax = Math.max(0, ...placed.rings.map((g) => g.place.meetings || 0))
+  // #2411: the town bubbles, pulled apart a few pixels where a cluster (Birmingham and Hoover, Seattle) would hide the smaller
+  // ones. Sizes are the real counts'; only places move, and a bubble that moved far keeps a leader line to its true place.
+  const bubbles = (() => {
+    if (!showTowns) return []
+    const moved = nudgeBubbles(
+      placed.rings.map((g) => ({ id: g.place.jurisdiction_id, x: g.x, y: g.y, r: countBubbleRadiusPx(g.place.meetings || 0, ringMax) })),
+      { scale: unit },
+    )
+    const byId = new Map(moved.map((m) => [m.id, m]))
+    return [...placed.rings]
+      .sort((a, b) => (b.place.meetings || 0) - (a.place.meetings || 0) || (a.place.jurisdiction_id < b.place.jurisdiction_id ? -1 : 1))
+      .map((g) => ({ ...g, at: byId.get(g.place.jurisdiction_id)! }))
+  })()
   const stateOpacity = (code: string) => (mapState ? (code === mapState ? (countyLevel ? 0 : 1) : 0.5) : hover && hover.kind === 'state' && hover.id !== code ? 0.62 : 1)
   const countiesOn = Boolean(mapState) && mode !== 'loading'
 
@@ -572,13 +586,23 @@ export default function HomeShapeMap(p: Props) {
             {/* The towns with meetings, only where nothing at all could be coloured (#2402). */}
             {showTowns && (
               <g data-towns="">
-                {[...placed.rings].sort((a, b) => (b.place.meetings || 0) - (a.place.meetings || 0)).map((g) => (
+                {/* A thin line from a bubble that moved far back to the town's true place (#2411). */}
+                <g pointerEvents="none" data-leaders="">
+                  {bubbles.filter((g) => g.at.leader).map((g) => (
+                    <g key={g.place.jurisdiction_id} data-leader={g.place.jurisdiction_id}>
+                      <line x1={g.at.ox} y1={g.at.oy} x2={g.at.x} y2={g.at.y} stroke="#0f172a" strokeOpacity={0.55} strokeWidth={unit} />
+                      <circle cx={g.at.ox} cy={g.at.oy} r={1.6 * unit} fill="#0f172a" fillOpacity={0.7} stroke="#ffffff" strokeWidth={0.6 * unit} />
+                    </g>
+                  ))}
+                </g>
+                {/* Larger first, so the smaller bubbles are drawn on top and stay hoverable. */}
+                {bubbles.map((g) => (
                   <circle
                     key={g.place.jurisdiction_id}
                     className="stance-map-place"
-                    cx={g.x}
-                    cy={g.y}
-                    r={countBubbleRadiusPx(g.place.meetings || 0, ringMax) * unit}
+                    cx={g.at.x}
+                    cy={g.at.y}
+                    r={g.at.r * unit}
                     fill={BUBBLE_FILL}
                     stroke="#ffffff"
                     strokeWidth={unit}
