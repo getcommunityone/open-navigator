@@ -89,14 +89,16 @@ html { scroll-behavior: smooth; }
 /* #2503: the map card holds all its rows (the last one is no longer cut mid-row) by tightening their padding. */
 .v9 .home-story-map [data-callout] .home-kpi-row { padding: 2px 0; }
 .v9 .home-story-stepup { margin: 0 0 6px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; font-size: 13px; line-height: 1.35; font-weight: 600; color: #9a3412; }
+/* #2669: 14px where the column has room; a phone keeps 13px so the line stays one line. */
+@media (min-width: 768px) { .v9 .home-story-stepup { font-size: 14px; } }
 .v9 .home-story-stepup-btn { font-size: 13px; font-weight: 600; color: #0f766e; text-decoration: underline; background: none; border: 0; padding: 4px 0; cursor: pointer; min-height: 28px; }
 .v9 .home-story-eyebrow { margin: 0; font-size: 11.5px; letter-spacing: 0.01em; color: #0f766e; font-weight: 600; }
 /* Sized so a three-line title, the subhead and both buttons fit one laptop screen (#1176). */
 .v9 .home-story-headline { font-size: clamp(28px, 3.2vw, 46px); font-weight: 800; line-height: 1.08; letter-spacing: -0.015em; margin: 6px 0 10px; color: #1c1917; }
 .v9 .home-story-headline.is-long { font-size: clamp(24px, 2.5vw, 36px); line-height: 1.12; }
 .v9 .home-story-subhead { margin: 0; font-size: clamp(15px, 1.3vw, 17px); line-height: 1.5; color: #44403c; max-width: 34em; }
-.v9 .home-story-basis { margin: 8px 0 0; font-size: 13px; color: #78716c; }
-.v9 .story-basis-more { margin-top: 6px; font-size: 13px; color: #78716c; }
+.v9 .home-story-basis { margin: 8px 0 0; font-size: 14px; color: #57534e; }
+.v9 .story-basis-more { margin-top: 6px; font-size: 14px; color: #57534e; }
 .v9 .story-basis-more > summary { cursor: pointer; color: #0f766e; font-weight: 600; }
 /* Always reachable (owner, 2026-11-26): when the card pushes the buttons below the fold, they stick to the bottom of
    the screen until their own place scrolls into view, then sit there. */
@@ -107,6 +109,9 @@ html { scroll-behavior: smooth; }
 .v9 .home-story-map { position: relative; }
 /* #2639: readable sizes for the words around the map and in its card (were 11-12px). The map's controls grow on a wide
    screen only, where the row has room; the card's rows and "What happens next" grow everywhere. */
+/* #2669: the phone too: the controls at 14px; the Compare row's checkbox reads "Exclude neutral" and fits the row. */
+.v9 .home-story-map .topic-question-menu, .v9 .home-story-map .topic-compare-menu { font-size: 14px; }
+.v9 .home-story-map .topic-question-menu .folio-select, .v9 .home-story-map .topic-compare-menu .folio-select { font-size: 14px; }
 @media (min-width: 768px) {
   .v9 .home-story-map .topic-question-menu, .v9 .home-story-map .topic-compare-menu { font-size: 14px; }
   .v9 .home-story-map .topic-question-menu .folio-select, .v9 .home-story-map .topic-compare-menu .folio-select { font-size: 14px; }
