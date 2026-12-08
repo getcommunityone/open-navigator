@@ -4,49 +4,28 @@ branch: fix/2531-community-resources-newlines
 title: "fix(web_docs): community resources page renders past Section 8; link Crisis Text Line and 988 (#2531)"
 author: jcbowyer
 reviewed_at: 2026-12-08
-reviewer: github-actions
-head_sha: adf7323a4a342937f0a7396090580bdeddcea37d
+reviewer: claude (coordinator review, replaces the heuristic bot file)
+head_sha: 98d952081
 verdict: approve
 ---
 
-# PR Review: fix(web_docs): community resources page renders past Section 8; link Crisis Text Line and 988 (#2531)
+# PR Review: #2532
 
-## Summary
+## Scans
+Secrets, fabricated data, personal data, destructive changes: none. Docs only.
 
-Automated review (#648) for PR #2532 on `fix/2531-community-resources-newlines`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
-
-## Scope of Change
-
-- `web_docs/docs/citizens/community-resources.md`
-
-## CI Status
-
-See the PR checks on `adf7323a4a34`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+## Verified
+- Only lines 150–151 had literal \n converted, so code blocks elsewhere are untouched. The page goes from 151 to 529 lines, and the admonition closes.
+- The crisis numbers are unchanged and correct: 988 call or text, Crisis Text Line text HOME to 741741, SAMHSA 1-800-662-4357. The links go to the services' official sites.
+- The Docusaurus build is green in CI.
 
 ## Findings
-
-### 🔴 Blocking (Critical)
-
+### 🔴 Blocking
+None.
+### 🟡 Should fix
+None.
+### 🔵 Nit
 None.
 
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
 ## Verdict
-
 **approve**
