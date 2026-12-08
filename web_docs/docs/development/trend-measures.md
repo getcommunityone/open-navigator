@@ -49,6 +49,14 @@ A row below them is listed as not comparable, never shown as a trend.
 
 ## For new work
 
+**The numerator and the denominator must count the same meetings (#2596, 8 Dec 2026).** `recorded_meeting_year`
+counts every dated transcript in `event_documents` (LocalView, OpenPublica, YouTube captions and the rest) plus the
+YouTube meetings that data center mentions read, placed the way the topic counts place them. Before #2596 it counted
+YouTube transcripts only, so OpenPublica raised topic counts but not the denominator (Texas, jobs and workforce, 2026:
+"85.9%"). The dbt test `assert_topic_meetings_within_recorded` fails if any topic, state and year has more topic meetings
+than recorded meetings. A share is also only as good as the tagging behind it: a source the keyword tagger hasn't scanned
+lowers that year's share and fakes a rise the next year (#2620).
+
 Any new trend (a chart, a caption, a ranking by change, an alert) reads `recorded_meeting_year` (or the same
 denominator for its grain) and shows the share, or mentions per meeting once #2559 lands. A pull request that compares
 raw counts across periods or places is asked to change in review.
