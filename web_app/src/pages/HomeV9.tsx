@@ -113,6 +113,9 @@ html { scroll-behavior: smooth; }
 }
 .v9 .home-story-map details > summary { font-size: 14px; color: #44403c; }
 .v9 .home-kpi-eyebrow { font-size: 14px; }
+/* #2646: the map's count line wraps in balanced lines, never one word ("nationwide") alone on the second. */
+.v9 .home-story-map .chart-frame-title { text-wrap: balance; }
+.v9 .home-story-start { text-wrap: balance; }
 .v9 .home-outcomes-h { font-size: 14px; }
 .v9 .home-outcome-eyebrow { font-size: 13px; }
 /* #2635: the map's colour key at a readable size (ChartFrame draws it at 11px). */

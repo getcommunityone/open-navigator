@@ -330,7 +330,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
                 onClick={() => track('select_content', { content_type: 'story_start', item_id: 'data-centers' })}
                 className="home-story-start"
               >
-                {storyStartLabel('data-centers', label)} <span aria-hidden="true">→</span>
+                {storyStartLabel('data-centers', label)}{'\u00a0'}<span aria-hidden="true">→</span>
               </Link>
             </div>
             <HomeStoryDrill

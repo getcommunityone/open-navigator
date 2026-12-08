@@ -860,7 +860,9 @@ export default function HomeShapeMap(p: Props) {
           {!phone && !calloutInColumn && calloutNode}
         </div>
       </ChartFrame>
-      {phone && calloutNode}
+      {/* #2646: on a phone the numbers card goes to the text column's slot, after Start (the slot is ordered after it), so the
+          first screen ends on the key and Start instead of a card cut by the bottom edge. No slot: it stays under the map. */}
+      {phone && (slot ? cardSlotPortal(slot, calloutNode) : calloutNode)}
       {calloutInColumn && cardSlotPortal(slot, calloutNode)}
       {cardSlotPortal(slot, cardShown)}
       {/* #2518: the hover hint is not drawn (the card and the key say it); a touch screen keeps its one tap line. */}

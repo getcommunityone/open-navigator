@@ -155,7 +155,7 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
             onClick={() => track('select_content', { content_type: 'story_start', item_id: def.slug })}
             className="home-story-start"
           >
-            {storyStartLabel(def.slug, label, def.subject)} <span aria-hidden="true">→</span>
+            {storyStartLabel(def.slug, label, def.subject)}{'\u00a0'}<span aria-hidden="true">→</span>
           </Link>
         </div>
         <HomeStoryDrill slotRef={setCardSlot} />
