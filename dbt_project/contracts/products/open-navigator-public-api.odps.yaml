@@ -490,6 +490,21 @@ outputPorts:
   contractId: open-navigator-public-data_center_community_event_recording
   type: table
   description: Possible recordings of company-hosted data center meetings (#532), from a YouTube search through the VPN guard.
+- name: ballot_measure_data_center
+  version: 1.0.0
+  contractId: open-navigator-public-ballot_measure_data_center
+  type: table
+  description: Local data center ballot measures (#2146), one row per measure.
+- name: data_center_community_action
+  version: 1.0.0
+  contractId: open-navigator-public-data_center_community_action
+  type: table
+  description: Community action on data centers (#2136), one row per action, from datacentertracker.org (CC BY 4.0).
+- name: data_center_community_action_source
+  version: 1.0.0
+  contractId: open-navigator-public-data_center_community_action_source
+  type: table
+  description: URLs cited for each community action (#2136), one row per (action, URL).
 - name: mdm_organization_short_term_rental
   version: 1.0.0
   contractId: open-navigator-public-mdm_organization_short_term_rental
