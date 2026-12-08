@@ -3,9 +3,9 @@ pr: 2127
 branch: test/2113-top5-fixtures
 title: "test(llm): anchored wording and known-answer fixtures for five v4 topics"
 author: jcbowyer
-reviewed_at: 2026-12-06
+reviewed_at: 2026-12-08
 reviewer: github-actions
-head_sha: 5a0e9df2d5b71137d5c2e34c8ddf3f004e868550
+head_sha: 0270002ba0c5bcc7aba7842b9aade3a1cdcbb5c9
 verdict: approve
 ---
 
@@ -24,11 +24,12 @@ Automated review (#648) for PR #2127 on `test/2113-top5-fixtures`. Heuristic rub
 - `packages/llm/tests/fixtures/propositions/local-taxation.yaml`
 - `packages/llm/tests/fixtures/propositions/water-sewer-stormwater.yaml`
 - `packages/llm/tests/fixtures/propositions/zoning-regulations.yaml`
+- `pull_requests/pr-2127-review.md`
 - `web_docs/docs/development/jev-topic-positions-design.md`
 
 ## CI Status
 
-See the PR checks on `5a0e9df2d5b7`.
+See the PR checks on `0270002ba0c5`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
