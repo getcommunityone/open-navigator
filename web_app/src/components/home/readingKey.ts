@@ -182,6 +182,8 @@ export const READING_WORDS = {
   unread: 'Came up, but the meetings have not been read for positions yet (darker = more meetings)',
   /** The same grey while "Exclude neutral" is ticked (#2042): it also holds the areas that were read but took no clear side. */
   unreadOrNoSide: 'Came up, but not read for positions yet, or no clear side (darker = more meetings)',
+  /** #2470 (owner: "Explain gray - simply one word like unknown"): the grey of a state or county with no reading of its own. */
+  unknown: 'Unknown',
   neither: 'Neither: meetings where no side leads, or not read yet',
   notChecked: 'Not checked yet: no side is shown, because this side’s readings have not been validated',
   empty: 'We record meetings here; this didn’t come up',
@@ -230,6 +232,7 @@ export function topicReadingKey(opts: { notChecked?: boolean; divergence?: Topic
     // "Spoke, no side" is drawn only when neutral is counted (#2042): excluded, those areas are in the "came up" grey.
     ...((opts.neutral ?? DEFAULT_NEUTRAL) === 'include' ? [{ key: 'neutral', label: READING_WORDS.neutral, color: BOX_COLORS.neutral }] : []),
     ...(opts.notChecked ? [{ key: 'not-checked', label: READING_WORDS.notChecked, color: NOT_CHECKED.stripe, shape: 'hatch' as const }] : []),
+    { key: 'unknown', label: READING_WORDS.unknown, color: BOX_COLORS.meetings },
     { key: 'meetings', label: (opts.neutral ?? DEFAULT_NEUTRAL) === 'exclude' ? READING_WORDS.unreadOrNoSide : READING_WORDS.unread, color: MEETING_GREYS[2], shape: 'ramp' as const, ramp: MEETING_GREYS },
     { key: 'empty', label: READING_WORDS.empty, color: HOUSE_THEME.neutral },
     ...(opts.divergence
