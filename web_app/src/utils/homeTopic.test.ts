@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { askedStory, tabKeyTarget, withStory } from './homeTopic'
+import { askedStory, showsOtherStory, tabKeyTarget, withStory } from './homeTopic'
 
 describe('home topic param (#1350)', () => {
   it('reads topic, then the legacy story, else empty', () => {
@@ -18,5 +18,15 @@ describe('home topic param (#1350)', () => {
     expect(tabKeyTarget('Home', 2, 3)).toBe(0)
     expect(tabKeyTarget('End', 0, 3)).toBe(2)
     expect(tabKeyTarget('a', 0, 3)).toBeNull()
+  })
+})
+
+describe('showsOtherStory (#2439)', () => {
+  it('reads no ?topic= and data-centers as the default story', () => {
+    expect(showsOtherStory('')).toBe(false)
+    expect(showsOtherStory('data-centers')).toBe(false)
+  })
+  it('reads another slug as another story', () => {
+    expect(showsOtherStory('traffic-safety')).toBe(true)
   })
 })
