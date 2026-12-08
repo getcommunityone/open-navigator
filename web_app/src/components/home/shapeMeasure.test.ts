@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { TopicAreaReading, TopicStanceMap } from '../../api/topics'
 import { topicStanceForMap } from '../../utils/topicStance'
-import { areaReading, readingColor } from './readingKey'
-import { BOX_COLORS } from './storyColors'
-import { leanBand, leanLine, solidColour, acrossStateNote, areaMeasure, areaSlotColours, calloutFor, countyFills, countyMeasures, countySourceNote, countyFillOpacity, INHERITED_OPACITY, sharedColourLine, fillStops, fitFrame, rankOf, rankStrip, stateSlotColours } from './shapeMeasure'
+import { areaReading, readingColor, type AreaReading } from './readingKey'
+import { BOX_COLORS, MEETING_GREYS } from './storyColors'
+import { leanBand, leanLine, solidColour, acrossStateNote, areaMeasure, areaSlotColours, calloutFor, countyFills, countyMeasures, countySourceNote, countyFillOpacity, INHERITED_OPACITY, sharedColourLine, fillStops, fitFrame, rankOf, rankStrip, stateSlotColours, NEITHER_COLOR, COUNTY_LIGHT, countyShade, countySolid, threeColour, drilledMode, keepsCountyShading } from './shapeMeasure'
 
 // Counts as the API serves them: 6 meetings read, all 6 for the "against" side (the test's own rows, not served data).
 const stateMap = (over: Partial<TopicStanceMap['by_state'][number]> = {}): TopicStanceMap => ({
@@ -158,5 +158,74 @@ describe('one solid colour, never a left-to-right split (#2431)', () => {
     expect(countyFillOpacity(fills.get('b'))).toBe(INHERITED_OPACITY)
     expect(INHERITED_OPACITY).toBeLessThan(0.6)
     expect(countyFillOpacity(undefined)).toBe(1)
+  })
+})
+
+describe('a county is for, against, one grey, or light (#2449)', () => {
+  const forC = readingColor('for', false, false)
+  const againstC = readingColor('against', false, false)
+  it('uses the one neither grey, named from the house meetings grey', () => {
+    expect(NEITHER_COLOR).toBe(BOX_COLORS.meetings)
+    expect(MEETING_GREYS).not.toContain(NEITHER_COLOR)
+  })
+  it('shades for and against in full, every other county with meetings grey, and no meetings light', () => {
+    expect(countyShade('for', 3, false)).toBe(forC)
+    expect(countyShade('against', 1, false)).toBe(againstC)
+    expect(countyShade('for', 3, true)).toBe(readingColor('for', false, true))
+    expect(countyShade('neutral', 4, false)).toBe(NEITHER_COLOR)
+    expect(countyShade('question', 4, false)).toBe(NEITHER_COLOR)
+    expect(countyShade(null, 9, false)).toBe(NEITHER_COLOR)
+    expect(countyShade(null, 0, false)).toBe(COUNTY_LIGHT)
+  })
+  it('draws a county reading only in the three colours: no plum, no light tint, no meeting greys', () => {
+    const mk = (over: Partial<AreaReading>) => areaMeasure({ ...areaReading(area('01001', { for_meetings: 1 })), ...over } as AreaReading)
+    const colours = new Set<string>()
+    for (const m of [
+      areaMeasure(areaReading(area('01001', { against_meetings: 0, for_meetings: 6 }))),
+      areaMeasure(areaReading(area('01001', { against_meetings: 6, for_meetings: 0 }))),
+      areaMeasure(areaReading(area('01001', { against_meetings: 0, for_meetings: 1 }))),
+      areaMeasure(areaReading(area('01001', { against_meetings: 0, for_meetings: 0 })), 'include'),
+      mk({ publishReason: 'not_validated' }),
+    ]) for (const c of areaSlotColours(m, false)) colours.add(c)
+    expect([...colours].every((c) => [forC, againstC, NEITHER_COLOR].includes(c))).toBe(true)
+    expect(colours.has(BOX_COLORS.neutral)).toBe(false)
+  })
+  it('a mixed county is grey, a clear lean takes its side', () => {
+    const slots = (a: number, f: number) => [...new Array<string>(a).fill(againstC), ...new Array<string>(f).fill(forC)]
+    expect(countySolid(slots(20, 20), false)).toBe(NEITHER_COLOR)
+    expect(countySolid(slots(30, 10), false)).toBe(againstC)
+    expect(countySolid(slots(0, 40), false)).toBe(forC)
+    expect(countySolid(new Array<string>(40).fill(NEITHER_COLOR), false)).toBe(NEITHER_COLOR)
+  })
+  it('an inherited state colour is one of the three, and a county with no meetings is light', () => {
+    expect(threeColour(readingColor('for', true, false), false)).toBe(forC)
+    expect(threeColour(MEETING_GREYS[2], false)).toBe(NEITHER_COLOR)
+    expect(threeColour(BOX_COLORS.neutral, false)).toBe(NEITHER_COLOR)
+    expect(threeColour(BOX_COLORS.none, false)).toBe(COUNTY_LIGHT)
+    const fills = countyFills(['a', 'b'], new Map(), MEETING_GREYS[1], false, new Map([['a', 5]]))
+    expect(fills.get('a')).toEqual({ colour: NEITHER_COLOR, own: false })
+    expect(fills.get('b')).toMatchObject({ colour: COUNTY_LIGHT, blank: true })
+    expect(countySourceNote('Alabama', fills)).toContain('No county has a reading of its own yet')
+  })
+})
+
+describe('Voting officials stay on shaded counties (#2449)', () => {
+  const base = { ready: true, countiesHaveSides: false, nationalSide: false }
+  it('never falls to town bubbles, or to the one-shape state, when no county has a side', () => {
+    expect(drilledMode({ ...base, compare: 'officials' })).toBe('counties')
+    expect(drilledMode({ ...base, nationalSide: true, compare: 'officials' })).toBe('counties')
+    expect(keepsCountyShading('officials')).toBe(true)
+  })
+  it('the other compares keep their old fallbacks, and loading waits', () => {
+    expect(drilledMode({ ...base, compare: 'public' })).toBe('cities')
+    expect(drilledMode({ ...base, nationalSide: true, compare: 'public' })).toBe('state')
+    expect(drilledMode({ ...base, countiesHaveSides: true, compare: 'public' })).toBe('counties')
+    expect(drilledMode({ ...base, ready: false, compare: 'officials' })).toBe('loading')
+    expect(keepsCountyShading('public')).toBe(false)
+  })
+  it('officials with nothing validated: counties with meetings are the grey', () => {
+    const fills = countyFills(['a', 'b'], new Map(), NEITHER_COLOR, false, new Map([['a', 2]]))
+    expect(fills.get('a')!.colour).toBe(NEITHER_COLOR)
+    expect(fills.get('b')!.colour).toBe(COUNTY_LIGHT)
   })
 })

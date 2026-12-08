@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { BOX_COLORS, MEETING_GREYS } from './storyColors'
-import { COMPARE_WORDS, shownFill, DEFAULT_NEUTRAL, DIVERGENCE_COLORS, NOT_CHECKED, effectiveSide, READING_WORDS, areaReading, compareReading, compareScopeLabel, compareSide, divergenceNote, divergentAreas, parseCompare, writeCompare, readingFill, readingLine, sumReadings, topicReadingKey, type AreaReading, readingColor, readingThin, readingSquareSplit } from './readingKey'
+import { COMPARE_WORDS, shownFill, DEFAULT_NEUTRAL, DIVERGENCE_COLORS, NOT_CHECKED, effectiveSide, READING_WORDS, areaReading, compareReading, compareScopeLabel, compareSide, divergenceNote, divergentAreas, parseCompare, writeCompare, readingFill, readingLine, sumReadings, topicReadingKey, countyReadingKey, type AreaReading, readingColor, readingThin, readingSquareSplit } from './readingKey'
+import { NEITHER_COLOR } from './shapeMeasure'
 import { topicStanceForMap } from '../../utils/topicStance'
 import type { DivergenceArea, TopicDivergence, TopicStanceMap } from '../../api/topics'
 
@@ -146,7 +147,18 @@ describe('one key for the national, state and county maps (#2016)', () => {
   it('is what each of the three maps builds its key from', () => {
     const src = (f: string) => readFileSync(join(__dirname, '..', f), 'utf8')
     expect(src('home/StoryStatesMap.tsx')).toMatch(/positionReading \? topicReadingKey\(\{ notChecked: positionReading\.notChecked, divergence: positionReading\.divergence, neutral: positionReading\.neutral, question: positionReading\.question, restrict \}\)/)
-    expect(src('stance/StoryCountyMap.tsx')).toMatch(/\.\.\.topicReadingKey\(\{ notChecked, divergence:.*neutral: positionReading\?\.neutral, question: positionReading\?\.question, restrict/)
+    // #2449: the two state-level county maps share the three-row key (For, Against, Neither).
+    expect(src('stance/StoryCountyMap.tsx')).toMatch(/\.\.\.countyReadingKey\(\{ divergence:.*question: positionReading\?\.question, restrict/)
+    expect(src('home/HomeShapeMap.tsx')).toMatch(/countyReadingKey\(\{ divergence: p\.positionReading\.divergence, question: p\.positionReading\.question, restrict \}\)/)
+  })
+  it('keys the county maps with For, Against and Neither only (#2449)', () => {
+    const k = countyReadingKey({ question: null, restrict: false })
+    expect(k.map((i) => i.key)).toEqual(['against', 'for', 'neither'])
+    expect(k.find((i) => i.key === 'neither')!.color).toBe(NEITHER_COLOR)
+    expect(k.find((i) => i.key === 'for')!.color).toBe(readingColor('for', false, false))
+    expect(countyReadingKey({ divergence: 'exclude' }).map((i) => i.key)).toEqual(['against', 'for', 'neither', 'divergence'])
+    // restrict flips for/against colours, never the grey
+    expect(countyReadingKey({ restrict: true }).find((i) => i.key === 'for')!.color).toBe(readingColor('for', false, true))
   })
 })
 
