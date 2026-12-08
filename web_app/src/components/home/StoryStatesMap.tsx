@@ -151,6 +151,10 @@ interface Props {
    * the same page) instead of opening the state's story. The story stays a separate link.
    */
   onMapState?: (stateCode: string) => void
+  /** #2431: a click hands the state to `onMapState` at once; the caller's map does the move (no scaled-up squares). */
+  plainDrill?: boolean
+  /** #2431: a state is pointed at (hover or keyboard): warm what its drilled map needs. */
+  onStateHover?: (stateCode: string) => void
   /** A license plate reader topic (#2229): the switch offers Camera locations, drawn as clustered pins. */
   cameraLayer?: boolean
   /** True while the request for `stance` is on its way (#1801). The map then keeps its loading box: `stance` left out
@@ -399,7 +403,7 @@ const StateBox = memo(function StateBox(p: StateBoxProps) {
   )
 })
 
-export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, stanceLoading = false, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, positionReading = null, compareControl = null, readingNotes = null, strongVerbNote = null, cardSlot: cardSlotProp = null, zoom = null, insightExtras, phoneStateRow = false, officialsTotal, siteLayer = false, cameraLayer = false, onMapState }: Props) {
+export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, stanceLoading = false, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, positionReading = null, compareControl = null, readingNotes = null, strongVerbNote = null, cardSlot: cardSlotProp = null, zoom = null, insightExtras, phoneStateRow = false, officialsTotal, siteLayer = false, cameraLayer = false, onMapState, plainDrill = false, onStateHover }: Props) {
   // The home page's place for the card, else a story screen's (#1768).
   const cardSlot = useMapCardSlot(cardSlotProp)
   const byMeetings = stanceUnit === 'meetings'
@@ -797,6 +801,11 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
       if (!canDrill(b.code)) return
       // #2304: zoom into the state, then show its counties on this page; hold the zoomed frame until the map is swapped.
       const code = b.code
+      if (plainDrill) {
+        onDrillStart?.(code)
+        onMapState(code)
+        return
+      }
       const svg = mapWrapRef.current?.querySelector<SVGSVGElement>('svg[data-national-grid]')
       drillThen(svg, { selector: `[data-state="${code}"]` }, () => {
         startTransition(() => onMapState(code))
@@ -848,6 +857,8 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
       if (isDrilling()) return
       keepCard()
       keyNav.pointed()
+      const c = boxes[i]?.code
+      if (c) onStateHover?.(c)
       setHover(i)
     },
     pick: onBox,

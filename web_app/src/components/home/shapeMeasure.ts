@@ -219,6 +219,94 @@ export function countsSlotColours(c: StanceCounts, n = SLOTS): string[] | null {
   return bandSides(c, n).map((s) => (s ? BOX_COLORS[s] : BOX_COLORS.none))
 }
 
+/** Share of the sided readings one side needs to colour an area as "leaned" and "mostly" (the waffle's own thresholds). */
+export const LEAN_SHARE = 0.6
+export const MOSTLY_SHARE = 0.8
+
+export type LeanBand = 'mostly against' | 'leaned against' | 'split' | 'leaned for' | 'mostly for'
+
+/** Where the public stood, in words, from the real counts of the readings that took a side. Null with none. */
+export function leanBand(against: number, forN: number): LeanBand | null {
+  const n = against + forN
+  if (n <= 0) return null
+  const a = against / n
+  if (a >= MOSTLY_SHARE) return 'mostly against'
+  if (a >= LEAN_SHARE) return 'leaned against'
+  if (1 - a >= MOSTLY_SHARE) return 'mostly for'
+  if (1 - a >= LEAN_SHARE) return 'leaned for'
+  return 'split'
+}
+
+/** "Georgia leaned against: 18 against, 4 for." (#2431). Null where no reading took a side. */
+export function leanLine(name: string, against: number, forN: number): string | null {
+  const band = leanBand(against, forN)
+  if (!band) return null
+  const parts = [against > 0 ? `${fmt(against)} against` : null, forN > 0 ? `${fmt(forN)} for` : null].filter(Boolean)
+  return `${name} ${band}: ${parts.join(', ')}.`
+}
+
+/**
+ * #2431 (owner review, "No colour without data"): an area's colour on the shape map is one solid fill, never a left-to-right
+ * split (a split across a state read as county data). From the area's slices: where only one side is drawn, that side's colour;
+ * where both are, the side with at least `LEAN_SHARE` of the sided slices, else the neutral split colour; where none is, the
+ * commonest colour (grey by meetings, or the not-checked hatch).
+ */
+export function solidColour(colours: readonly string[], restrict: boolean): string {
+  const against = new Set([readingColor('against', false, restrict), readingColor('against', true, restrict), BOX_COLORS.against])
+  const forSet = new Set([readingColor('for', false, restrict), readingColor('for', true, restrict), BOX_COLORS.for])
+  const mode = (list: readonly string[]): string => {
+    const n = new Map<string, number>()
+    for (const c of list) n.set(c, (n.get(c) ?? 0) + 1)
+    return [...n].sort((x, y) => y[1] - x[1])[0]?.[0] ?? BOX_COLORS.none
+  }
+  const a = colours.filter((c) => against.has(c))
+  const f = colours.filter((c) => forSet.has(c))
+  if (a.length === 0 && f.length === 0) return mode(colours)
+  if (f.length === 0) return mode(a)
+  if (a.length === 0) return mode(f)
+  const share = a.length / (a.length + f.length)
+  if (share >= LEAN_SHARE) return mode(a)
+  if (1 - share >= LEAN_SHARE) return mode(f)
+  return BOX_COLORS.neutral
+}
+
+/** One county's fill on the drilled state's Comments view, and whose reading it is. */
+export interface CountyFill {
+  /** One solid colour. */
+  colour: string
+  /** True when the county's own readings reach the rule; false when it shows its state's national colour. */
+  own: boolean
+}
+
+/**
+ * #2431 (owner: "Counties should be color coded by state on comments"): every county of the drilled state has a fill on the
+ * states' own scale. A county whose readings reach the rule takes its own colours; any other takes its state's national
+ * colours, so the drilled map is never blank or white. Pure; the ids are the state's county feature ids.
+ */
+export function countyFills(ids: readonly string[], own: ReadonlyMap<string, readonly string[]>, state: string, restrict = false): Map<string, CountyFill> {
+  const out = new Map<string, CountyFill>()
+  for (const id of ids) {
+    const c = own.get(id)
+    out.set(id, c ? { colour: solidColour(c, restrict), own: true } : { colour: state, own: false })
+  }
+  return out
+}
+
+/**
+ * Which counties carry their own reading and which show the state's: "6 of 67 counties carry their own reading; the other 61
+ * show Alabama's colour." Null when there is nothing to say (no counties, or all of them carry their own).
+ */
+export function countySourceNote(stateName: string, fills: ReadonlyMap<string, CountyFill>): string | null {
+  const total = fills.size
+  const own = [...fills.values()].filter((f) => f.own).length
+  if (total === 0 || own === total) return null
+  if (own === 0) return `No county has a reading of its own yet, so every county shows ${stateName}'s colour.`
+  return `${fmt(own)} of ${fmt(total)} counties carry their own reading; the other ${fmt(total - own)} show ${stateName}'s colour.`
+}
+
+/** The callout's sentence for a county with no reading of its own, so the card says whose colour it shows. */
+export const sharedColourLine = (stateName: string): string => `No reading of its own here; the colour is ${stateName}'s.`
+
 /** A viewBox of exactly `aspect` (width over height) around a bounding box, grown by `pad` each side, never under `minW` wide. */
 export function fitFrame(b: [number, number, number, number], aspect: number, pad = 0.14, minW = 60): [number, number, number, number] {
   let w = Math.max(minW, (b[2] - b[0]) * (1 + pad * 2))

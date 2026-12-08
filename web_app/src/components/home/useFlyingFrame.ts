@@ -9,8 +9,11 @@ const fmt = (b: ViewBox) => b.map((n) => Math.round(n * 100) / 100).join(' ')
  * (the Data Explorer's camera, `smoothViewBoxPath`) every time `target` changes. A flight cut short by another starts from
  * where the camera is. `reduced` (the reader asked for less motion) jumps. `ready` is false until the svg is mounted.
  */
-export function useFlyingFrame(svgRef: RefObject<SVGSVGElement | null>, target: ViewBox, reduced: boolean, ready: boolean): void {
-  const placed = useRef(false)
+export function useFlyingFrame(svgRef: RefObject<SVGSVGElement | null>, target: ViewBox, reduced: boolean, ready: boolean, opts: { flyIn?: boolean; onSettled?: () => void } = {}): void {
+  // #2431: `flyIn` starts the first flight from the svg's own frame (the country) instead of landing on the target.
+  const placed = useRef(Boolean(opts.flyIn))
+  const settled = useRef(opts.onSettled)
+  settled.current = opts.onSettled
   const raf = useRef(0)
   const key = fmt(target)
   useLayoutEffect(() => {
@@ -21,13 +24,17 @@ export function useFlyingFrame(svgRef: RefObject<SVGSVGElement | null>, target: 
     const land = () => {
       svg.setAttribute('viewBox', key)
       svg.removeAttribute('data-hero-zoom')
+      settled.current?.()
     }
     if (!placed.current || reduced || !from || typeof window.requestAnimationFrame !== 'function') {
       placed.current = true
       land()
       return
     }
-    if (fmt(from) === key) return
+    if (fmt(from) === key) {
+      settled.current?.()
+      return
+    }
     const at = smoothViewBoxPath(from, target)
     const start = performance.now()
     svg.setAttribute('data-hero-zoom', '1')

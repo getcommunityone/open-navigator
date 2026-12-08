@@ -22,7 +22,9 @@ import HomeStoryTitle, { HomeStorySubhead } from './HomeStoryTitle'
 import { useTopicStories } from '../../hooks/useTopicStories'
 import { prefetchStoryScope, useStoryScope } from '../../hooks/useStoryScope'
 import { stateMapTopologyQuery, type StateQuote } from './StoryStatesMap'
-import HomeShapeMap from './HomeShapeMap'
+import HomeStoryMap from './HomeStoryMap'
+import { useInsightYears } from '../chart/useInsightYears'
+import { useInsightHeatConcern } from '../chart/useInsightHeatConcern'
 import MapDrillBar from '../stance/MapDrillBar'
 import { useMapDrill } from '../../hooks/useMapDrill'
 import HomeOutcomesScroller from './HomeOutcomesScroller'
@@ -266,6 +268,8 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
   })
   // The map drills on its own (#2304): `map_state` is the state the map shows; the story keeps its scope, and its state's
   // story is a separate link (MapDrillBar). A click on a county shows what was said there; it never opens the story.
+  const dcYears = useInsightYears('data-centers', scope.stateCode ?? undefined)
+  const dcHeatConcern = useInsightHeatConcern('data-centers', scope.stateCode ?? undefined)
   const mapDrill = useMapDrill()
   const mapState = mapDrill.state ?? scope.stateCode
   const mapOnly = mapDrill.state != null && mapDrill.state !== scope.stateCode
@@ -321,36 +325,58 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
               <p className="text-sm text-stone-500">The map could not be loaded right now.</p>
             ) : (
               <>
-              {/* One continuous map (#2420): the bar's row is always reserved, so drilling never moves the map. */}
-              <div className="min-h-[4.4rem] md:min-h-[2.6rem]">
-                {mapState && <MapDrillBar stateCode={mapState} onCountry={mapToCountry} storyHref={mapOnly ? `/stories/data-centers?state=${encodeURIComponent(mapState)}&screen=overview` : null} />}
-              </div>
-              <HomeShapeMap
+              {/* The country is the square map; a state is the shape map, flown into from the squares (#2431). */}
+              <HomeStoryMap
                 topicId={topicId}
                 mapState={mapState ?? null}
                 onMapState={(code) => (code ? mapDrill.open(code) : mapToCountry())}
-                onDrillStart={(code) => prefetchStoryScope(qc, 'data-centers', code, null, topicId)}
-                siteLayer
-                byState={topicStates.data?.states}
-                quotes={quotes}
-                passages={mapOnly || !mapState ? undefined : statePlaces.data?.items}
-                stance={stance && stance.length > 0 ? stance : undefined}
-                stanceLoading={stanceQ.isLoading}
-                subject={dcTopic}
-                positions={positions}
-                positionReading={reading.positionReading}
-                side={reading.side}
-                compare={reading.compare}
-                neutral={reading.choice.neutral}
-                officialsValidated={reading.officialsValidated}
-                divergence={reading.divergence}
-                proposition={reading.propositionParam}
-                compareControl={reading.compareControl}
-                readingNotes={reading.readingNotes}
-                strongVerbNote={strongVerbNote('data-centers')}
-                highlight={scope.stateCode ?? null}
-                cardSlot={cardSlot}
-                href={(code) => `/stories/data-centers?state=${encodeURIComponent(code)}&screen=overview`}
+                bar={mapState ? <MapDrillBar stateCode={mapState} onCountry={mapToCountry} storyHref={mapOnly ? `/stories/data-centers?state=${encodeURIComponent(mapState)}&screen=overview` : null} /> : null}
+                squares={{
+                  siteLayer: true,
+                  revealFullGrid: true,
+                  phoneStateRow: true,
+                  onDrillStart: (code) => prefetchStoryScope(qc, 'data-centers', code, null, topicId),
+                  insightExtras: { years: dcYears, ...dcHeatConcern },
+                  byState: topicStates.data?.states,
+                  quotes,
+                  stance: stance && stance.length > 0 ? stance : undefined,
+                  stanceLoading: stanceQ.isLoading,
+                  stanceUnit: 'meetings',
+                  positions,
+                  positionReading: reading.positionReading,
+                  compareControl: reading.compareControl,
+                  readingNotes: reading.readingNotes,
+                  // The count for the scope in effect, the one the paragraph above prints (#1760).
+                  officialsTotal: dcFacts.data?.disagreement_meetings ?? null,
+                  highlight: scope.stateCode ?? null,
+                  href: (code) => `/stories/data-centers?state=${encodeURIComponent(code)}&screen=overview`,
+                  strongVerbNote: strongVerbNote('data-centers'),
+                  cardSlot,
+                }}
+                shape={{
+                  topicSlug: 'data-centers',
+                  siteLayer: true,
+                  byState: topicStates.data?.states,
+                  quotes,
+                  passages: mapOnly || !mapState ? undefined : statePlaces.data?.items,
+                  stance: stance && stance.length > 0 ? stance : undefined,
+                  stanceLoading: stanceQ.isLoading,
+                  subject: dcTopic,
+                  positions,
+                  positionReading: reading.positionReading,
+                  side: reading.side,
+                  compare: reading.compare,
+                  neutral: reading.choice.neutral,
+                  officialsValidated: reading.officialsValidated,
+                  divergence: reading.divergence,
+                  proposition: reading.propositionParam,
+                  compareControl: reading.compareControl,
+                  readingNotes: reading.readingNotes,
+                  strongVerbNote: strongVerbNote('data-centers'),
+                  highlight: scope.stateCode ?? null,
+                  cardSlot,
+                  href: (code) => `/stories/data-centers?state=${encodeURIComponent(code)}&screen=overview`,
+                }}
               />
               </>
             )}
