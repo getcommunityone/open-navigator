@@ -32,6 +32,37 @@ const fmt = (n: number) => n.toLocaleString('en-US')
 /** The empty colour of a county with no meetings. */
 export const COUNTY_LIGHT = '#f8fafc'
 
+/**
+ * #2449 (owner, 8 Dec 2026: "green if for and red if against and gray if neither"): the one grey of a county with meetings
+ * where neither side leads (no side, neutral, mixed, no reading, thin). The same grey as the key's "Neither".
+ */
+export const NEITHER_COLOR = BOX_COLORS.meetings
+
+/** A county's whole fill on the state maps' Comments view: for, against, the one grey, or the light base with no meetings. */
+export function countyShade(side: Stance | null | undefined, meetings: number, restrict: boolean): string {
+  if (side === 'for' || side === 'against') return readingColor(side, false, restrict)
+  return meetings > 0 ? NEITHER_COLOR : COUNTY_LIGHT
+}
+
+/** What a drilled state shows, from what its places returned. Officials never fall to town bubbles: counties stay shaded. */
+export type DrilledMode = 'loading' | 'counties' | 'state' | 'cities'
+export function drilledMode(o: { ready: boolean; countiesHaveSides: boolean; nationalSide: boolean; compare: TopicCompare }): DrilledMode {
+  if (!o.ready) return 'loading'
+  if (o.countiesHaveSides || o.compare === 'officials') return 'counties'
+  return o.nationalSide ? 'state' : 'cities'
+}
+
+/** Whether a state map keeps its Comments layer when no county has a side yet (Voting officials: shaded counties, not towns). */
+export const keepsCountyShading = (compare: TopicCompare | null | undefined): boolean => compare === 'officials'
+
+/** A state-level colour as one of the three: its for / against colour in full, the light base if empty, else the one grey. */
+export function threeColour(colour: string, restrict: boolean): string {
+  if (colour === COUNTY_LIGHT || colour === BOX_COLORS.none) return COUNTY_LIGHT
+  if (colour === readingColor('for', false, restrict) || colour === readingColor('for', true, restrict) || colour === BOX_COLORS.for) return readingColor('for', false, restrict)
+  if (colour === readingColor('against', false, restrict) || colour === readingColor('against', true, restrict) || colour === BOX_COLORS.against) return readingColor('against', false, restrict)
+  return NEITHER_COLOR
+}
+
 export interface StateColourInput {
   st?: StateStance
   meetings: number
@@ -204,19 +235,36 @@ export function acrossStateNote(name: string, o: { line?: string | null; against
   return said ? `Across ${name}: ${said}; not yet placed on counties.` : null
 }
 
-/** An area's fill as `n` slices (a county on the comments layer), or null where it has no side to draw. */
-export function areaSlotColours(m: AreaMeasure, restrict: boolean, n = SLOTS): string[] | null {
-  if (m.notChecked) return new Array<string>(n).fill(NOT_CHECKED.fill)
-  if (m.squares) return bandSides(m.squares, n).map((s) => (s ? (s === 'for' || s === 'against' ? readingColor(s, false, restrict) : BOX_COLORS[s]) : BOX_COLORS.none))
-  if (m.fill === 'for' || m.fill === 'against') return new Array<string>(n).fill(readingColor(m.fill, m.thin, restrict))
-  if (m.fill === 'neutral') return new Array<string>(n).fill(BOX_COLORS.neutral)
-  return null
+/**
+ * An area's fill as `n` slices (a county on the comments layer), in the three colours only (#2449): for, against, and the one
+ * grey for every other reading (neutral, mixed, none, not checked). The area has a reading, so it is never null.
+ */
+export function areaSlotColours(m: AreaMeasure, restrict: boolean, n = SLOTS): string[] {
+  if (m.notChecked) return new Array<string>(n).fill(NEITHER_COLOR)
+  if (m.squares) return bandSides(m.squares, n).map((s) => (s === 'for' || s === 'against' ? readingColor(s, false, restrict) : NEITHER_COLOR))
+  if (m.fill === 'for' || m.fill === 'against') return new Array<string>(n).fill(readingColor(m.fill, false, restrict))
+  return new Array<string>(n).fill(NEITHER_COLOR)
+}
+
+/** The three-colour fill of a county from slices (a speaker split or a reading): for or against by share, else the grey. */
+export function countySolid(colours: readonly string[], restrict: boolean): string {
+  const f = readingColor('for', false, restrict)
+  const a = readingColor('against', false, restrict)
+  const nf = colours.filter((c) => c === f).length
+  const na = colours.filter((c) => c === a).length
+  if (nf === 0 && na === 0) return NEITHER_COLOR
+  if (na === 0) return f
+  if (nf === 0) return a
+  const share = na / (na + nf)
+  if (share >= LEAN_SHARE) return a
+  if (1 - share >= LEAN_SHARE) return f
+  return NEITHER_COLOR
 }
 
 /** A speaker split (a v1 topic's county, from its governments' counted speakers) as `n` slices, or null with no speakers. */
 export function countsSlotColours(c: StanceCounts, n = SLOTS): string[] | null {
   if (speakersOf(c) <= 0) return null
-  return bandSides(c, n).map((s) => (s ? BOX_COLORS[s] : BOX_COLORS.none))
+  return bandSides(c, n).map((s) => (s === 'for' || s === 'against' ? BOX_COLORS[s] : NEITHER_COLOR))
 }
 
 /** Share of the sided readings one side needs to colour an area as "leaned" and "mostly" (the waffle's own thresholds). */
@@ -276,18 +324,24 @@ export interface CountyFill {
   colour: string
   /** True when the county's own readings reach the rule; false when it shows its state's national colour. */
   own: boolean
+  /** True for a county with no meetings: the light base, not its state's colour. */
+  blank?: boolean
 }
 
 /**
- * #2431 (owner: "Counties should be color coded by state on comments"): every county of the drilled state has a fill on the
- * states' own scale. A county whose readings reach the rule takes its own colours; any other takes its state's national
- * colours, so the drilled map is never blank or white. Pure; the ids are the state's county feature ids.
+ * #2431 (owner: "Counties should be color coded by state on comments"), narrowed to three colours by #2449: a county whose
+ * readings reach the rule takes its own for / against / grey; any other with meetings takes its state's colour (as one of the
+ * three, drawn pale); a county with no meetings, where `meetings` says so, is the light base. Pure; the ids are the state's
+ * county feature ids.
  */
-export function countyFills(ids: readonly string[], own: ReadonlyMap<string, readonly string[]>, state: string, restrict = false): Map<string, CountyFill> {
+export function countyFills(ids: readonly string[], own: ReadonlyMap<string, readonly string[]>, state: string, restrict = false, meetings?: ReadonlyMap<string, number>): Map<string, CountyFill> {
   const out = new Map<string, CountyFill>()
+  const inherited = threeColour(state, restrict)
   for (const id of ids) {
     const c = own.get(id)
-    out.set(id, c ? { colour: solidColour(c, restrict), own: true } : { colour: state, own: false })
+    if (c) out.set(id, { colour: countySolid(c, restrict), own: true })
+    else if (meetings && (meetings.get(id) ?? 0) <= 0) out.set(id, { colour: COUNTY_LIGHT, own: false, blank: true })
+    else out.set(id, { colour: inherited, own: false })
   }
   return out
 }
@@ -297,7 +351,7 @@ export function countyFills(ids: readonly string[], own: ReadonlyMap<string, rea
  * show Alabama's colour." Null when there is nothing to say (no counties, or all of them carry their own).
  */
 export function countySourceNote(stateName: string, fills: ReadonlyMap<string, CountyFill>): string | null {
-  const total = fills.size
+  const total = [...fills.values()].filter((f) => !f.blank).length
   const own = [...fills.values()].filter((f) => f.own).length
   if (total === 0 || own === total) return null
   if (own === 0) return `No county has a reading of its own yet; every county shows ${stateName}'s overall lean, drawn pale.`
