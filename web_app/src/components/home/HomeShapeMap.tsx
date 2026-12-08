@@ -28,6 +28,7 @@ import SiteMarks, { StateSiteBubbles } from '../stance/SiteMarks'
 import SiteCard, { useSiteCard } from '../stance/SiteCard'
 import QuoteCard from '../stance/QuoteCard'
 import { MAP_CARD_EXCERPT_CHARS, resolveVideoId, startFromUrl } from '../stance/quoteCardUtils'
+import { RANK_INK } from './storyColors'
 import { useMapCardSlot } from '../stance/MapCardSlot'
 import { splitCountyKey } from '../stance/countyMapKey'
 import { layerNote, ownLayer, parseLayer, resolveLayer, type PickableLayer } from '../stance/mapLayer'
@@ -731,12 +732,12 @@ export default function HomeShapeMap(p: Props) {
               <p className="mt-0.5 text-3xl font-bold leading-none text-stone-900" data-callout-value="">{callout.value}</p>
               <p className="mt-1 text-xs text-stone-600">{callout.label}</p>
               {callout.split && <p className="mt-0.5 text-xs font-semibold text-stone-700">{callout.split}</p>}
-              {callout.rank && <p className="mt-1 text-xs font-bold text-teal-800" data-callout-rank="">{callout.rank}</p>}
+              {callout.rank && <p className="mt-1 text-xs font-bold text-stone-800" data-callout-rank="">{callout.rank}</p>}
               {callout.line && <p className="mt-1 text-xs text-stone-600">{callout.line}</p>}
               {strip && callout.rank && (
                 <svg viewBox={`0 0 ${strip.bars.length * 4} 20`} className="mt-1 block h-5 w-full" preserveAspectRatio="none" aria-hidden="true" data-callout-strip="">
                   {strip.bars.map((b, k) => (
-                    <rect key={k} x={k * 4 + 0.5} width={3} y={20 - Math.max(1.5, b * 20)} height={Math.max(1.5, b * 20)} fill={k === strip.at ? '#0f766e' : '#cbd5e1'} />
+                    <rect key={k} x={k * 4 + 0.5} width={3} y={20 - Math.max(1.5, b * 20)} height={Math.max(1.5, b * 20)} fill={k === strip.at ? RANK_INK : '#cbd5e1'} />
                   ))}
                 </svg>
               )}
