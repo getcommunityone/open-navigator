@@ -82,6 +82,8 @@ Beyond counted speakers, both maps show an **AI reading** of each data center me
 
 **Changed 8 Dec 2026 ([#2445](https://github.com/getcommunityone/open-navigator/issues/2445)):** the "Bubble size = meetings" key under the state maps draws circles, matching the round bubbles on the map; the page's square-corner style had turned them into squares.
 
+**Changed 8 Dec 2026 ([#2451](https://github.com/getcommunityone/open-navigator/issues/2451)):** on the home page's state map, the "← Back to the United States map" button stays in view just below the site header while you scroll through the map, instead of scrolling away above the Question and Compare menus.
+
 **Changed 8 Dec 2026 ([#2449](https://github.com/getcommunityone/open-navigator/issues/2449)):** the state county maps use three colours on Comments: a county is green where the public or officials were for, red where against, and one grey where it has meetings but neither side leads (no side, neutral, mixed, or not read yet). A county with no meetings stays light. The graded meeting greys, the plum "no side" and the light "thin" tints are gone from these maps, and the key lists For, Against and Neither. With Compare set to Voting officials, the state map keeps shaded counties instead of falling back to town circles.
 
 - A town's ring grows with its meetings on record, on a square-root scale so its area follows the count, from half a grid step to 2.4 steps, so the busiest town's ring is several times the area of a quiet one's (#2342). The key reads **Circle: a city or town with meetings (bigger = more meetings)**. The page's own town keeps its larger, dark ring.
