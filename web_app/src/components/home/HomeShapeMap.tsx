@@ -121,6 +121,8 @@ interface Props {
   onSettled?: () => void
   /** #2433: the city the page is scoped to; with it, its county is outlined and its town marked on the drilled state. */
   scopeCity?: string | null
+  /** The what-happens-next rows (#2484), drawn in the drilled state's right-hand place card. */
+  kpis?: ReactNode
   highlight?: string | null
   onDrillStart?: (stateCode: string) => void
   href: (stateCode: string) => string
@@ -725,6 +727,7 @@ export default function HomeShapeMap(p: Props) {
               {callout.split && <p className="mt-0.5 text-xs font-semibold text-stone-700">{callout.split}</p>}
               {callout.rank && <p className="mt-1 text-xs font-bold text-teal-800" data-callout-rank="">{callout.rank}</p>}
               {callout.line && <p className="mt-1 text-xs text-stone-600">{callout.line}</p>}
+              {mapState && p.kpis}
               {strip && callout.rank && (
                 <svg viewBox={`0 0 ${strip.bars.length * 4} 20`} className="mt-1 block h-5 w-full" preserveAspectRatio="none" aria-hidden="true" data-callout-strip="">
                   {strip.bars.map((b, k) => (

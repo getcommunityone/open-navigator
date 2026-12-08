@@ -16,7 +16,9 @@ import type { TopicStoryDef } from '../../utils/topicStories'
 import MapDrillBar from '../stance/MapDrillBar'
 import { useMapDrill } from '../../hooks/useMapDrill'
 import type { StateQuote } from './StoryStatesMap'
+import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import HomeStoryMap from './HomeStoryMap'
+import { HomeKpiRows } from './HomeOutcomesScroller'
 import { stanceFromPublicLean } from '../../utils/mapQuote'
 import { useInsightYears } from '../chart/useInsightYears'
 import { useInsightHeatConcern } from '../chart/useInsightHeatConcern'
@@ -191,6 +193,8 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
             }}
             shape={{
               topicSlug: def.slug,
+              // #2484: the what-happens-next rows in the drilled state's place card.
+              kpis: mapState ? <HomeKpiRows topic={def.slug} subject={topicNoun.toLowerCase()} stateCode={mapState} city={null} label={STATE_CODE_TO_NAME[mapState] ?? mapState} dataCenterStory={false} /> : undefined,
               scopeCity: scope.stateCode && scope.stateCode === mapState ? scope.city ?? null : null,
               siteLayer: def.slug === 'data-centers',
               cameraLayer: def.slug === 'license-plate-readers',
