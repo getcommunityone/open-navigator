@@ -8,7 +8,8 @@ import HomeOutcomesScroller, { HomeKpiRows } from './HomeOutcomesScroller'
 // state, or left unseeded for "Loading..."), so the markup is exactly what that state draws.
 const upcomingData = vi.hoisted(() => ({ current: { available: true, total: 1, pending_bills: { total: 2 }, state: 'Alabama' } as Record<string, unknown> }))
 vi.mock('../../hooks/useTopicUpcoming', () => ({ useTopicUpcoming: () => ({ isPending: false, isError: false, data: upcomingData.current, refetch: vi.fn() }) }))
-vi.mock('../../hooks/useTopicOutcomes', () => ({ useTopicOutcomes: () => ({ isPending: false, isError: false, data: { steps: { actions: { available: true, count: 4 } } }, refetch: vi.fn() }) }))
+const outcomesData = vi.hoisted(() => ({ current: { steps: { actions: { available: true, count: 4 } } } as Record<string, unknown> }))
+vi.mock('../../hooks/useTopicOutcomes', () => ({ useTopicOutcomes: () => ({ isPending: false, isError: false, data: outcomesData.current, refetch: vi.fn() }) }))
 vi.mock('../../utils/topicUpcoming', () => ({ upcomingCardLine: () => 'upcoming line' }))
 
 const FAIL = Symbol('fail')
@@ -192,12 +193,55 @@ describe('unavailable upcoming data (#2659)', () => {
     upcomingData.current = { available: false, total: 0, pending_bills: { total: 0 }, state: null }
     try {
       const s = strip({ topic: 'access-to-health-care', stateCode: null, label: 'National', dc: false })
-      expect(s['Coming up'].line).toBe('Not available for this topic yet.')
+      expect(s['Coming up'].line).toBe('Not tracked for this topic yet.')
       expect(s['Coming up'].num).not.toBe('0')
-      expect(s['State bills'].line).toBe('Not available for this topic yet.')
+      expect(s['State bills'].line).toBe('Not tracked for this topic yet.')
       expect(s['State bills'].num).not.toBe('0')
     } finally {
       upcomingData.current = { available: true, total: 1, pending_bills: { total: 2 }, state: 'Alabama' }
     }
+  })
+})
+
+describe('topics a source was never built for (#2633)', () => {
+  const FULL = { steps: { actions: { available: true, count: 4 } } }
+  const withOutcomes = (o: Record<string, unknown>, up: Record<string, unknown> | null, run: () => void) => {
+    const prevUp = upcomingData.current
+    outcomesData.current = o
+    if (up) upcomingData.current = up
+    try {
+      run()
+    } finally {
+      outcomesData.current = FULL
+      upcomingData.current = prevUp
+    }
+  }
+  const JOBS = { topic: 'jobs-and-workforce', stateCode: null, label: 'National', dc: false }
+
+  it('Votes and State bills show "—" and "Not tracked", never 0, when the topic has no rows in those marts', () => {
+    withOutcomes({ steps: { actions: { available: false, count: 0 }, bills: { available: false, count: 0 } } }, { available: false, total: 0, pending_bills: { total: 0 }, state: null }, () => {
+      const s = strip(JOBS)
+      for (const k of ['Coming up', 'Votes', 'State bills']) {
+        expect(s[k].num).toBe('—')
+        expect(s[k].line).toBe('Not tracked for this topic yet.')
+        expect(s[k].tag).toBe('div')
+      }
+    })
+  })
+  it('a covered topic with a true 0 still shows 0', () => {
+    withOutcomes({ steps: { actions: { available: true, count: 0 }, bills: { available: true, count: 0 } } }, { available: true, total: 0, pending_bills: { total: 0 }, state: 'Alabama' }, () => {
+      const s = strip({ topic: 'fluoride', stateCode: 'AL', label: 'Alabama', dc: false })
+      expect(s.Votes.num).toBe('0')
+      expect(s.Votes.line).toBe('No recorded votes or delays yet.')
+      expect(s['State bills'].num).toBe('0')
+      expect(s['Coming up'].num).toBe('0')
+    })
+  })
+  it('bills the topic does have are shown even where its upcoming list was never built', () => {
+    withOutcomes({ steps: { actions: { available: true, count: 4 }, bills: { available: true, count: 9 } } }, { available: false, total: 0, pending_bills: { total: 3 }, state: null }, () => {
+      const s = strip(JOBS)
+      expect(s['Coming up'].num).toBe('—')
+      expect(s['State bills'].num).toBe('3')
+    })
   })
 })

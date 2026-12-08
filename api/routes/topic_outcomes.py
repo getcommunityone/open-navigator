@@ -19,7 +19,8 @@ What happened next on a curated topic (#1314): the chain from the meetings where
                       ``/upcoming`` (#1302).
 
     Nothing is estimated: a step with no record has ``count: 0`` and the page says "No recorded … yet". A relation that
-    is not published answers that step as ``available: false``.
+    is not published, or one with no row at all for the topic (the topic was never built into it), answers that step as
+    ``available: false`` (#2633): the page says "not tracked for this topic yet", never a 0.
 
 ``{topic}`` is the topic's slug (``water-fluoridation``) or numeric id. Dates go on the wire as ISO strings.
 """
@@ -335,6 +336,32 @@ _UPCOMING_EX_SQL = f"""
 """
 
 
+# Coverage (#2633): whether a step's mart has ANY row for the topic, anywhere. A topic the mart was never built for answers
+# ``available: false`` ("not tracked yet"), never a 0 that reads as a fact; a covered topic with a true 0 stays available.
+_COVER_LEAN_SQL = """
+    SELECT EXISTS (
+        SELECT 1 FROM topic_meeting_lean l JOIN civicsearch_topic t ON t.topic_id = l.topic_id
+        WHERE (t.query_id = $1::text OR t.topic_id::text = $1::text)
+    ) AS covered
+"""
+_COVER_BILLS_SQL = """
+    SELECT EXISTS (
+        SELECT 1 FROM topic_legislation_bill b WHERE (b.topic_query_id = $1::text OR b.topic_id::text = $1::text)
+    ) AS covered
+"""
+_COVER_UPCOMING_SQL = """
+    SELECT EXISTS (
+        SELECT 1 FROM topic_upcoming u WHERE (u.topic_slug = $1::text OR u.topic_id::text = $1::text)
+    ) AS covered
+"""
+
+
+async def _covered(conn: Any, sql: str, key: str) -> bool:
+    """True when the mart has rows for the topic; False when it has none or the relation is not published."""
+    rows = await _try(conn, sql, key)
+    return bool(rows and rows[0]["covered"])
+
+
 async def _try(conn: Any, sql: str, *args: Any) -> list[Any] | None:
     """Rows, or None when the relation is not published (that step is then unavailable)."""
     try:
@@ -428,6 +455,10 @@ async def topic_outcomes(
                 up_rows = await _try(conn, _UPCOMING_SQL, *args)
                 up_ex = await _try(conn, _UPCOMING_EX_SQL, *args) or []
                 pend_rows = await _try(conn, _PENDING_SQL, key, state_code, 1)
+                # Data centers read their own lean mart, so the generic one is not the test for them.
+                lean_covered = True if dc else await _covered(conn, _COVER_LEAN_SQL, key)
+                bills_covered = await _covered(conn, _COVER_BILLS_SQL, key)
+                upcoming_covered = await _covered(conn, _COVER_UPCOMING_SQL, key)
         except Exception as exc:
             logger.exception("topic outcomes failed")
             span.record_exception(exc)
@@ -489,6 +520,12 @@ async def topic_outcomes(
         ),
     )
     steps.next.count = steps.next.upcoming + steps.next.pending_bills
+    # #2633: a step whose mart has no row for this topic is "not tracked yet", not a count of 0.
+    steps.public.available = steps.public.available and lean_covered
+    steps.actions.available = steps.actions.available and lean_covered
+    steps.bills.available = steps.bills.available and bills_covered
+    steps.linked_bills.available = steps.linked_bills.available and bills_covered
+    steps.next.available = steps.next.available and (upcoming_covered or bills_covered)
     return await redact_response(TopicOutcomes(
         topic=key, state_code=state_code, state=_state_name(None, state_code), city=city_name, steps=steps
     ), TEXT_FIELDS)
