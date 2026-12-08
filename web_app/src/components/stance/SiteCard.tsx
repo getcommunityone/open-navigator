@@ -1,7 +1,34 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { SITE_STYLE, type MapSite } from './siteMarkers'
+import { googleDirectionsUrl, googleSatelliteUrl } from './siteLinks'
 // #2599: the card's white background, border and shadow (qcard--card) live here; never rely on a quote card loading first.
 import './QuoteCard.css'
+
+const SiteSatellite = lazy(() => import('./SiteSatellite'))
+
+/** #2641: for one site with coordinates, a satellite map opened on request and two plain Google Maps links. */
+function FromAbove({ site }: { site: MapSite }) {
+  const [open, setOpen] = useState(false)
+  const sat = googleSatelliteUrl(site.latitude, site.longitude)
+  const dir = googleDirectionsUrl(site.latitude, site.longitude)
+  if (!sat || !dir || site.latitude == null || site.longitude == null) return null
+  return (
+    <div data-site-above="" style={{ marginTop: 6 }}>
+      <button type="button" className="folio-link-btn" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        {open ? 'Hide the view from above' : 'See it from above'}
+      </button>
+      {open && (
+        <Suspense fallback={<p className="stance-note">Loading the satellite view...</p>}>
+          <SiteSatellite lat={site.latitude} lng={site.longitude} name={site.name} />
+        </Suspense>
+      )}
+      <div>
+        <a href={sat} target="_blank" rel="noopener noreferrer">Satellite view in Google Maps</a>{' · '}
+        <a href={dir} target="_blank" rel="noopener noreferrer">Directions</a>
+      </div>
+    </div>
+  )
+}
 
 /**
  * The card a data center site mark opens (#2483): each site's name, operator, status, city and a link to its source,
@@ -26,6 +53,7 @@ export default function SiteCard({ sites, onClose }: { sites: readonly MapSite[]
                     {s.sourceName ? `Source: ${s.sourceName}` : 'Source'}
                   </a>
                 )}
+                {sites.length === 1 && <FromAbove site={s} />}
               </li>
             )
           })}
