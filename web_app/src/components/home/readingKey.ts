@@ -209,10 +209,15 @@ export function questionWords(question?: string | null): { against: string; for:
   return q ? { against: `Against: ${q}`, for: `For: ${q}` } : { against: READING_WORDS.against, for: READING_WORDS.for }
 }
 
-/** The map's subtitle line for one question (#2080): what teal and red mean, on every map. */
+/**
+ * The map's subtitle line for one question (#2080): what teal and red mean, on every map. Teal is always named first (#2465):
+ * on a restrict question (#2134) teal is "against", and the line says why, so the colours never read as switched.
+ */
 export function questionCaption(question?: string | null, restrict = false): string | null {
   const q = question?.trim()
-  return q ? `${restrict ? 'Red = for, teal = against' : 'Teal = for, red = against'}: ${q.charAt(0).toUpperCase()}${q.slice(1)}` : null
+  if (!q) return null
+  const Q = `${q.charAt(0).toUpperCase()}${q.slice(1)}`
+  return restrict ? `Teal = against, red = for: ${Q} (teal is always the side that protects residents)` : `Teal = for, red = against: ${Q}`
 }
 
 export function topicReadingKey(opts: { notChecked?: boolean; divergence?: TopicNeutral | null; neutral?: TopicNeutral; question?: string | null; restrict?: boolean } = {}): LegendItem[] {
