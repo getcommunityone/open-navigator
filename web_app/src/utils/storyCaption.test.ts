@@ -449,8 +449,9 @@ describe('conclusion headlines (#2464)', () => {
     const c = pickCaption('short-term-rentals', yearFacts(), nat)
     expect(c.kind).toBe('state_rising')
     expect(c.place).toBe('America')
-    expect(c.template[0]).toEqual({ blank: 'place' })
-    expect(captionText(c, 'short-term rentals')).toBe('America’s fastest-rising state on short-term rentals is Texas: up 2.4 times on last year.')
+    expect(c.template[0]).toBe('In the last year ')
+    expect(c.template[1]).toEqual({ blank: 'place' })
+    expect(captionText(c, 'short-term rentals')).toBe('In the last year America’s fastest-rising state on short-term rentals is Texas: up 2.4 times on last year.')
     expect(c.basis).toMatch(
       /^Texas's meetings on short-term rentals were 3\.0% of its recorded meetings in 2026 so far \(120 of 4,000\), up from 1\.3% in 2025 \(40 of 3,200\)\. Next fastest: Ohio, up 80%\. Compared as a share/,
     )

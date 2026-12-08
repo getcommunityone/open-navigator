@@ -20,8 +20,8 @@
 //   b. disagreement ("[Place] is divided on [topic]."): officials sided against the public at volume, or
 //      counted speakers split for and against.
 //   r. state_rising (#2464): where the topic is rising, as a share of recorded meetings (the topicsYoy rule), from both
-//      years' real counts: nationally the fastest-rising state with a clear lead ("[America]'s fastest-rising state on [T]
-//      is Texas: up 2.4 times on last year."), for a state its own rise ("[Ohio] is talking about [T] more and more: up
+//      years' real counts: nationally the fastest-rising state with a clear lead ("In the last year [America]'s
+//      fastest-rising state on [T] is Texas: up 2.4 times on last year.", #2513), for a state its own rise ("[Ohio] is talking about [T] more and more: up
 //      80% on last year.").
 //   c. state_gap: the place leads the other states by meetings per 100,000 residents (Census ACS population, #2094; a state
 //      needs STATE_GAP_MIN_MEETINGS and a population on record), or the places in its state by meetings; a near tie names both.
@@ -1063,7 +1063,8 @@ function stateRising(copy: CaptionCopy, facts: TopicCaptionFacts, scope: StorySc
     const then = next.growth > 1 ? `Next fastest: ${name(next)}, ${riseLabel(next.growth)}.` : ''
     return {
       kind: 'state_rising',
-      template: [P, '\u2019s fastest-rising state on ', T, ` is ${name(top)}: ${riseLabel(top.growth)} on last year.`],
+      // Owner, #2513: the title says the period first ("In the last year America’s ▾ fastest-rising state on …").
+      template: ['In the last year ', P, '\u2019s fastest-rising state on ', T, ` is ${name(top)}: ${riseLabel(top.growth)} on last year.`],
       place: 'America',
       basis: [detail(top), then, SHARE_NOTE, COVERAGE].filter(Boolean).join(' '),
       ai: false,
