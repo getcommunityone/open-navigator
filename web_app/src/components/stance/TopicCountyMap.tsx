@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
-import { layerNote, parseLayer, type PickableLayer } from './mapLayer'
+import { layerNote, parseLayer, topicSites, type PickableLayer } from './mapLayer'
 import CameraLayerFrame from './CameraLayerFrame'
 import type { ReactNode } from 'react'
 import { fetchTopicDivergence, fetchTopicPlaces, type TopicCompare, type TopicNeutral, type TopicSide } from '../../api/topics'
@@ -175,7 +175,7 @@ export default function TopicCountyMap({
       unplacedMeetings={data.unplaced_meetings}
       subject={subject}
       positions={read && !v4 && !speakerMode ? positions : undefined}
-      sites={sites.data ?? null}
+      sites={topicSites(topicSlug, sites.data)}
       sitesPending={topicSlug === DATA_CENTERS_SLUG && sites.isPending}
       layer={layer}
       onLayer={onLayer}
