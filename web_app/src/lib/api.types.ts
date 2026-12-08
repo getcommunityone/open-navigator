@@ -1002,6 +1002,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/data-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Data Requests
+         * @description Data-request issues with their status, cached for 10 minutes.
+         */
+        get: operations["list_data_requests_api_data_requests_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/data/ingest/census": {
         parameters: {
             query?: never;
@@ -3084,6 +3104,44 @@ export interface components {
             /** Items */
             items: components["schemas"]["DataCenterSite"][];
             scope: components["schemas"]["JobClaimScope"];
+        };
+        /** DataRequest */
+        DataRequest: {
+            /** Draft Url */
+            draft_url?: string | null;
+            /** Number */
+            number: number;
+            /** Organization */
+            organization?: string | null;
+            /** Send To */
+            send_to?: string | null;
+            /** Source */
+            source?: string | null;
+            /** Source Url */
+            source_url?: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "open" | "closed";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "drafted" | "sent" | "replied" | "granted" | "declined" | "no_contact" | "unknown";
+            /** Title */
+            title: string;
+            /** Updated At */
+            updated_at: string;
+            /** Url */
+            url: string;
+        };
+        /** DataRequestsResponse */
+        DataRequestsResponse: {
+            /** Fetched At */
+            fetched_at: string;
+            /** Requests */
+            requests: components["schemas"]["DataRequest"][];
         };
         /**
          * DecisionPerson
@@ -7204,6 +7262,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_data_requests_api_data_requests_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataRequestsResponse"];
                 };
             };
         };

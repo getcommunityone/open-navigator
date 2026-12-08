@@ -5,9 +5,8 @@
  * imports), so the rule is tested without rendering a map.
  */
 import { bandSides, speakersOf, type Stance, type StanceCounts } from '../../utils/boxSplit'
-import { meetingColor } from '../../lib/dotMatrix'
 import type { TopicAreaReading, TopicCompare, TopicNeutral } from '../../api/topics'
-import { BOX_COLORS, MEETING_GREYS, OFFICIAL_COLORS, leanFill, officialBands } from './storyColors'
+import { BOX_COLORS, OFFICIAL_COLORS, leanFill, officialBands } from './storyColors'
 import type { StateStance } from './StoryStatesMap'
 import {
   NOT_CHECKED,
@@ -97,11 +96,13 @@ export function stateSlotColours(i: StateColourInput, n = SLOTS): string[] {
   if (st?.readingNotChecked) return new Array<string>(n).fill(NOT_CHECKED.fill)
   const sides: Array<Stance | null> = st?.readingSquares ? bandSides(st.readingSquares, n) : st?.readingFill ? new Array<Stance | null>(n).fill(st.readingFill) : bandSides(st, n)
   const officials = !i.byMeetings && speakersOf(st) === 0 && (st?.public_against_meetings ?? 0) <= 0 ? officialBands(st, i.meetings, n) : []
-  const grey = meetingColor(i.meetings, i.maxMeetings, MEETING_GREYS, BOX_COLORS.meetings)
+  // #2635: one grey, the key's "Unknown", for a state with meetings and no reading of its own. The darker-by-meetings ramp
+  // drew four greys that the key could not tell apart.
+  const grey = BOX_COLORS.meetings
   return sides.map((side, k) => {
     if (side) return side === 'for' || side === 'against' ? readingColor(side, st?.readingThin === true, i.restrict) : BOX_COLORS[side]
     if (i.meetings > 0 && i.hasStance && officials[k]) return OFFICIAL_COLORS[officials[k]!]
-    if (i.meetings > 0) return i.hasStance ? leanFill(st, grey) : meetingColor(i.meetings, i.maxMeetings, MEETING_GREYS, BOX_COLORS.meetings)
+    if (i.meetings > 0) return i.hasStance ? leanFill(st, grey) : grey
     return BOX_COLORS.none
   })
 }
@@ -189,12 +190,27 @@ export function rankOf(values: ReadonlyMap<string, number>, id: string): Rank | 
   return { rank: above + 1, total }
 }
 
+/** #2611: the rank strip under the callout: every ranked area's bar, the highlighted one's label ("Alabama, #7"), and what
+ *  the bars are (states or counties). */
+export interface RankStripData {
+  bars: number[]
+  at: number
+  label: string | null
+  among: 'states' | 'counties'
+}
+
 /** The values of every ranked area, largest first, as 0..1 bar heights, and where `id` sits among them (a tiny strip). */
-export function rankStrip(values: ReadonlyMap<string, number>, id: string): { bars: number[]; at: number } | null {
+export function rankStrip(values: ReadonlyMap<string, number>, id: string, o: { name?: string; among?: 'states' | 'counties' } = {}): RankStripData | null {
   const ranked = [...values].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
   if (ranked.length < 2) return null
   const max = ranked[0]![1]
-  return { bars: ranked.map(([, v]) => v / max), at: ranked.findIndex(([k]) => k === id) }
+  const rank = rankOf(values, id)
+  return {
+    bars: ranked.map(([, v]) => v / max),
+    at: ranked.findIndex(([k]) => k === id),
+    label: o.name && rank ? `${o.name}, #${rank.rank}` : null,
+    among: o.among ?? 'states',
+  }
 }
 
 export interface CalloutInput {
@@ -216,6 +232,8 @@ export interface Callout {
   /** The headline number, or an em dash where no side is shown. Never a made-up figure. */
   value: string
   label: string
+  /** #2626: the label without "all against" / "all for", for a card whose Public and Officials rows already give the split. */
+  plainLabel: string
   split: string | null
   rank: string | null
   line: string | null
@@ -233,6 +251,7 @@ export function calloutFor(c: CalloutInput): Callout {
     title: c.name,
     value: has ? fmt(c.sided) : '—',
     label: has ? (oneWay ? `${took}, ${oneWay}` : took) : 'no side on record',
+    plainLabel: has ? took : 'no side on record',
     split: has && !oneWay && parts.length ? parts.join(' · ') : null,
     rank: has && c.rank ? `#${c.rank.rank} of ${c.rank.total} ${c.among}` : null,
     line: has ? null : c.line ?? null,
@@ -413,12 +432,18 @@ export function countySourceNote(_stateName: string, fills: ReadonlyMap<string, 
 
 
 /** A viewBox of exactly `aspect` (width over height) around a bounding box, grown by `pad` each side, never under `minW` wide. */
-export function fitFrame(b: [number, number, number, number], aspect: number, pad = 0.14, minW = 60): [number, number, number, number] {
-  let w = Math.max(minW, (b[2] - b[0]) * (1 + pad * 2))
+/**
+ * The camera frame for a box at the map's aspect. #2605: `rightInset` (0..1, a share of the frame's width) keeps the box in
+ * the area left of a panel drawn over the map's right edge; the frame keeps the map's aspect, the box sits in its left part.
+ */
+export function fitFrame(b: [number, number, number, number], aspect: number, pad = 0.14, minW = 60, rightInset = 0): [number, number, number, number] {
+  const keep = 1 - Math.min(0.6, Math.max(0, rightInset))
+  const area = aspect * keep
+  let w = Math.max(minW * keep, (b[2] - b[0]) * (1 + pad * 2))
   let h = Math.max(minW / aspect, (b[3] - b[1]) * (1 + pad * 2))
-  if (w / h < aspect) w = h * aspect
-  else h = w / aspect
-  return [(b[0] + b[2]) / 2 - w / 2, (b[1] + b[3]) / 2 - h / 2, w, h]
+  if (w / h < area) w = h * area
+  else h = w / area
+  return [(b[0] + b[2]) / 2 - w / 2, (b[1] + b[3]) / 2 - h / 2, w / keep, h]
 }
 
 /** One side's line in the drilled callout (#2515): the public's or the officials' meetings for and against. */

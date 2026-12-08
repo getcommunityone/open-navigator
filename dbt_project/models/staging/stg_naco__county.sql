@@ -35,7 +35,8 @@ renamed as (
                 then raw_json -> 'naco_get_county' -> 'county'
             else null
         end                                                          as inner_block,
-        raw_json
+        raw_json,
+        ingestion_date
     from source
 ),
 

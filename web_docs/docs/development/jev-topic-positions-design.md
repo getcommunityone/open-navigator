@@ -866,6 +866,10 @@ unclear and thin readings. Data centers keep their own marts.
 
 ## The default question is the most contested one (#2101, 2026-12-06)
 
+> 2026-12-08 (#2592): where every question of a topic has a colour direction, the default is now **All questions**
+> (`proposition=all`, merged by colour); the most contested pick below applies only to the other topics. See
+> [Map colour rule](./map-colour-rule.md#all-questions-merged-by-colour-2592-2026-12-08).
+
 With no `?proposition=`, the v4 topic endpoints (meetings, state map, county map, divergence, caption facts) open on the
 most contested proposition **for the scope of the request**, not on p1. Homelessness p1 ("keep existing shelters") is
 supported nearly everywhere, so a p1 map is green everywhere and hides the fight.

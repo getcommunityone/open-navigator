@@ -929,7 +929,59 @@ is kept: [Homeless shelters, food pantries and health centers](homeless-resource
 - **Government open-data shelter layers.** ArcGIS layers that city, county and state agencies publish themselves,
   listed in the `shelter_open_data_layer` seed. Each row credits its own agency and links to its layer.
 
+#### Pet-friendly shelters (linked, not loaded)
+
+People with pets are often turned away from shelters. These directories list places that keep people and their animals
+together. None is in `homeless_resource`: we link to each one, and we have asked for data where the terms say to. Terms
+were checked on 8 Dec 2026 ([#2613](https://github.com/getcommunityone/open-navigator/issues/2613)).
+
+- **Pet Help Finder**, https://www.pethelpfinder.org/ . A directory of vet care, pet food, boarding and other help for
+  pets. The site names no operator and shows no terms we could read (its pages are drawn by script). Link only.
+- **Safe Havens for Pets**, https://www.safehavensforpets.org/ . Domestic violence and homeless shelters that accept
+  animals, run by the Animal Welfare Institute. AWI's fair-use notice (https://awionline.org/fair-use-notice) says "you
+  must obtain permission from the copyright owner". Ask first: safehavens@awionline.org. Link only until then.
+- **Pets of the Homeless**, https://www.petsofthehomeless.org/get-help/ . Pet food, shelters and other help for people
+  experiencing homelessness with pets. The site answers automated readers with a bot check. Data requested from
+  info@petsofthehomeless.org: [#2574](https://github.com/getcommunityone/open-navigator/issues/2574).
+- **My Dog Is My Home**, https://www.mydogismyhome.org/ . A co-sheltering network of shelters that house people and
+  their animals together. Its robots.txt blocks AI crawlers, so we don't read it. Data requested from
+  info@mydogismyhome.org: [#2569](https://github.com/getcommunityone/open-navigator/issues/2569).
+- **DomesticShelters.org**, https://www.domesticshelters.org/help . Domestic violence shelters and programs in the U.S.
+  and Canada, filterable to pet-friendly places, run by Alliance for HOPE International. Its terms (updated 9/17/2024)
+  forbid any "robot, spider, Website search/retrieval application, or other automated device" and collecting "any
+  portion of the Content or data". Link only, never imported. Domestic violence locations are confidential, and we
+  withhold them from every source. Anyone in danger: the National Domestic Violence Hotline, 1-800-799-7233.
+
 ```bibtex
+@misc{pet_help_finder,
+ title = {Pet Help Finder},
+ url = {https://www.pethelpfinder.org/},
+ note = {Directory of help for pets. Operator and terms not stated. Linked, not loaded.}
+}
+@misc{safe_havens_for_pets,
+ author = {{Animal Welfare Institute}},
+ title = {Safe Havens for Pets},
+ url = {https://www.safehavensforpets.org/},
+ note = {Shelters that accept animals. Reuse needs AWI's permission. Linked, not loaded.}
+}
+@misc{pets_of_the_homeless,
+ author = {{Pets of the Homeless}},
+ title = {Get Help: pet-friendly shelters and resources},
+ url = {https://www.petsofthehomeless.org/get-help/},
+ note = {Linked, not loaded. Data requested (\#2574).}
+}
+@misc{my_dog_is_my_home,
+ author = {{My Dog Is My Home}},
+ title = {Co-sheltering network},
+ url = {https://www.mydogismyhome.org/},
+ note = {Linked, not loaded. Data requested (\#2569).}
+}
+@misc{domestic_shelters_org,
+ author = {{Alliance for HOPE International}},
+ title = {DomesticShelters.org: Find a Shelter or Program},
+ url = {https://www.domesticshelters.org/help},
+ note = {Terms forbid automated collection. Linked only; locations never stored.}
+}
 @misc{lifeline_988,
  author = {{988 Suicide \& Crisis Lifeline}},
  title = {988 Suicide \& Crisis Lifeline},

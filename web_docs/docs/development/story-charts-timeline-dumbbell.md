@@ -5,6 +5,8 @@ description: Design, data contract and thresholds for the story Meetings screen'
 
 # Story charts: timeline, dumbbell and unit matrix
 
+> **Trend rule:** a trend is the share of recorded meetings (or mentions per meeting), never a raw count. See [Trend measures](trend-measures.md) (#2558).
+
 **Issue:** [#1140](https://github.com/getcommunityone/open-navigator/issues/1140)
 **Status:** built (2026-11-26); thin-coverage years and the production milestone fix: [#1207](https://github.com/getcommunityone/open-navigator/issues/1207); entrance motion and the phone dumbbell fix: [#1228](https://github.com/getcommunityone/open-navigator/issues/1228)
 

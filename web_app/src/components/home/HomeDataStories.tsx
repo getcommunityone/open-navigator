@@ -96,7 +96,13 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
   })
   const pending = dcFacts.isPending
   const dcCaption = pickCaption('data-centers', dcFacts.data, scope)
-  const dcSubhead = (placeScope.resolved.heroLine ?? placeScope.resolved.reason) ?? captionSubhead(dcCaption, 'data-centers', scope)
+  // #2626: on a wide screen the map title says the shown state's count ("89 meetings where data centers came up · Alabama"), so
+  // the hero line that says it again ("Alabama had 89 meetings on data centers.") is dropped there. A phone keeps it: its map
+  // title is for screen readers only (#2518).
+  const phone = useMediaQuery(HOME_CARD_PHONE_QUERY)
+  const heroLine = phone ? placeScope.resolved.heroLine : null
+  const titleSaysCount = !phone && placeScope.resolved.heroLine != null
+  const dcSubhead = titleSaysCount ? null : (heroLine ?? placeScope.resolved.reason) ?? captionSubhead(dcCaption, 'data-centers', scope)
   const dcTopic = CAPTION_COPY['data-centers']!.topic
   // #2493: when the paragraph already gives the shown scope's meeting count ("so this shows Alabama (89 meetings)"), the grey line is not said again.
   const subheadSaysCount = (sub: string | null, basis: string | null): boolean => {
@@ -110,7 +116,6 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
   const pillSort = parsePillSort(sp.get('pillSort'))
   // The map's hover card goes in the text column, under Start (#1277), never over the map.
   const [cardSlot, setCardSlot] = useState<HTMLDivElement | null>(null)
-  const phone = useMediaQuery(HOME_CARD_PHONE_QUERY)
   // Any live topic story can be shown (#1133); a rising or heated topic with no story gets the meeting view (#1416);
   // an unknown ?topic= shows data centers.
   const topicStories = useTopicStories()
@@ -268,15 +273,6 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
     }
     return out
   }, [national.data, speakers.data, stateCode, scope.city, scope.stateCode])
-  // At state (or city) scope the hero draws the story Overview's own state map (#1307): the state's counties with its
-  // meeting towns, in the stance colours, from the same meeting-mentions place counts.
-  const statePlaces = useQuery({
-    queryKey: ['home', 'story-map', 'meeting-mentions', 'state', scope.stateCode ?? ''],
-    queryFn: () => fetchDataCenterMeetingMentions({ state: scope.stateCode, limit: 200 }),
-    enabled: Boolean(scope.stateCode),
-    staleTime: 5 * 60_000,
-    retry: 1,
-  })
   // The map drills on its own (#2304): `map_state` is the state the map shows; the story keeps its scope, and its state's
   // story is a separate link (MapDrillBar). A click on a county shows what was said there; it never opens the story.
   const dcYears = useInsightYears('data-centers', scope.stateCode ?? undefined)
@@ -324,7 +320,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
             {/* The subhead speaks only for the caption's scope (#1134): never a national claim on a place's page. */}
             {!pending && <HomeStorySubhead caption={dcCaption} topic={dcTopic} scope={scope} onPlaceApply={applyPlace} subhead={dcSubhead} />}
             {/* One sentence shows; the rest of the counts and the recordings line wait behind "How we counted". */}
-            <BasisLine text={dcCaption.basis} className="home-story-basis" hideLead={!scope.stateCode || subheadSaysCount(dcSubhead, dcCaption.basis)}>
+            <BasisLine text={dcCaption.basis} className="home-story-basis" hideLead={!scope.stateCode || titleSaysCount || subheadSaysCount(dcSubhead, dcCaption.basis)}>
               {!pending && <CoverageLine scope={scope} className="home-story-coverage" />}
             </BasisLine>
             {/* Next steps first (#1176): Start, Next story and the drill-down hint sit in the first screen. */}
@@ -382,10 +378,10 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
                   kpis: mapState ? <HomeKpiRows topic={story} subject={dcTopic} stateCode={mapState} city={scope.stateCode === mapState ? asked.city ?? null : null} label={STATE_CODE_TO_NAME[mapState] ?? mapState} dataCenterStory hideMeetingsCount={placeScope.resolved.reason && placeScope.resolved.askedName ? placeScope.resolved.askedMeetings ?? null : null} /> : undefined,
                   // #2468: the county of the city in the URL is marked even when the story steps up to the state.
                   scopeCity: scope.stateCode && scope.stateCode === mapState ? asked.city ?? null : null,
+                  calloutInSlot: Boolean(scope.stateCode && scope.stateCode === mapState),
                   siteLayer: true,
                   byState: topicStates.data?.states,
                   quotes,
-                  passages: mapOnly || !mapState ? undefined : statePlaces.data?.items,
                   stance: stance && stance.length > 0 ? stance : undefined,
                   stanceLoading: stanceQ.isLoading,
                   subject: dcTopic,

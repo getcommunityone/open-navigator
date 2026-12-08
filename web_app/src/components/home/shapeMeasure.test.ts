@@ -83,12 +83,17 @@ describe('fills, rank and callout', () => {
     expect(rankOf(v, 'GA')).toEqual({ rank: 1, total: 3 })
     expect(rankOf(v, 'TX')).toEqual({ rank: 3, total: 3 })
     expect(rankOf(v, 'WY')).toBeNull()
-    expect(rankStrip(v, 'TX')).toEqual({ bars: [1, 1, 1 / 3], at: 2 })
+    expect(rankStrip(v, 'TX')).toEqual({ bars: [1, 1, 1 / 3], at: 2, label: null, among: 'states' })
+    // #2611: the highlighted bar's label is the area's name and its rank (ties share it).
+    expect(rankStrip(v, 'GA', { name: 'Georgia', among: 'states' })).toMatchObject({ at: 1, label: 'Georgia, #1', among: 'states' })
+    expect(rankStrip(v, 'TX', { name: 'Clarke County', among: 'counties' })).toMatchObject({ label: 'Clarke County, #3', among: 'counties' })
+    // Not ranked (no side): no label.
+    expect(rankStrip(v, 'WY', { name: 'Wyoming', among: 'states' })).toMatchObject({ at: -1, label: null })
   })
 
   it('states a real headline, its rank and the split; an em dash where no side is shown', () => {
     const c = calloutFor({ name: 'Alabama', sided: 6, against: 6, for: 0, rank: { rank: 2, total: 9 }, among: 'states', unit: 'meetings' })
-    expect(c).toMatchObject({ title: 'Alabama', value: '6', split: null, label: 'meetings where the public took a side, all against', rank: '#2 of 9 states' })
+    expect(c).toMatchObject({ title: 'Alabama', value: '6', split: null, label: 'meetings where the public took a side, all against', plainLabel: 'meetings where the public took a side', rank: '#2 of 9 states' })
     const mixed = calloutFor({ name: 'Georgia', sided: 5, against: 3, for: 2, rank: null, among: 'states', unit: 'meetings' })
     expect(mixed).toMatchObject({ label: 'meetings where the public took a side', split: '3 against · 2 for' })
     const none = calloutFor({ name: 'Autauga County', sided: 0, against: 0, for: 0, rank: null, among: 'counties', unit: 'meetings', line: '3 meetings read.' })
@@ -100,6 +105,21 @@ describe('fills, rank and callout', () => {
     expect(w / h).toBeCloseTo(983 / 618, 5)
     const [, , w2, h2] = fitFrame([0, 0, 900, 100], 983 / 618)
     expect(w2 / h2).toBeCloseTo(983 / 618, 5)
+  })
+
+  it('#2605: with a right inset the box fits into the area left of the panel, aspect kept', () => {
+    const aspect = 983 / 618
+    for (const box of [[100, 100, 160, 260], [0, 0, 900, 100], [300, 50, 420, 140]] as [number, number, number, number][]) {
+      const [x, y, w, h] = fitFrame(box, aspect, 0.14, 60, 0.3)
+      expect(w / h).toBeCloseTo(aspect, 5)
+      // The box's east edge ends left of the panel (the right 30% of the frame), the west edge inside the frame.
+      expect(box[2]).toBeLessThanOrEqual(x + w * 0.7 + 1e-9)
+      expect(box[0]).toBeGreaterThanOrEqual(x - 1e-9)
+      expect(box[1]).toBeGreaterThanOrEqual(y - 1e-9)
+      expect(box[3]).toBeLessThanOrEqual(y + h + 1e-9)
+    }
+    // No inset: the fit is unchanged.
+    expect(fitFrame([100, 100, 160, 260], aspect, 0.14, 60, 0)).toEqual(fitFrame([100, 100, 160, 260], aspect))
   })
 })
 
@@ -312,5 +332,13 @@ describe('drilledCountyFill (#2533)', () => {
   it('uses the county\'s own fill once the readings are in', () => {
     expect(drilledCountyFill('counties', BOX_COLORS.against)).toBe(BOX_COLORS.against)
     expect(drilledCountyFill('state', undefined)).toBe(COUNTY_LIGHT)
+  })
+})
+
+describe('stateSlotColours one grey (#2635)', () => {
+  it('draws a state with meetings and no reading in the key\'s Unknown grey, whatever its meeting count', () => {
+    const few = stateSlotColours({ st: undefined, meetings: 1, maxMeetings: 500, hasStance: true, byMeetings: true, restrict: false })
+    const many = stateSlotColours({ st: undefined, meetings: 500, maxMeetings: 500, hasStance: true, byMeetings: true, restrict: false })
+    expect(new Set([...few, ...many])).toEqual(new Set([BOX_COLORS.meetings]))
   })
 })

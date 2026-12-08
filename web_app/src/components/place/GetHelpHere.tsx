@@ -15,6 +15,7 @@ import {
 } from '../../api/homelessResources'
 
 import HelpActions from '../actions/HelpActions'
+import { streetOnly } from '../../api/homelessResources'
 import { track } from '../../lib/analytics'
 import { asOfDate, helpEvents } from '../../utils/helpScripts'
 
@@ -42,7 +43,7 @@ function Row({ r, tag }: { r: HelpResource; tag: HelpTag }) {
   const site = safeUrl(r.website_url)
   const source = safeUrl(r.source_url)
   // A withheld row (a domestic violence shelter) shows its name, city and phone: never an address.
-  const address = r.location_withheld ? null : [r.address, r.city, r.state_code, r.zip].filter(Boolean).join(', ')
+  const address = r.location_withheld ? null : [streetOnly(r.address, r.where_inside), r.city, r.state_code, r.zip].filter(Boolean).join(', ')
   return (
     <li className="px-5 py-4" data-help-row={r.resource_id} data-withheld={r.location_withheld ? 'true' : undefined}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -56,6 +57,11 @@ function Row({ r, tag }: { r: HelpResource; tag: HelpTag }) {
       <div className="mt-1 text-sm text-gray-700">
         {r.location_withheld ? r.city : address || r.city}
       </div>
+      {!r.location_withheld && r.where_inside && (
+        <div className="mt-0.5 text-sm text-gray-900" data-help-inside="">
+          Inside: <span className="font-semibold">{r.where_inside}</span>
+        </div>
+      )}
       <div className="mt-1 flex flex-wrap gap-x-4 text-sm">
         {r.phone && (
           <a href={`tel:${r.phone.replace(/[^+\d]/g, '')}`} className="underline" onClick={() => track(helpEvents(tag).call, { state_code: r.state_code ?? undefined, method: 'tel' })}>

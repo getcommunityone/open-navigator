@@ -515,3 +515,52 @@ div.qcard-media {
     font-size: 16px;
   }
 }
+
+/* #2609: the home map's card in the wide column slot. The video and its details side by side; the speaker and the whole
+   passage under both at body size, in the page's own type, never clamped. */
+.qcard--mmq .qcard-mmq-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 10px 0;
+}
+.qcard--mmq .qcard-mmq-top .qcard-media {
+  flex: 0 0 48%;
+  width: 48%;
+  aspect-ratio: 16 / 9;
+  min-height: 0;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.qcard--mmq .qcard-mmq-meta {
+  flex: 1;
+  min-width: 0;
+}
+.qcard--mmq .qcard-mmq-meta .qcard-counts {
+  font-size: 14px;
+  font-weight: 700;
+  color: #1c1917;
+  -webkit-line-clamp: 2;
+}
+.qcard--mmq .qcard-mmq-meta .qcard-attrib {
+  margin: 2px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.qcard--mmq .qcard-mmq-meta .map-hover-open {
+  margin-top: 10px;
+}
+.qcard-mmq-quote {
+  margin: 0;
+  padding: 10px 12px 12px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: #1c1917;
+  overflow-wrap: anywhere;
+}
+.qcard-mmq-quote mark {
+  background: #fde68a;
+}
+.qcard-mmq-speaker {
+  font-weight: 700;
+}

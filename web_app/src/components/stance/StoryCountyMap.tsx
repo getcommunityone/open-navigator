@@ -29,6 +29,7 @@ import {
 import type { PublishReason, TopicAreaReading, TopicCompare, TopicDivergence, TopicNeutral, TopicSide } from '../../api/topics'
 import NotCheckedPattern from '../home/NotCheckedPattern'
 import { restrictsTopic } from '../../utils/propositionColor'
+import type { ColourWords } from '../../utils/allQuestionsWords'
 import { BOX_COLORS, LEGEND_LABEL, featPath, positionLine, stanceLine } from '../home/StoryStatesMap'
 import type { TopicPositions } from '../../utils/topicPositions'
 import {
@@ -51,7 +52,7 @@ import { useMapKeyboard, westToEast } from '../../hooks/useMapKeyboard'
 import { useChartWidth } from './useChartWidth'
 import { pickInsight, type InsightInput } from '../../utils/chartInsight'
 import { drillThen, frameOfBounds } from '../../utils/heroZoom'
-import { bubbleKeyCounts, countBubbleRadiusPx } from '../../utils/censusMapTransforms'
+import { TOWN_DOT_PX } from '../../utils/censusMapTransforms'
 import { nudgeBubbles } from '../../utils/bubbleNudge'
 import ChartFrame, { Swatch, type LegendItem } from '../chart/ChartFrame'
 import { splitCountyKey } from './countyMapKey'
@@ -169,6 +170,8 @@ interface Props {
     question?: string | null
     /** The proposition's slug (#2134): a restrict proposition draws for = red, against = teal. */
     proposition?: string | null
+    /** #2592: under All questions, what teal and red mean across the topic's questions (the key's words). */
+    colourWords?: ColourWords | null
   } | null
   /** The Compare menu (#2038), in the frame's top-right control slot. */
   compareControl?: ReactNode
@@ -201,7 +204,6 @@ const FIPS_OF_CODE: Record<string, string> = Object.fromEntries(Object.entries(S
 /** The Census bubble map's county fill (#2402): plain shapes on a light ground. */
 const COUNTY_LIGHT = '#f8fafc'
 const BUBBLE_FILL = 'rgba(15, 118, 110, 0.62)'
-const BUBBLE_MIN_LABEL_PX = 11
 const norm = (s?: string | null) => (s ?? '').trim().toLowerCase()
 
 /**
@@ -711,11 +713,8 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   // At least 13px on screen (#1835): the map's labels were too small to read.
   // Map units per screen pixel: bubble sizes and the numbers in them are set in pixels (#2402), as on the Census map.
   const unit = vbW / Math.max(240, drawnWidth || 640)
-  const ringMax = Math.max(0, ...rings.map((g) => g.place.meetings || 0))
-  const bubblePx = (p: PlaceCount) => {
-    const base = countBubbleRadiusPx(p.meetings || 0, ringMax)
-    return isScopeCity(p) ? Math.max(base, 7) : base
-  }
+  // #2548: every town is the same dot; the scope city's is a little larger. Never sized by its meeting count.
+  const bubblePx = (p: PlaceCount) => (isScopeCity(p) ? Math.max(TOWN_DOT_PX, 7) : TOWN_DOT_PX)
   const bubbleR = (p: PlaceCount) => bubblePx(p) * unit
   // #2411: the bubbles, pulled apart a few pixels where a cluster would hide the smaller ones. Sizes are the real counts';
   // only places move. A bubble that moved farther than its own radius keeps a thin leader line to its true place.
@@ -819,7 +818,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const fullKey: LegendItem[] = positionReading
     ? [
         ...(scopeCity ? [{ key: 'focus', label: `${scopeCity}’s county`, color: '#0f172a', shape: 'hatch' as const }] : []),
-        ...countyReadingKey({ divergence: showDivergenceKey ? positionReading?.neutral ?? 'exclude' : null, question: positionReading?.question, restrict }),
+        ...countyReadingKey({ divergence: showDivergenceKey ? positionReading?.neutral ?? 'exclude' : null, question: positionReading?.question, restrict, colourWords: positionReading?.colourWords }),
         ...(rings.some((g) => isSchoolDistrict(g.place)) ? [{ key: 'school', label: SCHOOL_RING_LABEL, color: HOUSE_THEME.ramp[5] ?? '#0f766e', shape: 'box' as const }] : []),
       ]
     : [
@@ -1049,24 +1048,6 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
           })}
           {/* #2454: the state's data center sites on its county shapes, about 7 screen pixels a mark. */}
           {shown === 'sites' && siteMarks.length > 0 && <SiteMarks onPick={siteCard.pick} onHover={touch ? undefined : siteCard.hover} marks={siteMarks} unit={unit * 7} near={3} />}
-          {/* The count inside the larger bubbles (#2402); every bubble shows its count on hover or focus (the hint below). */}
-          {shown === 'cities' && (
-            <g pointerEvents="none" aria-hidden="true" data-bubble-counts="">
-              {drawnRings.filter((g) => bubblePx(g.place) >= BUBBLE_MIN_LABEL_PX * 1.15).map((g) => (
-                <text
-                  key={g.place.jurisdiction_id}
-                  x={g.x}
-                  y={g.y}
-                  textAnchor="middle"
-                  dominantBaseline="central"
-                  opacity={dims(g.county) && ringHover !== g.place.jurisdiction_id ? 0.3 : 1}
-                  style={{ fontSize: unit * Math.min(14, Math.max(BUBBLE_MIN_LABEL_PX, bubblePx(g.place) * 0.7)), fontWeight: 700, fill: '#ffffff', fontFamily: 'inherit' }}
-                >
-                  {fmt(g.place.meetings || 0)}
-                </text>
-              ))}
-            </g>
-          )}
           {/* Divergence (#2038): an orange outline on a white halo and a soft tint over each county where the public and the
               voting officials took opposite sides. */}
           {divergentCounties.size > 0 && (
@@ -1148,21 +1129,6 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
           })()}
         </svg>
         </div>
-        {/* The size key (#2402): what a bubble's size means, with real counts from this state's governments. */}
-        {shown === 'cities' && ringMax > 0 && (
-          <div className="stance-bubble-key" data-bubble-key="" aria-label="Bubble size: meetings">
-            <span className="stance-bubble-key-title">Bubble size = meetings</span>
-            {bubbleKeyCounts(ringMax).map((n) => {
-              const d = countBubbleRadiusPx(n, ringMax) * 2
-              return (
-                <span key={n} className="stance-bubble-key-item">
-                  <span aria-hidden="true" style={{ width: d, height: d, borderRadius: '50%', background: BUBBLE_FILL, display: 'inline-block' }} />
-                  {fmt(n)}
-                </span>
-              )
-            })}
-          </div>
-        )}
       </div>
       {chrome ? (
       <div className="stance-map-side">
@@ -1170,8 +1136,8 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
         {hover
           ? readout(hover)
           : onDrill
-            ? `${touch ? 'Tap a county or a town to open its story.' : 'Hover a county to hear what was said; click it, or a town, to open its story.'}${shown === 'cities' ? ' Bubbles mark cities and towns with meetings, sized by how many; rounded squares mark school districts.' : ''}`
-            : `${touch ? 'Tap' : 'Hover'} a county to see its count${touch ? '' : ' and hear what was said'}.${shown === 'cities' ? ' Bubbles mark cities and towns with meetings, sized by how many; rounded squares mark school districts.' : ''}`}
+            ? `${touch ? 'Tap a county or a town to open its story.' : 'Hover a county to hear what was said; click it, or a town, to open its story.'}${shown === 'cities' ? ' Dots mark cities and towns with meetings; rounded squares mark school districts.' : ''}`
+            : `${touch ? 'Tap' : 'Hover'} a county to see its count${touch ? '' : ' and hear what was said'}.${shown === 'cities' ? ' Dots mark cities and towns with meetings; rounded squares mark school districts.' : ''}`}
       </p>
       {onTown && picked && byCounty.has(picked) === false && (
         <p className="stance-note" data-testid="county-places" role="status">No meetings on record in {countyLabel(picked)}.</p>

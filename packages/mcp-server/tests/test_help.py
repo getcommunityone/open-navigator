@@ -35,6 +35,16 @@ def test_shelter_by_place_returns_real_rows_with_source():
     first = out["items"][0]
     assert first["source"] == "HomelessShelterDirectory.org" and first["source_url"] and first["as_of"] == "2026-12-01"
     assert out["hotlines"][0]["phone"] == "211"
+    assert out["know_before_you_go"]["title"] == "Know before you go"  # #2573: appointment tips
+    assert "where_inside" in first  # #2581: suite or floor when the source gave one
+
+
+def test_where_inside_passes_through_and_never_for_withheld():
+    ctx, _ = ctx_for(_routes({"available": True, "total": 2, "items": [{**SHELTER, "where_inside": "Suite 201"},
+                                                                         {**DV, "where_inside": "Suite 9"}]}))
+    out = h.find_help(ctx, "tuscaloosa_0177256", "shelter")
+    assert out["items"][0]["where_inside"] == "Suite 201"
+    assert out["items"][1]["where_inside"] is None
 
 
 def test_domestic_violence_shelter_never_has_address_or_distance():

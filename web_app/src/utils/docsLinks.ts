@@ -20,6 +20,7 @@ export const ADMIN_GUIDE_BY_PATH: Readonly<Record<string, string>> = {
   '/admin/batch-jobs': '/development/ai-policy-analysis',
   '/admin/meeting-kinds': '/development/jev-meeting-kind-gate',
   '/admin/application-links': '/development/data-center-application-links',
+  '/admin/data-requests': '/development/data-requests',
 }
 
 /** Absolute Guide href for an admin pathname, or null when unmapped. */

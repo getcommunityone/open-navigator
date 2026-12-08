@@ -50,6 +50,12 @@ branch and pull request names it. This file adds the architecture, data, UX, doc
 - Do **not** seed components, fixtures-as-defaults, or fallback constants with realistic-looking numbers. Test fixtures stay in tests; never let them leak into a served code path.
 - When unsure whether a value is real, **treat it as unavailable** and surface the gap rather than guessing.
 
+## Trends Are Shares, Never Raw Counts (CRITICAL)
+- Any claim that a topic, question or term is **rising, falling, up or down**, or any comparison across periods or places, uses the **share of recorded meetings** (topic meetings ÷ `recorded_meeting_year` for the same place and period) or **mentions per meeting** (#2559). Never compare raw counts: our coverage grows with new sources (LocalView took transcripts from 210,668 to 356,702 in one night).
+- A plain size ("came up in 25,474 meetings") and a most-discussed ranking may use counts; they are not trends.
+- Show a share only with at least 20 recorded meetings per period and place and 3 topic meetings; below that, say it isn't comparable.
+- Details and where each feature stands: `web_docs/docs/development/trend-measures.md` (#2558).
+
 ## Database Access
 - **Host:** `localhost:5433` (ALREADY RUNNING — do not suggest new Docker PG instances).
 - **Databases:** `open_navigator` (primary) and `openstates` (source).

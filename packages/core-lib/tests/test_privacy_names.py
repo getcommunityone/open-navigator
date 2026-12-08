@@ -181,3 +181,22 @@ def test_is_school_board():
     assert is_school_board(None, "school_district")
     assert is_school_board("Tuscaloosa", None, "Board of Education regular meeting")
     assert not is_school_board("Tuscaloosa", "municipality", "City Council")
+
+
+# #2607: the Biloxi short-term rental passage served with the address in it.
+def test_caption_split_house_number_is_masked():
+    text = "that wishes to address the council? Mr. Foster. Yeah, I'm here for the short-term rental coming up at 160. 60 Brierfield Avenue. And I..."
+    out = redact_person_names(text)
+    assert "Brierfield" not in out and "160" not in out
+    assert f"coming up at {ADDRESS_MASK}" in out
+    assert "Mr. F." in out
+
+
+def test_house_address_with_no_cue_is_masked():
+    out = redact_person_names("The rental is 412 N. Oak Street and it is loud every weekend.")
+    assert "Oak Street" not in out and ADDRESS_MASK in out
+
+
+def test_measurements_and_routes_are_not_addresses():
+    for text in ("The site is 300 acres on Ridge Road.", "They want 20 homes along Mill Creek Road.", "Traffic on Route 9 is bad."):
+        assert ADDRESS_MASK not in (redact_person_names(text) or "")

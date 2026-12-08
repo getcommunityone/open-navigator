@@ -87,6 +87,11 @@ schema:
     name: address
     logicalType: string
     physicalType: text
+  - id: where_inside
+    name: where_inside
+    logicalType: string
+    physicalType: text
+    description: 'Where inside the building, as the source wrote it in the address: suite, floor, unit, room or a named building ("Suite 201", "2nd Floor", "North Pavilion"). Null when the address names none, and when the location is withheld (#2581).'
   - id: city
     name: city
     logicalType: string

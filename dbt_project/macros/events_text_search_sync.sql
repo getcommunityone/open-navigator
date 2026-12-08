@@ -19,8 +19,12 @@ where not exists (
         where trim(b.video_id) = t.video_id
           and lower(coalesce(trim(b.transcript_source), '')) not like 'excluded:%'
           and lower(coalesce(trim(b.transcript_source), '')) not like 'tombstone:%'
-      )
-   or t.video_id in (select video_id from {{ ref('int_youtube_gated_video') }});
+      );
+
+{#- #2552: a separate statement, not OR'd into the one above: an OR'd NOT EXISTS can't be planned as a hash
+    anti-join, so it ran row by row against bronze (23+ minutes before it was cancelled). -#}
+delete from {{ this }} t
+where t.video_id in (select video_id from {{ ref('int_youtube_gated_video') }});
 
 delete from {{ this }} t
 using {{ source('bronze', 'bronze_event_youtube_transcript') }} b

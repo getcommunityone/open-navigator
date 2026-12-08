@@ -24,3 +24,18 @@ describe('analytics (#2323)', () => {
     expect(shouldLoadAnalytics({ hostname: 'www.communityone.com', doNotTrack: null, gpc: true })).toBe(false)
   })
 })
+
+describe('sign-in events (#2595)', () => {
+  it('reads a new account as sign_up and a returning one as login, with only the provider', async () => {
+    const { authEventFromSearch } = await import('./analytics')
+    expect(authEventFromSearch('?token=t&auth=sign_up&auth_method=google')).toEqual({ name: 'sign_up', method: 'google' })
+    expect(authEventFromSearch('?state=AL&token=t&auth=login&auth_method=github')).toEqual({ name: 'login', method: 'github' })
+  })
+  it('sends nothing on an error, without a token, or for an unknown value', async () => {
+    const { authEventFromSearch } = await import('./analytics')
+    expect(authEventFromSearch('?error=denied&token=t&auth=login&auth_method=google')).toBeNull()
+    expect(authEventFromSearch('?auth=login&auth_method=google')).toBeNull()
+    expect(authEventFromSearch('?token=t&auth=signup&auth_method=google')).toBeNull()
+    expect(authEventFromSearch('?token=t&auth=login&auth_method=me@x.com')).toBeNull()
+  })
+})

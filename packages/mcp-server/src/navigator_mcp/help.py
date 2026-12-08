@@ -14,6 +14,7 @@ from typing import Any
 
 from navigator_mcp.actions import directions_url
 from navigator_mcp.api import APIError
+from navigator_mcp.scripts import know_before_you_go
 
 FIND_HELP_VERSION = "1.0.0"
 
@@ -88,6 +89,8 @@ def _item(row: dict[str, Any]) -> dict[str, Any]:
         "phone": row.get("phone"),
         # A domestic violence shelter keeps its location private: city only, never a street or a distance.
         "address": None if withheld else row.get("address"),
+        # #2581: the suite, floor or building the source wrote; null when it names none.
+        "where_inside": None if withheld else row.get("where_inside"),
         # #2522: a Google Maps directions link; never for a withheld (domestic violence) location.
         "directions_url": None if withheld else directions_url(
             row.get("name"), row.get("address"), row.get("city"), row.get("state_code"),
@@ -165,6 +168,8 @@ def find_help(
         )
     elif out["total"] > len(items):
         out["note"] = f"Showing the first {len(items)} of {out['total']}."
+    if items:
+        out["know_before_you_go"] = know_before_you_go("appointment")  # #2573
     return _with_attribution(out, ["Each item names its source; check hours and eligibility with the place itself."])
 
 
@@ -309,6 +314,8 @@ def local_issue(ctx, place: str, topic: str, limit: int = 5) -> dict[str, Any]:
         lambda: get("/api/officials/contacts", {**scope, "limit": limit}) if where.state_code else {}, _officials
     )
     out["available"] = any(out[k]["available"] for k in ("said", "decided", "next", "groups", "who_decides"))
+    if out["next"]["items"]:
+        out["know_before_you_go"] = know_before_you_go("meeting")  # #2573
 
     notes = [
         "To comment, open the next meeting's agenda (its source link): it gives the public comment rules.",

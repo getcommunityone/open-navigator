@@ -171,6 +171,11 @@ api_ready AS (
         -- Links
         w.website_url,
 
+        -- #2577: a real government (Census FUNCSTAT A active, B/C consolidated). Census-designated
+        -- places and statistical county subdivisions (S) have no government and no website, so
+        -- website coverage counts only rows where this is true.
+        COALESCE(j.funcstat IN ('A', 'B', 'C'), FALSE) AS is_government,
+
         -- Search blob: name + state + type (+ county when present)
         TRIM(
             CONCAT_WS(' ',

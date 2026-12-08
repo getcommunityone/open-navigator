@@ -11,8 +11,11 @@ import { STATE_FIPS_TO_CODE } from '../../utils/stateFips'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import { HOUSE_THEME } from '../../utils/houseTheme'
 import { restrictsTopic } from '../../utils/propositionColor'
+import MeetingCountTitle from './MeetingCountTitle'
+import { calloutQuestion } from './calloutQuestion'
+import type { ColourWords } from '../../utils/allQuestionsWords'
 import { sumStances, speakersOf } from '../../utils/boxSplit'
-import { bubbleKeyCounts, countBubbleRadiusPx } from '../../utils/censusMapTransforms'
+import { TOWN_DOT_PX } from '../../utils/censusMapTransforms'
 import { placeTownLabels } from '../stance/townLabels'
 import { MAP_MIN_LABEL_PX, labelUnits } from '../../utils/mapFit'
 import { nudgeBubbles } from '../../utils/bubbleNudge'
@@ -21,7 +24,8 @@ import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion'
 import { useMapKeyboard } from '../../hooks/useMapKeyboard'
 import { isTouchOnly, prefersStillMedia } from '../../utils/touchOnly'
 import { COUNTRY_FRAME, type ViewBox } from '../../utils/heroZoom'
-import { dataCenterQuoteNote, type TopicPositions } from '../../utils/topicPositions'
+import { quoteStanceNote, type TopicPositions } from '../../utils/topicPositions'
+import { countyPlaceNames, loadCountyPassage } from './countyPassage'
 import ChartFrame, { type LegendItem } from '../chart/ChartFrame'
 import MapSkeleton, { NATIONAL_MAP_ASPECT } from '../stance/MapSkeleton'
 import LayerSwitch from '../stance/LayerSwitch'
@@ -30,13 +34,12 @@ import SiteMarks, { StateSiteBubbles } from '../stance/SiteMarks'
 import SiteCard, { useSiteCard } from '../stance/SiteCard'
 import QuoteCard from '../stance/QuoteCard'
 import { MAP_CARD_EXCERPT_CHARS, resolveVideoId, startFromUrl } from '../stance/quoteCardUtils'
-import { RANK_INK } from './storyColors'
+import RankStrip from './RankStrip'
 import { useMapCardSlot } from '../stance/MapCardSlot'
 import { splitCountyKey } from '../stance/countyMapKey'
 import { layerNote, ownLayer, parseLayer, resolveLayer, type PickableLayer } from '../stance/mapLayer'
 import { mergePositionPlaces, stateHasRecord } from '../stance/positionPlaces'
 import { STATE_BUBBLE_KEY, drawableSites, featCentre, siteCredit, siteKey, stateSiteBubbles, toMapSite } from '../stance/siteMarkers'
-import type { MapPassage } from '../stance/StoryDotMap'
 import { townName } from '../stance/countyPlaces'
 import { scopeMark } from './scopeMark'
 import { useSearchParams } from 'react-router-dom'
@@ -73,6 +76,8 @@ import {
 import type { PlaceCount } from '../stance/StoryCountyMap'
 
 const AR = COUNTRY_FRAME[2] / COUNTRY_FRAME[3]
+/** #2605: the numbers card over the map (`md:w-56`, 224 px), its `right-2` offset (8 px) and an 8 px gap. */
+const CALLOUT_OVER_MAP_PX = 224 + 8 + 8
 const BUBBLE_FILL = 'rgba(15, 118, 110, 0.62)'
 const fmt = (n: number) => n.toLocaleString('en-US')
 const plural = (n: number, one: string, many: string) => `${fmt(n)} ${n === 1 ? one : many}`
@@ -90,8 +95,9 @@ export function warmStateMap(qc: QueryClient, o: { topicId: number; side: TopicS
   void qc.prefetchQuery(countiesTopoQuery)
   void qc.prefetchQuery(statePlacesQuery(o.topicId, code, o.side, o.proposition))
 }
+/** #2593: how long the pointer rests on a county before its passage is asked for. */
+const COUNTY_PASSAGE_DEBOUNCE_MS = 150
 const countyName = (n: string) => (/county|parish|borough|city/i.test(n) ? n : `${n} County`)
-const norm = (s?: string | null) => (s ?? '').trim().toLowerCase()
 
 interface Props {
   topicId: number
@@ -103,10 +109,9 @@ interface Props {
   stance?: StateStance[] | null
   stanceLoading?: boolean
   quotes?: Map<string, StateQuote[]>
-  passages?: MapPassage[] | null
   subject: string
   positions?: TopicPositions
-  positionReading?: { notChecked: boolean; divergence?: TopicNeutral | null; neutral?: TopicNeutral; question?: string | null; proposition?: string | null } | null
+  positionReading?: { notChecked: boolean; divergence?: TopicNeutral | null; neutral?: TopicNeutral; question?: string | null; proposition?: string | null; colourWords?: ColourWords | null } | null
   side: TopicSide
   compare: TopicCompare
   neutral: TopicNeutral
@@ -128,6 +133,8 @@ interface Props {
   onSettled?: () => void
   /** #2433: the city the page is scoped to; with it, its county is outlined and its town marked on the drilled state. */
   scopeCity?: string | null
+  /** #2544: the drilled state is the page's own place, so the numbers card may sit in the text column under Start. */
+  calloutInSlot?: boolean
   /** The what-happens-next rows (#2484), drawn in the drilled state's right-hand place card. */
   kpis?: ReactNode
   highlight?: string | null
@@ -148,7 +155,7 @@ interface Hover {
  * colour as one shape and the note says so; the towns view shows only when nothing at all can be coloured.
  */
 export default function HomeShapeMap(p: Props) {
-  const { topicId, mapState, onMapState, subject, stance, byState, quotes, passages } = p
+  const { topicId, mapState, onMapState, subject, stance, byState, quotes } = p
   const slot = useMapCardSlot(p.cardSlot ?? null)
   const phone = useMediaQuery(HOME_CARD_PHONE_QUERY)
   const reduced = usePrefersReducedMotion()
@@ -348,11 +355,18 @@ export default function HomeShapeMap(p: Props) {
   const showSites = choice.layer === 'sites'
   const showTowns = Boolean(mapState) && mode === 'cities' && !showSites
 
+  // #2518/#2544: on a wide screen the numbers card sits in the text column under Start on the page's own place; else over the
+  // map's right edge (on a phone it follows the key under the map).
+  const calloutInColumn = !phone && Boolean(slot) && Boolean(p.calloutInSlot)
   // --- The camera.
+  // #2605: with the numbers card over the map's right edge, the drilled state is fitted into the area left of it (the card's
+  // width, its offset and a gap), so no county hides behind the card. In the column or on a phone the fit is unchanged.
+  const calloutOverMap = Boolean(mapState) && !phone && !calloutInColumn
+  const rightInset = calloutOverMap && drawnW > 0 ? CALLOUT_OVER_MAP_PX / drawnW : 0
   const target: ViewBox = useMemo(() => {
     const f = mapState ? featByCode.get(mapState) : null
-    return f ? fitFrame(f.bbox, AR) : COUNTRY_FRAME
-  }, [mapState, featByCode])
+    return f ? fitFrame(f.bbox, AR, 0.14, 60, rightInset) : COUNTRY_FRAME
+  }, [mapState, featByCode, rightInset])
   const svgReady = Boolean(statesTopo && byState != null)
   useFlyingFrame(svgRef, target, reduced, svgReady && !p.stanceLoading, { flyIn: p.flyIn, onSettled: p.onSettled })
 
@@ -454,16 +468,41 @@ export default function HomeShapeMap(p: Props) {
     mapState && shown && (shown.kind === 'county' || shown.id === mapState) && publicPlaces.data && officialsPlaces.data
       ? sideRows(areaOf(publicPlaces.data, shown.id, shown.kind), areaOf(officialsPlaces.data, shown.id, shown.kind))
       : null
-  const strip = shown ? (shown.kind === 'county' ? rankStrip(countySided, shown.id) : rankStrip(stateSidedBy, shown.id)) : null
+  // #2611: the strip's highlighted bar is labelled with the area's name and rank.
+  const strip = shown
+    ? shown.kind === 'county'
+      ? rankStrip(countySided, shown.id, { name: countyLabel(shown.id), among: 'counties' })
+      : rankStrip(stateSidedBy, shown.id, { name: stateName(shown.id), among: 'states' })
+    : null
 
   // The hover card in the page's slot: a real passage for the state (national) or for the county (drilled).
-  const hoverCode = hover?.kind === 'state' ? hover.id : null
+  // #2606: on a drilled map a neighbouring state shows no quote card; the column keeps its default until a county is hovered.
+  const hoverCode = hover?.kind === 'state' && !mapState ? hover.id : null
   const stateQuote = !touch && hoverCode ? quotes?.get(hoverCode)?.[0] : undefined
-  const countyPassage = !touch && hover?.kind === 'county' ? (passages ?? []).find((m) => m.evidence && (placed.byCounty.get(hover.id) ?? []).some((pl) => norm(pl.jurisdiction_name) === norm(m.jurisdiction_name))) : undefined
+  // #2593: the hovered county's own best passage, fetched for that county (its places' top meetings on this reading), after
+  // a short pause so a sweep across the map asks only for the county the pointer rests on; cached per county and reading.
+  const hoverCounty = !touch && hover?.kind === 'county' ? hover.id : null
+  const [passageCounty, setPassageCounty] = useState<string | null>(null)
+  useEffect(() => {
+    if (!hoverCounty) {
+      setPassageCounty(null)
+      return
+    }
+    const t = setTimeout(() => setPassageCounty(hoverCounty), COUNTY_PASSAGE_DEBOUNCE_MS)
+    return () => clearTimeout(t)
+  }, [hoverCounty])
+  const passageNames = passageCounty ? countyPlaceNames(placed.byCounty.get(passageCounty) ?? []) : []
+  const countyPassageQ = useQuery({
+    queryKey: ['topic-story', topicId, 'county-passage', shownState ?? '', passageCounty ?? '', p.side, p.proposition ?? '', passageNames.join('|')],
+    queryFn: () => loadCountyPassage(topicId, shownState ?? '', passageNames, { side: p.side, proposition: p.proposition }),
+    enabled: Boolean(shownState && passageCounty && passageNames.length),
+    staleTime: 5 * 60_000,
+  })
+  const countyPassage = hoverCounty && passageCounty === hoverCounty ? countyPassageQ.data ?? null : null
   const inlineVideo = keyNav.keyed || prefersStillMedia() ? 'click' : 'autoplay'
   const cardCounts = hoverCode ? cardCountsLine({ name: stateName(hoverCode), subject, meetings: meetings.get(hoverCode) ?? 0, sides: stanceBy.get(hoverCode)?.readingNote ?? null, missing: null, lean: null }) : null
   const card = stateQuote ? (
-    <QuoteCard className="map-hover-card" compact speakerFirst counts={cardCounts} inlineVideo={inlineVideo} place={stateQuote.place} date={stateQuote.date} quote={excerptAroundMark(stateQuote.text, MAP_CARD_EXCERPT_CHARS)} side={stateQuote.side} speakerName={stateQuote.speakerName} role={stateQuote.role} item={stateQuote.item} meeting={stateQuote.meeting} stanceNote={stateQuote.stanceNote ?? null} videoId={resolveVideoId(stateQuote.videoId, stateQuote.url)} startSeconds={stateQuote.startSeconds ?? startFromUrl(stateQuote.url)} url={stateQuote.url}>
+    <QuoteCard className="map-hover-card" compact speakerFirst layout={slot ? 'media-meta-quote' : undefined} counts={cardCounts} inlineVideo={inlineVideo} place={stateQuote.place} date={stateQuote.date} quote={slot ? stateQuote.text : excerptAroundMark(stateQuote.text, MAP_CARD_EXCERPT_CHARS)} side={stateQuote.side} speakerName={stateQuote.speakerName} role={stateQuote.role} item={stateQuote.item} meeting={stateQuote.meeting} stanceNote={stateQuote.stanceNote ?? null} videoId={resolveVideoId(stateQuote.videoId, stateQuote.url)} startSeconds={stateQuote.startSeconds ?? startFromUrl(stateQuote.url)} url={stateQuote.url}>
       {hoverCode && !mapState ? (
         <button type="button" className="map-hover-open folio-link-btn" onClick={() => drill(hoverCode)}>
           {keyNav.keyed ? `Press Enter to see ${stateName(hoverCode)}'s counties` : `Click ${stateName(hoverCode)} to see its counties`} <span aria-hidden="true">→</span>
@@ -471,7 +510,7 @@ export default function HomeShapeMap(p: Props) {
       ) : null}
     </QuoteCard>
   ) : countyPassage ? (
-    <QuoteCard className="map-hover-card" compact speakerFirst inlineVideo={inlineVideo} place={[countyPassage.jurisdiction_name, countyPassage.state_code].filter(Boolean).join(', ')} date={countyPassage.meeting_date} quote={excerptAroundMark(countyPassage.evidence ?? '', MAP_CARD_EXCERPT_CHARS)} meeting={countyPassage.meeting_title} stanceNote={dataCenterQuoteNote(countyPassage.ai_public_lean, countyPassage.ai_official_action)} videoId={resolveVideoId(countyPassage.video_id, countyPassage.jump_url, countyPassage.video_url)} startSeconds={countyPassage.start_seconds ?? startFromUrl(countyPassage.jump_url)} url={countyPassage.jump_url ?? countyPassage.video_url} speakerName={countyPassage.speaker_display_name ?? null} role={countyPassage.speaker_display_name ? countyPassage.speaker_role ?? null : null} />
+    <QuoteCard className="map-hover-card" compact speakerFirst layout={slot ? 'media-meta-quote' : undefined} inlineVideo={inlineVideo} place={[countyPassage.jurisdiction_name ?? countyPassage.city, countyPassage.state_code].filter(Boolean).join(', ')} date={countyPassage.date} quote={slot ? countyPassage.excerpt ?? '' : excerptAroundMark(countyPassage.excerpt ?? '', MAP_CARD_EXCERPT_CHARS)} meeting={countyPassage.title} stanceNote={quoteStanceNote(p.topicSlug, subject, countyPassage.public_stance)} videoId={resolveVideoId(countyPassage.video_id, countyPassage.video_url)} startSeconds={startFromUrl(countyPassage.video_url)} url={countyPassage.video_url} speakerName={countyPassage.speaker_display_name ?? null} role={countyPassage.speaker_display_name ? countyPassage.speaker_role ?? null : null} />
   ) : null
   const quoteCardShown = card && (
     <div className="map-hover-wrap" onMouseEnter={keepCard} onMouseLeave={hideSoon}>
@@ -502,7 +541,7 @@ export default function HomeShapeMap(p: Props) {
   const siteMarks = showSites ? siteList.flatMap((site) => { const pt = albersPoint(site.longitude, site.latitude); return pt ? [{ site, x: pt[0], y: pt[1] }] : [] }) : []
   const siteBubbles = nationalPlain ? stateSiteBubbles(siteMarks.map((m) => m.site), (c) => { const f = featByCode.get(c); return f ? featCentre(f) : null }, 12) : []
   const fullKey: LegendItem[] = p.positionReading
-    ? countyReadingKey({ divergence: p.positionReading.divergence, question: p.positionReading.question, restrict })
+    ? countyReadingKey({ divergence: p.positionReading.divergence, question: p.positionReading.question, restrict, colourWords: p.positionReading.colourWords })
     : countyReadingKey({ restrict })
   const anySide = Boolean(p.positionReading) || (stance ?? []).some((s) => speakersOf(s) > 0)
   const focusKey: LegendItem[] = mine && !showSites ? [{ key: 'focus', label: `${p.scopeCity}’s county`, color: '#0f172a', shape: 'box' }] : []
@@ -510,7 +549,11 @@ export default function HomeShapeMap(p: Props) {
 
   const divergentStates = p.compare === 'divergence' ? new Set([...stanceBy].filter(([, s]) => s.readingDivergent).map(([c]) => c)) : new Set<string>()
   const divergentCounties = p.compare === 'divergence' ? divergentAreas(p.divergence, 'county') : new Map<string, never>()
-  const title = mapState ? `Meetings where ${subject} came up · ${stateName(mapState)}` : `Meetings where ${subject} came up, by state`
+  // #2592: the title leads with the scope's meeting count (the panel's Meetings row): the drilled state's, else the hovered
+  // state's on the national shapes, else the nation's (the states' sum). No count: today's words.
+  const titleState = mapState ?? (hover?.kind === 'state' ? hover.id : null)
+  const titleCount = titleState ? meetings.get(titleState) ?? null : byState ? (byState ?? []).reduce((a, s) => a + Math.max(0, s.meetings), 0) : null
+  const title = <MeetingCountTitle count={titleCount} subject={subject} place={titleState ? stateName(titleState) : null} />
 
   // The notes under the map. Never "no public comments took a side" for a state the national map coloured.
   const stateNote =
@@ -523,13 +566,12 @@ export default function HomeShapeMap(p: Props) {
 
   const frameW = target[2]
   const bunit = frameW / Math.max(240, drawnW || 640)
-  const ringMax = Math.max(0, ...placed.rings.map((g) => g.place.meetings || 0))
   // #2411: the town bubbles, pulled apart a few pixels where a cluster (Birmingham and Hoover, Seattle) would hide the smaller
   // ones. Sizes are the real counts'; only places move, and a bubble that moved far keeps a leader line to its true place.
   const bubbles = (() => {
     if (!showTowns) return []
     const moved = nudgeBubbles(
-      placed.rings.map((g) => ({ id: g.place.jurisdiction_id, x: g.x, y: g.y, r: countBubbleRadiusPx(g.place.meetings || 0, ringMax) })),
+      placed.rings.map((g) => ({ id: g.place.jurisdiction_id, x: g.x, y: g.y, r: TOWN_DOT_PX })),
       { scale: bunit },
     )
     const byId = new Map(moved.map((m) => [m.id, m]))
@@ -551,24 +593,29 @@ export default function HomeShapeMap(p: Props) {
   const countiesDrawn = Boolean(mapState) && countyFeats.length > 0
   const placesFailed = Boolean(mapState) && places.isError
 
-  // #2518: on a wide screen the card sits in the text column under Start (never over the map's east edge); on a phone it
-  // follows the key under the map; with no column to hold it (a page without the slot) it stays over the map as before.
-  const calloutInColumn = !phone && Boolean(slot)
+  // #2544: only on the page's own place; after a drill from the national map the column holds the hover quote card (with its
+  // video), so the numbers card stays over the map's right edge (`calloutInColumn`, above).
   const calloutClass = calloutInColumn
     ? 'mt-3 rounded-lg border border-stone-200 bg-white p-3 shadow-sm'
     : 'mt-2 rounded-lg border border-stone-200 bg-white/95 p-3 shadow-sm md:absolute md:right-2 md:top-2 md:mt-0 md:w-56 md:max-h-[calc(100%-1rem)] md:overflow-y-auto'
-  const calloutNode = callout && (
-            <aside
-              className={calloutClass}
-              data-callout=""
-              aria-live="off"
-            >
-              <p className="text-[0.68rem] font-bold text-stone-500">{callout.title}</p>
+  // #2611: in the column the card is wide: the reading (place, number, sides, rank) on the left, the six what-happens-next
+  // rows on the right. Over the map and on a phone it stays one narrow stack.
+  const kpisShown = mapState && shown?.kind !== 'county' ? p.kpis : null
+  const readingNode = callout && (
+            <>
+              <p className="text-sm font-bold text-stone-700">{callout.title}</p>
               <p className="mt-0.5 text-3xl font-bold leading-none text-stone-900" data-callout-value="">{callout.value}</p>
-              <p className="mt-1 text-xs text-stone-600">{callout.label}</p>
+              {/* The Public and Officials rows below give the split, so the label doesn't say "all against" as well. */}
+              <p className="mt-1 text-sm text-stone-700">{sides ? callout.plainLabel : callout.label}</p>
               {callout.split && <p className="mt-0.5 text-xs font-semibold text-stone-700">{callout.split}</p>}
               {callout.rank && <p className="mt-1 text-xs font-bold text-stone-800" data-callout-rank="">{callout.rank}</p>}
               {callout.line && <p className="mt-1 text-xs text-stone-600">{callout.line}</p>}
+              {/* #2592: with one question chosen, the card says which question its counts are for. */}
+              {calloutQuestion(p.positionReading) && (
+                <p className="mt-1 text-xs text-stone-700" data-callout-question="">
+                  {calloutQuestion(p.positionReading)}
+                </p>
+              )}
               {sides && (
                 <dl className="mt-2 space-y-0.5 text-xs" data-callout-sides="">
                   {sides.map((r) => (
@@ -592,14 +639,30 @@ export default function HomeShapeMap(p: Props) {
                   ))}
                 </dl>
               )}
-              {/* #2515: the state's rows only on the state's card, never under a hovered county's name. */}
-              {mapState && shown?.kind !== 'county' && p.kpis}
-              {strip && callout.rank && (
-                <svg viewBox={`0 0 ${strip.bars.length * 4} 20`} className="mt-1 block h-5 w-full" preserveAspectRatio="none" aria-hidden="true" data-callout-strip="">
-                  {strip.bars.map((b, k) => (
-                    <rect key={k} x={k * 4 + 0.5} width={3} y={20 - Math.max(1.5, b * 20)} height={Math.max(1.5, b * 20)} fill={k === strip.at ? RANK_INK : '#cbd5e1'} />
-                  ))}
-                </svg>
+            </>
+  )
+  const stripNode = strip && callout?.rank ? <RankStrip strip={strip} /> : null
+  const calloutNode = callout && (
+            <aside
+              className={calloutClass}
+              data-callout=""
+              aria-live="off"
+            >
+              {calloutInColumn && kpisShown ? (
+                <div className="grid grid-cols-2 gap-4" data-callout-columns="">
+                  <div className="min-w-0">
+                    {readingNode}
+                    {stripNode}
+                  </div>
+                  <div className="min-w-0">{kpisShown}</div>
+                </div>
+              ) : (
+                <>
+                  {readingNode}
+                  {/* #2515: the state's rows only on the state's card, never under a hovered county's name. */}
+                  {kpisShown}
+                  {stripNode}
+                </>
               )}
             </aside>
   )
@@ -742,14 +805,6 @@ export default function HomeShapeMap(p: Props) {
                     <title>{`${townName(g.place) || g.place.jurisdiction_name}: ${plural(g.place.meetings || 0, 'meeting', 'meetings')}`}</title>
                   </circle>
                 ))}
-                {/* The count inside the larger bubbles, as the story map has it (#2409). */}
-                <g pointerEvents="none" aria-hidden="true" data-bubble-counts="">
-                  {bubbles.filter((g) => g.at.r >= 13).map((g) => (
-                    <text key={g.place.jurisdiction_id} x={g.at.x} y={g.at.y} textAnchor="middle" dominantBaseline="central" style={{ fontSize: bunit * Math.min(14, Math.max(11, g.at.r * 0.7)), fontWeight: 700, fill: '#ffffff', fontFamily: 'inherit' }}>
-                      {fmt(g.place.meetings || 0)}
-                    </text>
-                  ))}
-                </g>
                 <g pointerEvents="none" aria-hidden="true" data-town-labels="">
                   {townLabels.filter((l) => l.id !== ringHover && l.id !== scopeTownId).map((l) => (
                     <text key={l.id} x={l.x} y={l.y} textAnchor={l.anchor} dominantBaseline="central" style={{ fontSize: labelSize, fontWeight: 600, fill: '#0f172a', stroke: '#ffffff', strokeWidth: labelSize * 0.32, strokeLinejoin: 'round', paintOrder: 'stroke', fontFamily: 'inherit' }}>
@@ -791,25 +846,10 @@ export default function HomeShapeMap(p: Props) {
               </g>
             )}
           </svg>
-          {!phone && !slot && calloutNode}
+          {!phone && !calloutInColumn && calloutNode}
         </div>
       </ChartFrame>
       {phone && calloutNode}
-      {/* The size key (#2402, #2436): what a bubble's size means, with real counts from this state's governments. */}
-      {showTowns && ringMax > 0 && (
-        <div className="stance-bubble-key" data-bubble-key="" aria-label="Bubble size: meetings">
-          <span className="stance-bubble-key-title">Bubble size = meetings</span>
-          {bubbleKeyCounts(ringMax).map((n) => {
-            const d = countBubbleRadiusPx(n, ringMax) * 2
-            return (
-              <span key={n} className="stance-bubble-key-item">
-                <span aria-hidden="true" style={{ width: d, height: d, borderRadius: '50%', background: BUBBLE_FILL, display: 'inline-block' }} />
-                {fmt(n)}
-              </span>
-            )
-          })}
-        </div>
-      )}
       {calloutInColumn && cardSlotPortal(slot, calloutNode)}
       {cardSlotPortal(slot, cardShown)}
       {/* #2518: the hover hint is not drawn (the card and the key say it); a touch screen keeps its one tap line. */}
