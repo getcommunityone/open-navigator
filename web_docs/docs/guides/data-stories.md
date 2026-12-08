@@ -94,6 +94,8 @@ Beyond counted speakers, both maps show an **AI reading** of each data center me
 
 **Changed 8 Dec 2026 ([#2469](https://github.com/getcommunityone/open-navigator/issues/2469)):** when a story steps up a level because the place asked has too few meetings, a line above the headline says so at every width, for example "Tuscaloosa · 2 meetings, too few — showing Alabama". The count is the real count on record, and a link beside it goes up to the whole country. The headline and the line always name the same place, and the address keeps the place the reader chose.
 
+**Changed 8 Dec 2026 ([#2471](https://github.com/getcommunityone/open-navigator/issues/2471)):** the home story map is laid out for a phone. The map starts in the first screen, its key is visible under it, and the Start button sits just below the map instead of floating over it. On a desktop with a state shown, the empty gap above Start is gone. Text on the map controls and key is at least 13 pixels, the arrow in the hint stays with its last word, and the Compare row lines up on a phone.
+
 **Changed 8 Dec 2026 ([#2462](https://github.com/getcommunityone/open-navigator/issues/2462)):** in the story's "What's moving" list, "Watch the meeting" opens a YouTube recording in the page's video preview, at the quoted moment, like the other cards. A link to any other host stays an outside link, marked ↗.
 
 **Changed 8 Dec 2026 ([#2465](https://github.com/getcommunityone/open-navigator/issues/2465)):** the map caption always names teal first. On a question whose action is itself a restriction (clearing an encampment, camping rules), it reads "Teal = against, red = for: … (teal is always the side that protects residents)", so the colours no longer seem to switch between questions.

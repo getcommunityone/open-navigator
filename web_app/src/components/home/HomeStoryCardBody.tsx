@@ -20,7 +20,7 @@ export default function HomeStoryCardBody({ head, rest, map, textKey }: { head: 
           {head}
         </div>
         {map}
-        <div className="home-story-text" key={`${textKey}:rest`}>
+        <div className="home-story-text is-rest" key={`${textKey}:rest`}>
           {rest}
         </div>
       </>
