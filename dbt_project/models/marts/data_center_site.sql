@@ -123,7 +123,9 @@ select
     null::double precision                              as latitude,
     null::double precision                              as longitude,
     null::double precision                              as capacity_mw_planned,
-    null::double precision                              as capacity_mw_operational
+    null::double precision                              as capacity_mw_operational,
+    null::integer                                       as source_count,
+    null::text                                          as coordinate_precision
 from classified
 ),
 
@@ -159,7 +161,9 @@ select
     latitude::double precision                          as latitude,
     longitude::double precision                         as longitude,
     capacity_mw_planned::double precision               as capacity_mw_planned,
-    capacity_mw_operational::double precision           as capacity_mw_operational
+    capacity_mw_operational::double precision           as capacity_mw_operational,
+    source_count::integer                               as source_count,
+    coordinate_precision::text                          as coordinate_precision
 from registry
 )
 

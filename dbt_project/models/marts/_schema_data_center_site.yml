@@ -147,3 +147,9 @@ models:
       - name: capacity_mw_operational
         description: "Operational capacity (MW) as the registry gives it; null when not given."
         data_type: double precision
+      - name: source_count
+        description: "How many sources the registry says back this record (#2663); null for Epoch rows and when not given."
+        data_type: integer
+      - name: coordinate_precision
+        description: "How exact the point is, in the registry's word (for example 'approximate'); null for Epoch rows and when not given."
+        data_type: text
