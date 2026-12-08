@@ -61,8 +61,10 @@ export const keepsCountyShading = (compare: TopicCompare | null | undefined): bo
 /** A state-level colour as one of the three: its for / against colour in full, the light base if empty, else the one grey. */
 export function threeColour(colour: string, restrict: boolean): string {
   if (colour === COUNTY_LIGHT || colour === BOX_COLORS.none) return COUNTY_LIGHT
-  if (colour === readingColor('for', false, restrict) || colour === readingColor('for', true, restrict) || colour === BOX_COLORS.for) return readingColor('for', false, restrict)
-  if (colour === readingColor('against', false, restrict) || colour === readingColor('against', true, restrict) || colour === BOX_COLORS.against) return readingColor('against', false, restrict)
+  // #2141: a small sample keeps its lighter colour.
+  if (colour === readingColor('for', true, restrict) || colour === readingColor('against', true, restrict)) return colour
+  if (colour === readingColor('for', false, restrict) || colour === BOX_COLORS.for) return readingColor('for', false, restrict)
+  if (colour === readingColor('against', false, restrict) || colour === BOX_COLORS.against) return readingColor('against', false, restrict)
   return NEITHER_COLOR
 }
 
@@ -247,8 +249,9 @@ export function acrossStateNote(name: string, o: { line?: string | null; against
  */
 export function areaSlotColours(m: AreaMeasure, restrict: boolean, n = SLOTS): string[] {
   if (m.notChecked) return new Array<string>(n).fill(NEITHER_COLOR)
-  if (m.squares) return bandSides(m.squares, n).map((s) => (s === 'for' || s === 'against' ? readingColor(s, false, restrict) : NEITHER_COLOR))
-  if (m.fill === 'for' || m.fill === 'against') return new Array<string>(n).fill(readingColor(m.fill, false, restrict))
+  if (m.squares) return bandSides(m.squares, n).map((s) => (s === 'for' || s === 'against' ? readingColor(s, m.thin, restrict) : NEITHER_COLOR))
+  // #2141: a side from a small sample is drawn in its lighter colour.
+  if (m.fill === 'for' || m.fill === 'against') return new Array<string>(n).fill(readingColor(m.fill, m.thin, restrict))
   return new Array<string>(n).fill(NEITHER_COLOR)
 }
 
@@ -256,14 +259,20 @@ export function areaSlotColours(m: AreaMeasure, restrict: boolean, n = SLOTS): s
 export function countySolid(colours: readonly string[], restrict: boolean): string {
   const f = readingColor('for', false, restrict)
   const a = readingColor('against', false, restrict)
-  const nf = colours.filter((c) => c === f).length
-  const na = colours.filter((c) => c === a).length
+  const fl = readingColor('for', true, restrict)
+  const al = readingColor('against', true, restrict)
+  const count = (x: string) => colours.filter((c) => c === x).length
+  const nf = count(f) + count(fl)
+  const na = count(a) + count(al)
+  // #2141: the side's lighter colour when its slices are mostly the small-sample (light) ones.
+  const forColour = count(fl) > count(f) ? fl : f
+  const againstColour = count(al) > count(a) ? al : a
   if (nf === 0 && na === 0) return NEITHER_COLOR
-  if (na === 0) return f
-  if (nf === 0) return a
+  if (na === 0) return forColour
+  if (nf === 0) return againstColour
   const share = na / (na + nf)
-  if (share >= LEAN_SHARE) return a
-  if (1 - share >= LEAN_SHARE) return f
+  if (share >= LEAN_SHARE) return againstColour
+  if (1 - share >= LEAN_SHARE) return forColour
   return NEITHER_COLOR
 }
 

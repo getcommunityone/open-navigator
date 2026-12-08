@@ -181,7 +181,7 @@ describe('a county is for, against, one grey, or light (#2449)', () => {
     expect(countyShade(null, 9, false)).toBe(NEITHER_COLOR)
     expect(countyShade(null, 0, false)).toBe(NEITHER_COLOR)
   })
-  it('draws a county reading only in the three colours: no plum, no light tint, no meeting greys', () => {
+  it('draws a county reading in for, against (light for a small sample, #2141) or the grey: no plum, no meeting greys', () => {
     const mk = (over: Partial<AreaReading>) => areaMeasure({ ...areaReading(area('01001', { for_meetings: 1 })), ...over } as AreaReading)
     const colours = new Set<string>()
     for (const m of [
@@ -191,8 +191,10 @@ describe('a county is for, against, one grey, or light (#2449)', () => {
       areaMeasure(areaReading(area('01001', { against_meetings: 0, for_meetings: 0 })), 'include'),
       mk({ publishReason: 'not_validated' }),
     ]) for (const c of areaSlotColours(m, false)) colours.add(c)
-    expect([...colours].every((c) => [forC, againstC, NEITHER_COLOR].includes(c))).toBe(true)
+    expect([...colours].every((c) => [forC, againstC, readingColor('for', true, false), readingColor('against', true, false), NEITHER_COLOR].includes(c))).toBe(true)
     expect(colours.has(BOX_COLORS.neutral)).toBe(false)
+    // one meeting for: the light "for" (#2141)
+    expect(areaSlotColours(areaMeasure(areaReading(area('01001', { against_meetings: 0, for_meetings: 1 }))), false)[0]).toBe(readingColor('for', true, false))
   })
   it('a mixed county is grey, a clear lean takes its side', () => {
     const slots = (a: number, f: number) => [...new Array<string>(a).fill(againstC), ...new Array<string>(f).fill(forC)]
@@ -202,7 +204,7 @@ describe('a county is for, against, one grey, or light (#2449)', () => {
     expect(countySolid(new Array<string>(40).fill(NEITHER_COLOR), false)).toBe(NEITHER_COLOR)
   })
   it('a state colour is one of the three; a county with no meetings is also the grey, marked blank', () => {
-    expect(threeColour(readingColor('for', true, false), false)).toBe(forC)
+    expect(threeColour(readingColor('for', true, false), false)).toBe(readingColor('for', true, false))
     expect(threeColour(MEETING_GREYS[2], false)).toBe(NEITHER_COLOR)
     expect(threeColour(BOX_COLORS.neutral, false)).toBe(NEITHER_COLOR)
     expect(threeColour(BOX_COLORS.none, false)).toBe(COUNTY_LIGHT)
