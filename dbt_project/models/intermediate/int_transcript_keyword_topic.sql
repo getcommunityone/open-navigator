@@ -182,12 +182,20 @@ select distinct
 from scored s
 join transcript_place tp
     on tp.video_id = s.video_id
+-- #2447: a curated topic can require more than one phrase (curated_topic_link_rule).
+left join (
+    select t.topic_id::text as topic_id, r.min_phrase_hits
+    from {{ ref('curated_topic_link_rule') }} r
+    join {{ ref('civicsearch_topic') }} t on t.query_id = r.query_id
+) lr
+    on lr.topic_id = s.topic_id::text
 -- CivicSearch topics need >= 2 distinct phrases (generic vocabulary); a curated
 -- topic's keywords are specific, so 1 hit is a match (as question_transcript_link
 -- does for curated question aliases). Non-public recordings (#1241) are excluded
 -- here so topic_transcript_link, browse_*_transcript_count, captions, maps, and
 -- lists all count the same public meetings.
-where s.n_phrase_hits >= case when s.topic_source = 'curated' then 1 else 2 end
+-- Curated topics need curated_topic_link_rule.min_phrase_hits where set (#2447: jobs and health care need 2).
+where s.n_phrase_hits >= case when s.topic_source = 'curated' then coalesce(lr.min_phrase_hits, 1) else 2 end
   and not exists (
       select 1 from non_public_meeting npm where npm.video_id = s.video_id
   )

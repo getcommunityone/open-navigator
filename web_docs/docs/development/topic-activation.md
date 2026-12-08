@@ -45,6 +45,13 @@ On December 7, 2026 the owner added a sixth (#2292):
   job fairs and career centers, the jobs a project creates (data center jobs) and chambers of commerce. Topic 100145,
   descriptive only like health care. "Jobs" and "employment" alone are left out: they match personnel items.
 
+**Two phrases for jobs and health care (#2447).** A curated topic usually counts a meeting when one of its phrases
+appears. After the first rebuild, most jobs and health care meetings rested on a single common phrase ("new jobs",
+"chamber of commerce", "primary care"), usually a passing mention: 68% of jobs meetings and 65% of health care
+meetings, against 4% for homelessness. On December 7, 2026 the owner decided these two topics count a meeting only
+when two different phrases match. The rule lives in `dbt_project/seeds/curated_topic_link_rule.csv`; any other
+curated topic can be given one the same way.
+
 The reason: most topic maps and stories rest on readings that are thin or not yet validated. Showing five and
 auditing those first is safer than showing all of them.
 

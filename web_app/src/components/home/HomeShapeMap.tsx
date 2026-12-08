@@ -37,8 +37,8 @@ import type { MapPassage } from '../stance/StoryDotMap'
 import { townName } from '../stance/countyPlaces'
 import { scopeMark } from './scopeMark'
 import { useSearchParams } from 'react-router-dom'
-import { LEGEND_LABEL, featPath, stanceMapKey, stateMapTopologyQuery, type StateMarker, type StateQuote, type StateStance } from './StoryStatesMap'
-import { DIVERGENCE_COLORS, NOT_CHECKED, areaReading, divergentAreas, questionCaption, readingLine, topicReadingKey, type PlaceReadingFields } from './readingKey'
+import { featPath, stateMapTopologyQuery, type StateMarker, type StateQuote, type StateStance } from './StoryStatesMap'
+import { DIVERGENCE_COLORS, NOT_CHECKED, areaReading, divergentAreas, questionCaption, readingLine, countyReadingKey, type PlaceReadingFields } from './readingKey'
 import { cardCountsLine, stateCountsLine } from './stateCountsLine'
 import NotCheckedPattern from './NotCheckedPattern'
 import { useFlyingFrame } from './useFlyingFrame'
@@ -51,6 +51,9 @@ import {
   countyFills,
   leanLine,
   solidColour,
+  NEITHER_COLOR,
+  threeColour,
+  drilledMode,
   countySourceNote,
   countyFillOpacity,
   sharedColourLine,
@@ -306,15 +309,17 @@ export default function HomeShapeMap(p: Props) {
   const countyMeetings = useMemo(() => new Map([...placed.byCounty].map(([id, ps]) => [id, ps.reduce((a, x) => a + x.meetings, 0)])), [placed])
   const countiesHaveSides = [...countySided.values()].some((n) => n > 0)
   // #2431: every county is colour coded on the states' scale: its own readings where they reach the rule, else its state's colour.
-  const stateOwn = shownState ? (stateFill.get(shownState) ?? COUNTY_LIGHT) : COUNTY_LIGHT
-  const fills = useMemo(() => countyFills(countyFeats.map((f) => f.id), countyColours, stateOwn, restrict), [countyFeats, countyColours, stateOwn, restrict])
+  // #2449: Voting officials never borrow the public's state colour: a county with meetings and no officials' side is the grey.
+  const stateOwn = shownState ? (p.compare === 'officials' ? ((meetings.get(shownState) ?? 0) > 0 ? NEITHER_COLOR : COUNTY_LIGHT) : (stateFill.get(shownState) ?? COUNTY_LIGHT)) : COUNTY_LIGHT
+  const fills = useMemo(() => countyFills(countyFeats.map((f) => f.id), countyColours, stateOwn, restrict, countyMeetings), [countyFeats, countyColours, stateOwn, restrict, countyMeetings])
 
   const drilledSt = mapState ? stanceBy.get(mapState) : undefined
   const nationalSide = Boolean(drilledSt && (drilledSt.readingFill === 'for' || drilledSt.readingFill === 'against' || stateSided(drilledSt) > 0 || (drilledSt.public_against_meetings ?? 0) > 0))
   const placesReady = Boolean(mapState) && places.isSuccess && countyFeats.length > 0
   // What the drilled state shows: counties coloured by the shared measure; or, where none can carry a side but the national
   // map coloured the state, the state as one shape; or the towns when nothing is coloured at all.
-  const mode: 'loading' | 'counties' | 'state' | 'cities' = !placesReady ? 'loading' : countiesHaveSides ? 'counties' : nationalSide ? 'state' : 'cities'
+  // #2449: Voting officials stay on shaded counties; they never fall to town bubbles.
+  const mode = drilledMode({ ready: placesReady, countiesHaveSides, nationalSide, compare: p.compare })
   const hasSides = mode === 'counties' || mode === 'state'
   // Every county of the drilled state is drawn (own reading or its state's colour) once the places have answered.
   const countyLevel = Boolean(mapState) && mode !== 'loading'
@@ -389,6 +394,7 @@ export default function HomeShapeMap(p: Props) {
       const ps = placed.byCounty.get(h.id) ?? []
       const s = sumStances(ps)
       const own = fills.get(h.id)?.own
+      const blank = fills.get(h.id)?.blank
       const sn = stateName(mapState ?? shownState ?? '')
       const c = calloutFor({
         name: `${countyLabel(h.id)}, ${sn}`,
@@ -401,7 +407,7 @@ export default function HomeShapeMap(p: Props) {
         line: countyLine(h.id) ?? ((countyMeetings.get(h.id) ?? 0) > 0 ? `${plural(countyMeetings.get(h.id) ?? 0, 'meeting', 'meetings')} where ${subject} came up.` : null),
       })
       // #2431: the card says whose colour the county shows.
-      return own === false ? { ...c, line: [c.line, sharedColourLine(sn)].filter(Boolean).join(' ') } : own ? { ...c, line: c.line ?? 'Coloured by its own reading.' } : c
+      return own === false && !blank ? { ...c, line: [c.line, sharedColourLine(sn)].filter(Boolean).join(' ') } : own ? { ...c, line: c.line ?? 'Coloured by its own reading.' } : c
     }
     const code = h?.id ?? mapState
     if (!code) return null
@@ -468,8 +474,8 @@ export default function HomeShapeMap(p: Props) {
   const siteMarks = showSites ? siteList.flatMap((site) => { const pt = albersPoint(site.longitude, site.latitude); return pt ? [{ site, x: pt[0], y: pt[1] }] : [] }) : []
   const siteBubbles = nationalPlain ? stateSiteBubbles(siteMarks.map((m) => m.site), (c) => { const f = featByCode.get(c); return f ? featCentre(f) : null }, 12) : []
   const fullKey: LegendItem[] = p.positionReading
-    ? topicReadingKey({ notChecked: p.positionReading.notChecked, divergence: p.positionReading.divergence, neutral: p.positionReading.neutral, question: p.positionReading.question, restrict })
-    : [...(hasStance ? stanceMapKey.stances(LEGEND_LABEL) : []), stanceMapKey.meetingsRamp(`Meetings where ${subject} came up (darker = more meetings)`), stanceMapKey.empty()]
+    ? countyReadingKey({ divergence: p.positionReading.divergence, question: p.positionReading.question, restrict })
+    : countyReadingKey({ restrict })
   const anySide = Boolean(p.positionReading) || (stance ?? []).some((s) => speakersOf(s) > 0)
   const focusKey: LegendItem[] = mine && !showSites ? [{ key: 'focus', label: `${p.scopeCity}’s county`, color: '#0f172a', shape: 'box' }] : []
   const { key: legend, reading: readingKey } = nationalPlain ? { key: siteBubbles.length ? [STATE_BUBBLE_KEY] : [], reading: [] as LegendItem[] } : showSites ? { key: siteKey(siteMarks.map((m) => m.site)), reading: [] as LegendItem[] } : splitCountyKey([...focusKey, ...fullKey], anySide)
@@ -549,7 +555,9 @@ export default function HomeShapeMap(p: Props) {
               {stateFeats.map((f) => {
                 const code = STATE_FIPS_TO_CODE[f.id]
                 if (!code) return null
-                const fill = nationalPlain ? '#f8fafc' : showSites ? HOUSE_THEME.neutral : (stateFill.get(code) ?? COUNTY_LIGHT)
+                // #2449: around a drilled state the neighbours use the three colours only (no plum, no meeting greys).
+                const national = stateFill.get(code) ?? COUNTY_LIGHT
+                const fill = nationalPlain ? '#f8fafc' : showSites ? HOUSE_THEME.neutral : mapState && code !== mapState ? threeColour(national, restrict) : national
                 return (
                   <path
                     key={f.id}
@@ -584,9 +592,9 @@ export default function HomeShapeMap(p: Props) {
                     data-active={hover?.kind === 'county' && hover.id === f.id ? '' : undefined}
                     fill={countyFill(f.id)}
                     fillOpacity={countyFillOpacity(fills.get(f.id))}
-                    stroke="#ffffff"
-                    strokeOpacity={0.8}
-                    strokeWidth={0.7}
+                    stroke="#94a3b8"
+                    strokeOpacity={0.9}
+                    strokeWidth={0.6}
                     vectorEffect="non-scaling-stroke"
                     opacity={hover?.kind === 'county' && hover.id !== f.id ? 0.55 : 1}
                     style={{ cursor: 'pointer' }}

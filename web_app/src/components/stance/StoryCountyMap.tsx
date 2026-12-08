@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useMapCardSlot } from './MapCardSlot'
 import { CARD_HOLD_MS, cardHoldDelay } from './mapCardHold'
 import { tabBetweenMapAndCard } from './mapCardKeys'
-import { COUNTIES_ALBERS_TOPO, albersPoint, bboxOf, dotsFor, featAt, fetchTopo, meetingColor, toFeats } from '../../lib/dotMatrix'
+import { COUNTIES_ALBERS_TOPO, albersPoint, bboxOf, dotsFor, featAt, fetchTopo, toFeats } from '../../lib/dotMatrix'
 import { STATE_FIPS_TO_CODE } from '../../utils/stateFips'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import { HOUSE_THEME } from '../../utils/houseTheme'
@@ -13,20 +13,16 @@ import { dotSides, speakersOf, sumStances, type StanceCounts } from '../../utils
 import {
   areaReading,
   placeReading,
-  readingColor,
   readingSquareCounts,
-  NOT_CHECKED,
   shownFill,
-  readingThin,
   readingLine,
   compareReading,
   divergenceNote,
   divergentAreas,
   DIVERGENCE_COLORS,
   sumReadings,
-  topicReadingKey,
+  countyReadingKey,
   questionCaption,
-  anyNotChecked,
   sideNoun,
   type AreaReading,
   type ReadingFill,
@@ -34,7 +30,7 @@ import {
 import type { PublishReason, TopicAreaReading, TopicCompare, TopicDivergence, TopicNeutral, TopicSide } from '../../api/topics'
 import NotCheckedPattern from '../home/NotCheckedPattern'
 import { restrictsTopic } from '../../utils/propositionColor'
-import { BOX_COLORS, LEGEND_LABEL, MEETING_GREYS, featPath, positionLine, stanceLine, stanceMapKey } from '../home/StoryStatesMap'
+import { BOX_COLORS, LEGEND_LABEL, featPath, positionLine, stanceLine } from '../home/StoryStatesMap'
 import type { TopicPositions } from '../../utils/topicPositions'
 import {
   hasDisagreement,
@@ -59,6 +55,7 @@ import { bubbleKeyCounts, countBubbleRadiusPx } from '../../utils/censusMapTrans
 import { nudgeBubbles } from '../../utils/bubbleNudge'
 import ChartFrame, { Swatch, type LegendItem } from '../chart/ChartFrame'
 import { splitCountyKey } from './countyMapKey'
+import { countyShade, keepsCountyShading } from '../home/shapeMeasure'
 import { drawableSites, type MapSite } from './siteMarkers'
 import { layerNote, ownLayer, resolveLayer, type MapLayer, type PickableLayer, type UnplacedSplit } from './mapLayer'
 import LayerSwitch from './LayerSwitch'
@@ -494,8 +491,11 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   }
   const max = Math.max(0, ...counts.values())
   // #2233: one layer at a time. Comments only where some area is coloured for or against.
+  // #2449: Voting officials keep the shaded counties (grey where no side), never town bubbles.
   const hasSides = positionReading
-    ? [...placed.fills.values()].some((f) => f === 'for' || f === 'against') || [...placed.leans.values()].some((l) => l.public_against_meetings > 0)
+    ? (keepsCountyShading(positionReading.compare) && placed.byCounty.size > 0) ||
+      [...placed.fills.values()].some((f) => f === 'for' || f === 'against') ||
+      [...placed.leans.values()].some((l) => l.public_against_meetings > 0)
     : stances.size > 0 || captions.size > 0 || [...leans.values()].some((l) => l.public_against_meetings > 0)
   const choice = resolveLayer({ requested: requestedLayer, hasSides, hasSites: siteMarks.length > 0, hasCameras: cameraLayer, sitesPending, unplacedSides: unplacedSplit != null })
   const shown = choice.layer
@@ -507,16 +507,11 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     if (shown !== 'comments') return COUNTY_LIGHT
     const side = sides[i]
     const id = grid.dots[i]!.id
-    // Four categories (#1835, owner 2026-12-04, "map is hard to read"): against, for, neutral, and meetings
-    // with no side known (grey by count). Counted speakers, sorted comments and a reading of the meeting share the colour
-    // of the side they show; a county where only officials' position is known is grey (the table gives it).
-    if (side && positionReading && readings.get(id)?.publishReason === 'not_validated') return NOT_CHECKED.fill
-    // #2070: a county's side from 2-4 meetings with a position is drawn light.
-    if (side && positionReading && (side === 'for' || side === 'against') && readingThin(readings.get(id))) return readingColor(side, true, restrict)
-    if (side && positionReading && (side === 'for' || side === 'against')) return readingColor(side, false, restrict)
-    if (side) return BOX_COLORS[side]
-    if (n && n > 0 && (leans.get(id)?.public_against_meetings ?? 0) > 0) return BOX_COLORS.against
-    return n && n > 0 ? meetingColor(n, max, MEETING_GREYS, BOX_COLORS.meetings) : COUNTY_LIGHT
+    // #2449 (owner, 8 Dec 2026: "green if for and red if against and gray if neither"): a county is for, against, the one
+    // grey (meetings, no side leads), or the light base with no meetings. No graded greys, plum or light tints.
+    if (side === 'for' || side === 'against') return countyShade(side, n ?? 0, restrict)
+    if (!positionReading && n && n > 0 && (leans.get(id)?.public_against_meetings ?? 0) > 0) return BOX_COLORS.against
+    return countyShade(null, n ?? 0, restrict)
   }
   const compareMode = positionReading?.compare ?? 'all'
   const officialsOk = positionReading?.divergence?.officials_validated === true
@@ -809,20 +804,18 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     : { ...LEGEND_LABEL, against: 'Against', for: 'For', neutral: 'Neutral' }
   // v4 (#2016): the shared key, the same entries and words as the national and state maps; only the geometry's own entries
   // (a ring for a town, the focus county) are this map's.
-  const notChecked = positionReading ? anyNotChecked([...readings.values(), ...byPlace.map((p) => compareReading(placeReading(p), compareMode, officialsOk))]) : false
   const showDivergenceKey = compareMode === 'divergence' && officialsOk
   const fullKey: LegendItem[] = positionReading
     ? [
         ...(scopeCity ? [{ key: 'focus', label: `${scopeCity}’s county`, color: '#0f172a', shape: 'hatch' as const }] : []),
-        ...topicReadingKey({ notChecked, divergence: showDivergenceKey ? positionReading?.neutral ?? 'exclude' : null, neutral: positionReading?.neutral, question: positionReading?.question, restrict }),
+        ...countyReadingKey({ divergence: showDivergenceKey ? positionReading?.neutral ?? 'exclude' : null, question: positionReading?.question, restrict }),
         ...(rings.some((g) => isSchoolDistrict(g.place)) ? [{ key: 'school', label: SCHOOL_RING_LABEL, color: HOUSE_THEME.ramp[5] ?? '#0f766e', shape: 'box' as const }] : []),
       ]
     : [
     ...(scopeCity ? [{ key: 'focus', label: `${scopeCity}’s county`, color: '#0f172a', shape: 'hatch' as const }] : []),
-    ...(anySide ? stanceMapKey.stances(sideWords) : []),
-    stanceMapKey.meetingsRamp(anySide ? undefined : `Meetings on ${subjectWords} (darker = more meetings)`),
+    // #2449: For, Against, Neither (grey); no graded meeting greys, plum or empty row.
+    ...countyReadingKey({}).filter((i) => anySide || i.key === 'neither').map((i) => ({ ...i, label: i.key === 'neither' && !anySide ? `Meetings on ${subjectWords}` : i.key === 'for' ? sideWords.for : i.key === 'against' ? sideWords.against : i.label })),
     ...(rings.some((g) => isSchoolDistrict(g.place)) ? [{ key: 'school', label: SCHOOL_RING_LABEL, color: HOUSE_THEME.ramp[5] ?? '#0f766e', shape: 'box' as const }] : []),
-    stanceMapKey.empty(),
   ]
   // The grey rows wait in "How to read this map" when sides are drawn (#1840, #2207): the v4 question maps always draw sides.
   // #2233: the key lists only the layer shown.

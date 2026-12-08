@@ -924,3 +924,9 @@ svg[data-hero-zoom] :is(path, rect, circle, line, polyline, polygon) {
 }
 .map-drill-back:hover { background: #f0fdfa; }
 .map-drill-back:focus-visible { outline: 2px solid #0f766e; outline-offset: 2px; }
+/* #2451: the home map's Back bar stays in view (below the sticky site header) while the reader scrolls through the map. */
+.home-map-bar[data-sticky-bar] {
+  position: sticky; top: var(--site-header-h, 0px); z-index: 30;
+  background: #fff; padding-top: 6px;
+}
+.home-map-bar[data-sticky-bar] .map-drill-bar { margin-bottom: 0.4rem !important; }

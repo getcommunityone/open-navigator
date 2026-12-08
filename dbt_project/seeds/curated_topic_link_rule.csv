@@ -1,0 +1,3 @@
+query_id,min_phrase_hits,decided_on,note
+access-to-health-care,2,2026-12-07,owner: 65% of single-phrase matches were passing mentions (#2447)
+jobs-and-workforce,2,2026-12-07,owner: 68% of single-phrase matches were passing mentions (#2447)
