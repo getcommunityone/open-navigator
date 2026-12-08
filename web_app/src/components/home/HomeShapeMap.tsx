@@ -607,9 +607,9 @@ export default function HomeShapeMap(p: Props) {
               <p className="mt-0.5 text-3xl font-bold leading-none text-stone-900" data-callout-value="">{callout.value}</p>
               {/* The Public and Officials rows below give the split, so the label doesn't say "all against" as well. */}
               <p className="mt-1 text-sm text-stone-700">{sides ? callout.plainLabel : callout.label}</p>
-              {callout.split && <p className="mt-0.5 text-xs font-semibold text-stone-700">{callout.split}</p>}
-              {callout.rank && <p className="mt-1 text-xs font-bold text-stone-800" data-callout-rank="">{callout.rank}</p>}
-              {callout.line && <p className="mt-1 text-xs text-stone-600">{callout.line}</p>}
+              {callout.split && <p className="mt-0.5 text-sm font-semibold text-stone-700">{callout.split}</p>}
+              {callout.rank && <p className="mt-1 text-sm font-bold text-stone-800" data-callout-rank="">{callout.rank}</p>}
+              {callout.line && <p className="mt-1 text-sm text-stone-700">{callout.line}</p>}
               {/* #2592: with one question chosen, the card says which question its counts are for. */}
               {calloutQuestion(p.positionReading) && (
                 <p className="mt-1 text-xs text-stone-700" data-callout-question="">
@@ -617,10 +617,10 @@ export default function HomeShapeMap(p: Props) {
                 </p>
               )}
               {sides && (
-                <dl className="mt-2 space-y-0.5 text-xs" data-callout-sides="">
+                <dl className="mt-2 space-y-0.5 text-sm" data-callout-sides="">
                   {sides.map((r) => (
                     <div key={r.who} className="flex items-center gap-1.5">
-                      <dt className="w-16 font-semibold text-stone-700">{r.who}</dt>
+                      <dt className="w-[4.5rem] font-semibold text-stone-700">{r.who}</dt>
                       {r.read ? (
                         <dd className="flex items-center gap-2 text-stone-800">
                           <span className="inline-flex items-center gap-1">
