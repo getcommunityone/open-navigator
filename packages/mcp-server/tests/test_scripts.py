@@ -198,3 +198,10 @@ def test_no_step_advertises_a_course_or_names_a_tool():
     for role, spec in s.ROLES.items():
         for st in spec.get("steps", []):
             assert st["step"] != "Learn the skills" and "local_issue" not in st["how"], (role, st)
+
+
+def test_guidance_is_titled_know_before_you_by_channel():
+    assert a.get_script("family_of_incarcerated")["guidance"]["title"] == "Know before you talk"
+    assert a.get_script("family_of_incarcerated", "text")["guidance"]["title"] == "Know before you text"
+    assert s.know_before_you(("conversation", "text")) == "Know before you talk or text"
+    assert s.know_before_you(("call", "text", "email")) == "Know before you call, text or email"

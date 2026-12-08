@@ -21,6 +21,7 @@ from navigator_mcp.scripts import (
     ROLES,
     SCRIPTS_VERSION,
     family_member_guide,
+    know_before_you,
     render_resident,
     role_guide,
     self_support_guide,
@@ -198,7 +199,7 @@ def _split_guidance(out: dict[str, Any], include: bool) -> dict[str, Any]:
     out.pop("check_in_text", None)  # the same words as `script` on the text channel
     out["guidance_available"] = bool(guidance)
     if include and guidance:
-        out["guidance"] = guidance
+        out["guidance"] = {"title": know_before_you([out["channel"]]), **guidance}
     return out
 
 

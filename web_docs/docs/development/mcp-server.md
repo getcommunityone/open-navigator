@@ -111,8 +111,9 @@ The help tools follow the [help agent design](help-agent-design.md). They never 
       cameras: `conversation` or `text`.
   - **Script and guidance are kept apart (#2573).** `script` is only the words to send or say: no tips, training,
     organization names or links, and a test checks every template for this. Steps, the "what to say" lines and
-    training links come in a separate `guidance` block (`steps`, `what_to_say`, `learn_more`), which an assistant shows
-    in its own panel. `include_guidance=false` leaves the block out, and `guidance_available` says whether the role has
+    training links come in a separate `guidance` block (`title`, `steps`, `what_to_say`, `learn_more`), which an
+    assistant shows in its own panel. The panel is titled by channel: "Know before you call", "Know before you text",
+    "Know before you email", or "Know before you talk" for a conversation. `include_guidance=false` leaves the block out, and `guidance_available` says whether the role has
     one. A text meant to be forwarded never carries guidance.
 
 Nothing is invented: fields Open Navigator does not hold (`coordinates`, `duration_minutes`, Open Publica's semantic

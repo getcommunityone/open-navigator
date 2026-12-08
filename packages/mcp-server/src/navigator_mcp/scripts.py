@@ -251,6 +251,14 @@ GUIDE_CREDITS = {
 
 # Fields that are guidance for the person, never words to send (#2573). get_script returns them apart from `script`.
 GUIDANCE_KEYS = ("steps", "what_to_say", "learn_more")
+# The guidance panel's name, by channel (owner, #2573): "Know before you call", "Know before you text"...
+CHANNEL_VERBS = {"call": "call", "text": "text", "email": "email", "conversation": "talk", "visit": "go"}
+
+
+def know_before_you(channels: Any) -> str:
+    """'Know before you talk', or 'Know before you talk or text' for several channels."""
+    verbs = list(dict.fromkeys(CHANNEL_VERBS.get(c, c) for c in channels))
+    return "Know before you " + (verbs[0] if len(verbs) == 1 else ", ".join(verbs[:-1]) + " or " + verbs[-1])
 
 
 def roles() -> list[dict[str, Any]]:
@@ -358,7 +366,8 @@ def to_markdown() -> str:
                 lines.append(f"- **{h['name']}**: {how}. {h['what']}")
             lines.append("")
         if any(r.get(k) for k in GUIDANCE_KEYS):
-            lines += ["### Guidance", "", "Shown in its own panel, never inside the script; `include_guidance=false` leaves it out.", ""]
+            lines += [f"### {know_before_you(r['channels'])}", "",
+                      "Guidance, shown in its own panel and never inside the script; `include_guidance=false` leaves it out.", ""]
         if r.get("steps"):
             lines += ["#### Steps", ""]
             for i, st in enumerate(r["steps"], 1):

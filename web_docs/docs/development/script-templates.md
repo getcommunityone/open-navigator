@@ -66,9 +66,9 @@ Hey, I've been thinking about you. How are you doing, really? No pressure to rep
 - **988 Suicide & Crisis Lifeline**: 988. Call or text 988 in a crisis, any time.
 - **FindTreatment.gov**: https://findtreatment.gov. SAMHSA's locator for state-licensed mental health and substance use treatment.
 
-### Guidance
+### Know before you talk or text
 
-Shown in its own panel, never inside the script; `include_guidance=false` leaves it out.
+Guidance, shown in its own panel and never inside the script; `include_guidance=false` leaves it out.
 
 #### Steps
 
@@ -104,9 +104,9 @@ Hi, I'm having a hard time right now and could use someone to talk to.
 - **Crisis Text Line**: Text HOME to 741741. Free, 24/7 and confidential, with a volunteer Crisis Counselor. Message and data rates may apply.
 - **988 Suicide & Crisis Lifeline**: 988. Call or text 988 in a crisis, any time.
 
-### Guidance
+### Know before you text
 
-Shown in its own panel, never inside the script; `include_guidance=false` leaves it out.
+Guidance, shown in its own panel and never inside the script; `include_guidance=false` leaves it out.
 
 #### Steps
 
@@ -132,9 +132,9 @@ Hi, I'm [your name]. I work here. Is there anything I can help you find today?
 - **988 Suicide & Crisis Lifeline**: 988. Call or text 988 in a crisis, any time.
 - **Crisis Text Line**: Text HOME to 741741. Free, 24/7 and confidential, with a volunteer Crisis Counselor. Message and data rates may apply.
 
-### Guidance
+### Know before you talk
 
-Shown in its own panel, never inside the script; `include_guidance=false` leaves it out.
+Guidance, shown in its own panel and never inside the script; `include_guidance=false` leaves it out.
 
 #### Steps
 
@@ -169,9 +169,9 @@ Thinking of you today. I'll [call / write / visit] on [day]. I'm here.
 - **988 Suicide & Crisis Lifeline**: 988. Call or text 988 in a crisis, any time.
 - **Crisis Text Line**: Text HOME to 741741. Free, 24/7 and confidential, with a volunteer Crisis Counselor. Message and data rates may apply.
 
-### Guidance
+### Know before you talk or text
 
-Shown in its own panel, never inside the script; `include_guidance=false` leaves it out.
+Guidance, shown in its own panel and never inside the script; `include_guidance=false` leaves it out.
 
 #### Steps
 
@@ -202,9 +202,9 @@ I know we see [the issue] differently. I'd like to hear why it matters to you, a
 I know we see [the issue] differently. Could we talk about it over coffee this week? I want to hear your side.
 ```
 
-### Guidance
+### Know before you talk or text
 
-Shown in its own panel, never inside the script; `include_guidance=false` leaves it out.
+Guidance, shown in its own panel and never inside the script; `include_guidance=false` leaves it out.
 
 #### Steps
 
