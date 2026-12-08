@@ -1,6 +1,8 @@
-import { useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { useTopicMoving } from '../../hooks/useTopicMoving'
 import { highlightSnippet } from '../../lib/highlight'
+import MeetingVideoModal, { type MeetingVideo } from './MeetingVideoModal'
+import { movingVideo } from './movingVideo'
 import { MOVING_STATUS_LABEL, MOVING_STATUS_NOTE } from '../../utils/topicMoving'
 import './MovingPanel.css'
 
@@ -25,6 +27,13 @@ const day = (iso: string | null) =>
 export default function MovingPanel({ topic, stateCode, scopeLabel, subject }: Props) {
   const q = useTopicMoving(topic, stateCode)
   const [showAll, setShowAll] = useState(false)
+  // #2462: a YouTube recording plays in the page's video preview, like the other cards; focus returns to its button.
+  const [playing, setPlaying] = useState<MeetingVideo | null>(null)
+  const opener = useRef<HTMLButtonElement | null>(null)
+  const closeVideo = useCallback(() => {
+    setPlaying(null)
+    opener.current?.focus()
+  }, [])
   const title = (
     <p className="sc-h">
       Where {subject} is moving · {scopeLabel}
@@ -78,11 +87,27 @@ export default function MovingPanel({ topic, stateCode, scopeLabel, subject }: P
             </p>
             <p className="mv-basis">{p.status_basis}</p>
             {p.evidence_passage && <blockquote className="mv-quote">“{highlightSnippet(p.evidence_passage)}”</blockquote>}
-            {p.source_url && (
-              <a className="mv-go" href={p.source_url} target="_blank" rel="noopener noreferrer">
-                Watch the meeting →
-              </a>
-            )}
+            {(() => {
+              const video = movingVideo(p, day(p.latest_date))
+              if (video)
+                return (
+                  <button
+                    type="button"
+                    className="mv-go mv-go-btn"
+                    onClick={(e) => {
+                      opener.current = e.currentTarget
+                      setPlaying(video)
+                    }}
+                  >
+                    <span aria-hidden="true">▶</span> Watch the meeting
+                  </button>
+                )
+              return p.source_url ? (
+                <a className="mv-go" href={p.source_url} target="_blank" rel="noopener noreferrer">
+                  Watch the meeting ↗
+                </a>
+              ) : null
+            })()}
           </li>
         ))}
       </ol>
@@ -92,6 +117,7 @@ export default function MovingPanel({ topic, stateCode, scopeLabel, subject }: P
         </button>
       )}
       <p className="sc-note">{MOVING_STATUS_NOTE}</p>
+      <MeetingVideoModal video={playing} onClose={closeVideo} />
     </div>
   )
 }
