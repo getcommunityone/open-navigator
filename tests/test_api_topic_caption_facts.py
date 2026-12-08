@@ -584,3 +584,48 @@ def test_data_centers_honour_side_and_proposition(get):
 def test_data_centers_without_v4_readings_keep_the_v1_count_and_lean(get):
     d = get(dc_conn(), "data-centers").json()
     assert d["reading"] == "v1" and d["v1_basis"] is None and d["meetings"] == 1859
+
+
+# --- #2464: this year and last per state, for the "rising fastest" headline --------------------------------------------
+
+def test_states_carry_this_year_and_last_year_counts(get):
+    from datetime import UTC, datetime
+
+    year_rows = [
+        # Test stand-ins. CA: both years on record. NC: recorded both years, no topic meeting last year (a real 0).
+        {"state_code": "CA", "meetings_this_year": 120, "meetings_last_year": 40,
+         "recorded_this_year": 4000, "recorded_last_year": 3000},
+        {"state_code": "NC", "meetings_this_year": 30, "meetings_last_year": None,
+         "recorded_this_year": 900, "recorded_last_year": 800},
+        # FL: no recorded meetings last year -> that year is not on record (null), never 0.
+        {"state_code": "FL", "meetings_this_year": 10, "meetings_last_year": None,
+         "recorded_this_year": 500, "recorded_last_year": None},
+    ]
+    conn = topic_conn(routes={"FROM recorded_meeting_year": year_rows})
+    d = get(conn, "short-term-rentals").json()
+    y = datetime.now(tz=UTC).year
+    assert d["this_year"] == str(y) and d["last_year"] == str(y - 1)  # years on the wire as strings
+    by = {s["state_code"]: s for s in d["states"]}
+    assert (by["CA"]["meetings_this_year"], by["CA"]["meetings_last_year"]) == (120, 40)
+    assert (by["CA"]["recorded_this_year"], by["CA"]["recorded_last_year"]) == (4000, 3000)
+    assert by["NC"]["meetings_last_year"] == 0 and by["NC"]["recorded_last_year"] == 800
+    assert by["FL"]["meetings_last_year"] is None and by["FL"]["recorded_last_year"] is None
+    assert by["FL"]["meetings_this_year"] == 10
+    sql, params = next((s, p) for s, p in conn.calls if "FROM recorded_meeting_year" in s)
+    assert "FROM topic_meeting_year" in sql and params == (100003, y, y - 1)
+
+
+def test_state_year_counts_null_when_the_read_fails(get):
+    d = get(topic_conn(fail=("recorded_meeting_year",)), "short-term-rentals").json()
+    assert d["this_year"] is None and d["last_year"] is None
+    assert all(s["meetings_this_year"] is None and s["recorded_last_year"] is None for s in d["states"])
+    assert d["meetings"] == 4186  # the rest of the route is unaffected
+
+
+def test_state_year_counts_drop_a_share_over_100_percent():
+    out = tcf.state_year_counts([
+        {"state_code": "TX", "meetings_this_year": 50, "meetings_last_year": 9,
+         "recorded_this_year": 40, "recorded_last_year": 0},
+    ])
+    assert out["TX"] == {"meetings_this_year": None, "recorded_this_year": None,
+                         "meetings_last_year": None, "recorded_last_year": None}
