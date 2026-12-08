@@ -33,6 +33,7 @@ import { mergePositionPlaces, stateHasRecord } from '../stance/positionPlaces'
 import { STATE_BUBBLE_KEY, drawableSites, featCentre, siteCredit, siteKey, stateSiteBubbles, toMapSite } from '../stance/siteMarkers'
 import type { MapPassage } from '../stance/StoryDotMap'
 import { townName } from '../stance/countyPlaces'
+import { scopeMark } from './scopeMark'
 import { useSearchParams } from 'react-router-dom'
 import { LEGEND_LABEL, featPath, stanceMapKey, stateMapTopologyQuery, type StateMarker, type StateQuote, type StateStance } from './StoryStatesMap'
 import { DIVERGENCE_COLORS, NOT_CHECKED, areaReading, divergentAreas, questionCaption, readingLine, topicReadingKey, type PlaceReadingFields } from './readingKey'
@@ -114,6 +115,8 @@ interface Props {
   flyIn?: boolean
   /** #2431: the camera has landed (also called when it needs no flight). */
   onSettled?: () => void
+  /** #2433: the city the page is scoped to; with it, its county is outlined and its town marked on the drilled state. */
+  scopeCity?: string | null
   highlight?: string | null
   onDrillStart?: (stateCode: string) => void
   href: (stateCode: string) => string
@@ -246,6 +249,7 @@ export default function HomeShapeMap(p: Props) {
     }
     return { byCounty, rings }
   }, [placeRows, countyFeats])
+  const mine = useMemo(() => (mapState ? scopeMark(p.scopeCity, placed.byCounty, placed.rings) : null), [mapState, p.scopeCity, placed])
   const measures = useMemo<Map<string, AreaMeasure>>(
     () =>
       v4
@@ -450,7 +454,8 @@ export default function HomeShapeMap(p: Props) {
     ? topicReadingKey({ notChecked: p.positionReading.notChecked, divergence: p.positionReading.divergence, neutral: p.positionReading.neutral, question: p.positionReading.question, restrict })
     : [...(hasStance ? stanceMapKey.stances(LEGEND_LABEL) : []), stanceMapKey.meetingsRamp(`Meetings where ${subject} came up (darker = more meetings)`), stanceMapKey.empty()]
   const anySide = Boolean(p.positionReading) || (stance ?? []).some((s) => speakersOf(s) > 0)
-  const { key: legend, reading: readingKey } = nationalPlain ? { key: siteBubbles.length ? [STATE_BUBBLE_KEY] : [], reading: [] as LegendItem[] } : showSites ? { key: siteKey(siteMarks.map((m) => m.site)), reading: [] as LegendItem[] } : splitCountyKey(fullKey, anySide)
+  const focusKey: LegendItem[] = mine && !showSites ? [{ key: 'focus', label: `${p.scopeCity}’s county`, color: '#0f172a', shape: 'box' }] : []
+  const { key: legend, reading: readingKey } = nationalPlain ? { key: siteBubbles.length ? [STATE_BUBBLE_KEY] : [], reading: [] as LegendItem[] } : showSites ? { key: siteKey(siteMarks.map((m) => m.site)), reading: [] as LegendItem[] } : splitCountyKey([...focusKey, ...fullKey], anySide)
 
   const divergentStates = p.compare === 'divergence' ? new Set([...stanceBy].filter(([, s]) => s.readingDivergent).map(([c]) => c)) : new Set<string>()
   const divergentCounties = p.compare === 'divergence' ? divergentAreas(p.divergence, 'county') : new Map<string, never>()
@@ -612,6 +617,20 @@ export default function HomeShapeMap(p: Props) {
                     <title>{`${townName(g.place) || g.place.jurisdiction_name}: ${plural(g.place.meetings || 0, 'meeting', 'meetings')}`}</title>
                   </circle>
                 ))}
+              </g>
+            )}
+            {/* The reader's own town (#2433): its county outlined, its town ringed, over whatever the map shows. */}
+            {mine && countiesOn && !showSites && featOfCounty(mine.county) && (
+              <g pointerEvents="none" data-scope-mark={mine.county}>
+                <path d={featPath(featOfCounty(mine.county)!)} fill="none" stroke="#ffffff" strokeWidth={5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+                <path d={featPath(featOfCounty(mine.county)!)} fill="none" stroke="#0f172a" strokeWidth={2.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" data-scope-county="" />
+                {mine.town && (
+                  <g data-scope-town="">
+                    <circle cx={mine.town.x} cy={mine.town.y} r={4.2 * unit} fill="none" stroke="#ffffff" strokeWidth={3.2 * unit} />
+                    <circle cx={mine.town.x} cy={mine.town.y} r={4.2 * unit} fill="none" stroke="#0f172a" strokeWidth={1.6 * unit} />
+                    <circle cx={mine.town.x} cy={mine.town.y} r={1.3 * unit} fill="#0f172a" />
+                  </g>
+                )}
               </g>
             )}
           </svg>

@@ -169,6 +169,7 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
             }}
             shape={{
               topicSlug: topic.slug,
+              scopeCity: stateCode && stateCode === mapState ? city ?? null : null,
               byState: states.data?.states,
               quotes,
               subject,

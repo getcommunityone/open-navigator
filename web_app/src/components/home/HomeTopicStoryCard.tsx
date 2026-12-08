@@ -189,6 +189,7 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
             }}
             shape={{
               topicSlug: def.slug,
+              scopeCity: scope.stateCode && scope.stateCode === mapState ? scope.city ?? null : null,
               siteLayer: def.slug === 'data-centers',
               cameraLayer: def.slug === 'license-plate-readers',
               byState: states.data?.states,
