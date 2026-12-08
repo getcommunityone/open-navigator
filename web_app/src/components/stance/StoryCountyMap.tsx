@@ -57,7 +57,7 @@ import { nudgeBubbles } from '../../utils/bubbleNudge'
 import ChartFrame, { Swatch, type LegendItem } from '../chart/ChartFrame'
 import { splitCountyKey } from './countyMapKey'
 import { countyShade, keepsCountyShading } from '../home/shapeMeasure'
-import { drawableSites, featCentre, siteKey, type MapSite } from './siteMarkers'
+import { drawableSites, featCentre, scaledUnit, siteKey, zoomFactor, zoomHelps, zoomToBox, type MapSite, type SiteBox } from './siteMarkers'
 import { layerNote, ownLayer, resolveLayer, type MapLayer, type PickableLayer, type UnplacedSplit } from './mapLayer'
 import LayerSwitch from './LayerSwitch'
 import CameraLayerFrame from './CameraLayerFrame'
@@ -222,6 +222,9 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const what = subject ?? 'a data center'
   const [hover, setHover] = useState<string | null>(null)
   const siteCard = useSiteCard()
+  // #2641: clicking a numbered site cluster zooms the map to its sites; each step is kept so Back steps out one level.
+  const [siteZoom, setSiteZoom] = useState<SiteBox[]>([])
+  useEffect(() => setSiteZoom([]), [stateCode])
   // The map's drawn width (#1309): it is capped by the screen's height, so its labels are sized from what is really drawn.
   const { ref: fitRef, width: drawnWidth } = useChartWidth<HTMLDivElement>(0)
   // A county or town drill (#1552): the map zooms straight into the county, then the page opens it.
@@ -703,7 +706,16 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const pad = Math.max(4, Math.max(bx1 - bx0, by1 - by0) * 0.04)
   const vbW = bx1 - bx0 + pad * 2
   const vbH = by1 - by0 + pad * 2
-  const vb = `${bx0 - pad} ${by0 - pad} ${vbW} ${vbH}`
+  const fullBox: SiteBox = [bx0 - pad, by0 - pad, bx0 - pad + vbW, by0 - pad + vbH]
+  const zoomedBox = shown === 'sites' ? siteZoom[siteZoom.length - 1] : undefined
+  const viewBox = zoomedBox ?? fullBox
+  const vb = `${viewBox[0]} ${viewBox[1]} ${viewBox[2] - viewBox[0]} ${viewBox[3] - viewBox[1]}`
+  const siteZoomBy = zoomFactor(vbW, viewBox)
+  const zoomIntoCluster = (members: MapSite[], box: SiteBox) => {
+    const target = zoomToBox(box, vbW / vbH, { minSpan: vbW / 40 })
+    if (zoomHelps(viewBox, target)) setSiteZoom((z) => [...z, target])
+    else siteCard.pick(members) // sites too close to split: the list card, as before
+  }
   // Town labels (#1115), in the Data Explorer's label style: each ring's government named beside it, largest meetings first,
   // skipping any label whose box would overlap one already placed. County governments have no ring; one is named at its
   // county's centre only when that spot is free, after every town (#1117), in the cartographic county style: small,
@@ -923,7 +935,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
       <div className="stance-map-stage">
         {keyNav.sr}
         {/* Fits the screen (#1309): the height is capped by the visible screen and the width follows the state's shape. */}
-        <div className="stance-map-fit" ref={fitRef} style={{ ['--map-ar' as string]: mapAspect(vbW, vbH).toFixed(4) }}>
+        <div className="stance-map-fit" ref={fitRef} style={{ ['--map-ar' as string]: mapAspect(vbW, vbH).toFixed(4), position: 'relative' }}>
         <svg
           ref={svgRef}
           viewBox={vb}
@@ -1047,7 +1059,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
             )
           })}
           {/* #2454: the state's data center sites on its county shapes, about 7 screen pixels a mark. */}
-          {shown === 'sites' && siteMarks.length > 0 && <SiteMarks onPick={siteCard.pick} onHover={touch ? undefined : siteCard.hover} marks={siteMarks} unit={unit * 7} near={3} />}
+          {shown === 'sites' && siteMarks.length > 0 && <SiteMarks onPick={siteCard.pick} onCluster={zoomIntoCluster} onHover={touch ? undefined : siteCard.hover} marks={siteMarks} unit={scaledUnit(unit * 7, siteZoomBy)} near={3} />}
           {/* Divergence (#2038): an orange outline on a white halo and a soft tint over each county where the public and the
               voting officials took opposite sides. */}
           {divergentCounties.size > 0 && (
@@ -1128,6 +1140,11 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
             ) : null
           })()}
         </svg>
+        {shown === 'sites' && siteZoom.length > 0 && (
+          <button type="button" className="folio-link-btn" data-site-zoom-back="" style={{ position: 'absolute', top: 4, left: 4, background: '#fff', padding: '2px 8px', borderRadius: 4 }} onClick={() => { siteCard.close(); setSiteZoom((z) => z.slice(0, -1)) }}>
+            {siteZoom.length > 1 ? 'Zoom out' : `Back to ${stateName}`}
+          </button>
+        )}
         </div>
       </div>
       {chrome ? (
