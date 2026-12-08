@@ -1,13 +1,20 @@
 {{
     config(
-        materialized='table',
+        materialized='incremental',
+        incremental_strategy='delete+insert',
+        unique_key=['video_id', 'topic_id'],
+        on_schema_change='append_new_columns',
         indexes=[
           {'columns': ["topic_id"], 'type': 'btree'},
           {'columns': ["video_id"], 'type': 'btree'}
         ],
-        tags=['intermediate', 'browse', 'transcripts', 'topic', 'keyword-fts']
+        post_hook=["{{ keyword_topic_sync() }}"],
+        tags=['intermediate', 'browse', 'transcripts', 'topic', 'keyword-fts', 'incremental']
     )
 }}
+{#- #2510: an incremental run scans only new or re-fetched transcripts (against every topic) and every transcript for
+    topics whose keyword fingerprint changed. --vars '{full_run: true}' scans everything without a table swap. -#}
+{%- set full_scan = (not is_incremental()) or var('full_run', false) -%}
 
 /*
 int_transcript_keyword_topic — pure-SQL/dbt full-text TOPIC tagging of the FULL
@@ -64,6 +71,13 @@ SOURCE : civicsearch_topic (keyword_stats[]), event_documents (transcript,
          cycle with int_browse_entity_transcripts, which consumes this model).
 TARGET : gold.int_transcript_keyword_topic (consumed by
          int_browse_entity_transcripts).
+
+INCREMENTAL (#2510): each link carries topic_keyword_hash (int_topic_keyword_hash), doc_created_at (the transcript's
+event_documents.created_at) and _scanned_at (this run). An incremental run scans transcripts newer than the highest
+doc_created_at already scanned, against every topic, plus every transcript for topics whose hash changed or that have no
+links yet. keyword_topic_sync() then removes links that a full rebuild would not produce (transcript gone or non-public,
+old hash, re-fetched transcript) and refreshes the place. --vars '{full_run: true}' scans everything through the same
+path, with no table swap.
 */
 
 with
@@ -129,13 +143,37 @@ transcript_place as (
 doc as (
     select distinct on (d.video_id)
         d.video_id,
-        d.content_tsv
+        d.content_tsv,
+        d.created_at
     from {{ ref('event_documents') }} d
     where d.document_type = 'transcript'
       and d.video_id is not null
       and d.content_tsv is not null
     order by d.video_id, d.content_length desc nulls last
 ),
+
+topic_hash as (
+    select topic_id, topic_keyword_hash
+    from {{ ref('int_topic_keyword_hash') }}
+),
+
+{% if not full_scan %}
+-- #2510: what this incremental run scans.
+new_doc as (
+    select d.video_id
+    from doc d
+    where d.created_at > (select coalesce(max(doc_created_at), '1900-01-01'::timestamp) from {{ this }})
+),
+
+changed_topic as (
+    select h.topic_id
+    from topic_hash h
+    where not exists (
+        select 1 from {{ this }} t
+        where t.topic_id = h.topic_id and t.topic_keyword_hash = h.topic_keyword_hash
+    )
+),
+{% endif %}
 
 -- #1241: recordings Jev screened as government_other (media briefings,
 -- ceremonies, interviews) or not_government (podcasts, news shows, streams)
@@ -159,6 +197,10 @@ phrase_hit as (
     from doc d
     join valid_phrase vp
         on d.content_tsv @@ vp.pq::tsquery
+    {% if not full_scan %}
+    where d.video_id in (select video_id from new_doc)
+       or vp.topic_id::text in (select topic_id from changed_topic)
+    {% endif %}
 ),
 
 scored as (
@@ -178,10 +220,17 @@ select distinct
     s.topic_name::text          as topic_name,
     tp.state_code::text         as state_code,
     tp.jurisdiction_name::text  as jurisdiction_name,
-    s.n_phrase_hits::integer    as n_phrase_hits
+    s.n_phrase_hits::integer    as n_phrase_hits,
+    th.topic_keyword_hash::text as topic_keyword_hash,
+    dd.created_at::timestamp    as doc_created_at,
+    '{{ run_started_at }}'::timestamptz as _scanned_at
 from scored s
 join transcript_place tp
     on tp.video_id = s.video_id
+join doc dd
+    on dd.video_id = s.video_id
+join topic_hash th
+    on th.topic_id = s.topic_id::text
 -- #2447: a curated topic can require more than one phrase (curated_topic_link_rule).
 left join (
     select t.topic_id::text as topic_id, r.min_phrase_hits

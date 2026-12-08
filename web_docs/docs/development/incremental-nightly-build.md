@@ -86,6 +86,48 @@ After run 2 the table held 199,700 rows, exactly the rows of `int_event_document
 Most of a quiet night's 14 minutes is fixed cost (the anti-join against the source view and the sync hook), not the
 new rows. That is the next thing to trim. The before-and-after nightly times are recorded on #2341.
 
+## The topic links (#2510)
+
+`int_transcript_keyword_topic` (which transcripts mention which topic) and `topic_transcript_link` (each link with a
+highlighted quote) are incremental too.
+
+- **What an incremental run scans:**
+  - transcripts whose `event_documents.created_at` is newer than the highest `doc_created_at` already scanned, against
+    every topic;
+  - every transcript, for any topic whose fingerprint in `int_topic_keyword_hash` changed. The fingerprint is an md5 of
+    the topic's phrases and its minimum phrase hits (`curated_topic_link_rule`), so editing one topic's keywords
+    re-scans only that topic.
+- **`keyword_topic_sync()`** then removes links a full rebuild wouldn't produce: the transcript left search or is a
+  non-public recording, the topic's fingerprint is old, or the transcript was re-fetched. It also refreshes the place.
+- **`topic_transcript_link`** cuts quotes only for links new to it, or re-scanned by the latest topic-matching run
+  (`_scanned_at`). `topic_link_sync()` removes links that left and refreshes place and hit counts. Build it after
+  `int_transcript_keyword_topic` in the same run.
+
+### The full-run flag
+
+`--vars '{full_run: true}'` makes these models (and `event_documents`) re-process every row through the incremental
+path. It uses inserts and deletes only, with no table swap, so readers are never locked out. dbt's own full-refresh flag
+still drops and rebuilds a model from scratch; the owner runs that one, since the destructive-operation guard keeps
+agents from starting it.
+
+### First switch-over
+
+The tables built before #2510 lack `topic_keyword_hash`, `doc_created_at` and `_scanned_at`. Add them and fill them
+from current data once, so the first incremental run doesn't treat every topic as changed:
+
+```sql
+alter table intermediate.int_transcript_keyword_topic
+  add column if not exists topic_keyword_hash text,
+  add column if not exists doc_created_at timestamp,
+  add column if not exists _scanned_at timestamptz;
+update intermediate.int_transcript_keyword_topic t
+  set topic_keyword_hash = h.topic_keyword_hash, doc_created_at = d.created_at, _scanned_at = now()
+  from intermediate.int_topic_keyword_hash h, gold.event_documents d
+  where h.topic_id = t.topic_id and d.video_id = t.video_id;
+```
+
+Build `int_topic_keyword_hash` first, with the same phrases the table was built with.
+
 ## Next models
 
 1. The keyword links (`int_transcript_keyword_topic`, `int_transcript_keyword_cause`, `topic_transcript_link`),

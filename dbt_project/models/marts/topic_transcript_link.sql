@@ -1,16 +1,22 @@
 {{
     config(
-        materialized='table',
+        materialized='incremental',
+        incremental_strategy='delete+insert',
+        unique_key='topic_transcript_link_id',
+        post_hook=["{{ topic_link_sync() }}"],
         indexes=[
           {'columns': ["topic_id, state_code"], 'type': 'btree'},
           {'columns': ["video_id"], 'type': 'btree'},
           {'columns': ["topic_id", "event_date"], 'type': 'btree'}
         ],
         on_schema_change='fail',
-        tags=['marts', 'civic', 'meeting-browse', 'topic', 'transcript', 'keyword-fts'],
+        tags=['marts', 'civic', 'meeting-browse', 'topic', 'transcript', 'keyword-fts', 'incremental'],
         contract={'enforced': true}
     )
 }}
+{#- #2510: quotes are cut only for links new to this table or re-scanned by the latest int_transcript_keyword_topic run.
+    --vars '{full_run: true}' cuts them all again, without a table swap. -#}
+{%- set full_scan = (not is_incremental()) or var('full_run', false) -%}
 
 /*
 public.topic_transcript_link — curated TOPIC <-> meeting transcript links, each
@@ -45,6 +51,11 @@ FK   : topic_id -> civicsearch_topic (enforced).
 
 SOURCE : int_transcript_keyword_topic, civicsearch_topic, event_documents.
 TARGET : public.topic_transcript_link (served via publish_public_serving).
+
+INCREMENTAL (#2510): an incremental run cuts quotes only for links new to this table or re-scanned by the latest
+int_transcript_keyword_topic run (its _scanned_at); topic_link_sync() removes links that left and refreshes place and
+hit counts. Run this model after int_transcript_keyword_topic in the same nightly build; if a run is skipped, use
+--vars '{full_run: true}' to cut every quote again.
 
 PERF (#2050): an index on video_id. The served meeting_comment view filters on video_id IN (SELECT video_id FROM
 topic_transcript_link); without it the topic meetings list rescanned all ~556k rows per comment (30-60 s a page).
@@ -95,6 +106,13 @@ link as (
     from {{ ref('int_transcript_keyword_topic') }} l
     join curated_topic t
         on t.topic_id = l.topic_id::integer
+    {% if not full_scan %}
+    where not exists (
+            select 1 from {{ this }} x
+            where x.topic_id = l.topic_id::integer and x.video_id = l.video_id
+          )
+       or l._scanned_at >= (select max(_scanned_at) from {{ ref('int_transcript_keyword_topic') }})
+    {% endif %}
 ),
 
 -- Same canonical transcript the link model matched: longest per video_id.
