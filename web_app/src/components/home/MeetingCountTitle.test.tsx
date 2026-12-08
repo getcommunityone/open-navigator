@@ -18,7 +18,7 @@ describe('MeetingCountTitle', () => {
   it('draws the number in large type', () => {
     const h = renderToStaticMarkup(<MeetingCountTitle count={152} subject="data centers" place="Texas" />)
     expect(h).toMatch(/<span class="text-3xl font-bold[^"]*" data-title-count="">152<\/span>/)
-    expect(h.replace(/<[^>]+>/g, '')).toBe('152 meetings where data centers came up · Texas')
+    expect(h).toContain('>152</span> meetings where data centers came up · Texas</span>')
     expect(renderToStaticMarkup(<MeetingCountTitle count={null} subject="data centers" place={null} />)).not.toContain('data-title-count')
   })
 })

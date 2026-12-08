@@ -15,8 +15,8 @@ export default function MeetingCountTitle({ count, subject, place }: { count: nu
     <span data-title-count-line="">
       <span className="text-3xl font-bold leading-none text-stone-900" data-title-count="">
         {count.toLocaleString('en-US')}
-      </span>{' '}
-      {count === 1 ? 'meeting' : 'meetings'} where {subject} came up{place ? ` · ${place}` : ' nationwide'}
+      </span>
+      {` ${count === 1 ? 'meeting' : 'meetings'} where ${subject} came up${place ? ` · ${place}` : ' nationwide'}`}
     </span>
   )
 }
