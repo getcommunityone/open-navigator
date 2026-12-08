@@ -1,0 +1,1303 @@
+# Written known-answer passages for budget (#2113, design v4 section 3.1). Fictional; no real people.
+# question_versions is propositions.question_version(prop): rewording a question invalidates these.
+topic: budget
+question_versions:
+  budget.p1-adopt-budget: 05c03f721bef
+  budget.p2-amendment: f75a30da444e
+items:
+- id: budget.p1-adopt-budget:amendment_request:00
+  passage: 'Marrow Creek City Council, regular meeting. Mayor Rasmussen: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you. I coach youth soccer here in town. Please adopt the annual budget, but amend it to restore the road resurfacing line.'
+  proposition: budget.p1-adopt-budget
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: budget.p1-adopt-budget:amendment_request:01
+  passage: 'Supervisor Quarles: The public hearing is open on item 4. If you''d like to speak, come up to the podium and give your name and address for the record. I''m here on behalf of our neighborhood association. Please adopt the annual budget, but amend it to restore the road resurfacing line. Thank you.'
+  proposition: budget.p1-adopt-budget
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: budget.p1-adopt-budget:both_sides:00
+  passage: 'Stillwater Village Board, regular meeting. Council President Brandvold: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m a retired schoolteacher and I live nearby. I support adopting the annual budget as presented. Thanks, council. Council President Brandvold: Thank you. Next speaker, please. I''m here on behalf of our neighborhood association. Please vote no on the budget. It spends more than we take in. Thank you.'
+  proposition: budget.p1-adopt-budget
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: budget.p1-adopt-budget:both_sides:01
+  passage: 'Eastmere City Council, regular meeting. Supervisor Kowal: We''ll take public comment now. Please state your name and address for the record, three minutes each. Evening. I own a small shop downtown. Please vote no on the budget. It spends more than we take in. Thank you. Supervisor Kowal: Thank you. Next speaker, please. I''m a retired schoolteacher and I live nearby. Vote yes on the annual budget. Delaying it only hurts the departments. Thank you.'
+  proposition: budget.p1-adopt-budget
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: budget.p1-adopt-budget:both_sides:02
+  passage: 'Hollin Bay Board of Supervisors, item 10. Supervisor Nwosu: Public comment is open on item 10. Please keep remarks to three minutes. Evening. I own a small shop downtown. Vote yes on the annual budget. Delaying it only hurts the departments. That''s all I have. Supervisor Nwosu: Thank you. Next speaker, please. I''m a retired schoolteacher and I live nearby. I''m against the proposed budget for next year.'
+  proposition: budget.p1-adopt-budget
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: budget.p1-adopt-budget:conditional_support:00
+  passage: 'Hollin Bay County Commission, item 10. Supervisor Dunleavy: The public hearing is open on item 10. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening everyone. I''m a longtime resident. I would support adopting the annual budget if the reserve fund target is restored. I appreciate your listening.'
+  proposition: budget.p1-adopt-budget
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: budget.p1-adopt-budget:conditional_support:01
+  passage: 'Mayor Jessup: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening everyone. I''m a longtime resident. I would support adopting the annual budget if the reserve fund target is restored. Thank you for your time.'
+  proposition: budget.p1-adopt-budget
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: budget.p1-adopt-budget:consent_vote:00
+  passage: 'Chair Pruitt: Items 5 through 11 are on the consent agenda, including Resolution adopting the annual budget for the coming fiscal year. Does any member want to pull an item? Hearing none, I''ll take a motion. Commissioner Grewal: So moved. Commissioner Whitcomb: Second. Chair Pruitt: All in favor? Aye. Motion carries seven to zero.'
+  proposition: budget.p1-adopt-budget
+  axis: public_presence
+  expected_label: did_not_speak
+  case: consent_vote
+- id: budget.p1-adopt-budget:council_question_to_staff:00
+  passage: 'Councilmember Okafor: Staff, what does the annual budget add to the general fund compared with last year, and who prepared the revenue estimate? City Manager Fairweather: I''ll get you a number by Friday.'
+  proposition: budget.p1-adopt-budget
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: budget.p1-adopt-budget:council_question_to_staff:01
+  passage: 'Councilmember Nakamura: Staff, how much of the annual budget goes to personnel, and when would a vote be needed? City Manager Reyes: I''ll get you a number by Friday.'
+  proposition: budget.p1-adopt-budget
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: budget.p1-adopt-budget:independence:00
+  passage: 'Stillwater County Commission, regular meeting. Chair Kowal: I''ll open the floor for public comment. First speaker, please state your address for the record. I''m here on behalf of our neighborhood association. I have a separate concern about the hearing schedule, and I''ll raise it later. On this item: Don''t adopt the annual budget as written. Send it back to staff. Thank you.'
+  proposition: budget.p1-adopt-budget
+  axis: public_presence
+  expected_label: against_only
+  case: independence
+- id: budget.p1-adopt-budget:independence:01
+  passage: 'Marlow Town Board, regular meeting. Council President Hale: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thanks for having me. I run a business a few blocks from here. I have a separate concern about the hearing schedule, and I''ll raise it later. On this item: I''m in favor of the proposed budget for next year.'
+  proposition: budget.p1-adopt-budget
+  axis: public_presence
+  expected_label: for_only
+  case: independence
+- id: budget.p1-adopt-budget:long_opponent_short_supporters:00
+  passage: 'Supervisor Brandvold: Next up is public comment on item 9. You''ll have three minutes. Go ahead when you''re ready. I live on Cedar Court and I wanted to say something tonight. I oppose adopting this annual budget. Please vote no on the budget. It spends more than we take in. Don''t adopt the annual budget as written. Send it back to staff. I''m against the proposed budget for next year. The budget hearing last year ran past midnight. I could go on, but that is where I land. Supervisor Brandvold: Thank you. Who''s next? Please adopt the budget tonight. The town needs a plan for the year. Supervisor Brandvold: Thank you. Next speaker. I''m in favor of the proposed budget for next year. Supervisor Brandvold: Thank you.'
+  proposition: budget.p1-adopt-budget
+  axis: public_presence
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: budget.p1-adopt-budget:no_public_comment:00
+  passage: 'Council President Zeller: Is there anyone who would like to speak on adopting the proposed annual budget for next fiscal year? Anyone in the chamber or on the phone? Seeing no one, I''ll close the public hearing and bring it back to council for discussion.'
+  proposition: budget.p1-adopt-budget
+  axis: public_presence
+  expected_label: did_not_speak
+  case: no_public_comment
+- id: budget.p1-adopt-budget:officials_only:00
+  passage: 'Chair Achterberg: No one has signed up to speak on adopting the proposed annual budget for next fiscal year, so we''ll go to council. Supervisor Brandvold: I support adopting the annual budget as presented. Supervisor Grewal: Please vote no on the budget. It spends more than we take in.'
+  proposition: budget.p1-adopt-budget
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: budget.p1-adopt-budget:officials_only:01
+  passage: 'Village President Brandt: The clerk reports no one is signed up on adopting the proposed annual budget for next fiscal year. Members? Trustee Achterberg: Please adopt the budget tonight. The town needs a plan for the year. Trustee Thackeray: Don''t adopt the annual budget as written. Send it back to staff.'
+  proposition: budget.p1-adopt-budget
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: budget.p1-adopt-budget:passing_mention:00
+  passage: 'Councilmember Achterberg: Under the consent and calendar items this year staff listed the annual budget calendar, the senior van, the library annex, and the fleet replacement. No discussion tonight, we''ll take them up at the work session.'
+  proposition: budget.p1-adopt-budget
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: budget.p1-adopt-budget:passing_mention:01
+  passage: 'Trustee Yamashiro: Under the consent and calendar items this year staff listed the annual budget calendar, the senior van, the library annex, and the fleet replacement. No discussion tonight, we''ll take them up at the work session.'
+  proposition: budget.p1-adopt-budget
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: budget.p1-adopt-budget:plain_against:00
+  passage: 'Cobb Ridge Borough Council, item 14. Village President Castellan: Next up is public comment on item 14. You''ll have three minutes. Go ahead when you''re ready. Thank you. I coach youth soccer here in town. I oppose adopting this annual budget. Thank you for your time.'
+  proposition: budget.p1-adopt-budget
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: budget.p1-adopt-budget:plain_against:01
+  passage: 'Chair Yamashiro: Public comment is open on item 13. Please keep remarks to three minutes. I''m a retired schoolteacher and I live nearby. Please vote no on the budget. It spends more than we take in. Thank you for your time.'
+  proposition: budget.p1-adopt-budget
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: budget.p1-adopt-budget:plain_against:02
+  passage: 'Brennick Board of Supervisors, item 21. Chair Vasquez: The public hearing is open on item 21. If you''d like to speak, come up to the podium and give your name and address for the record. I live on Cedar Court and I wanted to say something tonight. Don''t adopt the annual budget as written. Send it back to staff.'
+  proposition: budget.p1-adopt-budget
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: budget.p1-adopt-budget:plain_against:03
+  passage: 'Windermoor Borough Council, item 19. Council President Delacroix: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening, council. I live on Maple Street. I''m against the proposed budget for next year.'
+  proposition: budget.p1-adopt-budget
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: budget.p1-adopt-budget:plain_against:04
+  passage: 'Pinecrest Town Board, regular meeting. Chair Fairweather: Public comment is open on item 12. Please keep remarks to three minutes. Thank you. I coach youth soccer here in town. Vote no on the annual budget. The numbers are not ready. Thank you.'
+  proposition: budget.p1-adopt-budget
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: budget.p1-adopt-budget:plain_against:05
+  passage: 'Pinecrest Borough Council, item 18. Council President Ibarra: I''ll open the floor for public comment. First speaker, please state your address for the record. I''m here on behalf of our neighborhood association. I oppose adopting this annual budget.'
+  proposition: budget.p1-adopt-budget
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: budget.p1-adopt-budget:plain_against:06
+  passage: 'Mayor Ibarra: Next up is public comment on item 13. You''ll have three minutes. Go ahead when you''re ready. Evening. I own a small shop downtown. Please vote no on the budget. It spends more than we take in. Thank you.'
+  proposition: budget.p1-adopt-budget
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: budget.p1-adopt-budget:plain_for:00
+  passage: 'Marlow County Commission, item 17. Chair Castellan: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you. I coach youth soccer here in town. I support adopting the annual budget as presented. Thanks, council.'
+  proposition: budget.p1-adopt-budget
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: budget.p1-adopt-budget:plain_for:01
+  passage: 'Eastmere City Council, regular meeting. Supervisor Okafor: Public comment is open on item 8. Please keep remarks to three minutes. Good evening. I volunteer at the senior center. Please adopt the budget tonight. The town needs a plan for the year. Thanks, council.'
+  proposition: budget.p1-adopt-budget
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: budget.p1-adopt-budget:plain_for:02
+  passage: 'Lakeside Village Board, item 7. Council President Estrada: I''ll open the floor for public comment. First speaker, please state your address for the record. Evening. I own a small shop downtown. Vote yes on the annual budget. Delaying it only hurts the departments. Thank you.'
+  proposition: budget.p1-adopt-budget
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: budget.p1-adopt-budget:plain_for:03
+  passage: 'Fairhaven Board of Supervisors, regular meeting. Supervisor Abara: Public comment is open on item 7. Please keep remarks to three minutes. I''m a retired schoolteacher and I live nearby. I''m in favor of the proposed budget for next year. Thank you for your time.'
+  proposition: budget.p1-adopt-budget
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: budget.p1-adopt-budget:plain_for:04
+  passage: 'Tern Hollow Town Board, item 11. Council President Oyelaran: Public comment is open on item 11. Please keep remarks to three minutes. Evening. I own a small shop downtown. Adopt the annual budget. Staff did a careful job with it.'
+  proposition: budget.p1-adopt-budget
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: budget.p1-adopt-budget:plain_for:05
+  passage: 'Mayor Reyes: Next up is public comment on item 17. You''ll have three minutes. Go ahead when you''re ready. Good evening everyone. I''m a longtime resident. I support adopting the annual budget as presented. I appreciate your listening.'
+  proposition: budget.p1-adopt-budget
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: budget.p1-adopt-budget:plain_for:06
+  passage: 'Village President Hale: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m here on behalf of our neighborhood association. Please adopt the budget tonight. The town needs a plan for the year. Thank you.'
+  proposition: budget.p1-adopt-budget
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: budget.p1-adopt-budget:procedural_continuance:00
+  passage: 'Council President Zeller: Item 9, adopting the proposed annual budget for next fiscal year. We have no one signed up to speak. Councilmember Whitcomb: I move to continue this item to the next meeting so staff can finish the analysis. Councilmember Grewal: Second. All in favor? Aye.'
+  proposition: budget.p1-adopt-budget
+  axis: public_presence
+  expected_label: did_not_speak
+  case: procedural_continuance
+- id: budget.p1-adopt-budget:public_for_officials_against:00
+  passage: 'Chair Moreau: We''ll take public comment now. Please state your name and address for the record, three minutes each. Evening. I own a small shop downtown. I''m in favor of the proposed budget for next year. Commissioner Rasmussen: Thank you. I''ll be honest, I''m not there yet. Please vote no on the budget. It spends more than we take in.'
+  proposition: budget.p1-adopt-budget
+  axis: public_presence
+  expected_label: for_only
+  case: public_for_officials_against
+- id: budget.p1-adopt-budget:reason_not_position:00
+  passage: 'Fairhaven City Council, item 22. Village President Quarles: We''ll take public comment now. Please state your name and address for the record, three minutes each. I live on Cedar Court and I wanted to say something tonight. The budget hearing last year ran past midnight.'
+  proposition: budget.p1-adopt-budget
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: budget.p1-adopt-budget:reason_not_position:01
+  passage: 'Mayor Nakamura: The public hearing is open on item 23. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening everyone. I''m a longtime resident. The draft annual budget has been posted at the library for two weeks.'
+  proposition: budget.p1-adopt-budget
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: budget.p1-adopt-budget:reason_not_position:02
+  passage: 'Supervisor Achterberg: We''ll take public comment now. Please state your name and address for the record, three minutes each. Evening. I own a small shop downtown. The draft annual budget has been posted at the library for two weeks. I wanted that on the record.'
+  proposition: budget.p1-adopt-budget
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: budget.p1-adopt-budget:reason_not_position:03
+  passage: 'Fairhaven County Commission, item 5. Mayor Vasquez: Next up is public comment on item 5. You''ll have three minutes. Go ahead when you''re ready. Thank you. I coach youth soccer here in town. The budget hearing last year ran past midnight. I wanted that on the record.'
+  proposition: budget.p1-adopt-budget
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: budget.p1-adopt-budget:rhetorical_ask:00
+  passage: 'Chair Grewal: Public comment is open on item 2. Please keep remarks to three minutes. Thank you. I coach youth soccer here in town. How can we adopt a budget that spends more than it takes in? Vote no.'
+  proposition: budget.p1-adopt-budget
+  axis: public_presence
+  expected_label: against_only
+  case: rhetorical_ask
+- id: budget.p1-adopt-budget:rhetorical_ask:01
+  passage: 'Eastmere Town Board, item 18. Supervisor Corrigan: Next up is public comment on item 18. You''ll have three minutes. Go ahead when you''re ready. Evening. I own a small shop downtown. Who else is going to plan the year for us if we don''t? Adopt the budget.'
+  proposition: budget.p1-adopt-budget
+  axis: public_presence
+  expected_label: for_only
+  case: rhetorical_ask
+- id: budget.p1-adopt-budget:routine_update:00
+  passage: 'Finance Director Ayodele: A quick update. The budget calendar is on track and the printed copies go out Friday. Nothing for council to act on today.'
+  proposition: budget.p1-adopt-budget
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: budget.p1-adopt-budget:routine_update:01
+  passage: 'Clerk Marlowe: A reminder that the budget workshop is Thursday at six. No action is needed tonight.'
+  proposition: budget.p1-adopt-budget
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: budget.p1-adopt-budget:same_reason_both_ways:00
+  passage: 'Lakeside Village Board, item 16. Chair Jessup: Next up is public comment on item 16. You''ll have three minutes. Go ahead when you''re ready. I''m a retired schoolteacher and I live nearby. The budget is large, and that is exactly why I am voting against adopting it: too much is hard to review.'
+  proposition: budget.p1-adopt-budget
+  axis: public_presence
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: budget.p1-adopt-budget:same_reason_both_ways:01
+  passage: 'Tern Hollow City Council, item 11. Supervisor Quarles: I''ll open the floor for public comment. First speaker, please state your address for the record. I''m a retired schoolteacher and I live nearby. The budget is large, and that is exactly why I am voting to adopt it: it shows where every dollar goes. I appreciate your listening.'
+  proposition: budget.p1-adopt-budget
+  axis: public_presence
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: budget.p1-adopt-budget:staff_paraphrase:00
+  passage: 'Supervisor Delacroix: I want to say that we''ve heard from a lot of neighbors about adopting the proposed annual budget for next fiscal year. I''ve heard it at the grocery store and in my inbox.'
+  proposition: budget.p1-adopt-budget
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: budget.p1-adopt-budget:staff_paraphrase:01
+  passage: 'Councilmember Hale: Staff has received several emails about adopting the proposed annual budget for next fiscal year. Some write in favor and some write against; we haven''t summarized a count.'
+  proposition: budget.p1-adopt-budget
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: budget.p1-adopt-budget:staff_paraphrase:02
+  passage: 'Staff: Our office has been getting calls about adopting the proposed annual budget for next fiscal year, and the messages are in the packet for members to read.'
+  proposition: budget.p1-adopt-budget
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: budget.p1-adopt-budget:staff_paraphrase:03
+  passage: 'Trustee Yamashiro: A number of residents have contacted me about adopting the proposed annual budget for next fiscal year. I''ll read them all before the vote.'
+  proposition: budget.p1-adopt-budget
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: budget.p1-adopt-budget:unrelated_sense:00
+  passage: 'Quillby Board of Supervisors, regular meeting. Supervisor Jessup: The public hearing is open on item 3. If you''d like to speak, come up to the podium and give your name and address for the record. I''m with the youth choir. We''re on a tight budget for our spring trip and we''re selling cookies to cover the bus.'
+  proposition: budget.p1-adopt-budget
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: budget.p1-adopt-budget:unrelated_sense:01
+  passage: I run the school fun run. Our budget airline sponsor is flying in a mascot, and we need volunteers to hand out water.
+  proposition: budget.p1-adopt-budget
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: budget.p1-adopt-budget:unrelated_sense:02
+  passage: Our family is working on a household budget workshop at the library on Saturday, free, with childcare.
+  proposition: budget.p1-adopt-budget
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: budget.p1-adopt-budget:wrong_topic:00
+  passage: 'Mayor Whitfield: Item 21 is the snowplow bid. Public comment is open. Resident: I''m asking you to approve it. Thank you.'
+  proposition: budget.p1-adopt-budget
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: budget.p1-adopt-budget:wrong_topic:01
+  passage: 'Village President Yamashiro: Item 23 is the parade street closure permit. Public comment is open. Resident: I''m asking you to approve it. Thank you.'
+  proposition: budget.p1-adopt-budget
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: budget.p1-adopt-budget:wrong_topic:02
+  passage: 'Village President Moreau: Item 18 is the animal control van lease. Public comment is open. Resident: I''m asking you to approve it. Thank you.'
+  proposition: budget.p1-adopt-budget
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: budget.p1-adopt-budget:officials:amendment_request:00
+  passage: 'Harmon Borough Council, item 16. Council President Corrigan: Item 16, adopting the proposed annual budget for next fiscal year. We have the staff report; who would like to start? Councilmember Whitcomb: Before I say how I will vote, could the annual budget be amended to restore the road resurfacing line before we decide how to vote? Council President Corrigan: Thank you. Go ahead. Councilmember Brandvold: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: budget.p1-adopt-budget
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: budget.p1-adopt-budget:officials:amendment_request:01
+  passage: 'Chair Estrada: Next on the agenda, adopting the proposed annual budget for next fiscal year. Members, discussion? Commissioner Quarles: Before I say how I will vote, could the annual budget be amended to restore the road resurfacing line before we decide how to vote? Chair Estrada: Thank you. Go ahead. Commissioner Bellamy: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: budget.p1-adopt-budget
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: budget.p1-adopt-budget:officials:both_sides:00
+  passage: 'Cobb Ridge City Council, regular meeting. Supervisor Yamashiro: Moving on to adopting the proposed annual budget for next fiscal year. Staff has presented, and the floor is open to the members. Trustee Ekstrom: I support adopting the annual budget as presented. Trustee Sandoval: Please vote no on the budget. It spends more than we take in. Supervisor Yamashiro: Thank you both. Go ahead, Trustee Corrigan. Trustee Corrigan: I''m with Ekstrom on this. Trustee Ekstrom: I move to adopt the annual budget as presented. Trustee Corrigan: Second.'
+  proposition: budget.p1-adopt-budget
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: budget.p1-adopt-budget:officials:both_sides:01
+  passage: 'Village President Okafor: We''re on adopting the proposed annual budget for next fiscal year. I''ll open it up to members of the board. Trustee Thackeray: Please vote no on the budget. It spends more than we take in. Trustee Castellan: Vote yes on the annual budget. Delaying it only hurts the departments. Village President Okafor: Thank you both. Go ahead, Trustee Ibarra. Trustee Ibarra: I''m with Thackeray on this. Trustee Thackeray: I move to adopt the annual budget as presented. Trustee Ibarra: Second.'
+  proposition: budget.p1-adopt-budget
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: budget.p1-adopt-budget:officials:both_sides:02
+  passage: 'Eastmere Town Board, regular meeting. Mayor Quarles: Turning to adopting the proposed annual budget for next fiscal year. I''ll recognize members in order. Commissioner Thackeray: Vote yes on the annual budget. Delaying it only hurts the departments. Commissioner Pruitt: I''m against the proposed budget for next year. Mayor Quarles: Thank you both. Go ahead, Commissioner Kowal. Commissioner Kowal: I''m with Thackeray on this. Commissioner Thackeray: I move to adopt the annual budget as presented. Commissioner Kowal: Second.'
+  proposition: budget.p1-adopt-budget
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: budget.p1-adopt-budget:officials:both_sides:03
+  passage: 'Harmon Borough Council, regular meeting. Mayor Nwosu: Item 21, adopting the proposed annual budget for next fiscal year. We have the staff report; who would like to start? Commissioner Dunleavy: I''m against the proposed budget for next year. Commissioner Rasmussen: Adopt the annual budget. Staff did a careful job with it. Mayor Nwosu: Thank you both. Go ahead, Commissioner Zeller. Commissioner Zeller: I''m with Dunleavy on this. Commissioner Dunleavy: I move to adopt the annual budget as presented. Commissioner Zeller: Second.'
+  proposition: budget.p1-adopt-budget
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: budget.p1-adopt-budget:officials:conditional_support:00
+  passage: 'Windermoor Board of Supervisors, item 9. Village President Haskell: Moving on to adopting the proposed annual budget for next fiscal year. Staff has presented, and the floor is open to the members. Trustee Vasquez: I would support adopting the annual budget if the reserve fund target is restored. With that in the motion, I am a yes. Village President Haskell: Thank you. Go ahead. Trustee Zeller: I agree with Vasquez and will vote yes with that condition. Village President Haskell: Seeing no objection, we''ll add it to the motion.'
+  proposition: budget.p1-adopt-budget
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: budget.p1-adopt-budget:officials:conditional_support:01
+  passage: 'Pellam County Commission, regular meeting. Council President Fairweather: Turning to adopting the proposed annual budget for next fiscal year. I''ll recognize members in order. Councilmember Galvin: I would support adopting the annual budget if the reserve fund target is restored. With that in the motion, I am a yes. Council President Fairweather: Thank you. Go ahead. Councilmember Jessup: I agree with Galvin and will vote yes with that condition. Council President Fairweather: Seeing no objection, we''ll add it to the motion.'
+  proposition: budget.p1-adopt-budget
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: budget.p1-adopt-budget:officials:consent_vote:00
+  passage: 'Fairhaven City Council, consent agenda. Village President Brandvold: Items 16 through 19 are on the consent agenda: Resolution declaring surplus vehicles; Street closure for the fall parade; Resolution adopting the annual budget for the coming fiscal year; and Minutes of the last meeting. Does any member wish to pull an item for discussion? Hearing none. Trustee Bellamy: Move to approve the consent agenda. Trustee Lindqvist: Second. Village President Brandvold: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: budget.p1-adopt-budget
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: budget.p1-adopt-budget:officials:consent_vote:01
+  passage: 'Stillwater County Commission, consent agenda. Council President Galvin: Items 16 through 19 are on the consent agenda: Resolution declaring surplus vehicles; Street closure for the fall parade; Resolution adopting the annual budget for the coming fiscal year; and Minutes of the last meeting. Does any member wish to pull an item for discussion? Hearing none. Councilmember Zeller: Move to approve the consent agenda. Councilmember Jessup: Second. Council President Galvin: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: budget.p1-adopt-budget
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: budget.p1-adopt-budget:officials:consent_vote:02
+  passage: 'Harmon Borough Council, consent agenda. Council President Grewal: Items 16 through 19 are on the consent agenda: Resolution declaring surplus vehicles; Street closure for the fall parade; Resolution adopting the annual budget for the coming fiscal year; and Minutes of the last meeting. Does any member wish to pull an item for discussion? Hearing none. Councilmember Yamashiro: Move to approve the consent agenda. Councilmember Pruitt: Second. Council President Grewal: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: budget.p1-adopt-budget
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: budget.p1-adopt-budget:officials:consent_vote:03
+  passage: 'Stillwater Borough Council, consent agenda. Mayor Corrigan: Items 16 through 19 are on the consent agenda: Resolution declaring surplus vehicles; Street closure for the fall parade; Resolution adopting the annual budget for the coming fiscal year; and Minutes of the last meeting. Does any member wish to pull an item for discussion? Hearing none. Commissioner Castellan: Move to approve the consent agenda. Commissioner Thackeray: Second. Mayor Corrigan: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: budget.p1-adopt-budget
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: budget.p1-adopt-budget:officials:council_question_to_staff:00
+  passage: 'Village President Rasmussen: Next on the agenda, adopting the proposed annual budget for next fiscal year. Members, discussion? Staff, please summarize. Staff: The report is in the packet. Trustee Yamashiro: What does the annual budget add to the general fund compared with last year, and who prepared the revenue estimate? Staff: That is in the appendix, and I can walk you through it. Trustee Lindqvist: And one more question: how much of the annual budget goes to personnel, and when would a vote be needed? Staff: We will include that as well.'
+  proposition: budget.p1-adopt-budget
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: budget.p1-adopt-budget:officials:council_question_to_staff:01
+  passage: 'Lakeside Town Board, item 16. Village President Galvin: Turning to adopting the proposed annual budget for next fiscal year. I''ll recognize members in order. Staff, please summarize. Staff: The report is in the packet. Trustee Rasmussen: What does the annual budget add to the general fund compared with last year, and who prepared the revenue estimate? Staff: That is in the appendix, and I can walk you through it. Trustee Thackeray: And one more question: how much of the annual budget goes to personnel, and when would a vote be needed? Staff: We will include that as well.'
+  proposition: budget.p1-adopt-budget
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: budget.p1-adopt-budget:officials:council_question_to_staff:02
+  passage: 'Mayor Vasquez: Next on the agenda, adopting the proposed annual budget for next fiscal year. Members, discussion? Staff, please summarize. Staff: The report is in the packet. Commissioner Sandoval: What does the annual budget add to the general fund compared with last year, and who prepared the revenue estimate? Staff: That is in the appendix, and I can walk you through it. Commissioner Bellamy: And one more question: how much of the annual budget goes to personnel, and when would a vote be needed? Staff: We will include that as well.'
+  proposition: budget.p1-adopt-budget
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: budget.p1-adopt-budget:officials:independence:00
+  passage: 'Pellam Town Board, item 21. Mayor Thackeray: Turning to adopting the proposed annual budget for next fiscal year. I''ll recognize members in order. Commissioner Estrada: I have separate concerns about the hearing schedule, and I''ll take that up when it comes back. On this item: Don''t adopt the annual budget as written. Send it back to staff. Mayor Thackeray: Thank you. Commissioner Zeller: I have nothing to add to that.'
+  proposition: budget.p1-adopt-budget
+  axis: officials
+  expected_label: against_only
+  case: independence
+- id: budget.p1-adopt-budget:officials:independence:01
+  passage: 'Harmon Town Board, item 2. Village President Achterberg: Moving on to adopting the proposed annual budget for next fiscal year. Staff has presented, and the floor is open to the members. Trustee Galvin: I have separate concerns about the hearing schedule, and I''ll take that up when it comes back. On this item: I''m in favor of the proposed budget for next year. Village President Achterberg: Thank you. Trustee Umber: I have nothing to add to that.'
+  proposition: budget.p1-adopt-budget
+  axis: officials
+  expected_label: for_only
+  case: independence
+- id: budget.p1-adopt-budget:officials:long_opponent_short_supporters:00
+  passage: 'Mayor Grewal: Turning to adopting the proposed annual budget for next fiscal year. I''ll recognize members in order. Councilmember Delacroix: I oppose adopting this annual budget. Please vote no on the budget. It spends more than we take in. Don''t adopt the annual budget as written. Send it back to staff. I''m against the proposed budget for next year. The budget hearing last year ran past midnight. I could go on, but that is where I land. Councilmember Brandt: I disagree. I am for it. Councilmember Ibarra: Same. Please adopt the budget tonight. The town needs a plan for the year. Mayor Grewal: Thank you all.'
+  proposition: budget.p1-adopt-budget
+  axis: officials
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: budget.p1-adopt-budget:officials:no_public_comment:00
+  passage: 'Tern Hollow City Council, item 17. Chair Okafor: The clerk reports there are no cards for this item. Members? Supervisor Moreau: I oppose adopting this annual budget. Supervisor Moreau: I move to send the annual budget back to staff without adopting it. Supervisor Zeller: Second. Chair Okafor: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: budget.p1-adopt-budget
+  axis: officials
+  expected_label: against_only
+  case: no_public_comment
+- id: budget.p1-adopt-budget:officials:no_public_comment:01
+  passage: 'Eastmere Village Board, item 20. Council President Brandvold: The clerk reports there are no cards for this item. Members? Councilmember Jessup: Please adopt the budget tonight. The town needs a plan for the year. Councilmember Jessup: I move to adopt the annual budget as presented. Councilmember Achterberg: Second. Council President Brandvold: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: budget.p1-adopt-budget
+  axis: officials
+  expected_label: for_only
+  case: no_public_comment
+- id: budget.p1-adopt-budget:officials:officials_only:00
+  passage: 'Windermoor Town Board work session, item 14: no vote tonight. Council President Brandvold: Turning to adopting the proposed annual budget for next fiscal year. I''ll recognize members in order. Councilmember Quarles: I oppose adopting this annual budget. Councilmember Bellamy: Don''t adopt the annual budget as written. Send it back to staff. Councilmember Nwosu: I am against it as well. Council President Brandvold: Noted. Staff has direction.'
+  proposition: budget.p1-adopt-budget
+  axis: officials
+  expected_label: against_only
+  case: officials_only
+- id: budget.p1-adopt-budget:officials:officials_only:01
+  passage: 'Lakeside Board of Supervisors work session, item 5: no vote tonight. Mayor Reyes: Moving on to adopting the proposed annual budget for next fiscal year. Staff has presented, and the floor is open to the members. Councilmember Pruitt: Please adopt the budget tonight. The town needs a plan for the year. Councilmember Thackeray: I disagree. Don''t adopt the annual budget as written. Send it back to staff. Councilmember Brandt: I lean toward Pruitt on this. Mayor Reyes: We do not agree, and that is useful for staff to hear.'
+  proposition: budget.p1-adopt-budget
+  axis: officials
+  expected_label: both_heard
+  case: officials_only
+- id: budget.p1-adopt-budget:officials:officials_only:02
+  passage: 'Harmon County Commission work session, item 23: no vote tonight. Supervisor Zeller: We''re on adopting the proposed annual budget for next fiscal year. I''ll open it up to members of the board. Trustee Nwosu: Vote yes on the annual budget. Delaying it only hurts the departments. Trustee Okafor: The plan is sound and I''m a yes. Trustee Lindqvist: Count me in for it too. Supervisor Zeller: Good. Staff has direction.'
+  proposition: budget.p1-adopt-budget
+  axis: officials
+  expected_label: for_only
+  case: officials_only
+- id: budget.p1-adopt-budget:officials:passing_mention:00
+  passage: 'Lakeside Borough Council, capital plan overview. Mayor Yamashiro: Staff will summarize the list. Councilmember Brandvold: Under the work list this year staff has the annual budget calendar, the fleet replacement, the cemetery gates, and the fire station door. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: budget.p1-adopt-budget
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: budget.p1-adopt-budget:officials:passing_mention:01
+  passage: 'Quillby Town Board, capital plan overview. Council President Moreau: Staff will summarize the list. Councilmember Corrigan: Under the work list this year staff has the annual budget calendar, the fleet replacement, the cemetery gates, and the fire station door. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: budget.p1-adopt-budget
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: budget.p1-adopt-budget:officials:plain_against:00
+  passage: 'Mayor Kowal: Moving on to adopting the proposed annual budget for next fiscal year. Staff has presented, and the floor is open to the members. Councilmember Brandvold: I oppose adopting this annual budget. Mayor Kowal: Thank you. Go ahead. Councilmember Delacroix: I agree and I will vote against it. Councilmember Brandvold: I move to send the annual budget back to staff without adopting it. Councilmember Delacroix: Second. Mayor Kowal: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: budget.p1-adopt-budget
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: budget.p1-adopt-budget:officials:plain_against:01
+  passage: 'Pellam Board of Supervisors, regular meeting. Chair Whitcomb: Item 6, adopting the proposed annual budget for next fiscal year. We have the staff report; who would like to start? Commissioner Okafor: Please vote no on the budget. It spends more than we take in. Chair Whitcomb: Thank you. Go ahead. Commissioner Oyelaran: I agree and I will vote against it. Commissioner Okafor: I move to send the annual budget back to staff without adopting it. Commissioner Oyelaran: Second. Chair Whitcomb: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: budget.p1-adopt-budget
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: budget.p1-adopt-budget:officials:plain_against:02
+  passage: 'Village President Nakamura: Turning to adopting the proposed annual budget for next fiscal year. I''ll recognize members in order. Trustee Hale: Don''t adopt the annual budget as written. Send it back to staff. Village President Nakamura: Thank you. Go ahead. Trustee Moreau: I agree and I will vote against it. Trustee Hale: I move to send the annual budget back to staff without adopting it. Trustee Moreau: Second. Village President Nakamura: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: budget.p1-adopt-budget
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: budget.p1-adopt-budget:officials:plain_for:00
+  passage: 'Quillby Village Board, item 5. Chair Rasmussen: Next on the agenda, adopting the proposed annual budget for next fiscal year. Members, discussion? Supervisor Delacroix: I support adopting the annual budget as presented. Chair Rasmussen: Thank you, Supervisor Corrigan. Go ahead. Supervisor Corrigan: I agree with that, and I will say so on the record. Supervisor Delacroix: I move to adopt the annual budget as presented. Supervisor Corrigan: Second. Chair Rasmussen: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: budget.p1-adopt-budget
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: budget.p1-adopt-budget:officials:plain_for:01
+  passage: 'Brennick Town Board, item 23. Mayor Fairweather: Item 23, adopting the proposed annual budget for next fiscal year. We have the staff report; who would like to start? Councilmember Corrigan: Please adopt the budget tonight. The town needs a plan for the year. Mayor Fairweather: Thank you, Councilmember Vasquez. Go ahead. Councilmember Vasquez: I agree with that, and I will say so on the record. Councilmember Corrigan: I move to adopt the annual budget as presented. Councilmember Vasquez: Second. Mayor Fairweather: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: budget.p1-adopt-budget
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: budget.p1-adopt-budget:officials:plain_for:02
+  passage: 'Harmon Village Board, item 22. Village President Jessup: Item 22, adopting the proposed annual budget for next fiscal year. We have the staff report; who would like to start? Trustee Whitfield: Vote yes on the annual budget. Delaying it only hurts the departments. Village President Jessup: Thank you, Trustee Corrigan. Go ahead. Trustee Corrigan: I agree with that, and I will say so on the record. Trustee Whitfield: I move to adopt the annual budget as presented. Trustee Corrigan: Second. Village President Jessup: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: budget.p1-adopt-budget
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: budget.p1-adopt-budget:officials:procedural_continuance:00
+  passage: 'Council President Haskell: Next on the agenda, adopting the proposed annual budget for next fiscal year. Members, discussion? Councilmember Estrada: I move to continue adopting the proposed annual budget for next fiscal year to the next regular meeting. Councilmember Whitcomb: Second. Council President Haskell: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: budget.p1-adopt-budget
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: budget.p1-adopt-budget:officials:procedural_continuance:01
+  passage: 'Marrow Creek Town Board, item 3. Mayor Bellamy: Next on the agenda, adopting the proposed annual budget for next fiscal year. Members, discussion? Councilmember Ekstrom: I move to continue adopting the proposed annual budget for next fiscal year to the next regular meeting. Councilmember Whitfield: Second. Mayor Bellamy: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: budget.p1-adopt-budget
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: budget.p1-adopt-budget:officials:procedural_continuance:02
+  passage: 'Brennick Town Board, regular meeting. Supervisor Hale: Turning to adopting the proposed annual budget for next fiscal year. I''ll recognize members in order. Trustee Pruitt: I move to continue adopting the proposed annual budget for next fiscal year to the next regular meeting. Trustee Delacroix: Second. Supervisor Hale: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: budget.p1-adopt-budget
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: budget.p1-adopt-budget:officials:procedural_continuance:03
+  passage: 'Village President Whitcomb: Turning to adopting the proposed annual budget for next fiscal year. I''ll recognize members in order. Trustee Lindqvist: I move to continue adopting the proposed annual budget for next fiscal year to the next regular meeting. Trustee Corrigan: Second. Village President Whitcomb: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: budget.p1-adopt-budget
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: budget.p1-adopt-budget:officials:public_for_officials_against:00
+  passage: 'Alder Springs Board of Supervisors, regular meeting. Council President Bellamy: Turning to adopting the proposed annual budget for next fiscal year. I''ll recognize members in order. We will take public comment first. Resident: I live on the east side. I''m in favor of the proposed budget for next year. Thank you. Council President Bellamy: Thank you. Members? Councilmember Galvin: After hearing from the public, I have decided. Please vote no on the budget. It spends more than we take in. Councilmember Jessup: I agree with Galvin.'
+  proposition: budget.p1-adopt-budget
+  axis: officials
+  expected_label: against_only
+  case: public_for_officials_against
+- id: budget.p1-adopt-budget:officials:public_for_officials_against:01
+  passage: 'Stillwater Village Board, item 15. Council President Ekstrom: Item 15, adopting the proposed annual budget for next fiscal year. We have the staff report; who would like to start? We will take public comment first. Resident: I live on the east side. Vote no on the annual budget. The numbers are not ready. Thank you. Council President Ekstrom: Thank you. Members? Councilmember Quarles: After hearing from the public, I have decided. Vote yes on the annual budget. Delaying it only hurts the departments. Councilmember Fairweather: I agree with Quarles.'
+  proposition: budget.p1-adopt-budget
+  axis: officials
+  expected_label: for_only
+  case: public_for_officials_against
+- id: budget.p1-adopt-budget:officials:public_only:00
+  passage: 'Harmon City Council, item 7. Chair Reyes: Public comment on adopting the proposed annual budget for next fiscal year. Resident: I live on the east side. I support adopting the annual budget as presented. Thank you. Chair Reyes: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: budget.p1-adopt-budget
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: budget.p1-adopt-budget:officials:public_only:01
+  passage: 'Stillwater City Council, item 23. Mayor Sandoval: Public comment on adopting the proposed annual budget for next fiscal year. Resident: I live on the east side. Please adopt the budget tonight. The town needs a plan for the year. Thank you. Mayor Sandoval: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: budget.p1-adopt-budget
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: budget.p1-adopt-budget:officials:reason_not_position:00
+  passage: 'Marlow Town Board, regular meeting. Mayor Ibarra: Next on the agenda, adopting the proposed annual budget for next fiscal year. Members, discussion? Councilmember Sandoval: I am not ready to say how I will vote. The budget hearing last year ran past midnight. I want to hear more from staff. Mayor Ibarra: Thank you. Go ahead. Councilmember Whitcomb: Same here. I have not made up my mind and I will keep reading.'
+  proposition: budget.p1-adopt-budget
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: budget.p1-adopt-budget:officials:reason_not_position:01
+  passage: 'Tern Hollow Borough Council, regular meeting. Chair Umber: Item 3, adopting the proposed annual budget for next fiscal year. We have the staff report; who would like to start? Commissioner Sandoval: I am not ready to say how I will vote. The draft annual budget has been posted at the library for two weeks. I want to hear more from staff. Chair Umber: Thank you. Go ahead. Commissioner Nwosu: Same here. I have not made up my mind and I will keep reading.'
+  proposition: budget.p1-adopt-budget
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: budget.p1-adopt-budget:officials:rhetorical_ask:00
+  passage: 'Marlow Town Board, item 14. Council President Achterberg: Item 14, adopting the proposed annual budget for next fiscal year. We have the staff report; who would like to start? Councilmember Whitcomb: How can we adopt a budget that spends more than it takes in? So I am voting against adopting the annual budget. Council President Achterberg: Thanks. Go ahead. Councilmember Corrigan: No further comment for now.'
+  proposition: budget.p1-adopt-budget
+  axis: officials
+  expected_label: against_only
+  case: rhetorical_ask
+- id: budget.p1-adopt-budget:officials:rhetorical_ask:01
+  passage: 'Council President Lindqvist: Item 3, adopting the proposed annual budget for next fiscal year. We have the staff report; who would like to start? Councilmember Dunleavy: What is the alternative to a budget, running the town on stopgaps? So I am voting to adopt the annual budget. Council President Lindqvist: Thanks. Go ahead. Councilmember Sandoval: No further comment for now.'
+  proposition: budget.p1-adopt-budget
+  axis: officials
+  expected_label: for_only
+  case: rhetorical_ask
+- id: budget.p1-adopt-budget:officials:routine_update:00
+  passage: 'Quillby Borough Council, staff updates. Council President Zeller: Any updates from staff? Finance Director Ayodele: A quick update. The budget calendar is on track and the printed copies go out Friday. Nothing for council to act on today. Councilmember Brandvold: Thank you, that is helpful. Council President Zeller: Noted. Next item.'
+  proposition: budget.p1-adopt-budget
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: budget.p1-adopt-budget:officials:routine_update:01
+  passage: 'Pellam City Council, staff updates. Chair Dunleavy: Any updates from staff? Clerk Marlowe: A reminder that the budget workshop is Thursday at six. No action is needed tonight. Supervisor Pruitt: Thank you, that is helpful. Chair Dunleavy: Noted. Next item.'
+  proposition: budget.p1-adopt-budget
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: budget.p1-adopt-budget:officials:same_reason_both_ways:00
+  passage: 'Pellam Town Board, regular meeting. Village President Corrigan: Turning to adopting the proposed annual budget for next fiscal year. I''ll recognize members in order. Trustee Brandvold: The budget is large, and that is exactly why I am voting against adopting it: too much is hard to review. Village President Corrigan: Understood. Trustee Nwosu? Trustee Nwosu: Same reasoning here; I will vote the same way.'
+  proposition: budget.p1-adopt-budget
+  axis: officials
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: budget.p1-adopt-budget:officials:same_reason_both_ways:01
+  passage: 'Lakeside Board of Supervisors, regular meeting. Village President Umber: We''re on adopting the proposed annual budget for next fiscal year. I''ll open it up to members of the board. Trustee Moreau: The budget is large, and that is exactly why I am voting to adopt it: it shows where every dollar goes. Village President Umber: Understood. Trustee Lindqvist? Trustee Lindqvist: Same reasoning here; I will vote the same way.'
+  proposition: budget.p1-adopt-budget
+  axis: officials
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: budget.p1-adopt-budget:officials:staff_paraphrase:00
+  passage: 'Chair Thackeray: We''re on adopting the proposed annual budget for next fiscal year. I''ll open it up to members of the board. Staff: We''ve heard from a lot of residents about adopting the proposed annual budget for next fiscal year, and the emails we received are in the packet. Some want it and some do not; we haven''t summarized a count. Commissioner Galvin: Thank you. I will read them. Chair Thackeray: We''ll take the item up at the next meeting.'
+  proposition: budget.p1-adopt-budget
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: budget.p1-adopt-budget:officials:staff_paraphrase:01
+  passage: 'Supervisor Quarles: Next on the agenda, adopting the proposed annual budget for next fiscal year. Members, discussion? Staff: We''ve heard from a lot of residents about adopting the proposed annual budget for next fiscal year, and the emails we received are in the packet. Some want it and some do not; we haven''t summarized a count. Trustee Hale: Thank you. I will read them. Supervisor Quarles: We''ll take the item up at the next meeting.'
+  proposition: budget.p1-adopt-budget
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: budget.p1-adopt-budget:officials:unrelated_sense:00
+  passage: 'Marrow Creek Board of Supervisors, item 3. Chair Ibarra: Staff has a short item. Commissioner Umber: Staff noted this: I''m with the youth choir. We''re on a tight budget for our spring trip and we''re selling cookies to cover the bus. Chair Ibarra: Understood. Commissioner Sandoval? Commissioner Sandoval: Nothing from me; I am glad it is handled.'
+  proposition: budget.p1-adopt-budget
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: budget.p1-adopt-budget:officials:unrelated_sense:01
+  passage: 'Hollin Bay Board of Supervisors, item 17. Supervisor Haskell: Staff has a short item. Trustee Brandt: Staff noted this: I run the school fun run. Our budget airline sponsor is flying in a mascot, and we need volunteers to hand out water. Supervisor Haskell: Understood. Trustee Ekstrom? Trustee Ekstrom: Nothing from me; I am glad it is handled.'
+  proposition: budget.p1-adopt-budget
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: budget.p1-adopt-budget:officials:wrong_topic:00
+  passage: 'Quillby City Council, item 11, the fire station door repair. Chair Haskell: Discussion? Supervisor Sandoval: I support it; the need is clear. Supervisor Achterberg: I agree. I move to approve the fire station door repair. Supervisor Sandoval: Second. Chair Haskell: All in favor? Aye. It passes unanimously.'
+  proposition: budget.p1-adopt-budget
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: budget.p1-adopt-budget:officials:wrong_topic:01
+  passage: 'Brennick Town Board, item 20, the snowplow bid. Mayor Fairweather: Discussion? Councilmember Brandt: I support it; the need is clear. Councilmember Rasmussen: I agree. I move to approve the snowplow bid. Councilmember Brandt: Second. Mayor Fairweather: All in favor? Aye. It passes unanimously.'
+  proposition: budget.p1-adopt-budget
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: budget.p1-adopt-budget:officials:wrong_topic:02
+  passage: 'Pinecrest City Council, item 24, the senior center bus schedule. Village President Ibarra: Discussion? Trustee Corrigan: I support it; the need is clear. Trustee Delacroix: I agree. I move to approve the senior center bus schedule. Trustee Corrigan: Second. Village President Ibarra: All in favor? Aye. It passes unanimously.'
+  proposition: budget.p1-adopt-budget
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: budget.p2-amendment:amendment_request:00
+  passage: 'Fairhaven Borough Council, regular meeting. Chair Castellan: Public comment is open on item 10. Please keep remarks to three minutes. Good evening. I volunteer at the senior center. Please approve the budget amendment, but amend it to reserve a quarter of the funds for sidewalks. Thank you for your time.'
+  proposition: budget.p2-amendment
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: budget.p2-amendment:amendment_request:01
+  passage: 'Quillby Village Board, regular meeting. Mayor Oyelaran: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you. I coach youth soccer here in town. Please approve the budget amendment, but amend it to reserve a quarter of the funds for sidewalks. Thank you for your time.'
+  proposition: budget.p2-amendment
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: budget.p2-amendment:both_sides:00
+  passage: 'Mayor Reyes: I''ll open the floor for public comment. First speaker, please state your address for the record. I''m here on behalf of our neighborhood association. I support the budget amendment moving money to road repairs. I appreciate your listening. Mayor Reyes: Thank you. Next speaker, please. Good evening everyone. I''m a longtime resident. Please vote no on the reallocation. Contingency is there for emergencies.'
+  proposition: budget.p2-amendment
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: budget.p2-amendment:both_sides:01
+  passage: 'Eastmere Board of Supervisors, item 2. Mayor Galvin: The public hearing is open on item 2. If you''d like to speak, come up to the podium and give your name and address for the record. I''m a retired schoolteacher and I live nearby. Please vote no on the reallocation. Contingency is there for emergencies. Mayor Galvin: Thank you. Next speaker, please. Thank you. I coach youth soccer here in town. Vote yes on the amendment to the budget. It''s a sensible transfer. Thank you.'
+  proposition: budget.p2-amendment
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: budget.p2-amendment:both_sides:02
+  passage: 'Hollin Bay Board of Supervisors, regular meeting. Chair Dunleavy: We''ll take public comment now. Please state your name and address for the record, three minutes each. I live on Cedar Court and I wanted to say something tonight. Vote yes on the amendment to the budget. It''s a sensible transfer. Chair Dunleavy: Thank you. Next speaker, please. I''m a retired schoolteacher and I live nearby. I''m against shifting money around the budget mid-year. That''s all I have.'
+  proposition: budget.p2-amendment
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: budget.p2-amendment:conditional_support:00
+  passage: 'Pellam Board of Supervisors, regular meeting. Mayor Delacroix: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening. I volunteer at the senior center. I would support the budget amendment if the transfer is capped at the amount in the staff report. Thank you.'
+  proposition: budget.p2-amendment
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: budget.p2-amendment:conditional_support:01
+  passage: 'Lakeside Village Board, regular meeting. Chair Delacroix: Public comment is open on item 3. Please keep remarks to three minutes. Evening. I own a small shop downtown. I would support the budget amendment if the transfer is capped at the amount in the staff report.'
+  proposition: budget.p2-amendment
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: budget.p2-amendment:consent_vote:00
+  passage: 'Village President Fairweather: Items 5 through 11 are on the consent agenda, including Resolution amending the budget to reallocate contingency funds to road repairs. Does any member want to pull an item? Hearing none, I''ll take a motion. Trustee Castellan: So moved. Trustee Thackeray: Second. Village President Fairweather: All in favor? Aye. Motion carries seven to zero.'
+  proposition: budget.p2-amendment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: consent_vote
+- id: budget.p2-amendment:council_question_to_staff:00
+  passage: 'Councilmember Zeller: Staff, how much would the budget amendment move out of contingency, and what is left afterward? City Manager Dunleavy: I''ll get you a number by Friday.'
+  proposition: budget.p2-amendment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: budget.p2-amendment:council_question_to_staff:01
+  passage: 'Trustee Whitfield: Staff, which road projects would the budget amendment cover, and who would manage them? City Manager Kowal: I''ll get you a number by Friday.'
+  proposition: budget.p2-amendment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: budget.p2-amendment:independence:00
+  passage: 'Quillby County Commission, regular meeting. Mayor Grewal: Public comment is open on item 17. Please keep remarks to three minutes. I live on Cedar Court and I wanted to say something tonight. I have a separate concern about the contingency policy, and I''ll raise it later. On this item: Don''t approve this budget amendment. It sets a bad habit. I appreciate your listening.'
+  proposition: budget.p2-amendment
+  axis: public_presence
+  expected_label: against_only
+  case: independence
+- id: budget.p2-amendment:independence:01
+  passage: 'Supervisor Vasquez: Next up is public comment on item 22. You''ll have three minutes. Go ahead when you''re ready. Thanks for having me. I run a business a few blocks from here. I have a separate concern about the contingency policy, and I''ll raise it later. On this item: I''m in favor of reallocating those funds within the budget. Thanks, council.'
+  proposition: budget.p2-amendment
+  axis: public_presence
+  expected_label: for_only
+  case: independence
+- id: budget.p2-amendment:long_opponent_short_supporters:00
+  passage: 'Hollin Bay Village Board, regular meeting. Chair Jessup: Public comment is open on item 18. Please keep remarks to three minutes. Evening. I own a small shop downtown. I oppose the budget amendment moving funds out of contingency. Please vote no on the reallocation. Contingency is there for emergencies. Don''t approve this budget amendment. It sets a bad habit. I''m against shifting money around the budget mid-year. The contingency balance was reported at the last finance committee. I could go on, but that is where I land. Chair Jessup: Thank you. Who''s next? Please approve the budget reallocation. The roads can''t wait. Chair Jessup: Thank you. Next speaker. I''m in favor of reallocating those funds within the budget. Chair Jessup: Thank you.'
+  proposition: budget.p2-amendment
+  axis: public_presence
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: budget.p2-amendment:no_public_comment:00
+  passage: 'Supervisor Ibarra: Is there anyone who would like to speak on the budget amendment moving funds from the contingency line to road repairs? Anyone in the chamber or on the phone? Seeing no one, I''ll close the public hearing and bring it back to council for discussion.'
+  proposition: budget.p2-amendment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: no_public_comment
+- id: budget.p2-amendment:officials_only:00
+  passage: 'Supervisor Moreau: No one has signed up to speak on the budget amendment moving funds from the contingency line to road repairs, so we''ll go to council. Trustee Brandvold: I support the budget amendment moving money to road repairs. Trustee Corrigan: Please vote no on the reallocation. Contingency is there for emergencies.'
+  proposition: budget.p2-amendment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: budget.p2-amendment:officials_only:01
+  passage: 'Chair Quarles: The clerk reports no one is signed up on the budget amendment moving funds from the contingency line to road repairs. Members? Supervisor Bellamy: Please approve the budget reallocation. The roads can''t wait. Supervisor Grewal: Don''t approve this budget amendment. It sets a bad habit.'
+  proposition: budget.p2-amendment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: budget.p2-amendment:passing_mention:00
+  passage: 'Trustee Zeller: Under the consent and calendar items this year staff listed the mid-year budget amendment schedule, the senior van, the library annex, and the fleet replacement. No discussion tonight, we''ll take them up at the work session.'
+  proposition: budget.p2-amendment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: budget.p2-amendment:passing_mention:01
+  passage: 'Councilmember Rasmussen: Under the consent and calendar items this year staff listed the mid-year budget amendment schedule, the senior van, the library annex, and the fleet replacement. No discussion tonight, we''ll take them up at the work session.'
+  proposition: budget.p2-amendment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: budget.p2-amendment:plain_against:00
+  passage: 'Hollin Bay Town Board, regular meeting. Supervisor Castellan: Next up is public comment on item 23. You''ll have three minutes. Go ahead when you''re ready. Good evening, council. I live on Maple Street. I oppose the budget amendment moving funds out of contingency. Thank you.'
+  proposition: budget.p2-amendment
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: budget.p2-amendment:plain_against:01
+  passage: 'Eastmere Board of Supervisors, regular meeting. Mayor Zeller: I''ll open the floor for public comment. First speaker, please state your address for the record. I''m here on behalf of our neighborhood association. Please vote no on the reallocation. Contingency is there for emergencies.'
+  proposition: budget.p2-amendment
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: budget.p2-amendment:plain_against:02
+  passage: 'Council President Vasquez: The public hearing is open on item 4. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening. I volunteer at the senior center. Don''t approve this budget amendment. It sets a bad habit. Thanks, council.'
+  proposition: budget.p2-amendment
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: budget.p2-amendment:plain_against:03
+  passage: 'Council President Bellamy: Next up is public comment on item 10. You''ll have three minutes. Go ahead when you''re ready. Good evening, council. I live on Maple Street. I''m against shifting money around the budget mid-year.'
+  proposition: budget.p2-amendment
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: budget.p2-amendment:plain_against:04
+  passage: 'Cobb Ridge City Council, item 21. Chair Galvin: Public comment is open on item 21. Please keep remarks to three minutes. I''m a retired schoolteacher and I live nearby. Vote no on the budget amendment. We were not given the numbers. Thanks, council.'
+  proposition: budget.p2-amendment
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: budget.p2-amendment:plain_against:05
+  passage: 'Stillwater County Commission, item 3. Chair Dunleavy: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you. I coach youth soccer here in town. I oppose the budget amendment moving funds out of contingency.'
+  proposition: budget.p2-amendment
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: budget.p2-amendment:plain_against:06
+  passage: 'Eastmere Borough Council, regular meeting. Mayor Whitfield: Next up is public comment on item 7. You''ll have three minutes. Go ahead when you''re ready. Good evening, council. I live on Maple Street. Please vote no on the reallocation. Contingency is there for emergencies. That''s all I have.'
+  proposition: budget.p2-amendment
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: budget.p2-amendment:plain_for:00
+  passage: 'Marrow Creek Town Board, item 9. Mayor Hale: The public hearing is open on item 9. If you''d like to speak, come up to the podium and give your name and address for the record. I''m a retired schoolteacher and I live nearby. I support the budget amendment moving money to road repairs. Thanks, council.'
+  proposition: budget.p2-amendment
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: budget.p2-amendment:plain_for:01
+  passage: 'Tern Hollow Borough Council, item 13. Chair Grewal: I''ll open the floor for public comment. First speaker, please state your address for the record. Thanks for having me. I run a business a few blocks from here. Please approve the budget reallocation. The roads can''t wait.'
+  proposition: budget.p2-amendment
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: budget.p2-amendment:plain_for:02
+  passage: 'Eastmere City Council, regular meeting. Chair Grewal: We''ll take public comment now. Please state your name and address for the record, three minutes each. I live on Cedar Court and I wanted to say something tonight. Vote yes on the amendment to the budget. It''s a sensible transfer. That''s all I have.'
+  proposition: budget.p2-amendment
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: budget.p2-amendment:plain_for:03
+  passage: 'Mayor Galvin: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening everyone. I''m a longtime resident. I''m in favor of reallocating those funds within the budget.'
+  proposition: budget.p2-amendment
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: budget.p2-amendment:plain_for:04
+  passage: 'Marlow Town Board, item 5. Chair Abara: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you. I coach youth soccer here in town. Approve the budget amendment. The need is documented in the packet. Thank you.'
+  proposition: budget.p2-amendment
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: budget.p2-amendment:plain_for:05
+  passage: 'Mayor Sandoval: The public hearing is open on item 21. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening. I volunteer at the senior center. I support the budget amendment moving money to road repairs. I appreciate your listening.'
+  proposition: budget.p2-amendment
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: budget.p2-amendment:plain_for:06
+  passage: 'Stillwater Town Board, regular meeting. Chair Whitfield: I''ll open the floor for public comment. First speaker, please state your address for the record. I''ve lived in this town for twenty years. Please approve the budget reallocation. The roads can''t wait. Thank you.'
+  proposition: budget.p2-amendment
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: budget.p2-amendment:procedural_continuance:00
+  passage: 'Chair Ekstrom: Item 2, the budget amendment moving funds from the contingency line to road repairs. We have no one signed up to speak. Commissioner Abara: I move to continue this item to the next meeting so staff can finish the analysis. Commissioner Umber: Second. All in favor? Aye.'
+  proposition: budget.p2-amendment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: procedural_continuance
+- id: budget.p2-amendment:public_for_officials_against:00
+  passage: 'Harmon Board of Supervisors, regular meeting. Supervisor Whitcomb: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m a retired schoolteacher and I live nearby. I''m in favor of reallocating those funds within the budget. Trustee Fairweather: Thank you. I''ll be honest, I''m not there yet. Please vote no on the reallocation. Contingency is there for emergencies.'
+  proposition: budget.p2-amendment
+  axis: public_presence
+  expected_label: for_only
+  case: public_for_officials_against
+- id: budget.p2-amendment:reason_not_position:00
+  passage: 'Mayor Achterberg: Next up is public comment on item 16. You''ll have three minutes. Go ahead when you''re ready. Evening. I own a small shop downtown. The contingency balance was reported at the last finance committee.'
+  proposition: budget.p2-amendment
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: budget.p2-amendment:reason_not_position:01
+  passage: 'Tern Hollow Village Board, item 24. Mayor Abara: Public comment is open on item 24. Please keep remarks to three minutes. I''m a retired schoolteacher and I live nearby. Two budget amendments were approved last spring.'
+  proposition: budget.p2-amendment
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: budget.p2-amendment:reason_not_position:02
+  passage: 'Hollin Bay City Council, regular meeting. Chair Hale: The public hearing is open on item 10. If you''d like to speak, come up to the podium and give your name and address for the record. I''m here on behalf of our neighborhood association. Two budget amendments were approved last spring. I wanted that on the record.'
+  proposition: budget.p2-amendment
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: budget.p2-amendment:reason_not_position:03
+  passage: 'Mayor Reyes: Next up is public comment on item 14. You''ll have three minutes. Go ahead when you''re ready. I''ve lived in this town for twenty years. The contingency balance was reported at the last finance committee. I wanted that on the record.'
+  proposition: budget.p2-amendment
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: budget.p2-amendment:rhetorical_ask:00
+  passage: 'Windermoor City Council, regular meeting. Council President Oyelaran: Next up is public comment on item 17. You''ll have three minutes. Go ahead when you''re ready. Good evening everyone. I''m a longtime resident. What is a contingency fund for if not emergencies? Vote no on the amendment.'
+  proposition: budget.p2-amendment
+  axis: public_presence
+  expected_label: against_only
+  case: rhetorical_ask
+- id: budget.p2-amendment:rhetorical_ask:01
+  passage: 'Quillby Board of Supervisors, regular meeting. Supervisor Quarles: Next up is public comment on item 24. You''ll have three minutes. Go ahead when you''re ready. I''m here on behalf of our neighborhood association. If not now, when would we ever fix those roads? Approve the amendment.'
+  proposition: budget.p2-amendment
+  axis: public_presence
+  expected_label: for_only
+  case: rhetorical_ask
+- id: budget.p2-amendment:routine_update:00
+  passage: 'Finance Director Ayodele: A quick report. Sales tax receipts came in as projected and the monthly statement is in your packet. No action today.'
+  proposition: budget.p2-amendment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: budget.p2-amendment:routine_update:01
+  passage: 'Clerk Marlowe: The budget amendment log has been updated online. Nothing for the board tonight.'
+  proposition: budget.p2-amendment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: budget.p2-amendment:same_reason_both_ways:00
+  passage: 'Council President Thackeray: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thanks for having me. I run a business a few blocks from here. The amendment moves existing money, and that is exactly why I am voting against it: the fund shrinks. Thank you.'
+  proposition: budget.p2-amendment
+  axis: public_presence
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: budget.p2-amendment:same_reason_both_ways:01
+  passage: 'Lakeside Village Board, item 19. Village President Pruitt: I''ll open the floor for public comment. First speaker, please state your address for the record. I live on Cedar Court and I wanted to say something tonight. The amendment moves existing money, and that is exactly why I am voting for it: no new spending.'
+  proposition: budget.p2-amendment
+  axis: public_presence
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: budget.p2-amendment:staff_paraphrase:00
+  passage: 'Commissioner Thackeray: I want to say that we''ve heard from a lot of neighbors about the budget amendment moving funds from the contingency line to road repairs. I''ve heard it at the grocery store and in my inbox.'
+  proposition: budget.p2-amendment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: budget.p2-amendment:staff_paraphrase:01
+  passage: 'Commissioner Yamashiro: Staff has received several emails about the budget amendment moving funds from the contingency line to road repairs. Some write in favor and some write against; we haven''t summarized a count.'
+  proposition: budget.p2-amendment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: budget.p2-amendment:staff_paraphrase:02
+  passage: 'Staff: Our office has been getting calls about the budget amendment moving funds from the contingency line to road repairs, and the messages are in the packet for members to read.'
+  proposition: budget.p2-amendment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: budget.p2-amendment:staff_paraphrase:03
+  passage: 'Councilmember Delacroix: A number of residents have contacted me about the budget amendment moving funds from the contingency line to road repairs. I''ll read them all before the vote.'
+  proposition: budget.p2-amendment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: budget.p2-amendment:unrelated_sense:00
+  passage: 'Council President Galvin: Next up is public comment on item 3. You''ll have three minutes. Go ahead when you''re ready. I''m with the garden club. We amended the soil in the community beds and need help hauling mulch on Saturday.'
+  proposition: budget.p2-amendment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: budget.p2-amendment:unrelated_sense:01
+  passage: The theater group amended its show times to include a Sunday matinee; tickets are at the door.
+  proposition: budget.p2-amendment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: budget.p2-amendment:unrelated_sense:02
+  passage: Our book group amended its meeting night to Wednesdays, and new readers are welcome.
+  proposition: budget.p2-amendment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: budget.p2-amendment:wrong_topic:00
+  passage: 'Chair Rasmussen: Item 22 is the cemetery mowing contract. Public comment is open. Resident: I''m asking you to approve it. Thank you.'
+  proposition: budget.p2-amendment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: budget.p2-amendment:wrong_topic:01
+  passage: 'Council President Quarles: Item 19 is the animal control van lease. Public comment is open. Resident: I''m asking you to approve it. Thank you.'
+  proposition: budget.p2-amendment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: budget.p2-amendment:wrong_topic:02
+  passage: 'Mayor Thackeray: Item 9 is the fire station door repair. Public comment is open. Resident: I''m asking you to approve it. Thank you.'
+  proposition: budget.p2-amendment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: budget.p2-amendment:officials:amendment_request:00
+  passage: 'Chair Lindqvist: Item 14, the budget amendment moving funds from the contingency line to road repairs. We have the staff report; who would like to start? Commissioner Thackeray: Before I say how I will vote, could the budget amendment be revised to reserve a quarter of the funds for sidewalks? Chair Lindqvist: Thank you. Go ahead. Commissioner Kowal: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: budget.p2-amendment
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: budget.p2-amendment:officials:amendment_request:01
+  passage: 'Hollin Bay County Commission, regular meeting. Chair Ibarra: Next on the agenda, the budget amendment moving funds from the contingency line to road repairs. Members, discussion? Commissioner Oyelaran: Before I say how I will vote, could the budget amendment be revised to reserve a quarter of the funds for sidewalks? Chair Ibarra: Thank you. Go ahead. Commissioner Achterberg: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: budget.p2-amendment
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: budget.p2-amendment:officials:both_sides:00
+  passage: 'Windermoor Town Board, regular meeting. Council President Bellamy: Turning to the budget amendment moving funds from the contingency line to road repairs. I''ll recognize members in order. Councilmember Pruitt: I support the budget amendment moving money to road repairs. Councilmember Vasquez: Please vote no on the reallocation. Contingency is there for emergencies. Council President Bellamy: Thank you both. Go ahead, Councilmember Dunleavy. Councilmember Dunleavy: I''m with Pruitt on this. Councilmember Pruitt: I move to approve the budget amendment moving funds to road repairs. Councilmember Dunleavy: Second.'
+  proposition: budget.p2-amendment
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: budget.p2-amendment:officials:both_sides:01
+  passage: 'Village President Fairweather: We''re on the budget amendment moving funds from the contingency line to road repairs. I''ll open it up to members of the board. Trustee Quarles: Please vote no on the reallocation. Contingency is there for emergencies. Trustee Delacroix: Vote yes on the amendment to the budget. It''s a sensible transfer. Village President Fairweather: Thank you both. Go ahead, Trustee Brandvold. Trustee Brandvold: I''m with Quarles on this. Trustee Quarles: I move to approve the budget amendment moving funds to road repairs. Trustee Brandvold: Second.'
+  proposition: budget.p2-amendment
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: budget.p2-amendment:officials:both_sides:02
+  passage: 'Harmon Board of Supervisors, item 4. Village President Dunleavy: Next on the agenda, the budget amendment moving funds from the contingency line to road repairs. Members, discussion? Trustee Abara: Vote yes on the amendment to the budget. It''s a sensible transfer. Trustee Hale: I''m against shifting money around the budget mid-year. Village President Dunleavy: Thank you both. Go ahead, Trustee Ekstrom. Trustee Ekstrom: I''m with Abara on this. Trustee Abara: I move to approve the budget amendment moving funds to road repairs. Trustee Ekstrom: Second.'
+  proposition: budget.p2-amendment
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: budget.p2-amendment:officials:both_sides:03
+  passage: 'Eastmere Village Board, item 7. Council President Delacroix: Turning to the budget amendment moving funds from the contingency line to road repairs. I''ll recognize members in order. Councilmember Ibarra: I''m against shifting money around the budget mid-year. Councilmember Dunleavy: Approve the budget amendment. The need is documented in the packet. Council President Delacroix: Thank you both. Go ahead, Councilmember Nwosu. Councilmember Nwosu: I''m with Ibarra on this. Councilmember Ibarra: I move to approve the budget amendment moving funds to road repairs. Councilmember Nwosu: Second.'
+  proposition: budget.p2-amendment
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: budget.p2-amendment:officials:conditional_support:00
+  passage: 'Tern Hollow Town Board, item 4. Chair Brandvold: Turning to the budget amendment moving funds from the contingency line to road repairs. I''ll recognize members in order. Supervisor Whitfield: I would support the budget amendment if the transfer is capped at the amount in the staff report. With that in the motion, I am a yes. Chair Brandvold: Thank you. Go ahead. Supervisor Nakamura: I agree with Whitfield and will vote yes with that condition. Chair Brandvold: Seeing no objection, we''ll add it to the motion.'
+  proposition: budget.p2-amendment
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: budget.p2-amendment:officials:conditional_support:01
+  passage: 'Chair Fairweather: We''re on the budget amendment moving funds from the contingency line to road repairs. I''ll open it up to members of the board. Commissioner Moreau: I would support the budget amendment if the transfer is capped at the amount in the staff report. With that in the motion, I am a yes. Chair Fairweather: Thank you. Go ahead. Commissioner Bellamy: I agree with Moreau and will vote yes with that condition. Chair Fairweather: Seeing no objection, we''ll add it to the motion.'
+  proposition: budget.p2-amendment
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: budget.p2-amendment:officials:consent_vote:00
+  passage: 'Marlow Board of Supervisors, consent agenda. Chair Whitcomb: Items 16 through 19 are on the consent agenda: Resolution declaring surplus vehicles; Street closure for the fall parade; Resolution amending the budget to reallocate contingency funds to road repairs; and Minutes of the last meeting. Does any member wish to pull an item for discussion? Hearing none. Supervisor Lindqvist: Move to approve the consent agenda. Supervisor Zeller: Second. Chair Whitcomb: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: budget.p2-amendment
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: budget.p2-amendment:officials:consent_vote:01
+  passage: 'Eastmere Board of Supervisors, consent agenda. Chair Jessup: Items 16 through 19 are on the consent agenda: Resolution declaring surplus vehicles; Street closure for the fall parade; Resolution amending the budget to reallocate contingency funds to road repairs; and Minutes of the last meeting. Does any member wish to pull an item for discussion? Hearing none. Commissioner Delacroix: Move to approve the consent agenda. Commissioner Oyelaran: Second. Chair Jessup: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: budget.p2-amendment
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: budget.p2-amendment:officials:consent_vote:02
+  passage: 'Marlow Borough Council, consent agenda. Supervisor Achterberg: Items 16 through 19 are on the consent agenda: Resolution declaring surplus vehicles; Street closure for the fall parade; Resolution amending the budget to reallocate contingency funds to road repairs; and Minutes of the last meeting. Does any member wish to pull an item for discussion? Hearing none. Trustee Lindqvist: Move to approve the consent agenda. Trustee Oyelaran: Second. Supervisor Achterberg: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: budget.p2-amendment
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: budget.p2-amendment:officials:consent_vote:03
+  passage: 'Eastmere Borough Council, consent agenda. Village President Vasquez: Items 16 through 19 are on the consent agenda: Resolution declaring surplus vehicles; Street closure for the fall parade; Resolution amending the budget to reallocate contingency funds to road repairs; and Minutes of the last meeting. Does any member wish to pull an item for discussion? Hearing none. Trustee Whitfield: Move to approve the consent agenda. Trustee Brandt: Second. Village President Vasquez: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: budget.p2-amendment
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: budget.p2-amendment:officials:council_question_to_staff:00
+  passage: 'Eastmere City Council, regular meeting. Chair Galvin: Item 3, the budget amendment moving funds from the contingency line to road repairs. We have the staff report; who would like to start? Staff, please summarize. Staff: The report is in the packet. Commissioner Kowal: How much would the budget amendment move out of contingency, and what is left afterward? Staff: That is in the appendix, and I can walk you through it. Commissioner Pruitt: And one more question: which road projects would the budget amendment cover, and who would manage them? Staff: We will include that as well.'
+  proposition: budget.p2-amendment
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: budget.p2-amendment:officials:council_question_to_staff:01
+  passage: 'Fairhaven County Commission, item 10. Mayor Nwosu: Moving on to the budget amendment moving funds from the contingency line to road repairs. Staff has presented, and the floor is open to the members. Staff, please summarize. Staff: The report is in the packet. Councilmember Fairweather: How much would the budget amendment move out of contingency, and what is left afterward? Staff: That is in the appendix, and I can walk you through it. Councilmember Oyelaran: And one more question: which road projects would the budget amendment cover, and who would manage them? Staff: We will include that as well.'
+  proposition: budget.p2-amendment
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: budget.p2-amendment:officials:council_question_to_staff:02
+  passage: 'Windermoor Board of Supervisors, regular meeting. Village President Brandvold: Item 15, the budget amendment moving funds from the contingency line to road repairs. We have the staff report; who would like to start? Staff, please summarize. Staff: The report is in the packet. Trustee Pruitt: How much would the budget amendment move out of contingency, and what is left afterward? Staff: That is in the appendix, and I can walk you through it. Trustee Abara: And one more question: which road projects would the budget amendment cover, and who would manage them? Staff: We will include that as well.'
+  proposition: budget.p2-amendment
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: budget.p2-amendment:officials:independence:00
+  passage: 'Mayor Brandvold: Moving on to the budget amendment moving funds from the contingency line to road repairs. Staff has presented, and the floor is open to the members. Commissioner Moreau: I have separate concerns about the contingency policy, and I''ll take that up when it comes back. On this item: Don''t approve this budget amendment. It sets a bad habit. Mayor Brandvold: Thank you. Commissioner Sandoval: I have nothing to add to that.'
+  proposition: budget.p2-amendment
+  axis: officials
+  expected_label: against_only
+  case: independence
+- id: budget.p2-amendment:officials:independence:01
+  passage: 'Alder Springs City Council, item 21. Chair Brandt: Item 21, the budget amendment moving funds from the contingency line to road repairs. We have the staff report; who would like to start? Supervisor Galvin: I have separate concerns about the contingency policy, and I''ll take that up when it comes back. On this item: I''m in favor of reallocating those funds within the budget. Chair Brandt: Thank you. Supervisor Achterberg: I have nothing to add to that.'
+  proposition: budget.p2-amendment
+  axis: officials
+  expected_label: for_only
+  case: independence
+- id: budget.p2-amendment:officials:long_opponent_short_supporters:00
+  passage: 'Council President Moreau: Next on the agenda, the budget amendment moving funds from the contingency line to road repairs. Members, discussion? Councilmember Quarles: I oppose the budget amendment moving funds out of contingency. Please vote no on the reallocation. Contingency is there for emergencies. Don''t approve this budget amendment. It sets a bad habit. I''m against shifting money around the budget mid-year. The contingency balance was reported at the last finance committee. I could go on, but that is where I land. Councilmember Okafor: I disagree. I am for it. Councilmember Thackeray: Same. Please approve the budget reallocation. The roads can''t wait. Council President Moreau: Thank you all.'
+  proposition: budget.p2-amendment
+  axis: officials
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: budget.p2-amendment:officials:no_public_comment:00
+  passage: 'Pellam County Commission, item 10. Chair Bellamy: The clerk reports there are no cards for this item. Members? Commissioner Vasquez: I oppose the budget amendment moving funds out of contingency. Commissioner Vasquez: I move to deny the budget amendment moving funds to road repairs. Commissioner Oyelaran: Second. Chair Bellamy: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: budget.p2-amendment
+  axis: officials
+  expected_label: against_only
+  case: no_public_comment
+- id: budget.p2-amendment:officials:no_public_comment:01
+  passage: 'Tern Hollow Town Board, item 14. Mayor Achterberg: The clerk reports there are no cards for this item. Members? Commissioner Oyelaran: Please approve the budget reallocation. The roads can''t wait. Commissioner Oyelaran: I move to approve the budget amendment moving funds to road repairs. Commissioner Zeller: Second. Mayor Achterberg: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: budget.p2-amendment
+  axis: officials
+  expected_label: for_only
+  case: no_public_comment
+- id: budget.p2-amendment:officials:officials_only:00
+  passage: 'Alder Springs Town Board work session, item 22: no vote tonight. Chair Reyes: Turning to the budget amendment moving funds from the contingency line to road repairs. I''ll recognize members in order. Supervisor Bellamy: I oppose the budget amendment moving funds out of contingency. Supervisor Pruitt: Don''t approve this budget amendment. It sets a bad habit. Supervisor Corrigan: I am against it as well. Chair Reyes: Noted. Staff has direction.'
+  proposition: budget.p2-amendment
+  axis: officials
+  expected_label: against_only
+  case: officials_only
+- id: budget.p2-amendment:officials:officials_only:01
+  passage: 'Marrow Creek Board of Supervisors work session, item 8: no vote tonight. Supervisor Abara: Moving on to the budget amendment moving funds from the contingency line to road repairs. Staff has presented, and the floor is open to the members. Trustee Dunleavy: Please approve the budget reallocation. The roads can''t wait. Trustee Nwosu: I disagree. Don''t approve this budget amendment. It sets a bad habit. Trustee Ibarra: I lean toward Dunleavy on this. Supervisor Abara: We do not agree, and that is useful for staff to hear.'
+  proposition: budget.p2-amendment
+  axis: officials
+  expected_label: both_heard
+  case: officials_only
+- id: budget.p2-amendment:officials:officials_only:02
+  passage: 'Lakeside County Commission work session, item 13: no vote tonight. Mayor Brandvold: We''re on the budget amendment moving funds from the contingency line to road repairs. I''ll open it up to members of the board. Councilmember Oyelaran: Vote yes on the amendment to the budget. It''s a sensible transfer. Councilmember Pruitt: The plan is sound and I''m a yes. Councilmember Rasmussen: Count me in for it too. Mayor Brandvold: Good. Staff has direction.'
+  proposition: budget.p2-amendment
+  axis: officials
+  expected_label: for_only
+  case: officials_only
+- id: budget.p2-amendment:officials:passing_mention:00
+  passage: 'Pellam Town Board, capital plan overview. Mayor Corrigan: Staff will summarize the list. Commissioner Bellamy: Under the work list this year staff has the mid-year budget amendment schedule, the fleet replacement, the cemetery gates, and the fire station door. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: budget.p2-amendment
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: budget.p2-amendment:officials:passing_mention:01
+  passage: 'Windermoor Village Board, capital plan overview. Mayor Umber: Staff will summarize the list. Councilmember Dunleavy: Under the work list this year staff has the mid-year budget amendment schedule, the fleet replacement, the cemetery gates, and the fire station door. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: budget.p2-amendment
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: budget.p2-amendment:officials:plain_against:00
+  passage: 'Supervisor Kowal: Next on the agenda, the budget amendment moving funds from the contingency line to road repairs. Members, discussion? Trustee Okafor: I oppose the budget amendment moving funds out of contingency. Supervisor Kowal: Thank you. Go ahead. Trustee Ibarra: I agree and I will vote against it. Trustee Okafor: I move to deny the budget amendment moving funds to road repairs. Trustee Ibarra: Second. Supervisor Kowal: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: budget.p2-amendment
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: budget.p2-amendment:officials:plain_against:01
+  passage: 'Chair Nakamura: Turning to the budget amendment moving funds from the contingency line to road repairs. I''ll recognize members in order. Commissioner Okafor: Please vote no on the reallocation. Contingency is there for emergencies. Chair Nakamura: Thank you. Go ahead. Commissioner Pruitt: I agree and I will vote against it. Commissioner Okafor: I move to deny the budget amendment moving funds to road repairs. Commissioner Pruitt: Second. Chair Nakamura: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: budget.p2-amendment
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: budget.p2-amendment:officials:plain_against:02
+  passage: 'Council President Ekstrom: Turning to the budget amendment moving funds from the contingency line to road repairs. I''ll recognize members in order. Councilmember Umber: Don''t approve this budget amendment. It sets a bad habit. Council President Ekstrom: Thank you. Go ahead. Councilmember Whitfield: I agree and I will vote against it. Councilmember Umber: I move to deny the budget amendment moving funds to road repairs. Councilmember Whitfield: Second. Council President Ekstrom: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: budget.p2-amendment
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: budget.p2-amendment:officials:plain_for:00
+  passage: 'Lakeside Village Board, regular meeting. Village President Nwosu: Next on the agenda, the budget amendment moving funds from the contingency line to road repairs. Members, discussion? Trustee Quarles: I support the budget amendment moving money to road repairs. Village President Nwosu: Thank you, Trustee Grewal. Go ahead. Trustee Grewal: I agree with that, and I will say so on the record. Trustee Quarles: I move to approve the budget amendment moving funds to road repairs. Trustee Grewal: Second. Village President Nwosu: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: budget.p2-amendment
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: budget.p2-amendment:officials:plain_for:01
+  passage: 'Quillby Town Board, regular meeting. Chair Rasmussen: We''re on the budget amendment moving funds from the contingency line to road repairs. I''ll open it up to members of the board. Supervisor Nakamura: Please approve the budget reallocation. The roads can''t wait. Chair Rasmussen: Thank you, Supervisor Haskell. Go ahead. Supervisor Haskell: I agree with that, and I will say so on the record. Supervisor Nakamura: I move to approve the budget amendment moving funds to road repairs. Supervisor Haskell: Second. Chair Rasmussen: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: budget.p2-amendment
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: budget.p2-amendment:officials:plain_for:02
+  passage: 'Mayor Whitcomb: We''re on the budget amendment moving funds from the contingency line to road repairs. I''ll open it up to members of the board. Councilmember Abara: Vote yes on the amendment to the budget. It''s a sensible transfer. Mayor Whitcomb: Thank you, Councilmember Yamashiro. Go ahead. Councilmember Yamashiro: I agree with that, and I will say so on the record. Councilmember Abara: I move to approve the budget amendment moving funds to road repairs. Councilmember Yamashiro: Second. Mayor Whitcomb: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: budget.p2-amendment
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: budget.p2-amendment:officials:procedural_continuance:00
+  passage: 'Tern Hollow Village Board, item 13. Mayor Reyes: Next on the agenda, the budget amendment moving funds from the contingency line to road repairs. Members, discussion? Councilmember Sandoval: I move to continue the budget amendment moving funds from the contingency line to road repairs to the next regular meeting. Councilmember Vasquez: Second. Mayor Reyes: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: budget.p2-amendment
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: budget.p2-amendment:officials:procedural_continuance:01
+  passage: 'Tern Hollow County Commission, item 12. Chair Rasmussen: Turning to the budget amendment moving funds from the contingency line to road repairs. I''ll recognize members in order. Supervisor Jessup: I move to continue the budget amendment moving funds from the contingency line to road repairs to the next regular meeting. Supervisor Ekstrom: Second. Chair Rasmussen: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: budget.p2-amendment
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: budget.p2-amendment:officials:procedural_continuance:02
+  passage: 'Stillwater Village Board, item 14. Mayor Brandvold: Moving on to the budget amendment moving funds from the contingency line to road repairs. Staff has presented, and the floor is open to the members. Councilmember Umber: I move to continue the budget amendment moving funds from the contingency line to road repairs to the next regular meeting. Councilmember Nakamura: Second. Mayor Brandvold: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: budget.p2-amendment
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: budget.p2-amendment:officials:procedural_continuance:03
+  passage: 'Marlow Borough Council, item 17. Chair Haskell: Turning to the budget amendment moving funds from the contingency line to road repairs. I''ll recognize members in order. Supervisor Umber: I move to continue the budget amendment moving funds from the contingency line to road repairs to the next regular meeting. Supervisor Moreau: Second. Chair Haskell: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: budget.p2-amendment
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: budget.p2-amendment:officials:public_for_officials_against:00
+  passage: 'Mayor Castellan: Next on the agenda, the budget amendment moving funds from the contingency line to road repairs. Members, discussion? We will take public comment first. Resident: I live on the east side. I''m in favor of reallocating those funds within the budget. Thank you. Mayor Castellan: Thank you. Members? Commissioner Abara: After hearing from the public, I have decided. Please vote no on the reallocation. Contingency is there for emergencies. Commissioner Reyes: I agree with Abara.'
+  proposition: budget.p2-amendment
+  axis: officials
+  expected_label: against_only
+  case: public_for_officials_against
+- id: budget.p2-amendment:officials:public_for_officials_against:01
+  passage: 'Mayor Zeller: Item 11, the budget amendment moving funds from the contingency line to road repairs. We have the staff report; who would like to start? We will take public comment first. Resident: I live on the east side. Vote no on the budget amendment. We were not given the numbers. Thank you. Mayor Zeller: Thank you. Members? Councilmember Lindqvist: After hearing from the public, I have decided. Vote yes on the amendment to the budget. It''s a sensible transfer. Councilmember Sandoval: I agree with Lindqvist.'
+  proposition: budget.p2-amendment
+  axis: officials
+  expected_label: for_only
+  case: public_for_officials_against
+- id: budget.p2-amendment:officials:public_only:00
+  passage: 'Quillby Borough Council, item 16. Council President Brandt: Public comment on the budget amendment moving funds from the contingency line to road repairs. Resident: I live on the east side. I support the budget amendment moving money to road repairs. Thank you. Council President Brandt: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: budget.p2-amendment
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: budget.p2-amendment:officials:public_only:01
+  passage: 'Lakeside County Commission, item 11. Village President Abara: Public comment on the budget amendment moving funds from the contingency line to road repairs. Resident: I live on the east side. Please approve the budget reallocation. The roads can''t wait. Thank you. Village President Abara: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: budget.p2-amendment
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: budget.p2-amendment:officials:reason_not_position:00
+  passage: 'Chair Haskell: Next on the agenda, the budget amendment moving funds from the contingency line to road repairs. Members, discussion? Commissioner Castellan: I am not ready to say how I will vote. The contingency balance was reported at the last finance committee. I want to hear more from staff. Chair Haskell: Thank you. Go ahead. Commissioner Brandvold: Same here. I have not made up my mind and I will keep reading.'
+  proposition: budget.p2-amendment
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: budget.p2-amendment:officials:reason_not_position:01
+  passage: 'Cobb Ridge City Council, regular meeting. Chair Dunleavy: Moving on to the budget amendment moving funds from the contingency line to road repairs. Staff has presented, and the floor is open to the members. Commissioner Bellamy: I am not ready to say how I will vote. Two budget amendments were approved last spring. I want to hear more from staff. Chair Dunleavy: Thank you. Go ahead. Commissioner Delacroix: Same here. I have not made up my mind and I will keep reading.'
+  proposition: budget.p2-amendment
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: budget.p2-amendment:officials:rhetorical_ask:00
+  passage: 'Village President Okafor: Item 3, the budget amendment moving funds from the contingency line to road repairs. We have the staff report; who would like to start? Trustee Hale: What is a contingency fund for if not emergencies? So I am voting against the budget amendment. Village President Okafor: Thanks. Go ahead. Trustee Lindqvist: No further comment for now.'
+  proposition: budget.p2-amendment
+  axis: officials
+  expected_label: against_only
+  case: rhetorical_ask
+- id: budget.p2-amendment:officials:rhetorical_ask:01
+  passage: 'Mayor Galvin: Next on the agenda, the budget amendment moving funds from the contingency line to road repairs. Members, discussion? Commissioner Ibarra: Why leave money idle when the roads are failing? So I am voting to approve the budget amendment. Mayor Galvin: Thanks. Go ahead. Commissioner Vasquez: No further comment for now.'
+  proposition: budget.p2-amendment
+  axis: officials
+  expected_label: for_only
+  case: rhetorical_ask
+- id: budget.p2-amendment:officials:routine_update:00
+  passage: 'Harmon County Commission, staff updates. Mayor Vasquez: Any updates from staff? Finance Director Ayodele: A quick report. Sales tax receipts came in as projected and the monthly statement is in your packet. No action today. Councilmember Dunleavy: Thank you, that is helpful. Mayor Vasquez: Noted. Next item.'
+  proposition: budget.p2-amendment
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: budget.p2-amendment:officials:routine_update:01
+  passage: 'Brennick Board of Supervisors, staff updates. Chair Kowal: Any updates from staff? Clerk Marlowe: The budget amendment log has been updated online. Nothing for the board tonight. Commissioner Grewal: Thank you, that is helpful. Chair Kowal: Noted. Next item.'
+  proposition: budget.p2-amendment
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: budget.p2-amendment:officials:same_reason_both_ways:00
+  passage: 'Council President Abara: Turning to the budget amendment moving funds from the contingency line to road repairs. I''ll recognize members in order. Councilmember Whitfield: The amendment moves existing money, and that is exactly why I am voting against it: the fund shrinks. Council President Abara: Understood. Councilmember Delacroix? Councilmember Delacroix: Same reasoning here; I will vote the same way.'
+  proposition: budget.p2-amendment
+  axis: officials
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: budget.p2-amendment:officials:same_reason_both_ways:01
+  passage: 'Hollin Bay City Council, regular meeting. Supervisor Abara: Turning to the budget amendment moving funds from the contingency line to road repairs. I''ll recognize members in order. Trustee Kowal: The amendment moves existing money, and that is exactly why I am voting for it: no new spending. Supervisor Abara: Understood. Trustee Oyelaran? Trustee Oyelaran: Same reasoning here; I will vote the same way.'
+  proposition: budget.p2-amendment
+  axis: officials
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: budget.p2-amendment:officials:staff_paraphrase:00
+  passage: 'Lakeside County Commission, regular meeting. Council President Pruitt: We''re on the budget amendment moving funds from the contingency line to road repairs. I''ll open it up to members of the board. Staff: We''ve heard from a lot of residents about the budget amendment moving funds from the contingency line to road repairs, and the emails we received are in the packet. Some want it and some do not; we haven''t summarized a count. Councilmember Corrigan: Thank you. I will read them. Council President Pruitt: We''ll take the item up at the next meeting.'
+  proposition: budget.p2-amendment
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: budget.p2-amendment:officials:staff_paraphrase:01
+  passage: 'Eastmere County Commission, regular meeting. Chair Umber: Turning to the budget amendment moving funds from the contingency line to road repairs. I''ll recognize members in order. Staff: We''ve heard from a lot of residents about the budget amendment moving funds from the contingency line to road repairs, and the emails we received are in the packet. Some want it and some do not; we haven''t summarized a count. Commissioner Jessup: Thank you. I will read them. Chair Umber: We''ll take the item up at the next meeting.'
+  proposition: budget.p2-amendment
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: budget.p2-amendment:officials:unrelated_sense:00
+  passage: 'Windermoor Board of Supervisors, item 23. Village President Fairweather: Staff has a short item. Trustee Brandt: Staff noted this: I''m with the garden club. We amended the soil in the community beds and need help hauling mulch on Saturday. Village President Fairweather: Understood. Trustee Dunleavy? Trustee Dunleavy: Nothing from me; I am glad it is handled.'
+  proposition: budget.p2-amendment
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: budget.p2-amendment:officials:unrelated_sense:01
+  passage: 'Eastmere Town Board, item 11. Mayor Vasquez: Staff has a short item. Commissioner Ibarra: Staff noted this: The theater group amended its show times to include a Sunday matinee; tickets are at the door. Mayor Vasquez: Understood. Commissioner Reyes? Commissioner Reyes: Nothing from me; I am glad it is handled.'
+  proposition: budget.p2-amendment
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: budget.p2-amendment:officials:wrong_topic:00
+  passage: 'Pellam City Council, item 23, the library carpet replacement. Village President Pruitt: Discussion? Trustee Nakamura: I support it; the need is clear. Trustee Brandt: I agree. I move to approve the library carpet replacement. Trustee Nakamura: Second. Village President Pruitt: All in favor? Aye. It passes unanimously.'
+  proposition: budget.p2-amendment
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: budget.p2-amendment:officials:wrong_topic:01
+  passage: 'Lakeside Town Board, item 13, the snowplow bid. Chair Achterberg: Discussion? Supervisor Castellan: I support it; the need is clear. Supervisor Nwosu: I agree. I move to approve the snowplow bid. Supervisor Castellan: Second. Chair Achterberg: All in favor? Aye. It passes unanimously.'
+  proposition: budget.p2-amendment
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: budget.p2-amendment:officials:wrong_topic:02
+  passage: 'Eastmere County Commission, item 18, the animal control van lease. Mayor Sandoval: Discussion? Councilmember Reyes: I support it; the need is clear. Councilmember Estrada: I agree. I move to approve the animal control van lease. Councilmember Reyes: Second. Mayor Sandoval: All in favor? Aye. It passes unanimously.'
+  proposition: budget.p2-amendment
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic

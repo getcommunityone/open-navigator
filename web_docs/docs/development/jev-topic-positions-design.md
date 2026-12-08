@@ -479,6 +479,33 @@ Each results file also keeps the raw answer of every variant (`answers`), so a s
 
 **Topic anchoring (#2089, 2026-12-06).** Every proposition's wording must name its topic. Three homelessness propositions said only "shelter, housing or services": `p1-continue-existing`, `p2-add-new-capacity` and `p5-site`. On that wording Jev read a leaf-pickup vote as "for continuing existing services" and "please fund the senior center roof" as "for new service capacity", which failed the wrong-topic check. All three now say "homeless shelter" or "for people experiencing homelessness", which changes their `question_version`. Their readings are re-read under the new wording, and the old readings stay current until the new ones are screened.
 
+**Five more topics anchored (#2113, 2026-12-06).** `budget`, `local-taxation`, `zoning-regulations`, `affordable-housing` and `water-sewer-stormwater` had unanchored wording such as "approve the drainage project", "adopt the identified budget version" and "adopt the zoning code amendment". Their `verb_phrase` and `item` now name the topic (overrides in `_ANCHORED` in `propositions.py`, so the CivicSearch theme rows they copy from keep their own wording). Slugs are unchanged and `question_version` changes. Four propositions that exist only on the curated topic (`p3-density`, `p3-abatement`, `p4-special-assessment`, `p4-rental-assistance`) come from residents' public-comment wording (#2119) and are added through `_CURATED_EXTRA`. "Workforce housing" is already a keyword of the affordable-housing topic in `curated_topics.csv`. Known-answer fixtures for all five are in `packages/llm/tests/fixtures/propositions/`.
+
+| Proposition | Wording (`verb_phrase`) | `item` |
+| --- | --- | --- |
+| `budget.p1-adopt-budget` | adopt the identified version of the government's annual budget | annual budget |
+| `budget.p2-amendment` | approve the named amendment or reallocation of funds within the government's budget | government budget amendment |
+| `local-taxation.p1-tax-change` | approve the named local tax change (property, sales, lodging, millage or other tax; raise, renew, reduce or repeal, as stated in the label) | local tax change |
+| `local-taxation.p2-ballot` | place the named local tax change (property, sales, lodging, millage or levy) on the ballot for voters | local tax ballot referral |
+| `local-taxation.p3-abatement` | approve the named local tax abatement or tax incentive | tax abatement |
+| `local-taxation.p4-special-assessment` | approve the named special assessment on properties | special assessment |
+| `zoning-regulations.p1-approve-item` | approve the identified rezoning request (a zoning map change) as proposed | rezoning |
+| `zoning-regulations.p2-code-amendment` | adopt the amendment to the zoning code (the text of the zoning ordinance) | zoning code amendment |
+| `zoning-regulations.p3-density` | allow higher-density housing in the named area | higher-density zoning |
+| `affordable-housing.p1-funding` | fund affordable housing for low- and moderate-income households | affordable housing funding |
+| `affordable-housing.p2-program-rules` | adopt the rules of a local affordable housing program (eligibility, income limits or set-asides) | affordable housing program rules |
+| `affordable-housing.p3-site` | approve the proposed site for an affordable apartment building or housing development | affordable housing site |
+| `affordable-housing.p4-rental-assistance` | fund rental assistance for low-income households | rental assistance |
+| `water-sewer-stormwater.p1-rate-change` | approve the water utility rate change for drinking water customers (alone or as a combined water and sewer rate) | water utility rate change |
+| `water-sewer-stormwater.p2-infrastructure` | approve the drinking water supply, treatment or distribution infrastructure project | drinking water project |
+| `water-sewer-stormwater.p3-conservation-rule` | adopt the water conservation rule (limits on how residents may use water) | water conservation rule |
+| `water-sewer-stormwater.p4-rate-charge` | approve the sewer utility rate or sewer connection charge (alone or as a combined water and sewer rate) | sewer rate |
+| `water-sewer-stormwater.p5-extension` | approve the sewer line extension or wastewater treatment capacity project | sewer project |
+| `water-sewer-stormwater.p6-connection-requirement` | adopt a requirement that properties connect to the public sewer system | sewer connection requirement |
+| `water-sewer-stormwater.p7-fee` | adopt the stormwater utility fee or its design | stormwater fee |
+| `water-sewer-stormwater.p8-drainage-project` | approve the stormwater drainage project | stormwater drainage project |
+| `water-sewer-stormwater.p9-rule` | adopt the stormwater management rule for runoff and drainage | stormwater rule |
+
 ```bash
 # free: check the fixtures, build the requests, print counts and the estimated cost; sends nothing
 python -m llm.typesafe.validate_propositions --topic <topic-slug>[,<topic-slug>] --dry-run

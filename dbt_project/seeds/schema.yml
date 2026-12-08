@@ -1179,3 +1179,52 @@ seeds:
         tests: [not_null]
       - name: end_utc
         tests: [not_null]
+
+  - name: ballot_measure_data_center_seed
+    description: >
+      Local data center ballot measures (#2146): Ballotpedia's 2026 list plus proposals that did not make the ballot.
+      Built by `python -m ingestion.data_centers.build_action_seeds`. Served via the ballot_measure_data_center mart.
+    config:
+      column_types:
+        measure_key: text
+        election_date: date
+        yes_votes: integer
+        no_votes: integer
+    columns:
+      - name: measure_key
+        tests: [unique, not_null]
+  - name: data_center_community_action_seed
+    description: >
+      Community action on data centers from datacentertracker.org (CC BY 4.0, cite https://datacentertracker.org/),
+      #2136. Private people named in the text are shortened to "First L.". Served via the data_center_community_action mart.
+    config:
+      column_types:
+        action_key: text
+        action_date: date
+        investment_million_usd: numeric
+        megawatts: numeric
+        acreage: numeric
+        petition_signatures: integer
+        source_count: integer
+        government_source_count: integer
+    columns:
+      - name: action_key
+        tests: [unique, not_null]
+  - name: data_center_community_action_source_seed
+    description: >
+      URLs cited for each community action (#2136), one row per (action, URL). Served via data_center_community_action_source.
+    config:
+      column_types:
+        action_source_key: text
+        action_key: text
+        is_government: boolean
+    columns:
+      - name: action_source_key
+        tests: [unique, not_null]
+      - name: action_key
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('data_center_community_action_seed')
+                field: action_key

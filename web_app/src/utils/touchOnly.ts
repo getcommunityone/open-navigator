@@ -23,3 +23,20 @@ export function prefersStillMedia(): boolean {
     return false
   }
 }
+
+/** A press made with a finger or a pen, not a mouse or trackpad (#1252). */
+export function isFingerPointer(type: string | null | undefined): boolean {
+  return type === 'touch' || type === 'pen'
+}
+
+/** How long after a finger press its emulated mouse events (`mouseenter`, `click`) still count as that tap (#1252). */
+export const FINGER_TAP_MS = 800
+
+/**
+ * True while a finger press is recent (#1252). A touch-screen laptop or an iPad with a trackpad reports `hover: hover`, so
+ * `isTouchOnly()` is false there, but a finger tap still sends an emulated `mouseenter` before its `click`. The story maps
+ * ignore that hover (no card, no pinned card), the same as on a phone (#1277); a mouse on the same device is unchanged.
+ */
+export function fingerPressRecent(lastFingerAt: number | null, now: number, windowMs: number = FINGER_TAP_MS): boolean {
+  return lastFingerAt != null && now >= lastFingerAt && now - lastFingerAt < windowMs
+}
