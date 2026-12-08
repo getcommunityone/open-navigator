@@ -184,7 +184,6 @@ export const READING_WORDS = {
   unreadOrNoSide: 'Came up, but not read for positions yet, or no clear side (darker = more meetings)',
   /** #2470 (owner: "Explain gray - simply one word like unknown"): the grey of a state or county with no reading of its own. */
   unknown: 'Unknown',
-  neither: 'Neither: meetings where no side leads, or not read yet',
   notChecked: 'Not checked yet: no side is shown, because this side’s readings have not been validated',
   empty: 'We record meetings here; this didn’t come up',
   divergence: 'Highlighted: Significant divergence (Public vs. Officials, excluding neutral)',
@@ -243,7 +242,7 @@ export function topicReadingKey(opts: { notChecked?: boolean; divergence?: Topic
 
 /**
  * #2449 (owner: "green if for and red if against and gray if neither"): the key of the state-level county maps. Three rows,
- * For, Against and Neither, and a divergence row only where that highlight is drawn. The same grey as the county fill.
+ * For, Against and Unknown (#2468), and a divergence row only where that highlight is drawn. The same grey as the county fill.
  */
 export function countyReadingKey(opts: { divergence?: TopicNeutral | null; question?: string | null; restrict?: boolean } = {}): LegendItem[] {
   const words = questionWords(opts.question)
@@ -251,7 +250,7 @@ export function countyReadingKey(opts: { divergence?: TopicNeutral | null; quest
   return [
     { key: 'against', label: words.against, color: readingColor('against', false, rs) },
     { key: 'for', label: words.for, color: readingColor('for', false, rs) },
-    { key: 'neither', label: READING_WORDS.neither, color: BOX_COLORS.meetings },
+    { key: 'unknown', label: READING_WORDS.unknown, color: BOX_COLORS.meetings },
     ...(opts.divergence
       ? [{ key: 'divergence', label: opts.divergence === 'include' ? READING_WORDS.divergenceIncl : READING_WORDS.divergence, color: DIVERGENCE_COLORS.stroke, shape: 'box' as const }]
       : []),
