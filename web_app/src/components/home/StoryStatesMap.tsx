@@ -1,4 +1,3 @@
-import { STATE_GRID_CAPTION_MEETINGS, STATE_GRID_CAPTION_SPEAKERS } from '../stance/countyMapWords'
 import { sumStances } from '../../utils/boxSplit'
 import { memo, startTransition, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
@@ -891,11 +890,9 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
     lean: split.length > 0 && !grid.zoomed && !positionReading ? { unit: byMeetings ? 'meetings' : 'speakers', against: leanSum.speakers_against, for: leanSum.speakers_for, other: leanSum.speakers_neutral + leanSum.speakers_question } : undefined,
   }, { map: true })
   const title = insight.kind === 'none' ? `Meetings where ${subject} came up, by state` : insight.title
-  const placeCaption = grid.zoomed && zoom ? `Meetings where ${subject} came up in ${stateName(zoom.stateCode)}` : `Meetings where ${subject} came up, by state · ${plural(withMeetings, 'state', 'states')} with at least one`
   // #2080: the question every colour is for or against, first.
   // #2247, #2264: say what the colour bands mean; a square is part of the state's shape, never one meeting.
-  const unitCaption = !positionReading && hasStance && split.length > 0 ? (byMeetings ? STATE_GRID_CAPTION_MEETINGS : STATE_GRID_CAPTION_SPEAKERS) : null
-  const caption = showSites ? 'Data center sites from open inventories, by status' : [questionCaption(positionReading?.question, restrict), placeCaption, unitCaption].filter(Boolean).join(' · ')
+  const caption = showSites ? 'Data center sites from open inventories, by status' : questionCaption(positionReading?.question, restrict)
   const fullKey: LegendItem[] = positionReading ? topicReadingKey({ notChecked: positionReading.notChecked, divergence: positionReading.divergence, neutral: positionReading.neutral, question: positionReading.question, restrict }) : [
     ...(hasStance && split.length > 0 ? stanceMapKey.stances(words ? { ...LEGEND_LABEL, against: words.against, for: words.for, neutral: words.split } : byMeetings ? AI_LEGEND_LABEL : LEGEND_LABEL) : []),
     // #2275: no separate pink entry; those areas are drawn in the same red as Spoke against, and the note says why.
