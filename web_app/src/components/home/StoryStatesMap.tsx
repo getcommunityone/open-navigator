@@ -63,6 +63,7 @@ import { useStateCoverage } from '../../hooks/useStateCoverage'
 import { restrictsTopic } from '../../utils/propositionColor'
 import { DIVERGENCE_COLORS, NOT_CHECKED, questionCaption, readingColor, topicReadingKey } from './readingKey'
 import NotCheckedPattern from './NotCheckedPattern'
+import { stateHasRecord } from '../stance/positionPlaces'
 
 export interface StateMarker {
   state_code: string
@@ -495,6 +496,9 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
     return out
   }, [stance, byStateBy, byStateProvidesOfficial])
   const meetingsBy = useMemo(() => new Map((byState ?? []).map((s) => [s.state_code, s.meetings])), [byState])
+  // #2400 (owner, 7 Dec 2026: "we should not drill down if nothing is there"): a state with no meetings and no speakers on
+  // record doesn't open its counties on this page. Unknown while the counts load, so a click is never swallowed on a guess.
+  const canDrill = (code: string) => stateHasRecord(meetingsBy.get(code), stanceBy.get(code), byState != null)
   // #1693: recorded meetings for the states with no meeting on the topic, to tell "we record it and it didn't come up" from
   // "we have no recordings". Only the national map; a zoomed state is one outline.
   const quietCodes = useMemo(() => {
@@ -555,7 +559,9 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
     noun: 'state',
     describe: (code) => countsFor(code),
     onActivate: (code) => {
-      if (onMapState) onMapState(code)
+      if (onMapState) {
+        if (canDrill(code)) onMapState(code)
+      }
       else if (!isCurrentPage(href(code), location.pathname, location.search)) navigate(href(code), { state: DRILL_FROM_NATIONAL })
     },
   })
@@ -788,6 +794,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
     const b = boxes[i]
     if (!b?.code) return
     if (onMapState) {
+      if (!canDrill(b.code)) return
       // #2304: zoom into the state, then show its counties on this page; hold the zoomed frame until the map is swapped.
       const code = b.code
       const svg = mapWrapRef.current?.querySelector<SVGSVGElement>('svg[data-national-grid]')
@@ -887,7 +894,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   // #2229/#2308: the camera layer is its own server-clustered map in the same frame, with the switch to go back to comments.
   if (choice.layer === 'cameras') {
     const camState = zoom?.stateCode ?? null
-    return <CameraLayerFrame stateCode={camState} scopeLabel={camState ? stateName(camState) : 'United States'} note={layerLine} controls={<LayerSwitch layer={choice.layer} hasSides={hasSides} onLayer={onLayer} locations="cameras" />} />
+    return <CameraLayerFrame stateCode={camState} scopeLabel={camState ? stateName(camState) : 'United States'} note={layerLine} controls={<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="cameras" />} />
   }
 
   return (
@@ -903,7 +910,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
       }}
       {...keyNav.stageProps}
     >
-      <ChartFrame title={title} titleSupport={insight.support} caption={!showSites && insight.kind === 'none' && !positionReading?.question ? undefined : caption} legend={legend} controls={siteLayer && siteList.length > 0 ? (<>{<LayerSwitch layer={choice.layer} hasSides={hasSides} onLayer={onLayer} />}{!showSites && compareControl}</>) : cameraLayer ? (<>{<LayerSwitch layer={choice.layer} hasSides={hasSides} onLayer={onLayer} locations="cameras" />}{compareControl}</>) : compareControl}>
+      <ChartFrame title={title} titleSupport={insight.support} caption={!showSites && insight.kind === 'none' && !positionReading?.question ? undefined : caption} legend={legend} controls={siteLayer && siteList.length > 0 ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} />}{!showSites && compareControl}</>) : cameraLayer ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="cameras" />}{compareControl}</>) : compareControl}>
       <div style={{ position: 'relative' }}>
       {keyNav.sr}
       <svg

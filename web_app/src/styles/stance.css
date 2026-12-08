@@ -4212,3 +4212,18 @@ html.stance-snap .stance-intro {
   /* The headline gives way to the window's height too: a tall headline on a short window is what pushed the rest out. */
   .stance-story .stance-headline { font-size: clamp(22px, min(2.8vw, 4.4vh), 42px); }
 }
+
+/* #2402: the state map's bubble size key, under the map (the Census bubble map's legend). */
+.stance-bubble-key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.stance-bubble-key-title { font-weight: 600; }
+.stance-bubble-key-item { display: inline-flex; align-items: center; gap: 5px; }
+/* #2402: the state map arrives on one eased zoom, so it does not also fade in over it. */
+svg[data-hero-zoom] { animation: none !important; }

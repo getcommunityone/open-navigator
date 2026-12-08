@@ -21,18 +21,14 @@ import { prefetchHeroTopic } from '../../utils/heroPrefetch'
 import HomeStoryTitle, { HomeStorySubhead } from './HomeStoryTitle'
 import { useTopicStories } from '../../hooks/useTopicStories'
 import { prefetchStoryScope, useStoryScope } from '../../hooks/useStoryScope'
-import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion'
-import StoryStatesMap, { stateMapTopologyQuery, type StateQuote } from './StoryStatesMap'
+import { stateMapTopologyQuery, type StateQuote } from './StoryStatesMap'
+import HomeShapeMap from './HomeShapeMap'
 import MapDrillBar from '../stance/MapDrillBar'
 import { useMapDrill } from '../../hooks/useMapDrill'
-import { useHeroStateZoom } from './useHeroStateZoom'
 import HomeOutcomesScroller from './HomeOutcomesScroller'
 import { storyStartHref } from '../../utils/storyNav'
 import { scopedMeetingHref } from '../stance/quoteCardUtils'
 import { dataCenterQuoteNote, topicPositions } from '../../utils/topicPositions'
-import TopicCountyMap from '../stance/TopicCountyMap'
-import { useInsightYears } from '../chart/useInsightYears'
-import { useInsightHeatConcern } from '../chart/useInsightHeatConcern'
 import CoverageLine from '../stance/CoverageLine'
 import { track } from '../../lib/analytics'
 
@@ -80,7 +76,10 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
   const topicId = STORY.topicId
   const [sp, setSp] = useSearchParams()
   // The same readings and Compare menu as the story page (#2038, #2042, #2077); the headline's counts read the same side.
-  const reading = useTopicReading({ topicId, sp, setSp })
+  // #2421: while another topic's card is shown, the data-centers reading sits idle. Live, it took that topic's
+  // `?proposition=` for a stray slug and deleted it, so the other card's Question menu snapped back to its first question.
+  const otherStory = (askedStoryOf(sp) ?? 'data-centers') !== 'data-centers'
+  const reading = useTopicReading({ topicId: otherStory ? 0 : topicId, sp, setSp })
   // The title (#1125): the caption picker over the caption facts for the scope used, shared with the story header.
   const dcFacts = useQuery({
     queryKey: ['caption-facts', 'data-centers', scope.stateCode ?? '', scope.city ?? '', ...(reading.side !== DEFAULT_SIDE || reading.propositionParam ? [reading.side, reading.propositionParam ?? ''] : [])],
@@ -99,7 +98,6 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
   const pillSort = parsePillSort(sp.get('pillSort'))
   // The map's hover card goes in the text column, under Start (#1277), never over the map.
   const [cardSlot, setCardSlot] = useState<HTMLDivElement | null>(null)
-  const reduced = usePrefersReducedMotion()
   // Any live topic story can be shown (#1133); a rising or heated topic with no story gets the meeting view (#1416);
   // an unknown ?topic= shows data centers.
   const topicStories = useTopicStories()
@@ -166,9 +164,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
   }
   // A place change zooms the hero map like the Data Explorer (#1550): national -> state grows the state out of its place
   // on the national map, state -> national shrinks it back, state -> state crossfades.
-  const placeKey = `${stateCode ?? ''}|${stateCode ? (asked.city ?? '') : ''}`
   const placeSeq = useRef(0)
-  useHeroStateZoom(placeKey, stateCode ?? null, reduced)
   const applyPlace = onPlaceApply
     ? (code: string | null, c: string | null) => {
         const mine = ++placeSeq.current
@@ -261,8 +257,6 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
   }, [national.data, speakers.data, stateCode, scope.city, scope.stateCode])
   // At state (or city) scope the hero draws the story Overview's own state map (#1307): the state's counties with its
   // meeting towns, in the stance colours, from the same meeting-mentions place counts.
-  const dcYears = useInsightYears('data-centers', scope.stateCode ?? undefined)
-  const dcHeatConcern = useInsightHeatConcern('data-centers', scope.stateCode ?? undefined)
   const statePlaces = useQuery({
     queryKey: ['home', 'story-map', 'meeting-mentions', 'state', scope.stateCode ?? ''],
     queryFn: () => fetchDataCenterMeetingMentions({ state: scope.stateCode, limit: 200 }),
@@ -276,42 +270,6 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
   const mapState = mapDrill.state ?? scope.stateCode
   const mapOnly = mapDrill.state != null && mapDrill.state !== scope.stateCode
   const mapToCountry = () => (scope.stateCode && !mapOnly ? applyPlace?.(null, null) : mapDrill.open(null))
-  // The map zooms to the state the story speaks for, the asked city marked where its record has a coordinate (#1285).
-  const zoom = scope.stateCode
-    ? {
-        stateCode: scope.stateCode,
-        pin: placeScope.pin,
-        note: asked.city && placeScope.pinKnown && !placeScope.pin ? `No map location on record for ${asked.city}.` : null,
-      }
-    : null
-
-  const statesMap = (
-    <StoryStatesMap
-      siteLayer
-      revealFullGrid
-      onMapState={mapDrill.open}
-      phoneStateRow
-      onDrillStart={(code) => prefetchStoryScope(qc, 'data-centers', code, null, topicId)}
-      insightExtras={{ years: dcYears, ...dcHeatConcern }}
-      byState={topicStates.data?.states}
-      quotes={quotes}
-      stance={stance && stance.length > 0 ? stance : undefined}
-      stanceLoading={stanceQ.isLoading}
-      stanceUnit="meetings"
-      positions={positions}
-      positionReading={reading.positionReading}
-      compareControl={reading.compareControl}
-      readingNotes={reading.readingNotes}
-      // The count for the scope in effect, the one the paragraph above prints (#1760): the map's title states it
-      // too, for the nation and for a state. The facts are fetched for the same scope the map is drawn for.
-      officialsTotal={dcFacts.data?.disagreement_meetings ?? null}
-      highlight={scope.stateCode ?? null}
-      zoom={zoom}
-      href={(code) => `/stories/data-centers?state=${encodeURIComponent(code)}&screen=overview`}
-      strongVerbNote={strongVerbNote('data-centers')}
-      cardSlot={cardSlot}
-    />
-  )
 
   return (
     <section id="data-stories" aria-label="Data stories" className="home-stories" style={{ scrollMarginTop: 'calc(var(--site-header-h, 104px) - 32px)' }}>
@@ -361,32 +319,40 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
           <div className="home-story-map">
             {national.isError || topicStates.isError ? (
               <p className="text-sm text-stone-500">The map could not be loaded right now.</p>
-            ) : mapState ? (
+            ) : (
               <>
-              <MapDrillBar stateCode={mapState} onCountry={mapToCountry} storyHref={mapOnly ? `/stories/data-centers?state=${encodeURIComponent(mapState)}&screen=overview` : null} />
-              <TopicCountyMap
+              {/* One continuous map (#2420): the bar's row is always reserved, so drilling never moves the map. */}
+              <div className="min-h-[4.4rem] md:min-h-[2.6rem]">
+                {mapState && <MapDrillBar stateCode={mapState} onCountry={mapToCountry} storyHref={mapOnly ? `/stories/data-centers?state=${encodeURIComponent(mapState)}&screen=overview` : null} />}
+              </div>
+              <HomeShapeMap
                 topicId={topicId}
-                topicSlug="data-centers"
-                stateCode={mapState}
-                scopeCity={mapOnly ? null : asked.city}
-                scopeLabel={mapOnly ? (STATE_CODE_TO_NAME[mapState] ?? mapState) : label}
+                mapState={mapState ?? null}
+                onMapState={(code) => (code ? mapDrill.open(code) : mapToCountry())}
+                onDrillStart={(code) => prefetchStoryScope(qc, 'data-centers', code, null, topicId)}
+                siteLayer
+                byState={topicStates.data?.states}
+                quotes={quotes}
+                passages={mapOnly || !mapState ? undefined : statePlaces.data?.items}
+                stance={stance && stance.length > 0 ? stance : undefined}
+                stanceLoading={stanceQ.isLoading}
                 subject={dcTopic}
                 positions={positions}
-                passages={mapOnly ? undefined : statePlaces.data?.items}
-                cardSlot={cardSlot}
-                onPickState={(code) => (code ? mapDrill.open(code) : mapToCountry())}
-                chrome={false}
+                positionReading={reading.positionReading}
                 side={reading.side}
                 compare={reading.compare}
                 neutral={reading.choice.neutral}
+                officialsValidated={reading.officialsValidated}
+                divergence={reading.divergence}
+                proposition={reading.propositionParam}
                 compareControl={reading.compareControl}
                 readingNotes={reading.readingNotes}
-                proposition={reading.propositionParam}
-                fallback={statesMap}
+                strongVerbNote={strongVerbNote('data-centers')}
+                highlight={scope.stateCode ?? null}
+                cardSlot={cardSlot}
+                href={(code) => `/stories/data-centers?state=${encodeURIComponent(code)}&screen=overview`}
               />
               </>
-            ) : (
-              statesMap
             )}
           </div>
             }

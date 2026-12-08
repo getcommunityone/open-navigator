@@ -65,7 +65,20 @@ Measured December 7, 2026 against the local warehouse, while a GIN index build w
 - Of those, 28,125 were new since the last build. Only those would be read, converted to `to_tsvector` and
   indexed. The other 135,000 are left alone.
 
-The before-and-after nightly times are recorded on #2341.
+Measured end to end on the local warehouse, December 7, 2026:
+
+| Run | Rows added | Time |
+|---|---|---|
+| Full rebuild (`table`, before #1496) | all 163,527 | about 3 h (2 h 46 min before index builds finished) |
+| Incremental run 1: the backlog (13,600 YouTube transcripts missed by a stale `events_text_search`, plus new Open Publica transcripts) | 33,624 | 52 min, plus 3 min for `int_event_documents__meta` |
+| Incremental run 2: a normal night (what the Open Publica download added meanwhile) | 2,564 | 14 min, plus 2½ min for `int_event_documents__meta` |
+
+After run 2 the table held 199,700 rows, exactly the rows of `int_event_documents__meta`, with no duplicate
+`video_id`. The FK to `event` was in place, and every test passed, including
+`assert_event_documents_covers_captioned_transcripts`, which had warned about the 13,600 missing transcripts.
+
+Most of a quiet night's 14 minutes is fixed cost (the anti-join against the source view and the sync hook), not the
+new rows. That is the next thing to trim. The before-and-after nightly times are recorded on #2341.
 
 ## Next models
 

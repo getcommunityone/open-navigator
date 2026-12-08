@@ -127,7 +127,7 @@ async function run(kind, size, reduced) {
   }
   await page.waitForSelector('.stance-top', { timeout: 15_000 }).catch(() => null)
   if (reduced) await page.locator(mapSel).scrollIntoViewIfNeeded()
-  const areas = national ? page.locator(`${mapSel} rect[data-state]`) : page.locator(`${mapSel} rect[data-box][data-group]`)
+  const areas = national ? page.locator(`${mapSel} :is(rect,path)[data-state]`) : page.locator(`${mapSel} path[data-box][data-group]`)
   const hit = await hoverUntilCard(page, areas)
   if (hit == null) {
     check(`${tag}: some area shows a card`, false, `none of the first ${Math.min(await areas.count(), 60)} areas drew a .map-hover-card`)
