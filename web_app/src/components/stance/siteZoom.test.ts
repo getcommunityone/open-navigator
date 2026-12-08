@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clusterSites, pointsBox, scaledUnit, zoomFactor, zoomHelps, zoomToBox } from './siteMarkers'
+import { clusterSites, pointsBox, scaledUnit, zoomFactor, zoomHelps, zoomSplits, zoomToBox } from './siteMarkers'
 import { googleDirectionsUrl, googleSatelliteUrl } from './siteLinks'
 
 const pt = (x: number, y: number) => ({ site: { status: 'operating' }, x, y })
@@ -40,5 +40,15 @@ describe('site links (#2641)', () => {
     expect(googleSatelliteUrl(null, -86)).toBeNull()
     expect(googleDirectionsUrl(33, undefined)).toBeNull()
     expect(googleDirectionsUrl(NaN, 1)).toBeNull()
+  })
+})
+
+describe('zoomSplits (#2641)', () => {
+  it('splits sites spread wider than the cluster distance will be after the zoom', () => {
+    // cluster distance 3 at a 100-wide view; zoom to a 10-wide view makes it 0.3; sites 1 apart split
+    expect(zoomSplits([0, 0, 1, 0], [0, 0, 100, 50], [0, 0, 10, 5], 3)).toBe(true)
+  })
+  it('never splits sites at one spot, so the click opens the list', () => {
+    expect(zoomSplits([5, 5, 5, 5], [0, 0, 100, 50], [4, 4, 6.5, 5.25], 3)).toBe(false)
   })
 })

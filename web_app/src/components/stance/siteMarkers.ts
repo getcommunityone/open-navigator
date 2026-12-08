@@ -271,3 +271,15 @@ export function scaledUnit(unit: number, zoom: number): number {
 export function zoomHelps(current: SiteBox, target: SiteBox): boolean {
   return target[2] - target[0] < (current[2] - current[0]) * 0.9
 }
+
+/**
+ * Whether zooming from `current` to `target` would pull a cluster's sites apart. Sites are grouped when they are closer than
+ * `clusterDist` (map units at the current zoom); that distance shrinks with the zoom. Sites at one spot (a town's centre,
+ * several buildings on one campus) never split, so their click opens the list instead of zooming into empty map.
+ */
+export function zoomSplits(points: SiteBox, current: SiteBox, target: SiteBox, clusterDist: number): boolean {
+  const spread = Math.max(points[2] - points[0], points[3] - points[1])
+  const cw = current[2] - current[0]
+  const after = cw > 0 ? (clusterDist * (target[2] - target[0])) / cw : clusterDist
+  return spread > after
+}
