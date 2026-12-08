@@ -13,7 +13,8 @@ from navigator_mcp import scripts as s
 
 def test_every_role_declares_label_channels_and_source():
     listed = {r["role"]: r for r in s.roles()}
-    assert set(listed) == {"resident_to_official", "family_member", "self_seeking_support"}
+    assert set(listed) == {"resident_to_official", "family_member", "self_seeking_support",
+                           "helping_someone_homeless", "family_of_incarcerated", "talking_politics_with_family"}
     for r in listed.values():
         assert r["label"] and r["channels"] and r["source"]["title"]
     assert listed["family_member"]["source"]["url"] == "https://www.samhsa.gov/families"
@@ -120,3 +121,40 @@ def test_docs_page_is_generated_from_the_code():
         "web_docs/docs/development/script-templates.md is out of date: run "
         "`python -m navigator_mcp.scripts --markdown > web_docs/docs/development/script-templates.md`"
     )
+
+
+@pytest.mark.parametrize(("role", "urls"), [
+    ("helping_someone_homeless", {"https://homelesstraining.com/"}),
+    ("family_of_incarcerated", {"https://www.prisonfellowship.org/resources/support-friends-family-of-prisoners/",
+                                "https://nrccfi.camden.rutgers.edu/"}),
+    ("talking_politics_with_family", {"https://braverangels.org/what-we-do/take-an-ecourse/"}),
+])
+def test_outside_resource_roles_cite_and_link_their_sources(role, urls):
+    out = a.get_script(role)
+    assert out["scripts_version"] == s.SCRIPTS_VERSION == "1.2.0"
+    assert {x["url"] for x in out["learn_more"]} == urls
+    assert out["source"]["url"] in urls and out["credit"] and "in our words" in out["credit"]
+    assert out["steps"] and all(st["step"] and st["how"] for st in out["steps"])
+    assert out["script"] and out["channel"] == "conversation"
+    assert any("Nothing about the person" in n for n in out["notes"])
+
+
+def test_text_channel_for_family_roles_and_refused_where_not_offered():
+    assert "[day]" in a.get_script("family_of_incarcerated", "text")["script"]
+    assert "[the issue]" in a.get_script("talking_politics_with_family", "text")["script"]
+    with pytest.raises(a.ActionError):
+        a.get_script("helping_someone_homeless", "text")
+
+
+def test_homeless_role_lists_shelters_near_a_place_when_given():
+    calls = []
+
+    def help_for(need):
+        calls.append(need)
+        return {"results": [{"name": "Shelter A", "directions_url": "https://www.google.com/maps/dir/?api=1&destination=x"}],
+                "note": "From the homeless resources list."}
+
+    out = a.get_script("helping_someone_homeless", help_for=help_for)
+    assert calls == ["shelter"] and out["resources"][0]["name"] == "Shelter A"
+    assert "From the homeless resources list." in out["notes"]
+    assert any("Give a place" in n for n in a.get_script("helping_someone_homeless")["notes"])

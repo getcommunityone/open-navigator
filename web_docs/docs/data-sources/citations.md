@@ -789,6 +789,51 @@ The MCP server's script templates (`navigator_mcp.scripts`, #2526) are keyed by 
   - its terms don't allow derivative works of its content, so we link to it and put its guidance in our own words.
   Checked 8 Dec 2026.
 
+- **Training resources behind three more roles (#2540).** We link to each and put its guidance in our own words. We
+  don't copy, host or fetch their materials, and we don't imply a partnership. Checked 8 Dec 2026.
+  - **Homeless Training**, https://homelesstraining.com/ . Trauma-informed de-escalation training for library and
+    nonprofit workers, including a free introductory online course about an hour long. It covers how trauma affects
+    the brain, ready-to-use scripts, and tone of voice when someone is overwhelmed, intoxicated or having delusions.
+    The `helping_someone_homeless` role follows it.
+  - **Prison Fellowship**, support for friends and family of prisoners,
+    https://www.prisonfellowship.org/resources/support-friends-family-of-prisoners/ . Family crisis support and
+    training on realistic boundaries, guilt and anger, and staying a non-judgmental companion through calls, letters
+    and video visits. The `family_of_incarcerated` role follows it.
+  - **National Resource Center on Children and Families of the Incarcerated (NRCCFI)**, Rutgers University–Camden,
+    https://nrccfi.camden.rutgers.edu/ . Caregiver guides and training on honest, age-appropriate talk with children
+    when a family member is incarcerated. The `family_of_incarcerated` role's step on children follows it.
+  - **Braver Angels eCourses**, https://braverangels.org/what-we-do/take-an-ecourse/ . Free online courses of about
+    40 minutes, "Families & Politics" and "Skills for Bridging the Divide": spotting polarizing traps, "I" statements
+    rather than attacking the other person's sources, and finding shared local values before disagreeing. The
+    `talking_politics_with_family` role follows it, for local disputes such as data centers and license-plate cameras.
+
+```bibtex
+@misc{homeless_training,
+ author = {{Homeless Training}},
+ title = {Homeless Training: de-escalation training for libraries and nonprofits},
+ url = {https://homelesstraining.com/},
+ note = {Linked from the MCP helping_someone_homeless script role (#2540). Guidance in our words.}
+}
+@misc{prison_fellowship_family,
+ author = {{Prison Fellowship}},
+ title = {Support for Friends and Family of Prisoners},
+ url = {https://www.prisonfellowship.org/resources/support-friends-family-of-prisoners/},
+ note = {Linked from the MCP family_of_incarcerated script role (#2540). Guidance in our words.}
+}
+@misc{nrccfi,
+ author = {{National Resource Center on Children and Families of the Incarcerated, Rutgers University--Camden}},
+ title = {National Resource Center on Children and Families of the Incarcerated},
+ url = {https://nrccfi.camden.rutgers.edu/},
+ note = {Linked from the MCP family_of_incarcerated script role (#2540). Guidance in our words.}
+}
+@misc{braver_angels_ecourses,
+ author = {{Braver Angels}},
+ title = {Take an eCourse: Families \& Politics; Skills for Bridging the Divide},
+ url = {https://braverangels.org/what-we-do/take-an-ecourse/},
+ note = {Linked from the MCP talking_politics_with_family script role (#2540). Guidance in our words.}
+}
+```
+
 The words of every template, by role: [Script templates](../development/script-templates.md) (generated from
 `navigator_mcp.scripts`).
 
