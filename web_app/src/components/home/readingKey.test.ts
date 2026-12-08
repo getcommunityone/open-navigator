@@ -163,10 +163,10 @@ describe('one key for the national, state and county maps (#2016)', () => {
   })
   it('is what each of the three maps builds its key from', () => {
     const src = (f: string) => readFileSync(join(__dirname, '..', f), 'utf8')
-    expect(src('home/StoryStatesMap.tsx')).toMatch(/positionReading \? topicReadingKey\(\{ notChecked: positionReading\.notChecked, divergence: positionReading\.divergence, neutral: positionReading\.neutral, question: positionReading\.question, restrict \}\)/)
+    expect(src('home/StoryStatesMap.tsx')).toMatch(/positionReading \? topicReadingKey\(\{ notChecked: positionReading\.notChecked, divergence: positionReading\.divergence, neutral: positionReading\.neutral, question: positionReading\.question, restrict, colourWords: positionReading\.colourWords \}\)/)
     // #2449: the two state-level county maps share the three-row key (For, Against, Neither).
     expect(src('stance/StoryCountyMap.tsx')).toMatch(/\.\.\.countyReadingKey\(\{ divergence:.*question: positionReading\?\.question, restrict/)
-    expect(src('home/HomeShapeMap.tsx')).toMatch(/countyReadingKey\(\{ divergence: p\.positionReading\.divergence, question: p\.positionReading\.question, restrict \}\)/)
+    expect(src('home/HomeShapeMap.tsx')).toMatch(/countyReadingKey\(\{ divergence: p\.positionReading\.divergence, question: p\.positionReading\.question, restrict, colourWords: p\.positionReading\.colourWords \}\)/)
   })
   it('keys the county maps with For, Against, Lighter and Unknown (#2449, #2468, #2141)', () => {
     const k = countyReadingKey({ question: null, restrict: false })

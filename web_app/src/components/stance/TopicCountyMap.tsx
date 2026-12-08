@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { colourWordsFor } from '../../utils/allQuestionsWords'
 import { useSearchParams } from 'react-router-dom'
 import { layerNote, parseLayer, topicSites, type PickableLayer } from './mapLayer'
 import CameraLayerFrame from './CameraLayerFrame'
@@ -181,7 +182,7 @@ export default function TopicCountyMap({
       onLayer={onLayer}
       cameraLayer={topicSlug === CAMERAS_SLUG}
       locationsLayer={topicSlug === DATA_CENTERS_SLUG ? 'sites' : topicSlug === CAMERAS_SLUG ? 'cameras' : null}
-      positionReading={readingShown ? { side, byCounty: data.by_county ?? [], stateArea: data.state_area ?? null, compare, neutral, divergence: divergence.data ?? null, question, proposition: data.proposition ?? proposition ?? null } : null}
+      positionReading={readingShown ? { side, byCounty: data.by_county ?? [], stateArea: data.state_area ?? null, compare, neutral, divergence: divergence.data ?? null, question, proposition: data.proposition ?? proposition ?? null, colourWords: colourWordsFor(data.proposition, data.propositions) } : null}
       compareControl={speakerMode ? null : compareControl}
       readingNotes={speakerMode ? null : readingNotes}
       passages={passages}

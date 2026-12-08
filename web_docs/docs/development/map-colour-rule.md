@@ -1,7 +1,7 @@
 ---
 id: map-colour-rule
 title: Map colour rule
-description: What teal and red mean on the topic maps, the per-proposition direction table, and proportional squares.
+description: What teal and red mean on the topic maps, the per-proposition direction table, All questions merged by colour, and proportional squares.
 sidebar_label: Map colour rule
 ---
 
@@ -54,6 +54,43 @@ learns the proposition from the `proposition` slug the positions and places APIs
 
 Homelessness and shelters: helping people experiencing homelessness (services, capacity, shelter sites) is support;
 enforcement and removal (camping rules, clearing encampments, sweeps) is restrict, even when phrased as adding.
+
+## All questions: merged by colour (#2592, 2026-12-08)
+
+Owner, 2026-12-08: "we need an all questions option under each topic since the questions data is spotty at the local
+level ... probably should default to all questions per topic." Read one question at a time, most counties have no reading
+of their own and stay grey, even where the public took a side on another question about the same topic.
+
+- **The Question menu's first option is "All questions"**, and it is the default (no `?proposition=`, or
+  `?proposition=all`). A question the reader picks still wins. The option appears only where **every** question of the
+  topic has a row in the direction table above (today: homelessness and shelters, homeless encampments, data centers,
+  license plate readers, short-term rentals, traffic safety). Other topics (bike lanes, parks, ...) keep the per-question
+  map and the #2101 / #2123 default, because merging a question with no set direction would be a guess.
+- **Merged by colour, never by raw for / against.** Each reading is turned to its colour side by its question's direction:
+  on a `support` question for = teal and against = red, on a `restrict` question the other way round. Per meeting and
+  axis, a meeting with only teal-side readings counts teal, one with only red-side readings counts red, and one with both
+  counts split. Silent and thin readings follow the usual rules. Example: a data center meeting for the project (p1,
+  support: teal) and for water conditions on it (p3, restrict: red) is split, not two meetings and not a cancel-out.
+- **API.** `proposition=all` is a reserved value on `/api/topics/{id}/state-map`, `/places`, `/divergence`, `/meetings`,
+  `/api/topics/{topic}/positions` and the caption facts; `/default-proposition` answers `all` with
+  `default_reason: all_questions`. In an `all` response, `proposition` is `"all"` and for / against mean teal side / red
+  side. `all` on a topic without a full direction table is a 422. The direction table is mirrored in
+  `api/topic_readings.py` (`PROPOSITION_DIRECTION`), and a test checks it equals `propositionColor.ts`.
+- **Publish gate.** A place, county or state is coloured under All questions where it passes the publish rule (floor and
+  validation) on at least one of the topic's questions for the side's axis. The merged reading has at least as many
+  meetings as any one question, so the floor still holds. County and state counts are rolled up from the readings (the
+  summary marts are per question), with the marts' own county placement (a county by its geoid, a city or town by
+  `jurisdiction_county_crosswalk`, nothing else placed).
+- **Key words.** The key says what teal and red backed across the questions, never "for" or "against" one question that
+  isn't chosen. The words are fixed per topic in `web_app/src/utils/allQuestionsWords.ts` (data centers: teal "Backed data
+  center projects or sites", red "Opposed them or asked for conditions").
+- **The map card names the question.** With one question chosen, the card says "Question: ..." so its counts are read
+  for that question.
+- **The title carries the count** (owner: "The number for meetings should be larger"): "**2,493** meetings where data
+  centers came up nationwide", "**89** meetings where data centers came up · Alabama", with the number in large type.
+  Hovering a state on the national map switches the number and place to that state's. It is the same number as the
+  card's Meetings row: since #2592 every v4 topic's caption facts count meetings as the map does (`topic_meeting_year`,
+  the states' sum nationally), as data centers already did (#2077). No count: the title keeps its words.
 
 ## Proportional squares
 
