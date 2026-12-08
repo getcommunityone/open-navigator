@@ -734,6 +734,10 @@ app.include_router(application_links_routes.admin_router, prefix="/api")
 from api.routes import meeting_kind_reviews as meeting_kind_reviews_routes
 
 app.include_router(meeting_kind_reviews_routes.admin_router, prefix="/api")
+# Data requests to publishers (#2579).
+from api.routes import data_requests as data_requests_routes
+
+app.include_router(data_requests_routes.router, prefix="/api")
 # Official profile claims + pending edits (#1062). Router prefix is "/people".
 from api.routes import person_claims as person_claims_routes
 

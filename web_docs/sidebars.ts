@@ -147,6 +147,7 @@ function developersTechnicalItems() {
         'development/port-guide',
         'development/data-contracts',
         'development/development-docs-hygiene-design',
+        'development/data-requests',
         'development/app-docs-linking-design',
       ],
     },

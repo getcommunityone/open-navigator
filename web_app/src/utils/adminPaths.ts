@@ -13,6 +13,9 @@ export const ADMIN_APPLICATION_LINKS = '/admin/application-links'
 /** Jev meeting-kind review / not_government overrides (#668). */
 export const ADMIN_MEETING_KINDS = '/admin/meeting-kinds'
 
+/** Data requests to publishers, tracked as GitHub issues (#2579). */
+export const ADMIN_DATA_REQUESTS = '/admin/data-requests'
+
 /**
  * Databricks (external) — the production Azure Databricks workspace
  * (`dbw-opennav-prod-eastus-001`) and the deployed Databricks App. These open
