@@ -12,7 +12,7 @@ import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import { HOUSE_THEME } from '../../utils/houseTheme'
 import { restrictsTopic } from '../../utils/propositionColor'
 import { sumStances, speakersOf } from '../../utils/boxSplit'
-import { bubbleKeyCounts, countBubbleRadiusPx } from '../../utils/censusMapTransforms'
+import { TOWN_DOT_PX } from '../../utils/censusMapTransforms'
 import { placeTownLabels } from '../stance/townLabels'
 import { MAP_MIN_LABEL_PX, labelUnits } from '../../utils/mapFit'
 import { nudgeBubbles } from '../../utils/bubbleNudge'
@@ -525,13 +525,12 @@ export default function HomeShapeMap(p: Props) {
 
   const frameW = target[2]
   const bunit = frameW / Math.max(240, drawnW || 640)
-  const ringMax = Math.max(0, ...placed.rings.map((g) => g.place.meetings || 0))
   // #2411: the town bubbles, pulled apart a few pixels where a cluster (Birmingham and Hoover, Seattle) would hide the smaller
   // ones. Sizes are the real counts'; only places move, and a bubble that moved far keeps a leader line to its true place.
   const bubbles = (() => {
     if (!showTowns) return []
     const moved = nudgeBubbles(
-      placed.rings.map((g) => ({ id: g.place.jurisdiction_id, x: g.x, y: g.y, r: countBubbleRadiusPx(g.place.meetings || 0, ringMax) })),
+      placed.rings.map((g) => ({ id: g.place.jurisdiction_id, x: g.x, y: g.y, r: TOWN_DOT_PX })),
       { scale: bunit },
     )
     const byId = new Map(moved.map((m) => [m.id, m]))
@@ -746,14 +745,6 @@ export default function HomeShapeMap(p: Props) {
                     <title>{`${townName(g.place) || g.place.jurisdiction_name}: ${plural(g.place.meetings || 0, 'meeting', 'meetings')}`}</title>
                   </circle>
                 ))}
-                {/* The count inside the larger bubbles, as the story map has it (#2409). */}
-                <g pointerEvents="none" aria-hidden="true" data-bubble-counts="">
-                  {bubbles.filter((g) => g.at.r >= 13).map((g) => (
-                    <text key={g.place.jurisdiction_id} x={g.at.x} y={g.at.y} textAnchor="middle" dominantBaseline="central" style={{ fontSize: bunit * Math.min(14, Math.max(11, g.at.r * 0.7)), fontWeight: 700, fill: '#ffffff', fontFamily: 'inherit' }}>
-                      {fmt(g.place.meetings || 0)}
-                    </text>
-                  ))}
-                </g>
                 <g pointerEvents="none" aria-hidden="true" data-town-labels="">
                   {townLabels.filter((l) => l.id !== ringHover && l.id !== scopeTownId).map((l) => (
                     <text key={l.id} x={l.x} y={l.y} textAnchor={l.anchor} dominantBaseline="central" style={{ fontSize: labelSize, fontWeight: 600, fill: '#0f172a', stroke: '#ffffff', strokeWidth: labelSize * 0.32, strokeLinejoin: 'round', paintOrder: 'stroke', fontFamily: 'inherit' }}>
@@ -799,21 +790,6 @@ export default function HomeShapeMap(p: Props) {
         </div>
       </ChartFrame>
       {phone && calloutNode}
-      {/* The size key (#2402, #2436): what a bubble's size means, with real counts from this state's governments. */}
-      {showTowns && ringMax > 0 && (
-        <div className="stance-bubble-key" data-bubble-key="" aria-label="Bubble size: meetings">
-          <span className="stance-bubble-key-title">Bubble size = meetings</span>
-          {bubbleKeyCounts(ringMax).map((n) => {
-            const d = countBubbleRadiusPx(n, ringMax) * 2
-            return (
-              <span key={n} className="stance-bubble-key-item">
-                <span aria-hidden="true" style={{ width: d, height: d, borderRadius: '50%', background: BUBBLE_FILL, display: 'inline-block' }} />
-                {fmt(n)}
-              </span>
-            )
-          })}
-        </div>
-      )}
       {calloutInColumn && cardSlotPortal(slot, calloutNode)}
       {cardSlotPortal(slot, cardShown)}
       {/* #2518: the hover hint is not drawn (the card and the key say it); a touch screen keeps its one tap line. */}
