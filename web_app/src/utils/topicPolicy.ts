@@ -15,9 +15,10 @@ export const STATUS_LABEL: Record<BillStatus, string> = {
 
 /** Map fills: one hue, darker = further along; failed is neutral grey; a state with no bill stays paper. */
 export const STATUS_FILL: Record<BillStatus, string> = {
-  enacted: 'color-mix(in srgb, var(--violet) 62%, var(--ink))',
-  passed_chamber: 'var(--violet)',
-  pending: 'color-mix(in srgb, var(--violet) 45%, var(--paper))',
+  // Bill stages are one series in shades of navy (#1687): a stage is not a stance, so never the "Spoke for" teal.
+  enacted: 'color-mix(in srgb, var(--series, #36489F) 62%, var(--ink))',
+  passed_chamber: 'var(--series, #36489F)',
+  pending: 'color-mix(in srgb, var(--series, #36489F) 45%, var(--paper))',
   failed: 'var(--neutral-data)',
 }
 export const NO_BILL_FILL = 'var(--paper-raised)'

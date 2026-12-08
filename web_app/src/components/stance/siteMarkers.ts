@@ -214,3 +214,72 @@ export function featCentre(f: Feat): [number, number] {
 }
 
 export const STATE_BUBBLE_KEY: LegendItem = { key: 'site-state-bubble', label: 'Circle and number: data center sites in the state (bigger = more)', color: STATE_BUBBLE_FILL, shape: 'dot', className: 'folio-dot-ring' }
+
+/** A box in map units: minX, minY, maxX, maxY. */
+export type SiteBox = readonly [number, number, number, number]
+
+/** The box around some points in map units, or null for none. */
+export function pointsBox(points: readonly { x: number; y: number }[]): SiteBox | null {
+  if (points.length === 0) return null
+  let x0 = Infinity
+  let y0 = Infinity
+  let x1 = -Infinity
+  let y1 = -Infinity
+  for (const p of points) {
+    x0 = Math.min(x0, p.x)
+    y0 = Math.min(y0, p.y)
+    x1 = Math.max(x1, p.x)
+    y1 = Math.max(y1, p.y)
+  }
+  return [x0, y0, x1, y1]
+}
+
+/**
+ * The view a cluster click zooms to (#2641): the members' box padded by `pad` (15%) each side, at least `minSpan` wide
+ * (so two sites a block apart never zoom absurdly far), grown to the full view's aspect ratio so the map frame still fits,
+ * and kept centred on the members.
+ */
+export function zoomToBox(box: SiteBox, aspect: number, opts: { pad?: number; minSpan: number }): SiteBox {
+  const pad = opts.pad ?? 0.15
+  const cx = (box[0] + box[2]) / 2
+  const cy = (box[1] + box[3]) / 2
+  let w = (box[2] - box[0]) * (1 + pad * 2)
+  let h = (box[3] - box[1]) * (1 + pad * 2)
+  w = Math.max(w, opts.minSpan)
+  h = Math.max(h, opts.minSpan / aspect)
+  // Grow the short side to the frame's aspect (width / height).
+  if (w / h < aspect) w = h * aspect
+  else h = w / aspect
+  return [cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2]
+}
+
+/** How many times closer a view is than the full one, by width (1 = the full view). */
+export function zoomFactor(fullWidth: number, view: SiteBox): number {
+  const w = view[2] - view[0]
+  return w > 0 ? Math.max(1, fullWidth / w) : 1
+}
+
+/**
+ * Map units per screen pixel at a zoom: the mark size and the cluster radius (`unit * near`) both shrink by the zoom, so
+ * a cluster stays the same size on screen while its sites move apart in the map and split into smaller clusters.
+ */
+export function scaledUnit(unit: number, zoom: number): number {
+  return unit / Math.max(1, zoom)
+}
+
+/** A zoom is worth taking only when it brings the view clearly closer (else the sites sit on top of each other: open the list). */
+export function zoomHelps(current: SiteBox, target: SiteBox): boolean {
+  return target[2] - target[0] < (current[2] - current[0]) * 0.9
+}
+
+/**
+ * Whether zooming from `current` to `target` would pull a cluster's sites apart. Sites are grouped when they are closer than
+ * `clusterDist` (map units at the current zoom); that distance shrinks with the zoom. Sites at one spot (a town's centre,
+ * several buildings on one campus) never split, so their click opens the list instead of zooming into empty map.
+ */
+export function zoomSplits(points: SiteBox, current: SiteBox, target: SiteBox, clusterDist: number): boolean {
+  const spread = Math.max(points[2] - points[0], points[3] - points[1])
+  const cw = current[2] - current[0]
+  const after = cw > 0 ? (clusterDist * (target[2] - target[0])) / cw : clusterDist
+  return spread > after
+}

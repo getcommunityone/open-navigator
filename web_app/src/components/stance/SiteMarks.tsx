@@ -1,5 +1,5 @@
 import { useMemo, type KeyboardEvent, type MouseEvent } from 'react'
-import { CLUSTER_FILL, SITE_STYLE, STATE_BUBBLE_FILL, clusterRadius, clusterSites, clusterTitle, siteTitle, stateBubbleTitle, type MapSite, type SiteStatus, type StateSiteBubble } from './siteMarkers'
+import { CLUSTER_FILL, pointsBox, type SiteBox, SITE_STYLE, STATE_BUBBLE_FILL, clusterRadius, clusterSites, clusterTitle, siteTitle, stateBubbleTitle, type MapSite, type SiteStatus, type StateSiteBubble } from './siteMarkers'
 
 export interface SiteMark {
   site: MapSite & { status: SiteStatus }
@@ -12,12 +12,14 @@ export interface SiteMark {
  * clusters: a filled circle, the count in white, a white border and a soft shadow); a site on its own keeps its status
  * diamond. `unit` is the map's grid step; `near` is how many steps apart two sites can be and still cluster.
  */
-export default function SiteMarks({ marks, unit, near, onPick, onHover }: { marks: readonly SiteMark[]; unit: number; near: number; onPick?: (sites: MapSite[]) => void; onHover?: (sites: MapSite[] | null) => void }) {
+export default function SiteMarks({ marks, unit, near, onPick, onHover, onCluster }: { marks: readonly SiteMark[]; unit: number; near: number; onPick?: (sites: MapSite[]) => void; onHover?: (sites: MapSite[] | null) => void; onCluster?: (sites: MapSite[], box: SiteBox) => void }) {
   const clusters = useMemo(() => clusterSites(marks, unit * near), [marks, unit, near])
   const shadowId = 'site-cluster-shadow'
   // #2483: a mark opens its sites' card and the click stops there, so the county under it is never picked or drilled.
-  const handlers = (sites: MapSite[], label: string) => {
-    if (!onPick && !onHover) return {}
+  // #2641: a cluster click can zoom (onCluster) instead of opening the list; the parent decides when a zoom would help.
+  const handlers = (sites: MapSite[], label: string, box?: SiteBox | null) => {
+    const act = () => (box && onCluster ? onCluster(sites, box) : onPick?.(sites))
+    if (!onPick && !onHover && !onCluster) return {}
     return {
       tabIndex: 0,
       role: 'button' as const,
@@ -25,13 +27,13 @@ export default function SiteMarks({ marks, unit, near, onPick, onHover }: { mark
       style: { cursor: 'pointer' },
       onClick: (e: MouseEvent) => {
         e.stopPropagation()
-        onPick?.(sites)
+        act()
       },
       onKeyDown: (e: KeyboardEvent) => {
         if (e.key !== 'Enter' && e.key !== ' ') return
         e.preventDefault()
         e.stopPropagation()
-        onPick?.(sites)
+        act()
       },
       onMouseEnter: () => onHover?.(sites),
       onMouseLeave: () => onHover?.(null),
@@ -59,7 +61,7 @@ export default function SiteMarks({ marks, unit, near, onPick, onHover }: { mark
         }
         const r = clusterRadius(c.members.length, unit)
         return (
-          <g key={c.members[0]!.site.id} data-site-cluster={c.members.length} {...handlers(c.members.map((m) => m.site), clusterTitle(c))}>
+          <g key={c.members[0]!.site.id} data-site-cluster={c.members.length} {...handlers(c.members.map((m) => m.site), clusterTitle(c), pointsBox(c.members))}>
             <circle cx={c.x} cy={c.y} r={r} fill={CLUSTER_FILL} stroke="#ffffff" strokeWidth={unit * 0.35} filter={`url(#${shadowId})`}>
               <title>{clusterTitle(c)}</title>
             </circle>

@@ -6,7 +6,8 @@ description: What the Census Annual Survey of Public Employment and Payroll give
 
 # Census ASPEP public payroll decision
 
-Issue #1395, story 3 of the peer-benchmarking epic #1392. The per-person question is #1398 (owner decision, not built).
+Issue #1395, story 3 of the peer-benchmarking epic #1392. The per-person question is #1398: decided 2026-12-08 (see
+below), not built yet.
 
 ## What ASPEP contains, and what it does not
 
@@ -33,7 +34,26 @@ State portals publish named individuals' pay. They are listed so the owner can d
 | Ohio Checkbook, Illinois, Florida and Pennsylvania state payroll sites | State employees, some local | Search UIs, some CSV | Vary by state |
 | OpenPayrolls, TransparentCalifornia and similar aggregators | Many governments | Scraped copies | Third parties. Their terms forbid scraping. Not used. |
 
-## Privacy plan if per-person data is ever approved
+## Owner decision on per-person pay (2026-12-08, #1398)
+
+The owner chose option (A) of the three put to them (ingest, link out, or skip): **ingest per-person pay for elected
+officials and department heads only, from official government payroll portals only.**
+
+- **Who:** people in elected office, and appointed heads of a department or agency (city manager, police chief, fire
+  chief, finance director, school superintendent and the like), identified by the title the portal gives.
+  Rank-and-file employees are not ingested per person; their pay appears only as ASPEP aggregates.
+- **Where from:** a government's own portal or its state's official payroll site (for example publicpay.ca.gov, a state
+  comptroller's payroll data). Never OpenPayrolls, TransparentCalifornia or other aggregators.
+- **What:** only the fields the official source publishes (name, title, department, pay, year), each row with its
+  source URL and the date fetched. Nothing is inferred or added from elsewhere.
+- **How:** each portal's terms are read before its loader is built; requests are slow and identified as
+  `open-navigator`; a 403, a 429 or a bot check means stop. Bronze keeps the portal's rows whole (#2313); the filter to
+  officials and department heads applies where the data is served.
+- **Corrections:** removal and correction requests are honoured, as for anyone shown on the site.
+
+The build is [#2649](https://github.com/getcommunityone/open-navigator/issues/2649); this page only records the decision.
+
+## Privacy plan for per-person data
 
 These follow AGENTS.md, "Privacy and data ethics".
 
