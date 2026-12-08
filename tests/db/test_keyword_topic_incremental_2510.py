@@ -13,7 +13,15 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 MODEL_SQL = REPO_ROOT / "dbt_project/models/intermediate/int_transcript_keyword_topic.sql"
 HOOK_SQL = REPO_ROOT / "dbt_project/macros/keyword_topic_sync.sql"
 RUN = "2026-12-08 05:00:00+00"
-CTX = dict(ref=lambda name: f"tmp_{name}", run_started_at=RUN, this="tmp_this")
+
+
+class _This(str):
+    """dbt's `this`: renders as the table name and has a schema (pg_temp, where the test's temp tables live)."""
+
+    schema = "pg_temp"
+
+
+CTX = dict(ref=lambda name: f"tmp_{name}", run_started_at=RUN, this=_This("tmp_this"))
 _batch = itertools.count()
 
 
@@ -27,9 +35,18 @@ def _model(incremental: bool, full_run: bool = False) -> str:
     )
 
 
-def _hook(full_run: bool = False) -> str:
+def _macro(name: str) -> str:
     raw = HOOK_SQL.read_text(encoding="utf-8")
-    body = re.search(r"\{%-?\s*macro keyword_topic_sync\(\)\s*-?%\}(.*?)\{%-?\s*endmacro\s*-?%\}", raw, re.S).group(1)
+    return re.search(r"\{%-?\s*macro " + name + r"\(\)\s*-?%\}(.*?)\{%-?\s*endmacro\s*-?%\}", raw, re.S).group(1)
+
+
+def _scan_table() -> str:
+    body = re.sub(r"\{#.*?#\}", "", _macro("keyword_topic_scan_table"), flags=re.S)
+    return jinja2.Environment().from_string(body).render(**CTX)
+
+
+def _hook(full_run: bool = False) -> str:
+    body = _macro("keyword_topic_sync")
     body = re.sub(r"\{#.*?#\}", "", body, flags=re.S)
     return jinja2.Environment().from_string(body).render(
         var=lambda name, default=None: full_run if name == "full_run" else default, **CTX
@@ -82,6 +99,7 @@ def test_incremental_run_scans_only_new_transcripts_and_drops_departed_ones(seed
     try:
         with conn.cursor() as cur:
             cur.execute(SETUP)
+            cur.execute(_scan_table())
             cur.execute(_model(incremental=True))
             assert {r[0] for r in cur.fetchall()} == {"v_new"}  # v_old was scanned before; v_off has no phrase
             _merge_and_sync(cur, _model(incremental=True))
@@ -96,6 +114,7 @@ def test_changed_keywords_rescan_the_topic_everywhere_and_replace_its_old_links(
     try:
         with conn.cursor() as cur:
             cur.execute(SETUP)
+            cur.execute(_scan_table())
             cur.execute("UPDATE tmp_int_topic_keyword_hash SET topic_keyword_hash = 'h2'")
             cur.execute(_model(incremental=True))
             assert {r[0] for r in cur.fetchall()} == {"v_old", "v_new"}  # whole topic re-scanned
@@ -111,9 +130,34 @@ def test_full_run_flag_rescans_everything_without_a_rebuild(seeded_db: str) -> N
     try:
         with conn.cursor() as cur:
             cur.execute(SETUP)
+            cur.execute(_scan_table())
             cur.execute(_model(incremental=True, full_run=True))
             assert {r[0] for r in cur.fetchall()} == {"v_old", "v_new"}
             _merge_and_sync(cur, _model(incremental=True, full_run=True), full_run=True)
             assert _rows(cur) == {("v_old", "h1"), ("v_new", "h1")}
+    finally:
+        conn.close()
+
+
+@pytest.mark.db
+def test_topic_with_no_matches_is_recorded_and_not_rescanned_next_run(seeded_db: str) -> None:
+    """#2660: a topic that matches nothing leaves no rows; the scan log, not the table, says it was scanned."""
+    conn = psycopg2.connect(seeded_db)
+    try:
+        with conn.cursor() as cur:
+            cur.execute(SETUP)
+            cur.execute(_scan_table())
+            cur.execute(
+                "INSERT INTO tmp_civicsearch_topic VALUES (100006, 'Zoning', 'zoning', 'curated', '[\"zoning variance\"]'::jsonb);"
+                "INSERT INTO tmp_int_topic_keyword_hash VALUES ('100006', 'hz')"
+            )
+            _merge_and_sync(cur, _model(incremental=True))
+            cur.execute("SELECT topic_id, topic_keyword_hash FROM pg_temp.int_transcript_keyword_topic_scan")
+            assert set(cur.fetchall()) == {("100005", "h1"), ("100006", "hz")}
+            sql = _model(incremental=True)
+            topic_hash = re.search(r"topic_hash as \((.*?)\n\),", sql, re.S).group(1)
+            changed = re.search(r"changed_topic as \((.*?)\n\),", sql, re.S).group(1)
+            cur.execute(f"with topic_hash as ({topic_hash}), changed_topic as ({changed}) select topic_id from changed_topic")
+            assert cur.fetchall() == []  # nothing to re-scan: the empty topic is in the scan log
     finally:
         conn.close()

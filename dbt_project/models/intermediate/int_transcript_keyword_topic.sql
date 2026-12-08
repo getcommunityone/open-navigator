@@ -8,6 +8,7 @@
           {'columns': ["topic_id"], 'type': 'btree'},
           {'columns': ["video_id"], 'type': 'btree'}
         ],
+        pre_hook=["{{ keyword_topic_scan_table() }}"],
         post_hook=["{{ keyword_topic_sync() }}"],
         tags=['intermediate', 'browse', 'transcripts', 'topic', 'keyword-fts', 'incremental']
     )
@@ -166,9 +167,15 @@ new_doc as (
 ),
 
 changed_topic as (
+    -- #2660: changed means the topic's hash differs from the one recorded at its last scan. A topic with no matches has
+    -- no rows here, so the scan log, not the table, says whether it was scanned with its current phrases.
     select h.topic_id
     from topic_hash h
     where not exists (
+        select 1 from {{ this.schema }}.int_transcript_keyword_topic_scan l
+        where l.topic_id = h.topic_id::text and l.topic_keyword_hash = h.topic_keyword_hash
+    )
+      and not exists (
         select 1 from {{ this }} t
         where t.topic_id = h.topic_id and t.topic_keyword_hash = h.topic_keyword_hash
     )
@@ -198,8 +205,23 @@ phrase_hit as (
     join valid_phrase vp
         on d.content_tsv @@ vp.pq::tsquery
     {% if not full_scan %}
+    -- #2660: two legs, not one OR'd join, so each is planned on its own: new transcripts against every phrase, then
+    -- the older transcripts against only the changed topics' phrases.
     where d.video_id in (select video_id from new_doc)
-       or vp.topic_id::text in (select topic_id from changed_topic)
+
+    union all
+
+    select
+        d.video_id,
+        vp.topic_id,
+        vp.topic_name,
+        vp.topic_source,
+        vp.keyword
+    from doc d
+    join valid_phrase vp
+        on d.content_tsv @@ vp.pq::tsquery
+    where vp.topic_id::text in (select topic_id::text from changed_topic)
+      and d.video_id not in (select video_id from new_doc)
     {% endif %}
 ),
 

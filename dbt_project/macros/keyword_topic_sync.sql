@@ -11,6 +11,7 @@
          doc_created_at, and that this run didn't touch, are removed (the run re-scanned that transcript).
       4. With --vars '{full_run: true}', every link this run didn't produce is removed.
       5. Place: state_code and jurisdiction_name follow event_documents.
+      6. Scan log (#2660): every topic's current hash is recorded, so a topic with no matches isn't re-scanned next run.
 
     On a first (non-incremental) build every step is a no-op.
 -#}
@@ -52,5 +53,23 @@ set state_code = d.state_code,
 from {{ ref('event_documents') }} d
 where d.video_id = t.video_id
   and d.document_type = 'transcript'
-  and (t.state_code, t.jurisdiction_name) is distinct from (d.state_code::text, d.jurisdiction_name::text)
+  and (t.state_code, t.jurisdiction_name) is distinct from (d.state_code::text, d.jurisdiction_name::text);
+
+insert into {{ this.schema }}.int_transcript_keyword_topic_scan (topic_id, topic_keyword_hash, scanned_at)
+select h.topic_id::text, h.topic_keyword_hash, '{{ run_started_at }}'::timestamptz
+from {{ ref('int_topic_keyword_hash') }} h
+on conflict (topic_id) do update
+set topic_keyword_hash = excluded.topic_keyword_hash,
+    scanned_at = excluded.scanned_at
+where {{ this.schema }}.int_transcript_keyword_topic_scan.topic_keyword_hash is distinct from excluded.topic_keyword_hash
+{%- endmacro %}
+
+{% macro keyword_topic_scan_table() -%}
+{#- #2660: one row per topic, the keyword hash it was last scanned with. Read by int_transcript_keyword_topic's
+    changed_topic, written by keyword_topic_sync(). -#}
+create table if not exists {{ this.schema }}.int_transcript_keyword_topic_scan (
+    topic_id text primary key,
+    topic_keyword_hash text not null,
+    scanned_at timestamptz not null
+)
 {%- endmacro %}
