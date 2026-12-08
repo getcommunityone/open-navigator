@@ -500,7 +500,8 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
   const placeDisplay = placeWithPossessive(noMeetings ? placeWord : caption.place, folded.possessive)
   const subhead = noMeetings ? null : captionSubhead(caption, def.slug, scope)
   // The Overview says "where it came up" once (#1349): its headline. A subhead or lede that only restates it is dropped.
-  const lead = overviewLead(subhead, def.lede)
+  // A rising headline (#2513) names a trend, so the topic's lede still says something under it.
+  const lead = overviewLead(subhead, def.lede, caption.kind !== 'state_rising' || noMeetings)
   const basis = caption.basis
   // Close and the last screen's Done go home, keeping the scope (owner 2026-11-27: readers pick the next story there).
   const homeHref = storyCloseHref(def.slug, scopeQ)
