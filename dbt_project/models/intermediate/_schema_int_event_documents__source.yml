@@ -1,0 +1,35 @@
+version: 2
+
+models:
+  - name: int_event_documents__source
+    description: >
+      Membership and metadata of event_documents (#1496): one row per video_id across the YouTube / CivicSearch,
+      platform caption (#536) and Open Publica (#2284) legs, exclusions applied (#533), without to_tsvector or
+      indexes. event_documents reads its new and changed rows incrementally and syncs removals and metadata from it.
+    config:
+      materialized: view
+    columns:
+      - name: video_id
+        description: "Transcript key: YouTube id, '<platform>:<meeting_uid>' or 'openpublica:<meeting_id>'."
+        data_tests:
+          - not_null
+          - unique
+      - name: event_id
+        description: "Golden event, validated against the current `event` build; null for orphans."
+      - name: raw_text
+        description: "Transcript text."
+      - name: transcript_source
+        description: "Provenance, served as event_documents.document_source."
+      - name: created_at
+        description: "When the transcript was fetched; the incremental high-water mark."
+
+  - name: int_event_documents__meta
+    description: "int_event_documents__source without the text (#1496), one row per video_id; read by event_documents' incremental filter and sync hook."
+    config:
+      materialized: table
+    columns:
+      - name: video_id
+        description: "Primary key."
+        data_tests:
+          - not_null
+          - unique

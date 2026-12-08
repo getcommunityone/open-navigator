@@ -11,7 +11,7 @@ import { useTopicReading } from '../../hooks/useTopicReading'
 import { DEFAULT_SIDE } from './readingKey'
 import { CAPTION_COPY, captionSubhead, captionText, isLongTitle, pickCaption, storyStartLabel, strongVerbNote } from '../../utils/storyCaption'
 import '../../styles/story-actions.css'
-import { askedStory as askedStoryOf, withStory } from '../../utils/homeTopic'
+import { askedStory as askedStoryOf, showsOtherStory, withStory } from '../../utils/homeTopic'
 import { storyTopicOptions } from '../../utils/storyNav'
 import HomeTopicStoryCard, { HomeStoryDrill } from './HomeTopicStoryCard'
 import HomeCandidateTopicCard from './HomeCandidateTopicCard'
@@ -80,7 +80,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
   // The same readings and Compare menu as the story page (#2038, #2042, #2077); the headline's counts read the same side.
   // #2421: while another topic's card is shown, the data-centers reading sits idle. Live, it took that topic's
   // `?proposition=` for a stray slug and deleted it, so the other card's Question menu snapped back to its first question.
-  const otherStory = (askedStoryOf(sp) ?? 'data-centers') !== 'data-centers'
+  const otherStory = showsOtherStory(askedStoryOf(sp))
   const reading = useTopicReading({ topicId: otherStory ? 0 : topicId, sp, setSp })
   // The title (#1125): the caption picker over the caption facts for the scope used, shared with the story header.
   const dcFacts = useQuery({

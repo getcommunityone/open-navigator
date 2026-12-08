@@ -98,7 +98,7 @@ models:
       including LocalView videos that `event` drops as duplicates of a CDP row.
       PK event_source_id, FK event_id -> event.
     config:
-      materialized: table
+      materialized: incremental
       contract:
         enforced: true
     constraints:
@@ -216,7 +216,7 @@ models:
       junk-gated channels (bronze_youtube_channel_classification) and Canadian
       CivicSearch meetings (no US jurisdiction).
     config:
-      materialized: table
+      materialized: incremental
       contract:
         enforced: true
     constraints:
@@ -227,7 +227,7 @@ models:
     columns:
       - name: event_document_id
         data_type: bigint
-        description: "Surrogate document id (PK). Stable within a build only."
+        description: "Document id (PK): a 60-bit hash of video_id, stable across builds (#1496). Rows built before #1496 keep their old id until the next full rebuild."
         constraints:
           - type: not_null
           - type: primary_key
