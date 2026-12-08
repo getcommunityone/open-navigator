@@ -23,14 +23,15 @@ describe('QuestionMenu', () => {
   })
 })
 
-describe('the key names the question (#2080)', () => {
-  it('for and against say which question', () => {
+describe('the key no longer repeats the question (#2080, #2518)', () => {
+  it('for and against say only For and Against: the question is in the Question control', () => {
     const w = questionWords('adopt or tighten rules on camping in public places')
-    expect(w.against).toBe('Against: adopt or tighten rules on camping in public places')
-    expect(w.for).toBe('For: adopt or tighten rules on camping in public places')
+    expect(w.against).toBe('Against')
+    expect(w.for).toBe('For')
+    expect(questionWords('adopt a limit', true).against).toContain('teal is always the side that protects residents')
     const byKey = Object.fromEntries(topicReadingKey({ question: 'adopt a limit' }).map((i) => [i.key, i.label]))
-    expect(byKey.against).toBe('Against: adopt a limit')
-    expect(byKey.for).toBe('For: adopt a limit')
+    expect(byKey.against).toBe('Against')
+    expect(byKey.for).toBe('For')
   })
   it('falls back to the plain words without a question', () => {
     expect(questionWords(null)).toEqual({ against: READING_WORDS.against, for: READING_WORDS.for })

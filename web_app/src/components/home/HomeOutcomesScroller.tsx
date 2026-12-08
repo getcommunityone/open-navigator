@@ -26,6 +26,10 @@ interface Props {
   label: string
   /** Whether the story is the Data Center Story (its screens differ from a topic story's). */
   dataCenterStory: boolean
+  /** Stacked in the story card's text column (a wide screen), so each caption finishes; else the sideways strip (#2518). */
+  column?: boolean
+  /** The meeting count the page's scope line already prints (#2518): the Meetings row with that same count is not drawn again. */
+  hideMeetingsCount?: number | null
 }
 
 const fmt = (n: number) => n.toLocaleString('en-US')
@@ -37,7 +41,7 @@ const fmt = (n: number) => n.toLocaleString('en-US')
  * the story at the same place (?state=&city= read from the home page, never changed here). Below the hero map, above
  * Browse topics; a sideways scroll on a phone.
  */
-function useHomeKpiCards({ topic, subject, stateCode, city, label, dataCenterStory }: Props) {
+function useHomeKpiCards({ topic, subject, stateCode, city, label, dataCenterStory, hideMeetingsCount = null }: Props) {
   const upcoming = useTopicUpcoming(topic, stateCode, city)
   const facts = useQuery({
     queryKey: ['caption-facts', topic, stateCode ?? '', city ?? ''],
@@ -165,6 +169,11 @@ function useHomeKpiCards({ topic, subject, stateCode, city, label, dataCenterSto
     cards.push({ key: 'locations', eyebrow, value, line, screen: 'overview' })
   }
 
+  if (hideMeetingsCount != null) {
+    const at = cards.findIndex((c) => c.key === 'meetings' && c.value === hideMeetingsCount)
+    if (at >= 0) cards.splice(at, 1)
+  }
+
   const failed = upcoming.isError || facts.isError || outcomes.isError || (!!stateCode && ballot.isError) || news.isError || (kind === 'cameras' && cameras.isError) || (kind === 'sites' && sites.isError)
   const retryFailed = () => {
     if (upcoming.isError) void upcoming.refetch()
@@ -183,7 +192,7 @@ export default function HomeOutcomesScroller(props: Props) {
   const { topic } = props
   const { cards, failed, retryFailed, scope } = useHomeKpiCards(props)
   return (
-    <section className="home-outcomes" aria-labelledby="home-outcomes-h">
+    <section className={`home-outcomes${props.column ? ' is-column' : ''}`} aria-labelledby="home-outcomes-h">
       <p id="home-outcomes-h" className="home-outcomes-h">
         What happens next · <span className="home-outcomes-scope">{props.label}</span>
       </p>

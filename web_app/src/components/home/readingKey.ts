@@ -206,10 +206,12 @@ export const anyNotChecked = (rs: ReadonlyArray<{ publishReason?: PublishReason 
  */
 /** The key's for / against words for one question (#2080): red and teal mean against or for THAT question. */
 export function questionWords(question?: string | null, restrict = false): { against: string; for: string } {
+  // #2518: the question is already in the Question control above the map, so the swatches say only For / Against (the
+  // reading words when no question is known). On a restrict question (#2134) the teal swatch (against) keeps its note.
   const q = question?.trim()
-  if (!q) return { against: READING_WORDS.against, for: READING_WORDS.for }
-  // #2497: the key is the one place the colours are explained. On a restrict question (#2134) teal is "against", and the key says why.
-  return { against: `Against: ${q}${restrict ? RESTRICT_NOTE : ''}`, for: `For: ${q}` }
+  const note = restrict ? RESTRICT_NOTE : ''
+  if (!q) return { against: `${READING_WORDS.against}${note}`, for: READING_WORDS.for }
+  return { against: `Against${note}`, for: 'For' }
 }
 const RESTRICT_NOTE = ' (teal is always the side that protects residents)'
 /** Teal first (#2465): "for" is teal, except on a restrict question, where "against" is. */

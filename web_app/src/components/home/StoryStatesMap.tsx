@@ -50,8 +50,6 @@ import { useMapKeyboard, westToEast } from '../../hooks/useMapKeyboard'
 import { STANCE_ORDER, bandSides, speakersOf, stanceCount, type Stance, type StanceCounts } from '../../utils/boxSplit'
 import { pickBoxQuote } from '../../utils/mapQuote'
 import { layoutHoverBadge } from '../../utils/mapHoverBadge'
-import SmallStateButtons from './SmallStateButtons'
-import { stateBoxesFromSquares } from './smallStates'
 import { missingLegend, SPLIT_NOTE, type TopicPositions } from '../../utils/topicPositions'
 import { pickInsight, type InsightInput } from '../../utils/chartInsight'
 import { officialsMeetingsFor } from './officialsCount'
@@ -191,18 +189,9 @@ interface Props {
   /** Extra real findings for the title (#1409): timeline years, heat by year, the top concern. */
   insightExtras?: Pick<InsightInput, 'years' | 'heatByYear' | 'concern'>
   revealFullGrid?: boolean
-  /** #1690: under 768px, a labelled row of buttons under the map for the states too small to tap (the home page sets it). */
+  /** Retired by #2518 (the small-states control is gone); kept so callers need not change. */
   phoneStateRow?: boolean
   zoom?: { stateCode: string; pin?: { name: string; lat: number; lon: number } | null; note?: string | null } | null
-}
-
-/** The phone breakpoint's media query (under 768px), or null where there is no window (static render) or no matchMedia. */
-const phoneQuery = (): MediaQueryList | null => {
-  try {
-    return typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia('(max-width: 767px)') : null
-  } catch {
-    return null
-  }
 }
 
 export const stateMapTopologyQuery = {
@@ -403,7 +392,7 @@ const StateBox = memo(function StateBox(p: StateBoxProps) {
   )
 })
 
-export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, stanceLoading = false, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, positionReading = null, compareControl = null, readingNotes = null, strongVerbNote = null, cardSlot: cardSlotProp = null, zoom = null, insightExtras, phoneStateRow = false, officialsTotal, siteLayer = false, cameraLayer = false, onMapState, plainDrill = false, onStateHover }: Props) {
+export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, stanceLoading = false, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, positionReading = null, compareControl = null, readingNotes = null, strongVerbNote = null, cardSlot: cardSlotProp = null, zoom = null, insightExtras, officialsTotal, siteLayer = false, cameraLayer = false, onMapState, plainDrill = false, onStateHover }: Props) {
   // The home page's place for the card, else a story screen's (#1768).
   const cardSlot = useMapCardSlot(cardSlotProp)
   const byMeetings = stanceUnit === 'meetings'
@@ -571,40 +560,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
     },
   })
 
-  // #1690: the width the map is drawn at, so the small-state list follows the screen. The callback only stores the width.
-  const mapMounted = Boolean(grid && boxes && byState != null)
-  const [drawnPx, setDrawnPx] = useState<number | null>(null)
-  useEffect(() => {
-    const el = mapWrapRef.current
-    if (!mapMounted || !phoneStateRow || !el || typeof ResizeObserver === 'undefined') return
-    const store = () => {
-      const w = Math.round(el.getBoundingClientRect().width)
-      if (w > 0) setDrawnPx(w)
-    }
-    store()
-    const ro = new ResizeObserver(store)
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [mapMounted, phoneStateRow])
-
-  // #1690: the small-state buttons exist only under 768px, so nothing is worked out at a desktop width (a hover re-renders this).
-  const [phone, setPhone] = useState(() => phoneQuery()?.matches ?? false)
-  useEffect(() => {
-    const mq = phoneStateRow ? phoneQuery() : null
-    if (!mq) return
-    const sync = () => setPhone(mq.matches)
-    sync()
-    mq.addEventListener?.('change', sync)
-    return () => mq.removeEventListener?.('change', sync)
-  }, [phoneStateRow])
-  // The box a reader taps is the union of the squares drawn for the state (not its outline), at the drawn size of each square.
-  const smallBoxes = useMemo(() => {
-    if (!phoneStateRow || !phone || !grid || !boxes || grid.zoomed) return []
-    const full = grid.step * 0.8
-    return stateBoxesFromSquares(
-      boxes.map((b) => ({ code: b.code, x: b.x, y: b.y, size: (meetingsBy.get(b.code ?? '') ?? 0) > 0 || !!b.side ? full : full * 0.6 })),
-    ).filter((b) => b.code && firstBox.has(b.code))
-  }, [phoneStateRow, phone, grid, boxes, meetingsBy, firstBox])
+  // #2518: the phone's "States that are small on this map" control is not drawn (the key and the data table are enough).
 
   // Loading (#1328): the map's own box and a quiet shimmer, no caption or counts; a failure says so with Try again.
   if (isError) return <MapSkeleton aspect={zoom ? 1 : NATIONAL_MAP_ASPECT} error onRetry={() => void refetch()} />
@@ -1115,23 +1071,12 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
 
       </div>
       </ChartFrame>
-      {smallBoxes.length > 0 && (
-        <SmallStateButtons
-          boxes={smallBoxes}
-          viewBoxWidth={vbTuple[2]}
-          drawnWidthPx={drawnPx ?? undefined}
-          nameOf={stateName}
-          onPick={(code) => {
-            // The same handler a tap on the state's boxes runs.
-            const i = firstBox.get(code)
-            if (i != null) onBox(i)
-          }}
-        />
-      )}
       {cardSlot && cardShown ? createPortal(cardShown, cardSlot) : null}
 
       {/* Not a live region: it changes on every pointer move. Keyboard and screen readers use the data table. */}
-      <p className="mt-1 min-h-[2.1rem] text-xs leading-snug text-stone-600" aria-live="off">
+      {/* #2518: with nothing hovered the line (a count and a hover hint) is not drawn; the legend and the card say it. */}
+      {(shown && shownCode) || (grid.zoomed && zoom) ? (
+      <p className="mt-1 text-xs leading-snug text-stone-600" aria-live="off">
         {shown && shownCode ? (
           <>
             {`${shownCounts} `}
@@ -1148,17 +1093,9 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
             {`${stateName(zoom.stateCode)}: ${plural(meetings.get(zoom.stateCode) ?? 0, 'meeting', 'meetings')} where ${subject} came up${lineOf(stanceBy.get(zoom.stateCode)) ? `; ${lineOf(stanceBy.get(zoom.stateCode))}` : ''}. `}
             {touch ? 'Tap the map to open its story.' : <strong className="font-semibold text-teal-800">Hover to hear what was said · click to open its story →</strong>}
           </>
-        ) : (
-          <>
-            {`${plural(withMeetings, 'state', 'states')} with at least one meeting where ${subject} came up. `}
-            {touch
-              ? onMapState
-                ? 'Tap a state to see its counties.'
-                : 'Tap a state to open its story.'
-              : <strong className="font-semibold text-teal-800">{onMapState ? 'Hover a state to hear what was said · click it to see its counties →' : 'Hover a state to hear what was said · click any state to drill down →'}</strong>}
-          </>
-        )}
+        ) : null}
       </p>
+      ) : null}
 
       {!cardSlot && cardShown}
       {/* Compact under the map (#1187) so the first screen keeps room for Browse topics: the method note sits with the

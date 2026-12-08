@@ -96,6 +96,7 @@ const HEADER_CSS = `
 .site-header .sh-trend-arrow { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: ${TEAL_DARK}; cursor: pointer; }
 .site-header .sh-trend-arrow:hover { background: ${TEAL_TINT}; }
 .site-header .sh-trend-arrow:disabled { visibility: hidden; }
+.site-header .sh-pill[data-clipped] { visibility: hidden; }
 .site-header .sh-pill { scroll-snap-align: start; display: inline-flex; align-items: center; gap: 6px; flex: none; height: 32px; padding: 0 12px; border-radius: 999px; border: none; background: ${TEAL_TINT}; color: ${TEAL_DARK}; font: inherit; font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap; cursor: pointer; }
 .site-header .sh-pill:hover { background: rgba(13,148,136,0.16); color: ${TEAL_DARK}; }
 .site-header .sh-pill[aria-current="true"] { background: ${TEAL_DARK}; color: #fff; font-weight: 700; }
@@ -213,6 +214,14 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
       const back = scroll.scrollLeft > 1
       const next = scroll.scrollLeft + scroll.clientWidth < scroll.scrollWidth - 1
       setTrendEdges((old) => old.back === back && old.next === next ? old : { back, next })
+      // #2518: the row clips on a chip boundary: a chip cut by either edge is hidden whole until it scrolls fully in.
+      const view = scroll.getBoundingClientRect()
+      track.querySelectorAll<HTMLElement>('.sh-pill').forEach((el) => {
+        const r = el.getBoundingClientRect()
+        const cut = view.width > 0 && (r.left < view.left - 0.5 || r.right > view.right + 0.5)
+        if (cut) el.setAttribute('data-clipped', '')
+        else el.removeAttribute('data-clipped')
+      })
     }
     const revealSelected = () => {
       const selected = track.querySelector('[aria-current="true"]')

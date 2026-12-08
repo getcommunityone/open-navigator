@@ -31,6 +31,8 @@ import { useInsightHeatConcern } from '../chart/useInsightHeatConcern'
 import MapDrillBar from '../stance/MapDrillBar'
 import { useMapDrill } from '../../hooks/useMapDrill'
 import HomeOutcomesScroller from './HomeOutcomesScroller'
+import { HOME_CARD_PHONE_QUERY } from './HomeStoryCardBody'
+import { useMediaQuery } from '../../hooks/useMediaQuery'
 import { storyStartHref } from '../../utils/storyNav'
 import { scopedMeetingHref } from '../stance/quoteCardUtils'
 import { dataCenterQuoteNote, topicPositions } from '../../utils/topicPositions'
@@ -108,6 +110,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
   const pillSort = parsePillSort(sp.get('pillSort'))
   // The map's hover card goes in the text column, under Start (#1277), never over the map.
   const [cardSlot, setCardSlot] = useState<HTMLDivElement | null>(null)
+  const phone = useMediaQuery(HOME_CARD_PHONE_QUERY)
   // Any live topic story can be shown (#1133); a rising or heated topic with no story gets the meeting view (#1416);
   // an unknown ?topic= shows data centers.
   const topicStories = useTopicStories()
@@ -283,6 +286,18 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
   const mapOnly = mapDrill.state != null && mapDrill.state !== scope.stateCode
   const mapToCountry = () => (scope.stateCode && !mapOnly ? applyPlace?.(null, null) : mapDrill.open(null))
 
+  // What happens next (#1302). On a wide screen its facts sit in the story card's text column under Start, or in the drilled
+  // card (#2518), so each shows once; the strip under the story is the phone's.
+  const factsProps = {
+    topic: story,
+    subject: topicDef ? (CAPTION_COPY[story]?.topic ?? topicDef.subject.toLowerCase()) : dcTopic,
+    stateCode: stateCode ?? null,
+    city: topicDef ? null : asked.city,
+    label: topicDef ? (stateName ?? 'National') : storyScopeLabel(asked),
+    dataCenterStory: !topicDef,
+  }
+  const factsColumn = <HomeOutcomesScroller {...factsProps} column />
+
   return (
     <section id="data-stories" aria-label="Data stories" className="home-stories" style={{ scrollMarginTop: 'calc(var(--site-header-h, 104px) - 32px)' }}>
       <div className="home-stories-inner">
@@ -292,7 +307,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
         ) : candidate && hot.yoy ? (
           <HomeCandidateTopicCard key={candidate.slug} topic={candidate} yoy={hot.yoy} onPlaceApply={applyPlace} topicControl={topicControl} />
         ) : topicDef ? (
-          <HomeTopicStoryCard def={topicDef} scope={asked} query={q} onPlaceApply={applyPlace} topicControl={topicControl} />
+          <HomeTopicStoryCard def={topicDef} scope={asked} query={q} onPlaceApply={applyPlace} topicControl={topicControl} whatNext={factsColumn} />
         ) : (
         <div className="home-story-card" data-scope-level={scopeLevel} key="data-centers">
           <HomeStoryCardBody
@@ -325,6 +340,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
             <HomeStoryDrill
               slotRef={setCardSlot}
             />
+            {!phone && !mapState && factsColumn}
             </>}
             map={
           <div className="home-story-map">
@@ -363,7 +379,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
                 shape={{
                   topicSlug: 'data-centers',
                   // #2484: the what-happens-next rows in the drilled state's place card.
-                  kpis: mapState ? <HomeKpiRows topic={story} subject={dcTopic} stateCode={mapState} city={scope.stateCode === mapState ? asked.city ?? null : null} label={STATE_CODE_TO_NAME[mapState] ?? mapState} dataCenterStory /> : undefined,
+                  kpis: mapState ? <HomeKpiRows topic={story} subject={dcTopic} stateCode={mapState} city={scope.stateCode === mapState ? asked.city ?? null : null} label={STATE_CODE_TO_NAME[mapState] ?? mapState} dataCenterStory hideMeetingsCount={placeScope.resolved.reason && placeScope.resolved.askedName ? placeScope.resolved.askedMeetings ?? null : null} /> : undefined,
                   // #2468: the county of the city in the URL is marked even when the story steps up to the state.
                   scopeCity: scope.stateCode && scope.stateCode === mapState ? asked.city ?? null : null,
                   siteLayer: true,
@@ -400,15 +416,8 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
 
         {/* Story -> what happens next (#1302): below the story and its map; Coming up first. It follows the place asked in
             the URL (each card says when that place has nothing and offers the wider view). Switch topics from the headline picker. */}
-        {!candidate && !resolving && (
-        <HomeOutcomesScroller
-          topic={story}
-          subject={topicDef ? (CAPTION_COPY[story]?.topic ?? topicDef.subject.toLowerCase()) : dcTopic}
-          stateCode={stateCode ?? null}
-          city={topicDef ? null : asked.city}
-          label={topicDef ? (stateName ?? 'National') : storyScopeLabel(asked)}
-          dataCenterStory={!topicDef}
-        />
+        {!candidate && !resolving && phone && (
+        <HomeOutcomesScroller {...factsProps} />
         )}
       </div>
     </section>

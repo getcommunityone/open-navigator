@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { useMediaQuery } from '../../hooks/useMediaQuery'
+import { HOME_CARD_PHONE_QUERY } from './HomeStoryCardBody'
 import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { COUNTIES_ALBERS_TOPO, albersPoint, featAt, fetchTopo, toFeats, type Feat } from '../../lib/dotMatrix'
@@ -146,6 +148,7 @@ interface Hover {
 export default function HomeShapeMap(p: Props) {
   const { topicId, mapState, onMapState, subject, stance, byState, quotes, passages } = p
   const slot = useMapCardSlot(p.cardSlot ?? null)
+  const phone = useMediaQuery(HOME_CARD_PHONE_QUERY)
   const reduced = usePrefersReducedMotion()
   const touch = isTouchOnly()
   const qc = useQueryClient()
@@ -544,10 +547,64 @@ export default function HomeShapeMap(p: Props) {
   const stateOpacity = (code: string) => (mapState ? (code === mapState ? (countyLevel ? 0 : 1) : 0.3) : hover && hover.kind === 'state' && hover.id !== code ? 0.62 : 1)
   const countiesOn = Boolean(mapState) && mode !== 'loading'
 
+  // #2518: on a wide screen the card sits in the text column under Start (never over the map's east edge); on a phone it
+  // follows the key under the map; with no column to hold it (a page without the slot) it stays over the map as before.
+  const calloutInColumn = !phone && Boolean(slot)
+  const calloutClass = calloutInColumn
+    ? 'mt-3 rounded-lg border border-stone-200 bg-white p-3 shadow-sm'
+    : 'mt-2 rounded-lg border border-stone-200 bg-white/95 p-3 shadow-sm md:absolute md:right-2 md:top-2 md:mt-0 md:w-56 md:max-h-[calc(100%-1rem)] md:overflow-y-auto'
+  const calloutNode = callout && (
+            <aside
+              className={calloutClass}
+              data-callout=""
+              aria-live="off"
+            >
+              <p className="text-[0.68rem] font-bold text-stone-500">{callout.title}</p>
+              <p className="mt-0.5 text-3xl font-bold leading-none text-stone-900" data-callout-value="">{callout.value}</p>
+              <p className="mt-1 text-xs text-stone-600">{callout.label}</p>
+              {callout.split && <p className="mt-0.5 text-xs font-semibold text-stone-700">{callout.split}</p>}
+              {callout.rank && <p className="mt-1 text-xs font-bold text-stone-800" data-callout-rank="">{callout.rank}</p>}
+              {callout.line && <p className="mt-1 text-xs text-stone-600">{callout.line}</p>}
+              {sides && (
+                <dl className="mt-2 space-y-0.5 text-xs" data-callout-sides="">
+                  {sides.map((r) => (
+                    <div key={r.who} className="flex items-center gap-1.5">
+                      <dt className="w-16 font-semibold text-stone-700">{r.who}</dt>
+                      {r.read ? (
+                        <dd className="flex items-center gap-2 text-stone-800">
+                          <span className="inline-flex items-center gap-1">
+                            <span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: SIDE_ROW_COLORS.against }} aria-hidden="true" />
+                            {r.against.toLocaleString('en-US')} against
+                          </span>
+                          <span className="inline-flex items-center gap-1">
+                            <span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: SIDE_ROW_COLORS.for }} aria-hidden="true" />
+                            {r.for.toLocaleString('en-US')} for
+                          </span>
+                        </dd>
+                      ) : (
+                        <dd className="text-stone-500">not read yet</dd>
+                      )}
+                    </div>
+                  ))}
+                </dl>
+              )}
+              {/* #2515: the state's rows only on the state's card, never under a hovered county's name. */}
+              {mapState && shown?.kind !== 'county' && p.kpis}
+              {strip && callout.rank && (
+                <svg viewBox={`0 0 ${strip.bars.length * 4} 20`} className="mt-1 block h-5 w-full" preserveAspectRatio="none" aria-hidden="true" data-callout-strip="">
+                  {strip.bars.map((b, k) => (
+                    <rect key={k} x={k * 4 + 0.5} width={3} y={20 - Math.max(1.5, b * 20)} height={Math.max(1.5, b * 20)} fill={k === strip.at ? RANK_INK : '#cbd5e1'} />
+                  ))}
+                </svg>
+              )}
+            </aside>
+  )
   return (
     <div className="map-fade-in" data-shape-map={mapState ?? 'national'} onMouseLeave={hideSoon} onMouseEnter={keepCard} onBlur={keyNav.stageProps.onBlur}>
       <ChartFrame
         title={title}
+        // #2518: on a phone the line repeats the headline; the scope line above it carries the scope label (kept for screen readers).
+        titleClassName="max-md:sr-only"
         legend={legend}
         controls={
           <>
@@ -730,54 +787,10 @@ export default function HomeShapeMap(p: Props) {
               </g>
             )}
           </svg>
-          {callout && (
-            <aside
-              className="mt-2 rounded-lg border border-stone-200 bg-white/95 p-3 shadow-sm md:absolute md:right-2 md:top-2 md:mt-0 md:w-56 md:max-h-[calc(100%-1rem)] md:overflow-y-auto"
-              data-callout=""
-              aria-live="off"
-            >
-              <p className="text-[0.68rem] font-bold text-stone-500">{callout.title}</p>
-              <p className="mt-0.5 text-3xl font-bold leading-none text-stone-900" data-callout-value="">{callout.value}</p>
-              <p className="mt-1 text-xs text-stone-600">{callout.label}</p>
-              {callout.split && <p className="mt-0.5 text-xs font-semibold text-stone-700">{callout.split}</p>}
-              {callout.rank && <p className="mt-1 text-xs font-bold text-stone-800" data-callout-rank="">{callout.rank}</p>}
-              {callout.line && <p className="mt-1 text-xs text-stone-600">{callout.line}</p>}
-              {sides && (
-                <dl className="mt-2 space-y-0.5 text-xs" data-callout-sides="">
-                  {sides.map((r) => (
-                    <div key={r.who} className="flex items-center gap-1.5">
-                      <dt className="w-16 font-semibold text-stone-700">{r.who}</dt>
-                      {r.read ? (
-                        <dd className="flex items-center gap-2 text-stone-800">
-                          <span className="inline-flex items-center gap-1">
-                            <span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: SIDE_ROW_COLORS.against }} aria-hidden="true" />
-                            {r.against.toLocaleString('en-US')} against
-                          </span>
-                          <span className="inline-flex items-center gap-1">
-                            <span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: SIDE_ROW_COLORS.for }} aria-hidden="true" />
-                            {r.for.toLocaleString('en-US')} for
-                          </span>
-                        </dd>
-                      ) : (
-                        <dd className="text-stone-500">not read yet</dd>
-                      )}
-                    </div>
-                  ))}
-                </dl>
-              )}
-              {/* #2515: the state's rows only on the state's card, never under a hovered county's name. */}
-              {mapState && shown?.kind !== 'county' && p.kpis}
-              {strip && callout.rank && (
-                <svg viewBox={`0 0 ${strip.bars.length * 4} 20`} className="mt-1 block h-5 w-full" preserveAspectRatio="none" aria-hidden="true" data-callout-strip="">
-                  {strip.bars.map((b, k) => (
-                    <rect key={k} x={k * 4 + 0.5} width={3} y={20 - Math.max(1.5, b * 20)} height={Math.max(1.5, b * 20)} fill={k === strip.at ? RANK_INK : '#cbd5e1'} />
-                  ))}
-                </svg>
-              )}
-            </aside>
-          )}
+          {!phone && !slot && calloutNode}
         </div>
       </ChartFrame>
+      {phone && calloutNode}
       {/* The size key (#2402, #2436): what a bubble's size means, with real counts from this state's governments. */}
       {showTowns && ringMax > 0 && (
         <div className="stance-bubble-key" data-bubble-key="" aria-label="Bubble size: meetings">
@@ -793,20 +806,18 @@ export default function HomeShapeMap(p: Props) {
           })}
         </div>
       )}
+      {calloutInColumn && cardSlotPortal(slot, calloutNode)}
       {cardSlotPortal(slot, cardShown)}
-      <p className="mt-1 min-h-[2.1rem] text-xs leading-snug text-stone-600" aria-live="off">
-        {mapState ? (
-          touch ? 'Tap a county to see its numbers.' : <strong className="font-semibold text-teal-800">Hover a county to see its numbers</strong>
-        ) : touch ? (
-          'Tap a state to fly into its counties.'
-        ) : (
-          <strong className="font-semibold text-teal-800">Hover a state to see its numbers · click it to fly into its counties →</strong>
-        )}
-      </p>
+      {/* #2518: the hover hint is not drawn (the card and the key say it); a touch screen keeps its one tap line. */}
+      {touch && (
+        <p className="mt-1 text-xs leading-snug text-stone-600" aria-live="off">
+          {mapState ? 'Tap a county to see its numbers.' : 'Tap a state to fly into its counties.'}
+        </p>
+      )}
       {!slot && cardShown}
       {/* #2499: the county-reading sentence below already says how the state's meetings are placed; the state sentence repeated the card. */}
       {stateNote && !sourceNote && <p className="stance-note" data-state-note="">{stateNote}</p>}
-      {sourceNote && <p className="stance-note" data-county-source-note="">{sourceNote}</p>}
+      {/* #2518: the "N of M counties have a reading" line is not drawn: the key's Unknown swatch says what grey means. */}
       {citiesNote && <p className="stance-note" data-layer-note="cities">{citiesNote}</p>}
       {missingSites && <p className="stance-note" data-layer-note="sites">{missingSites}</p>}
       {siteMarks.length > 0 && <p className="stance-note" data-site-credit="">{siteCredit(siteMarks.map((m) => m.site))}</p>}
