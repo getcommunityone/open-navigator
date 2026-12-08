@@ -5,6 +5,8 @@ one topic and one scope (national, state or city). This route only gathers the r
 
 - meetings in scope, and meetings per state for the whole country (never narrowed, so a state can be ranked), each state
   with its population when ``jurisdictions`` has it on record;
+- per state, the topic's meetings and all recorded meetings in this calendar year and last (#2464,
+  ``topic_meeting_year`` over ``recorded_meeting_year``, as ``/api/topics/yoy``), so the caption can say where it is rising;
 - for a city scope, meetings per place in that state, so the city can be ranked among its neighbours;
 - for data centers, the counted speakers for and against and the recorded votes (``data_center_meeting_position``,
   #1289), with how many meetings were reviewed;
@@ -22,6 +24,7 @@ count). A data-centers topic with no v4 readings keeps the v1 count and lean. Ev
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import Any, Literal
 
 import asyncpg
@@ -60,6 +63,20 @@ class CaptionStateCount(BaseModel):
     state: str | None = None
     meetings: int
     population: int | None = Field(None, description="The state's population from jurisdictions; null when not on record.")
+    # #2464: the two calendar years behind a "rising fastest" headline (topic_meeting_year over recorded_meeting_year,
+    # the /api/topics/yoy sources). Null where the year has no recorded meetings in the state, or the read failed.
+    meetings_this_year: int | None = Field(
+        None, description="#2464: meetings on the topic in the state in this_year (to date); null when not on record."
+    )
+    meetings_last_year: int | None = Field(
+        None, description="#2464: meetings on the topic in the state in last_year; null when not on record."
+    )
+    recorded_this_year: int | None = Field(
+        None, description="#2464: all recorded meetings in the state in this_year (the share base); null when none."
+    )
+    recorded_last_year: int | None = Field(
+        None, description="#2464: all recorded meetings in the state in last_year (the share base); null when none."
+    )
 
 
 class CaptionPlaceCount(BaseModel):
@@ -171,6 +188,12 @@ class TopicCaptionFacts(BaseModel):
         default_factory=list, description="Meetings per state for the whole country, largest first (never narrowed)."
     )
     top_state: str | None = Field(None, description="The state code with the most meetings nationally.")
+    this_year: str | None = Field(
+        None, description="#2464: the calendar year (as a string) the states' *_this_year counts are for; null when unread."
+    )
+    last_year: str | None = Field(
+        None, description="#2464: the calendar year (as a string) the states' *_last_year counts are for; null when unread."
+    )
     ratio_to_next: float | None = Field(
         None, description="The top state's meetings over the second state's; null with fewer than two states."
     )
@@ -263,6 +286,54 @@ STATE_POP_SQL = (
     "SELECT j.state_code, max(j.state_name) AS state, max(j.population)::bigint AS population "
     "FROM jurisdictions j WHERE j.jurisdiction_type = 'state' AND j.state_code IS NOT NULL GROUP BY j.state_code"
 )
+
+# #2464: per state, the topic's meetings and all recorded meetings in this calendar year and last, for the "rising
+# fastest" headline. Same sources and dating as /api/topics/yoy (topic_meeting_year over recorded_meeting_year, #1361):
+# both leave out undated and future-dated meetings. One grouped statement; a state with no recorded meetings in either
+# year has no row.
+STATE_YEARS_SQL = (
+    "WITH t AS ("
+    " SELECT m.state_code,"
+    " sum(m.meetings) FILTER (WHERE m.meeting_year = $2)::int AS meetings_this_year,"
+    " sum(m.meetings) FILTER (WHERE m.meeting_year = $3)::int AS meetings_last_year"
+    " FROM topic_meeting_year m"
+    " WHERE m.topic_id = $1 AND m.meeting_year IN ($2, $3) AND m.state_code IS NOT NULL"
+    " GROUP BY m.state_code"
+    "), r AS ("
+    " SELECT r.state_code,"
+    " sum(r.recorded_meetings) FILTER (WHERE r.meeting_year = $2)::int AS recorded_this_year,"
+    " sum(r.recorded_meetings) FILTER (WHERE r.meeting_year = $3)::int AS recorded_last_year"
+    " FROM recorded_meeting_year r"
+    " WHERE r.meeting_year IN ($2, $3) AND r.state_code IS NOT NULL"
+    " GROUP BY r.state_code"
+    ") "
+    "SELECT r.state_code, t.meetings_this_year, t.meetings_last_year, r.recorded_this_year, r.recorded_last_year "
+    "FROM r LEFT JOIN t ON t.state_code = r.state_code"
+)
+
+
+def state_year_counts(rows: list[Any] | None) -> dict[str, dict[str, int | None]]:
+    """Per state code, the four #2464 year counts. A year with no recorded meetings in the state is null on both sides
+    (not on record); with recorded meetings, a topic count that isn't there is a real 0. A topic count above the
+    recorded count is a broken join, never a share to show: that year is null too."""
+    out: dict[str, dict[str, int | None]] = {}
+    for row in rows or []:
+        r = dict(row)
+        code = r.get("state_code")
+        if not code:
+            continue
+        counts: dict[str, int | None] = {}
+        for y in ("this_year", "last_year"):
+            rec = r.get(f"recorded_{y}")
+            rec_n = int(rec) if rec is not None and int(rec) > 0 else None
+            m_n = int(r.get(f"meetings_{y}") or 0) if rec_n is not None else None
+            if rec_n is not None and m_n is not None and m_n > rec_n:
+                rec_n, m_n = None, None
+            counts[f"meetings_{y}"] = m_n
+            counts[f"recorded_{y}"] = rec_n
+        out[str(code)] = counts
+    return out
+
 
 # --- data centers: the Data Center Story's own meeting marts ---------------------------------------------------------
 DC_NATIONAL_SQL = "SELECT count(DISTINCT m.video_id)::int AS n FROM data_center_meeting_mention m"
@@ -735,6 +806,12 @@ async def topic_caption_facts(
                     national_rows = await conn.fetch(TOPIC_NATIONAL_SQL, tid)
                     state_rows = await conn.fetch(TOPIC_STATES_SQL, tid)
                 pop_rows = await _optional(conn, "state population", STATE_POP_SQL)
+                # #2464: "this year" is the calendar year, as /api/topics/yoy (a partial year; the share base keeps the
+                # comparison fair). Null on a failed read, never a 0.
+                this_year = datetime.now(tz=UTC).year
+                year_rows = await _optional(
+                    conn, "state year counts", STATE_YEARS_SQL, topic_id, this_year, this_year - 1
+                )
                 place_rows: list[Any] | None = None
                 city_rows: list[Any] | None = None
                 if city_clean:
@@ -796,12 +873,14 @@ async def topic_caption_facts(
             raise HTTPException(status_code=503, detail="This topic's caption facts are unavailable right now.") from exc
 
     pops = {r["state_code"]: dict(r) for r in (pop_rows or [])}
+    years = state_year_counts(year_rows)
     states = [
         CaptionStateCount(
             state_code=r["state_code"],
             state=r["state"] or (pops.get(r["state_code"]) or {}).get("state"),
             meetings=int(r["meetings"]),
             population=(int(p) if (p := (pops.get(r["state_code"]) or {}).get("population")) else None),
+            **years.get(r["state_code"], {}),
         )
         for r in state_rows
         if int(r["meetings"] or 0) > 0
@@ -911,6 +990,8 @@ async def topic_caption_facts(
         meetings=meetings,
         states=states,
         top_state=top_state,
+        this_year=str(this_year) if year_rows is not None else None,
+        last_year=str(this_year - 1) if year_rows is not None else None,
         ratio_to_next=ratio,
         place=place,
         places=places,
