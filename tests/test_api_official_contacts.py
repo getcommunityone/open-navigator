@@ -112,3 +112,20 @@ def test_missing_table_is_unavailable_not_an_error(monkeypatch) -> None:
 def test_bad_state_is_rejected(monkeypatch) -> None:
     assert _get(monkeypatch, _Conn(), {"state": "Alabama", "city": "Tuscaloosa"}).status_code == 400
     assert _get(monkeypatch, _Conn(), {"state": "AL"}).status_code == 422
+
+
+def test_every_column_the_route_selects_is_in_the_public_projection() -> None:
+    """#2429: the route reads public.contact_official, a PII-light projection with its own column list. A column the
+    route selects but the projection leaves out answers 500 in every published database (the fake pool here can't see
+    it), so check the route's SELECT against the projection in publish_public_serving.sql."""
+    import re
+    from pathlib import Path
+
+    from models import odcs
+
+    macro = (Path(__file__).resolve().parents[1] / "dbt_project/macros/publish_public_serving.sql").read_text(encoding="utf-8")
+    served = set(odcs.projections(macro)["contact_official"]["columns"])
+    selected = re.search(r"SELECT\s+(.*?)\s+FROM\s+contact_official", official_contacts._SQL, re.DOTALL | re.IGNORECASE)
+    assert selected
+    columns = {c.strip() for c in selected.group(1).split(",")}
+    assert columns - served == set(), f"selected but not in the public projection: {sorted(columns - served)}"
