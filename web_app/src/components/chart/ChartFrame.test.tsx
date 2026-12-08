@@ -11,6 +11,7 @@ import StoryStatesMap from '../home/StoryStatesMap'
 import StoryDotMap from '../stance/StoryDotMap'
 import TimelineChart from '../stance/TimelineChart'
 import LegislationMap from '../stance/LegislationMap'
+import type { TopicTimelineResponse } from '../../api/topicTimeline'
 import type { DotsSpec } from '../../utils/stanceGame'
 
 // Test-only fixtures: shapes the API returns, never served by the app.
@@ -130,5 +131,31 @@ describe('the key can show an outlined square (#1724)', () => {
     expect(swatch).toContain('border:2px solid #8a8f93')
     expect(swatch).not.toContain('border-radius:50%')
     expect(swatch).not.toContain('background')
+  })
+})
+
+describe('timeline milestone captions (#2160)', () => {
+  it.each([
+    ['short-term-rentals', 'advanced, blocked or tabled'],
+    ['data-centers', 'approved, denied, tabled or paused'],
+  ])('uses the lane vocabulary for %s', (topic, actions) => {
+    const html = withClient(<TimelineChart topic={topic} scopeLabel="National" subject="the topic" idBase="t" />, (qc) =>
+      qc.setQueryData<TopicTimelineResponse>(['topic-timeline', topic, 'national', ''], {
+        topic,
+        topic_name: null,
+        scope: { level: 'national', state_code: null, state: null, city: null },
+        years: Array.from({ length: 6 }, (_, i) => ({
+          year: String(2020 + i), meetings: 10, passages: null, all_recorded_meetings: null, share: null,
+        })),
+        undated_meetings: 0,
+        total_meetings: 60,
+        total_passages: null,
+        milestones: [{ date: '2025-03-01', kind: 'tabled', place: null, state_code: null, title: null, url: null, source: 'ai_reading' }],
+        coverage_available: false,
+        bills_available: false,
+      }),
+    )
+
+    expect(html).toContain(`Milestones are meetings where officials ${actions} the item, as an AI read the transcript.`)
   })
 })
