@@ -855,7 +855,7 @@ export default function PolicyMap() {
         {viewMode === 'map' && mapData && (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
             <div className="bg-white rounded-lg shadow-sm p-6 border-l-4 border-blue-500">
-              <div className="text-sm font-medium text-gray-600 uppercase tracking-wide">
+              <div className="text-sm font-medium text-gray-600">
                 States with Legislation
               </div>
               <div className="mt-2 text-3xl font-bold text-gray-900">
@@ -867,7 +867,7 @@ export default function PolicyMap() {
             </div>
 
             <div className="bg-white rounded-lg shadow-sm p-6 border-l-4 border-green-500">
-              <div className="text-sm font-medium text-gray-600 uppercase tracking-wide">
+              <div className="text-sm font-medium text-gray-600">
                 Total Bills
               </div>
               <div className="mt-2 text-3xl font-bold text-gray-900">
@@ -879,7 +879,7 @@ export default function PolicyMap() {
             </div>
 
             <div className="bg-white rounded-lg shadow-sm p-6 border-l-4 border-purple-500">
-              <div className="text-sm font-medium text-gray-600 uppercase tracking-wide">
+              <div className="text-sm font-medium text-gray-600">
                 Filter Topic
               </div>
               <div className="mt-2 text-xl font-bold text-gray-900">
@@ -896,7 +896,7 @@ export default function PolicyMap() {
             {viewMode === 'list' && billsData && (
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
                 <div className="bg-white rounded-lg shadow-sm p-6 border-l-4 border-blue-500">
-                  <div className="text-sm font-medium text-gray-600 uppercase tracking-wide">
+                  <div className="text-sm font-medium text-gray-600">
                     Total Bills
                   </div>
                   <div className="mt-2 text-3xl font-bold text-gray-900">
@@ -908,7 +908,7 @@ export default function PolicyMap() {
                 </div>
 
                 <div className="bg-white rounded-lg shadow-sm p-6 border-l-4 border-green-500">
-                  <div className="text-sm font-medium text-gray-600 uppercase tracking-wide">
+                  <div className="text-sm font-medium text-gray-600">
                     Sessions Available
                   </div>
                   <div className="mt-2 text-3xl font-bold text-gray-900">
@@ -920,7 +920,7 @@ export default function PolicyMap() {
                 </div>
 
                 <div className="bg-white rounded-lg shadow-sm p-6 border-l-4 border-purple-500">
-                  <div className="text-sm font-medium text-gray-600 uppercase tracking-wide">
+                  <div className="text-sm font-medium text-gray-600">
                     Showing
                   </div>
                   <div className="mt-2 text-3xl font-bold text-gray-900">

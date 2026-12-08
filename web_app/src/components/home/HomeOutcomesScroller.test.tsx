@@ -1,0 +1,161 @@
+import { renderToStaticMarkup } from 'react-dom/server'
+import { MemoryRouter } from 'react-router-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { describe, expect, it, vi } from 'vitest'
+import HomeOutcomesScroller, { HomeKpiRows } from './HomeOutcomesScroller'
+
+// #2484: the strip's ballot measure, news and location cards. Each read is seeded in the query cache (or put in its error
+// state, or left unseeded for "Loading..."), so the markup is exactly what that state draws.
+vi.mock('../../hooks/useTopicUpcoming', () => ({ useTopicUpcoming: () => ({ isPending: false, isError: false, data: { total: 1, pending_bills: { total: 2 }, state: 'Alabama' }, refetch: vi.fn() }) }))
+vi.mock('../../hooks/useTopicOutcomes', () => ({ useTopicOutcomes: () => ({ isPending: false, isError: false, data: { steps: { actions: { available: true, count: 4 } } }, refetch: vi.fn() }) }))
+vi.mock('../../utils/topicUpcoming', () => ({ upcomingCardLine: () => 'upcoming line' }))
+
+const FAIL = Symbol('fail')
+
+interface P { topic: string; stateCode: string | null; city?: string | null; label: string; dc?: boolean; seed?: { news?: unknown; ballot?: unknown; cameras?: unknown; sites?: unknown } }
+
+function strip(p: P): Record<string, { num: string; line: string }> {
+  const qc = new QueryClient({ defaultOptions: { queries: { retryOnMount: false } } })
+  const st = p.stateCode ?? ''
+  const city = p.dc === false ? '' : (p.stateCode && p.city) || ''
+  const put = (key: unknown[], v: unknown) => {
+    if (v === undefined) return
+    if (v === FAIL) qc.getQueryCache().build(qc, { queryKey: key }).setState({ status: 'error', error: new Error('x'), fetchStatus: 'idle', data: undefined })
+    else qc.setQueryData(key, v)
+  }
+  const s = p.seed ?? {}
+  put(['news', p.topic, st, city, 5], s.news)
+  put(['topic-ballot-measures', p.topic, st], s.ballot)
+  put(['alpr-camera-states'], s.cameras)
+  put(['data-center-sites-count', st], s.sites)
+  const html = renderToStaticMarkup(
+    <QueryClientProvider client={qc}>
+      <MemoryRouter>
+        <HomeOutcomesScroller topic={p.topic} subject="data centers" stateCode={p.stateCode} city={p.city ?? null} label={p.label} dataCenterStory={p.dc ?? true} />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  const out: Record<string, { num: string; line: string }> = {}
+  for (const m of html.matchAll(/<a [^>]*href="([^"]*)"[^>]*><span class="home-outcome-eyebrow">([^<]*)<\/span><span class="home-outcome-num"[^>]*>([^<]*)<\/span><span class="home-outcome-line">([^<]*)<\/span>/g)) {
+    out[m[2]] = { num: m[3], line: m[4].replace(/&#x27;/g, "'"), href: m[1] } as { num: string; line: string }
+  }
+  return out
+}
+
+const LOAD_ERR = 'Could not be loaded right now. Try again below.'
+
+const counts = { passed: 2, failed: 0, upcoming: 1, result_not_loaded: 0 }
+const ballot = (total: number, c = counts) => ({ available: true, total, counts: c, state: 'Alabama', states_with_measures: 1, measures: [] })
+const AL = { topic: 'data-centers', stateCode: 'AL', label: 'Alabama' }
+
+describe('the strip order', () => {
+  it('lists the cards in order, with Locations only for a topic with a location source', () => {
+    expect(Object.keys(strip({ ...AL }))).toEqual(['Coming up', 'Meetings', 'Votes', 'State bills', 'Ballot measures', 'News', 'Data center sites'])
+    expect(Object.keys(strip({ topic: 'fluoride', stateCode: 'AL', label: 'Alabama', dc: false }))).toEqual(['Coming up', 'Meetings', 'Votes', 'State bills', 'Ballot measures', 'News'])
+    expect(Object.keys(strip({ topic: 'license-plate-readers', stateCode: 'AL', label: 'Alabama', dc: false })).pop()).toBe('Cameras')
+  })
+})
+
+describe('Ballot measures card', () => {
+  it('shows the real total and the status line', () => {
+    const c = strip({ ...AL, seed: { ballot: ballot(3) } })['Ballot measures']
+    expect(c.num).toBe('3')
+    expect(c.line).toBe('2 passed · 1 on the ballot next')
+  })
+  it('says so when there are none', () => {
+    const c = strip({ ...AL, seed: { ballot: ballot(0, { passed: 0, failed: 0, upcoming: 0, result_not_loaded: 0 }) } })['Ballot measures']
+    expect(c.num).toBe('0')
+    expect(c.line).toBe('No statewide measures on data centers in Alabama.')
+  })
+  it('says it could not load, and Loading before it answers', () => {
+    expect(strip({ ...AL, seed: { ballot: FAIL } })['Ballot measures'].line).toBe(LOAD_ERR)
+    expect(strip({ ...AL })['Ballot measures'].line).toBe('Loading…')
+  })
+  it('at national scope says measures are by state', () => {
+    const c = strip({ topic: 'data-centers', stateCode: null, label: 'National' })['Ballot measures']
+    expect(c.num).toBe('—')
+    expect(c.line).toMatch(/^Statewide measures are by state/)
+  })
+})
+
+describe('News card', () => {
+  const items = [
+    { news_item_id: 'a', title: 't', title_marked: 't', url: 'u', publisher: 'Old Paper', story_at: '2026-11-01T00:00:00Z', state_code: 'AL' },
+    { news_item_id: 'b', title: 't', title_marked: 't', url: 'u', publisher: 'New Paper', story_at: '2026-12-03T00:00:00Z', state_code: 'AL' },
+  ]
+  it('shows the API total, not the list length, and the newest story', () => {
+    const c = strip({ ...AL, seed: { news: { total: 12, items, checked_through: null } } }).News
+    expect(c.num).toBe('12')
+    expect(c.line).toBe('Newest: New Paper · Dec 3, 2026')
+  })
+  it('says so when there are none', () => {
+    const c = strip({ ...AL, seed: { news: { total: 0, items: [], checked_through: null } } }).News
+    expect(c.num).toBe('0')
+    expect(c.line).toBe('No news stories on data centers for Alabama yet.')
+  })
+  it('says it could not load', () => {
+    expect(strip({ ...AL, seed: { news: FAIL } }).News.line).toBe(LOAD_ERR)
+  })
+})
+
+describe('Locations card: data center sites', () => {
+  const site = (scope: object, c: object) => ({ scope, counts: c, items: [] })
+  it('counts the nation without cancelled or dropped sites', () => {
+    const c = strip({ topic: 'data-centers', stateCode: null, label: 'National', seed: { sites: site({ level: 'national' }, { planned: 10, under_construction: 5, operating: 100, cancelled: 7, no_longer_listed: 9 }) } })['Data center sites']
+    expect(c.num).toBe('115')
+    expect(c.line).toBe('Listed data center sites across the country.')
+  })
+  it('names the state when a city is in scope and gives no city number', () => {
+    const c = strip({ ...AL, city: 'Tuscaloosa', label: 'Tuscaloosa, AL', seed: { sites: site({ level: 'state', state: 'Alabama', state_code: 'AL' }, { operating: 4 }) } })['Data center sites']
+    expect(c.num).toBe('4')
+    expect(c.line).toBe('Listed data center sites in Alabama. No count by city yet.')
+  })
+  it('says so when the state has none', () => {
+    const c = strip({ ...AL, seed: { sites: site({ level: 'state', state: 'Alabama', state_code: 'AL' }, {}) } })['Data center sites']
+    expect(c.num).toBe('0')
+    expect(c.line).toBe('No listed data center sites in Alabama.')
+  })
+  it('says it could not load', () => {
+    expect(strip({ ...AL, seed: { sites: FAIL } })['Data center sites'].line).toBe(LOAD_ERR)
+  })
+})
+
+describe('Locations card: cameras', () => {
+  const states = { available: true, total: 900, states: [{ state_code: 'AL', state: 'Alabama', cameras: 120 }] }
+  const LPR = { topic: 'license-plate-readers', label: 'Alabama', dc: false }
+  it('counts the nation', () => {
+    expect(strip({ ...LPR, stateCode: null, label: 'National', seed: { cameras: states } }).Cameras.num).toBe('900')
+  })
+  it('falls back to the state count for a city and names the state', () => {
+    const c = strip({ ...LPR, stateCode: 'AL', city: 'Tuscaloosa', dc: true, seed: { cameras: states } }).Cameras
+    expect(c.num).toBe('120')
+    expect(c.line).toBe('Listed cameras in Alabama. No count by city yet.')
+  })
+  it('says so for a state with none', () => {
+    const c = strip({ ...LPR, stateCode: 'AL', seed: { cameras: { ...states, states: [] } } }).Cameras
+    expect(c.num).toBe('0')
+    expect(c.line).toBe('No listed cameras in Alabama.')
+  })
+  it('says not available when the source is off, and could not load when it fails', () => {
+    expect(strip({ ...LPR, stateCode: null, seed: { cameras: { available: false, total: 0, states: [] } } }).Cameras.line).toBe('Not available yet.')
+    expect(strip({ ...LPR, stateCode: null, seed: { cameras: FAIL } }).Cameras.line).toBe(LOAD_ERR)
+  })
+})
+
+describe('HomeKpiRows (the drilled map card)', () => {
+  it('draws the same cards as rows, each linking to its screen', () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retryOnMount: false } } })
+    qc.setQueryData(['news', 'data-centers', 'AL', '', 5], { total: 12, items: [], checked_through: null })
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>
+          <HomeKpiRows topic="data-centers" subject="data centers" stateCode="AL" city={null} label="Alabama" dataCenterStory />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    expect(html).toContain('home-kpi-rows')
+    expect(html).toMatch(/home-kpi-num[^>]*>12</)
+    expect(html).toContain('href="/stories/data-centers?state=AL&amp;screen=overview"')
+    for (const e of ['Meetings', 'Votes', 'State bills', 'Ballot measures', 'News', 'Data center sites']) expect(html).toContain(e)
+  })
+})

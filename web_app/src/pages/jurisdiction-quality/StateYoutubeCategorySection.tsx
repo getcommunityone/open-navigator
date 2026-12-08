@@ -166,7 +166,7 @@ export default function StateYoutubeCategorySection({ rollup }: { rollup: StateY
           { label: 'Missing', val: fmt(summary?.missing ?? enriched.filter((r) => !r.mapped).length) },
         ].map((k) => (
           <div key={k.label} className="rounded-lg border border-[var(--jmq-border)] bg-[var(--jmq-surface2)] px-3 py-2">
-            <div className="font-mono text-[10px] font-semibold uppercase tracking-wide text-[var(--jmq-text-muted)]">
+            <div className="font-mono text-[10px] font-semibold text-[var(--jmq-text-muted)]">
               {k.label}
             </div>
             <div className="mt-1 font-mono text-sm font-bold text-[var(--jmq-text)]">{k.val}</div>

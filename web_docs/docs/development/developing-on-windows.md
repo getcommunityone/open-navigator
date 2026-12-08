@@ -14,7 +14,7 @@ path, which installs the local `packages/*` so imports such as
 
 ## Prerequisites
 
-- Python 3.11+ (the workspace targets `>=3.11`)
+- Python 3.11+ (the workspace targets `>=3.11.5`)
 - [`uv`](https://docs.astral.sh/uv/getting-started/installation/)
 - Git
 

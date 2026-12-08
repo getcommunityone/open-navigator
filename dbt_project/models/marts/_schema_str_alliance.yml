@@ -1,0 +1,75 @@
+version: 2
+
+models:
+  - name: str_alliance
+    description: >
+      Short-term rental host and owner alliances and associations (#2204), selected from mdm_organization by a name
+      pattern minus the reviewed false matches in the str_alliance_exclusion seed. One row per master_org_id. Scope
+      comes from the name; jurisdiction_id links state scope to the state, county scope to the named county and local
+      scope to the org's city (null for regional, national and unmatched). str_meeting_count and
+      str_latest_meeting_date count the topic 100003 (Short-term rentals) meetings of that jurisdiction. Gold only.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+    constraints:
+      - type: primary_key
+        columns: [master_org_id]
+      - type: foreign_key
+        columns: [master_org_id]
+        to: ref('mdm_organization')
+        to_columns: [master_org_id]
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    columns:
+      - name: master_org_id
+        description: 'Primary key; the organization master row.'
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [unique, not_null]
+      - name: scope
+        description: 'local | county | state | regional | national, derived from the name.'
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - not_null
+          - accepted_values:
+              values: [local, county, state, regional, national]
+      - name: name
+        description: 'Organization name.'
+        data_type: text
+      - name: ein
+        description: 'IRS employer identification number, when known.'
+        data_type: text
+      - name: city
+        description: 'City of the organization.'
+        data_type: text
+      - name: state_code
+        description: '2-letter state code.'
+        data_type: text
+      - name: state
+        description: 'Full state name.'
+        data_type: text
+      - name: website_url
+        description: 'Website, null when unknown.'
+        data_type: text
+      - name: jurisdiction_id
+        description: 'FK to jurisdictions; null for regional, national and unmatched.'
+        data_type: text
+        tests:
+          - relationships:
+              to: ref('jurisdictions')
+              field: jurisdiction_id
+      - name: str_meeting_count
+        description: 'Distinct recorded meetings on short-term rentals (topic 100003) in the jurisdiction; 0 when none or unlinked.'
+        data_type: integer
+        constraints:
+          - type: not_null
+      - name: str_latest_meeting_date
+        description: 'Latest such meeting date, null when none.'
+        data_type: date

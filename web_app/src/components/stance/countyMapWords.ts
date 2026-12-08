@@ -29,8 +29,12 @@ export const COMMENT_KEY = {
 /** A county where no public comment or speaker is known and officials' position is. */
 export const OFFICIALS_ONLY_LABEL = 'Only officials’ position is known (see the table)'
 /** The ring drawn on a city, town or school district that has meetings. */
-export const RING_LABEL = 'Circle: a city or town with meetings'
+export const RING_LABEL = 'Circle: a city or town with meetings (bigger = more meetings)'
 /** The square drawn on a school district that has meetings (#1707). */
+/** #2264: the national stance map's squares fill each state's shape; the colour bands are the real shares, not a count of squares. */
+export const STATE_GRID_CAPTION_SPEAKERS = "squares fill each state's shape; colour bands show the share of speakers on each side"
+export const STATE_GRID_CAPTION_MEETINGS = "squares fill each state's shape; colour bands show the share of meetings leaning each way"
+
 export const SCHOOL_RING_LABEL = 'Square: a school district with meetings'
 
 /** #1693: the county map can't yet tell a county we record from one we don't, so its empty color says so, not "calm". */
@@ -80,4 +84,14 @@ export function officialsLine(p: PlaceComments, hasComments: boolean): string | 
 export function placeWords(p: PlaceComments): string {
   const comments = commentsLine(p)
   return [comments, officialsLine(p, comments != null)].filter(Boolean).join(' ')
+}
+
+/**
+ * #2342: a town ring's radius in grid steps, on a square-root scale of its meetings so the ring's area follows the
+ * count: from 0.5 steps (fewest) to 2.4 (most). The page's own town never drops below 1 step, so it stays easy to find.
+ */
+export function ringRadiusSteps(meetings: number, maxMeetings: number, isScopeCity: boolean): number {
+  const share = maxMeetings > 0 ? Math.sqrt(Math.max(0, meetings) / maxMeetings) : 0
+  const r = 0.5 + 1.9 * share
+  return isScopeCity ? Math.max(1, r) : r
 }

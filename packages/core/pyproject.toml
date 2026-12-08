@@ -2,7 +2,7 @@
 name = "communityone-core"
 version = "0.1.0"
 description = "Shared configuration and settings for CommunityOne."
-requires-python = ">=3.11"
+requires-python = ">=3.11.5"
 dependencies = [
     "pydantic>=2.5.0",
     "pydantic-settings>=2.1.0",

@@ -119,7 +119,7 @@ function MeetingDocumentsPreview({ jurisdictionId }: { jurisdictionId: string })
 
   return (
     <div className="border-t border-gray-200 px-4 py-3">
-      <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500">
+      <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-gray-500">
         <ClipboardDocumentListIcon className="h-4 w-4" />
         Recent meeting documents
       </p>
@@ -269,7 +269,7 @@ export default function JurisdictionDiscovery({ jurisdiction }: JurisdictionDisc
       {isExpanded && hasData && (
         <div className="border-t border-gray-200 p-4 bg-gray-50">
           <h4 className="text-lg font-bold text-gray-900 mb-4">
-            🎯 {jurisdiction.name.toUpperCase()}, {jurisdiction.state} FINDINGS
+            🎯 {jurisdiction.name}, {jurisdiction.state} findings
           </h4>
 
           <div className="space-y-4">
@@ -346,7 +346,7 @@ export default function JurisdictionDiscovery({ jurisdiction }: JurisdictionDisc
 
             {/* Summary Table */}
             <div className="mt-6 border-t border-gray-300 pt-4">
-              <h5 className="font-semibold text-gray-700 mb-3">📊 {jurisdiction.name.toUpperCase()} SUMMARY</h5>
+              <h5 className="font-semibold text-gray-700 mb-3">📊 {jurisdiction.name} summary</h5>
               <table className="min-w-full divide-y divide-gray-200 text-sm">
                 <thead>
                   <tr className="bg-gray-100">

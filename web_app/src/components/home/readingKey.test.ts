@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { BOX_COLORS, MEETING_GREYS } from './storyColors'
-import { COMPARE_WORDS, shownFill, DEFAULT_NEUTRAL, DIVERGENCE_COLORS, NOT_CHECKED, effectiveSide, READING_WORDS, areaReading, compareReading, compareScopeLabel, compareSide, divergenceNote, divergentAreas, parseCompare, writeCompare, readingFill, readingLine, sumReadings, topicReadingKey, type AreaReading, readingColor, readingThin } from './readingKey'
+import { COMPARE_WORDS, shownFill, DEFAULT_NEUTRAL, DIVERGENCE_COLORS, NOT_CHECKED, effectiveSide, READING_WORDS, areaReading, compareReading, compareScopeLabel, compareSide, divergenceNote, divergentAreas, parseCompare, writeCompare, readingFill, readingLine, sumReadings, topicReadingKey, countyReadingKey, type AreaReading, readingColor, readingThin, readingSquareSplit } from './readingKey'
+import { NEITHER_COLOR } from './shapeMeasure'
 import { topicStanceForMap } from '../../utils/topicStance'
 import type { DivergenceArea, TopicDivergence, TopicStanceMap } from '../../api/topics'
 
@@ -67,12 +68,13 @@ describe('thin sides: 2 to 4 meetings, all on one side, drawn light (#2070)', ()
     expect(readingFill(r({ against: 3, publishable: false, publishReason: 'below_floor' }))).toBe('neutral')
     expect(readingThin(r({ against: 3, publishable: false, publishReason: 'below_floor' }))).toBe(false)
   })
-  it('the light colours are the side colours tinted, and the key lists them', () => {
-    expect(readingColor('for', true)).not.toBe(BOX_COLORS.for)
-    expect(readingColor('against', true)).not.toBe(BOX_COLORS.against)
+  it('a thin side is drawn in the full side colour, and the key has no light entries (#2275)', () => {
+    expect(readingColor('for', true)).toBe(BOX_COLORS.for)
+    expect(readingColor('against', true)).toBe(BOX_COLORS.against)
     expect(readingColor('neutral', true)).toBe(BOX_COLORS.neutral)
     const keys = topicReadingKey().map((k) => k.key)
-    expect(keys).toEqual(expect.arrayContaining(['lean-for', 'lean-against']))
+    expect(keys).not.toContain('lean-for')
+    expect(keys).not.toContain('lean-against')
   })
 })
 
@@ -96,9 +98,9 @@ describe('one key for the national, state and county maps (#2016)', () => {
     const county = topicReadingKey({ notChecked: false, neutral: 'include' })
     expect(entries(state)).toEqual(entries(national))
     expect(entries(county)).toEqual(entries(national))
-    expect(entries(national).map((e) => e.key)).toEqual(['against', 'for', 'lean-against', 'lean-for', 'neutral', 'meetings', 'empty'])
+    expect(entries(national).map((e) => e.key)).toEqual(['for', 'against', 'neutral', 'unknown', 'meetings', 'empty'])
     // the owner's words (#2038), in the owner's order: against, for, no side, ... didn't come up
-    expect(entries(national).map((e) => e.label).filter((l) => l !== READING_WORDS.unread)).toEqual(['Spoke against', 'Spoke for', READING_WORDS.leanAgainst, READING_WORDS.leanFor, 'Spoke, no side', 'We record meetings here; this didn’t come up'])
+    expect(entries(national).map((e) => e.label).filter((l) => l !== READING_WORDS.unread)).toEqual(['Spoke for', 'Spoke against', 'Spoke, no side', 'Unknown', 'We record meetings here; this didn’t come up'])
     const byKey = Object.fromEntries(national.map((i) => [i.key, i]))
     expect(byKey.for!.color).toBe(BOX_COLORS.for)
     expect(byKey.against!.color).toBe(BOX_COLORS.against)
@@ -106,14 +108,28 @@ describe('one key for the national, state and county maps (#2016)', () => {
     expect(byKey.meetings!.ramp).toBe(MEETING_GREYS)
     expect(byKey.neutral!.label).toBe(READING_WORDS.neutral)
   })
+  it('always has the grey "Unknown" entry, in the same place on every key (#2470)', () => {
+    for (const o of [{}, { neutral: 'include' as const }, { notChecked: true }, { divergence: 'exclude' as const }]) {
+      const k = topicReadingKey(o)
+      const u = k.find((i) => i.key === 'unknown')!
+      expect(u.label).toBe('Unknown')
+      expect(u.color).toBe(BOX_COLORS.meetings)
+      expect(k.findIndex((i) => i.key === 'unknown')).toBeLessThan(k.findIndex((i) => i.key === 'meetings'))
+    }
+  })
+  it('has a key entry for every fill colour the map can draw, neutral grey included (#2470)', () => {
+    const drawn = new Set(topicReadingKey({ neutral: 'include', notChecked: true }).map((i) => (i.color ?? '').toLowerCase()))
+    for (const [name, colour] of Object.entries(BOX_COLORS)) expect(drawn.has(colour.toLowerCase()), `BOX_COLORS.${name} ${colour}`).toBe(true)
+    for (const g of MEETING_GREYS) expect(topicReadingKey().find((i) => i.key === 'meetings')!.ramp).toContain(g)
+  })
   it('drops "Spoke, no side" and words the grey for it while neutral is excluded, the default (#2042)', () => {
     expect(DEFAULT_NEUTRAL).toBe('exclude')
     const ex = topicReadingKey({ notChecked: false })
-    // the light lean tint (#2070) is one-sided, so it stays in the key while neutral is excluded
-    expect(ex.map((i) => i.key)).toEqual(['against', 'for', 'lean-against', 'lean-for', 'meetings', 'empty'])
+    // #2275: no light lean entries
+    expect(ex.map((i) => i.key)).toEqual(['for', 'against', 'unknown', 'meetings', 'empty'])
     expect(ex.find((i) => i.key === 'meetings')!.label).toBe(READING_WORDS.unreadOrNoSide)
     const inc = topicReadingKey({ notChecked: false, neutral: 'include' })
-    expect(inc.map((i) => i.key)).toEqual(['against', 'for', 'lean-against', 'lean-for', 'neutral', 'meetings', 'empty'])
+    expect(inc.map((i) => i.key)).toEqual(['for', 'against', 'neutral', 'unknown', 'meetings', 'empty'])
     expect(inc.find((i) => i.key === 'meetings')!.label).toBe(READING_WORDS.unread)
     // both greys stay: the ramp and the "didn't come up" colour
     expect(ex.map((i) => i.key)).toEqual(expect.arrayContaining(['meetings', 'empty']))
@@ -144,8 +160,20 @@ describe('one key for the national, state and county maps (#2016)', () => {
   })
   it('is what each of the three maps builds its key from', () => {
     const src = (f: string) => readFileSync(join(__dirname, '..', f), 'utf8')
-    expect(src('home/StoryStatesMap.tsx')).toMatch(/positionReading \? topicReadingKey\(\{ notChecked: positionReading\.notChecked, divergence: positionReading\.divergence, neutral: positionReading\.neutral, question: positionReading\.question \}\)/)
-    expect(src('stance/StoryCountyMap.tsx')).toMatch(/\.\.\.topicReadingKey\(\{ notChecked, divergence:.*neutral: positionReading\?\.neutral, question: positionReading\?\.question/)
+    expect(src('home/StoryStatesMap.tsx')).toMatch(/positionReading \? topicReadingKey\(\{ notChecked: positionReading\.notChecked, divergence: positionReading\.divergence, neutral: positionReading\.neutral, question: positionReading\.question, restrict \}\)/)
+    // #2449: the two state-level county maps share the three-row key (For, Against, Neither).
+    expect(src('stance/StoryCountyMap.tsx')).toMatch(/\.\.\.countyReadingKey\(\{ divergence:.*question: positionReading\?\.question, restrict/)
+    expect(src('home/HomeShapeMap.tsx')).toMatch(/countyReadingKey\(\{ divergence: p\.positionReading\.divergence, question: p\.positionReading\.question, restrict \}\)/)
+  })
+  it('keys the county maps with For, Against and Unknown only (#2449, #2468)', () => {
+    const k = countyReadingKey({ question: null, restrict: false })
+    expect(k.map((i) => i.key)).toEqual(['for', 'against', 'unknown'])
+    expect(k.find((i) => i.key === 'unknown')!.color).toBe(NEITHER_COLOR)
+    expect(k.find((i) => i.key === 'unknown')!.label).toBe('Unknown')
+    expect(k.find((i) => i.key === 'for')!.color).toBe(readingColor('for', false, false))
+    expect(countyReadingKey({ divergence: 'exclude' }).map((i) => i.key)).toEqual(['for', 'against', 'unknown', 'divergence'])
+    // restrict flips for/against colours, never the grey
+    expect(countyReadingKey({ restrict: true }).find((i) => i.key === 'for')!.color).toBe(readingColor('for', false, true))
   })
 })
 
@@ -182,10 +210,10 @@ describe('topicStanceForMap on a v4 reading', () => {
 
 describe('the Compare menu in the URL (#2038)', () => {
   const sp = (q: string) => new URLSearchParams(q)
-  it('reads compare and neutral, defaulting to all comments with neutral excluded', () => {
-    expect(parseCompare(sp(''))).toEqual({ compare: 'all', neutral: 'exclude' })
+  it('reads compare and neutral, defaulting to public comments with neutral excluded (#2123)', () => {
+    expect(parseCompare(sp(''))).toEqual({ compare: 'public', neutral: 'exclude' })
     expect(parseCompare(sp('compare=divergence&neutral=include'))).toEqual({ compare: 'divergence', neutral: 'include' })
-    expect(parseCompare(sp('compare=nonsense&neutral=maybe'))).toEqual({ compare: 'all', neutral: 'exclude' })
+    expect(parseCompare(sp('compare=nonsense&neutral=maybe'))).toEqual({ compare: 'public', neutral: 'exclude' })
   })
   it('maps the old ?side= links', () => {
     expect(parseCompare(sp('side=public')).compare).toBe('public')
@@ -197,8 +225,8 @@ describe('the Compare menu in the URL (#2038)', () => {
   it('writes the choice, drops side, and leaves defaults out', () => {
     expect(writeCompare(sp('side=council&state=VA'), { compare: 'officials', neutral: 'exclude' }).toString()).toBe('state=VA&compare=officials')
     // neutral=include is written in every mode now (#2042); neutral=exclude (the default) is left out
-    expect(writeCompare(sp('compare=divergence&neutral=include'), { compare: 'all', neutral: 'include' }).toString()).toBe('neutral=include')
-    expect(writeCompare(sp('neutral=include'), { compare: 'public', neutral: 'exclude' }).toString()).toBe('compare=public')
+    expect(writeCompare(sp('compare=divergence&neutral=include'), { compare: 'public', neutral: 'include' }).toString()).toBe('neutral=include')
+    expect(writeCompare(sp('neutral=include'), { compare: 'all', neutral: 'exclude' }).toString()).toBe('compare=all')
     expect(writeCompare(sp(''), { compare: 'divergence', neutral: 'include' }).toString()).toBe('compare=divergence&neutral=include')
   })
   it('reads the data for the matching side, so the label and the data move together', () => {
@@ -284,5 +312,53 @@ describe('every read state is drawn in every compare mode (#2038)', () => {
     expect(effectiveSide('all', true)).toBe('all')
     expect(effectiveSide('officials', false)).toBe('council')
     expect(effectiveSide('divergence', true)).toBe('public')
+  })
+})
+
+describe('proportional squares and the restrict flip (#2134)', () => {
+  it('splits 6 for / 4 against over 50 squares as 30 / 20', () => {
+    expect(readingSquareSplit(r({ read: 10, for: 6, against: 4 }), 'exclude', 50)).toEqual({ for: 30, against: 20, neutral: 0 })
+  })
+  it('is deterministic and always sums to the squares', () => {
+    const a = r({ read: 7, for: 3, against: 4 })
+    expect(readingSquareSplit(a, 'exclude', 13)).toEqual(readingSquareSplit(a, 'exclude', 13))
+    const s = readingSquareSplit(a, 'exclude', 13)!
+    expect(s.for + s.against + s.neutral).toBe(13)
+  })
+  it('gives a small side at least one square', () => {
+    const s = readingSquareSplit(r({ read: 41, for: 40, against: 1 }), 'exclude', 20)!
+    expect(s.against).toBeGreaterThanOrEqual(1)
+  })
+  it('splits neutral only when neutral is shown', () => {
+    const a = r({ read: 20, for: 12, against: 4, split: 4 })
+    expect(readingSquareSplit(a, 'exclude', 40)).toEqual({ for: 30, against: 10, neutral: 0 })
+    expect(readingSquareSplit(a, 'include', 40)).toEqual({ for: 24, against: 8, neutral: 8 })
+  })
+  it('keeps a thin area (2 to 4 meetings, one side) light and whole, not split', () => {
+    expect(readingSquareSplit(r({ read: 3, for: 3 }), 'exclude', 50)).toBeNull()
+  })
+  it('leaves non-publishable and unread areas as they are (grey)', () => {
+    expect(readingSquareSplit(r({ for: 6, against: 4, publishable: false }), 'exclude', 50)).toBeNull()
+    expect(readingSquareSplit(r({ read: 0 }), 'exclude', 50)).toBeNull()
+    expect(readingSquareSplit(null, 'exclude', 50)).toBeNull()
+  })
+  it('swaps the swatches, not the words, for a restrict question', () => {
+    const plain = topicReadingKey({ question: 'clear or close a specific encampment' })
+    const flipped = topicReadingKey({ question: 'clear or close a specific encampment', restrict: true })
+    const get = (k: ReturnType<typeof topicReadingKey>, key: string) => k.find((i) => i.key === key)!
+    expect(get(flipped, 'for').label).toBe('For: clear or close a specific encampment')
+    expect(get(flipped, 'for').color).toBe(get(plain, 'against').color)
+    expect(get(flipped, 'against').color).toBe(get(plain, 'for').color)
+    expect(readingColor('for', false, true)).toBe(BOX_COLORS.against)
+    expect(readingColor('against', true, true)).toBe(readingColor('for', true))
+  })
+})
+
+describe('teal first, and the restrict note lives in the key (#2497, #2465, #2134)', () => {
+  it('lists teal first: for, or against on a restrict question, with the note on the teal row', () => {
+    expect(topicReadingKey({ question: 'buy plate readers' }).map((i) => i.key).slice(0, 2)).toEqual(['for', 'against'])
+    const r = topicReadingKey({ question: 'buy plate readers', restrict: true })
+    expect(r.map((i) => i.key).slice(0, 2)).toEqual(['against', 'for'])
+    expect(String(r[0]!.label)).toContain('teal is always the side that protects residents')
   })
 })

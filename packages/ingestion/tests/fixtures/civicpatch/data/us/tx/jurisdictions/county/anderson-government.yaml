@@ -1,0 +1,6 @@
+id: ocd-jurisdiction/country:us/state:tx/county:anderson/government
+name: County of Anderson
+state: tx
+division_id: ocd-division/country:us/state:tx/county:anderson
+classification: government
+website: http://www.co.anderson.tx.us/

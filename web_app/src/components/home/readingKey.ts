@@ -18,6 +18,7 @@ import {
 } from '../../api/topics'
 import { HOUSE_THEME } from '../../utils/houseTheme'
 import { BOX_COLORS, MEETING_GREYS, tint } from './storyColors'
+import { splitBoxes, type StanceCounts } from '../../utils/boxSplit'
 
 /** What fills an area: teal (for), muted red (against) or plum (talked about it, no clear public position). */
 export type ReadingFill = 'for' | 'against' | 'neutral'
@@ -130,7 +131,8 @@ export const POSITION_FLOOR = 5
 export const LEAN_FLOOR = 2
 
 /** How far a thin side's colour is mixed toward white (#2070). */
-export const LEAN_TINT = 0.55
+/** #2275 (owner): a thin side is drawn in full colour too; its meeting count is in the hover and the data table. */
+export const LEAN_TINT = 0
 
 /** True where the area shows a side from fewer than POSITION_FLOOR meetings with a position: drawn light (#2070). */
 export function readingThin(a: AreaReading | null | undefined): boolean {
@@ -139,8 +141,36 @@ export function readingThin(a: AreaReading | null | undefined): boolean {
 }
 
 /** The colour of a fill (the shared `BOX_COLORS`), light where the side rests on few meetings. */
-export const readingColor = (f: ReadingFill, thin = false): string =>
-  thin && f !== 'neutral' ? tint(BOX_COLORS[f], LEAN_TINT) : BOX_COLORS[f]
+export const readingColor = (f: ReadingFill, thin = false, restrict = false): string => {
+  // #2134: for a restrict proposition (utils/propositionColor) "for" is drawn red and "against" teal.
+  const side: ReadingFill = restrict && f !== 'neutral' ? (f === 'for' ? 'against' : 'for') : f
+  return thin && f !== 'neutral' ? tint(BOX_COLORS[side], LEAN_TINT) : BOX_COLORS[side]
+}
+
+/**
+ * How an area's squares divide by share (#2134, owner 2026-12-06: a state is not 100% one colour). Only a publishable area with
+ * at least POSITION_FLOOR meetings that took a position splits: for / against (and split, only when neutral is counted) by
+ * share, largest remainder, each side with a meeting getting a square when there are enough. Null for every other area: a thin
+ * one (2 to 4 meetings) stays one light colour, a non-publishable or unread one stays as `readingFill` has it, and an area
+ * with no clear side while neutral is excluded stays grey.
+ */
+export function readingSquareSplit(a: AreaReading | null | undefined, neutral: TopicNeutral, total: number): Record<ReadingFill, number> | null {
+  if (!a || a.read <= 0 || !a.publishable || total <= 0) return null
+  if (a.for + a.against + a.split < POSITION_FLOOR) return null
+  const include = neutral === 'include'
+  const f = readingFill(a)
+  if (f == null || (!include && f === 'neutral')) return null
+  const counts: StanceCounts = { speakers_for: a.for, speakers_against: a.against, speakers_question: 0, speakers_neutral: include ? a.split : 0 }
+  if (counts.speakers_for + counts.speakers_against + counts.speakers_neutral <= 0) return null
+  const s = splitBoxes(counts, total)
+  return { for: s.for, against: s.against, neutral: s.neutral }
+}
+
+/** The counts an area's squares are banded by, or null where it is drawn in one colour (see `readingSquareSplit`). */
+export function readingSquareCounts(a: AreaReading | null | undefined, neutral: TopicNeutral): StanceCounts | null {
+  if (!readingSquareSplit(a, neutral, 1)) return null
+  return { speakers_for: a!.for, speakers_against: a!.against, speakers_question: 0, speakers_neutral: neutral === 'include' ? a!.split : 0 }
+}
 
 /** The one set of words every map's key uses (owner, #2016). */
 export const READING_WORDS = {
@@ -152,6 +182,8 @@ export const READING_WORDS = {
   unread: 'Came up, but the meetings have not been read for positions yet (darker = more meetings)',
   /** The same grey while "Exclude neutral" is ticked (#2042): it also holds the areas that were read but took no clear side. */
   unreadOrNoSide: 'Came up, but not read for positions yet, or no clear side (darker = more meetings)',
+  /** #2470 (owner: "Explain gray - simply one word like unknown"): the grey of a state or county with no reading of its own. */
+  unknown: 'Unknown',
   notChecked: 'Not checked yet: no side is shown, because this side’s readings have not been validated',
   empty: 'We record meetings here; this didn’t come up',
   divergence: 'Highlighted: Significant divergence (Public vs. Officials, excluding neutral)',
@@ -173,30 +205,63 @@ export const anyNotChecked = (rs: ReadonlyArray<{ publishReason?: PublishReason 
  * what is its own geometry (a ring for a town, a focus county) after these. `notChecked` adds the "not checked yet" entry.
  */
 /** The key's for / against words for one question (#2080): red and teal mean against or for THAT question. */
-export function questionWords(question?: string | null): { against: string; for: string } {
+export function questionWords(question?: string | null, restrict = false): { against: string; for: string } {
   const q = question?.trim()
-  return q ? { against: `Against: ${q}`, for: `For: ${q}` } : { against: READING_WORDS.against, for: READING_WORDS.for }
+  if (!q) return { against: READING_WORDS.against, for: READING_WORDS.for }
+  // #2497: the key is the one place the colours are explained. On a restrict question (#2134) teal is "against", and the key says why.
+  return { against: `Against: ${q}${restrict ? RESTRICT_NOTE : ''}`, for: `For: ${q}` }
+}
+const RESTRICT_NOTE = ' (teal is always the side that protects residents)'
+/** Teal first (#2465): "for" is teal, except on a restrict question, where "against" is. */
+const tealFirst = <T,>(against: T, forItem: T, restrict: boolean): T[] => (restrict ? [against, forItem] : [forItem, against])
+
+/**
+ * The map's subtitle line for one question (#2080): what teal and red mean, on every map. Teal is always named first (#2465):
+ * on a restrict question (#2134) teal is "against", and the line says why, so the colours never read as switched.
+ */
+export function questionCaption(question?: string | null, restrict = false): string | null {
+  const q = question?.trim()
+  if (!q) return null
+  const Q = `${q.charAt(0).toUpperCase()}${q.slice(1)}`
+  return restrict ? `Teal = against, red = for: ${Q} (teal is always the side that protects residents)` : `Teal = for, red = against: ${Q}`
 }
 
-/** The map's subtitle line for one question (#2080): what teal and red mean, on every map. */
-export function questionCaption(question?: string | null): string | null {
-  const q = question?.trim()
-  return q ? `Teal = for, red = against: ${q.charAt(0).toUpperCase()}${q.slice(1)}` : null
-}
-
-export function topicReadingKey(opts: { notChecked?: boolean; divergence?: TopicNeutral | null; neutral?: TopicNeutral; question?: string | null } = {}): LegendItem[] {
-  const words = questionWords(opts.question)
+export function topicReadingKey(opts: { notChecked?: boolean; divergence?: TopicNeutral | null; neutral?: TopicNeutral; question?: string | null; restrict?: boolean } = {}): LegendItem[] {
+  const words = questionWords(opts.question, opts.restrict === true)
+  const rs = opts.restrict === true
   return [
-    { key: 'against', label: words.against, color: BOX_COLORS.against },
-    { key: 'for', label: words.for, color: BOX_COLORS.for },
-    // The light tint (#2070) is a one-sided signal, not neutral: it stays in the key whatever "Exclude neutral" says.
-    { key: 'lean-against', label: READING_WORDS.leanAgainst, color: readingColor('against', true) },
-    { key: 'lean-for', label: READING_WORDS.leanFor, color: readingColor('for', true) },
+    ...tealFirst(
+      { key: 'against', label: words.against, color: readingColor('against', false, rs) },
+      { key: 'for', label: words.for, color: readingColor('for', false, rs) },
+      rs,
+    ),
+    // #2275 (owner): no light lean entries; a thin side is drawn in the full side colour and its count is in the hover.
     // "Spoke, no side" is drawn only when neutral is counted (#2042): excluded, those areas are in the "came up" grey.
     ...((opts.neutral ?? DEFAULT_NEUTRAL) === 'include' ? [{ key: 'neutral', label: READING_WORDS.neutral, color: BOX_COLORS.neutral }] : []),
     ...(opts.notChecked ? [{ key: 'not-checked', label: READING_WORDS.notChecked, color: NOT_CHECKED.stripe, shape: 'hatch' as const }] : []),
+    { key: 'unknown', label: READING_WORDS.unknown, color: BOX_COLORS.meetings },
     { key: 'meetings', label: (opts.neutral ?? DEFAULT_NEUTRAL) === 'exclude' ? READING_WORDS.unreadOrNoSide : READING_WORDS.unread, color: MEETING_GREYS[2], shape: 'ramp' as const, ramp: MEETING_GREYS },
     { key: 'empty', label: READING_WORDS.empty, color: HOUSE_THEME.neutral },
+    ...(opts.divergence
+      ? [{ key: 'divergence', label: opts.divergence === 'include' ? READING_WORDS.divergenceIncl : READING_WORDS.divergence, color: DIVERGENCE_COLORS.stroke, shape: 'box' as const }]
+      : []),
+  ]
+}
+
+/**
+ * #2449 (owner: "green if for and red if against and gray if neither"): the key of the state-level county maps. Three rows,
+ * For, Against and Unknown (#2468), and a divergence row only where that highlight is drawn. The same grey as the county fill.
+ */
+export function countyReadingKey(opts: { divergence?: TopicNeutral | null; question?: string | null; restrict?: boolean } = {}): LegendItem[] {
+  const words = questionWords(opts.question, opts.restrict === true)
+  const rs = opts.restrict === true
+  return [
+    ...tealFirst(
+      { key: 'against', label: words.against, color: readingColor('against', false, rs) },
+      { key: 'for', label: words.for, color: readingColor('for', false, rs) },
+      rs,
+    ),
+    { key: 'unknown', label: READING_WORDS.unknown, color: BOX_COLORS.meetings },
     ...(opts.divergence
       ? [{ key: 'divergence', label: opts.divergence === 'include' ? READING_WORDS.divergenceIncl : READING_WORDS.divergence, color: DIVERGENCE_COLORS.stroke, shape: 'box' as const }]
       : []),
@@ -210,8 +275,9 @@ export const DEFAULT_NEUTRAL: TopicNeutral = 'exclude'
 
 // --- The Compare menu (#2038) -----------------------------------------------------------------------------------------
 
-/** What the map shows when the URL names nothing: all comments, as before the menu (the old default was the public's). */
-export const DEFAULT_COMPARE: TopicCompare = 'all'
+/** What the map shows when the URL names nothing: the public's comments (#2123, owner 2026-12-06 "red and green"). Officials
+ *  mostly read "for", so All comments floods the map green; disagreement shows up in public comment. */
+export const DEFAULT_COMPARE: TopicCompare = 'public'
 
 export interface CompareChoice {
   compare: TopicCompare

@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import MapSkeleton, { useStateAspect } from './MapSkeleton'
 import { useQuery } from '@tanstack/react-query'
 import { useMapCardSlot } from './MapCardSlot'
 import { CARD_HOLD_MS, cardHoldDelay } from './mapCardHold'
 import { tabBetweenMapAndCard } from './mapCardKeys'
-import { COUNTIES_ALBERS_TOPO, albersPoint, bboxOf, dotsFor, featAt, fetchTopo, meetingColor, toFeats } from '../../lib/dotMatrix'
+import { COUNTIES_ALBERS_TOPO, albersPoint, bboxOf, dotsFor, featAt, fetchTopo, toFeats } from '../../lib/dotMatrix'
 import { STATE_FIPS_TO_CODE } from '../../utils/stateFips'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import { HOUSE_THEME } from '../../utils/houseTheme'
@@ -13,26 +13,23 @@ import { dotSides, speakersOf, sumStances, type StanceCounts } from '../../utils
 import {
   areaReading,
   placeReading,
-  readingColor,
-  NOT_CHECKED,
+  readingSquareCounts,
   shownFill,
-  readingThin,
   readingLine,
   compareReading,
   divergenceNote,
   divergentAreas,
   DIVERGENCE_COLORS,
   sumReadings,
-  topicReadingKey,
-  questionCaption,
-  anyNotChecked,
+  countyReadingKey,
   sideNoun,
   type AreaReading,
   type ReadingFill,
 } from '../home/readingKey'
 import type { PublishReason, TopicAreaReading, TopicCompare, TopicDivergence, TopicNeutral, TopicSide } from '../../api/topics'
 import NotCheckedPattern from '../home/NotCheckedPattern'
-import { BOX_COLORS, LEGEND_LABEL, MEETING_GREYS, featPath, positionLine, stanceLine, stanceMapKey } from '../home/StoryStatesMap'
+import { restrictsTopic } from '../../utils/propositionColor'
+import { BOX_COLORS, LEGEND_LABEL, featPath, positionLine, stanceLine } from '../home/StoryStatesMap'
 import type { TopicPositions } from '../../utils/topicPositions'
 import {
   hasDisagreement,
@@ -41,22 +38,29 @@ import {
 } from '../home/storyColors'
 import { excerptAroundMark } from '../../lib/highlight'
 import QuoteCard from './QuoteCard'
-import { COMMENT_NOTE, COVERAGE_NOTE, READING_NOTE, RING_LABEL, SCHOOL_RING_LABEL, placeWords } from './countyMapWords'
-import { countyPlaceIds, isSchoolDistrict, placesInCounty, ringLabel, townName } from './countyPlaces'
-import CountyMeetings from './CountyMeetings'
+import { COMMENT_NOTE, COVERAGE_NOTE, READING_NOTE, SCHOOL_RING_LABEL, placeWords } from './countyMapWords'
+import { countyPlaceIds, isSchoolDistrict, placesInCounty, ringLabel, townName, type CountySides } from './countyPlaces'
+import CountyMeetingPager from './CountyMeetingPager'
 import { pickLabelSlots, type LabelBox } from './labelCollision'
 import { dataCenterQuoteNote } from '../../utils/topicPositions'
-import { resolveVideoId, startFromUrl } from './quoteCardUtils'
+import { MAP_CARD_EXCERPT_CHARS, resolveVideoId, startFromUrl } from './quoteCardUtils'
 import type { MapPassage } from './StoryDotMap'
 import { isTouchOnly, prefersStillMedia } from '../../utils/touchOnly'
 import { useMapKeyboard, westToEast } from '../../hooks/useMapKeyboard'
 import { useChartWidth } from './useChartWidth'
 import { pickInsight, type InsightInput } from '../../utils/chartInsight'
-import MapBox from './MapBox'
-import { drillThen } from '../../utils/heroZoom'
-import { useFlightProgressiveCount } from './useProgressiveCount'
+import { drillThen, frameOfBounds } from '../../utils/heroZoom'
+import { bubbleKeyCounts, countBubbleRadiusPx } from '../../utils/censusMapTransforms'
+import { nudgeBubbles } from '../../utils/bubbleNudge'
 import ChartFrame, { Swatch, type LegendItem } from '../chart/ChartFrame'
 import { splitCountyKey } from './countyMapKey'
+import { countyShade, keepsCountyShading } from '../home/shapeMeasure'
+import { drawableSites, featCentre, siteKey, type MapSite } from './siteMarkers'
+import { layerNote, ownLayer, resolveLayer, type MapLayer, type PickableLayer, type UnplacedSplit } from './mapLayer'
+import LayerSwitch from './LayerSwitch'
+import CameraLayerFrame from './CameraLayerFrame'
+import SiteMarks from './SiteMarks'
+import SiteCard, { useSiteCard } from './SiteCard'
 import { MAP_MIN_COUNTY_PX, MAP_MIN_LABEL_PX, TALL_ASPECT, labelUnits, mapAspect } from '../../utils/mapFit'
 
 /** Meetings for one government in the scoped state (meeting-mentions `counts.by_place`, #1039). */
@@ -122,8 +126,8 @@ interface Props {
   /** Called at the click, before the drill's zoom (#1564): the page can warm what the next view needs meanwhile. */
   onDrillStart?: (city: string | null) => void
   /**
-   * Story screens (#1707): a click, tap or Enter on a town's ring narrows the story to that town. A click on a county lists the
-   * places in it that have meetings (from the rows already loaded), each a button that calls this, or says there are none.
+   * Story screens (#1707): a click on a county, or on a town's ring (#2332: no map click narrows the story by itself), lists the
+   * places in the county that have meetings (from the rows already loaded), each a button that calls this, or says there are none.
    */
   onTown?: (city: string) => void
   /**
@@ -162,6 +166,8 @@ interface Props {
     divergence?: TopicDivergence | null
     /** The question the map is coloured by (#2080): the key names it. */
     question?: string | null
+    /** The proposition's slug (#2134): a restrict proposition draws for = red, against = teal. */
+    proposition?: string | null
   } | null
   /** The Compare menu (#2038), in the frame's top-right control slot. */
   compareControl?: ReactNode
@@ -169,36 +175,60 @@ interface Props {
   readingNotes?: ReactNode
   /** Extra real findings for the title (#1409): the topic's timeline years, heat by year, the top concern in opposing turns. */
   insightExtras?: Pick<InsightInput, 'years' | 'heatByYear' | 'concern'>
+  /** Data center sites to mark (#2212): diamonds by status, keyed and credited. Absent on other topics. */
+  sites?: readonly MapSite[] | null
+  /** #2393: the state's locations are still loading (the drilled map waits for them when the locations layer is chosen). */
+  sitesPending?: boolean
+  /** The layer the reader asked for (`?layer=`, #2233); null: comments where a comment took a side, else sites, else cities. */
+  layer?: MapLayer | null
+  /** Switches between comments and data center locations; the switch shows only where there are sites. */
+  onLayer?: (layer: PickableLayer) => void
+  /** A license plate reader topic (#2229): the switch offers Camera locations, drawn as clustered pins. */
+  cameraLayer?: boolean
+  /**
+   * #2400: the state's for/against split on the national map when none of it could be placed on a town here. With it and no
+   * coloured area, the map shows the towns with meetings and a note with the split, never an empty comments map.
+   */
+  unplacedSplit?: UnplacedSplit | null
+  /** #2405: the topic's own locations layer (data center sites, or cameras); any other requested locations layer is ignored. */
+  locationsLayer?: 'sites' | 'cameras' | null
 }
 
 const fmt = (n: number) => n.toLocaleString('en-US')
 const plural = (n: number) => `${fmt(n)} ${n === 1 ? 'meeting' : 'meetings'}`
 const FIPS_OF_CODE: Record<string, string> = Object.fromEntries(Object.entries(STATE_FIPS_TO_CODE).map(([f, c]) => [c, f]))
+/** The Census bubble map's county fill (#2402): plain shapes on a light ground. */
+const COUNTY_LIGHT = '#f8fafc'
+const BUBBLE_FILL = 'rgba(15, 118, 110, 0.62)'
+const BUBBLE_MIN_LABEL_PX = 11
 const norm = (s?: string | null) => (s ?? '').trim().toLowerCase()
 
 /**
- * The Where? map at state scope (#1039), like the Census map's state drill-down: the state's counties as a grid of dots, in the
- * home box map's colours (#1106). Where its governments have speakers on record, a county's dots are split in bands by the real
- * counts of those who spoke against, for, asked a question or took no side; a county with meetings but no stance is grey, light
- * to dark by its real meeting count; a county with none stays the empty colour. A county government counts by its geoid; a
- * city, town or school district is placed in the county its coordinates fall in, and drawn as a ring. United States broadens
- * back to the national map.
+ * The Where? map at state scope (#1039), drawn like the Census explorer's county bubble map (#2402): the state's counties as plain
+ * shapes on a light fill, its neighbours as thin outlines, no dot grid. On the comments layer a county takes the colour of the
+ * side its meetings took (the home box map's colours, #1106) and a county with meetings but no side is grey, light to dark by its
+ * real meeting count. On the cities layer each government with meetings is a filled bubble at its location, its area following
+ * its real meeting count, the count shown in the larger ones and on hover or focus, with a size key. A county government counts
+ * by its geoid; a city, town or school district is placed in the county its coordinates fall in. The page's national -> state zoom
+ * is one eased flight (utils/heroZoom). United States broadens back to the national map.
  */
-export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel, byPlace, onPickState, labelledBy, passages, cardSlot = null, onDrill, onDrillStart, onTown, meetingsTopic, subject, positions, unplacedMeetings = 0, chrome = true, insightExtras, positionReading = null, compareControl = null, readingNotes = null }: Props) {
+export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel, byPlace, onPickState, labelledBy, passages, cardSlot = null, onDrill, onDrillStart, onTown, meetingsTopic, subject, positions, unplacedMeetings = 0, chrome = true, insightExtras, positionReading = null, compareControl = null, readingNotes = null, sites = null, sitesPending = false, layer: askedLayer = null, onLayer, cameraLayer = false, unplacedSplit = null, locationsLayer = null }: Props) {
+  const requestedLayer = ownLayer(askedLayer, cameraLayer ? 'cameras' : locationsLayer)
   // The card goes in the page's place for it: the home page's, else the story screen's text column (#1768).
   const slot = useMapCardSlot(cardSlot)
   const what = subject ?? 'a data center'
   const [hover, setHover] = useState<string | null>(null)
-  const boxActs = useRef<{ enter: (id: string, i: number) => void; pick: (id: string) => void }>({ enter: () => {}, pick: () => {} })
-  const boxEnter = useCallback((id: string, i: number) => boxActs.current.enter(id, i), [])
-  const boxPick = useCallback((id: string) => boxActs.current.pick(id), [])
+  const siteCard = useSiteCard()
   // The map's drawn width (#1309): it is capped by the screen's height, so its labels are sized from what is really drawn.
   const { ref: fitRef, width: drawnWidth } = useChartWidth<HTMLDivElement>(0)
   // A county or town drill (#1552): the map zooms straight into the county, then the page opens it.
   const svgRef = useRef<SVGSVGElement>(null)
+  // #2402: the drill zooms to the county's own shape (no grid of boxes to frame any more).
+  const countyBounds = useRef<Map<string, [number, number, number, number]>>(new Map())
   const drillTo = (county: string, city: string | null) => {
     onDrillStart?.(city)
-    drillThen(svgRef.current, { selector: `rect[data-group="${county}"]` }, () => onDrill?.(city))
+    const b = countyBounds.current.get(county)
+    drillThen(svgRef.current, b ? { to: frameOfBounds(b) } : { selector: `[data-group="${county}"]` }, () => onDrill?.(city))
   }
   // With the card outside the map (#1307), leaving the map hides it after a moment, so the mouse can reach its link.
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -214,6 +244,16 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const pinned = useRef<string | null>(null)
   // The county a click or Enter chose (#1707), whose places are listed under the map; a ring hovered or focused names itself.
   const [picked, setPicked] = useState<string | null>(null)
+  // #2450: the town (jurisdiction_id) whose bubble was clicked, when narrower than the county; and how many times the same
+  // place was clicked again, each of which moves its meeting card on one video.
+  const [pickedPlace, setPickedPlace] = useState<string | null>(null)
+  const [advance, setAdvance] = useState(0)
+  const pickPlace = (county: string, placeId: string | null) => {
+    if (county === picked && placeId === pickedPlace) return setAdvance((n) => n + 1)
+    setPicked(county)
+    setPickedPlace(placeId)
+    setAdvance(0)
+  }
   const [ringHover, setRingHover] = useState<string | null>(null)
   // Whether the pointer is on the map or its card (#2068). The rest of the map dims around the county shown only while it is:
   // a county kept open by a click keeps its card and outline once the pointer leaves, but never leaves the map faded.
@@ -255,8 +295,29 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     const bbox = bboxOf(feats)
     return { feats, bbox, ...dotsFor(feats, bbox, 60) }
   }, [topo, stateFips])
-  // The grid's boxes mount a slice per frame, not all in one task (#1458).
-  const drawn = useFlightProgressiveCount(grid?.dots.length ?? 0)
+  // #2212: the sites inside this state's counties, projected like the town rings.
+  const siteMarks = useMemo(() => {
+    if (!grid || !sites?.length) return []
+    return drawableSites(sites).flatMap((site) => {
+      const pt = albersPoint(site.longitude, site.latitude)
+      return pt && featAt(pt[0], pt[1], grid.feats) ? [{ site, x: pt[0], y: pt[1] }] : []
+    })
+  }, [grid, sites])
+  // The sites drawn (#2454), for the key.
+  const siteList = useMemo(() => siteMarks.map((m) => m.site), [siteMarks])
+  // #2402: the neighbouring states, drawn as thin outlines around the state's own counties (no dot grid, no pattern).
+  const neighbours = useMemo(() => {
+    if (!topo || !stateFips || !grid) return []
+    // Only the states that reach into this map's frame (Alaska and Hawaii sit inset elsewhere on the Albers canvas).
+    const [x0, y0, x1, y1] = grid.bbox
+    const mx = (x1 - x0) * 0.06
+    const my = (y1 - y0) * 0.06
+    try {
+      return toFeats(topo, 'states').filter((f) => f.id !== stateFips && f.bbox[0] < x1 + mx && f.bbox[2] > x0 - mx && f.bbox[1] < y1 + my && f.bbox[3] > y0 - my)
+    } catch {
+      return []
+    }
+  }, [topo, stateFips, grid])
 
   // Each government's county, and its ring position when it isn't a county itself.
   const placed = useMemo(() => {
@@ -332,6 +393,14 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
       grid.dots.forEach((d, i) => {
         out[i] = placed.fills.get(d.id) ?? null
       })
+      // #2134: a publishable county with enough meetings splits its squares by share, banded left to right.
+      for (const [id, is] of idx) {
+        const counts = readingSquareCounts(placed.readings.get(id), positionReading.neutral ?? 'exclude')
+        if (!counts) continue
+        dotSides(is.map((i) => grid.dots[i]!), counts).forEach((side, k) => {
+          out[is[k]!] = side
+        })
+      }
       return out
     }
     for (const [id, st] of new Map([...placed.stances, ...placed.captions])) {
@@ -378,7 +447,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     onActivate: !onDrill
       ? (id) => {
           if (!touch && keepOpen) pinCounty(id)
-          if (onTown) setPicked(id)
+          if (onTown) pickPlace(id, null)
           setHover(id)
         }
       : (id) => {
@@ -393,7 +462,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   })
 
   // Loading (#1328): the map's box and a quiet shimmer; a failure says so with Try again.
-  if (isError) return <MapSkeleton aspect={aspect} error onRetry={() => void refetch()} />
+  if (isError) return <MapSkeleton fit aspect={aspect} error onRetry={() => void refetch()} />
   if (topo && !grid) {
     return (
       <p className="stance-note" role="status">
@@ -401,29 +470,53 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
       </p>
     )
   }
-  if (!grid || !placed || !sides) return <MapSkeleton aspect={aspect} />
+  if (!grid || !placed || !sides) return <MapSkeleton fit aspect={aspect} />
 
   const { byCounty, counts, stances, captions, leans, rings, unplaced, readings } = placed
+  countyBounds.current = new Map(grid.feats.map((f) => [f.id, f.bbox]))
+  // One colour per county (#2402): where its dots were banded by side, the side with the most dots; else its first dot.
+  const repDot = new Map<string, number>()
+  {
+    const tally = new Map<string, Map<string, { n: number; i: number }>>()
+    grid.dots.forEach((d, i) => {
+      if (!repDot.has(d.id)) repDot.set(d.id, i)
+      const sd = sides[i]
+      if (!sd) return
+      const t = tally.get(d.id) ?? new Map<string, { n: number; i: number }>()
+      const e = t.get(String(sd)) ?? { n: 0, i }
+      e.n += 1
+      t.set(String(sd), e)
+      tally.set(d.id, t)
+    })
+    for (const [id, t] of tally) repDot.set(id, [...t.values()].sort((a, b) => b.n - a.n)[0]!.i)
+  }
   const max = Math.max(0, ...counts.values())
+  // #2233: one layer at a time. Comments only where some area is coloured for or against.
+  // #2449: Voting officials keep the shaded counties (grey where no side), never town bubbles.
+  const hasSides = positionReading
+    ? (keepsCountyShading(positionReading.compare) && placed.byCounty.size > 0) ||
+      [...placed.fills.values()].some((f) => f === 'for' || f === 'against') ||
+      [...placed.leans.values()].some((l) => l.public_against_meetings > 0)
+    : stances.size > 0 || captions.size > 0 || [...leans.values()].some((l) => l.public_against_meetings > 0)
+  const choice = resolveLayer({ requested: requestedLayer, hasSides, hasSites: siteMarks.length > 0, hasCameras: cameraLayer, sitesPending, unplacedSides: unplacedSplit != null })
+  const shown = choice.layer
   // Home map colours (#1106): a side's colour, else grey by real meetings, else the empty colour.
+  // #2134: a question whose action is itself a restriction draws for = red, against = teal.
+  const restrict = restrictsTopic(positionReading?.proposition)
   const colorFor = (i: number, n: number | undefined): string => {
+    // #2233: the sites and cities layers draw plain counties; only the comments layer is coloured.
+    if (shown !== 'comments') return COUNTY_LIGHT
     const side = sides[i]
     const id = grid.dots[i]!.id
-    // Four categories (#1835, owner 2026-12-04, "map is hard to read"): against, for, neutral, and meetings
-    // with no side known (grey by count). Counted speakers, sorted comments and a reading of the meeting share the colour
-    // of the side they show; a county where only officials' position is known is grey (the table gives it).
-    if (side && positionReading && readings.get(id)?.publishReason === 'not_validated') return NOT_CHECKED.fill
-    // #2070: a county's side from 2-4 meetings with a position is drawn light.
-    if (side && positionReading && (side === 'for' || side === 'against') && readingThin(readings.get(id))) return readingColor(side, true)
-    if (side) return BOX_COLORS[side]
-    if (n && n > 0 && (leans.get(id)?.public_against_meetings ?? 0) > 0) return BOX_COLORS.against
-    return n && n > 0 ? meetingColor(n, max, MEETING_GREYS, BOX_COLORS.meetings) : HOUSE_THEME.neutral
+    // #2449 (owner, 8 Dec 2026: "green if for and red if against and gray if neither"): a county is for, against, the one
+    // grey (meetings, no side leads), or the light base with no meetings. No graded greys, plum or light tints.
+    if (side === 'for' || side === 'against') return countyShade(side, n ?? 0, restrict)
+    if (!positionReading && n && n > 0 && (leans.get(id)?.public_against_meetings ?? 0) > 0) return BOX_COLORS.against
+    return countyShade(null, n ?? 0, restrict)
   }
   const compareMode = positionReading?.compare ?? 'all'
   const officialsOk = positionReading?.divergence?.officials_validated === true
   const divergentCounties = compareMode === 'divergence' ? divergentAreas(positionReading?.divergence, 'county') : new Map<string, never>()
-  const fillOfPlace = (p: PlaceCount): ReadingFill | null => (positionReading ? shownFill(compareReading(placeReading(p), compareMode, officialsOk), positionReading.neutral) : null)
-  const placeNotChecked = (p: PlaceCount): boolean => compareReading(placeReading(p), compareMode, officialsOk).publishReason === 'not_validated'
   const leanCounties = [...leans].filter(([id, l]) => l.public_against_meetings > 0 && !stances.has(id) && !captions.has(id)).length
   const disagreeCounties = new Set([...leans].filter(([, l]) => hasDisagreement(l)).map(([id]) => id))
   const speakersTotal = [...stances.values()].reduce((a, st) => a + speakersOf(st), 0)
@@ -484,21 +577,15 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   // The town a county drills to: its town with the most meetings on record (a county government is not a town).
   const countyTown = (id: string) =>
     [...(byCounty.get(id) ?? [])].filter((p) => p.jurisdiction_type !== 'county').sort((a, b) => b.meetings - a.meetings)[0]
-  const clickCounty = (id: string) => {
+  const clickCounty = (id: string, placeId: string | null = null) => {
     if (!onDrill) {
       if (!touch && keepOpen) pinCounty(id)
-      if (onTown) setPicked(id)
+      if (onTown) pickPlace(id, placeId)
       return setHover(id)
     }
     const t = countyTown(id)
     drillTo(id, t ? townName(t) : null)
   }
-  // Stable handlers for the boxes (MapBox): they call whatever this render's closures are.
-  boxActs.current = {
-    enter: (id) => enterCounty(id),
-    pick: clickCounty,
-  }
-
   const passagePlace = hover && passage
     ? (byCounty.get(hover) ?? []).find((p) => p.jurisdiction_id === passage.jurisdiction_id)
     : undefined
@@ -509,13 +596,13 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
         <QuoteCard
           className="map-hover-card"
           compact
+          speakerFirst
           inlineVideo={inlineVideo}
           place={[passage.jurisdiction_name, passage.state_code].filter(Boolean).join(', ')}
           date={passage.meeting_date}
-          quote={excerptAroundMark(passage.evidence ?? '')}
+          quote={excerptAroundMark(passage.evidence ?? '', MAP_CARD_EXCERPT_CHARS)}
           meeting={passage.meeting_title}
           stanceNote={dataCenterQuoteNote(passage.ai_public_lean, passage.ai_official_action)}
-          relatedBills={passage.related_bills ?? null}
           videoId={resolveVideoId(passage.video_id, passage.jump_url, passage.video_url)}
           startSeconds={passage.start_seconds ?? startFromUrl(passage.jump_url)}
           url={passage.jump_url ?? passage.video_url}
@@ -553,9 +640,60 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
       )}
     </div>
   )
+  // #2450: the picked county's meetings, one video card per page, in the card slot (else beside the map). The summary's sides
+  // come only from the county's published v4 reading (the counts the map colours by); otherwise it gives the meeting count.
+  const pickedReading = picked && positionReading && !pickedPlace ? readings.get(picked) : undefined
+  const pickedSides: CountySides | null =
+    pickedReading && pickedReading.publishable && pickedReading.publishReason !== 'not_validated'
+      ? { against: pickedReading.against, for: pickedReading.for }
+      : null
+  const closePager = () => {
+    setPicked(null)
+    setPickedPlace(null)
+    closeCard()
+  }
+  // A town's bubble narrows the pager to that town's meetings; a county click shows the whole county's.
+  const pickedTown = picked && pickedPlace ? (byCounty.get(picked) ?? []).find((p) => p.jurisdiction_id === pickedPlace) : undefined
+  const pager = onTown && picked && meetingsTopic != null && byCounty.has(picked) ? (
+    <div
+      className="map-hover-wrap county-pager-wrap"
+      data-county-pager=""
+      // StoryClose leaves Escape to the pager while focus is inside it: Escape closes the pager, not the story.
+      data-map-keys=""
+      data-map-active=""
+      onMouseEnter={() => {
+        keepCard()
+        setOver(true)
+      }}
+      onMouseLeave={leaveMap}
+    >
+      <CountyMeetingPager
+        key={`${picked}|${pickedTown?.jurisdiction_id ?? ''}`}
+        topic={meetingsTopic}
+        stateCode={stateCode}
+        countyName={countyLabel(picked)}
+        placeName={pickedTown ? pickedTown.jurisdiction_name ?? townName(pickedTown) : null}
+        placeIds={pickedTown ? [pickedTown.jurisdiction_id] : countyPlaceIds(byCounty.get(picked))}
+        subject={(subject ?? 'data centers').toLowerCase()}
+        sides={pickedSides}
+        onClose={closePager}
+        advance={advance}
+        againVerb={touch ? 'tap' : 'click'}
+      />
+    </div>
+  ) : null
+  // One card in the slot at a time: the pager while a county is picked; hovering another county that has a passage shows that
+  // county's hover card instead, and the pager comes back when the pointer leaves (the hover returns to the pick).
+  const siteCardNode = siteCard.sites && (
+    <div className="map-hover-wrap" onMouseEnter={() => { keepCard(); setOver(true) }} onMouseLeave={leaveMap}>
+      <SiteCard sites={siteCard.sites} onClose={siteCard.close} />
+    </div>
+  )
+  const slotCard = siteCardNode ? siteCardNode : pager && !(cardShown && hover !== picked) ? pager : cardShown
+  const slotted = slot ? (slotCard ? createPortal(slotCard, slot) : null) : slotCard
 
-  const r = grid.step * 0.38
-  const pad = 4
+  // Room around the state for its neighbours' outlines (#2402).
+  const pad = Math.max(4, Math.max(bx1 - bx0, by1 - by0) * 0.04)
   const vbW = bx1 - bx0 + pad * 2
   const vbH = by1 - by0 + pad * 2
   const vb = `${bx0 - pad} ${by0 - pad} ${vbW} ${vbH}`
@@ -566,6 +704,26 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   // never render under 12px (towns) or 10.5px (counties) however small the map is drawn (#1309); fewer then fit, and the
   // overlap rule below drops the rest.
   // At least 13px on screen (#1835): the map's labels were too small to read.
+  // Map units per screen pixel: bubble sizes and the numbers in them are set in pixels (#2402), as on the Census map.
+  const unit = vbW / Math.max(240, drawnWidth || 640)
+  const ringMax = Math.max(0, ...rings.map((g) => g.place.meetings || 0))
+  const bubblePx = (p: PlaceCount) => {
+    const base = countBubbleRadiusPx(p.meetings || 0, ringMax)
+    return isScopeCity(p) ? Math.max(base, 7) : base
+  }
+  const bubbleR = (p: PlaceCount) => bubblePx(p) * unit
+  // #2411: the bubbles, pulled apart a few pixels where a cluster would hide the smaller ones. Sizes are the real counts';
+  // only places move. A bubble that moved farther than its own radius keeps a thin leader line to its true place.
+  const nudged = new Map(
+    nudgeBubbles(
+      rings.map((g) => ({ id: g.place.jurisdiction_id, x: g.x, y: g.y, r: bubblePx(g.place) })),
+      { scale: unit },
+    ).map((m) => [m.id, m] as const),
+  )
+  const drawnRings = rings.map((g) => {
+    const m = nudged.get(g.place.jurisdiction_id)
+    return m ? { ...g, x: m.x, y: m.y, ox: m.ox, oy: m.oy, leader: m.leader } : { ...g, ox: g.x, oy: g.y, leader: false }
+  })
   const labelSize = labelUnits(grid.step * 1.5, vbW, drawnWidth, Math.max(13, MAP_MIN_LABEL_PX))
   const countySize = labelUnits(labelSize * 0.82, vbW, drawnWidth, MAP_MIN_COUNTY_PX)
   const labels = (() => {
@@ -573,7 +731,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     const x1 = bx1 + pad
     const out: { key: string; x: number; y: number; anchor: 'start' | 'middle' | 'end'; text: string; county: string; ring: boolean; mine: boolean }[] = []
     const cands = [
-      ...rings.map((g) => ({ place: g.place, x: g.x, y: g.y, county: g.county, ring: true })),
+      ...drawnRings.map((g) => ({ place: g.place, x: g.x, y: g.y, county: g.county, ring: true })),
     ].sort((a, b) => Number(isScopeCity(b.place)) - Number(isScopeCity(a.place)) || b.place.meetings - a.place.meetings)
     // Every circle is named where there is room. A lower-priority label (fewer meetings) that would collide with a higher one is
     // hidden and shows on hover or focus of its ring (#1707); county names stay off the map (#1835).
@@ -583,7 +741,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
       const w = text.length * labelSize * 0.55
       const h = labelSize * 1.1
       const top = c.y - h / 2
-      const gap = grid.step * 0.95
+      const gap = bubbleR(c.place) + grid.step * 0.3
       const tries: LabelBox[] = [
         [c.x + gap, top, c.x + gap + w, top + h],
         [c.x - gap - w, top, c.x - gap, top + h],
@@ -626,6 +784,8 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const leanSum = sumStances(byPlace)
   const insight = pickInsight({
     subject: subjectWords,
+    // With a chosen question the lean finding names it ("mostly supported plans to adopt camping rules"), not the topic (#2123).
+    leanSubject: positionReading?.question ? `plans to ${positionReading.question.trim()}` : undefined,
     place: stateName,
     totalMeetings: stateMeetings,
     topPlaces: topCounties.length > 1 ? topCounties.map((c) => `${c} County`) : [],
@@ -633,10 +793,16 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     heatByYear: insightExtras?.heatByYear,
     concern: insightExtras?.concern,
     officials: officialsMeetings > 0 ? { meetings: officialsMeetings } : undefined,
-    lean: speakersOf(leanSum) > 0 ? { unit: positions ? 'meetings' : 'speakers', against: leanSum.speakers_against, for: leanSum.speakers_for, other: leanSum.speakers_neutral + leanSum.speakers_question } : undefined,
+    // A Jev reading (v4 positionReading or v1 positions) counts meetings, never speakers (#2123).
+    lean: speakersOf(leanSum) > 0 ? { unit: positions || positionReading ? 'meetings' : 'speakers', against: leanSum.speakers_against, for: leanSum.speakers_for, other: leanSum.speakers_neutral + leanSum.speakers_question } : undefined,
   }, { map: true })
   const title = insight.kind === 'none' ? `${subjectCap} meetings by county · ${stateName}` : insight.title
-  const caption = [questionCaption(positionReading?.question), `${subjectCap} meetings by county · ${stateName}`].filter(Boolean).join(' · ')
+  const caption =
+    shown === 'sites'
+      ? `Data center sites from open inventories, by status · ${stateName}`
+      : shown === 'cities'
+        ? `Cities and towns with meetings on ${subjectWords} · ${stateName}`
+        : `${subjectCap} meetings by county · ${stateName}`
   // The key (#1409): every colour and shape drawn, from the same constants the dots use.
   const anySide = stances.size > 0 || captions.size > 0 || leanCounties > 0
   const sideWords = positions
@@ -644,25 +810,39 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     : { ...LEGEND_LABEL, against: 'Against', for: 'For', neutral: 'Neutral' }
   // v4 (#2016): the shared key, the same entries and words as the national and state maps; only the geometry's own entries
   // (a ring for a town, the focus county) are this map's.
-  const notChecked = positionReading ? anyNotChecked([...readings.values(), ...byPlace.map((p) => compareReading(placeReading(p), compareMode, officialsOk))]) : false
   const showDivergenceKey = compareMode === 'divergence' && officialsOk
   const fullKey: LegendItem[] = positionReading
     ? [
         ...(scopeCity ? [{ key: 'focus', label: `${scopeCity}’s county`, color: '#0f172a', shape: 'hatch' as const }] : []),
-        ...topicReadingKey({ notChecked, divergence: showDivergenceKey ? positionReading?.neutral ?? 'exclude' : null, neutral: positionReading?.neutral, question: positionReading?.question }),
-        ...(rings.some((g) => !isSchoolDistrict(g.place)) ? [{ key: 'ring', label: RING_LABEL, color: HOUSE_THEME.ramp[5] ?? '#0f766e', shape: 'ring' as const }] : []),
+        ...countyReadingKey({ divergence: showDivergenceKey ? positionReading?.neutral ?? 'exclude' : null, question: positionReading?.question, restrict }),
         ...(rings.some((g) => isSchoolDistrict(g.place)) ? [{ key: 'school', label: SCHOOL_RING_LABEL, color: HOUSE_THEME.ramp[5] ?? '#0f766e', shape: 'box' as const }] : []),
       ]
     : [
     ...(scopeCity ? [{ key: 'focus', label: `${scopeCity}’s county`, color: '#0f172a', shape: 'hatch' as const }] : []),
-    ...(anySide ? stanceMapKey.stances(sideWords) : []),
-    stanceMapKey.meetingsRamp(anySide ? undefined : `Meetings on ${subjectWords} (darker = more meetings)`),
-    ...(rings.some((g) => !isSchoolDistrict(g.place)) ? [{ key: 'ring', label: RING_LABEL, color: HOUSE_THEME.ramp[5] ?? '#0f766e', shape: 'ring' as const }] : []),
+    // #2449: For, Against, Neither (grey); no graded meeting greys, plum or empty row.
+    ...countyReadingKey({}).filter((i) => anySide || i.key === 'unknown').map((i) => ({ ...i, label: i.key === 'unknown' && !anySide ? `Meetings on ${subjectWords}` : i.key === 'for' ? sideWords.for : i.key === 'against' ? sideWords.against : i.label })),
     ...(rings.some((g) => isSchoolDistrict(g.place)) ? [{ key: 'school', label: SCHOOL_RING_LABEL, color: HOUSE_THEME.ramp[5] ?? '#0f766e', shape: 'box' as const }] : []),
-    stanceMapKey.empty(),
   ]
-  // The grey ramp waits in "How to read this map" when sides are drawn (#1840, owner 2026-12-04). The v4 key keeps every entry.
-  const { key: legend, reading: readingKey } = positionReading ? { key: fullKey, reading: [] as LegendItem[] } : splitCountyKey(fullKey, anySide)
+  // The grey rows wait in "How to read this map" when sides are drawn (#1840, #2207): the v4 question maps always draw sides.
+  // #2233: the key lists only the layer shown.
+  const placeRows = fullKey.filter((i) => i.key === 'focus' || i.key === 'ring' || i.key === 'school')
+  const commentRows = fullKey.filter((i) => i.key !== 'ring' && i.key !== 'school')
+  const { key: legend, reading: readingKey } =
+    shown === 'comments'
+      ? splitCountyKey(commentRows, Boolean(positionReading) || anySide)
+      : shown === 'sites'
+        ? { key: siteKey(siteList), reading: [] as LegendItem[] }
+        : { key: placeRows, reading: [] as LegendItem[] }
+  const note = layerNote(choice, stateName, unplacedSplit)
+
+  // #2393: the reader chose the locations layer; wait for the state's locations rather than flash comment squares.
+  if (choice.pending) return <MapSkeleton fit aspect={aspect} label={`Loading data center locations in ${stateName}`} />
+
+  // #2229: the camera layer is its own clustered pin map in the same frame, with the switch to go back to comments.
+  if (shown === 'cameras')
+    return <CameraLayerFrame stateCode={stateCode} scopeLabel={stateName} note={note} controls={onLayer ? <LayerSwitch layer={shown} onLayer={onLayer} locations="cameras" /> : null} />
+  // #2454 (owner: "simple county shapes like others not road background"): data center sites are drawn on the county
+  // shapes (SiteMarks below), not a street map.
 
   return (
     // Leaving the figure (map, lines and card), not moving between them, hides the card (#1277).
@@ -680,7 +860,12 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
         if (slot && tabBetweenMapAndCard(e, svgRef.current)) return
         // Escape unpins here; the map's own key handler (useMapKeyboard) then hides the card, clears what it announced and
         // stops the key. The story's Escape (StoryClose) has already stood aside: it runs first and sees the map is active.
-        if (e.key === 'Escape' && (e.target as Element).closest?.('.map-hover-wrap')) {
+        if (e.key === 'Escape' && (e.target as Element).closest?.('[data-county-pager]')) {
+          // Focus is in the county's meeting pager (#2450): Escape closes it and lets the county go.
+          e.preventDefault()
+          e.stopPropagation()
+          closePager()
+        } else if (e.key === 'Escape' && (e.target as Element).closest?.('.map-hover-wrap')) {
           // Focus is inside the card itself (#1768): Escape closes it like its Close button, and the story stays open.
           e.preventDefault()
           e.stopPropagation()
@@ -694,7 +879,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
       <ChartFrame
         title={title}
         titleSupport={insight.support}
-        caption={insight.kind === 'none' && !positionReading?.question ? undefined : caption}
+        caption={shown === 'comments' && insight.kind === 'none' && !positionReading?.question ? undefined : caption}
         legend={legend}
         className="stance-map-layout"
         headClassName="stance-map-head"
@@ -702,10 +887,17 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
         legendClassName="stance-map-key"
         rootProps={{ 'data-shape': mapAspect(vbW, vbH) < TALL_ASPECT ? 'tall' : 'wide', 'data-chrome': chrome ? undefined : 'off' }}
         controls={
-          chrome || compareControl ? (
+          chrome || compareControl || ((siteMarks.length > 0 || cameraLayer || choice.missing) && onLayer) || (!chrome && note) ? (
             <>
               {/* Outside .stance-map-controls: a phone's overview hides those, and the Compare menu has to stay (#2038). */}
-              {compareControl}
+              {(siteMarks.length > 0 || cameraLayer || choice.missing) && onLayer && <LayerSwitch layer={shown} onLayer={onLayer} locations={cameraLayer ? 'cameras' : 'sites'} />}
+              {shown === 'comments' && compareControl}
+              {/* Off-chrome (home page) the side panel is hidden, so the layer note rides with the switch (#2393). */}
+              {!chrome && note && (
+                <p className="stance-note" data-layer-note={shown}>
+                  {note}
+                </p>
+              )}
               {chrome && (<span className="stance-map-controls">
               <button type="button" className="folio-link-btn" onClick={() => onPickState(null)}>
                 United States
@@ -732,47 +924,83 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
           viewBox={vb}
           className="stance-map-svg"
           data-map="county"
-          data-grid-complete={drawn >= grid.dots.length ? '' : undefined}
-          aria-label={`Dot map of ${stateName}'s counties, colored by ${positions ? 'a reading of its meetings' : 'the side speakers took'} where that is known and otherwise shaded by meetings where ${what} came up (the story is scoped to ${scopeLabel}). ${listed.length} ${listed.length === 1 ? 'county has' : 'counties have'} at least one.${leanCounties ? ` ${leanCounties} ${leanCounties === 1 ? 'county is' : 'counties are'} tinted light red where a reading of the meetings found the public mostly opposed.` : ''}${disagreeCounties.size ? ` ${disagreeCounties.size} ${disagreeCounties.size === 1 ? 'county is' : 'counties are'} where a reading of the meetings found officials sided against the public (see the data table).` : ''}`}
+          data-grid-complete=""
+          aria-label={`Map of ${stateName}'s counties, colored by ${positions ? 'a reading of its meetings' : 'the side speakers took'} where that is known and otherwise shaded by meetings where ${what} came up (the story is scoped to ${scopeLabel}). ${listed.length} ${listed.length === 1 ? 'county has' : 'counties have'} at least one.${leanCounties ? ` ${leanCounties} ${leanCounties === 1 ? 'county is' : 'counties are'} tinted light red where a reading of the meetings found the public mostly opposed.` : ''}${disagreeCounties.size ? ` ${disagreeCounties.size} ${disagreeCounties.size === 1 ? 'county is' : 'counties are'} where a reading of the meetings found officials sided against the public (see the data table).` : ''}`}
           {...keyNav.svgProps}
         >
           <NotCheckedPattern period={Math.max(0.6, grid.step * 0.55)} />
-          {grid.dots.slice(0, drawn).map((d, i) => {
-            const n = counts.get(d.id)
-            const mine = !cityCounties || cityCounties.has(d.id)
-            const s = (n ? r : r * 0.55) * 1.85
+          {/* Neighbouring states: thin outlines only, no fill (#2402). */}
+          <g fill="none" stroke="#94a3b8" strokeOpacity={0.8} strokeWidth={grid.step * 0.05} strokeLinejoin="round" pointerEvents="none" data-neighbours="">
+            {neighbours.map((f) => (
+              <path key={f.id} d={featPath(f)} />
+            ))}
+          </g>
+          {/* The state's counties as plain shapes on a light fill, like the Census county map (#2402). On the comments layer a
+              county takes its side's colour; otherwise it stays light. */}
+          <g data-counties="" strokeLinejoin="round">
+            {grid.feats.map((f) => {
+              const n = counts.get(f.id)
+              return (
+                <path
+                  key={f.id}
+                  d={featPath(f)}
+                  data-box=""
+                  data-state={stateCode}
+                  data-group={f.id}
+                  data-active={hover === f.id ? '' : undefined}
+                  fill={colorFor(repDot.get(f.id) ?? 0, n)}
+                  stroke="#ffffff"
+                  strokeWidth={1.25}
+                  vectorEffect="non-scaling-stroke"
+                  opacity={dims(f.id) ? 0.3 : 1}
+                  style={{ cursor: 'pointer' }}
+                  onMouseEnter={touch ? undefined : () => enterCounty(f.id)}
+                  onClick={() => clickCounty(f.id)}
+                />
+              )
+            })}
+          </g>
+          {/* #2468: the chosen city's county, outlined dark and named, over the grey and coloured counties. */}
+          {cityCounties && grid.feats.filter((f) => cityCounties.has(f.id)).map((f) => {
+            const [cx, cy] = featCentre(f)
             return (
-              <MapBox
-                key={i}
-                id={d.id}
-                i={i}
-                dataState={stateCode}
-                x={d.x - s / 2}
-                y={d.y - s / 2}
-                size={s}
-                fill={colorFor(i, n)}
-                opacity={dims(d.id) || !mine ? 0.3 : 1}
-                active={hover === d.id}
-                pointer
-                hoverable={!touch}
-                onEnter={boxEnter}
-                onPick={boxPick}
-              />
+              <g key={f.id} pointerEvents="none" data-scope-mark={f.id}>
+                <path d={featPath(f)} fill="none" stroke="#ffffff" strokeWidth={5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+                <path d={featPath(f)} fill="none" stroke="#0f172a" strokeWidth={2.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" data-scope-county="" />
+                <text x={cx} y={cy} textAnchor="middle" dominantBaseline="central" data-scope-county-label="" style={{ fontSize: labelSize, fontWeight: 700, fill: '#0f172a', stroke: '#ffffff', strokeWidth: labelSize * 0.32, strokeLinejoin: 'round', paintOrder: 'stroke', fontFamily: 'inherit' }}>
+                  {countyLabel(f.id)}
+                </text>
+              </g>
             )
           })}
-          {rings.map((g) => {
+          {shown === 'cities' && (
+            <g pointerEvents="none" data-leaders="">
+              {drawnRings.filter((g) => g.leader).map((g) => (
+                <g key={g.place.jurisdiction_id} data-leader={g.place.jurisdiction_id}>
+                  <line x1={g.ox} y1={g.oy} x2={g.x} y2={g.y} stroke="#0f172a" strokeOpacity={0.55} strokeWidth={unit} />
+                  <circle cx={g.ox} cy={g.oy} r={1.6 * unit} fill="#0f172a" fillOpacity={0.7} stroke="#ffffff" strokeWidth={0.6 * unit} />
+                </g>
+              ))}
+            </g>
+          )}
+          {/* Larger first, so the smaller bubbles are drawn on top and stay hoverable (#2411). */}
+          {shown === 'cities' && [...drawnRings].sort((x, y) => (y.place.meetings || 0) - (x.place.meetings || 0) || (x.place.jurisdiction_id < y.place.jurisdiction_id ? -1 : 1)).map((g) => {
             const school = isSchoolDistrict(g.place)
             const mine = isScopeCity(g.place)
-            const rad = grid.step * (mine ? 1 : 0.7)
-            const stroke = mine ? '#0f172a' : (HOUSE_THEME.ramp[5] ?? 'currentColor')
-            const open = () => (onDrill ? drillTo(g.county, townName(g.place)) : onTown ? onTown(townName(g.place)) : clickCounty(g.county))
+            // #2402: a bubble's area grows with its real meetings (square-root scale, the Census bubble map's), at least a
+            // few pixels so every government with meetings can be seen and tapped.
+            const rad = bubbleR(g.place)
+            const stroke = mine ? '#0f172a' : '#ffffff'
+            // #2332 (owner: no map click opens or narrows a story): a ring opens its county's place list; the list's buttons narrow.
+            const open = () => (onDrill ? drillTo(g.county, townName(g.place)) : clickCounty(g.county, g.place.jurisdiction_id))
             const common = {
               className: 'stance-map-place',
-              fill: positionReading ? (fillOfPlace(g.place) ? (placeNotChecked(g.place) ? NOT_CHECKED.fill : readingColor(fillOfPlace(g.place)!, readingThin(compareReading(placeReading(g.place), compareMode, officialsOk)))) : 'transparent') : 'transparent',
+              fill: BUBBLE_FILL,
               stroke,
-              strokeWidth: grid.step * (mine ? 0.34 : 0.18),
+              strokeWidth: unit * (mine ? 2.2 : 1.1),
               'data-scope-city': mine ? '' : undefined,
               'data-kind': school ? 'school-district' : 'town',
+              'data-meetings': g.place.meetings || 0,
               opacity: dims(g.county) && ringHover !== g.place.jurisdiction_id ? 0.3 : 1,
               style: onDrill || onTown ? { cursor: 'pointer' } : undefined,
               onMouseEnter: () => {
@@ -791,7 +1019,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
                 ? {
                     tabIndex: 0,
                     role: 'button',
-                    'aria-label': `${ringLabel(g.place)}. ${onDrill ? 'Open its story' : 'Narrow the story to it'}.`,
+                    'aria-label': `${ringLabel(g.place)}. ${onDrill ? 'Open its story' : 'Show the places in its county'}.`,
                     onKeyDown: (e: React.KeyboardEvent) => {
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault()
@@ -804,7 +1032,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
             }
             const tip = <title>{[ringLabel(g.place), positionReading ? readingLine(compareReading(placeReading(g.place), compareMode, officialsOk), positionReading.side) : null].filter(Boolean).join('. ')}</title>
             return school ? (
-              <rect key={g.place.jurisdiction_id} {...common} x={g.x - rad * 0.85} y={g.y - rad * 0.85} width={rad * 1.7} height={rad * 1.7}>
+              <rect key={g.place.jurisdiction_id} {...common} x={g.x - rad * 0.9} y={g.y - rad * 0.9} width={rad * 1.8} height={rad * 1.8} rx={rad * 0.2}>
                 {tip}
               </rect>
             ) : (
@@ -813,12 +1041,26 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
               </circle>
             )
           })}
-          {/* County borders over the dots (#1117), like the home map's state outlines, so neighbouring counties read apart. */}
-          <g fill="none" stroke="#57534e" strokeOpacity={0.45} strokeWidth={grid.step * 0.06} strokeLinejoin="round" pointerEvents="none">
-            {grid.feats.map((f) => (
-              <path key={f.id} d={featPath(f)} />
-            ))}
-          </g>
+          {/* #2454: the state's data center sites on its county shapes, about 7 screen pixels a mark. */}
+          {shown === 'sites' && siteMarks.length > 0 && <SiteMarks onPick={siteCard.pick} onHover={touch ? undefined : siteCard.hover} marks={siteMarks} unit={unit * 7} near={3} />}
+          {/* The count inside the larger bubbles (#2402); every bubble shows its count on hover or focus (the hint below). */}
+          {shown === 'cities' && (
+            <g pointerEvents="none" aria-hidden="true" data-bubble-counts="">
+              {drawnRings.filter((g) => bubblePx(g.place) >= BUBBLE_MIN_LABEL_PX * 1.15).map((g) => (
+                <text
+                  key={g.place.jurisdiction_id}
+                  x={g.x}
+                  y={g.y}
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                  opacity={dims(g.county) && ringHover !== g.place.jurisdiction_id ? 0.3 : 1}
+                  style={{ fontSize: unit * Math.min(14, Math.max(BUBBLE_MIN_LABEL_PX, bubblePx(g.place) * 0.7)), fontWeight: 700, fill: '#ffffff', fontFamily: 'inherit' }}
+                >
+                  {fmt(g.place.meetings || 0)}
+                </text>
+              ))}
+            </g>
+          )}
           {/* Divergence (#2038): an orange outline on a white halo and a soft tint over each county where the public and the
               voting officials took opposite sides. */}
           {divergentCounties.size > 0 && (
@@ -844,7 +1086,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
             />
           )}
           <g className="stance-map-labels" pointerEvents="none" aria-hidden="true">
-            {labels.map((l) => (
+            {labels.filter((l) => (shown === 'cities' || !l.ring) && l.key !== ringHover).map((l) => (
               <text
                 key={l.key}
                 x={l.x}
@@ -881,25 +1123,40 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
               </text>
             ))}
           </g>
-          {ringHover && !labels.some((l) => l.key === ringHover) && (() => {
-            const g = rings.find((x) => x.place.jurisdiction_id === ringHover)
+          {shown === 'cities' && ringHover && (() => {
+            const g = drawnRings.find((x) => x.place.jurisdiction_id === ringHover)
             return g ? (
               <text
                 className="stance-map-place-hint"
                 x={g.x}
-                y={g.y - grid.step * 1.6}
+                y={g.y - bubbleR(g.place) - labelSize * 0.9}
                 textAnchor="middle"
                 dominantBaseline="central"
                 pointerEvents="none"
                 aria-hidden="true"
                 style={{ fontSize: labelSize, fontWeight: 700, fill: '#0f172a', stroke: '#ffffff', strokeWidth: labelSize * 0.32, strokeLinejoin: 'round', paintOrder: 'stroke' }}
               >
-                {townName(g.place)}
+                {townName(g.place)} · {plural(g.place.meetings || 0)}
               </text>
             ) : null
           })()}
         </svg>
         </div>
+        {/* The size key (#2402): what a bubble's size means, with real counts from this state's governments. */}
+        {shown === 'cities' && ringMax > 0 && (
+          <div className="stance-bubble-key" data-bubble-key="" aria-label="Bubble size: meetings">
+            <span className="stance-bubble-key-title">Bubble size = meetings</span>
+            {bubbleKeyCounts(ringMax).map((n) => {
+              const d = countBubbleRadiusPx(n, ringMax) * 2
+              return (
+                <span key={n} className="stance-bubble-key-item">
+                  <span aria-hidden="true" style={{ width: d, height: d, borderRadius: '50%', background: BUBBLE_FILL, display: 'inline-block' }} />
+                  {fmt(n)}
+                </span>
+              )
+            })}
+          </div>
+        )}
       </div>
       {chrome ? (
       <div className="stance-map-side">
@@ -907,34 +1164,21 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
         {hover
           ? readout(hover)
           : onDrill
-            ? `${touch ? 'Tap a county or a town to open its story.' : 'Hover a county to hear what was said; click it, or a town, to open its story.'} Circles mark cities and towns with meetings; squares mark school districts.`
-            : `${touch ? 'Tap' : 'Hover'} a county to see its count${touch ? '' : ' and hear what was said'}. Circles mark cities and towns with meetings; squares mark school districts.`}
+            ? `${touch ? 'Tap a county or a town to open its story.' : 'Hover a county to hear what was said; click it, or a town, to open its story.'}${shown === 'cities' ? ' Bubbles mark cities and towns with meetings, sized by how many; rounded squares mark school districts.' : ''}`
+            : `${touch ? 'Tap' : 'Hover'} a county to see its count${touch ? '' : ' and hear what was said'}.${shown === 'cities' ? ' Bubbles mark cities and towns with meetings, sized by how many; rounded squares mark school districts.' : ''}`}
       </p>
       {onTown && picked && byCounty.has(picked) === false && (
         <p className="stance-note" data-testid="county-places" role="status">No meetings on record in {countyLabel(picked)}.</p>
       )}
       {onTown && picked && byCounty.has(picked) && (() => {
         const { towns, governments } = placesInCounty(byCounty.get(picked))
-        const meetingsEl = meetingsTopic != null ? (
-          <CountyMeetings
-            key={picked}
-            topic={meetingsTopic}
-            stateCode={stateCode}
-            countyName={countyLabel(picked)}
-            placeIds={countyPlaceIds(byCounty.get(picked))}
-            subject={(subject ?? 'data centers').toLowerCase()}
-          />
-        ) : null
         if (!towns.length && !governments.length) return <p className="stance-note" data-testid="county-places" role="status">No meetings on record in {countyLabel(picked)}.</p>
         // Only the county government on record: one line, no list of one (the hover line already gives the count).
         if (!towns.length) {
           return (
-            <>
-              <p className="stance-note" data-testid="county-places" role="status">
-                All of {countyLabel(picked)}&rsquo;s meetings on record are the county government&rsquo;s; no town in it has any yet.
-              </p>
-              {meetingsEl}
-            </>
+            <p className="stance-note" data-testid="county-places" role="status">
+              All of {countyLabel(picked)}&rsquo;s meetings on record are the county government&rsquo;s; no town in it has any yet.
+            </p>
           )
         }
         return (
@@ -957,13 +1201,17 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
                 </li>
               ))}
             </ul>
-            {meetingsEl}
           </div>
         )
       })()}
       {stateAreaLine && (
         <p className="stance-note" data-testid="state-reading">
           Across {stateName}: {stateAreaLine}
+        </p>
+      )}
+      {note && (
+        <p className="stance-note" data-layer-note={shown}>
+          {note}
         </p>
       )}
       {unplacedAll > 0 && (
@@ -973,7 +1221,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
             : `${plural(unplacedAll)} couldn't be placed on the map${unplacedHere > 0 ? ` (including ${unplaced.map((p) => p.jurisdiction_name ?? p.jurisdiction_id).join(', ')})` : ''} and ${unplacedAll === 1 ? 'is' : 'are'} not shaded.`}
         </p>
       )}
-      {slot ? (cardShown ? createPortal(cardShown, slot) : null) : cardShown}
+      {slotted}
       <details className="stance-map-table">
         {/* The notes and the table wait here (#1835), so the map itself stays clean. */}
         <summary>How to read this map · data table</summary>
@@ -1055,7 +1303,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
       </div>
       ) : (
         // Home hero (#1374): no side panel; the hover card still goes in the text column under Start.
-        slot ? (cardShown ? createPortal(cardShown, slot) : null) : cardShown
+        slotted
       )}
       </ChartFrame>
     </figure>

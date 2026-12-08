@@ -35,6 +35,32 @@ seeds:
       - name: note
         description: "Why, in a few words."
 
+  - name: curated_topic_link_rule
+    description: >
+      Per-topic minimum of distinct keyword phrases a transcript must match before it counts as discussing a curated
+      topic (#2447). Curated topics without a row need 1; CivicSearch topics always need 2. Read by
+      int_transcript_keyword_topic, so a change needs that model and its downstream links rebuilt.
+    config:
+      column_types:
+        min_phrase_hits: integer
+        decided_on: date
+    columns:
+      - name: query_id
+        description: "Curated topic slug (curated_topics.query_id). Primary key."
+        tests:
+          - unique
+          - not_null
+          - relationships:
+              to: ref('curated_topics')
+              field: query_id
+      - name: min_phrase_hits
+        description: "Distinct phrases a transcript must match (at least 1)."
+        tests: [not_null]
+      - name: decided_on
+        description: "Date the owner made the call."
+      - name: note
+        description: "Why, in a few words."
+
   - name: topic_legislation_rule
     description: >
       Ordered keyword rules that pick a state bill's category. pattern is a Postgres regex matched against the
@@ -141,6 +167,25 @@ seeds:
                 values: ['ntee_code', 'name_keyword', 'mission_keyword']
       - name: pattern
         tests: [not_null]
+  - name: ballot_measure_topic_term
+    description: >
+      Extra keyword phrases, on top of curated_topics.keywords, used only to link statewide
+      ballot measures to a curated topic (ballot_measure_topic_link, issue #2105). Ballot
+      summaries say "illegal camping" where council transcripts say "homeless encampment".
+    columns:
+      - name: topic_id
+        description: "Curated topic id (curated_topics.topic_id)."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('curated_topics')
+                field: topic_id
+      - name: term
+        description: "Keyword phrase, matched as a case-insensitive word-start."
+        data_tests:
+          - not_null
+
   - name: curated_topics
     description: >
       Hand-authored, editorial topics unioned into the CivicSearch topic

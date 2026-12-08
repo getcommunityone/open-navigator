@@ -17,6 +17,14 @@ describe('overviewLead (#1349)', () => {
     expect(overviewLead(subhead, lede)).toEqual({ subhead, lede })
   })
 
+  it('keeps the generic lede under a headline that names a trend, not where it came up (#2513)', () => {
+    const lede = 'What local governments said about jobs and workforce, in the words said at the meeting.'
+    expect(overviewLead('Where jobs and workforce came up at local meetings, in the words said there.', lede, false)).toEqual({
+      subhead: null,
+      lede,
+    })
+  })
+
   it('treats missing lines as none', () => {
     expect(overviewLead(null, undefined)).toEqual({ subhead: null, lede: null })
   })

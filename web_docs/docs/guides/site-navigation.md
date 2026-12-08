@@ -114,7 +114,7 @@ and puts the default title back when the page unmounts. Home keeps the default t
 
 | Page | Title |
 | --- | --- |
-| `/` | `CommunityOne — Open Navigator \| Civic data & policy tracking` |
+| `/` | `CommunityOne Open Navigator \| Local government decisions` |
 | `/stories` | `Data stories \| Open Navigator` (or `Data stories · Tuscaloosa, AL \| …` with a place) |
 | `/stories/:id` | `<Topic> — Data story \| Open Navigator`, e.g. `Guns — Data story \| Open Navigator` |
 | `/search?q=fluoride` | `Search: fluoride \| Open Navigator` |

@@ -1,7 +1,7 @@
 /* #1302: the story -> outcomes strip under the home story card. Compact: one row of small cards that scrolls sideways on a
    phone (no page scroll), all visible on a desktop. */
 .home-outcomes { margin: 14px 0 4px; }
-.home-outcomes-h { margin: 0 0 8px; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: #44403c; font-weight: 600; }
+.home-outcomes-h { margin: 0 0 8px; font-size: 12px; letter-spacing: 0.01em; color: #44403c; font-weight: 600; }
 .home-outcomes-scope { color: #0f766e; }
 .home-outcomes-list { list-style: none; margin: 0; padding: 2px 2px 6px; display: grid; grid-auto-flow: column;
   grid-auto-columns: minmax(168px, 1fr); gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory;
@@ -13,11 +13,29 @@
 .home-outcome:hover { border-color: #0f766e; background: #f0fdfa; }
 .home-outcome:focus-visible { outline: 3px solid #0f766e; outline-offset: 2px; }
 .home-outcome.is-lead { border-color: #0f766e; box-shadow: inset 0 0 0 1px #0f766e; background: #f0fdfa; }
-.home-outcome-eyebrow { font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; font-weight: 700; color: #0f766e; }
+.home-outcome-eyebrow { font-size: 11.5px; letter-spacing: 0.01em; font-weight: 700; color: #0f766e; }
 .home-outcome-num { font-size: 26px; line-height: 1.05; font-weight: 800; font-variant-numeric: tabular-nums; }
 .home-outcome-line { font-size: 13px; line-height: 1.35; color: #44403c; display: -webkit-box; -webkit-line-clamp: 2;
   -webkit-box-orient: vertical; overflow: hidden; }
 @media (max-width: 639px) {
   .home-outcomes-list { grid-auto-columns: 72%; }
   .home-outcome-num { font-size: 22px; }
+}
+
+/* #2484: the same cards as compact rows in the drilled map's place card. */
+.home-kpi-rows { margin-top: 8px; padding-top: 6px; border-top: 1px solid #e7e5e4; display: flex; flex-direction: column; }
+.home-kpi-row { display: flex; align-items: baseline; gap: 8px; padding: 5px 0; border-bottom: 1px solid #f5f5f4; color: #1c1917; text-decoration: none; }
+.home-kpi-row:last-of-type { border-bottom: 0; }
+.home-kpi-row:hover .home-kpi-eyebrow { text-decoration: underline; }
+.home-kpi-row:focus-visible { outline: 3px solid #0f766e; outline-offset: 1px; }
+.home-kpi-num { flex: 0 0 3.1rem; text-align: right; font-size: 22px; line-height: 1.05; font-weight: 800; font-variant-numeric: tabular-nums; }
+.home-kpi-text { display: flex; flex-direction: column; min-width: 0; }
+.home-kpi-eyebrow { font-size: 12px; font-weight: 700; color: #0f766e; }
+.home-kpi-line { font-size: 11.5px; line-height: 1.3; color: #44403c; }
+.home-kpi-retry { margin-top: 4px; font-size: 11.5px; font-weight: 600; text-decoration: underline; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; color: #44403c; }
+/* In the map's card (beside the map on a wide screen) each row is a label and a description of at most two lines (#2493); the card scrolls inside the map box. */
+@media (min-width: 768px) {
+  .home-kpi-row { padding: 3px 0; gap: 6px; align-items: center; }
+  .home-kpi-num { flex-basis: 2.4rem; font-size: 18px; }
+  .home-kpi-line { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 11px; }
 }

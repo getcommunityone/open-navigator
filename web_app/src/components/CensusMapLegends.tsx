@@ -17,7 +17,7 @@ const CHORO_LEGEND_GRADIENT_STOPS = 17
 function LabelWithInfo({
   label,
   help,
-  labelClassName = 'text-xs font-semibold uppercase tracking-wide text-slate-500',
+  labelClassName = 'text-xs font-semibold text-slate-500',
 }: {
   label: string
   help: string
@@ -132,7 +132,7 @@ export function ChoroplethLegend({
   }
   return (
     <div className="rounded-lg border border-slate-200 bg-slate-50/80 p-3 shadow-sm">
-      <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-600 mb-2">
+      <div className="flex items-center gap-2 text-xs font-semibold text-slate-600 mb-2">
         <SwatchIcon className="h-4 w-4 shrink-0" />
         {metricHelp ? (
           <LabelWithInfo label="What the colors mean" help={metricHelp} />
@@ -234,7 +234,7 @@ export function BubbleLegend({
     .join('\n\n')
   return (
     <div className="rounded-lg border border-slate-200 bg-slate-50/80 p-3 shadow-sm">
-      <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-600 mb-2">
+      <div className="flex items-center gap-2 text-xs font-semibold text-slate-600 mb-2">
         {metricHelp ? (
           <LabelWithInfo label="Bubble size scale" help={metricHelp} />
         ) : (

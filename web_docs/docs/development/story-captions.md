@@ -11,6 +11,15 @@ caption for every topic: lead with disagreement where it is high-volume, and oth
 differ. Only the data-center story had a conclusion ("America hates data centers."); the rest said "X talked about Y in N
 meetings." or showed a fixed blurb.
 
+## Decision (6 Dec 2026, #1165): one hand-count sentence
+
+[#1165](https://github.com/getcommunityone/open-navigator/issues/1165). "N speakers counted by hand in K states: A against
+and B for." is built in one place, `handCountSentence(speakers, where)` in `web_app/src/utils/clauses.ts`. The caption basis
+(`storyCaption.ts`) and the hero points (`heroPoints.ts`) call it; the old copies `speakerBasis` and `handCountLine` are
+gone. It returns null for no speakers, so no zero is ever stated. The "hates" meeting gate is `HATES_MIN_MEETINGS` alone
+(`storyConclusion` and its `minLeanMeetings` were already removed), and the dead `'scope'` screen kind is gone (the
+`?screen=scope` alias to the Overview stays for old links).
+
 ## Decision (6 Dec 2026, #2085): `side=all` captions name both the public and officials
 
 [#2085](https://github.com/getcommunityone/open-navigator/issues/2085). Under Compare **All comments** (`side=all` on v4
@@ -22,7 +31,22 @@ against, 33 split) when the public alone took a side in only 245.
 - When `facts.side === 'all'` on a v4 reading (`isAllSides(facts)` in `storyCaption.ts`), the caption basis, subhead,
   fallback, and `TopicStory` positions screen name both groups ("where the public or officials took a side", "neither
   took a side", "How the public and officials leaned").
-- `side=public`, `side=council`, and v1 topics (which ignore `side` and always return public-only counts) are unchanged.
+- `side=public` and v1 topics (which ignore `side` and always return public-only counts) are unchanged.
+
+## Decision (6 Dec 2026, #2103): `side=council` captions, hero points and the strong-verb note name voting officials
+
+[#2103](https://github.com/getcommunityone/open-navigator/issues/2103). Under `side=council` the API fills `public_*` with
+the voting officials' readings, so the captions stopped saying "the public". `whoOf(facts)` in `storyCaption.ts` gives
+`'public' | 'all' | 'council'` (council only on a v4 reading), and one table of words (`WHO`) feeds the basis, the
+subhead, the fallback line and `strongVerbNote(topicKey, who)`.
+
+- `council`: "138 of 245 where voting officials took a side", "In 8,336 no voting official took a side", "How voting
+  officials leaned on ...". Captions carry `council: true` (as `allSides: true` for `all`).
+- The story's own "fever pitch" subhead (written about public comment) is used only on the public side.
+- `heroPoints` point 1 reads "where the public mostly opposed", "where the public or officials mostly opposed" or "where
+  voting officials mostly opposed" from `HeroRead.who`; `DataStory` sets it from the caption facts.
+- Not yet changed: the `TopicStory` positions screen and `TopicPositionsBreakdown` still use the `allSides` boolean, so
+  they say "the public" under `council`.
 
 ## Decision (4 Dec 2026, #1774): a screen's headline says what there is first
 
@@ -315,8 +339,7 @@ Before and after, live data 26 Nov 2026 (data centers):
 
 `pickCaption(topic, facts, scope)` in `web_app/src/utils/storyCaption.ts` returns `{kind, template, place, basis, ai}`. The
 template keeps the place and topic as blanks, so one title serves the story header on `/stories/<topic>` (`DataStory.tsx`,
-`TopicStory.tsx`), the home story card (`HomeDataStories.tsx`) and each tile on the home **Browse topics** strip
-(`HomeTopicStrip.tsx`), all scoped to `?state=&city=`. `facts` comes from
+`TopicStory.tsx`), the home story card (`HomeDataStories.tsx`) and each tile on the `/stories` index, all scoped to `?state=&city=`. `facts` comes from
 `GET /api/topics/{topic}/caption-facts?state=&city=` (`api/routes/topic_caption_facts.py`). The picker ignores facts for
 any scope other than the one shown, so the scope label and the numbers always match.
 
@@ -328,7 +351,9 @@ The owner (26 Nov 2026) wants the conclusion style as the one title: "[Place] ha
 |---|------|-------|-------|--------|
 | a | `sentiment` | "[America] hates [data centers]." | Confident public-against meetings at volume (AI reading), or the counted-speaker gate | `data_center_meeting_lean` / `topic_meeting_lean`; `data_center_meeting_position` |
 | b | `disagreement` | "[America] is divided on [data centers]." | Officials sided against the public at volume (AI reading), or counted speakers split | the lean marts; `data_center_meeting_position` |
-| c | `state_gap` | "[America] took up [short-term rentals] in 1,000 meetings. Oregon had the most for its size: 6.7 per 100,000 residents." | A clear lead in meetings per 100,000 residents (Census ACS population, #2094); a near tie names both. States under `STATE_GAP_MIN_MEETINGS` meetings, and states without a population on record, are left out of the ranking (a population is never estimated). The state scope states its rank the same way ("..., 6.7 per 100,000 residents, the most of any state."); the city scope still ranks places by meetings | browse transcript-count marts, `data_center_meeting_mention` |
+| r | `state_rising` | "[America]'s fastest-rising state on [short-term rentals] is Texas: up 2.4 times on last year." / "[Ohio] is talking about [short-term rentals] more and more: up 80% on last year." | #2464: this calendar year's share of recorded meetings over last year's (the `topicsYoy` rule, so more recordings never read as growth), from both years' real counts: `STATE_GAP_MIN_MEETINGS` this year, `RISING_MIN_LAST_YEAR_MEETINGS` last year, at least `RISING_MIN_GROWTH`; nationally the fastest state leads the next by `RISING_MIN_LEAD`. A missing year means no trend title. No city title (the counts are the state's) | caption-facts `states[].meetings_*_year` / `recorded_*_year` (`topic_meeting_year` over `recorded_meeting_year`) |
+| c | `state_gap` | "[America]'s most talkative state on [short-term rentals] is Oregon." / "[Ohio] talks about [pickleball] more than any other state." / "… the second most of any state." | #2464 conclusion first: the rank is the title, and the count, the rate per 100,000 residents and "Rates use Census ACS population." are in the basis; a title never says "population". Ranking unchanged (#2094): a clear lead in meetings per 100,000 residents; a near tie names both ("… states on [T] are A and B."); states under `STATE_GAP_MIN_MEETINGS`, or without a population, are left out. The city scope ranks places by meetings ("[Orlando, Florida] talks about [T] more than any other place in Florida.") | browse transcript-count marts, `data_center_meeting_mention` |
+| c2 | `state_least` | "[Ohio] talks about [pickleball] less than any other state." | #2464, state scope: the lowest rate of all listed states, only when at least `LEAST_MIN_STATES` are listed and every one has a population (a state not listed has no meetings, so would be lower still), and the state has `STATE_GAP_MIN_MEETINGS` | same |
 | d | `volume` | "[Florida] took up [short-term rentals] in 47 meetings." | Any meetings | same |
 | e | `question` | The topic's question | none | none |
 
@@ -521,6 +546,10 @@ available — for positions on each of our topics, and state the conclusion summ
 | `STATE_GAP_MIN_MEETINGS` | 50 | A rate built on a handful of meetings is noise. A state under it is left out of the ranking, as is a state with no population on record. |
 | `STATE_RANK_MAX` | 3 | "The 2nd / 3rd most of any state" is worth saying; 7th is not. A tie gives no rank. |
 | `PLACE_GAP_MIN_MEETINGS` | 10 | A city is ranked among its state's places only with ten meetings or more, and only when strictly ahead of the next place. |
+| `RISING_MIN_GROWTH` | 1.5 | #2464: a rise is a headline only at half again last year's share or more; smaller moves are within coverage noise. |
+| `RISING_MIN_LAST_YEAR_MEETINGS` | 10 | A rise measured from a handful of meetings ("up 30 times") is noise. |
+| `RISING_MIN_LEAD` | 1.25 | Nationally, the fastest state is named only when its growth is a quarter more than the next state's (the same margin as `STATE_GAP_MIN_RATIO`). |
+| `LEAST_MIN_STATES` | 50 | "Less than any other state" must hold against every state, so every state has to be listed with a population. |
 
 Every state-gap basis says that how many meetings are on record varies by state, because coverage, not only interest,
 drives the counts.

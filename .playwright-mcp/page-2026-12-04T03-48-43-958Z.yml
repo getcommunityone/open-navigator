@@ -1,0 +1,3038 @@
+- generic [ref=f14e2]:
+  - link "Skip to main content" [ref=f14e3] [cursor=pointer]:
+    - /url: "#main-content"
+  - generic [ref=f14e4]:
+    - banner [ref=f14e5]:
+      - generic [ref=f14e6]:
+        - link "Open Navigator home" [ref=f14e7] [cursor=pointer]:
+          - /url: /
+          - generic [aria-hidden] [ref=f14e8]: C1
+        - group "Place for this page" [ref=f14e10]:
+          - button "Find your town" [ref=f14e11] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f14e12]: 📍
+        - button "Register/Login" [ref=f14e16] [cursor=pointer]
+      - generic "Trending topics" [ref=f14e20]:
+        - generic [aria-hidden] [ref=f14e21]: ↗
+        - generic [ref=f14e23]:
+          - link "Data centers" [ref=f14e24] [cursor=pointer]:
+            - /url: /
+          - link "Flock and license plate readers" [ref=f14e258] [cursor=pointer]:
+            - /url: /?topic=license-plate-readers
+          - link "Surveillance cameras" [ref=f14e259] [cursor=pointer]:
+            - /url: /?topic=surveillance-cameras
+          - link "Building setbacks" [ref=f14e260] [cursor=pointer]:
+            - /url: /?topic=building-setbacks
+          - link "Emergency Medical Services" [ref=f14e261] [cursor=pointer]:
+            - /url: /?topic=emergency-medical-services
+          - link "Gun control" [ref=f14e262] [cursor=pointer]:
+            - /url: /?topic=guns
+          - link "Water fluoridation" [ref=f14e263] [cursor=pointer]:
+            - /url: /?topic=water-fluoridation
+          - link "Water management" [ref=f14e264] [cursor=pointer]:
+            - /url: /?topic=water-management
+          - link "Gun violence" [ref=f14e265] [cursor=pointer]:
+            - /url: /?topic=gun-violence
+          - link "Zoning regulations" [ref=f14e266] [cursor=pointer]:
+            - /url: /?topic=zoning-regulations
+          - link "Pickleball" [ref=f14e267] [cursor=pointer]:
+            - /url: /?topic=pickleball
+          - link "Short-term rentals" [ref=f14e268] [cursor=pointer]:
+            - /url: /?topic=short-term-rentals
+        - button "More topics" [ref=f14e269] [cursor=pointer]
+    - main [ref=f14e26]:
+      - region "Data stories" [ref=f14e27]:
+        - generic [ref=f14e28]:
+          - generic [ref=f14e30]:
+            - generic [ref=f14e31]:
+              - paragraph [ref=f14e32]: Data story · The Data Center Story
+              - heading [level=1] [ref=f14e272]:
+                - button "Place, America" [ref=f14e275] [cursor=pointer]:
+                  - text: America
+                  - generic [aria-hidden]: ▾
+                - text: hates
+                - generic [ref=f14e277]:
+                  - combobox "Topic" [ref=f14e278] [cursor=pointer]:
+                    - option "data centers" [selected]
+                    - option "Flock and license plate readers"
+                    - option "Surveillance cameras"
+                    - option "Building setbacks"
+                    - option "Emergency Medical Services"
+                    - option "Gun control"
+                    - option "Water fluoridation"
+                    - option "Water management"
+                    - option "Gun violence"
+                    - option "Zoning regulations"
+                    - option "Pickleball"
+                    - option "Short-term rentals"
+                  - generic [aria-hidden]: ▾
+                - text: .
+              - paragraph [ref=f14e279]: Public comments don't always match America's true sentiment, but our nation is clearly at a fever pitch of data center opposition.
+              - paragraph [ref=f14e280]: The public was against data centers in 283 of 341 meetings where it spoke. Of 1,828 meetings read nationwide, the public spoke on data centers in 341 (283 against data centers, both sides spoke at 44 and 14 for data centers). In 1,487 it didn't speak on it. 31 meetings not read yet. Officials sided against the public in 23.
+              - paragraph [ref=f14e281]:
+                - generic [ref=f14e282]: From recordings of 2,061 local governments in 51 states (137,661 meetings). Many governments aren't in our recordings yet.
+                - text: "Recorded: 2,061 governments, 137,661 meetings."
+              - link "Start the data center story" [ref=f14e34] [cursor=pointer]:
+                - /url: /stories/data-centers?screen=overview
+                - text: Start the data center story →
+              - paragraph [ref=f14e36]: Pick a state on the map to open its story.
+            - generic [ref=f14e283]:
+              - group "the United States officials sided against the public in 22 meetings on data centers Show the numbers behind this title" [ref=f14e284]:
+                - generic [ref=f14e286]:
+                  - text: the United States officials sided against the public in 22 meetings on data centers
+                  - button "Show the numbers behind this title" [ref=f14e287] [cursor=pointer]: i
+                - generic [ref=f14e288]: Meetings where a data center came up, by state · 50 states with at least one
+                - generic [ref=f14e289]:
+                  - generic [ref=f14e290]: Use the arrow keys to move between each state, Enter to open its story, Escape to hide the quote.
+                  - group [ref=f14e292]:
+                    - generic [ref=f14e293] [cursor=pointer]
+                    - generic [ref=f14e294] [cursor=pointer]
+                    - generic [ref=f14e295] [cursor=pointer]
+                    - generic [ref=f14e296] [cursor=pointer]
+                    - generic [ref=f14e297] [cursor=pointer]
+                    - generic [ref=f14e298] [cursor=pointer]
+                    - generic [ref=f14e299] [cursor=pointer]
+                    - generic [ref=f14e300] [cursor=pointer]
+                    - generic [ref=f14e301] [cursor=pointer]
+                    - generic [ref=f14e302] [cursor=pointer]
+                    - generic [ref=f14e303] [cursor=pointer]
+                    - generic [ref=f14e304] [cursor=pointer]
+                    - generic [ref=f14e305] [cursor=pointer]
+                    - generic [ref=f14e306] [cursor=pointer]
+                    - generic [ref=f14e307] [cursor=pointer]
+                    - generic [ref=f14e308] [cursor=pointer]
+                    - generic [ref=f14e309] [cursor=pointer]
+                    - generic [ref=f14e310] [cursor=pointer]
+                    - generic [ref=f14e311] [cursor=pointer]
+                    - generic [ref=f14e312] [cursor=pointer]
+                    - generic [ref=f14e313] [cursor=pointer]
+                    - generic [ref=f14e314] [cursor=pointer]
+                    - generic [ref=f14e315] [cursor=pointer]
+                    - generic [ref=f14e316] [cursor=pointer]
+                    - generic [ref=f14e317] [cursor=pointer]
+                    - generic [ref=f14e318] [cursor=pointer]
+                    - generic [ref=f14e319] [cursor=pointer]
+                    - generic [ref=f14e320] [cursor=pointer]
+                    - generic [ref=f14e321] [cursor=pointer]
+                    - generic [ref=f14e322] [cursor=pointer]
+                    - generic [ref=f14e323] [cursor=pointer]
+                    - generic [ref=f14e324] [cursor=pointer]
+                    - generic [ref=f14e325] [cursor=pointer]
+                    - generic [ref=f14e326] [cursor=pointer]
+                    - generic [ref=f14e327] [cursor=pointer]
+                    - generic [ref=f14e328] [cursor=pointer]
+                    - generic [ref=f14e329] [cursor=pointer]
+                    - generic [ref=f14e330] [cursor=pointer]
+                    - generic [ref=f14e331] [cursor=pointer]
+                    - generic [ref=f14e332] [cursor=pointer]
+                    - generic [ref=f14e333] [cursor=pointer]
+                    - generic [ref=f14e334] [cursor=pointer]
+                    - generic [ref=f14e335] [cursor=pointer]
+                    - generic [ref=f14e336] [cursor=pointer]
+                    - generic [ref=f14e337] [cursor=pointer]
+                    - generic [ref=f14e338] [cursor=pointer]
+                    - generic [ref=f14e339] [cursor=pointer]
+                    - generic [ref=f14e340] [cursor=pointer]
+                    - generic [ref=f14e341] [cursor=pointer]
+                    - generic [ref=f14e342] [cursor=pointer]
+                    - generic [ref=f14e343] [cursor=pointer]
+                    - generic [ref=f14e344] [cursor=pointer]
+                    - generic [ref=f14e345] [cursor=pointer]
+                    - generic [ref=f14e346] [cursor=pointer]
+                    - generic [ref=f14e347] [cursor=pointer]
+                    - generic [ref=f14e348] [cursor=pointer]
+                    - generic [ref=f14e349] [cursor=pointer]
+                    - generic [ref=f14e350] [cursor=pointer]
+                    - generic [ref=f14e351] [cursor=pointer]
+                    - generic [ref=f14e352] [cursor=pointer]
+                    - generic [ref=f14e353] [cursor=pointer]
+                    - generic [ref=f14e354] [cursor=pointer]
+                    - generic [ref=f14e355] [cursor=pointer]
+                    - generic [ref=f14e356] [cursor=pointer]
+                    - generic [ref=f14e357] [cursor=pointer]
+                    - generic [ref=f14e358] [cursor=pointer]
+                    - generic [ref=f14e359] [cursor=pointer]
+                    - generic [ref=f14e360] [cursor=pointer]
+                    - generic [ref=f14e361] [cursor=pointer]
+                    - generic [ref=f14e362] [cursor=pointer]
+                    - generic [ref=f14e363] [cursor=pointer]
+                    - generic [ref=f14e364] [cursor=pointer]
+                    - generic [ref=f14e365] [cursor=pointer]
+                    - generic [ref=f14e366] [cursor=pointer]
+                    - generic [ref=f14e367] [cursor=pointer]
+                    - generic [ref=f14e368] [cursor=pointer]
+                    - generic [ref=f14e369] [cursor=pointer]
+                    - generic [ref=f14e370] [cursor=pointer]
+                    - generic [ref=f14e371] [cursor=pointer]
+                    - generic [ref=f14e372] [cursor=pointer]
+                    - generic [ref=f14e373] [cursor=pointer]
+                    - generic [ref=f14e374] [cursor=pointer]
+                    - generic [ref=f14e375] [cursor=pointer]
+                    - generic [ref=f14e376] [cursor=pointer]
+                    - generic [ref=f14e377] [cursor=pointer]
+                    - generic [ref=f14e378] [cursor=pointer]
+                    - generic [ref=f14e379] [cursor=pointer]
+                    - generic [ref=f14e380] [cursor=pointer]
+                    - generic [ref=f14e381] [cursor=pointer]
+                    - generic [ref=f14e382] [cursor=pointer]
+                    - generic [ref=f14e383] [cursor=pointer]
+                    - generic [ref=f14e384] [cursor=pointer]
+                    - generic [ref=f14e385] [cursor=pointer]
+                    - generic [ref=f14e386] [cursor=pointer]
+                    - generic [ref=f14e387] [cursor=pointer]
+                    - generic [ref=f14e388] [cursor=pointer]
+                    - generic [ref=f14e389] [cursor=pointer]
+                    - generic [ref=f14e390] [cursor=pointer]
+                    - generic [ref=f14e391] [cursor=pointer]
+                    - generic [ref=f14e392] [cursor=pointer]
+                    - generic [ref=f14e393] [cursor=pointer]
+                    - generic [ref=f14e394] [cursor=pointer]
+                    - generic [ref=f14e395] [cursor=pointer]
+                    - generic [ref=f14e396] [cursor=pointer]
+                    - generic [ref=f14e397] [cursor=pointer]
+                    - generic [ref=f14e398] [cursor=pointer]
+                    - generic [ref=f14e399] [cursor=pointer]
+                    - generic [ref=f14e400] [cursor=pointer]
+                    - generic [ref=f14e401] [cursor=pointer]
+                    - generic [ref=f14e402] [cursor=pointer]
+                    - generic [ref=f14e403] [cursor=pointer]
+                    - generic [ref=f14e404] [cursor=pointer]
+                    - generic [ref=f14e405] [cursor=pointer]
+                    - generic [ref=f14e406] [cursor=pointer]
+                    - generic [ref=f14e407] [cursor=pointer]
+                    - generic [ref=f14e408] [cursor=pointer]
+                    - generic [ref=f14e409] [cursor=pointer]
+                    - generic [ref=f14e410] [cursor=pointer]
+                    - generic [ref=f14e411] [cursor=pointer]
+                    - generic [ref=f14e412] [cursor=pointer]
+                    - generic [ref=f14e413] [cursor=pointer]
+                    - generic [ref=f14e414] [cursor=pointer]
+                    - generic [ref=f14e415] [cursor=pointer]
+                    - generic [ref=f14e416] [cursor=pointer]
+                    - generic [ref=f14e417] [cursor=pointer]
+                    - generic [ref=f14e418] [cursor=pointer]
+                    - generic [ref=f14e419] [cursor=pointer]
+                    - generic [ref=f14e420] [cursor=pointer]
+                    - generic [ref=f14e421] [cursor=pointer]
+                    - generic [ref=f14e422] [cursor=pointer]
+                    - generic [ref=f14e423] [cursor=pointer]
+                    - generic [ref=f14e424] [cursor=pointer]
+                    - generic [ref=f14e425] [cursor=pointer]
+                    - generic [ref=f14e426] [cursor=pointer]
+                    - generic [ref=f14e427] [cursor=pointer]
+                    - generic [ref=f14e428] [cursor=pointer]
+                    - generic [ref=f14e429] [cursor=pointer]
+                    - generic [ref=f14e430] [cursor=pointer]
+                    - generic [ref=f14e431] [cursor=pointer]
+                    - generic [ref=f14e432] [cursor=pointer]
+                    - generic [ref=f14e433] [cursor=pointer]
+                    - generic [ref=f14e434] [cursor=pointer]
+                    - generic [ref=f14e435] [cursor=pointer]
+                    - generic [ref=f14e436] [cursor=pointer]
+                    - generic [ref=f14e437] [cursor=pointer]
+                    - generic [ref=f14e438] [cursor=pointer]
+                    - generic [ref=f14e439] [cursor=pointer]
+                    - generic [ref=f14e440] [cursor=pointer]
+                    - generic [ref=f14e441] [cursor=pointer]
+                    - generic [ref=f14e442] [cursor=pointer]
+                    - generic [ref=f14e443] [cursor=pointer]
+                    - generic [ref=f14e444] [cursor=pointer]
+                    - generic [ref=f14e445] [cursor=pointer]
+                    - generic [ref=f14e446] [cursor=pointer]
+                    - generic [ref=f14e447] [cursor=pointer]
+                    - generic [ref=f14e448] [cursor=pointer]
+                    - generic [ref=f14e449] [cursor=pointer]
+                    - generic [ref=f14e450] [cursor=pointer]
+                    - generic [ref=f14e451] [cursor=pointer]
+                    - generic [ref=f14e452] [cursor=pointer]
+                    - generic [ref=f14e453] [cursor=pointer]
+                    - generic [ref=f14e454] [cursor=pointer]
+                    - generic [ref=f14e455] [cursor=pointer]
+                    - generic [ref=f14e456] [cursor=pointer]
+                    - generic [ref=f14e457] [cursor=pointer]
+                    - generic [ref=f14e458] [cursor=pointer]
+                    - generic [ref=f14e459] [cursor=pointer]
+                    - generic [ref=f14e460] [cursor=pointer]
+                    - generic [ref=f14e461] [cursor=pointer]
+                    - generic [ref=f14e462] [cursor=pointer]
+                    - generic [ref=f14e463] [cursor=pointer]
+                    - generic [ref=f14e464] [cursor=pointer]
+                    - generic [ref=f14e465] [cursor=pointer]
+                    - generic [ref=f14e466] [cursor=pointer]
+                    - generic [ref=f14e467] [cursor=pointer]
+                    - generic [ref=f14e468] [cursor=pointer]
+                    - generic [ref=f14e469] [cursor=pointer]
+                    - generic [ref=f14e470] [cursor=pointer]
+                    - generic [ref=f14e471] [cursor=pointer]
+                    - generic [ref=f14e472] [cursor=pointer]
+                    - generic [ref=f14e473] [cursor=pointer]
+                    - generic [ref=f14e474] [cursor=pointer]
+                    - generic [ref=f14e475] [cursor=pointer]
+                    - generic [ref=f14e476] [cursor=pointer]
+                    - generic [ref=f14e477] [cursor=pointer]
+                    - generic [ref=f14e478] [cursor=pointer]
+                    - generic [ref=f14e479] [cursor=pointer]
+                    - generic [ref=f14e480] [cursor=pointer]
+                    - generic [ref=f14e481] [cursor=pointer]
+                    - generic [ref=f14e482] [cursor=pointer]
+                    - generic [ref=f14e483] [cursor=pointer]
+                    - generic [ref=f14e484] [cursor=pointer]
+                    - generic [ref=f14e485] [cursor=pointer]
+                    - generic [ref=f14e486] [cursor=pointer]
+                    - generic [ref=f14e487] [cursor=pointer]
+                    - generic [ref=f14e488] [cursor=pointer]
+                    - generic [ref=f14e489] [cursor=pointer]
+                    - generic [ref=f14e490] [cursor=pointer]
+                    - generic [ref=f14e491] [cursor=pointer]
+                    - generic [ref=f14e492] [cursor=pointer]
+                    - generic [ref=f14e493] [cursor=pointer]
+                    - generic [ref=f14e494] [cursor=pointer]
+                    - generic [ref=f14e495] [cursor=pointer]
+                    - generic [ref=f14e496] [cursor=pointer]
+                    - generic [ref=f14e497] [cursor=pointer]
+                    - generic [ref=f14e498] [cursor=pointer]
+                    - generic [ref=f14e499] [cursor=pointer]
+                    - generic [ref=f14e500] [cursor=pointer]
+                    - generic [ref=f14e501] [cursor=pointer]
+                    - generic [ref=f14e502] [cursor=pointer]
+                    - generic [ref=f14e503] [cursor=pointer]
+                    - generic [ref=f14e504] [cursor=pointer]
+                    - generic [ref=f14e505] [cursor=pointer]
+                    - generic [ref=f14e506] [cursor=pointer]
+                    - generic [ref=f14e507] [cursor=pointer]
+                    - generic [ref=f14e508] [cursor=pointer]
+                    - generic [ref=f14e509] [cursor=pointer]
+                    - generic [ref=f14e510] [cursor=pointer]
+                    - generic [ref=f14e511] [cursor=pointer]
+                    - generic [ref=f14e512] [cursor=pointer]
+                    - generic [ref=f14e513] [cursor=pointer]
+                    - generic [ref=f14e514] [cursor=pointer]
+                    - generic [ref=f14e515] [cursor=pointer]
+                    - generic [ref=f14e516] [cursor=pointer]
+                    - generic [ref=f14e517] [cursor=pointer]
+                    - generic [ref=f14e518] [cursor=pointer]
+                    - generic [ref=f14e519] [cursor=pointer]
+                    - generic [ref=f14e520] [cursor=pointer]
+                    - generic [ref=f14e521] [cursor=pointer]
+                    - generic [ref=f14e522] [cursor=pointer]
+                    - generic [ref=f14e523] [cursor=pointer]
+                    - generic [ref=f14e524] [cursor=pointer]
+                    - generic [ref=f14e525] [cursor=pointer]
+                    - generic [ref=f14e526] [cursor=pointer]
+                    - generic [ref=f14e527] [cursor=pointer]
+                    - generic [ref=f14e528] [cursor=pointer]
+                    - generic [ref=f14e529] [cursor=pointer]
+                    - generic [ref=f14e530] [cursor=pointer]
+                    - generic [ref=f14e531] [cursor=pointer]
+                    - generic [ref=f14e532] [cursor=pointer]
+                    - generic [ref=f14e533] [cursor=pointer]
+                    - generic [ref=f14e534] [cursor=pointer]
+                    - generic [ref=f14e535] [cursor=pointer]
+                    - generic [ref=f14e536] [cursor=pointer]
+                    - generic [ref=f14e537] [cursor=pointer]
+                    - generic [ref=f14e538] [cursor=pointer]
+                    - generic [ref=f14e539] [cursor=pointer]
+                    - generic [ref=f14e540] [cursor=pointer]
+                    - generic [ref=f14e541] [cursor=pointer]
+                    - generic [ref=f14e542] [cursor=pointer]
+                    - generic [ref=f14e543] [cursor=pointer]
+                    - generic [ref=f14e544] [cursor=pointer]
+                    - generic [ref=f14e545] [cursor=pointer]
+                    - generic [ref=f14e546] [cursor=pointer]
+                    - generic [ref=f14e547] [cursor=pointer]
+                    - generic [ref=f14e548] [cursor=pointer]
+                    - generic [ref=f14e549] [cursor=pointer]
+                    - generic [ref=f14e550] [cursor=pointer]
+                    - generic [ref=f14e551] [cursor=pointer]
+                    - generic [ref=f14e552] [cursor=pointer]
+                    - generic [ref=f14e553] [cursor=pointer]
+                    - generic [ref=f14e554] [cursor=pointer]
+                    - generic [ref=f14e555] [cursor=pointer]
+                    - generic [ref=f14e556] [cursor=pointer]
+                    - generic [ref=f14e557] [cursor=pointer]
+                    - generic [ref=f14e558] [cursor=pointer]
+                    - generic [ref=f14e559] [cursor=pointer]
+                    - generic [ref=f14e560] [cursor=pointer]
+                    - generic [ref=f14e561] [cursor=pointer]
+                    - generic [ref=f14e562] [cursor=pointer]
+                    - generic [ref=f14e563] [cursor=pointer]
+                    - generic [ref=f14e564] [cursor=pointer]
+                    - generic [ref=f14e565] [cursor=pointer]
+                    - generic [ref=f14e566] [cursor=pointer]
+                    - generic [ref=f14e567] [cursor=pointer]
+                    - generic [ref=f14e568] [cursor=pointer]
+                    - generic [ref=f14e569] [cursor=pointer]
+                    - generic [ref=f14e570] [cursor=pointer]
+                    - generic [ref=f14e571] [cursor=pointer]
+                    - generic [ref=f14e572] [cursor=pointer]
+                    - generic [ref=f14e573] [cursor=pointer]
+                    - generic [ref=f14e574] [cursor=pointer]
+                    - generic [ref=f14e575] [cursor=pointer]
+                    - generic [ref=f14e576] [cursor=pointer]
+                    - generic [ref=f14e577] [cursor=pointer]
+                    - generic [ref=f14e578] [cursor=pointer]
+                    - generic [ref=f14e579] [cursor=pointer]
+                    - generic [ref=f14e580] [cursor=pointer]
+                    - generic [ref=f14e581] [cursor=pointer]
+                    - generic [ref=f14e582] [cursor=pointer]
+                    - generic [ref=f14e583] [cursor=pointer]
+                    - generic [ref=f14e584] [cursor=pointer]
+                    - generic [ref=f14e585] [cursor=pointer]
+                    - generic [ref=f14e586] [cursor=pointer]
+                    - generic [ref=f14e587] [cursor=pointer]
+                    - generic [ref=f14e588] [cursor=pointer]
+                    - generic [ref=f14e589] [cursor=pointer]
+                    - generic [ref=f14e590] [cursor=pointer]
+                    - generic [ref=f14e591] [cursor=pointer]
+                    - generic [ref=f14e592] [cursor=pointer]
+                    - generic [ref=f14e593] [cursor=pointer]
+                    - generic [ref=f14e594] [cursor=pointer]
+                    - generic [ref=f14e595] [cursor=pointer]
+                    - generic [ref=f14e596] [cursor=pointer]
+                    - generic [ref=f14e597] [cursor=pointer]
+                    - generic [ref=f14e598] [cursor=pointer]
+                    - generic [ref=f14e599] [cursor=pointer]
+                    - generic [ref=f14e600] [cursor=pointer]
+                    - generic [ref=f14e601] [cursor=pointer]
+                    - generic [ref=f14e602] [cursor=pointer]
+                    - generic [ref=f14e603] [cursor=pointer]
+                    - generic [ref=f14e604] [cursor=pointer]
+                    - generic [ref=f14e605] [cursor=pointer]
+                    - generic [ref=f14e606] [cursor=pointer]
+                    - generic [ref=f14e607] [cursor=pointer]
+                    - generic [ref=f14e608] [cursor=pointer]
+                    - generic [ref=f14e609] [cursor=pointer]
+                    - generic [ref=f14e610] [cursor=pointer]
+                    - generic [ref=f14e611] [cursor=pointer]
+                    - generic [ref=f14e612] [cursor=pointer]
+                    - generic [ref=f14e613] [cursor=pointer]
+                    - generic [ref=f14e614] [cursor=pointer]
+                    - generic [ref=f14e615] [cursor=pointer]
+                    - generic [ref=f14e616] [cursor=pointer]
+                    - generic [ref=f14e617] [cursor=pointer]
+                    - generic [ref=f14e618] [cursor=pointer]
+                    - generic [ref=f14e619] [cursor=pointer]
+                    - generic [ref=f14e620] [cursor=pointer]
+                    - generic [ref=f14e621] [cursor=pointer]
+                    - generic [ref=f14e622] [cursor=pointer]
+                    - generic [ref=f14e623] [cursor=pointer]
+                    - generic [ref=f14e624] [cursor=pointer]
+                    - generic [ref=f14e625] [cursor=pointer]
+                    - generic [ref=f14e626] [cursor=pointer]
+                    - generic [ref=f14e627] [cursor=pointer]
+                    - generic [ref=f14e628] [cursor=pointer]
+                    - generic [ref=f14e629] [cursor=pointer]
+                    - generic [ref=f14e630] [cursor=pointer]
+                    - generic [ref=f14e631] [cursor=pointer]
+                    - generic [ref=f14e632] [cursor=pointer]
+                    - generic [ref=f14e633] [cursor=pointer]
+                    - generic [ref=f14e634] [cursor=pointer]
+                    - generic [ref=f14e635] [cursor=pointer]
+                    - generic [ref=f14e636] [cursor=pointer]
+                    - generic [ref=f14e637] [cursor=pointer]
+                    - generic [ref=f14e638] [cursor=pointer]
+                    - generic [ref=f14e639] [cursor=pointer]
+                    - generic [ref=f14e640] [cursor=pointer]
+                    - generic [ref=f14e641] [cursor=pointer]
+                    - generic [ref=f14e642] [cursor=pointer]
+                    - generic [ref=f14e643] [cursor=pointer]
+                    - generic [ref=f14e644] [cursor=pointer]
+                    - generic [ref=f14e645] [cursor=pointer]
+                    - generic [ref=f14e646] [cursor=pointer]
+                    - generic [ref=f14e647] [cursor=pointer]
+                    - generic [ref=f14e648] [cursor=pointer]
+                    - generic [ref=f14e649] [cursor=pointer]
+                    - generic [ref=f14e650] [cursor=pointer]
+                    - generic [ref=f14e651] [cursor=pointer]
+                    - generic [ref=f14e652] [cursor=pointer]
+                    - generic [ref=f14e653] [cursor=pointer]
+                    - generic [ref=f14e654] [cursor=pointer]
+                    - generic [ref=f14e655] [cursor=pointer]
+                    - generic [ref=f14e656] [cursor=pointer]
+                    - generic [ref=f14e657] [cursor=pointer]
+                    - generic [ref=f14e658] [cursor=pointer]
+                    - generic [ref=f14e659] [cursor=pointer]
+                    - generic [ref=f14e660] [cursor=pointer]
+                    - generic [ref=f14e661] [cursor=pointer]
+                    - generic [ref=f14e662] [cursor=pointer]
+                    - generic [ref=f14e663] [cursor=pointer]
+                    - generic [ref=f14e664] [cursor=pointer]
+                    - generic [ref=f14e665] [cursor=pointer]
+                    - generic [ref=f14e666] [cursor=pointer]
+                    - generic [ref=f14e667] [cursor=pointer]
+                    - generic [ref=f14e668] [cursor=pointer]
+                    - generic [ref=f14e669] [cursor=pointer]
+                    - generic [ref=f14e670] [cursor=pointer]
+                    - generic [ref=f14e671] [cursor=pointer]
+                    - generic [ref=f14e672] [cursor=pointer]
+                    - generic [ref=f14e673] [cursor=pointer]
+                    - generic [ref=f14e674] [cursor=pointer]
+                    - generic [ref=f14e675] [cursor=pointer]
+                    - generic [ref=f14e676] [cursor=pointer]
+                    - generic [ref=f14e677] [cursor=pointer]
+                    - generic [ref=f14e678] [cursor=pointer]
+                    - generic [ref=f14e679] [cursor=pointer]
+                    - generic [ref=f14e680] [cursor=pointer]
+                    - generic [ref=f14e681] [cursor=pointer]
+                    - generic [ref=f14e682] [cursor=pointer]
+                    - generic [ref=f14e683] [cursor=pointer]
+                    - generic [ref=f14e684] [cursor=pointer]
+                    - generic [ref=f14e685] [cursor=pointer]
+                    - generic [ref=f14e686] [cursor=pointer]
+                    - generic [ref=f14e687] [cursor=pointer]
+                    - generic [ref=f14e688] [cursor=pointer]
+                    - generic [ref=f14e689] [cursor=pointer]
+                    - generic [ref=f14e690] [cursor=pointer]
+                    - generic [ref=f14e691] [cursor=pointer]
+                    - generic [ref=f14e692] [cursor=pointer]
+                    - generic [ref=f14e693] [cursor=pointer]
+                    - generic [ref=f14e694] [cursor=pointer]
+                    - generic [ref=f14e695] [cursor=pointer]
+                    - generic [ref=f14e696] [cursor=pointer]
+                    - generic [ref=f14e697] [cursor=pointer]
+                    - generic [ref=f14e698] [cursor=pointer]
+                    - generic [ref=f14e699] [cursor=pointer]
+                    - generic [ref=f14e700] [cursor=pointer]
+                    - generic [ref=f14e701] [cursor=pointer]
+                    - generic [ref=f14e702] [cursor=pointer]
+                    - generic [ref=f14e703] [cursor=pointer]
+                    - generic [ref=f14e704] [cursor=pointer]
+                    - generic [ref=f14e705] [cursor=pointer]
+                    - generic [ref=f14e706] [cursor=pointer]
+                    - generic [ref=f14e707] [cursor=pointer]
+                    - generic [ref=f14e708] [cursor=pointer]
+                    - generic [ref=f14e709] [cursor=pointer]
+                    - generic [ref=f14e710] [cursor=pointer]
+                    - generic [ref=f14e711] [cursor=pointer]
+                    - generic [ref=f14e712] [cursor=pointer]
+                    - generic [ref=f14e713] [cursor=pointer]
+                    - generic [ref=f14e714] [cursor=pointer]
+                    - generic [ref=f14e715] [cursor=pointer]
+                    - generic [ref=f14e716] [cursor=pointer]
+                    - generic [ref=f14e717] [cursor=pointer]
+                    - generic [ref=f14e718] [cursor=pointer]
+                    - generic [ref=f14e719] [cursor=pointer]
+                    - generic [ref=f14e720] [cursor=pointer]
+                    - generic [ref=f14e721] [cursor=pointer]
+                    - generic [ref=f14e722] [cursor=pointer]
+                    - generic [ref=f14e723] [cursor=pointer]
+                    - generic [ref=f14e724] [cursor=pointer]
+                    - generic [ref=f14e725] [cursor=pointer]
+                    - generic [ref=f14e726] [cursor=pointer]
+                    - generic [ref=f14e727] [cursor=pointer]
+                    - generic [ref=f14e728] [cursor=pointer]
+                    - generic [ref=f14e729] [cursor=pointer]
+                    - generic [ref=f14e730] [cursor=pointer]
+                    - generic [ref=f14e731] [cursor=pointer]
+                    - generic [ref=f14e732] [cursor=pointer]
+                    - generic [ref=f14e733] [cursor=pointer]
+                    - generic [ref=f14e734] [cursor=pointer]
+                    - generic [ref=f14e735] [cursor=pointer]
+                    - generic [ref=f14e736] [cursor=pointer]
+                    - generic [ref=f14e737] [cursor=pointer]
+                    - generic [ref=f14e738] [cursor=pointer]
+                    - generic [ref=f14e739] [cursor=pointer]
+                    - generic [ref=f14e740] [cursor=pointer]
+                    - generic [ref=f14e741] [cursor=pointer]
+                    - generic [ref=f14e742] [cursor=pointer]
+                    - generic [ref=f14e743] [cursor=pointer]
+                    - generic [ref=f14e744] [cursor=pointer]
+                    - generic [ref=f14e745] [cursor=pointer]
+                    - generic [ref=f14e746] [cursor=pointer]
+                    - generic [ref=f14e747] [cursor=pointer]
+                    - generic [ref=f14e748] [cursor=pointer]
+                    - generic [ref=f14e749] [cursor=pointer]
+                    - generic [ref=f14e750] [cursor=pointer]
+                    - generic [ref=f14e751] [cursor=pointer]
+                    - generic [ref=f14e752] [cursor=pointer]
+                    - generic [ref=f14e753] [cursor=pointer]
+                    - generic [ref=f14e754] [cursor=pointer]
+                    - generic [ref=f14e755] [cursor=pointer]
+                    - generic [ref=f14e756] [cursor=pointer]
+                    - generic [ref=f14e757] [cursor=pointer]
+                    - generic [ref=f14e758] [cursor=pointer]
+                    - generic [ref=f14e759] [cursor=pointer]
+                    - generic [ref=f14e760] [cursor=pointer]
+                    - generic [ref=f14e761] [cursor=pointer]
+                    - generic [ref=f14e762] [cursor=pointer]
+                    - generic [ref=f14e763] [cursor=pointer]
+                    - generic [ref=f14e764] [cursor=pointer]
+                    - generic [ref=f14e765] [cursor=pointer]
+                    - generic [ref=f14e766] [cursor=pointer]
+                    - generic [ref=f14e767] [cursor=pointer]
+                    - generic [ref=f14e768] [cursor=pointer]
+                    - generic [ref=f14e769] [cursor=pointer]
+                    - generic [ref=f14e770] [cursor=pointer]
+                    - generic [ref=f14e771] [cursor=pointer]
+                    - generic [ref=f14e772] [cursor=pointer]
+                    - generic [ref=f14e773] [cursor=pointer]
+                    - generic [ref=f14e774] [cursor=pointer]
+                    - generic [ref=f14e775] [cursor=pointer]
+                    - generic [ref=f14e776] [cursor=pointer]
+                    - generic [ref=f14e777] [cursor=pointer]
+                    - generic [ref=f14e778] [cursor=pointer]
+                    - generic [ref=f14e779] [cursor=pointer]
+                    - generic [ref=f14e780] [cursor=pointer]
+                    - generic [ref=f14e781] [cursor=pointer]
+                    - generic [ref=f14e782] [cursor=pointer]
+                    - generic [ref=f14e783] [cursor=pointer]
+                    - generic [ref=f14e784] [cursor=pointer]
+                    - generic [ref=f14e785] [cursor=pointer]
+                    - generic [ref=f14e786] [cursor=pointer]
+                    - generic [ref=f14e787] [cursor=pointer]
+                    - generic [ref=f14e788] [cursor=pointer]
+                    - generic [ref=f14e789] [cursor=pointer]
+                    - generic [ref=f14e790] [cursor=pointer]
+                    - generic [ref=f14e791] [cursor=pointer]
+                    - generic [ref=f14e792] [cursor=pointer]
+                    - generic [ref=f14e793] [cursor=pointer]
+                    - generic [ref=f14e794] [cursor=pointer]
+                    - generic [ref=f14e795] [cursor=pointer]
+                    - generic [ref=f14e796] [cursor=pointer]
+                    - generic [ref=f14e797] [cursor=pointer]
+                    - generic [ref=f14e798] [cursor=pointer]
+                    - generic [ref=f14e799] [cursor=pointer]
+                    - generic [ref=f14e800] [cursor=pointer]
+                    - generic [ref=f14e801] [cursor=pointer]
+                    - generic [ref=f14e802] [cursor=pointer]
+                    - generic [ref=f14e803] [cursor=pointer]
+                    - generic [ref=f14e804] [cursor=pointer]
+                    - generic [ref=f14e805] [cursor=pointer]
+                    - generic [ref=f14e806] [cursor=pointer]
+                    - generic [ref=f14e807] [cursor=pointer]
+                    - generic [ref=f14e808] [cursor=pointer]
+                    - generic [ref=f14e809] [cursor=pointer]
+                    - generic [ref=f14e810] [cursor=pointer]
+                    - generic [ref=f14e811] [cursor=pointer]
+                    - generic [ref=f14e812] [cursor=pointer]
+                    - generic [ref=f14e813] [cursor=pointer]
+                    - generic [ref=f14e814] [cursor=pointer]
+                    - generic [ref=f14e815] [cursor=pointer]
+                    - generic [ref=f14e816] [cursor=pointer]
+                    - generic [ref=f14e817] [cursor=pointer]
+                    - generic [ref=f14e818] [cursor=pointer]
+                    - generic [ref=f14e819] [cursor=pointer]
+                    - generic [ref=f14e820] [cursor=pointer]
+                    - generic [ref=f14e821] [cursor=pointer]
+                    - generic [ref=f14e822] [cursor=pointer]
+                    - generic [ref=f14e823] [cursor=pointer]
+                    - generic [ref=f14e824] [cursor=pointer]
+                    - generic [ref=f14e825] [cursor=pointer]
+                    - generic [ref=f14e826] [cursor=pointer]
+                    - generic [ref=f14e827] [cursor=pointer]
+                    - generic [ref=f14e828] [cursor=pointer]
+                    - generic [ref=f14e829] [cursor=pointer]
+                    - generic [ref=f14e830] [cursor=pointer]
+                    - generic [ref=f14e831] [cursor=pointer]
+                    - generic [ref=f14e832] [cursor=pointer]
+                    - generic [ref=f14e833] [cursor=pointer]
+                    - generic [ref=f14e834] [cursor=pointer]
+                    - generic [ref=f14e835] [cursor=pointer]
+                    - generic [ref=f14e836] [cursor=pointer]
+                    - generic [ref=f14e837] [cursor=pointer]
+                    - generic [ref=f14e838] [cursor=pointer]
+                    - generic [ref=f14e839] [cursor=pointer]
+                    - generic [ref=f14e840] [cursor=pointer]
+                    - generic [ref=f14e841] [cursor=pointer]
+                    - generic [ref=f14e842] [cursor=pointer]
+                    - generic [ref=f14e843] [cursor=pointer]
+                    - generic [ref=f14e844] [cursor=pointer]
+                    - generic [ref=f14e845] [cursor=pointer]
+                    - generic [ref=f14e846] [cursor=pointer]
+                    - generic [ref=f14e847] [cursor=pointer]
+                    - generic [ref=f14e848] [cursor=pointer]
+                    - generic [ref=f14e849] [cursor=pointer]
+                    - generic [ref=f14e850] [cursor=pointer]
+                    - generic [ref=f14e851] [cursor=pointer]
+                    - generic [ref=f14e852] [cursor=pointer]
+                    - generic [ref=f14e853] [cursor=pointer]
+                    - generic [ref=f14e854] [cursor=pointer]
+                    - generic [ref=f14e855] [cursor=pointer]
+                    - generic [ref=f14e856] [cursor=pointer]
+                    - generic [ref=f14e857] [cursor=pointer]
+                    - generic [ref=f14e858] [cursor=pointer]
+                    - generic [ref=f14e859] [cursor=pointer]
+                    - generic [ref=f14e860] [cursor=pointer]
+                    - generic [ref=f14e861] [cursor=pointer]
+                    - generic [ref=f14e862] [cursor=pointer]
+                    - generic [ref=f14e863] [cursor=pointer]
+                    - generic [ref=f14e864] [cursor=pointer]
+                    - generic [ref=f14e865] [cursor=pointer]
+                    - generic [ref=f14e866] [cursor=pointer]
+                    - generic [ref=f14e867] [cursor=pointer]
+                    - generic [ref=f14e868] [cursor=pointer]
+                    - generic [ref=f14e869] [cursor=pointer]
+                    - generic [ref=f14e870] [cursor=pointer]
+                    - generic [ref=f14e871] [cursor=pointer]
+                    - generic [ref=f14e872] [cursor=pointer]
+                    - generic [ref=f14e873] [cursor=pointer]
+                    - generic [ref=f14e874] [cursor=pointer]
+                    - generic [ref=f14e875] [cursor=pointer]
+                    - generic [ref=f14e876] [cursor=pointer]
+                    - generic [ref=f14e877] [cursor=pointer]
+                    - generic [ref=f14e878] [cursor=pointer]
+                    - generic [ref=f14e879] [cursor=pointer]
+                    - generic [ref=f14e880] [cursor=pointer]
+                    - generic [ref=f14e881] [cursor=pointer]
+                    - generic [ref=f14e882] [cursor=pointer]
+                    - generic [ref=f14e883] [cursor=pointer]
+                    - generic [ref=f14e884] [cursor=pointer]
+                    - generic [ref=f14e885] [cursor=pointer]
+                    - generic [ref=f14e886] [cursor=pointer]
+                    - generic [ref=f14e887] [cursor=pointer]
+                    - generic [ref=f14e888] [cursor=pointer]
+                    - generic [ref=f14e889] [cursor=pointer]
+                    - generic [ref=f14e890] [cursor=pointer]
+                    - generic [ref=f14e891] [cursor=pointer]
+                    - generic [ref=f14e892] [cursor=pointer]
+                    - generic [ref=f14e893] [cursor=pointer]
+                    - generic [ref=f14e894] [cursor=pointer]
+                    - generic [ref=f14e895] [cursor=pointer]
+                    - generic [ref=f14e896] [cursor=pointer]
+                    - generic [ref=f14e897] [cursor=pointer]
+                    - generic [ref=f14e898] [cursor=pointer]
+                    - generic [ref=f14e899] [cursor=pointer]
+                    - generic [ref=f14e900] [cursor=pointer]
+                    - generic [ref=f14e901] [cursor=pointer]
+                    - generic [ref=f14e902] [cursor=pointer]
+                    - generic [ref=f14e903] [cursor=pointer]
+                    - generic [ref=f14e904] [cursor=pointer]
+                    - generic [ref=f14e905] [cursor=pointer]
+                    - generic [ref=f14e906] [cursor=pointer]
+                    - generic [ref=f14e907] [cursor=pointer]
+                    - generic [ref=f14e908] [cursor=pointer]
+                    - generic [ref=f14e909] [cursor=pointer]
+                    - generic [ref=f14e910] [cursor=pointer]
+                    - generic [ref=f14e911] [cursor=pointer]
+                    - generic [ref=f14e912] [cursor=pointer]
+                    - generic [ref=f14e913] [cursor=pointer]
+                    - generic [ref=f14e914] [cursor=pointer]
+                    - generic [ref=f14e915] [cursor=pointer]
+                    - generic [ref=f14e916] [cursor=pointer]
+                    - generic [ref=f14e917] [cursor=pointer]
+                    - generic [ref=f14e918] [cursor=pointer]
+                    - generic [ref=f14e919] [cursor=pointer]
+                    - generic [ref=f14e920] [cursor=pointer]
+                    - generic [ref=f14e921] [cursor=pointer]
+                    - generic [ref=f14e922] [cursor=pointer]
+                    - generic [ref=f14e923] [cursor=pointer]
+                    - generic [ref=f14e924] [cursor=pointer]
+                    - generic [ref=f14e925] [cursor=pointer]
+                    - generic [ref=f14e926] [cursor=pointer]
+                    - generic [ref=f14e927] [cursor=pointer]
+                    - generic [ref=f14e928] [cursor=pointer]
+                    - generic [ref=f14e929] [cursor=pointer]
+                    - generic [ref=f14e930] [cursor=pointer]
+                    - generic [ref=f14e931] [cursor=pointer]
+                    - generic [ref=f14e932] [cursor=pointer]
+                    - generic [ref=f14e933] [cursor=pointer]
+                    - generic [ref=f14e934] [cursor=pointer]
+                    - generic [ref=f14e935] [cursor=pointer]
+                    - generic [ref=f14e936] [cursor=pointer]
+                    - generic [ref=f14e937] [cursor=pointer]
+                    - generic [ref=f14e938] [cursor=pointer]
+                    - generic [ref=f14e939] [cursor=pointer]
+                    - generic [ref=f14e940] [cursor=pointer]
+                    - generic [ref=f14e941] [cursor=pointer]
+                    - generic [ref=f14e942] [cursor=pointer]
+                    - generic [ref=f14e943] [cursor=pointer]
+                    - generic [ref=f14e944] [cursor=pointer]
+                    - generic [ref=f14e945] [cursor=pointer]
+                    - generic [ref=f14e946] [cursor=pointer]
+                    - generic [ref=f14e947] [cursor=pointer]
+                    - generic [ref=f14e948] [cursor=pointer]
+                    - generic [ref=f14e949] [cursor=pointer]
+                    - generic [ref=f14e950] [cursor=pointer]
+                    - generic [ref=f14e951] [cursor=pointer]
+                    - generic [ref=f14e952] [cursor=pointer]
+                    - generic [ref=f14e953] [cursor=pointer]
+                    - generic [ref=f14e954] [cursor=pointer]
+                    - generic [ref=f14e955] [cursor=pointer]
+                    - generic [ref=f14e956] [cursor=pointer]
+                    - generic [ref=f14e957] [cursor=pointer]
+                    - generic [ref=f14e958] [cursor=pointer]
+                    - generic [ref=f14e959] [cursor=pointer]
+                    - generic [ref=f14e960] [cursor=pointer]
+                    - generic [ref=f14e961] [cursor=pointer]
+                    - generic [ref=f14e962] [cursor=pointer]
+                    - generic [ref=f14e963] [cursor=pointer]
+                    - generic [ref=f14e964] [cursor=pointer]
+                    - generic [ref=f14e965] [cursor=pointer]
+                    - generic [ref=f14e966] [cursor=pointer]
+                    - generic [ref=f14e967] [cursor=pointer]
+                    - generic [ref=f14e968] [cursor=pointer]
+                    - generic [ref=f14e969] [cursor=pointer]
+                    - generic [ref=f14e970] [cursor=pointer]
+                    - generic [ref=f14e971] [cursor=pointer]
+                    - generic [ref=f14e972] [cursor=pointer]
+                    - generic [ref=f14e973] [cursor=pointer]
+                    - generic [ref=f14e974] [cursor=pointer]
+                    - generic [ref=f14e975] [cursor=pointer]
+                    - generic [ref=f14e976] [cursor=pointer]
+                    - generic [ref=f14e977] [cursor=pointer]
+                    - generic [ref=f14e978] [cursor=pointer]
+                    - generic [ref=f14e979] [cursor=pointer]
+                    - generic [ref=f14e980] [cursor=pointer]
+                    - generic [ref=f14e981] [cursor=pointer]
+                    - generic [ref=f14e982] [cursor=pointer]
+                    - generic [ref=f14e983] [cursor=pointer]
+                    - generic [ref=f14e984] [cursor=pointer]
+                    - generic [ref=f14e985] [cursor=pointer]
+                    - generic [ref=f14e986] [cursor=pointer]
+                    - generic [ref=f14e987] [cursor=pointer]
+                    - generic [ref=f14e988] [cursor=pointer]
+                    - generic [ref=f14e989] [cursor=pointer]
+                    - generic [ref=f14e990] [cursor=pointer]
+                    - generic [ref=f14e991] [cursor=pointer]
+                    - generic [ref=f14e992] [cursor=pointer]
+                    - generic [ref=f14e993] [cursor=pointer]
+                    - generic [ref=f14e994] [cursor=pointer]
+                    - generic [ref=f14e995] [cursor=pointer]
+                    - generic [ref=f14e996] [cursor=pointer]
+                    - generic [ref=f14e997] [cursor=pointer]
+                    - generic [ref=f14e998] [cursor=pointer]
+                    - generic [ref=f14e999] [cursor=pointer]
+                    - generic [ref=f14e1000] [cursor=pointer]
+                    - generic [ref=f14e1001] [cursor=pointer]
+                    - generic [ref=f14e1002] [cursor=pointer]
+                    - generic [ref=f14e1003] [cursor=pointer]
+                    - generic [ref=f14e1004] [cursor=pointer]
+                    - generic [ref=f14e1005] [cursor=pointer]
+                    - generic [ref=f14e1006] [cursor=pointer]
+                    - generic [ref=f14e1007] [cursor=pointer]
+                    - generic [ref=f14e1008] [cursor=pointer]
+                    - generic [ref=f14e1009] [cursor=pointer]
+                    - generic [ref=f14e1010] [cursor=pointer]
+                    - generic [ref=f14e1011] [cursor=pointer]
+                    - generic [ref=f14e1012] [cursor=pointer]
+                    - generic [ref=f14e1013] [cursor=pointer]
+                    - generic [ref=f14e1014] [cursor=pointer]
+                    - generic [ref=f14e1015] [cursor=pointer]
+                    - generic [ref=f14e1016] [cursor=pointer]
+                    - generic [ref=f14e1017] [cursor=pointer]
+                    - generic [ref=f14e1018] [cursor=pointer]
+                    - generic [ref=f14e1019] [cursor=pointer]
+                    - generic [ref=f14e1020] [cursor=pointer]
+                    - generic [ref=f14e1021] [cursor=pointer]
+                    - generic [ref=f14e1022] [cursor=pointer]
+                    - generic [ref=f14e1023] [cursor=pointer]
+                    - generic [ref=f14e1024] [cursor=pointer]
+                    - generic [ref=f14e1025] [cursor=pointer]
+                    - generic [ref=f14e1026] [cursor=pointer]
+                    - generic [ref=f14e1027] [cursor=pointer]
+                    - generic [ref=f14e1028] [cursor=pointer]
+                    - generic [ref=f14e1029] [cursor=pointer]
+                    - generic [ref=f14e1030] [cursor=pointer]
+                    - generic [ref=f14e1031] [cursor=pointer]
+                    - generic [ref=f14e1032] [cursor=pointer]
+                    - generic [ref=f14e1033] [cursor=pointer]
+                    - generic [ref=f14e1034] [cursor=pointer]
+                    - generic [ref=f14e1035] [cursor=pointer]
+                    - generic [ref=f14e1036] [cursor=pointer]
+                    - generic [ref=f14e1037] [cursor=pointer]
+                    - generic [ref=f14e1038] [cursor=pointer]
+                    - generic [ref=f14e1039] [cursor=pointer]
+                    - generic [ref=f14e1040] [cursor=pointer]
+                    - generic [ref=f14e1041] [cursor=pointer]
+                    - generic [ref=f14e1042] [cursor=pointer]
+                    - generic [ref=f14e1043] [cursor=pointer]
+                    - generic [ref=f14e1044] [cursor=pointer]
+                    - generic [ref=f14e1045] [cursor=pointer]
+                    - generic [ref=f14e1046] [cursor=pointer]
+                    - generic [ref=f14e1047] [cursor=pointer]
+                    - generic [ref=f14e1048] [cursor=pointer]
+                    - generic [ref=f14e1049] [cursor=pointer]
+                    - generic [ref=f14e1050] [cursor=pointer]
+                    - generic [ref=f14e1051] [cursor=pointer]
+                    - generic [ref=f14e1052] [cursor=pointer]
+                    - generic [ref=f14e1053] [cursor=pointer]
+                    - generic [ref=f14e1054] [cursor=pointer]
+                    - generic [ref=f14e1055] [cursor=pointer]
+                    - generic [ref=f14e1056] [cursor=pointer]
+                    - generic [ref=f14e1057] [cursor=pointer]
+                    - generic [ref=f14e1058] [cursor=pointer]
+                    - generic [ref=f14e1059] [cursor=pointer]
+                    - generic [ref=f14e1060] [cursor=pointer]
+                    - generic [ref=f14e1061] [cursor=pointer]
+                    - generic [ref=f14e1062] [cursor=pointer]
+                    - generic [ref=f14e1063] [cursor=pointer]
+                    - generic [ref=f14e1064] [cursor=pointer]
+                    - generic [ref=f14e1065] [cursor=pointer]
+                    - generic [ref=f14e1066] [cursor=pointer]
+                    - generic [ref=f14e1067] [cursor=pointer]
+                    - generic [ref=f14e1068] [cursor=pointer]
+                    - generic [ref=f14e1069] [cursor=pointer]
+                    - generic [ref=f14e1070] [cursor=pointer]
+                    - generic [ref=f14e1071] [cursor=pointer]
+                    - generic [ref=f14e1072] [cursor=pointer]
+                    - generic [ref=f14e1073] [cursor=pointer]
+                    - generic [ref=f14e1074] [cursor=pointer]
+                    - generic [ref=f14e1075] [cursor=pointer]
+                    - generic [ref=f14e1076] [cursor=pointer]
+                    - generic [ref=f14e1077] [cursor=pointer]
+                    - generic [ref=f14e1078] [cursor=pointer]
+                    - generic [ref=f14e1079] [cursor=pointer]
+                    - generic [ref=f14e1080] [cursor=pointer]
+                    - generic [ref=f14e1081] [cursor=pointer]
+                    - generic [ref=f14e1082] [cursor=pointer]
+                    - generic [ref=f14e1083] [cursor=pointer]
+                    - generic [ref=f14e1084] [cursor=pointer]
+                    - generic [ref=f14e1085] [cursor=pointer]
+                    - generic [ref=f14e1086] [cursor=pointer]
+                    - generic [ref=f14e1087] [cursor=pointer]
+                    - generic [ref=f14e1088] [cursor=pointer]
+                    - generic [ref=f14e1089] [cursor=pointer]
+                    - generic [ref=f14e1090] [cursor=pointer]
+                    - generic [ref=f14e1091] [cursor=pointer]
+                    - generic [ref=f14e1092] [cursor=pointer]
+                    - generic [ref=f14e1093] [cursor=pointer]
+                    - generic [ref=f14e1094] [cursor=pointer]
+                    - generic [ref=f14e1095] [cursor=pointer]
+                    - generic [ref=f14e1096] [cursor=pointer]
+                    - generic [ref=f14e1097] [cursor=pointer]
+                    - generic [ref=f14e1098] [cursor=pointer]
+                    - generic [ref=f14e1099] [cursor=pointer]
+                    - generic [ref=f14e1100] [cursor=pointer]
+                    - generic [ref=f14e1101] [cursor=pointer]
+                    - generic [ref=f14e1102] [cursor=pointer]
+                    - generic [ref=f14e1103] [cursor=pointer]
+                    - generic [ref=f14e1104] [cursor=pointer]
+                    - generic [ref=f14e1105] [cursor=pointer]
+                    - generic [ref=f14e1106] [cursor=pointer]
+                    - generic [ref=f14e1107] [cursor=pointer]
+                    - generic [ref=f14e1108] [cursor=pointer]
+                    - generic [ref=f14e1109] [cursor=pointer]
+                    - generic [ref=f14e1110] [cursor=pointer]
+                    - generic [ref=f14e1111] [cursor=pointer]
+                    - generic [ref=f14e1112] [cursor=pointer]
+                    - generic [ref=f14e1113] [cursor=pointer]
+                    - generic [ref=f14e1114] [cursor=pointer]
+                    - generic [ref=f14e1115] [cursor=pointer]
+                    - generic [ref=f14e1116] [cursor=pointer]
+                    - generic [ref=f14e1117] [cursor=pointer]
+                    - generic [ref=f14e1118] [cursor=pointer]
+                    - generic [ref=f14e1119] [cursor=pointer]
+                    - generic [ref=f14e1120] [cursor=pointer]
+                    - generic [ref=f14e1121] [cursor=pointer]
+                    - generic [ref=f14e1122] [cursor=pointer]
+                    - generic [ref=f14e1123] [cursor=pointer]
+                    - generic [ref=f14e1124] [cursor=pointer]
+                    - generic [ref=f14e1125] [cursor=pointer]
+                    - generic [ref=f14e1126] [cursor=pointer]
+                    - generic [ref=f14e1127] [cursor=pointer]
+                    - generic [ref=f14e1128] [cursor=pointer]
+                    - generic [ref=f14e1129] [cursor=pointer]
+                    - generic [ref=f14e1130] [cursor=pointer]
+                    - generic [ref=f14e1131] [cursor=pointer]
+                    - generic [ref=f14e1132] [cursor=pointer]
+                    - generic [ref=f14e1133] [cursor=pointer]
+                    - generic [ref=f14e1134] [cursor=pointer]
+                    - generic [ref=f14e1135] [cursor=pointer]
+                    - generic [ref=f14e1136] [cursor=pointer]
+                    - generic [ref=f14e1137] [cursor=pointer]
+                    - generic [ref=f14e1138] [cursor=pointer]
+                    - generic [ref=f14e1139] [cursor=pointer]
+                    - generic [ref=f14e1140] [cursor=pointer]
+                    - generic [ref=f14e1141] [cursor=pointer]
+                    - generic [ref=f14e1142] [cursor=pointer]
+                    - generic [ref=f14e1143] [cursor=pointer]
+                    - generic [ref=f14e1144] [cursor=pointer]
+                    - generic [ref=f14e1145] [cursor=pointer]
+                    - generic [ref=f14e1146] [cursor=pointer]
+                    - generic [ref=f14e1147] [cursor=pointer]
+                    - generic [ref=f14e1148] [cursor=pointer]
+                    - generic [ref=f14e1149] [cursor=pointer]
+                    - generic [ref=f14e1150] [cursor=pointer]
+                    - generic [ref=f14e1151] [cursor=pointer]
+                    - generic [ref=f14e1152] [cursor=pointer]
+                    - generic [ref=f14e1153] [cursor=pointer]
+                    - generic [ref=f14e1154] [cursor=pointer]
+                    - generic [ref=f14e1155] [cursor=pointer]
+                    - generic [ref=f14e1156] [cursor=pointer]
+                    - generic [ref=f14e1157] [cursor=pointer]
+                    - generic [ref=f14e1158] [cursor=pointer]
+                    - generic [ref=f14e1159] [cursor=pointer]
+                    - generic [ref=f14e1160] [cursor=pointer]
+                    - generic [ref=f14e1161] [cursor=pointer]
+                    - generic [ref=f14e1162] [cursor=pointer]
+                    - generic [ref=f14e1163] [cursor=pointer]
+                    - generic [ref=f14e1164] [cursor=pointer]
+                    - generic [ref=f14e1165] [cursor=pointer]
+                    - generic [ref=f14e1166] [cursor=pointer]
+                    - generic [ref=f14e1167] [cursor=pointer]
+                    - generic [ref=f14e1168] [cursor=pointer]
+                    - generic [ref=f14e1169] [cursor=pointer]
+                    - generic [ref=f14e1170] [cursor=pointer]
+                    - generic [ref=f14e1171] [cursor=pointer]
+                    - generic [ref=f14e1172] [cursor=pointer]
+                    - generic [ref=f14e1173] [cursor=pointer]
+                    - generic [ref=f14e1174] [cursor=pointer]
+                    - generic [ref=f14e1175] [cursor=pointer]
+                    - generic [ref=f14e1176] [cursor=pointer]
+                    - generic [ref=f14e1177] [cursor=pointer]
+                    - generic [ref=f14e1178] [cursor=pointer]
+                    - generic [ref=f14e1179] [cursor=pointer]
+                    - generic [ref=f14e1180] [cursor=pointer]
+                    - generic [ref=f14e1181] [cursor=pointer]
+                    - generic [ref=f14e1182] [cursor=pointer]
+                    - generic [ref=f14e1183] [cursor=pointer]
+                    - generic [ref=f14e1184] [cursor=pointer]
+                    - generic [ref=f14e1185] [cursor=pointer]
+                    - generic [ref=f14e1186] [cursor=pointer]
+                    - generic [ref=f14e1187] [cursor=pointer]
+                    - generic [ref=f14e1188] [cursor=pointer]
+                    - generic [ref=f14e1189] [cursor=pointer]
+                    - generic [ref=f14e1190] [cursor=pointer]
+                    - generic [ref=f14e1191] [cursor=pointer]
+                    - generic [ref=f14e1192] [cursor=pointer]
+                    - generic [ref=f14e1193] [cursor=pointer]
+                    - generic [ref=f14e1194] [cursor=pointer]
+                    - generic [ref=f14e1195] [cursor=pointer]
+                    - generic [ref=f14e1196] [cursor=pointer]
+                    - generic [ref=f14e1197] [cursor=pointer]
+                    - generic [ref=f14e1198] [cursor=pointer]
+                    - generic [ref=f14e1199] [cursor=pointer]
+                    - generic [ref=f14e1200] [cursor=pointer]
+                    - generic [ref=f14e1201] [cursor=pointer]
+                    - generic [ref=f14e1202] [cursor=pointer]
+                    - generic [ref=f14e1203] [cursor=pointer]
+                    - generic [ref=f14e1204] [cursor=pointer]
+                    - generic [ref=f14e1205] [cursor=pointer]
+                    - generic [ref=f14e1206] [cursor=pointer]
+                    - generic [ref=f14e1207] [cursor=pointer]
+                    - generic [ref=f14e1208] [cursor=pointer]
+                    - generic [ref=f14e1209] [cursor=pointer]
+                    - generic [ref=f14e1210] [cursor=pointer]
+                    - generic [ref=f14e1211] [cursor=pointer]
+                    - generic [ref=f14e1212] [cursor=pointer]
+                    - generic [ref=f14e1213] [cursor=pointer]
+                    - generic [ref=f14e1214] [cursor=pointer]
+                    - generic [ref=f14e1215] [cursor=pointer]
+                    - generic [ref=f14e1216] [cursor=pointer]
+                    - generic [ref=f14e1217] [cursor=pointer]
+                    - generic [ref=f14e1218] [cursor=pointer]
+                    - generic [ref=f14e1219] [cursor=pointer]
+                    - generic [ref=f14e1220] [cursor=pointer]
+                    - generic [ref=f14e1221] [cursor=pointer]
+                    - generic [ref=f14e1222] [cursor=pointer]
+                    - generic [ref=f14e1223] [cursor=pointer]
+                    - generic [ref=f14e1224] [cursor=pointer]
+                    - generic [ref=f14e1225] [cursor=pointer]
+                    - generic [ref=f14e1226] [cursor=pointer]
+                    - generic [ref=f14e1227] [cursor=pointer]
+                    - generic [ref=f14e1228] [cursor=pointer]
+                    - generic [ref=f14e1229] [cursor=pointer]
+                    - generic [ref=f14e1230] [cursor=pointer]
+                    - generic [ref=f14e1231] [cursor=pointer]
+                    - generic [ref=f14e1232] [cursor=pointer]
+                    - generic [ref=f14e1233] [cursor=pointer]
+                    - generic [ref=f14e1234] [cursor=pointer]
+                    - generic [ref=f14e1235] [cursor=pointer]
+                    - generic [ref=f14e1236] [cursor=pointer]
+                    - generic [ref=f14e1237] [cursor=pointer]
+                    - generic [ref=f14e1238] [cursor=pointer]
+                    - generic [ref=f14e1239] [cursor=pointer]
+                    - generic [ref=f14e1240] [cursor=pointer]
+                    - generic [ref=f14e1241] [cursor=pointer]
+                    - generic [ref=f14e1242] [cursor=pointer]
+                    - generic [ref=f14e1243] [cursor=pointer]
+                    - generic [ref=f14e1244] [cursor=pointer]
+                    - generic [ref=f14e1245] [cursor=pointer]
+                    - generic [ref=f14e1246] [cursor=pointer]
+                    - generic [ref=f14e1247] [cursor=pointer]
+                    - generic [ref=f14e1248] [cursor=pointer]
+                    - generic [ref=f14e1249] [cursor=pointer]
+                    - generic [ref=f14e1250] [cursor=pointer]
+                    - generic [ref=f14e1251] [cursor=pointer]
+                    - generic [ref=f14e1252] [cursor=pointer]
+                    - generic [ref=f14e1253] [cursor=pointer]
+                    - generic [ref=f14e1254] [cursor=pointer]
+                    - generic [ref=f14e1255] [cursor=pointer]
+                    - generic [ref=f14e1256] [cursor=pointer]
+                    - generic [ref=f14e1257] [cursor=pointer]
+                    - generic [ref=f14e1258] [cursor=pointer]
+                    - generic [ref=f14e1259] [cursor=pointer]
+                    - generic [ref=f14e1260] [cursor=pointer]
+                    - generic [ref=f14e1261] [cursor=pointer]
+                    - generic [ref=f14e1262] [cursor=pointer]
+                    - generic [ref=f14e1263] [cursor=pointer]
+                    - generic [ref=f14e1264] [cursor=pointer]
+                    - generic [ref=f14e1265] [cursor=pointer]
+                    - generic [ref=f14e1266] [cursor=pointer]
+                    - generic [ref=f14e1267] [cursor=pointer]
+                    - generic [ref=f14e1268] [cursor=pointer]
+                    - generic [ref=f14e1269] [cursor=pointer]
+                    - generic [ref=f14e1270] [cursor=pointer]
+                    - generic [ref=f14e1271] [cursor=pointer]
+                    - generic [ref=f14e1272] [cursor=pointer]
+                    - generic [ref=f14e1273] [cursor=pointer]
+                    - generic [ref=f14e1274] [cursor=pointer]
+                    - generic [ref=f14e1275] [cursor=pointer]
+                    - generic [ref=f14e1276] [cursor=pointer]
+                    - generic [ref=f14e1277] [cursor=pointer]
+                    - generic [ref=f14e1278] [cursor=pointer]
+                    - generic [ref=f14e1279] [cursor=pointer]
+                    - generic [ref=f14e1280] [cursor=pointer]
+                    - generic [ref=f14e1281] [cursor=pointer]
+                    - generic [ref=f14e1282] [cursor=pointer]
+                    - generic [ref=f14e1283] [cursor=pointer]
+                    - generic [ref=f14e1284] [cursor=pointer]
+                    - generic [ref=f14e1285] [cursor=pointer]
+                    - generic [ref=f14e1286] [cursor=pointer]
+                    - generic [ref=f14e1287] [cursor=pointer]
+                    - generic [ref=f14e1288] [cursor=pointer]
+                    - generic [ref=f14e1289] [cursor=pointer]
+                    - generic [ref=f14e1290] [cursor=pointer]
+                    - generic [ref=f14e1291] [cursor=pointer]
+                    - generic [ref=f14e1292] [cursor=pointer]
+                    - generic [ref=f14e1293] [cursor=pointer]
+                    - generic [ref=f14e1294] [cursor=pointer]
+                    - generic [ref=f14e1295] [cursor=pointer]
+                    - generic [ref=f14e1296] [cursor=pointer]
+                    - generic [ref=f14e1297] [cursor=pointer]
+                    - generic [ref=f14e1298] [cursor=pointer]
+                    - generic [ref=f14e1299] [cursor=pointer]
+                    - generic [ref=f14e1300] [cursor=pointer]
+                    - generic [ref=f14e1301] [cursor=pointer]
+                    - generic [ref=f14e1302] [cursor=pointer]
+                    - generic [ref=f14e1303] [cursor=pointer]
+                    - generic [ref=f14e1304] [cursor=pointer]
+                    - generic [ref=f14e1305] [cursor=pointer]
+                    - generic [ref=f14e1306] [cursor=pointer]
+                    - generic [ref=f14e1307] [cursor=pointer]
+                    - generic [ref=f14e1308] [cursor=pointer]
+                    - generic [ref=f14e1309] [cursor=pointer]
+                    - generic [ref=f14e1310] [cursor=pointer]
+                    - generic [ref=f14e1311] [cursor=pointer]
+                    - generic [ref=f14e1312] [cursor=pointer]
+                    - generic [ref=f14e1313] [cursor=pointer]
+                    - generic [ref=f14e1314] [cursor=pointer]
+                    - generic [ref=f14e1315] [cursor=pointer]
+                    - generic [ref=f14e1316] [cursor=pointer]
+                    - generic [ref=f14e1317] [cursor=pointer]
+                    - generic [ref=f14e1318] [cursor=pointer]
+                    - generic [ref=f14e1319] [cursor=pointer]
+                    - generic [ref=f14e1320] [cursor=pointer]
+                    - generic [ref=f14e1321] [cursor=pointer]
+                    - generic [ref=f14e1322] [cursor=pointer]
+                    - generic [ref=f14e1323] [cursor=pointer]
+                    - generic [ref=f14e1324] [cursor=pointer]
+                    - generic [ref=f14e1325] [cursor=pointer]
+                    - generic [ref=f14e1326] [cursor=pointer]
+                    - generic [ref=f14e1327] [cursor=pointer]
+                    - generic [ref=f14e1328] [cursor=pointer]
+                    - generic [ref=f14e1329] [cursor=pointer]
+                    - generic [ref=f14e1330] [cursor=pointer]
+                    - generic [ref=f14e1331] [cursor=pointer]
+                    - generic [ref=f14e1332] [cursor=pointer]
+                    - generic [ref=f14e1333] [cursor=pointer]
+                    - generic [ref=f14e1334] [cursor=pointer]
+                    - generic [ref=f14e1335] [cursor=pointer]
+                    - generic [ref=f14e1336] [cursor=pointer]
+                    - generic [ref=f14e1337] [cursor=pointer]
+                    - generic [ref=f14e1338] [cursor=pointer]
+                    - generic [ref=f14e1339] [cursor=pointer]
+                    - generic [ref=f14e1340] [cursor=pointer]
+                    - generic [ref=f14e1341] [cursor=pointer]
+                    - generic [ref=f14e1342] [cursor=pointer]
+                    - generic [ref=f14e1343] [cursor=pointer]
+                    - generic [ref=f14e1344] [cursor=pointer]
+                    - generic [ref=f14e1345] [cursor=pointer]
+                    - generic [ref=f14e1346] [cursor=pointer]
+                    - generic [ref=f14e1347] [cursor=pointer]
+                    - generic [ref=f14e1348] [cursor=pointer]
+                    - generic [ref=f14e1349] [cursor=pointer]
+                    - generic [ref=f14e1350] [cursor=pointer]
+                    - generic [ref=f14e1351] [cursor=pointer]
+                    - generic [ref=f14e1352] [cursor=pointer]
+                    - generic [ref=f14e1353] [cursor=pointer]
+                    - generic [ref=f14e1354] [cursor=pointer]
+                    - generic [ref=f14e1355] [cursor=pointer]
+                    - generic [ref=f14e1356] [cursor=pointer]
+                    - generic [ref=f14e1357] [cursor=pointer]
+                    - generic [ref=f14e1358] [cursor=pointer]
+                    - generic [ref=f14e1359] [cursor=pointer]
+                    - generic [ref=f14e1360] [cursor=pointer]
+                    - generic [ref=f14e1361] [cursor=pointer]
+                    - generic [ref=f14e1362] [cursor=pointer]
+                    - generic [ref=f14e1363] [cursor=pointer]
+                    - generic [ref=f14e1364] [cursor=pointer]
+                    - generic [ref=f14e1365] [cursor=pointer]
+                    - generic [ref=f14e1366] [cursor=pointer]
+                    - generic [ref=f14e1367] [cursor=pointer]
+                    - generic [ref=f14e1368] [cursor=pointer]
+                    - generic [ref=f14e1369] [cursor=pointer]
+                    - generic [ref=f14e1370] [cursor=pointer]
+                    - generic [ref=f14e1371] [cursor=pointer]
+                    - generic [ref=f14e1372] [cursor=pointer]
+                    - generic [ref=f14e1373] [cursor=pointer]
+                    - generic [ref=f14e1374] [cursor=pointer]
+                    - generic [ref=f14e1375] [cursor=pointer]
+                    - generic [ref=f14e1376] [cursor=pointer]
+                    - generic [ref=f14e1377] [cursor=pointer]
+                    - generic [ref=f14e1378] [cursor=pointer]
+                    - generic [ref=f14e1379] [cursor=pointer]
+                    - generic [ref=f14e1380] [cursor=pointer]
+                    - generic [ref=f14e1381] [cursor=pointer]
+                    - generic [ref=f14e1382] [cursor=pointer]
+                    - generic [ref=f14e1383] [cursor=pointer]
+                    - generic [ref=f14e1384] [cursor=pointer]
+                    - generic [ref=f14e1385] [cursor=pointer]
+                    - generic [ref=f14e1386] [cursor=pointer]
+                    - generic [ref=f14e1387] [cursor=pointer]
+                    - generic [ref=f14e1388] [cursor=pointer]
+                    - generic [ref=f14e1389] [cursor=pointer]
+                    - generic [ref=f14e1390] [cursor=pointer]
+                    - generic [ref=f14e1391] [cursor=pointer]
+                    - generic [ref=f14e1392] [cursor=pointer]
+                    - generic [ref=f14e1393] [cursor=pointer]
+                    - generic [ref=f14e1394] [cursor=pointer]
+                    - generic [ref=f14e1395] [cursor=pointer]
+                    - generic [ref=f14e1396] [cursor=pointer]
+                    - generic [ref=f14e1397] [cursor=pointer]
+                    - generic [ref=f14e1398] [cursor=pointer]
+                    - generic [ref=f14e1399] [cursor=pointer]
+                    - generic [ref=f14e1400] [cursor=pointer]
+                    - generic [ref=f14e1401] [cursor=pointer]
+                    - generic [ref=f14e1402] [cursor=pointer]
+                    - generic [ref=f14e1403] [cursor=pointer]
+                    - generic [ref=f14e1404] [cursor=pointer]
+                    - generic [ref=f14e1405] [cursor=pointer]
+                    - generic [ref=f14e1406] [cursor=pointer]
+                    - generic [ref=f14e1407] [cursor=pointer]
+                    - generic [ref=f14e1408] [cursor=pointer]
+                    - generic [ref=f14e1409] [cursor=pointer]
+                    - generic [ref=f14e1410] [cursor=pointer]
+                    - generic [ref=f14e1411] [cursor=pointer]
+                    - generic [ref=f14e1412] [cursor=pointer]
+                    - generic [ref=f14e1413] [cursor=pointer]
+                    - generic [ref=f14e1414] [cursor=pointer]
+                    - generic [ref=f14e1415] [cursor=pointer]
+                    - generic [ref=f14e1416] [cursor=pointer]
+                    - generic [ref=f14e1417] [cursor=pointer]
+                    - generic [ref=f14e1418] [cursor=pointer]
+                    - generic [ref=f14e1419] [cursor=pointer]
+                    - generic [ref=f14e1420] [cursor=pointer]
+                    - generic [ref=f14e1421] [cursor=pointer]
+                    - generic [ref=f14e1422] [cursor=pointer]
+                    - generic [ref=f14e1423] [cursor=pointer]
+                    - generic [ref=f14e1424] [cursor=pointer]
+                    - generic [ref=f14e1425] [cursor=pointer]
+                    - generic [ref=f14e1426] [cursor=pointer]
+                    - generic [ref=f14e1427] [cursor=pointer]
+                    - generic [ref=f14e1428] [cursor=pointer]
+                    - generic [ref=f14e1429] [cursor=pointer]
+                    - generic [ref=f14e1430] [cursor=pointer]
+                    - generic [ref=f14e1431] [cursor=pointer]
+                    - generic [ref=f14e1432] [cursor=pointer]
+                    - generic [ref=f14e1433] [cursor=pointer]
+                    - generic [ref=f14e1434] [cursor=pointer]
+                    - generic [ref=f14e1435] [cursor=pointer]
+                    - generic [ref=f14e1436] [cursor=pointer]
+                    - generic [ref=f14e1437] [cursor=pointer]
+                    - generic [ref=f14e1438] [cursor=pointer]
+                    - generic [ref=f14e1439] [cursor=pointer]
+                    - generic [ref=f14e1440] [cursor=pointer]
+                    - generic [ref=f14e1441] [cursor=pointer]
+                    - generic [ref=f14e1442] [cursor=pointer]
+                    - generic [ref=f14e1443] [cursor=pointer]
+                    - generic [ref=f14e1444] [cursor=pointer]
+                    - generic [ref=f14e1445] [cursor=pointer]
+                    - generic [ref=f14e1446] [cursor=pointer]
+                    - generic [ref=f14e1447] [cursor=pointer]
+                    - generic [ref=f14e1448] [cursor=pointer]
+                    - generic [ref=f14e1449] [cursor=pointer]
+                    - generic [ref=f14e1450] [cursor=pointer]
+                    - generic [ref=f14e1451] [cursor=pointer]
+                    - generic [ref=f14e1452] [cursor=pointer]
+                    - generic [ref=f14e1453] [cursor=pointer]
+                    - generic [ref=f14e1454] [cursor=pointer]
+                    - generic [ref=f14e1455] [cursor=pointer]
+                    - generic [ref=f14e1456] [cursor=pointer]
+                    - generic [ref=f14e1457] [cursor=pointer]
+                    - generic [ref=f14e1458] [cursor=pointer]
+                    - generic [ref=f14e1459] [cursor=pointer]
+                    - generic [ref=f14e1460] [cursor=pointer]
+                    - generic [ref=f14e1461] [cursor=pointer]
+                    - generic [ref=f14e1462] [cursor=pointer]
+                    - generic [ref=f14e1463] [cursor=pointer]
+                    - generic [ref=f14e1464] [cursor=pointer]
+                    - generic [ref=f14e1465] [cursor=pointer]
+                    - generic [ref=f14e1466] [cursor=pointer]
+                    - generic [ref=f14e1467] [cursor=pointer]
+                    - generic [ref=f14e1468] [cursor=pointer]
+                    - generic [ref=f14e1469] [cursor=pointer]
+                    - generic [ref=f14e1470] [cursor=pointer]
+                    - generic [ref=f14e1471] [cursor=pointer]
+                    - generic [ref=f14e1472] [cursor=pointer]
+                    - generic [ref=f14e1473] [cursor=pointer]
+                    - generic [ref=f14e1474] [cursor=pointer]
+                    - generic [ref=f14e1475] [cursor=pointer]
+                    - generic [ref=f14e1476] [cursor=pointer]
+                    - generic [ref=f14e1477] [cursor=pointer]
+                    - generic [ref=f14e1478] [cursor=pointer]
+                    - generic [ref=f14e1479] [cursor=pointer]
+                    - generic [ref=f14e1480] [cursor=pointer]
+                    - generic [ref=f14e1481] [cursor=pointer]
+                    - generic [ref=f14e1482] [cursor=pointer]
+                    - generic [ref=f14e1483] [cursor=pointer]
+                    - generic [ref=f14e1484] [cursor=pointer]
+                    - generic [ref=f14e1485] [cursor=pointer]
+                    - generic [ref=f14e1486] [cursor=pointer]
+                    - generic [ref=f14e1487] [cursor=pointer]
+                    - generic [ref=f14e1488] [cursor=pointer]
+                    - generic [ref=f14e1489] [cursor=pointer]
+                    - generic [ref=f14e1490] [cursor=pointer]
+                    - generic [ref=f14e1491] [cursor=pointer]
+                    - generic [ref=f14e1492] [cursor=pointer]
+                    - generic [ref=f14e1493] [cursor=pointer]
+                    - generic [ref=f14e1494] [cursor=pointer]
+                    - generic [ref=f14e1495] [cursor=pointer]
+                    - generic [ref=f14e1496] [cursor=pointer]
+                    - generic [ref=f14e1497] [cursor=pointer]
+                    - generic [ref=f14e1498] [cursor=pointer]
+                    - generic [ref=f14e1499] [cursor=pointer]
+                    - generic [ref=f14e1500] [cursor=pointer]
+                    - generic [ref=f14e1501] [cursor=pointer]
+                    - generic [ref=f14e1502] [cursor=pointer]
+                    - generic [ref=f14e1503] [cursor=pointer]
+                    - generic [ref=f14e1504] [cursor=pointer]
+                    - generic [ref=f14e1505] [cursor=pointer]
+                    - generic [ref=f14e1506] [cursor=pointer]
+                    - generic [ref=f14e1507] [cursor=pointer]
+                    - generic [ref=f14e1508] [cursor=pointer]
+                    - generic [ref=f14e1509] [cursor=pointer]
+                    - generic [ref=f14e1510] [cursor=pointer]
+                    - generic [ref=f14e1511] [cursor=pointer]
+                    - generic [ref=f14e1512] [cursor=pointer]
+                    - generic [ref=f14e1513] [cursor=pointer]
+                    - generic [ref=f14e1514] [cursor=pointer]
+                    - generic [ref=f14e1515] [cursor=pointer]
+                    - generic [ref=f14e1516] [cursor=pointer]
+                    - generic [ref=f14e1517] [cursor=pointer]
+                    - generic [ref=f14e1518] [cursor=pointer]
+                    - generic [ref=f14e1519] [cursor=pointer]
+                    - generic [ref=f14e1520] [cursor=pointer]
+                    - generic [ref=f14e1521] [cursor=pointer]
+                    - generic [ref=f14e1522] [cursor=pointer]
+                    - generic [ref=f14e1523] [cursor=pointer]
+                    - generic [ref=f14e1524] [cursor=pointer]
+                    - generic [ref=f14e1525] [cursor=pointer]
+                    - generic [ref=f14e1526] [cursor=pointer]
+                    - generic [ref=f14e1527] [cursor=pointer]
+                    - generic [ref=f14e1528] [cursor=pointer]
+                    - generic [ref=f14e1529] [cursor=pointer]
+                    - generic [ref=f14e1530] [cursor=pointer]
+                    - generic [ref=f14e1531] [cursor=pointer]
+                    - generic [ref=f14e1532] [cursor=pointer]
+                    - generic [ref=f14e1533] [cursor=pointer]
+                    - generic [ref=f14e1534] [cursor=pointer]
+                    - generic [ref=f14e1535] [cursor=pointer]
+                    - generic [ref=f14e1536] [cursor=pointer]
+                    - generic [ref=f14e1537] [cursor=pointer]
+                    - generic [ref=f14e1538] [cursor=pointer]
+                    - generic [ref=f14e1539] [cursor=pointer]
+                    - generic [ref=f14e1540] [cursor=pointer]
+                    - generic [ref=f14e1541] [cursor=pointer]
+                    - generic [ref=f14e1542] [cursor=pointer]
+                    - generic [ref=f14e1543] [cursor=pointer]
+                    - generic [ref=f14e1544] [cursor=pointer]
+                    - generic [ref=f14e1545] [cursor=pointer]
+                    - generic [ref=f14e1546] [cursor=pointer]
+                    - generic [ref=f14e1547] [cursor=pointer]
+                    - generic [ref=f14e1548] [cursor=pointer]
+                    - generic [ref=f14e1549] [cursor=pointer]
+                    - generic [ref=f14e1550] [cursor=pointer]
+                    - generic [ref=f14e1551] [cursor=pointer]
+                    - generic [ref=f14e1552] [cursor=pointer]
+                    - generic [ref=f14e1553] [cursor=pointer]
+                    - generic [ref=f14e1554] [cursor=pointer]
+                    - generic [ref=f14e1555] [cursor=pointer]
+                    - generic [ref=f14e1556] [cursor=pointer]
+                    - generic [ref=f14e1557] [cursor=pointer]
+                    - generic [ref=f14e1558] [cursor=pointer]
+                    - generic [ref=f14e1559] [cursor=pointer]
+                    - generic [ref=f14e1560] [cursor=pointer]
+                    - generic [ref=f14e1561] [cursor=pointer]
+                    - generic [ref=f14e1562] [cursor=pointer]
+                    - generic [ref=f14e1563] [cursor=pointer]
+                    - generic [ref=f14e1564] [cursor=pointer]
+                    - generic [ref=f14e1565] [cursor=pointer]
+                    - generic [ref=f14e1566] [cursor=pointer]
+                    - generic [ref=f14e1567] [cursor=pointer]
+                    - generic [ref=f14e1568] [cursor=pointer]
+                    - generic [ref=f14e1569] [cursor=pointer]
+                    - generic [ref=f14e1570] [cursor=pointer]
+                    - generic [ref=f14e1571] [cursor=pointer]
+                    - generic [ref=f14e1572] [cursor=pointer]
+                    - generic [ref=f14e1573] [cursor=pointer]
+                    - generic [ref=f14e1574] [cursor=pointer]
+                    - generic [ref=f14e1575] [cursor=pointer]
+                    - generic [ref=f14e1576] [cursor=pointer]
+                    - generic [ref=f14e1577] [cursor=pointer]
+                    - generic [ref=f14e1578] [cursor=pointer]
+                    - generic [ref=f14e1579] [cursor=pointer]
+                    - generic [ref=f14e1580] [cursor=pointer]
+                    - generic [ref=f14e1581] [cursor=pointer]
+                    - generic [ref=f14e1582] [cursor=pointer]
+                    - generic [ref=f14e1583] [cursor=pointer]
+                    - generic [ref=f14e1584] [cursor=pointer]
+                    - generic [ref=f14e1585] [cursor=pointer]
+                    - generic [ref=f14e1586] [cursor=pointer]
+                    - generic [ref=f14e1587] [cursor=pointer]
+                    - generic [ref=f14e1588] [cursor=pointer]
+                    - generic [ref=f14e1589] [cursor=pointer]
+                    - generic [ref=f14e1590] [cursor=pointer]
+                    - generic [ref=f14e1591] [cursor=pointer]
+                    - generic [ref=f14e1592] [cursor=pointer]
+                    - generic [ref=f14e1593] [cursor=pointer]
+                    - generic [ref=f14e1594] [cursor=pointer]
+                    - generic [ref=f14e1595] [cursor=pointer]
+                    - generic [ref=f14e1596] [cursor=pointer]
+                    - generic [ref=f14e1597] [cursor=pointer]
+                    - generic [ref=f14e1598] [cursor=pointer]
+                    - generic [ref=f14e1599] [cursor=pointer]
+                    - generic [ref=f14e1600] [cursor=pointer]
+                    - generic [ref=f14e1601] [cursor=pointer]
+                    - generic [ref=f14e1602] [cursor=pointer]
+                    - generic [ref=f14e1603] [cursor=pointer]
+                    - generic [ref=f14e1604] [cursor=pointer]
+                    - generic [ref=f14e1605] [cursor=pointer]
+                    - generic [ref=f14e1606] [cursor=pointer]
+                    - generic [ref=f14e1607] [cursor=pointer]
+                    - generic [ref=f14e1608] [cursor=pointer]
+                    - generic [ref=f14e1609] [cursor=pointer]
+                    - generic [ref=f14e1610] [cursor=pointer]
+                    - generic [ref=f14e1611] [cursor=pointer]
+                    - generic [ref=f14e1612] [cursor=pointer]
+                    - generic [ref=f14e1613] [cursor=pointer]
+                    - generic [ref=f14e1614] [cursor=pointer]
+                    - generic [ref=f14e1615] [cursor=pointer]
+                    - generic [ref=f14e1616] [cursor=pointer]
+                    - generic [ref=f14e1617] [cursor=pointer]
+                    - generic [ref=f14e1618] [cursor=pointer]
+                    - generic [ref=f14e1619] [cursor=pointer]
+                    - generic [ref=f14e1620] [cursor=pointer]
+                    - generic [ref=f14e1621] [cursor=pointer]
+                    - generic [ref=f14e1622] [cursor=pointer]
+                    - generic [ref=f14e1623] [cursor=pointer]
+                    - generic [ref=f14e1624] [cursor=pointer]
+                    - generic [ref=f14e1625] [cursor=pointer]
+                    - generic [ref=f14e1626] [cursor=pointer]
+                    - generic [ref=f14e1627] [cursor=pointer]
+                    - generic [ref=f14e1628] [cursor=pointer]
+                    - generic [ref=f14e1629] [cursor=pointer]
+                    - generic [ref=f14e1630] [cursor=pointer]
+                    - generic [ref=f14e1631] [cursor=pointer]
+                    - generic [ref=f14e1632] [cursor=pointer]
+                    - generic [ref=f14e1633] [cursor=pointer]
+                    - generic [ref=f14e1634] [cursor=pointer]
+                    - generic [ref=f14e1635] [cursor=pointer]
+                    - generic [ref=f14e1636] [cursor=pointer]
+                    - generic [ref=f14e1637] [cursor=pointer]
+                    - generic [ref=f14e1638] [cursor=pointer]
+                    - generic [ref=f14e1639] [cursor=pointer]
+                    - generic [ref=f14e1640] [cursor=pointer]
+                    - generic [ref=f14e1641] [cursor=pointer]
+                    - generic [ref=f14e1642] [cursor=pointer]
+                    - generic [ref=f14e1643] [cursor=pointer]
+                    - generic [ref=f14e1644] [cursor=pointer]
+                    - generic [ref=f14e1645] [cursor=pointer]
+                    - generic [ref=f14e1646] [cursor=pointer]
+                    - generic [ref=f14e1647] [cursor=pointer]
+                    - generic [ref=f14e1648] [cursor=pointer]
+                    - generic [ref=f14e1649] [cursor=pointer]
+                    - generic [ref=f14e1650] [cursor=pointer]
+                    - generic [ref=f14e1651] [cursor=pointer]
+                    - generic [ref=f14e1652] [cursor=pointer]
+                    - generic [ref=f14e1653] [cursor=pointer]
+                    - generic [ref=f14e1654] [cursor=pointer]
+                    - generic [ref=f14e1655] [cursor=pointer]
+                    - generic [ref=f14e1656] [cursor=pointer]
+                    - generic [ref=f14e1657] [cursor=pointer]
+                    - generic [ref=f14e1658] [cursor=pointer]
+                    - generic [ref=f14e1659] [cursor=pointer]
+                    - generic [ref=f14e1660] [cursor=pointer]
+                    - generic [ref=f14e1661] [cursor=pointer]
+                    - generic [ref=f14e1662] [cursor=pointer]
+                    - generic [ref=f14e1663] [cursor=pointer]
+                    - generic [ref=f14e1664] [cursor=pointer]
+                    - generic [ref=f14e1665] [cursor=pointer]
+                    - generic [ref=f14e1666] [cursor=pointer]
+                    - generic [ref=f14e1667] [cursor=pointer]
+                    - generic [ref=f14e1668] [cursor=pointer]
+                    - generic [ref=f14e1669] [cursor=pointer]
+                    - generic [ref=f14e1670] [cursor=pointer]
+                    - generic [ref=f14e1671] [cursor=pointer]
+                    - generic [ref=f14e1672] [cursor=pointer]
+                    - generic [ref=f14e1673] [cursor=pointer]
+                    - generic [ref=f14e1674] [cursor=pointer]
+                    - generic [ref=f14e1675] [cursor=pointer]
+                    - generic [ref=f14e1676] [cursor=pointer]
+                    - generic [ref=f14e1677] [cursor=pointer]
+                    - generic [ref=f14e1678] [cursor=pointer]
+                    - generic [ref=f14e1679] [cursor=pointer]
+                    - generic [ref=f14e1680] [cursor=pointer]
+                    - generic [ref=f14e1681] [cursor=pointer]
+                    - generic [ref=f14e1682] [cursor=pointer]
+                    - generic [ref=f14e1683] [cursor=pointer]
+                    - generic [ref=f14e1684] [cursor=pointer]
+                    - generic [ref=f14e1685] [cursor=pointer]
+                    - generic [ref=f14e1686] [cursor=pointer]
+                    - generic [ref=f14e1687] [cursor=pointer]
+                    - generic [ref=f14e1688] [cursor=pointer]
+                    - generic [ref=f14e1689] [cursor=pointer]
+                    - generic [ref=f14e1690] [cursor=pointer]
+                    - generic [ref=f14e1691] [cursor=pointer]
+                    - generic [ref=f14e1692] [cursor=pointer]
+                    - generic [ref=f14e1693] [cursor=pointer]
+                    - generic [ref=f14e1694] [cursor=pointer]
+                    - generic [ref=f14e1695] [cursor=pointer]
+                    - generic [ref=f14e1696] [cursor=pointer]
+                    - generic [ref=f14e1697] [cursor=pointer]
+                    - generic [ref=f14e1698] [cursor=pointer]
+                    - generic [ref=f14e1699] [cursor=pointer]
+                    - generic [ref=f14e1700] [cursor=pointer]
+                    - generic [ref=f14e1701] [cursor=pointer]
+                    - generic [ref=f14e1702] [cursor=pointer]
+                    - generic [ref=f14e1703] [cursor=pointer]
+                    - generic [ref=f14e1704] [cursor=pointer]
+                    - generic [ref=f14e1705] [cursor=pointer]
+                    - generic [ref=f14e1706] [cursor=pointer]
+                    - generic [ref=f14e1707] [cursor=pointer]
+                    - generic [ref=f14e1708] [cursor=pointer]
+                    - generic [ref=f14e1709] [cursor=pointer]
+                    - generic [ref=f14e1710] [cursor=pointer]
+                    - generic [ref=f14e1711] [cursor=pointer]
+                    - generic [ref=f14e1712] [cursor=pointer]
+                    - generic [ref=f14e1713] [cursor=pointer]
+                    - generic [ref=f14e1714] [cursor=pointer]
+                    - generic [ref=f14e1715] [cursor=pointer]
+                    - generic [ref=f14e1716] [cursor=pointer]
+                    - generic [ref=f14e1717] [cursor=pointer]
+                    - generic [ref=f14e1718] [cursor=pointer]
+                    - generic [ref=f14e1719] [cursor=pointer]
+                    - generic [ref=f14e1720] [cursor=pointer]
+                    - generic [ref=f14e1721] [cursor=pointer]
+                    - generic [ref=f14e1722] [cursor=pointer]
+                    - generic [ref=f14e1723] [cursor=pointer]
+                    - generic [ref=f14e1724] [cursor=pointer]
+                    - generic [ref=f14e1725] [cursor=pointer]
+                    - generic [ref=f14e1726] [cursor=pointer]
+                    - generic [ref=f14e1727] [cursor=pointer]
+                    - generic [ref=f14e1728] [cursor=pointer]
+                    - generic [ref=f14e1729] [cursor=pointer]
+                    - generic [ref=f14e1730] [cursor=pointer]
+                    - generic [ref=f14e1731] [cursor=pointer]
+                    - generic [ref=f14e1732] [cursor=pointer]
+                    - generic [ref=f14e1733] [cursor=pointer]
+                    - generic [ref=f14e1734] [cursor=pointer]
+                    - generic [ref=f14e1735] [cursor=pointer]
+                    - generic [ref=f14e1736] [cursor=pointer]
+                    - generic [ref=f14e1737] [cursor=pointer]
+                    - generic [ref=f14e1738] [cursor=pointer]
+                    - generic [ref=f14e1739] [cursor=pointer]
+                    - generic [ref=f14e1740] [cursor=pointer]
+                    - generic [ref=f14e1741] [cursor=pointer]
+                    - generic [ref=f14e1742] [cursor=pointer]
+                    - generic [ref=f14e1743] [cursor=pointer]
+                    - generic [ref=f14e1744] [cursor=pointer]
+                    - generic [ref=f14e1745] [cursor=pointer]
+                    - generic [ref=f14e1746] [cursor=pointer]
+                    - generic [ref=f14e1747] [cursor=pointer]
+                    - generic [ref=f14e1748] [cursor=pointer]
+                    - generic [ref=f14e1749] [cursor=pointer]
+                    - generic [ref=f14e1750] [cursor=pointer]
+                    - generic [ref=f14e1751] [cursor=pointer]
+                    - generic [ref=f14e1752] [cursor=pointer]
+                    - generic [ref=f14e1753] [cursor=pointer]
+                    - generic [ref=f14e1754] [cursor=pointer]
+                    - generic [ref=f14e1755] [cursor=pointer]
+                    - generic [ref=f14e1756] [cursor=pointer]
+                    - generic [ref=f14e1757] [cursor=pointer]
+                    - generic [ref=f14e1758] [cursor=pointer]
+                    - generic [ref=f14e1759] [cursor=pointer]
+                    - generic [ref=f14e1760] [cursor=pointer]
+                    - generic [ref=f14e1761] [cursor=pointer]
+                    - generic [ref=f14e1762] [cursor=pointer]
+                    - generic [ref=f14e1763] [cursor=pointer]
+                    - generic [ref=f14e1764] [cursor=pointer]
+                    - generic [ref=f14e1765] [cursor=pointer]
+                    - generic [ref=f14e1766] [cursor=pointer]
+                    - generic [ref=f14e1767] [cursor=pointer]
+                    - generic [ref=f14e1768] [cursor=pointer]
+                    - generic [ref=f14e1769] [cursor=pointer]
+                    - generic [ref=f14e1770] [cursor=pointer]
+                    - generic [ref=f14e1771] [cursor=pointer]
+                    - generic [ref=f14e1772] [cursor=pointer]
+                    - generic [ref=f14e1773] [cursor=pointer]
+                    - generic [ref=f14e1774] [cursor=pointer]
+                    - generic [ref=f14e1775] [cursor=pointer]
+                    - generic [ref=f14e1776] [cursor=pointer]
+                    - generic [ref=f14e1777] [cursor=pointer]
+                    - generic [ref=f14e1778] [cursor=pointer]
+                    - generic [ref=f14e1779] [cursor=pointer]
+                    - generic [ref=f14e1780] [cursor=pointer]
+                    - generic [ref=f14e1781] [cursor=pointer]
+                    - generic [ref=f14e1782] [cursor=pointer]
+                    - generic [ref=f14e1783] [cursor=pointer]
+                    - generic [ref=f14e1784] [cursor=pointer]
+                    - generic [ref=f14e1785] [cursor=pointer]
+                    - generic [ref=f14e1786] [cursor=pointer]
+                    - generic [ref=f14e1787] [cursor=pointer]
+                    - generic [ref=f14e1788] [cursor=pointer]
+                    - generic [ref=f14e1789] [cursor=pointer]
+                    - generic [ref=f14e1790] [cursor=pointer]
+                    - generic [ref=f14e1791] [cursor=pointer]
+                    - generic [ref=f14e1792] [cursor=pointer]
+                    - generic [ref=f14e1793] [cursor=pointer]
+                    - generic [ref=f14e1794] [cursor=pointer]
+                    - generic [ref=f14e1795] [cursor=pointer]
+                    - generic [ref=f14e1796] [cursor=pointer]
+                    - generic [ref=f14e1797] [cursor=pointer]
+                    - generic [ref=f14e1798] [cursor=pointer]
+                    - generic [ref=f14e1799] [cursor=pointer]
+                    - generic [ref=f14e1800] [cursor=pointer]
+                    - generic [ref=f14e1801] [cursor=pointer]
+                    - generic [ref=f14e1802] [cursor=pointer]
+                    - generic [ref=f14e1803] [cursor=pointer]
+                    - generic [ref=f14e1804] [cursor=pointer]
+                    - generic [ref=f14e1805] [cursor=pointer]
+                    - generic [ref=f14e1806] [cursor=pointer]
+                    - generic [ref=f14e1807] [cursor=pointer]
+                    - generic [ref=f14e1808] [cursor=pointer]
+                    - generic [ref=f14e1809] [cursor=pointer]
+                    - generic [ref=f14e1810] [cursor=pointer]
+                    - generic [ref=f14e1811] [cursor=pointer]
+                    - generic [ref=f14e1812] [cursor=pointer]
+                    - generic [ref=f14e1813] [cursor=pointer]
+                    - generic [ref=f14e1814] [cursor=pointer]
+                    - generic [ref=f14e1815] [cursor=pointer]
+                    - generic [ref=f14e1816] [cursor=pointer]
+                    - generic [ref=f14e1817] [cursor=pointer]
+                    - generic [ref=f14e1818] [cursor=pointer]
+                    - generic [ref=f14e1819] [cursor=pointer]
+                    - generic [ref=f14e1820] [cursor=pointer]
+                    - generic [ref=f14e1821] [cursor=pointer]
+                    - generic [ref=f14e1822] [cursor=pointer]
+                    - generic [ref=f14e1823] [cursor=pointer]
+                    - generic [ref=f14e1824] [cursor=pointer]
+                    - generic [ref=f14e1825] [cursor=pointer]
+                    - generic [ref=f14e1826] [cursor=pointer]
+                    - generic [ref=f14e1827] [cursor=pointer]
+                    - generic [ref=f14e1828] [cursor=pointer]
+                    - generic [ref=f14e1829] [cursor=pointer]
+                    - generic [ref=f14e1830] [cursor=pointer]
+                    - generic [ref=f14e1831] [cursor=pointer]
+                    - generic [ref=f14e1832] [cursor=pointer]
+                    - generic [ref=f14e1833] [cursor=pointer]
+                    - generic [ref=f14e1834] [cursor=pointer]
+                    - generic [ref=f14e1835] [cursor=pointer]
+                    - generic [ref=f14e1836] [cursor=pointer]
+                    - generic [ref=f14e1837] [cursor=pointer]
+                    - generic [ref=f14e1838] [cursor=pointer]
+                    - generic [ref=f14e1839] [cursor=pointer]
+                    - generic [ref=f14e1840] [cursor=pointer]
+                    - generic [ref=f14e1841] [cursor=pointer]
+                    - generic [ref=f14e1842] [cursor=pointer]
+                    - generic [ref=f14e1843] [cursor=pointer]
+                    - generic [ref=f14e1844] [cursor=pointer]
+                    - generic [ref=f14e1845] [cursor=pointer]
+                    - generic [ref=f14e1846] [cursor=pointer]
+                    - generic [ref=f14e1847] [cursor=pointer]
+                    - generic [ref=f14e1848] [cursor=pointer]
+                    - generic [ref=f14e1849] [cursor=pointer]
+                    - generic [ref=f14e1850] [cursor=pointer]
+                    - generic [ref=f14e1851] [cursor=pointer]
+                    - generic [ref=f14e1852] [cursor=pointer]
+                    - generic [ref=f14e1853] [cursor=pointer]
+                    - generic [ref=f14e1854] [cursor=pointer]
+                    - generic [ref=f14e1855] [cursor=pointer]
+                    - generic [ref=f14e1856] [cursor=pointer]
+                    - generic [ref=f14e1857] [cursor=pointer]
+                    - generic [ref=f14e1858] [cursor=pointer]
+                    - generic [ref=f14e1859] [cursor=pointer]
+                    - generic [ref=f14e1860] [cursor=pointer]
+                    - generic [ref=f14e1861] [cursor=pointer]
+                    - generic [ref=f14e1862] [cursor=pointer]
+                    - generic [ref=f14e1863] [cursor=pointer]
+                    - generic [ref=f14e1864] [cursor=pointer]
+                    - generic [ref=f14e1865] [cursor=pointer]
+                    - generic [ref=f14e1866] [cursor=pointer]
+                    - generic [ref=f14e1867] [cursor=pointer]
+                    - generic [ref=f14e1868] [cursor=pointer]
+                    - generic [ref=f14e1869] [cursor=pointer]
+                    - generic [ref=f14e1870] [cursor=pointer]
+                    - generic [ref=f14e1871] [cursor=pointer]
+                    - generic [ref=f14e1872] [cursor=pointer]
+                    - generic [ref=f14e1873] [cursor=pointer]
+                    - generic [ref=f14e1874] [cursor=pointer]
+                    - generic [ref=f14e1875] [cursor=pointer]
+                    - generic [ref=f14e1876] [cursor=pointer]
+                    - generic [ref=f14e1877] [cursor=pointer]
+                    - generic [ref=f14e1878] [cursor=pointer]
+                    - generic [ref=f14e1879] [cursor=pointer]
+                    - generic [ref=f14e1880] [cursor=pointer]
+                    - generic [ref=f14e1881] [cursor=pointer]
+                    - generic [ref=f14e1882] [cursor=pointer]
+                    - generic [ref=f14e1883] [cursor=pointer]
+                    - generic [ref=f14e1884] [cursor=pointer]
+                    - generic [ref=f14e1885] [cursor=pointer]
+                    - generic [ref=f14e1886] [cursor=pointer]
+                    - generic [ref=f14e1887] [cursor=pointer]
+                    - generic [ref=f14e1888] [cursor=pointer]
+                    - generic [ref=f14e1889] [cursor=pointer]
+                    - generic [ref=f14e1890] [cursor=pointer]
+                    - generic [ref=f14e1891] [cursor=pointer]
+                    - generic [ref=f14e1892] [cursor=pointer]
+                    - generic [ref=f14e1893] [cursor=pointer]
+                    - generic [ref=f14e1894] [cursor=pointer]
+                    - generic [ref=f14e1895] [cursor=pointer]
+                    - generic [ref=f14e1896] [cursor=pointer]
+                    - generic [ref=f14e1897] [cursor=pointer]
+                    - generic [ref=f14e1898] [cursor=pointer]
+                    - generic [ref=f14e1899] [cursor=pointer]
+                    - generic [ref=f14e1900] [cursor=pointer]
+                    - generic [ref=f14e1901] [cursor=pointer]
+                    - generic [ref=f14e1902] [cursor=pointer]
+                    - generic [ref=f14e1903] [cursor=pointer]
+                    - generic [ref=f14e1904] [cursor=pointer]
+                    - generic [ref=f14e1905] [cursor=pointer]
+                    - generic [ref=f14e1906] [cursor=pointer]
+                    - generic [ref=f14e1907] [cursor=pointer]
+                    - generic [ref=f14e1908] [cursor=pointer]
+                    - generic [ref=f14e1909] [cursor=pointer]
+                    - generic [ref=f14e1910] [cursor=pointer]
+                    - generic [ref=f14e1911] [cursor=pointer]
+                    - generic [ref=f14e1912] [cursor=pointer]
+                    - generic [ref=f14e1913] [cursor=pointer]
+                    - generic [ref=f14e1914] [cursor=pointer]
+                    - generic [ref=f14e1915] [cursor=pointer]
+                    - generic [ref=f14e1916] [cursor=pointer]
+                    - generic [ref=f14e1917] [cursor=pointer]
+                    - generic [ref=f14e1918] [cursor=pointer]
+                    - generic [ref=f14e1919] [cursor=pointer]
+                    - generic [ref=f14e1920] [cursor=pointer]
+                    - generic [ref=f14e1921] [cursor=pointer]
+                    - generic [ref=f14e1922] [cursor=pointer]
+                    - generic [ref=f14e1923] [cursor=pointer]
+                    - generic [ref=f14e1924] [cursor=pointer]
+                    - generic [ref=f14e1925] [cursor=pointer]
+                    - generic [ref=f14e1926] [cursor=pointer]
+                    - generic [ref=f14e1927] [cursor=pointer]
+                    - generic [ref=f14e1928] [cursor=pointer]
+                    - generic [ref=f14e1929] [cursor=pointer]
+                    - generic [ref=f14e1930] [cursor=pointer]
+                    - generic [ref=f14e1931] [cursor=pointer]
+                    - generic [ref=f14e1932] [cursor=pointer]
+                    - generic [ref=f14e1933] [cursor=pointer]
+                    - generic [ref=f14e1934] [cursor=pointer]
+                    - generic [ref=f14e1935] [cursor=pointer]
+                    - generic [ref=f14e1936] [cursor=pointer]
+                    - generic [ref=f14e1937] [cursor=pointer]
+                    - generic [ref=f14e1938] [cursor=pointer]
+                    - generic [ref=f14e1939] [cursor=pointer]
+                    - generic [ref=f14e1940] [cursor=pointer]
+                    - generic [ref=f14e1941] [cursor=pointer]
+                    - generic [ref=f14e1942] [cursor=pointer]
+                    - generic [ref=f14e1943] [cursor=pointer]
+                    - generic [ref=f14e1944] [cursor=pointer]
+                    - generic [ref=f14e1945] [cursor=pointer]
+                    - generic [ref=f14e1946] [cursor=pointer]
+                    - generic [ref=f14e1947] [cursor=pointer]
+                    - generic [ref=f14e1948] [cursor=pointer]
+                    - generic [ref=f14e1949] [cursor=pointer]
+                    - generic [ref=f14e1950] [cursor=pointer]
+                    - generic [ref=f14e1951] [cursor=pointer]
+                    - generic [ref=f14e1952] [cursor=pointer]
+                    - generic [ref=f14e1953] [cursor=pointer]
+                    - generic [ref=f14e1954] [cursor=pointer]
+                    - generic [ref=f14e1955] [cursor=pointer]
+                    - generic [ref=f14e1956] [cursor=pointer]
+                    - generic [ref=f14e1957] [cursor=pointer]
+                    - generic [ref=f14e1958] [cursor=pointer]
+                    - generic [ref=f14e1959] [cursor=pointer]
+                    - generic [ref=f14e1960] [cursor=pointer]
+                    - generic [ref=f14e1961] [cursor=pointer]
+                    - generic [ref=f14e1962] [cursor=pointer]
+                    - generic [ref=f14e1963] [cursor=pointer]
+                    - generic [ref=f14e1964] [cursor=pointer]
+                    - generic [ref=f14e1965] [cursor=pointer]
+                    - generic [ref=f14e1966] [cursor=pointer]
+                    - generic [ref=f14e1967] [cursor=pointer]
+                    - generic [ref=f14e1968] [cursor=pointer]
+                    - generic [ref=f14e1969] [cursor=pointer]
+                    - generic [ref=f14e1970] [cursor=pointer]
+                    - generic [ref=f14e1971] [cursor=pointer]
+                    - generic [ref=f14e1972] [cursor=pointer]
+                    - generic [ref=f14e1973] [cursor=pointer]
+                    - generic [ref=f14e1974] [cursor=pointer]
+                    - generic [ref=f14e1975] [cursor=pointer]
+                    - generic [ref=f14e1976] [cursor=pointer]
+                    - generic [ref=f14e1977] [cursor=pointer]
+                    - generic [ref=f14e1978] [cursor=pointer]
+                    - generic [ref=f14e1979] [cursor=pointer]
+                    - generic [ref=f14e1980] [cursor=pointer]
+                    - generic [ref=f14e1981] [cursor=pointer]
+                    - generic [ref=f14e1982] [cursor=pointer]
+                    - generic [ref=f14e1983] [cursor=pointer]
+                    - generic [ref=f14e1984] [cursor=pointer]
+                    - generic [ref=f14e1985] [cursor=pointer]
+                    - generic [ref=f14e1986] [cursor=pointer]
+                    - generic [ref=f14e1987] [cursor=pointer]
+                    - generic [ref=f14e1988] [cursor=pointer]
+                    - generic [ref=f14e1989] [cursor=pointer]
+                    - generic [ref=f14e1990] [cursor=pointer]
+                    - generic [ref=f14e1991] [cursor=pointer]
+                    - generic [ref=f14e1992] [cursor=pointer]
+                    - generic [ref=f14e1993] [cursor=pointer]
+                    - generic [ref=f14e1994] [cursor=pointer]
+                    - generic [ref=f14e1995] [cursor=pointer]
+                    - generic [ref=f14e1996] [cursor=pointer]
+                    - generic [ref=f14e1997] [cursor=pointer]
+                    - generic [ref=f14e1998] [cursor=pointer]
+                    - generic [ref=f14e1999] [cursor=pointer]
+                    - generic [ref=f14e2000] [cursor=pointer]
+                    - generic [ref=f14e2001] [cursor=pointer]
+                    - generic [ref=f14e2002] [cursor=pointer]
+                    - generic [ref=f14e2003] [cursor=pointer]
+                    - generic [ref=f14e2004] [cursor=pointer]
+                    - generic [ref=f14e2005] [cursor=pointer]
+                    - generic [ref=f14e2006] [cursor=pointer]
+                    - generic [ref=f14e2007] [cursor=pointer]
+                    - generic [ref=f14e2008] [cursor=pointer]
+                    - generic [ref=f14e2009] [cursor=pointer]
+                    - generic [ref=f14e2010] [cursor=pointer]
+                    - generic [ref=f14e2011] [cursor=pointer]
+                    - generic [ref=f14e2012] [cursor=pointer]
+                    - generic [ref=f14e2013] [cursor=pointer]
+                    - generic [ref=f14e2014] [cursor=pointer]
+                    - generic [ref=f14e2015] [cursor=pointer]
+                    - generic [ref=f14e2016] [cursor=pointer]
+                    - generic [ref=f14e2017] [cursor=pointer]
+                    - generic [ref=f14e2018] [cursor=pointer]
+                    - generic [ref=f14e2019] [cursor=pointer]
+                    - generic [ref=f14e2020] [cursor=pointer]
+                    - generic [ref=f14e2021] [cursor=pointer]
+                    - generic [ref=f14e2022] [cursor=pointer]
+                    - generic [ref=f14e2023] [cursor=pointer]
+                    - generic [ref=f14e2024] [cursor=pointer]
+                    - generic [ref=f14e2025] [cursor=pointer]
+                    - generic [ref=f14e2026] [cursor=pointer]
+                    - generic [ref=f14e2027] [cursor=pointer]
+                    - generic [ref=f14e2028] [cursor=pointer]
+                    - generic [ref=f14e2029] [cursor=pointer]
+                    - generic [ref=f14e2030] [cursor=pointer]
+                    - generic [ref=f14e2031] [cursor=pointer]
+                    - generic [ref=f14e2032] [cursor=pointer]
+                    - generic [ref=f14e2033] [cursor=pointer]
+                    - generic [ref=f14e2034] [cursor=pointer]
+                    - generic [ref=f14e2035] [cursor=pointer]
+                    - generic [ref=f14e2036] [cursor=pointer]
+                    - generic [ref=f14e2037] [cursor=pointer]
+                    - generic [ref=f14e2038] [cursor=pointer]
+                    - generic [ref=f14e2039] [cursor=pointer]
+                    - generic [ref=f14e2040] [cursor=pointer]
+                    - generic [ref=f14e2041] [cursor=pointer]
+                    - generic [ref=f14e2042] [cursor=pointer]
+                    - generic [ref=f14e2043] [cursor=pointer]
+                    - generic [ref=f14e2044] [cursor=pointer]
+                    - generic [ref=f14e2045] [cursor=pointer]
+                    - generic [ref=f14e2046] [cursor=pointer]
+                    - generic [ref=f14e2047] [cursor=pointer]
+                    - generic [ref=f14e2048] [cursor=pointer]
+                    - generic [ref=f14e2049] [cursor=pointer]
+                    - generic [ref=f14e2050] [cursor=pointer]
+                    - generic [ref=f14e2051] [cursor=pointer]
+                    - generic [ref=f14e2052] [cursor=pointer]
+                    - generic [ref=f14e2053] [cursor=pointer]
+                    - generic [ref=f14e2054] [cursor=pointer]
+                    - generic [ref=f14e2055] [cursor=pointer]
+                    - generic [ref=f14e2056] [cursor=pointer]
+                    - generic [ref=f14e2057] [cursor=pointer]
+                    - generic [ref=f14e2058] [cursor=pointer]
+                    - generic [ref=f14e2059] [cursor=pointer]
+                    - generic [ref=f14e2060] [cursor=pointer]
+                    - generic [ref=f14e2061] [cursor=pointer]
+                    - generic [ref=f14e2062] [cursor=pointer]
+                    - generic [ref=f14e2063] [cursor=pointer]
+                    - generic [ref=f14e2064] [cursor=pointer]
+                    - generic [ref=f14e2065] [cursor=pointer]
+                    - generic [ref=f14e2066] [cursor=pointer]
+                    - generic [ref=f14e2067] [cursor=pointer]
+                    - generic [ref=f14e2068] [cursor=pointer]
+                    - generic [ref=f14e2069] [cursor=pointer]
+                    - generic [ref=f14e2070] [cursor=pointer]
+                    - generic [ref=f14e2071] [cursor=pointer]
+                    - generic [ref=f14e2072] [cursor=pointer]
+                    - generic [ref=f14e2073] [cursor=pointer]
+                    - generic [ref=f14e2074] [cursor=pointer]
+                    - generic [ref=f14e2075] [cursor=pointer]
+                    - generic [ref=f14e2076] [cursor=pointer]
+                    - generic [ref=f14e2077] [cursor=pointer]
+                    - generic [ref=f14e2078] [cursor=pointer]
+                    - generic [ref=f14e2079] [cursor=pointer]
+                    - generic [ref=f14e2080] [cursor=pointer]
+                    - generic [ref=f14e2081] [cursor=pointer]
+                    - generic [ref=f14e2082] [cursor=pointer]
+                    - generic [ref=f14e2083] [cursor=pointer]
+                    - generic [ref=f14e2084] [cursor=pointer]
+                    - generic [ref=f14e2085] [cursor=pointer]
+                    - generic [ref=f14e2086] [cursor=pointer]
+                    - generic [ref=f14e2087] [cursor=pointer]
+                    - generic [ref=f14e2088] [cursor=pointer]
+                    - generic [ref=f14e2089] [cursor=pointer]
+                    - generic [ref=f14e2090] [cursor=pointer]
+                    - generic [ref=f14e2091] [cursor=pointer]
+                    - generic [ref=f14e2092] [cursor=pointer]
+                    - generic [ref=f14e2093] [cursor=pointer]
+                    - generic [ref=f14e2094] [cursor=pointer]
+                    - generic [ref=f14e2095] [cursor=pointer]
+                    - generic [ref=f14e2096] [cursor=pointer]
+                    - generic [ref=f14e2097] [cursor=pointer]
+                    - generic [ref=f14e2098] [cursor=pointer]
+                    - generic [ref=f14e2099] [cursor=pointer]
+                    - generic [ref=f14e2100] [cursor=pointer]
+                    - generic [ref=f14e2101] [cursor=pointer]
+                    - generic [ref=f14e2102] [cursor=pointer]
+                    - generic [ref=f14e2103] [cursor=pointer]
+                    - generic [ref=f14e2104] [cursor=pointer]
+                    - generic [ref=f14e2105] [cursor=pointer]
+                    - generic [ref=f14e2106] [cursor=pointer]
+                    - generic [ref=f14e2107] [cursor=pointer]
+                    - generic [ref=f14e2108] [cursor=pointer]
+                    - generic [ref=f14e2109] [cursor=pointer]
+                    - generic [ref=f14e2110] [cursor=pointer]
+                    - generic [ref=f14e2111] [cursor=pointer]
+                    - generic [ref=f14e2112] [cursor=pointer]
+                    - generic [ref=f14e2113] [cursor=pointer]
+                    - generic [ref=f14e2114] [cursor=pointer]
+                    - generic [ref=f14e2115] [cursor=pointer]
+                    - generic [ref=f14e2116] [cursor=pointer]
+                    - generic [ref=f14e2117] [cursor=pointer]
+                    - generic [ref=f14e2118] [cursor=pointer]
+                    - generic [ref=f14e2119] [cursor=pointer]
+                    - generic [ref=f14e2120] [cursor=pointer]
+                    - generic [ref=f14e2121] [cursor=pointer]
+                    - generic [ref=f14e2122] [cursor=pointer]
+                    - generic [ref=f14e2123] [cursor=pointer]
+                    - generic [ref=f14e2124] [cursor=pointer]
+                    - generic [ref=f14e2125] [cursor=pointer]
+                    - generic [ref=f14e2126] [cursor=pointer]
+                    - generic [ref=f14e2127] [cursor=pointer]
+                    - generic [ref=f14e2128] [cursor=pointer]
+                    - generic [ref=f14e2129] [cursor=pointer]
+                    - generic [ref=f14e2130] [cursor=pointer]
+                    - generic [ref=f14e2131] [cursor=pointer]
+                    - generic [ref=f14e2132] [cursor=pointer]
+                    - generic [ref=f14e2133] [cursor=pointer]
+                    - generic [ref=f14e2134] [cursor=pointer]
+                    - generic [ref=f14e2135] [cursor=pointer]
+                    - generic [ref=f14e2136] [cursor=pointer]
+                    - generic [ref=f14e2137] [cursor=pointer]
+                    - generic [ref=f14e2138] [cursor=pointer]
+                    - generic [ref=f14e2139] [cursor=pointer]
+                    - generic [ref=f14e2140] [cursor=pointer]
+                    - generic [ref=f14e2141] [cursor=pointer]
+                    - generic [ref=f14e2142] [cursor=pointer]
+                    - generic [ref=f14e2143] [cursor=pointer]
+                    - generic [ref=f14e2144] [cursor=pointer]
+                    - generic [ref=f14e2145] [cursor=pointer]
+                    - generic [ref=f14e2146] [cursor=pointer]
+                    - generic [ref=f14e2147] [cursor=pointer]
+                    - generic [ref=f14e2148] [cursor=pointer]
+                    - generic [ref=f14e2149] [cursor=pointer]
+                    - generic [ref=f14e2150] [cursor=pointer]
+                    - generic [ref=f14e2151] [cursor=pointer]
+                    - generic [ref=f14e2152] [cursor=pointer]
+                    - generic [ref=f14e2153] [cursor=pointer]
+                    - generic [ref=f14e2154] [cursor=pointer]
+                    - generic [ref=f14e2155] [cursor=pointer]
+                    - generic [ref=f14e2156] [cursor=pointer]
+                    - generic [ref=f14e2157] [cursor=pointer]
+                    - generic [ref=f14e2158] [cursor=pointer]
+                    - generic [ref=f14e2159] [cursor=pointer]
+                    - generic [ref=f14e2160] [cursor=pointer]
+                    - generic [ref=f14e2161] [cursor=pointer]
+                    - generic [ref=f14e2162] [cursor=pointer]
+                    - generic [ref=f14e2163] [cursor=pointer]
+                    - generic [ref=f14e2164] [cursor=pointer]
+                    - generic [ref=f14e2165] [cursor=pointer]
+                    - generic [ref=f14e2166] [cursor=pointer]
+                    - generic [ref=f14e2167] [cursor=pointer]
+                    - generic [ref=f14e2168] [cursor=pointer]
+                    - generic [ref=f14e2169] [cursor=pointer]
+                    - generic [ref=f14e2170] [cursor=pointer]
+                    - generic [ref=f14e2171] [cursor=pointer]
+                    - generic [ref=f14e2172] [cursor=pointer]
+                    - generic [ref=f14e2173] [cursor=pointer]
+                    - generic [ref=f14e2174] [cursor=pointer]
+                    - generic [ref=f14e2175] [cursor=pointer]
+                    - generic [ref=f14e2176] [cursor=pointer]
+                    - generic [ref=f14e2177] [cursor=pointer]
+                    - generic [ref=f14e2178] [cursor=pointer]
+                    - generic [ref=f14e2179] [cursor=pointer]
+                    - generic [ref=f14e2180] [cursor=pointer]
+                    - generic [ref=f14e2181] [cursor=pointer]
+                    - generic [ref=f14e2182] [cursor=pointer]
+                    - generic [ref=f14e2183] [cursor=pointer]
+                    - generic [ref=f14e2184] [cursor=pointer]
+                    - generic [ref=f14e2185] [cursor=pointer]
+                    - generic [ref=f14e2186] [cursor=pointer]
+                    - generic [ref=f14e2187] [cursor=pointer]
+                    - generic [ref=f14e2188] [cursor=pointer]
+                    - generic [ref=f14e2189] [cursor=pointer]
+                    - generic [ref=f14e2190] [cursor=pointer]
+                    - generic [ref=f14e2191] [cursor=pointer]
+                    - generic [ref=f14e2192] [cursor=pointer]
+                    - generic [ref=f14e2193] [cursor=pointer]
+                    - generic [ref=f14e2194] [cursor=pointer]
+                    - generic [ref=f14e2195] [cursor=pointer]
+                    - generic [ref=f14e2196] [cursor=pointer]
+                    - generic [ref=f14e2197] [cursor=pointer]
+                    - generic [ref=f14e2198] [cursor=pointer]
+                    - generic [ref=f14e2199] [cursor=pointer]
+                    - generic [ref=f14e2200] [cursor=pointer]
+                    - generic [ref=f14e2201] [cursor=pointer]
+                    - generic [ref=f14e2202] [cursor=pointer]
+                    - generic [ref=f14e2203] [cursor=pointer]
+                    - generic [ref=f14e2204] [cursor=pointer]
+                    - generic [ref=f14e2205] [cursor=pointer]
+                    - generic [ref=f14e2206] [cursor=pointer]
+                    - generic [ref=f14e2207] [cursor=pointer]
+                    - generic [ref=f14e2208] [cursor=pointer]
+                    - generic [ref=f14e2209] [cursor=pointer]
+                    - generic [ref=f14e2210] [cursor=pointer]
+                    - generic [ref=f14e2211] [cursor=pointer]
+                    - generic [ref=f14e2212] [cursor=pointer]
+                    - generic [ref=f14e2213] [cursor=pointer]
+                    - generic [ref=f14e2214] [cursor=pointer]
+                    - generic [ref=f14e2215] [cursor=pointer]
+                    - generic [ref=f14e2216] [cursor=pointer]
+                    - generic [ref=f14e2217] [cursor=pointer]
+                    - generic [ref=f14e2218] [cursor=pointer]
+                    - generic [ref=f14e2219] [cursor=pointer]
+                    - generic [ref=f14e2220] [cursor=pointer]
+                    - generic [ref=f14e2221] [cursor=pointer]
+                    - generic [ref=f14e2222] [cursor=pointer]
+                    - generic [ref=f14e2223] [cursor=pointer]
+                    - generic [ref=f14e2224] [cursor=pointer]
+                    - generic [ref=f14e2225] [cursor=pointer]
+                    - generic [ref=f14e2226] [cursor=pointer]
+                    - generic [ref=f14e2227] [cursor=pointer]
+                    - generic [ref=f14e2228] [cursor=pointer]
+                    - generic [ref=f14e2229] [cursor=pointer]
+                    - generic [ref=f14e2230] [cursor=pointer]
+                    - generic [ref=f14e2231] [cursor=pointer]
+                    - generic [ref=f14e2232] [cursor=pointer]
+                    - generic [ref=f14e2233] [cursor=pointer]
+                    - generic [ref=f14e2234] [cursor=pointer]
+                    - generic [ref=f14e2235] [cursor=pointer]
+                    - generic [ref=f14e2236] [cursor=pointer]
+                    - generic [ref=f14e2237] [cursor=pointer]
+                    - generic [ref=f14e2238] [cursor=pointer]
+                    - generic [ref=f14e2239] [cursor=pointer]
+                    - generic [ref=f14e2240] [cursor=pointer]
+                    - generic [ref=f14e2241] [cursor=pointer]
+                    - generic [ref=f14e2242] [cursor=pointer]
+                    - generic [ref=f14e2243] [cursor=pointer]
+                    - generic [ref=f14e2244] [cursor=pointer]
+                    - generic [ref=f14e2245] [cursor=pointer]
+                    - generic [ref=f14e2246] [cursor=pointer]
+                    - generic [ref=f14e2247] [cursor=pointer]
+                    - generic [ref=f14e2248] [cursor=pointer]
+                    - generic [ref=f14e2249] [cursor=pointer]
+                    - generic [ref=f14e2250] [cursor=pointer]
+                    - generic [ref=f14e2251] [cursor=pointer]
+                    - generic [ref=f14e2252] [cursor=pointer]
+                    - generic [ref=f14e2253] [cursor=pointer]
+                    - generic [ref=f14e2254] [cursor=pointer]
+                    - generic [ref=f14e2255] [cursor=pointer]
+                    - generic [ref=f14e2256] [cursor=pointer]
+                    - generic [ref=f14e2257] [cursor=pointer]
+                    - generic [ref=f14e2258] [cursor=pointer]
+                    - generic [ref=f14e2259] [cursor=pointer]
+                    - generic [ref=f14e2260] [cursor=pointer]
+                    - generic [ref=f14e2261] [cursor=pointer]
+                    - generic [ref=f14e2262] [cursor=pointer]
+                    - generic [ref=f14e2263] [cursor=pointer]
+                    - generic [ref=f14e2264] [cursor=pointer]
+                    - generic [ref=f14e2265] [cursor=pointer]
+                    - generic [ref=f14e2266] [cursor=pointer]
+                    - generic [ref=f14e2267] [cursor=pointer]
+                    - generic [ref=f14e2268] [cursor=pointer]
+                    - generic [ref=f14e2269] [cursor=pointer]
+                    - generic [ref=f14e2270] [cursor=pointer]
+                    - generic [ref=f14e2271] [cursor=pointer]
+                    - generic [ref=f14e2272] [cursor=pointer]
+                    - generic [ref=f14e2273] [cursor=pointer]
+                    - generic [ref=f14e2274] [cursor=pointer]
+                    - generic [ref=f14e2275] [cursor=pointer]
+                    - generic [ref=f14e2276] [cursor=pointer]
+                    - generic [ref=f14e2277] [cursor=pointer]
+                    - generic [ref=f14e2278] [cursor=pointer]
+                    - generic [ref=f14e2279] [cursor=pointer]
+                    - generic [ref=f14e2280] [cursor=pointer]
+                    - generic [ref=f14e2281] [cursor=pointer]
+                    - generic [ref=f14e2282] [cursor=pointer]
+                    - generic [ref=f14e2283] [cursor=pointer]
+                    - generic [ref=f14e2284] [cursor=pointer]
+                    - generic [ref=f14e2285] [cursor=pointer]
+                    - generic [ref=f14e2286] [cursor=pointer]
+                    - generic [ref=f14e2287] [cursor=pointer]
+                    - generic [ref=f14e2288] [cursor=pointer]
+                    - generic [ref=f14e2289] [cursor=pointer]
+                    - generic [ref=f14e2290] [cursor=pointer]
+                    - generic [ref=f14e2291] [cursor=pointer]
+                    - generic [ref=f14e2292] [cursor=pointer]
+                    - generic [ref=f14e2293] [cursor=pointer]
+                    - generic [ref=f14e2294] [cursor=pointer]
+                    - generic [ref=f14e2295] [cursor=pointer]
+                    - generic [ref=f14e2296] [cursor=pointer]
+                    - generic [ref=f14e2297] [cursor=pointer]
+                    - generic [ref=f14e2298] [cursor=pointer]
+                    - generic [ref=f14e2299] [cursor=pointer]
+                    - generic [ref=f14e2300] [cursor=pointer]
+                    - generic [ref=f14e2301] [cursor=pointer]
+                    - generic [ref=f14e2302] [cursor=pointer]
+                    - generic [ref=f14e2303] [cursor=pointer]
+                    - generic [ref=f14e2304] [cursor=pointer]
+                    - generic [ref=f14e2305] [cursor=pointer]
+                    - generic [ref=f14e2306] [cursor=pointer]
+                    - generic [ref=f14e2307] [cursor=pointer]
+                    - generic [ref=f14e2308] [cursor=pointer]
+                    - generic [ref=f14e2309] [cursor=pointer]
+                    - generic [ref=f14e2310] [cursor=pointer]
+                    - generic [ref=f14e2311] [cursor=pointer]
+                    - generic [ref=f14e2312] [cursor=pointer]
+                    - generic [ref=f14e2313] [cursor=pointer]
+                    - generic [ref=f14e2314] [cursor=pointer]
+                    - generic [ref=f14e2315] [cursor=pointer]
+                    - generic [ref=f14e2316] [cursor=pointer]
+                    - generic [ref=f14e2317] [cursor=pointer]
+                    - generic [ref=f14e2318] [cursor=pointer]
+                    - generic [ref=f14e2319] [cursor=pointer]
+                    - generic [ref=f14e2320] [cursor=pointer]
+                    - generic [ref=f14e2321] [cursor=pointer]
+                    - generic [ref=f14e2322] [cursor=pointer]
+                    - generic [ref=f14e2323] [cursor=pointer]
+                    - generic [ref=f14e2324] [cursor=pointer]
+                    - generic [ref=f14e2325] [cursor=pointer]
+                    - generic [ref=f14e2326] [cursor=pointer]
+                    - generic [ref=f14e2327] [cursor=pointer]
+                    - generic [ref=f14e2328] [cursor=pointer]
+                    - generic [ref=f14e2329] [cursor=pointer]
+                    - generic [ref=f14e2330] [cursor=pointer]
+                    - generic [ref=f14e2331] [cursor=pointer]
+                    - generic [ref=f14e2332] [cursor=pointer]
+                    - generic [ref=f14e2333] [cursor=pointer]
+                    - generic [ref=f14e2334] [cursor=pointer]
+                    - generic [ref=f14e2335] [cursor=pointer]
+                    - generic [ref=f14e2336] [cursor=pointer]
+                    - generic [ref=f14e2337] [cursor=pointer]
+                    - generic [ref=f14e2338] [cursor=pointer]
+                    - generic [ref=f14e2339] [cursor=pointer]
+                    - generic [ref=f14e2340] [cursor=pointer]
+                    - generic [ref=f14e2341] [cursor=pointer]
+                    - generic [ref=f14e2342] [cursor=pointer]
+                    - generic [ref=f14e2343] [cursor=pointer]
+                    - generic [ref=f14e2344] [cursor=pointer]
+                    - generic [ref=f14e2345] [cursor=pointer]
+                    - generic [ref=f14e2346] [cursor=pointer]
+                    - generic [ref=f14e2347] [cursor=pointer]
+                    - generic [ref=f14e2348] [cursor=pointer]
+                    - generic [ref=f14e2349] [cursor=pointer]
+                    - generic [ref=f14e2350] [cursor=pointer]
+                    - generic [ref=f14e2351] [cursor=pointer]
+                    - generic [ref=f14e2352] [cursor=pointer]
+                    - generic [ref=f14e2353] [cursor=pointer]
+                    - generic [ref=f14e2354] [cursor=pointer]
+                    - generic [ref=f14e2355] [cursor=pointer]
+                    - generic [ref=f14e2356] [cursor=pointer]
+                    - generic [ref=f14e2357] [cursor=pointer]
+                    - generic [ref=f14e2358] [cursor=pointer]
+                    - generic [ref=f14e2359] [cursor=pointer]
+                    - generic [ref=f14e2360] [cursor=pointer]
+                    - generic [ref=f14e2361] [cursor=pointer]
+                    - generic [ref=f14e2362] [cursor=pointer]
+                    - generic [ref=f14e2363] [cursor=pointer]
+                    - generic [ref=f14e2364] [cursor=pointer]
+                    - generic [ref=f14e2365] [cursor=pointer]
+                    - generic [ref=f14e2366] [cursor=pointer]
+                    - generic [ref=f14e2367] [cursor=pointer]
+                    - generic [ref=f14e2368] [cursor=pointer]
+                    - generic [ref=f14e2369] [cursor=pointer]
+                    - generic [ref=f14e2370] [cursor=pointer]
+                    - generic [ref=f14e2371] [cursor=pointer]
+                    - generic [ref=f14e2372] [cursor=pointer]
+                    - generic [ref=f14e2373] [cursor=pointer]
+                    - generic [ref=f14e2374] [cursor=pointer]
+                    - generic [ref=f14e2375] [cursor=pointer]
+                    - generic [ref=f14e2376] [cursor=pointer]
+                    - generic [ref=f14e2377] [cursor=pointer]
+                    - generic [ref=f14e2378] [cursor=pointer]
+                    - generic [ref=f14e2379] [cursor=pointer]
+                    - generic [ref=f14e2380] [cursor=pointer]
+                    - generic [ref=f14e2381] [cursor=pointer]
+                    - generic [ref=f14e2382] [cursor=pointer]
+                    - generic [ref=f14e2383] [cursor=pointer]
+                    - generic [ref=f14e2384] [cursor=pointer]
+                    - generic [ref=f14e2385] [cursor=pointer]
+                    - generic [ref=f14e2386] [cursor=pointer]
+                    - generic [ref=f14e2387] [cursor=pointer]
+                    - generic [ref=f14e2388] [cursor=pointer]
+                    - generic [ref=f14e2389] [cursor=pointer]
+                    - generic [ref=f14e2390] [cursor=pointer]
+                    - generic [ref=f14e2391] [cursor=pointer]
+                    - generic [ref=f14e2392] [cursor=pointer]
+                    - generic [ref=f14e2393] [cursor=pointer]
+                    - generic [ref=f14e2394] [cursor=pointer]
+                    - generic [ref=f14e2395] [cursor=pointer]
+                    - generic [ref=f14e2396] [cursor=pointer]
+                    - generic [ref=f14e2397] [cursor=pointer]
+                    - generic [ref=f14e2398] [cursor=pointer]
+                    - generic [ref=f14e2399] [cursor=pointer]
+                    - generic [ref=f14e2400] [cursor=pointer]
+                    - generic [ref=f14e2401] [cursor=pointer]
+                    - generic [ref=f14e2402] [cursor=pointer]
+                    - generic [ref=f14e2403] [cursor=pointer]
+                    - generic [ref=f14e2404] [cursor=pointer]
+                    - generic [ref=f14e2405] [cursor=pointer]
+                    - generic [ref=f14e2406] [cursor=pointer]
+                    - generic [ref=f14e2407] [cursor=pointer]
+                    - generic [ref=f14e2408] [cursor=pointer]
+                    - generic [ref=f14e2409] [cursor=pointer]
+                    - generic [ref=f14e2410] [cursor=pointer]
+                    - generic [ref=f14e2411] [cursor=pointer]
+                    - generic [ref=f14e2412] [cursor=pointer]
+                    - generic [ref=f14e2413] [cursor=pointer]
+                    - generic [ref=f14e2414] [cursor=pointer]
+                    - generic [ref=f14e2415] [cursor=pointer]
+                    - generic [ref=f14e2416] [cursor=pointer]
+                    - generic [ref=f14e2417] [cursor=pointer]
+                    - generic [ref=f14e2418] [cursor=pointer]
+                    - generic [ref=f14e2419] [cursor=pointer]
+                    - generic [ref=f14e2420] [cursor=pointer]
+                    - generic [ref=f14e2421] [cursor=pointer]
+                    - generic [ref=f14e2422] [cursor=pointer]
+                    - generic [ref=f14e2423] [cursor=pointer]
+                    - generic [ref=f14e2424] [cursor=pointer]
+                    - generic [ref=f14e2425] [cursor=pointer]
+                    - generic [ref=f14e2426] [cursor=pointer]
+                    - generic [ref=f14e2427] [cursor=pointer]
+                    - generic [ref=f14e2428] [cursor=pointer]
+                    - generic [ref=f14e2429] [cursor=pointer]
+                    - generic [ref=f14e2430] [cursor=pointer]
+                    - generic [ref=f14e2431] [cursor=pointer]
+                    - generic [ref=f14e2432] [cursor=pointer]
+                    - generic [ref=f14e2433] [cursor=pointer]
+                    - generic [ref=f14e2434] [cursor=pointer]
+                    - generic [ref=f14e2435] [cursor=pointer]
+                    - generic [ref=f14e2436] [cursor=pointer]
+                    - generic [ref=f14e2437] [cursor=pointer]
+                    - generic [ref=f14e2438] [cursor=pointer]
+                    - generic [ref=f14e2439] [cursor=pointer]
+                    - generic [ref=f14e2440] [cursor=pointer]
+                    - generic [ref=f14e2441] [cursor=pointer]
+                    - generic [ref=f14e2442] [cursor=pointer]
+                    - generic [ref=f14e2443] [cursor=pointer]
+                    - generic [ref=f14e2444] [cursor=pointer]
+                    - generic [ref=f14e2445] [cursor=pointer]
+                    - generic [ref=f14e2446] [cursor=pointer]
+                    - generic [ref=f14e2447] [cursor=pointer]
+                    - generic [ref=f14e2448] [cursor=pointer]
+                    - generic [ref=f14e2449] [cursor=pointer]
+                    - generic [ref=f14e2450] [cursor=pointer]
+                    - generic [ref=f14e2451] [cursor=pointer]
+                    - generic [ref=f14e2452] [cursor=pointer]
+                    - generic [ref=f14e2453] [cursor=pointer]
+                    - generic [ref=f14e2454] [cursor=pointer]
+                    - generic [ref=f14e2455] [cursor=pointer]
+                    - generic [ref=f14e2456] [cursor=pointer]
+                    - generic [ref=f14e2457] [cursor=pointer]
+                    - generic [ref=f14e2458] [cursor=pointer]
+                    - generic [ref=f14e2459] [cursor=pointer]
+                    - generic [ref=f14e2460] [cursor=pointer]
+                    - generic [ref=f14e2461] [cursor=pointer]
+                    - generic [ref=f14e2462] [cursor=pointer]
+                    - generic [ref=f14e2463] [cursor=pointer]
+                    - generic [ref=f14e2464] [cursor=pointer]
+                    - generic [ref=f14e2465] [cursor=pointer]
+                    - generic [ref=f14e2466] [cursor=pointer]
+                    - generic [ref=f14e2467] [cursor=pointer]
+                    - generic [ref=f14e2468] [cursor=pointer]
+                    - generic [ref=f14e2469] [cursor=pointer]
+                    - generic [ref=f14e2470] [cursor=pointer]
+                    - generic [ref=f14e2471] [cursor=pointer]
+                    - generic [ref=f14e2472] [cursor=pointer]
+                    - generic [ref=f14e2473] [cursor=pointer]
+                    - generic [ref=f14e2474] [cursor=pointer]
+                    - generic [ref=f14e2475] [cursor=pointer]
+                    - generic [ref=f14e2476] [cursor=pointer]
+                    - generic [ref=f14e2477] [cursor=pointer]
+                    - generic [ref=f14e2478] [cursor=pointer]
+                    - generic [ref=f14e2479] [cursor=pointer]
+                    - generic [ref=f14e2480] [cursor=pointer]
+                    - generic [ref=f14e2481] [cursor=pointer]
+                    - generic [ref=f14e2482] [cursor=pointer]
+                    - generic [ref=f14e2483] [cursor=pointer]
+                    - generic [ref=f14e2484] [cursor=pointer]
+                    - generic [ref=f14e2485] [cursor=pointer]
+                    - generic [ref=f14e2486] [cursor=pointer]
+                    - generic [ref=f14e2487] [cursor=pointer]
+                    - generic [ref=f14e2488] [cursor=pointer]
+                    - generic [ref=f14e2489] [cursor=pointer]
+                    - generic [ref=f14e2490] [cursor=pointer]
+                    - generic [ref=f14e2491] [cursor=pointer]
+                    - generic [ref=f14e2492] [cursor=pointer]
+                    - generic [ref=f14e2493] [cursor=pointer]
+                    - generic [ref=f14e2494] [cursor=pointer]
+                    - generic [ref=f14e2495] [cursor=pointer]
+                    - generic [ref=f14e2496] [cursor=pointer]
+                    - generic [ref=f14e2497] [cursor=pointer]
+                    - generic [ref=f14e2498] [cursor=pointer]
+                    - generic [ref=f14e2499] [cursor=pointer]
+                    - generic [ref=f14e2500] [cursor=pointer]
+                    - generic [ref=f14e2501] [cursor=pointer]
+                    - generic [ref=f14e2502] [cursor=pointer]
+                    - generic [ref=f14e2503] [cursor=pointer]
+                    - generic [ref=f14e2504] [cursor=pointer]
+                    - generic [ref=f14e2505] [cursor=pointer]
+                    - generic [ref=f14e2506] [cursor=pointer]
+                    - generic [ref=f14e2507] [cursor=pointer]
+                    - generic [ref=f14e2508] [cursor=pointer]
+                    - generic [ref=f14e2509] [cursor=pointer]
+                    - generic [ref=f14e2510] [cursor=pointer]
+                    - generic [ref=f14e2511] [cursor=pointer]
+                    - generic [ref=f14e2512] [cursor=pointer]
+                    - generic [ref=f14e2513] [cursor=pointer]
+                    - generic [ref=f14e2514] [cursor=pointer]
+                    - generic [ref=f14e2515] [cursor=pointer]
+                    - generic [ref=f14e2516] [cursor=pointer]
+                    - generic [ref=f14e2517] [cursor=pointer]
+                    - generic [ref=f14e2518] [cursor=pointer]
+                    - generic [ref=f14e2519] [cursor=pointer]
+                    - generic [ref=f14e2520] [cursor=pointer]
+                    - generic [ref=f14e2521] [cursor=pointer]
+                    - generic [ref=f14e2522] [cursor=pointer]
+                    - generic [ref=f14e2523] [cursor=pointer]
+                    - generic [ref=f14e2524] [cursor=pointer]
+                    - generic [ref=f14e2525] [cursor=pointer]
+                    - generic [ref=f14e2526] [cursor=pointer]
+                    - generic [ref=f14e2527] [cursor=pointer]
+                    - generic [ref=f14e2528] [cursor=pointer]
+                    - generic [ref=f14e2529] [cursor=pointer]
+                    - generic [ref=f14e2530] [cursor=pointer]
+                    - generic [ref=f14e2531] [cursor=pointer]
+                    - generic [ref=f14e2532] [cursor=pointer]
+                - list "Legend" [ref=f14e2534]:
+                  - listitem [ref=f14e2535]:
+                    - generic [ref=f14e2537]: Spoke against
+                  - listitem [ref=f14e2538]:
+                    - generic [ref=f14e2540]: Spoke for
+                  - listitem [ref=f14e2541]:
+                    - generic [ref=f14e2543]: Spoke, no side
+                  - listitem [ref=f14e2544]:
+                    - generic [ref=f14e2546]: Against data centers
+                  - listitem [ref=f14e2547]:
+                    - generic [ref=f14e2549]: Meetings, no stance on record (darker = more meetings)
+                  - listitem [ref=f14e2550]:
+                    - generic [ref=f14e2552]: No meetings on record
+              - paragraph [ref=f14e2553]:
+                - text: 50 states with at least one meeting where a data center came up.
+                - strong [ref=f14e2554]: Hover a state to hear what was said · click any state to drill down →
+              - group [ref=f14e2555]:
+                - generic "How to read this map · data table" [ref=f14e2556] [cursor=pointer]
+          - region "What happens next · National" [ref=f14e40]:
+            - paragraph [ref=f14e41]: What happens next · National
+            - list [ref=f14e42]:
+              - listitem [ref=f14e43]:
+                - 'link "Coming up 20 Next: Madison County, MS, Dec 7" [ref=f14e2557] [cursor=pointer]':
+                  - /url: /stories/data-centers?screen=upcoming
+                  - generic [ref=f14e45]: Coming up
+                  - generic [ref=f14e46]: "20"
+                  - generic [ref=f14e47]: "Next: Madison County, MS, Dec 7"
+              - listitem [ref=f14e48]:
+                - link "Meetings 1,859 Meetings where data centers came up." [ref=f14e2558] [cursor=pointer]:
+                  - /url: /stories/data-centers?screen=meetings
+                  - generic [ref=f14e50]: Meetings
+                  - generic [ref=f14e51]: 1,859
+                  - generic [ref=f14e52]: Meetings where data centers came up.
+              - listitem [ref=f14e53]:
+                - link "Votes 320 Meetings where a council or board acted on data centers." [ref=f14e2559] [cursor=pointer]:
+                  - /url: /stories/data-centers?screen=outcomes
+                  - generic [ref=f14e55]: Votes
+                  - generic [ref=f14e56]: "320"
+                  - generic [ref=f14e57]: Meetings where a council or board acted on data centers.
+              - listitem [ref=f14e58]:
+                - link "State bills 206 Still open in the legislature." [ref=f14e2560] [cursor=pointer]:
+                  - /url: /stories/data-centers?screen=upcoming
+                  - generic [ref=f14e60]: State bills
+                  - generic [ref=f14e61]: "206"
+                  - generic [ref=f14e62]: Still open in the legislature.
+      - generic [ref=f14e63]:
+        - generic [ref=f14e64]:
+          - heading "Search your community" [level=2] [ref=f14e65]
+          - button [ref=f14e66] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f14e67]: 📍
+            - generic [ref=f14e68]:
+              - strong [ref=f14e69]: Find your town
+              - text: · see what its meetings said and decided
+            - generic [aria-hidden] [ref=f14e70]: →
+          - generic [ref=f14e72]:
+            - button "All, search category" [ref=f14e73] [cursor=pointer]:
+              - text: All
+              - generic [aria-hidden] [ref=f14e74]: ▾
+            - textbox "Search topics, people, causes…" [ref=f14e75]
+            - button "the U.S., location level" [ref=f14e76] [cursor=pointer]:
+              - text: 📍 the U.S.
+              - generic [aria-hidden] [ref=f14e77]: ▾
+            - button "Search" [ref=f14e78] [cursor=pointer]: 🔍
+          - generic [ref=f14e2561]:
+            - generic [ref=f14e2562]: 🔥 Trending questions · Nationwide
+            - generic [ref=f14e2563]:
+              - link "Should we allow new data centers?" [ref=f14e2564] [cursor=pointer]:
+                - /url: /policy-questions?question_id=f7001f99695ccecb1e8df4ab0ee721fd
+              - link "Should we allow short-term rentals?" [ref=f14e2565] [cursor=pointer]:
+                - /url: /policy-questions?question_id=5d4b7f1129e5f621ebd564cee31da0de
+              - link "Should we build bike lanes and paths?" [ref=f14e2566] [cursor=pointer]:
+                - /url: /policy-questions?question_id=df5f46bc9c8a1e997a30baebd3eb068d
+              - link "Should police use automated license plate readers?" [ref=f14e2567] [cursor=pointer]:
+                - /url: /policy-questions?question_id=2bcea4e521fd138a9df8c8435dc91910
+              - link "Should the jurisdiction award no-bid contracts?" [ref=f14e2568] [cursor=pointer]:
+                - /url: /policy-questions?question_id=cc6c76b088c72341e19abfda1b6807dd
+          - generic [ref=f14e79]:
+            - generic [ref=f14e91]:
+              - button "Browse causes 113,669 meetings" [ref=f14e2569] [cursor=pointer]:
+                - generic [ref=f14e93]: Browse causes
+                - generic "113,669 meetings" [ref=f14e2570]:
+                  - text: 113,669
+                  - generic [ref=f14e2571]: meetings
+              - button "Show top causes" [ref=f14e94] [cursor=pointer]: ▾
+            - generic [ref=f14e86]:
+              - button "Browse topics 90,622 meetings" [ref=f14e2572] [cursor=pointer]:
+                - generic [ref=f14e88]: Browse topics
+                - generic "90,622 meetings" [ref=f14e2573]:
+                  - text: 90,622
+                  - generic [ref=f14e2574]: meetings
+              - button "Show top topics" [ref=f14e89] [cursor=pointer]: ▾
+            - generic [ref=f14e81]:
+              - button "Browse questions 2,033 meetings" [ref=f14e2575] [cursor=pointer]:
+                - generic [ref=f14e83]: Browse questions
+                - generic "2,033 meetings" [ref=f14e2576]:
+                  - text: 2,033
+                  - generic [ref=f14e2577]: meetings
+              - button "Show top questions" [ref=f14e84] [cursor=pointer]: ▾
+            - generic [ref=f14e96]:
+              - button "Browse places 130,277 meetings" [ref=f14e2578] [cursor=pointer]:
+                - generic [ref=f14e98]: Browse places
+                - generic "130,277 meetings" [ref=f14e2579]:
+                  - text: 130,277
+                  - generic [ref=f14e2580]: meetings
+              - button "Show top places" [ref=f14e99] [cursor=pointer]: ▾
+        - generic [ref=f14e101]:
+          - generic [ref=f14e102]: 💵
+          - generic [ref=f14e103]:
+            - generic [ref=f14e104]: How much of your money is on the line?
+            - generic [ref=f14e105]: See what you pay in local taxes, where it goes, and what it means for your grandkids. About 90 seconds.
+          - button "Show me my money →" [ref=f14e106] [cursor=pointer]
+        - generic [ref=f14e2581]:
+          - generic [ref=f14e2582]:
+            - generic [ref=f14e2583]: 🗓️
+            - generic [ref=f14e2584]:
+              - heading "What’s New" [level=2] [ref=f14e2585]
+              - generic [ref=f14e2586]: The most recent meetings, including ones not yet analyzed · 📍 the U.S.
+          - generic [ref=f14e2588]:
+            - generic [ref=f14e2589]:
+              - 'link "Streaming LIVE: Aurora Electoral Board Meeting | 11-24-2026 🗓️ What''s New Not yet analyzed 1 week ago Streaming LIVE: Aurora Electoral Board Meeting | 11-24-2026 Aurora, IL · 1 week ago Save story" [ref=f14e2591] [cursor=pointer]':
+                - generic [ref=f14e2592]:
+                  - generic [ref=f14e2602]:
+                    - generic [ref=f14e2603]: Aurora, IL
+                    - generic [ref=f14e2604]: Nov 24, 2026
+                  - 'img "Streaming LIVE: Aurora Electoral Board Meeting | 11-24-2026" [ref=f14e2605]'
+                - generic [ref=f14e2607]:
+                  - generic [ref=f14e2608]:
+                    - generic [ref=f14e2609]:
+                      - generic [ref=f14e2610]:
+                        - generic [ref=f14e2611]: 🗓️
+                        - text: What's New
+                      - generic [ref=f14e2612]: Not yet analyzed
+                    - generic [ref=f14e2613]: 1 week ago
+                  - 'heading "Streaming LIVE: Aurora Electoral Board Meeting | 11-24-2026" [level=3] [ref=f14e2614]'
+                  - generic [ref=f14e2615]:
+                    - generic [ref=f14e2616]: Aurora, IL
+                    - generic [ref=f14e2617]: ·
+                    - generic [ref=f14e2618]: 1 week ago
+                    - button "Save story" [ref=f14e2619]
+              - link "November 24, 2026 Public Works & Utilities Committee Meeting 🗓️ What's New Not yet analyzed 1 week ago November 24, 2026 Public Works & Utilities Committee Meeting Adams County, WI · 1 week ago Save story" [ref=f14e2623] [cursor=pointer]:
+                - generic [ref=f14e2624]:
+                  - generic [ref=f14e2634]:
+                    - generic [ref=f14e2635]: Adams County, WI
+                    - generic [ref=f14e2636]: Nov 24, 2026
+                  - img "November 24, 2026 Public Works & Utilities Committee Meeting" [ref=f14e2637]
+                - generic [ref=f14e2639]:
+                  - generic [ref=f14e2640]:
+                    - generic [ref=f14e2641]:
+                      - generic [ref=f14e2642]:
+                        - generic [ref=f14e2643]: 🗓️
+                        - text: What's New
+                      - generic [ref=f14e2644]: Not yet analyzed
+                    - generic [ref=f14e2645]: 1 week ago
+                  - heading "November 24, 2026 Public Works & Utilities Committee Meeting" [level=3] [ref=f14e2646]
+                  - generic [ref=f14e2647]:
+                    - generic [ref=f14e2648]: Adams County, WI
+                    - generic [ref=f14e2649]: ·
+                    - generic [ref=f14e2650]: 1 week ago
+                    - button "Save story" [ref=f14e2651]
+              - 'link "Streaming LIVE: Aurora Electoral Board Meeting | 11-24-2026 🗓️ What''s New Not yet analyzed 1 week ago Streaming LIVE: Aurora Electoral Board Meeting | 11-24-2026 Aurora, IL · 1 week ago Save story" [ref=f14e2655] [cursor=pointer]':
+                - generic [ref=f14e2656]:
+                  - generic [ref=f14e2666]:
+                    - generic [ref=f14e2667]: Aurora, IL
+                    - generic [ref=f14e2668]: Nov 24, 2026
+                  - 'img "Streaming LIVE: Aurora Electoral Board Meeting | 11-24-2026" [ref=f14e2669]'
+                - generic [ref=f14e2671]:
+                  - generic [ref=f14e2672]:
+                    - generic [ref=f14e2673]:
+                      - generic [ref=f14e2674]:
+                        - generic [ref=f14e2675]: 🗓️
+                        - text: What's New
+                      - generic [ref=f14e2676]: Not yet analyzed
+                    - generic [ref=f14e2677]: 1 week ago
+                  - 'heading "Streaming LIVE: Aurora Electoral Board Meeting | 11-24-2026" [level=3] [ref=f14e2678]'
+                  - generic [ref=f14e2679]:
+                    - generic [ref=f14e2680]: Aurora, IL
+                    - generic [ref=f14e2681]: ·
+                    - generic [ref=f14e2682]: 1 week ago
+                    - button "Save story" [ref=f14e2683]
+              - 'link "Streaming LIVE: Aurora Infrastructure and Technology Committee Meeting | 11-23-2026 🗓️ What''s New Not yet analyzed 2 weeks ago Streaming LIVE: Aurora Infrastructure and Technology Committee Meeting | 11-23-2026 Mentions · Data centers need as much especially over at the police department where the where the data center room is there. Um we we have drawn down the load. We be able to get actual usage based Aurora, IL · 2 weeks ago Save story" [ref=f14e2687] [cursor=pointer]':
+                - generic [ref=f14e2688]:
+                  - generic [ref=f14e2695]:
+                    - generic [ref=f14e2696]: Aurora, IL
+                    - generic [ref=f14e2697]: Nov 23, 2026
+                  - 'img "Streaming LIVE: Aurora Infrastructure and Technology Committee Meeting | 11-23-2026" [ref=f14e2698]'
+                - generic [ref=f14e2700]:
+                  - generic [ref=f14e2701]:
+                    - generic [ref=f14e2702]:
+                      - generic [ref=f14e2703]:
+                        - generic [ref=f14e2704]: 🗓️
+                        - text: What's New
+                      - generic [ref=f14e2705]: Not yet analyzed
+                    - generic [ref=f14e2706]: 2 weeks ago
+                  - 'heading "Streaming LIVE: Aurora Infrastructure and Technology Committee Meeting | 11-23-2026" [level=3] [ref=f14e2707]'
+                  - paragraph [ref=f14e2708]: Mentions · Data centers
+                  - paragraph [ref=f14e2709]:
+                    - text: need as much especially over at the police department where the where the
+                    - mark [ref=f14e2710]: data
+                    - mark [ref=f14e2711]: center
+                    - text: room is there. Um we we have drawn down the load. We be able to get actual usage based
+                  - generic [ref=f14e2712]:
+                    - generic [ref=f14e2713]: Aurora, IL
+                    - generic [ref=f14e2714]: ·
+                    - generic [ref=f14e2715]: 2 weeks ago
+                    - button "Save story" [ref=f14e2716]
+              - link "Study Session of the Aurora City Council, November 23, 2026 🗓️ What's New Not yet analyzed 2 weeks ago Study Session of the Aurora City Council, November 23, 2026 Mentions · Data centers will move forward. Item number 6B uh imposing a temporary moratorium on new data centers in defined areas in the city of Aurora. Um, Council Member Gardner cannot be here uh tonight … then for the rest of the city it puts a moratorum in place on new data centers uh on accepting applications for new data centers until uh September uh 2027. Uh questions, >> mayor Aurora, CO · 2 weeks ago Save story" [ref=f14e2720] [cursor=pointer]:
+                - generic [ref=f14e2721]:
+                  - generic [ref=f14e2728]:
+                    - generic [ref=f14e2729]: Aurora, CO
+                    - generic [ref=f14e2730]: Nov 23, 2026
+                  - img "Study Session of the Aurora City Council, November 23, 2026" [ref=f14e2731]
+                - generic [ref=f14e2733]:
+                  - generic [ref=f14e2734]:
+                    - generic [ref=f14e2735]:
+                      - generic [ref=f14e2736]:
+                        - generic [ref=f14e2737]: 🗓️
+                        - text: What's New
+                      - generic [ref=f14e2738]: Not yet analyzed
+                    - generic [ref=f14e2739]: 2 weeks ago
+                  - heading "Study Session of the Aurora City Council, November 23, 2026" [level=3] [ref=f14e2740]
+                  - paragraph [ref=f14e2741]: Mentions · Data centers
+                  - paragraph [ref=f14e2742]:
+                    - text: will move forward. Item number 6B uh imposing a temporary moratorium on new
+                    - mark [ref=f14e2743]: data
+                    - mark [ref=f14e2744]: centers
+                    - text: in defined areas in the city of Aurora. Um, Council Member Gardner cannot be here uh tonight … then for the rest of the city it puts a moratorum in place on new
+                    - mark [ref=f14e2745]: data
+                    - mark [ref=f14e2746]: centers
+                    - text: uh on accepting applications for new
+                    - mark [ref=f14e2747]: data
+                    - mark [ref=f14e2748]: centers
+                    - text: until uh September uh 2027. Uh questions, >> mayor
+                  - generic [ref=f14e2749]:
+                    - generic [ref=f14e2750]: Aurora, CO
+                    - generic [ref=f14e2751]: ·
+                    - generic [ref=f14e2752]: 2 weeks ago
+                    - button "Save story" [ref=f14e2753]
+              - link "2026 Whatcom Literacy Council Annual Breakfast featuring Nancy Pearl 🗓️ What's New Not yet analyzed 2 weeks ago 2026 Whatcom Literacy Council Annual Breakfast featuring Nancy Pearl Bellingham, WA · 2 weeks ago Save story" [ref=f14e2757] [cursor=pointer]:
+                - generic [ref=f14e2758]:
+                  - generic [ref=f14e2768]:
+                    - generic [ref=f14e2769]: Bellingham, WA
+                    - generic [ref=f14e2770]: Nov 21, 2026
+                  - img "2026 Whatcom Literacy Council Annual Breakfast featuring Nancy Pearl" [ref=f14e2771]
+                - generic [ref=f14e2773]:
+                  - generic [ref=f14e2774]:
+                    - generic [ref=f14e2775]:
+                      - generic [ref=f14e2776]:
+                        - generic [ref=f14e2777]: 🗓️
+                        - text: What's New
+                      - generic [ref=f14e2778]: Not yet analyzed
+                    - generic [ref=f14e2779]: 2 weeks ago
+                  - heading "2026 Whatcom Literacy Council Annual Breakfast featuring Nancy Pearl" [level=3] [ref=f14e2780]
+                  - generic [ref=f14e2781]:
+                    - generic [ref=f14e2782]: Bellingham, WA
+                    - generic [ref=f14e2783]: ·
+                    - generic [ref=f14e2784]: 2 weeks ago
+                    - button "Save story" [ref=f14e2785]
+            - generic [ref=f14e2788]:
+              - button "Go to story 1" [ref=f14e2789] [cursor=pointer]
+              - button "Go to story 2" [ref=f14e2791] [cursor=pointer]
+              - button "Go to story 3" [ref=f14e2793] [cursor=pointer]
+              - button "Go to story 4" [ref=f14e2795] [cursor=pointer]
+              - button "Go to story 5" [ref=f14e2797] [cursor=pointer]
+              - button "Go to story 6" [ref=f14e2799] [cursor=pointer]
+        - generic [ref=f14e107]:
+          - generic [ref=f14e108]:
+            - generic [ref=f14e109]: 🔥
+            - generic [ref=f14e110]:
+              - heading "Contested" [level=2] [ref=f14e111]
+              - generic [ref=f14e112]: Split votes and heated debate among officials or residents · 📍 the U.S.
+            - generic [ref=f14e113]:
+              - button "Past month" [ref=f14e114] [cursor=pointer]
+              - button "Past 3 months" [ref=f14e115] [cursor=pointer]
+              - button "Past year" [ref=f14e116] [cursor=pointer]
+              - button "All time" [ref=f14e117] [cursor=pointer]
+          - generic [ref=f14e2801]:
+            - generic [ref=f14e2802]:
+              - link "Jail Planning Scenarios and Behavioral Health Integration Under Discussion 🔥 Contested 9 months ago Jail Planning Scenarios and Behavioral Health Integration Under Discussion 5 Opposing views $300.0M Impact Whatcom County, WA · 9 months ago Save story" [ref=f14e2804] [cursor=pointer]:
+                - generic [ref=f14e2805]:
+                  - generic [ref=f14e2815]:
+                    - generic [ref=f14e2816]: Whatcom County, WA
+                    - generic [ref=f14e2817]: Mar 24, 2026
+                  - img "Jail Planning Scenarios and Behavioral Health Integration Under Discussion" [ref=f14e2818]
+                - generic [ref=f14e2820]:
+                  - generic [ref=f14e2821]:
+                    - generic [ref=f14e2823]:
+                      - generic [ref=f14e2824]: 🔥
+                      - text: Contested
+                    - generic [ref=f14e2825]: 9 months ago
+                  - heading "Jail Planning Scenarios and Behavioral Health Integration Under Discussion" [level=3] [ref=f14e2826]
+                  - generic [ref=f14e2827]:
+                    - generic [ref=f14e2828]:
+                      - generic [ref=f14e2829]: "5"
+                      - generic [ref=f14e2830]: Opposing views
+                    - generic [ref=f14e2831]:
+                      - generic [ref=f14e2832]: $300.0M
+                      - generic [ref=f14e2833]: Impact
+                  - generic [ref=f14e2834]:
+                    - generic [ref=f14e2835]: Whatcom County, WA
+                    - generic [ref=f14e2836]: ·
+                    - generic [ref=f14e2837]: 9 months ago
+                    - button "Save story" [ref=f14e2838]
+              - link "Variance for Accessory Building Denied Due to Tie Vote 🔥 Contested 7 months ago Variance for Accessory Building Denied Due to Tie Vote 2–2 Vote 1 Opposing views Warrick County, IN · 7 months ago Save story" [ref=f14e2842] [cursor=pointer]:
+                - generic [ref=f14e2843]:
+                  - generic [ref=f14e2852]:
+                    - generic [ref=f14e2853]: Warrick County, IN
+                    - generic [ref=f14e2854]: Apr 29, 2026
+                  - img "Variance for Accessory Building Denied Due to Tie Vote" [ref=f14e2855]
+                - generic [ref=f14e2857]:
+                  - generic [ref=f14e2858]:
+                    - generic [ref=f14e2860]:
+                      - generic [ref=f14e2861]: 🔥
+                      - text: Contested
+                    - generic [ref=f14e2862]: 7 months ago
+                  - heading "Variance for Accessory Building Denied Due to Tie Vote" [level=3] [ref=f14e2863]
+                  - generic [ref=f14e2864]:
+                    - generic [ref=f14e2865]:
+                      - generic [ref=f14e2866]: 2–2
+                      - generic [ref=f14e2867]: Vote
+                    - generic [ref=f14e2868]:
+                      - generic [ref=f14e2869]: "1"
+                      - generic [ref=f14e2870]: Opposing views
+                  - generic [ref=f14e2871]:
+                    - generic [ref=f14e2872]: Warrick County, IN
+                    - generic [ref=f14e2873]: ·
+                    - generic [ref=f14e2874]: 7 months ago
+                    - button "Save story" [ref=f14e2875]
+              - link "Council Reviews and Provides Feedback on Comprehensive Plan Draft 🔥 Contested 8 months ago Council Reviews and Provides Feedback on Comprehensive Plan Draft 5 Opposing views Sedro-Woolley, WA · 8 months ago Save story" [ref=f14e2879] [cursor=pointer]:
+                - generic [ref=f14e2880]:
+                  - generic [ref=f14e2890]:
+                    - generic [ref=f14e2891]: Sedro-Woolley, WA
+                    - generic [ref=f14e2892]: Apr 1, 2026
+                  - img "Council Reviews and Provides Feedback on Comprehensive Plan Draft" [ref=f14e2893]
+                - generic [ref=f14e2895]:
+                  - generic [ref=f14e2896]:
+                    - generic [ref=f14e2898]:
+                      - generic [ref=f14e2899]: 🔥
+                      - text: Contested
+                    - generic [ref=f14e2900]: 8 months ago
+                  - heading "Council Reviews and Provides Feedback on Comprehensive Plan Draft" [level=3] [ref=f14e2901]
+                  - generic [ref=f14e2903]:
+                    - generic [ref=f14e2904]: "5"
+                    - generic [ref=f14e2905]: Opposing views
+                  - generic [ref=f14e2906]:
+                    - generic [ref=f14e2907]: Sedro-Woolley, WA
+                    - generic [ref=f14e2908]: ·
+                    - generic [ref=f14e2909]: 8 months ago
+                    - button "Save story" [ref=f14e2910]
+              - link "Driveway Spacing Waiver Appeal Fails on Tie Vote Amid Safety and Access Debates 🔥 Contested 9 months ago Driveway Spacing Waiver Appeal Fails on Tie Vote Amid Safety and Access Debates 3–3 Vote 2 Opposing views Auburn, AL · 9 months ago Save story" [ref=f14e2914] [cursor=pointer]:
+                - generic [ref=f14e2915]:
+                  - generic [ref=f14e2925]:
+                    - generic [ref=f14e2926]: Auburn, AL
+                    - generic [ref=f14e2927]: Mar 12, 2026
+                  - img "Driveway Spacing Waiver Appeal Fails on Tie Vote Amid Safety and Access Debates" [ref=f14e2928]
+                - generic [ref=f14e2930]:
+                  - generic [ref=f14e2931]:
+                    - generic [ref=f14e2933]:
+                      - generic [ref=f14e2934]: 🔥
+                      - text: Contested
+                    - generic [ref=f14e2935]: 9 months ago
+                  - heading "Driveway Spacing Waiver Appeal Fails on Tie Vote Amid Safety and Access Debates" [level=3] [ref=f14e2936]
+                  - generic [ref=f14e2937]:
+                    - generic [ref=f14e2938]:
+                      - generic [ref=f14e2939]: 3–3
+                      - generic [ref=f14e2940]: Vote
+                    - generic [ref=f14e2941]:
+                      - generic [ref=f14e2942]: "2"
+                      - generic [ref=f14e2943]: Opposing views
+                  - generic [ref=f14e2944]:
+                    - generic [ref=f14e2945]: Auburn, AL
+                    - generic [ref=f14e2946]: ·
+                    - generic [ref=f14e2947]: 9 months ago
+                    - button "Save story" [ref=f14e2948]
+              - link "Town Charter Amendment regarding department head appointments 🔥 Contested 9 months ago Town Charter Amendment regarding department head appointments 2–2 Vote 1 Opposing views Bedford, MA · 9 months ago Save story" [ref=f14e2952] [cursor=pointer]:
+                - generic [ref=f14e2953]:
+                  - generic [ref=f14e2963]:
+                    - generic [ref=f14e2964]: Bedford, MA
+                    - generic [ref=f14e2965]: Mar 9, 2026
+                  - img "Town Charter Amendment regarding department head appointments" [ref=f14e2966]
+                - generic [ref=f14e2968]:
+                  - generic [ref=f14e2969]:
+                    - generic [ref=f14e2971]:
+                      - generic [ref=f14e2972]: 🔥
+                      - text: Contested
+                    - generic [ref=f14e2973]: 9 months ago
+                  - heading "Town Charter Amendment regarding department head appointments" [level=3] [ref=f14e2974]
+                  - generic [ref=f14e2975]:
+                    - generic [ref=f14e2976]:
+                      - generic [ref=f14e2977]: 2–2
+                      - generic [ref=f14e2978]: Vote
+                    - generic [ref=f14e2979]:
+                      - generic [ref=f14e2980]: "1"
+                      - generic [ref=f14e2981]: Opposing views
+                  - generic [ref=f14e2982]:
+                    - generic [ref=f14e2983]: Bedford, MA
+                    - generic [ref=f14e2984]: ·
+                    - generic [ref=f14e2985]: 9 months ago
+                    - button "Save story" [ref=f14e2986]
+              - link "Rezoning of Timberland 109 LLC property denied due to infrastructure and comprehensive plan concerns. 🔥 Contested 9 months ago Rezoning of Timberland 109 LLC property denied due to infrastructure and comprehensive plan concerns. 1–1 Vote 1 Opposing views Harris County, GA · 9 months ago Save story" [ref=f14e2990] [cursor=pointer]:
+                - generic [ref=f14e2991]:
+                  - generic [ref=f14e3000]:
+                    - generic [ref=f14e3001]: Harris County, GA
+                    - generic [ref=f14e3002]: Mar 3, 2026
+                  - img "Rezoning of Timberland 109 LLC property denied due to infrastructure and comprehensive plan concerns." [ref=f14e3003]
+                - generic [ref=f14e3005]:
+                  - generic [ref=f14e3006]:
+                    - generic [ref=f14e3008]:
+                      - generic [ref=f14e3009]: 🔥
+                      - text: Contested
+                    - generic [ref=f14e3010]: 9 months ago
+                  - heading "Rezoning of Timberland 109 LLC property denied due to infrastructure and comprehensive plan concerns." [level=3] [ref=f14e3011]
+                  - generic [ref=f14e3012]:
+                    - generic [ref=f14e3013]:
+                      - generic [ref=f14e3014]: 1–1
+                      - generic [ref=f14e3015]: Vote
+                    - generic [ref=f14e3016]:
+                      - generic [ref=f14e3017]: "1"
+                      - generic [ref=f14e3018]: Opposing views
+                  - generic [ref=f14e3019]:
+                    - generic [ref=f14e3020]: Harris County, GA
+                    - generic [ref=f14e3021]: ·
+                    - generic [ref=f14e3022]: 9 months ago
+                    - button "Save story" [ref=f14e3023]
+            - generic [ref=f14e3026]:
+              - button "Go to story 1" [ref=f14e3027] [cursor=pointer]
+              - button "Go to story 2" [ref=f14e3029] [cursor=pointer]
+              - button "Go to story 3" [ref=f14e3031] [cursor=pointer]
+              - button "Go to story 4" [ref=f14e3033] [cursor=pointer]
+              - button "Go to story 5" [ref=f14e3035] [cursor=pointer]
+              - button "Go to story 6" [ref=f14e3037] [cursor=pointer]
+        - generic [ref=f14e120]:
+          - generic [ref=f14e121]:
+            - generic [ref=f14e122]: 🤨
+            - generic [ref=f14e123]:
+              - heading "Raised Eyebrows" [level=2] [ref=f14e124]
+              - generic [ref=f14e125]: Unusual patterns — sole-source contracts, reversals, late additions. Manual human review recommended. · 📍 the U.S.
+          - generic [ref=f14e126]:
+            - generic [ref=f14e3039]: Manual human review recommended
+            - generic [ref=f14e3040]:
+              - generic [ref=f14e3041]:
+                - link "🤨 Raised Eyebrows Human review Reserve blood program contract with Life South Community Blood Center $49,999 Amount not_to_exceed Type 0.0% under Approval limit Tuscaloosa, AL · Save story" [ref=f14e3043] [cursor=pointer]:
+                  - generic [ref=f14e3045]:
+                    - generic [ref=f14e3047]:
+                      - generic [ref=f14e3048]:
+                        - generic [ref=f14e3049]: 🤨
+                        - text: Raised Eyebrows
+                      - generic [ref=f14e3050]: Human review
+                    - heading "Reserve blood program contract with Life South Community Blood Center" [level=3] [ref=f14e3051]
+                    - generic [ref=f14e3052]:
+                      - generic [ref=f14e3053]:
+                        - generic [ref=f14e3054]: $49,999
+                        - generic [ref=f14e3055]: Amount
+                      - generic [ref=f14e3056]:
+                        - generic [ref=f14e3057]: not_to_exceed
+                        - generic [ref=f14e3058]: Type
+                      - generic [ref=f14e3059]:
+                        - generic [ref=f14e3060]: 0.0% under
+                        - generic [ref=f14e3061]: Approval limit
+                    - generic [ref=f14e3062]:
+                      - generic [ref=f14e3063]: Tuscaloosa, AL
+                      - generic [ref=f14e3064]: ·
+                      - button "Save story" [ref=f14e3065]
+                - link "🤨 Raised Eyebrows Human review One-time purchase of 10 20-yard rolloff containers from Monmouth Solutions $49,999 Amount purchase Type 0.0% under Approval limit Bulloch County, GA · Save story" [ref=f14e3069] [cursor=pointer]:
+                  - generic [ref=f14e3071]:
+                    - generic [ref=f14e3073]:
+                      - generic [ref=f14e3074]:
+                        - generic [ref=f14e3075]: 🤨
+                        - text: Raised Eyebrows
+                      - generic [ref=f14e3076]: Human review
+                    - heading "One-time purchase of 10 20-yard rolloff containers from Monmouth Solutions" [level=3] [ref=f14e3077]
+                    - generic [ref=f14e3078]:
+                      - generic [ref=f14e3079]:
+                        - generic [ref=f14e3080]: $49,999
+                        - generic [ref=f14e3081]: Amount
+                      - generic [ref=f14e3082]:
+                        - generic [ref=f14e3083]: purchase
+                        - generic [ref=f14e3084]: Type
+                      - generic [ref=f14e3085]:
+                        - generic [ref=f14e3086]: 0.0% under
+                        - generic [ref=f14e3087]: Approval limit
+                    - generic [ref=f14e3088]:
+                      - generic [ref=f14e3089]: Bulloch County, GA
+                      - generic [ref=f14e3090]: ·
+                      - button "Save story" [ref=f14e3091]
+                - link "🤨 Raised Eyebrows Human review Purchase of Chevrolet police package Tahoe with emergency equipment $49,992 Amount cost Type 0.02% under Approval limit Marshall County, AL · Save story" [ref=f14e3095] [cursor=pointer]:
+                  - generic [ref=f14e3097]:
+                    - generic [ref=f14e3099]:
+                      - generic [ref=f14e3100]:
+                        - generic [ref=f14e3101]: 🤨
+                        - text: Raised Eyebrows
+                      - generic [ref=f14e3102]: Human review
+                    - heading "Purchase of Chevrolet police package Tahoe with emergency equipment" [level=3] [ref=f14e3103]
+                    - generic [ref=f14e3104]:
+                      - generic [ref=f14e3105]:
+                        - generic [ref=f14e3106]: $49,992
+                        - generic [ref=f14e3107]: Amount
+                      - generic [ref=f14e3108]:
+                        - generic [ref=f14e3109]: cost
+                        - generic [ref=f14e3110]: Type
+                      - generic [ref=f14e3111]:
+                        - generic [ref=f14e3112]: 0.02% under
+                        - generic [ref=f14e3113]: Approval limit
+                    - generic [ref=f14e3114]:
+                      - generic [ref=f14e3115]: Marshall County, AL
+                      - generic [ref=f14e3116]: ·
+                      - button "Save story" [ref=f14e3117]
+                - link "🤨 Raised Eyebrows Human review Drug Task Force appropriation request $49,939 Amount annual Type 0.12% under Approval limit Sylacauga, AL · Save story" [ref=f14e3121] [cursor=pointer]:
+                  - generic [ref=f14e3123]:
+                    - generic [ref=f14e3125]:
+                      - generic [ref=f14e3126]:
+                        - generic [ref=f14e3127]: 🤨
+                        - text: Raised Eyebrows
+                      - generic [ref=f14e3128]: Human review
+                    - heading "Drug Task Force appropriation request" [level=3] [ref=f14e3129]
+                    - generic [ref=f14e3130]:
+                      - generic [ref=f14e3131]:
+                        - generic [ref=f14e3132]: $49,939
+                        - generic [ref=f14e3133]: Amount
+                      - generic [ref=f14e3134]:
+                        - generic [ref=f14e3135]: annual
+                        - generic [ref=f14e3136]: Type
+                      - generic [ref=f14e3137]:
+                        - generic [ref=f14e3138]: 0.12% under
+                        - generic [ref=f14e3139]: Approval limit
+                    - generic [ref=f14e3140]:
+                      - generic [ref=f14e3141]: Sylacauga, AL
+                      - generic [ref=f14e3142]: ·
+                      - button "Save story" [ref=f14e3143]
+                - link "🤨 Raised Eyebrows Human review Drug Task Force annual appropriation request $49,939 Amount appropriation_requ Type 0.12% under Approval limit Sylacauga, AL · Save story" [ref=f14e3147] [cursor=pointer]:
+                  - generic [ref=f14e3149]:
+                    - generic [ref=f14e3151]:
+                      - generic [ref=f14e3152]:
+                        - generic [ref=f14e3153]: 🤨
+                        - text: Raised Eyebrows
+                      - generic [ref=f14e3154]: Human review
+                    - heading "Drug Task Force annual appropriation request" [level=3] [ref=f14e3155]
+                    - generic [ref=f14e3156]:
+                      - generic [ref=f14e3157]:
+                        - generic [ref=f14e3158]: $49,939
+                        - generic [ref=f14e3159]: Amount
+                      - generic [ref=f14e3160]:
+                        - generic [ref=f14e3161]: appropriation_requ
+                        - generic [ref=f14e3162]: Type
+                      - generic [ref=f14e3163]:
+                        - generic [ref=f14e3164]: 0.12% under
+                        - generic [ref=f14e3165]: Approval limit
+                    - generic [ref=f14e3166]:
+                      - generic [ref=f14e3167]: Sylacauga, AL
+                      - generic [ref=f14e3168]: ·
+                      - button "Save story" [ref=f14e3169]
+                - link "🤨 Raised Eyebrows Human review ALEA grant for barricades $49,892 Amount grant_funding Type 0.22% under Approval limit Unknown · Save story" [ref=f14e3173] [cursor=pointer]:
+                  - generic [ref=f14e3175]:
+                    - generic [ref=f14e3177]:
+                      - generic [ref=f14e3178]:
+                        - generic [ref=f14e3179]: 🤨
+                        - text: Raised Eyebrows
+                      - generic [ref=f14e3180]: Human review
+                    - heading "ALEA grant for barricades" [level=3] [ref=f14e3181]
+                    - generic [ref=f14e3182]:
+                      - generic [ref=f14e3183]:
+                        - generic [ref=f14e3184]: $49,892
+                        - generic [ref=f14e3185]: Amount
+                      - generic [ref=f14e3186]:
+                        - generic [ref=f14e3187]: grant_funding
+                        - generic [ref=f14e3188]: Type
+                      - generic [ref=f14e3189]:
+                        - generic [ref=f14e3190]: 0.22% under
+                        - generic [ref=f14e3191]: Approval limit
+                    - generic [ref=f14e3192]:
+                      - generic [ref=f14e3193]: Unknown
+                      - generic [ref=f14e3194]: ·
+                      - button "Save story" [ref=f14e3195]
+              - generic [ref=f14e3198]:
+                - button "Go to story 1" [ref=f14e3199] [cursor=pointer]
+                - button "Go to story 2" [ref=f14e3201] [cursor=pointer]
+                - button "Go to story 3" [ref=f14e3203] [cursor=pointer]
+                - button "Go to story 4" [ref=f14e3205] [cursor=pointer]
+                - button "Go to story 5" [ref=f14e3207] [cursor=pointer]
+                - button "Go to story 6" [ref=f14e3209] [cursor=pointer]
+        - generic [ref=f14e129]:
+          - generic [ref=f14e130]: 💵
+          - generic [ref=f14e131]:
+            - text: Money Moves · $4.3B in tracked spending decisions
+            - generic [ref=f14e3211]: · 6 decisions
+            - generic [ref=f14e3212]: · 📍 the U.S.
+          - button "Explore the flows →" [ref=f14e3213] [cursor=pointer]
+      - generic [ref=f14e133]:
+        - generic [ref=f14e134]:
+          - heading "How it works" [level=2] [ref=f14e135]
+          - paragraph [ref=f14e136]: Take real action on local issues — starting with your personal impact. Choose a cause, make a plan, find help when someone needs direct support, track the decisions that matter, and build on open data.
+        - generic [ref=f14e137]:
+          - generic [ref=f14e138]: Step 0 · Why should I care? Personal Impact
+          - paragraph [ref=f14e139]: Local decisions shape your taxes, schools, safety, and your family's future — whether you engage or not. Doing nothing is a choice too, with real consequences for you and your children.
+          - generic [ref=f14e140]:
+            - button "💵 Try the cost estimator" [ref=f14e141] [cursor=pointer]
+            - button "📈 View income mobility trends" [ref=f14e142] [cursor=pointer]
+          - paragraph [ref=f14e143]: Scoped to your community once you confirm where home is.
+        - generic [ref=f14e144]:
+          - button "📍 Choose a cause, topic, place or question School Quality Property Taxes Local Schools Traffic & Roads Why are my taxes rising?" [ref=f14e145] [cursor=pointer]:
+            - generic [ref=f14e146]: 📍
+            - generic [ref=f14e147]: Choose a cause, topic, place or question
+            - list [ref=f14e148]:
+              - listitem [ref=f14e149]:
+                - generic [aria-hidden] [ref=f14e150]: ✓
+                - generic [ref=f14e151]: School Quality
+              - listitem [ref=f14e152]:
+                - generic [aria-hidden] [ref=f14e153]: ✓
+                - generic [ref=f14e154]: Property Taxes
+              - listitem [ref=f14e155]:
+                - generic [aria-hidden] [ref=f14e156]: ✓
+                - generic [ref=f14e157]: Local Schools
+              - listitem [ref=f14e158]:
+                - generic [aria-hidden] [ref=f14e159]: ✓
+                - generic [ref=f14e160]: Traffic & Roads
+              - listitem [ref=f14e161]:
+                - generic [aria-hidden] [ref=f14e162]: →
+                - generic [ref=f14e163]: Why are my taxes rising?
+          - button "💚 Find help & allies Find Allies on Issues Neighborhood Groups Advocacy Support Local Networks Family Resources" [ref=f14e164] [cursor=pointer]:
+            - generic [ref=f14e165]: 💚
+            - generic [ref=f14e166]: Find help & allies
+            - list [ref=f14e167]:
+              - listitem [ref=f14e168]:
+                - generic [aria-hidden] [ref=f14e169]: ✓
+                - generic [ref=f14e170]: Find Allies on Issues
+              - listitem [ref=f14e171]:
+                - generic [aria-hidden] [ref=f14e172]: ✓
+                - generic [ref=f14e173]: Neighborhood Groups
+              - listitem [ref=f14e174]:
+                - generic [aria-hidden] [ref=f14e175]: ✓
+                - generic [ref=f14e176]: Advocacy Support
+              - listitem [ref=f14e177]:
+                - generic [aria-hidden] [ref=f14e178]: ✓
+                - generic [ref=f14e179]: Local Networks
+              - listitem [ref=f14e180]:
+                - generic [aria-hidden] [ref=f14e181]: →
+                - generic [ref=f14e182]: Family Resources
+          - button "📊 Track decisions School Board Votes Neighborhood Changes Public Safety New Developments Near Me" [ref=f14e183] [cursor=pointer]:
+            - generic [ref=f14e184]: 📊
+            - generic [ref=f14e185]: Track decisions
+            - list [ref=f14e186]:
+              - listitem [ref=f14e187]:
+                - generic [aria-hidden] [ref=f14e188]: ✓
+                - generic [ref=f14e189]: School Board Votes
+              - listitem [ref=f14e190]:
+                - generic [aria-hidden] [ref=f14e191]: ✓
+                - generic [ref=f14e192]: Neighborhood Changes
+              - listitem [ref=f14e193]:
+                - generic [aria-hidden] [ref=f14e194]: ✓
+                - generic [ref=f14e195]: Public Safety
+              - listitem [ref=f14e196]:
+                - generic [aria-hidden] [ref=f14e197]: ✓
+                - generic [ref=f14e198]: New Developments Near Me
+          - button "🧩 Build with data Local Trends Impact Maps Easy Tools" [ref=f14e199] [cursor=pointer]:
+            - generic [ref=f14e200]: 🧩
+            - generic [ref=f14e201]: Build with data
+            - list [ref=f14e202]:
+              - listitem [ref=f14e203]:
+                - generic [aria-hidden] [ref=f14e204]: ✓
+                - generic [ref=f14e205]: Local Trends
+              - listitem [ref=f14e206]:
+                - generic [aria-hidden] [ref=f14e207]: ✓
+                - generic [ref=f14e208]: Impact Maps
+              - listitem [ref=f14e209]:
+                - generic [aria-hidden] [ref=f14e210]: →
+                - generic [ref=f14e211]: Easy Tools
+        - generic [ref=f14e212]: Ready to act? Show up at meetings · Write letters · Change the process
+      - generic [ref=f14e214]:
+        - generic [ref=f14e215]:
+          - heading "Our Impact" [level=2] [ref=f14e216]
+          - paragraph [ref=f14e217]: One platform connecting residents, leaders, and funders to what's really happening on the ground.
+          - button "📄 View Our Strategic Plan" [ref=f14e218] [cursor=pointer]
+        - generic [ref=f14e219]:
+          - heading "Our Mission" [level=3] [ref=f14e220]
+          - paragraph [ref=f14e221]: "CommunityOne: One Map for Every Community"
+          - paragraph [ref=f14e222]: Every person deserves to find the help they need and have a voice in the decisions that shape their lives. But public resources are scattered, gaps go unseen, and communities are left navigating alone.
+          - paragraph [ref=f14e223]: CommunityOne changes that. One platform connects residents, leaders, and funders to what's really happening on the ground — so no community has to fight just to be seen.
+          - button "Start Exploring →" [ref=f14e224] [cursor=pointer]
+      - region "Every local decision, in one place." [ref=f14e225]:
+        - heading "Every local decision, in one place." [level=2] [ref=f14e226]
+        - paragraph [ref=f14e227]: Search the meetings, votes, spending, and debates shaping your community.Free, forever.
+    - contentinfo [ref=f14e228]:
+      - generic [ref=f14e229]:
+        - generic [ref=f14e230]:
+          - navigation "Site" [ref=f14e231]:
+            - link "Chat & Contact" [ref=f14e232] [cursor=pointer]:
+              - /url: /chat
+            - link "Impact" [ref=f14e233] [cursor=pointer]:
+              - /url: /#impact
+            - link "Privacy Policy" [ref=f14e234] [cursor=pointer]:
+              - /url: https://www.communityone.com/docs/legal/privacy-policy
+            - link "Terms of Service" [ref=f14e235] [cursor=pointer]:
+              - /url: https://www.communityone.com/docs/legal/terms-of-service
+            - link "Data Provider Terms" [ref=f14e236] [cursor=pointer]:
+              - /url: https://www.communityone.com/docs/legal/data-provider-terms
+          - navigation "CommunityOne on social media" [ref=f14e237]:
+            - link "Instagram" [ref=f14e238] [cursor=pointer]:
+              - /url: https://www.instagram.com/getcommunityone/
+            - link "Facebook" [ref=f14e241] [cursor=pointer]:
+              - /url: https://www.facebook.com/getcommunityone
+            - link "X (Twitter)" [ref=f14e244] [cursor=pointer]:
+              - /url: https://x.com/getcommunityone/
+            - link "LinkedIn" [ref=f14e247] [cursor=pointer]:
+              - /url: https://www.linkedin.com/company/getcommunityone
+            - link "YouTube" [ref=f14e250] [cursor=pointer]:
+              - /url: https://www.youtube.com/@getcommunityone
+            - link "Discord" [ref=f14e253] [cursor=pointer]:
+              - /url: https://discord.gg/uH6Dytek
+        - generic [ref=f14e256]:
+          - text: CommunityOne Navigator · a 501(c)(3) nonprofit ·
+          - link "EIN 42-2467803" [ref=f14e257] [cursor=pointer]:
+            - /url: https://projects.propublica.org/nonprofits/organizations/422467803
+          - text: · Tuscaloosa, Alabama

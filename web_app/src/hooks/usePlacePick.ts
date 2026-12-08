@@ -2,6 +2,7 @@ import { useCallback } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useLocation as useLocationContext, type LocationData } from '../contexts/LocationContext'
 import { placePickRemounts, searchAfterPick } from '../utils/headerPlace'
+import { markPlacePicked } from './useStickyPlace'
 
 /** Fired on a place pick (#1191); the home page resets its City / State / National level on it. */
 export const PLACE_PICKED_EVENT = 'open-navigator:place-picked'
@@ -19,6 +20,8 @@ export function usePlacePick(): (loc: LocationData) => void {
   return useCallback(
     (loc: LocationData) => {
       setLocation(loc)
+      // #2426: entries from before this pick keep the picked place when reached with Back.
+      markPlacePicked()
       const before = new URLSearchParams(routerLocation.search)
       const next = searchAfterPick(routerLocation.pathname, before, loc)
       if (next.toString() !== before.toString()) {

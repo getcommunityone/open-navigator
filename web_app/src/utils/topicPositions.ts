@@ -33,6 +33,9 @@ export interface TopicPositions {
    */
   againstTitle?: string
   forTitle?: string
+  /** A split title's predicate, with `{T}` like the others (#2133): "[California] on {T} is divided over plans to ...". Absent:
+   *  "is divided on {T}". */
+  splitTitle?: string
   /** What "for" means, from topic_lean's subject and sides, for the map's "How to read this map" note: "For = allowing short-term
    * rentals". A topic with named sides (guns) defines both sides and what isn't counted. No closing period. */
   forMeans: string
@@ -188,8 +191,9 @@ export const TOPIC_POSITIONS: Record<string, TopicPositions> = {
     unread: UNREAD,
     againstVerb: 'were against the shelter or services',
     forVerb: 'wanted shelters and services',
-    againstTitle: 'mostly opposes {T}',
-    forTitle: 'mostly wants {T}',
+    // #2134: the title names the action ("America\u2019s meetings mostly backed adding shelter and services."), not the topic.
+    againstTitle: '\u2019s meetings mostly opposed adding shelter and services',
+    forTitle: '\u2019s meetings mostly backed adding shelter and services',
     forMeans: 'For = opening or funding a shelter, services or housing for homeless people; against = objecting to a site or service, or wanting camps cleared instead',
   },
   // speaker_stance (#1391): two named sides. "for" = limiting local help to immigration enforcement (sanctuary); against = working with ICE.
@@ -492,6 +496,7 @@ export function questionPositions(base: TopicPositions, label: string): TopicPos
     forVerb: `wanted to ${q}`,
     againstTitle: `on {T} mostly opposes plans to ${q}`,
     forTitle: `on {T} mostly wants to ${q}`,
+    splitTitle: `on {T} is divided over plans to ${q}`,
     forMeans: `For = wanting to ${q}; against = opposing it`,
   }
 }

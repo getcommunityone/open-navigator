@@ -1,0 +1,587 @@
+- generic [ref=e2]:
+  - link "Skip to main content" [ref=e3] [cursor=pointer]:
+    - /url: "#main-content"
+  - generic [ref=e4]:
+    - banner [ref=e5]:
+      - generic [ref=e6]:
+        - link "Open Navigator home" [ref=e7] [cursor=pointer]:
+          - /url: /
+          - generic [aria-hidden] [ref=e8]: C1
+          - generic [ref=e9]:
+            - generic [ref=e10]: Open Navigator
+            - generic [ref=e11]: by CommunityOne
+        - group "Place for this page" [ref=e13]:
+          - button "Find your town" [ref=e14] [cursor=pointer]:
+            - generic [aria-hidden] [ref=e15]: 📍
+        - navigation "Main" [ref=e17]:
+          - link "Data Stories" [ref=e18] [cursor=pointer]:
+            - /url: /stories
+          - link "How It Works" [ref=e19] [cursor=pointer]:
+            - /url: /#how-it-works
+        - generic [ref=e20]:
+          - link "Search meetings and stories" [ref=e21] [cursor=pointer]:
+            - /url: /#search
+          - link "Open search filters" [ref=e25] [cursor=pointer]:
+            - /url: /search
+        - button "Register/Login" [ref=e29] [cursor=pointer]
+      - generic "Trending topics" [ref=e33]:
+        - generic [aria-hidden] [ref=e34]: ↗
+        - generic [ref=e36]:
+          - link "Data centers" [ref=e37] [cursor=pointer]:
+            - /url: /stories/data-centers
+            - text: Data centers
+            - generic [aria-hidden] [ref=e38]: +
+          - link "Homelessness and shelters" [ref=e78] [cursor=pointer]:
+            - /url: /stories/homelessness-and-shelters
+            - text: Homelessness and shelters
+            - generic [aria-hidden] [ref=e79]: +
+          - link "Traffic safety" [ref=e80] [cursor=pointer]:
+            - /url: /stories/traffic-safety
+            - text: Traffic safety
+            - generic [aria-hidden] [ref=e81]: +
+          - link "Short-term rentals" [ref=e82] [cursor=pointer]:
+            - /url: /stories/short-term-rentals
+            - text: Short-term rentals
+            - generic [aria-hidden] [ref=e83]: +
+          - link "Flock and license plate readers" [ref=e84] [cursor=pointer]:
+            - /url: /stories/license-plate-readers
+            - text: Flock and license plate readers
+            - generic [aria-hidden] [ref=e85]: +
+    - generic [ref=e40]:
+      - main [ref=e41]:
+        - button "Close page" [ref=e43] [cursor=pointer]:
+          - generic [aria-hidden] [ref=e44]: ×
+          - generic [aria-hidden] [ref=e45]: Close
+        - generic [ref=e86]:
+          - link "Mobile meetings" [ref=e87] [cursor=pointer]:
+            - /url: /jurisdiction/mobile_0150000/meetings
+          - generic [ref=e90]:
+            - link [ref=e91] [cursor=pointer]:
+              - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY
+              - img "Board of Adjustment Meeting - December 3, 2026" [ref=e93]
+            - generic [ref=e94]:
+              - heading "Board of Adjustment Meeting - December 3, 2026" [level=1] [ref=e95]
+              - generic [ref=e96]:
+                - generic [ref=e97]: Mobile, AL
+                - generic [ref=e101]: December 3, 2026
+                - generic [ref=e102]: City Council & Boards
+              - generic [ref=e103]:
+                - link "Government recording" [ref=e104] [cursor=pointer]:
+                  - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY
+                - link "Archive copy" [ref=e108] [cursor=pointer]:
+                  - /url: https://archive.org/download/openpublica-mobile-alabama-vXN5Aw2A3qY/vXN5Aw2A3qY.mp4
+                - link "View on Open Publica" [ref=e111] [cursor=pointer]:
+                  - /url: https://www.openpublica.com/meetings/6b1297a730fa6e8f6b056ac2
+          - generic [ref=e114]:
+            - generic [ref=e115]:
+              - text: Zoning And Land Use
+              - generic [ref=e116]: 43%
+            - generic [ref=e117]:
+              - text: Procedural
+              - generic [ref=e118]: 18%
+            - generic [ref=e119]:
+              - text: Community Engagement
+              - generic [ref=e120]: 12%
+            - generic [ref=e121]:
+              - text: Noise Ordinance
+              - generic [ref=e122]: 9%
+            - generic [ref=e123]:
+              - text: Signage Regulations
+              - generic [ref=e124]: 4%
+            - generic [ref=e125]:
+              - text: Parks and Recreation
+              - generic [ref=e126]: 3%
+            - generic [ref=e127]:
+              - text: Environmental Protection
+              - generic [ref=e128]: 3%
+            - generic [ref=e129]:
+              - text: Parking Management
+              - generic [ref=e130]: 3%
+            - generic [ref=e131]:
+              - text: Cannabis Regulation
+              - generic [ref=e132]: 3%
+            - generic [ref=e133]:
+              - text: Public Transportation
+              - generic [ref=e134]: 1%
+            - generic [ref=e135]:
+              - text: Public Safety
+              - generic [ref=e136]: 1%
+          - generic [ref=e137]:
+            - generic [ref=e138]:
+              - heading "Summary" [level=2] [ref=e139]
+              - generic [ref=e140]: AI summary by Open Publica
+            - generic [ref=e141]:
+              - paragraph [ref=e142]: The Board of Adjustment met on December 3, 2026, to address a docket of variance, extension, and special exception applications. The meeting included significant public testimony and culminated in decisions on a use variance for a commercial lot, a brewery expansion, and several other land use matters.
+              - heading "Consent Calendar" [level=3] [ref=e143]
+              - list [ref=e144]:
+                - listitem [ref=e145]:
+                  - strong [ref=e146]: Approval of Agenda
+                  - text: ": Approved unanimously."
+                - listitem [ref=e147]:
+                  - strong [ref=e148]: Approval of Minutes
+                  - text: "(November 5, 2026): Approved unanimously."
+              - heading "Public Comments & Testimony" [level=3] [ref=e149]
+              - list [ref=e150]:
+                - listitem [ref=e151]:
+                  - strong [ref=e152]: 5070 Old Shell Road (Use Variance)
+                  - text: ": The applicant and their agent argued the lot's unique shape rendered it unsuitable for standard residential development and expressed support for a neighborhood commercial use, citing a 5,190-signature petition. Multiple nearby residents and the president of the Village of Spring Hill spoke in strong opposition, stating that no legal hardship existed (a residential subdivision had previously been approved), that the rezoning had already been unanimously denied by both the planning commission and city council, and that the commercial use would harm the residential character and traffic safety near Lavretta Park."
+                - listitem [ref=e153]:
+                  - strong [ref=e154]: 204 & 206 State Street (Iron Hand Brew Pub Expansion)
+                  - text: ": Several neighbors and the DeTonti neighborhood association president spoke in support, citing the business's exemplary compliance with prior strict operational conditions. Adjacent property owners and an attorney representing a neighbor spoke in opposition, specifically opposing outdoor amplified music, expansion of hours, and the principle of legally expanding a site-specific variance to a separately owned, adjacent vacant lot."
+                - listitem [ref=e155]: No public comments were made on the tree removal variance, the various extensions, the Franklin Street duplex variance, or the Wawa sign variance.
+              - heading "Discussion Items" [level=3] [ref=e156]
+              - list [ref=e157]:
+                - listitem [ref=e158]:
+                  - strong [ref=e159]: Use Variance Denied for 5070 Old Shell Road
+                  - text: ": Board members concluded the applicant failed to meet the criteria for a use variance, specifically the requirement for a hardship unique to the property. The board noted the property was viable for residential use, as evidenced by a recent planning commission approval. The board also referenced the unanimous denial of a rezoning request for the same purpose. The application was denied unanimously."
+                - listitem [ref=e160]:
+                  - strong [ref=e161]: Tree Removal Variance Approved for CC Williams Plant
+                  - text: ": The board approved the variance to remove required frontage trees to prevent root damage to utility piping. Approval was contingent on a donation to the city's tree bank."
+                - listitem [ref=e162]:
+                  - strong [ref=e163]: Extensions Approved
+                  - text: ": Six-month extensions were granted for variances at [address] North and 250 St. Louis Street to allow applicants to complete ongoing city permit reviews and property negotiations. A request for 6368 Cottage Hill Road was declared moot as the building permit had already been issued."
+                - listitem [ref=e164]:
+                  - strong [ref=e165]: Duplex Variance Approved for 260 North Franklin Street
+                  - text: ": The board approved variances for front-yard parking and curb cuts to serve a new duplex. The board recognized that the city's installation of a bike lane had removed on-street parking, creating the hardship justifying the variance."
+                - listitem [ref=e166]:
+                  - strong [ref=e167]: Brew Pub Expansion Approved with Conditions for 204 & 206 State Street
+                  - text: ": The board carefully debated the expansion request. The final motion approved the construction of accessory structures and the use of the adjacent lot for outdoor seating. However, the board explicitly rejected the requests for an outdoor amplified sound system and any expansion of the facility's operating hours. The motion carried with one dissenting vote."
+                - listitem [ref=e168]:
+                  - strong [ref=e169]: Sign Variance Approved for Wawa
+                  - text: ": The board approved a request for a second fuel pricing pylon and additional wall signs for a new location at the complex intersection of U.S. Highway 90, Halls Mill Road, and Three Notch Road. The board cited the unusual intersection layout and the resulting public safety need for clear driver identification."
+              - heading "Key Outcomes" [level=3] [ref=e170]
+              - list [ref=e171]:
+                - listitem [ref=e172]:
+                  - strong [ref=e173]: 5070 Old Shell Road (Use Variance)
+                  - text: ":"
+                  - strong [ref=e174]: Denied
+                  - text: .
+                - listitem [ref=e175]:
+                  - strong [ref=e176]: CC Williams Plant (Tree Variance)
+                  - text: ":"
+                  - strong [ref=e177]: Approved
+                  - text: with condition of tree bank donation.
+                - listitem [ref=e178]:
+                  - strong [ref=e179]: 1408 Cody Road North (Extension)
+                  - text: ":"
+                  - strong [ref=e180]: Approved
+                  - text: for 6 months.
+                - listitem [ref=e181]:
+                  - strong [ref=e182]: 6368 Cottage Hill Road (Extension)
+                  - text: ":"
+                  - strong [ref=e183]: Declared Moot
+                  - text: .
+                - listitem [ref=e184]:
+                  - strong [ref=e185]: 250 St. Louis Street (Extension)
+                  - text: ":"
+                  - strong [ref=e186]: Approved
+                  - text: for 6 months.
+                - listitem [ref=e187]:
+                  - strong [ref=e188]: 260 North Franklin Street (Variance)
+                  - text: ":"
+                  - strong [ref=e189]: Approved
+                  - text: for duplex parking.
+                - listitem [ref=e190]:
+                  - strong [ref=e191]: 204 & 206 State Street (Iron Hand Expansion)
+                  - text: ":"
+                  - strong [ref=e192]: Approved with Conditions
+                  - text: . Outdoor structures and seating allowed. Amplified outdoor sound and extended hours denied. Carried (1 opposed).
+                - listitem [ref=e193]:
+                  - strong [ref=e194]: 5399 U.S. Highway 90 West (Sign Variance)
+                  - text: ":"
+                  - strong [ref=e195]: Approved
+                  - text: .
+            - paragraph [ref=e196]:
+              - text: "AI summary and transcript by Open Publica (openpublica.com). They may contain errors; the official record is authoritative. Source:"
+              - link "Board of Adjustment Meeting - December 3, 2026, December 3, 2026" [ref=e197] [cursor=pointer]:
+                - /url: https://www.openpublica.com/meetings/6b1297a730fa6e8f6b056ac2
+              - text: .
+          - generic [ref=e198]:
+            - generic [ref=e199]:
+              - heading "Transcript" [level=2] [ref=e200]
+              - generic [ref=e203]: Machine transcript by Open Publica
+            - generic [ref=e204]:
+              - list [ref=e205]:
+                - listitem [ref=e206]:
+                  - link "0:40" [ref=e208] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=40s
+                  - generic [ref=e209]:
+                    - generic [ref=e210]: "Speaker 1:"
+                    - text: Still not working.
+                - listitem [ref=e211]:
+                  - link "0:42" [ref=e213] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=42s
+                  - generic [ref=e214]:
+                    - generic [ref=e215]: "Speaker 2:"
+                    - text: It's working, it's gonna get closer.
+                - listitem [ref=e216]:
+                  - link "0:43" [ref=e218] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=43s
+                  - generic [ref=e219]:
+                    - generic [ref=e220]: "Speaker 1:"
+                    - text: All right, I'm obviously not speaking loud enough.
+                - listitem [ref=e221]:
+                  - link "0:46" [ref=e223] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=46s
+                  - generic [ref=e224]:
+                    - generic [ref=e225]: "Speaker 1:"
+                    - text: Here we
+                - listitem [ref=e226]:
+                  - link "0:47" [ref=e228] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=47s
+                  - generic [ref=e229]: go.
+                - listitem [ref=e230]:
+                  - link "0:47" [ref=e232] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=47s
+                  - generic [ref=e233]:
+                    - generic [ref=e234]: "Speaker 1:"
+                    - text: All right, I have a few rules that I need to uh cover for the meeting, and then we'll begin.
+                - listitem [ref=e235]:
+                  - link "0:54" [ref=e237] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=54s
+                  - generic [ref=e238]:
+                    - generic [ref=e239]: "Speaker 1:"
+                    - text: First, uh I'll call the agenda.
+                - listitem [ref=e240]:
+                  - link "0:57" [ref=e242] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=57s
+                  - generic [ref=e243]:
+                    - generic [ref=e244]: "Speaker 1:"
+                    - text: The applicant will come to the podium, give their name and address for the record, and I will ask that if you've got more than four individuals speaking in favor or opposition to an application that you go ahead and determine who those individuals are so that we don't have to kind of sort through that during the meeting.
+                - listitem [ref=e245]:
+                  - link "1:18" [ref=e247] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=78s
+                  - generic [ref=e248]:
+                    - generic [ref=e249]: "Speaker 1:"
+                    - text: You have a five-minute opportunity to speak, and at a one-minute remaining time period, they'll give you a little reminder tone or or beep at the staff's desk, and then if you'll summarize if more than one person speaking, then go ahead and try to summarize and not cover the same things that someone else may have covered unless necessary.
+                - listitem [ref=e250]:
+                  - link "1:42" [ref=e252] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=102s
+                  - generic [ref=e253]:
+                    - generic [ref=e254]: "Speaker 1:"
+                    - text: The applicant will get an opportunity for a two-minute rebuttal, and then we'll go into deliberation as a board and make a decision at that point.
+                - listitem [ref=e255]:
+                  - link "1:53" [ref=e257] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=113s
+                  - generic [ref=e258]:
+                    - generic [ref=e259]: "Speaker 1:"
+                    - text: Um if you have comments or questions, those are to be directed to the staff and not to us.
+                - listitem [ref=e260]:
+                  - link "1:58" [ref=e262] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=118s
+                  - generic [ref=e263]:
+                    - generic [ref=e264]: "Speaker 1:"
+                    - text: I will ask, and it's a key part of this, is that you direct your comments to us to the board, your statements, not to others in the audience, and not to have deliberation between yourselves.
+                - listitem [ref=e265]:
+                  - link "2:10" [ref=e267] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=130s
+                  - generic [ref=e268]:
+                    - generic [ref=e269]: "Speaker 1:"
+                    - text: Um we can extend the time based on if I we have questions and we feel that we've interrupted your statements.
+                - listitem [ref=e270]:
+                  - link "2:18" [ref=e272] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=138s
+                  - generic [ref=e273]:
+                    - generic [ref=e274]: "Speaker 1:"
+                    - text: I I have the liberty to extend your time.
+                - listitem [ref=e275]:
+                  - link "2:20" [ref=e277] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=140s
+                  - generic [ref=e278]:
+                    - generic [ref=e279]: "Speaker 1:"
+                    - text: Um, if I feel somebody's going beyond their time, I may ask as a cordial as I can that you summarize it and then we move on with the meeting.
+                - listitem [ref=e280]:
+                  - link "2:30" [ref=e282] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=150s
+                  - generic [ref=e283]:
+                    - generic [ref=e284]: "Speaker 1:"
+                    - text: Uh let's see, what else do I need to mention?
+                - listitem [ref=e285]:
+                  - link "2:35" [ref=e287] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=155s
+                  - generic [ref=e288]:
+                    - generic [ref=e289]: "Speaker 1:"
+                    - text: Results of the meeting, contact planning department at two five one two oh eight fifty-eight ninety-five.
+                - listitem [ref=e290]:
+                  - link "2:42" [ref=e292] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=162s
+                  - generic [ref=e293]:
+                    - generic [ref=e294]: "Speaker 1:"
+                    - text: And do we see here?
+                - listitem [ref=e295]:
+                  - link "2:46" [ref=e297] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=166s
+                  - generic [ref=e298]:
+                    - generic [ref=e299]: "Speaker 1:"
+                    - text: Takes five affirmative votes to affirm a motion, either in support or opposition.
+                - listitem [ref=e300]:
+                  - link "2:52" [ref=e302] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=172s
+                  - generic [ref=e303]:
+                    - generic [ref=e304]: "Speaker 1:"
+                    - text: Uh well, if we fail to get five, then um application will fail for the failure to get five.
+                - listitem [ref=e305]:
+                  - link "3:00" [ref=e307] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=180s
+                  - generic [ref=e308]:
+                    - generic [ref=e309]: "Speaker 1:"
+                    - text: Okay, I think that's the main items that we need to require.
+                - listitem [ref=e310]:
+                  - link "3:05" [ref=e312] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=185s
+                  - generic [ref=e313]:
+                    - generic [ref=e314]: "Speaker 1:"
+                    - text: Um we have to have five members here for a quorum.
+                - listitem [ref=e315]:
+                  - link "3:10" [ref=e317] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=190s
+                  - generic [ref=e318]:
+                    - generic [ref=e319]: "Speaker 1:"
+                    - text: We have more than five, so I would say we meet the requirements for a quorum.
+                - listitem [ref=e320]:
+                  - link "3:14" [ref=e322] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=194s
+                  - generic [ref=e323]: All
+                - listitem [ref=e324]:
+                  - link "3:15" [ref=e326] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=195s
+                  - generic [ref=e327]:
+                    - generic [ref=e328]: "Speaker 1:"
+                    - text: right, with that, I'll start with roll call.
+                - listitem [ref=e329]:
+                  - link "3:17" [ref=e331] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=197s
+                  - generic [ref=e332]:
+                    - generic [ref=e333]: "Speaker 1:"
+                    - text: Mr.
+                - listitem [ref=e334]:
+                  - link "3:17" [ref=e336] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=197s
+                  - generic [ref=e337]:
+                    - generic [ref=e338]: "Speaker 1:"
+                    - text: Metcalf?
+                - listitem [ref=e339]:
+                  - link "3:18" [ref=e341] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=198s
+                  - generic [ref=e342]:
+                    - generic [ref=e343]: "Speaker 3:"
+                    - text: Here,
+                - listitem [ref=e344]:
+                  - link "3:19" [ref=e346] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=199s
+                  - generic [ref=e347]:
+                    - generic [ref=e348]: "Speaker 1:"
+                    - text: Mr.
+                - listitem [ref=e349]:
+                  - link "3:19" [ref=e351] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=199s
+                  - generic [ref=e352]:
+                    - generic [ref=e353]: "Speaker 1:"
+                    - text: Golden?
+                - listitem [ref=e354]:
+                  - link "3:20" [ref=e356] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=200s
+                  - generic [ref=e357]:
+                    - generic [ref=e358]: "Speaker 1:"
+                    - text: Mr.
+                - listitem [ref=e359]:
+                  - link "3:21" [ref=e361] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=201s
+                  - generic [ref=e362]:
+                    - generic [ref=e363]: "Speaker 1:"
+                    - text: Milling Absent, Mr.
+                - listitem [ref=e364]:
+                  - link "3:23" [ref=e366] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=203s
+                  - generic [ref=e367]:
+                    - generic [ref=e368]: "Speaker 1:"
+                    - text: Morris?
+                - listitem [ref=e369]:
+                  - link "3:24" [ref=e371] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=204s
+                  - generic [ref=e372]:
+                    - generic [ref=e373]: "Speaker 4:"
+                    - text: Yeah,
+                - listitem [ref=e374]:
+                  - link "3:24" [ref=e376] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=204s
+                  - generic [ref=e377]:
+                    - generic [ref=e378]: "Speaker 1:"
+                    - text: Ms.
+                - listitem [ref=e379]:
+                  - link "3:24" [ref=e381] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=204s
+                  - generic [ref=e382]:
+                    - generic [ref=e383]: "Speaker 1:"
+                    - text: Pharrell, Mr.
+                - listitem [ref=e384]:
+                  - link "3:26" [ref=e386] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=206s
+                  - generic [ref=e387]:
+                    - generic [ref=e388]: "Speaker 1:"
+                    - text: Ruggs, Mr.
+                - listitem [ref=e389]:
+                  - link "3:28" [ref=e391] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=208s
+                  - generic [ref=e392]:
+                    - generic [ref=e393]: "Speaker 1:"
+                    - text: Atchison, Mr.
+                - listitem [ref=e394]:
+                  - link "3:29" [ref=e396] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=209s
+                  - generic [ref=e397]:
+                    - generic [ref=e398]: "Speaker 1:"
+                    - text: Williams?
+                - listitem [ref=e399]:
+                  - link "3:30" [ref=e401] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=210s
+                  - generic [ref=e402]:
+                    - generic [ref=e403]: "Speaker 4:"
+                    - text: Here.
+                - listitem [ref=e404]:
+                  - link "3:30" [ref=e406] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=210s
+                  - generic [ref=e407]:
+                    - generic [ref=e408]: "Speaker 1:"
+                    - text: And I'm William G., and we have a quorum as stated, and the meeting will proceed as scheduled.
+                - listitem [ref=e409]:
+                  - link "3:38" [ref=e411] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=218s
+                  - generic [ref=e412]: Uh chair entertain a motion to approve the agenda as presented.
+                - listitem [ref=e413]:
+                  - link "3:42" [ref=e415] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=222s
+                  - generic [ref=e416]:
+                    - generic [ref=e417]: "Speaker 2:"
+                    - text: Move for approval.
+                - listitem [ref=e418]:
+                  - link "3:44" [ref=e420] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=224s
+                  - generic [ref=e421]:
+                    - generic [ref=e422]: "Speaker 1:"
+                    - text: Have a motion to approve.
+                - listitem [ref=e423]:
+                  - link "3:45" [ref=e425] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=225s
+                  - generic [ref=e426]:
+                    - generic [ref=e427]: "Speaker 1:"
+                    - text: Do I have a second?
+                - listitem [ref=e428]:
+                  - link "3:46" [ref=e430] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=226s
+                  - generic [ref=e431]:
+                    - generic [ref=e432]: "Speaker 1:"
+                    - text: Second.
+                - listitem [ref=e433]:
+                  - link "3:46" [ref=e435] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=226s
+                  - generic [ref=e436]:
+                    - generic [ref=e437]: "Speaker 1:"
+                    - text: Have a second.
+                - listitem [ref=e438]:
+                  - link "3:47" [ref=e440] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=227s
+                  - generic [ref=e441]:
+                    - generic [ref=e442]: "Speaker 1:"
+                    - text: Any favor anyone in opposition?
+                - listitem [ref=e443]:
+                  - link "3:49" [ref=e445] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=229s
+                  - generic [ref=e446]: All
+                - listitem [ref=e447]:
+                  - link "3:50" [ref=e449] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=230s
+                  - generic [ref=e450]:
+                    - generic [ref=e451]: "Speaker 1:"
+                    - text: those in favor say aye.
+                - listitem [ref=e452]:
+                  - link "3:51" [ref=e454] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=231s
+                  - generic [ref=e455]:
+                    - generic [ref=e456]: "Speaker 1:"
+                    - text: Aye.
+                - listitem [ref=e457]:
+                  - link "3:52" [ref=e459] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=232s
+                  - generic [ref=e460]:
+                    - generic [ref=e461]: "Speaker 1:"
+                    - text: Agenda is adopted as presented.
+                - listitem [ref=e462]:
+                  - link "3:55" [ref=e464] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=235s
+                  - generic [ref=e465]:
+                    - generic [ref=e466]: "Speaker 1:"
+                    - text: All right, we'll go in order.
+                - listitem [ref=e467]:
+                  - link "3:57" [ref=e469] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=237s
+                  - generic [ref=e470]:
+                    - generic [ref=e471]: "Speaker 1:"
+                    - text: First is a holdover for 6791 regarding 5070 Old Shell
+                - listitem [ref=e472]:
+                  - link "4:02" [ref=e474] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=242s
+                  - generic [ref=e475]: Road.
+                - listitem [ref=e476]:
+                  - link "4:03" [ref=e478] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=243s
+                  - generic [ref=e479]: If
+                - listitem [ref=e480]:
+                  - link "4:03" [ref=e482] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=243s
+                  - generic [ref=e483]:
+                    - generic [ref=e484]: "Speaker 1:"
+                    - text: the applicant will come to the podium, please.
+                - listitem [ref=e485]:
+                  - link "4:18" [ref=e487] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=258s
+                  - generic [ref=e488]:
+                    - generic [ref=e489]: "Speaker 1:"
+                    - text: Name and address, please.
+                - listitem [ref=e490]:
+                  - link "4:20" [ref=e492] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=260s
+                  - generic [ref=e493]:
+                    - generic [ref=e494]: "Speaker 5:"
+                    - text: Mahean.
+                - listitem [ref=e495]:
+                  - link "4:28" [ref=e497] [cursor=pointer]:
+                    - /url: https://www.youtube.com/watch?v=vXN5Aw2A3qY&t=268s
+                  - generic [ref=e498]:
+                    - generic [ref=e499]: "Speaker 1:"
+                    - text: Okay.
+              - button "Show all 1,472 lines" [ref=e500] [cursor=pointer]
+      - contentinfo [ref=e47]:
+        - generic [ref=e48]:
+          - generic [ref=e49]:
+            - navigation "Site" [ref=e50]:
+              - link "Chat & Contact" [ref=e51] [cursor=pointer]:
+                - /url: /chat
+              - link "About" [ref=e52] [cursor=pointer]:
+                - /url: /about
+              - link "Impact" [ref=e53] [cursor=pointer]:
+                - /url: /#impact
+              - link "Privacy Policy" [ref=e54] [cursor=pointer]:
+                - /url: http://localhost:3000/docs/legal/privacy-policy
+              - link "Terms of Service" [ref=e55] [cursor=pointer]:
+                - /url: http://localhost:3000/docs/legal/terms-of-service
+              - link "Data Provider Terms" [ref=e56] [cursor=pointer]:
+                - /url: http://localhost:3000/docs/legal/data-provider-terms
+            - navigation "CommunityOne on social media" [ref=e57]:
+              - link "Instagram" [ref=e58] [cursor=pointer]:
+                - /url: https://www.instagram.com/getcommunityone/
+              - link "Facebook" [ref=e61] [cursor=pointer]:
+                - /url: https://www.facebook.com/getcommunityone
+              - link "X (Twitter)" [ref=e64] [cursor=pointer]:
+                - /url: https://x.com/getcommunityone/
+              - link "LinkedIn" [ref=e67] [cursor=pointer]:
+                - /url: https://www.linkedin.com/company/getcommunityone
+              - link "YouTube" [ref=e70] [cursor=pointer]:
+                - /url: https://www.youtube.com/@getcommunityone
+              - link "Discord" [ref=e73] [cursor=pointer]:
+                - /url: https://discord.gg/uH6Dytek
+          - generic [ref=e76]:
+            - text: CommunityOne Navigator · a 501(c)(3) nonprofit ·
+            - link "EIN 42-2467803" [ref=e77] [cursor=pointer]:
+              - /url: https://projects.propublica.org/nonprofits/organizations/422467803
+            - text: · Tuscaloosa, Alabama

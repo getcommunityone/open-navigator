@@ -69,7 +69,7 @@ import PositionsSummary from '../components/stance/PositionsSummary'
 import { disagreementLine, recordedEvidence } from '../utils/stanceEvidence'
 import { composeShareCopy, screenShareParts, sharePlaceLabel } from '../utils/storyShareCopy'
 import { useExactDocumentTitle } from '../utils/useDocumentTitle'
-import { captionSubhead, captionText, pickCaption, strongVerbNote, withTopicBlank } from '../utils/storyCaption'
+import { captionSubhead, captionText, pickCaption, strongVerbNote, whoOf, withTopicBlank } from '../utils/storyCaption'
 import '../styles/story-actions.css'
 import { HOUSE_STYLE } from '../utils/houseTheme'
 import { STATE_CODE_TO_NAME } from '../utils/stateMapping'
@@ -81,7 +81,8 @@ import { nextStoryLink, storyCloseHref, storyStartHref, storyTopicOptions } from
 import { optionLabel } from '../utils/storyQuestion'
 import { useStoryScope, type StoryScopeState } from '../hooks/useStoryScope'
 import { useTopicStories } from '../hooks/useTopicStories'
-import { scopePlaceName, splitCaptionAtPlace, splitTextAtPlace } from '../utils/captionPlace'
+import { foldPlacePossessive, placeWithPossessive, scopePlaceName, splitCaptionAtPlace, splitTextAtPlace } from '../utils/captionPlace'
+import { MAP_STATE_PARAM } from '../utils/mapDrill'
 
 
 /** How long a first answer stays on screen, locked, before the story moves on. */
@@ -135,7 +136,7 @@ function readOf(f: TopicCaptionFacts | undefined, scoped: boolean): HeroRead | n
   const counts = (x: { public_against_meetings?: number | null; public_against_states?: number | null; disagreement_meetings?: number | null; disagreement_states?: number | null } | null | undefined) =>
     x ? { public_against_meetings: x.public_against_meetings, public_against_states: x.public_against_states, disagreement_meetings: x.disagreement_meetings, disagreement_states: x.disagreement_states } : null
   const nat = scoped ? f.wider?.find((w) => w.level === 'national') : f
-  return { national: counts(nat), place: scoped ? counts(f) : null }
+  return { who: whoOf(f), national: counts(nat), place: scoped ? counts(f) : null }
 }
 
 /** The story itself, for a settled scope (#1564): every query below reads `placeScope.effective` once, at its level. */
@@ -332,7 +333,7 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
     if (cur?.kind === 'outcomes') [heading, context] = [outcomesQ.data ? outcomesHeadline(outcomesQ.data, topic, storyScopeLabel(scope)) : undefined, undefined]
     if (cur?.kind === 'nonprofits') [heading, context] = [nonprofitsQ.data ? nonprofitsHeadline(nonprofitsQ.data, topic, storyScopeLabel(scope)) : undefined, undefined]
     if (cur?.kind === 'upcoming') [heading, context] = [upcomingQ.data ? upcomingHeadline(upcomingQ.data, topic, storyScopeLabel(scope)) : undefined, undefined]
-    const own = cur && ['question', 'scope', 'verdict'].includes(cur.kind) ? {} : screenShareParts({ overview: !cur || cur.kind === 'overview', heading, context })
+    const own = cur && ['question', 'verdict'].includes(cur.kind) ? {} : screenShareParts({ overview: !cur || cur.kind === 'overview', heading, context })
     return composeShareCopy({ ...own, headline: captionText(c, topic), topic, placeLabel: sharePlaceLabel(scope.stateName, scope.city), facts: [c.basis] })
   })()
   useExactDocumentTitle(shareCopy.title)
@@ -409,6 +410,8 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
           else next.delete('city')
           // A place change always restarts on Overview (#1367); never keep the old place's ?screen=.
           next.set('screen', 'overview')
+          // #2332: a new story place resets the map's own drill, so the map follows the place chosen.
+          next.delete(MAP_STATE_PARAM)
           return next
         },
         { replace: true },
@@ -492,6 +495,11 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
     error: voteError,
     onAnswer: answerStable,
   }
+  // #2240: "America’s ▾ meetings …": a possessive after the place goes inside the place control, before its caret.
+  const titleFolded = foldPlacePossessive(
+    withTopicBlank(titleNamesScope ? title.template : title.template.map((p) => (typeof p !== 'string' && p.blank === 'place' ? title.place : p)), story.topic),
+  )
+  const titlePlace = placeWithPossessive(title.place, titleFolded.possessive)
   const placeBlank = (open: boolean, onOpenChange: (o: boolean) => void, display = storyPlaceDisplay(scope)) => (
     <PlaceControl
       variant="blank"
@@ -594,17 +602,17 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
             template={
               placePending
                 ? ['Loading ', { blank: 'place' }, '…']
-                : withTopicBlank(titleNamesScope ? title.template : title.template.map((p) => (typeof p !== 'string' && p.blank === 'place' ? title.place : p)), story.topic)
+                : titleFolded.template
             }
             blanks={[
               {
                 id: 'place',
                 label: 'Place',
                 value: stateCode ?? '',
-                display: placePending ? placePending.label : title.place,
+                display: placePending ? placePending.label : titlePlace,
                 options: [],
                 onChange: () => {},
-                control: placeBlank(placeOpen, setPlaceOpen, placePending ? placePending.label : title.place),
+                control: placeBlank(placeOpen, setPlaceOpen, placePending ? placePending.label : titlePlace),
               },
               {
                 id: 'topic',
@@ -820,7 +828,7 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
             return panel([data, status, statements.get(s.id), saidLine, leadKey, captionQ.data?.meetings, pendingHere?.label, readingKey, reading.stance, reading.stanceQ.data, reading.divergence, reading.loading, reading.stanceQ.isError], () => (
               <StoryScreenView
                 {...common}
-                strongVerbNote={strongVerbNote(storyId)}
+                strongVerbNote={strongVerbNote(storyId, whoOf(captionQ.data))}
                 data={data}
                 status={status}
                 onBroaden={applyPlaceStable}

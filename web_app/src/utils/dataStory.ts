@@ -58,7 +58,7 @@ export interface StoryScreen {
    * readers answered (#950). `question` remains a kind for tests and any legacy screen helper; the story no longer opens on
    * it. `chart` is one dataset.
    */
-  kind: 'question' | 'scope' | 'overview' | 'chart' | 'verdict' | 'upcoming' | 'nonprofits' | 'outcomes' | 'timeline' | 'next-steps'
+  kind: 'question' | 'overview' | 'chart' | 'verdict' | 'upcoming' | 'nonprofits' | 'outcomes' | 'timeline' | 'next-steps'
   /** "For context": the screen is records about the topic that are not something said in a meeting (sites, projects). */
   kicker?: string
 }
@@ -297,6 +297,8 @@ export interface ScreenText {
   empty: boolean
   /** The data could not be loaded (not the same as empty). */
   failed: boolean
+  /** The headline is only a place holder while the counts load (#2125): drawn as a skeleton of the final size, not as words. */
+  loading?: boolean
 }
 
 const noData = (scope: StoryScope): ScreenText => ({
@@ -875,9 +877,6 @@ function screenTextRaw(
   if (screen.kind === 'question') {
     return { headline: question ? questionText(question, scope) : 'The question', context: PAUSE_NOTE, empty: false, failed: false }
   }
-  if (screen.kind === 'scope') {
-    return { headline: 'Where?', context: 'Pick a city, a county or a state. Or stay with the whole country.', empty: false, failed: false }
-  }
   if (screen.kind === 'verdict') {
     return {
       headline: "You've seen the record. Where do you stand now?",
@@ -911,7 +910,7 @@ function screenTextRaw(
     if (phase === 'pending') {
       return scope.stateName
         ? placeLoadingText(storyScopeLabel(scope))
-        : { headline: 'Data centers in the public record', context: 'Loading the records…', empty: false, failed: false }
+        : { headline: 'Data centers in the public record', context: 'Loading the records…', empty: false, failed: false, loading: true }
     }
     if (phase === 'failed') {
       return { headline: 'Data centers in the public record', context: 'The records could not be loaded right now.', empty: false, failed: true }

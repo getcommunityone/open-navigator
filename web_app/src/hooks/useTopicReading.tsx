@@ -1,6 +1,6 @@
-import { useCallback, useMemo, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, type ReactNode } from 'react'
 import type { SetURLSearchParams } from 'react-router-dom'
-import { useQuery, keepPreviousData } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { fetchTopicDefaultProposition, fetchTopicDivergence, fetchTopicStanceMap, type TopicSide } from '../api/topics'
 import {
   anyNotChecked,
@@ -22,6 +22,17 @@ import { topicStanceForMap } from '../utils/topicStance'
  * the v4 state readings for the side that choice names, and divergence for the officials' validation. One hook so the topic
  * stories and the Data Center Story read the same readings the same way, and the label, the menu and the data move together.
  */
+/**
+ * #2421: which `?proposition=` the page reads. With the topic's question list known, only its own slugs count, and a slug
+ * from another topic is foreign (#2133). Where the list call failed (an API without `/default-proposition`), the reader's
+ * pick is still honoured: ignoring it left the Question menu stuck on the first question.
+ */
+export function askedProposition(url: string | undefined, topicSlugs: readonly string[] | undefined, listFailed: boolean): { asked: string | undefined; foreign: boolean } {
+  if (!url) return { asked: undefined, foreign: false }
+  if (topicSlugs) return topicSlugs.includes(url) ? { asked: url, foreign: false } : { asked: undefined, foreign: true }
+  return { asked: listFailed ? url : undefined, foreign: false }
+}
+
 export function useTopicReading({
   topicId,
   sp,
@@ -36,7 +47,7 @@ export function useTopicReading({
 }) {
   const choice = parseCompare(sp)
   const compare = choice.compare
-  const askedParam = sp.get('proposition') || undefined
+  const urlProposition = sp.get('proposition') || undefined
   const scopeState = scope?.stateCode || undefined
   const scopeCity = scopeState ? scope?.city || undefined : undefined
   // #2101: with no `?proposition=`, the page asks ONCE which question is most contested in its scope, then sends that
@@ -47,9 +58,26 @@ export function useTopicReading({
     queryFn: () => fetchTopicDefaultProposition(topicId, { state: scopeState, city: scopeCity }),
     staleTime: 5 * 60_000,
     retry: 1,
-    enabled: topicId > 0 && !askedParam,
+    // Always asked: its `propositions` say which slugs belong to THIS topic (#2133).
+    enabled: topicId > 0,
   })
-  const pickSettled = !!askedParam || !defaultQ.isPending
+  // A `?proposition=` from another topic (the home page's topic tabs keep the URL) is not this page's question: it would
+  // 422 or, with the previous answer kept, show the last topic's map under this topic's name (#2133, owner 2026-12-06:
+  // "when I first change to traffic safety it still shows license plate readers"). It is ignored, and dropped from the URL.
+  const topicSlugs = defaultQ.data?.propositions?.map((p) => p.slug)
+  const { asked: askedParam, foreign: foreignAsked } = askedProposition(urlProposition, topicSlugs, defaultQ.isError)
+  useEffect(() => {
+    if (!foreignAsked) return
+    setSp(
+      (prev) => {
+        const n = new URLSearchParams(prev)
+        n.delete('proposition')
+        return n
+      },
+      { replace: true },
+    )
+  }, [foreignAsked, setSp])
+  const pickSettled = !defaultQ.isPending
   const propositionParam = askedParam ?? defaultQ.data?.proposition ?? undefined
   // Divergence: public vs. voting officials per state, for the same proposition as the map. It also says whether the officials'
   // readings are validated: All comments reads the public alone until they are. The previous answer is kept while a changed
@@ -59,7 +87,8 @@ export function useTopicReading({
     queryFn: () => fetchTopicDivergence(topicId, { neutral: choice.neutral, ...(propositionParam ? { proposition: propositionParam } : {}) }),
     staleTime: 5 * 60_000,
     retry: 1,
-    placeholderData: keepPreviousData,
+    // The previous answer is kept only for the same topic: never the last topic's map (#2133).
+    placeholderData: (prev, prevQuery) => (prevQuery?.queryKey[1] === topicId ? prev : undefined),
     enabled: topicId > 0 && pickSettled,
   })
   const divergence = divergenceQ.data ?? null
@@ -105,9 +134,24 @@ export function useTopicReading({
     staleTime: 5 * 60_000,
     retry: 1,
     // #2080: keep the previous question's map while the next loads, so the Question menu stays mounted and focused.
-    placeholderData: keepPreviousData,
+    // The previous answer is kept only for the same topic: never the last topic's map (#2133).
+    placeholderData: (prev, prevQuery) => (prevQuery?.queryKey[1] === topicId ? prev : undefined),
     enabled: topicId > 0 && sideSettled,
   })
+  // #2421: with no question list, the map's own list says whether a kept `?proposition=` belongs to this topic.
+  const mapSlugs = stanceQ.data?.propositions?.map((p) => p.slug)
+  const strayPick = defaultQ.isError && !!urlProposition && !!mapSlugs?.length && !mapSlugs.includes(urlProposition)
+  useEffect(() => {
+    if (!strayPick) return
+    setSp(
+      (prev) => {
+        const n = new URLSearchParams(prev)
+        n.delete('proposition')
+        return n
+      },
+      { replace: true },
+    )
+  }, [strayPick, setSp])
   const v4 = stanceQ.data?.reading === 'v4'
   const stance = useMemo(
     () => topicStanceForMap(stanceQ.data, side, { compare, divergence, neutral: choice.neutral }),
@@ -125,6 +169,7 @@ export function useTopicReading({
         divergence: compare === 'divergence' && officialsValidated ? choice.neutral : null,
         neutral: choice.neutral,
         question: propositionLabel,
+        proposition: stanceQ.data?.proposition ?? null,
       }
     : null
   // "Voting officials" and "Divergence" say "not checked yet" until the officials axis is validated (#2038, owner 5 Dec).
@@ -139,7 +184,7 @@ export function useTopicReading({
         ? 'Officials’ readings not checked yet'
         : null
   const compareControl: ReactNode = v4 ? (
-    <div className="inline-flex max-w-full flex-wrap items-center justify-end gap-x-4 gap-y-1">
+    <div className="topic-reading-controls inline-flex max-w-full flex-wrap items-center justify-end gap-x-4 gap-y-1">
       <QuestionMenu propositions={stanceQ.data?.propositions ?? []} value={stanceQ.data?.proposition} onChange={applyProposition} />
       <CompareMenu choice={choice} onChange={applyCompare} />
       {/* #2101: the API opened on p1 because no question here has both sides on the record yet. */}

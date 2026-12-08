@@ -892,6 +892,27 @@ supported nearly everywhere, so a p1 map is green everywhere and hides the fight
   endpoint agrees for the same scope. The legend and caption already name the chosen question (`propositionLabel` in
   `useTopicReading.tsx`), so no bare "Spoke for" appears.
 
+### Colour first at the nation and a state (#2123, 2026-12-06)
+
+The owner asked for "red and green at national and state level". The meeting-sum contested score of #2101 often picked
+a question that left the map grey, because few states have five positioned meetings and those that do split evenly. The
+nation and a state now pick the question whose **map shows the most colour**:
+
+- An area (a state on the national map, a place on a state's county map) is coloured when it has at least 2 positioned
+  public meetings (the light "leans" tint starts at 2) and more than half of them on one side. Only publishable rows count.
+- Score: `teal + red + 2 × min(teal, red)`, so a question that shows both sides beats a slightly larger one-sided one.
+  Ties go to the #2101 contested score, then registry order. With no coloured area the default is p1 (`fallback_p1`).
+- `default_reason` is `most_coloured`. `contested` is true only when both colours appear. `contested_counts` is
+  `{for, against}` areas, with `count_unit: "areas"`. A town or county keeps the #2101 score (`count_unit: "meetings"`).
+- **The Compare menu now defaults to Public comments.** With officials counted, almost every state reads "for"
+  (officials mostly vote for what they bring forward), so All comments painted the map green. Disagreement shows up in
+  public comment. All comments, Voting officials and Divergence stay one click away.
+
+Measured 2026-12-06 (states green / red on public comment): homelessness p4 clear encampment 6 / 9; short-term rentals
+p2 operating rules 13 / 4; parks p1 approve funding 9 / 4; traffic safety p1 install measure 32 / 1; bike lanes p1 add
+lane 24 / 1. Traffic safety and bike lanes stay mostly green because almost no one speaks against them. That is the
+record, not a gap to fill.
+
 ## Third review (of v3)
 
 | Point | Rating | v4 |

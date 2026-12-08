@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+import pytest
+
 from scripts.discovery.comprehensive_discovery_pipeline_jurisdiction import MEETING_HINTS
 from scripts.discovery.meetings_platform_heuristics import (
     classify_document,
@@ -12,6 +14,7 @@ _BAKER_MINUTES = "https://www.bakercountyga.com/minutes-and-agendas"
 _HOME = "https://www.bakercountyga.com/"
 
 
+@pytest.mark.live  # fetches the county's live page (#2174); runs only with RUN_LIVE_TESTS=1
 def test_baker_wix_ugd_pdfs_classified_via_aria_label() -> None:
     import urllib.request
 
@@ -22,8 +25,6 @@ def test_baker_wix_ugd_pdfs_classified_via_aria_label() -> None:
         ) as resp:
             raw = resp.read().decode("utf-8", errors="replace")
     except OSError:
-        import pytest
-
         pytest.skip("network unavailable for Baker County minutes page")
     _, pdfs = extract_meeting_urls(raw, _BAKER_MINUTES, _HOME, generic_hint=MEETING_HINTS)
     assert len(pdfs) >= 10

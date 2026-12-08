@@ -15,11 +15,11 @@
     />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#ffffff" />
-    <link rel="apple-touch-icon" href="/communityone_logo_64.png" />
+    <link rel="apple-touch-icon" href="/communityone_logo_192.png" />
     
     <!-- Primary Meta Tags -->
-    <title>CommunityOne — Open Navigator | Civic data &amp; policy tracking</title>
-    <meta name="title" content="CommunityOne — Open Navigator | Civic data &amp; policy tracking" />
+    <title>CommunityOne Navigator | Local government decisions</title>
+    <meta name="title" content="CommunityOne Navigator | Local government decisions" />
     <meta name="description" content="Follow what local governments decide: cities, counties and school districts across the U.S. Explore nonprofits and analyze meeting minutes with AI. The open path to everything local - policy tracking, advocacy, and civic engagement." />
     <meta name="keywords" content="civic engagement, policy tracking, meeting minutes, nonprofit tracking, municipal government, advocacy, open data, local government, city council, oral health policy" />
     <meta name="author" content="CommunityOne" />
@@ -33,7 +33,7 @@
     <!-- Open Graph / Facebook -->
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://www.communityone.com/" />
-    <meta property="og:title" content="CommunityOne — Track local government, nonprofits &amp; policy" />
+    <meta property="og:title" content="CommunityOne Navigator | Local government decisions" />
     <meta property="og:description" content="Follow what local governments decide: cities, counties and school districts across the U.S. Explore nonprofits and analyze meeting minutes with AI. The open path to everything local." />
     <meta property="og:image" content="https://www.communityone.com/communityone_logo_512.png" />
     <meta property="og:site_name" content="CommunityOne" />
@@ -42,22 +42,39 @@
     <!-- Twitter Card -->
     <meta name="twitter:card" content="summary" />
     <meta name="twitter:url" content="https://www.communityone.com/" />
-    <meta name="twitter:title" content="CommunityOne — Track local government, nonprofits &amp; policy" />
+    <meta name="twitter:title" content="CommunityOne Navigator | Local government decisions" />
     <meta name="twitter:description" content="Follow what local governments decide: cities, counties and school districts across the U.S. Explore nonprofits and analyze meeting minutes with AI. The open path to everything local." />
     <meta name="twitter:image" content="https://www.communityone.com/communityone_logo_512.png" />
     
-    <!-- Google tag (gtag.js) — after DOM; avoids head-time null refs in strict embeds -->
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-5EQV815915"></script>
+    <!-- Google tag (gtag.js), #2323. Loaded only on a real host (never localhost) and only when the browser hasn't asked not
+         to be tracked (Do Not Track, Global Privacy Control); the same rule as shouldLoadAnalytics in src/lib/analytics.ts.
+         Google Signals and ad personalisation are off. ?ga_debug=1 loads it anywhere in DebugView mode, for checking. -->
     <script>
-      window.dataLayer = window.dataLayer || [];
-      function gtag() { dataLayer.push(arguments); }
-      window.addEventListener('DOMContentLoaded', function () {
-        gtag('js', new Date());
-        gtag('config', 'G-5EQV815915');
-      });
+      (function () {
+        var id = 'G-5EQV815915';
+        var h = location.hostname;
+        var debug = /[?&]ga_debug=1(&|$)/.test(location.search);
+        var local = h === 'localhost' || h === '127.0.0.1' || h === '[::1]' || /\.local$/.test(h);
+        var dnt = navigator.doNotTrack || window.doNotTrack;
+        var optOut = dnt === '1' || dnt === 'yes' || navigator.globalPrivacyControl === true;
+        window.dataLayer = window.dataLayer || [];
+        window.gtag = function () { window.dataLayer.push(arguments); };
+        window.__gaOn = debug || (!local && !optOut);
+        if (!window.__gaOn) return;
+        var s = document.createElement('script');
+        s.async = true;
+        s.src = 'https://www.googletagmanager.com/gtag/js?id=' + id;
+        document.head.appendChild(s);
+        window.gtag('js', new Date());
+        window.gtag('config', id, {
+          allow_google_signals: false,
+          allow_ad_personalization_signals: false,
+          debug_mode: debug || undefined
+        });
+      })();
     </script>
     
-    <!-- Structured data (JSON-LD, #1430). One brand name everywhere: the Organization is CommunityOne; Open Navigator is its app. The section list matches web_app/src/data/seo/routes.json (tested in api/tests/test_seo.py). -->
+    <!-- Structured data (JSON-LD, #1430). One brand name everywhere: the Organization is CommunityOne; CommunityOne Navigator is its app. The section list matches web_app/src/data/seo/routes.json (tested in api/tests/test_seo.py). -->
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -74,7 +91,8 @@
         "addressRegion": "AL",
         "addressCountry": "US"
       },
-      "alternateName": "Open Navigator",
+      "alternateName": ["CommunityOne Navigator", "Open Navigator"],
+      "disambiguatingDescription": "U.S. 501(c)(3) nonprofit, based in Tuscaloosa, Alabama, that publishes CommunityOne Navigator, a free site for following local government meetings and decisions.",
       "url": "https://www.communityone.com/",
       "logo": {
         "@type": "ImageObject",
@@ -100,7 +118,8 @@
       "@type": "WebSite",
       "@id": "https://www.communityone.com/#website",
       "name": "CommunityOne",
-      "alternateName": "Open Navigator",
+      "alternateName": ["CommunityOne Navigator", "Open Navigator"],
+      "disambiguatingDescription": "CommunityOne Navigator, a nonprofit civic data site for U.S. local government meetings, decisions and nonprofits.",
       "url": "https://www.communityone.com/",
       "description": "Track jurisdictions, nonprofits, and local policy with open data and AI.",
       "publisher": {
@@ -121,7 +140,7 @@
     {
       "@context": "https://schema.org",
       "@type": "WebApplication",
-      "name": "Open Navigator",
+      "name": "CommunityOne Navigator",
       "url": "https://www.communityone.com/",
       "description": "Follows what local governments decide: cities, counties and school districts across the U.S. It covers nonprofits and reads meeting records for the decisions and debates in them.",
       "applicationCategory": "GovernmentApplication",

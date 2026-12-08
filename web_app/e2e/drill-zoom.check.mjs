@@ -40,9 +40,9 @@ for (const [name, ctx] of PROFILES) {
 
   // The county click: boxes with and without a card, pointer then moved off the map.
   const dimmed = async () =>
-    page.evaluate(() => [...document.querySelectorAll('svg[data-map="county"] rect[data-group], svg[data-map="county"] rect')].filter((r) => Number(r.getAttribute('opacity') ?? 1) < 1).length)
+    page.evaluate(() => [...document.querySelectorAll('svg[data-map="county"] path[data-group], svg[data-map="county"] path')].filter((r) => Number(r.getAttribute('opacity') ?? 1) < 1).length)
   if (name.startsWith('desktop')) {
-    const rects = page.locator('svg[data-map="county"] rect[data-group]')
+    const rects = page.locator('svg[data-map="county"] path[data-group]')
     const n = await rects.count()
     for (const k of [0.15, 0.4, 0.65, 0.9]) {
       const box = await rects.nth(Math.floor(n * k)).boundingBox()

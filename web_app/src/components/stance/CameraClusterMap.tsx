@@ -1,0 +1,139 @@
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { MapContainer, TileLayer, useMap, useMapEvents } from 'react-leaflet'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import L from 'leaflet'
+import 'leaflet/dist/leaflet.css'
+import { fetchAlprCameraClusters, fetchAlprCameraStates, type AlprCameraCluster, type AlprCameraClusters } from '../../api/alprCameras'
+import { cameraPopupHtml } from '../../lib/cameraPopup'
+import { MAP_POPUP_OPTIONS } from '../../lib/mapPopup'
+import { CAMERA_COLOR } from './cameraColor'
+import { mergeClose, paddedBbox } from './clusterMapMath'
+import { FitAndFloor, MAP_LIMITS, US_BOUNDS, clusterIcon as roundCluster, pinIcon as roundPin, toBounds } from './clusterMap'
+
+export { countLabel } from './clusterMapMath'
+
+/**
+ * License plate reader cameras on a Leaflet map (#2229), clustered on the server (#2308).
+ *
+ * The map asks `GET /api/alpr-cameras/clusters` for its visible box (padded, so cells at the edge stay off screen) at
+ * its zoom, and draws what comes back: a numbered bubble per grid cell, or a pin where a cell holds one camera. The page
+ * never holds more than a few hundred features, at any zoom, for the whole country or one state. A bubble zooms in;
+ * a pin opens its tags and OpenStreetMap link.
+ *
+ * Every number is a count of cameras DeFlock mapped on OpenStreetMap; nothing is invented. Lazy-loaded with its frame.
+ */
+
+const pinIcon = () => roundPin(CAMERA_COLOR, '#ffffff', 10)
+const clusterIcon = (count: number) => roundCluster(count, CAMERA_COLOR)
+/** The largest bubble is 48 px; closer than that, two bubbles merge. */
+const MIN_GAP_PX = 48
+/** The API's street-level zoom: from here every camera comes back on its own (`INDIVIDUAL_ZOOM` in the route). */
+const INDIVIDUAL_ZOOM = 17
+
+function viewOf(map: L.Map): { bbox: readonly [number, number, number, number]; zoom: number } {
+  const b = map.getBounds()
+  return { bbox: paddedBbox({ west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() }), zoom: Math.floor(map.getZoom()) }
+}
+
+/** Fetches the clusters for the map's current view and draws them; refetches after each pan or zoom. */
+function ServerClusters({ stateCode, onData }: { stateCode: string | null; onData: (d: AlprCameraClusters | undefined, failed: boolean) => void }) {
+  const map = useMap()
+  const [view, setView] = useState(() => viewOf(map))
+  useMapEvents({ moveend: () => setView(viewOf(map)) })
+  const q = useQuery({
+    queryKey: ['alpr-cameras', 'clusters', stateCode, view.zoom, view.bbox.join(',')],
+    queryFn: () => fetchAlprCameraClusters({ bbox: view.bbox, zoom: view.zoom, state: stateCode }),
+    staleTime: 10 * 60_000,
+    retry: 1,
+    placeholderData: keepPreviousData,
+  })
+  useEffect(() => onData(q.data, q.isError), [q.data, q.isError, onData])
+  useEffect(() => {
+    const d = q.data
+    if (!d) return
+    const layer = L.layerGroup()
+    const pin = pinIcon()
+    // Bubbles closer than a bubble's width merge, so neighbouring grid cells never overlap on screen. At street level
+    // the server sends each camera on its own and nothing merges, so cameras at one corner can each be opened.
+    const located = d.clusters.map((c) => {
+      const p = map.latLngToLayerPoint([c.lat, c.lon])
+      return { x: p.x, y: p.y, lat: c.lat, lon: c.lon, count: c.count, item: c as AlprCameraCluster | null }
+    })
+    const placed = d.zoom >= INDIVIDUAL_ZOOM ? located : mergeClose(located, MIN_GAP_PX)
+    for (const p of placed) {
+      const c = p.item
+      if (p.count === 1 && c?.id) {
+        const m = L.marker([c.lat, c.lon], { icon: pin, keyboard: false })
+        m.bindPopup(() => cameraPopupHtml({ id: c.id!, brand: c.brand, operator: c.operator }), MAP_POPUP_OPTIONS)
+        layer.addLayer(m)
+      } else {
+        const m = L.marker([p.lat, p.lon], { icon: clusterIcon(p.count), title: `${p.count.toLocaleString('en-US')} cameras`, keyboard: false })
+        // At street level a bubble is cameras sharing one position (several on one pole): no zoom splits them.
+        if (d.zoom >= INDIVIDUAL_ZOOM) m.bindTooltip(`${p.count} cameras at this one spot`)
+        else m.on('click', () => map.setView([p.lat, p.lon], Math.min(map.getZoom() + 2, MAP_LIMITS.maxZoom)))
+        layer.addLayer(m)
+      }
+    }
+    layer.addTo(map)
+    return () => {
+      layer.remove()
+    }
+  }, [map, q.data, view])
+  return null
+}
+
+const BOX = { height: 'min(70vh, 560px)', width: '100%' } as const
+
+function Status({ kind, children }: { kind: 'loading' | 'error' | 'empty'; children: ReactNode }) {
+  return (
+    <div style={BOX} className={`camera-map camera-map--${kind}`} role={kind === 'error' ? 'alert' : 'status'} aria-live="polite" data-camera-status={kind}>
+      {children}
+    </div>
+  )
+}
+
+/** A state's bounds from the per-state counts, so its map opens fitted to its cameras without loading them. */
+function useStateBounds(stateCode: string | null) {
+  const q = useQuery({ queryKey: ['alpr-cameras', 'states'], queryFn: fetchAlprCameraStates, staleTime: 30 * 60_000, retry: 1, enabled: !!stateCode })
+  const bounds = useMemo(() => {
+    if (!stateCode) return US_BOUNDS
+    const s = q.data?.states.find((x) => x.state_code === stateCode)
+    return s ? toBounds([s.south, s.west, s.north, s.east]) : null
+  }, [stateCode, q.data])
+  return { bounds, pending: !!stateCode && q.isPending, error: !!stateCode && q.isError, empty: !!stateCode && !!q.data && !bounds, refetch: q.refetch }
+}
+
+export default function CameraClusterMap({ stateCode = null, scopeLabel }: { stateCode?: string | null; scopeLabel: string }) {
+  const sb = useStateBounds(stateCode)
+  const [data, setData] = useState<{ d: AlprCameraClusters | undefined; failed: boolean }>({ d: undefined, failed: false })
+  const onData = useMemo(() => (d: AlprCameraClusters | undefined, failed: boolean) => setData({ d, failed }), [])
+
+  if (sb.pending) return <Status kind="loading">Loading license plate reader cameras for {scopeLabel}…</Status>
+  if (sb.error)
+    return (
+      <Status kind="error">
+        Camera locations could not be loaded right now. <button type="button" className="folio-link-btn" onClick={() => void sb.refetch()}>Try again</button>
+      </Status>
+    )
+  if (sb.empty || !sb.bounds) return <Status kind="empty">No license plate reader cameras are mapped for {scopeLabel} yet.</Status>
+
+  const d = data.d
+  const unavailable = !!d && !d.available
+  return (
+    <div style={{ ...BOX, position: 'relative' }} className="camera-map" data-camera-map={stateCode ? 'state' : 'national'} role="region" aria-label={`Map of license plate reader cameras, ${scopeLabel}`}>
+      <MapContainer bounds={sb.bounds} {...MAP_LIMITS} scrollWheelZoom={false} style={{ height: '100%', width: '100%' }}>
+        <TileLayer
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · cameras: <a href="https://deflock.org/">DeFlock</a> (ODbL)'
+          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+        />
+        <ServerClusters stateCode={stateCode} onData={onData} />
+        <FitAndFloor bounds={sb.bounds} slack={stateCode ? 1 : 0} />
+      </MapContainer>
+      {(!d || data.failed || unavailable) && (
+        <div className="camera-map__overlay" role={data.failed ? 'alert' : 'status'} aria-live="polite" data-camera-status={data.failed ? 'error' : unavailable ? 'empty' : 'loading'} style={{ position: 'absolute', top: 8, left: '50%', transform: 'translateX(-50%)', zIndex: 500, background: '#fff', padding: '4px 10px', borderRadius: 6, boxShadow: '0 1px 4px rgba(0,0,0,0.25)', fontSize: 13 }}>
+          {data.failed ? 'Camera locations could not be loaded right now.' : unavailable ? `No license plate reader cameras are mapped for ${scopeLabel} yet.` : `Loading license plate reader cameras for ${scopeLabel}…`}
+        </div>
+      )}
+    </div>
+  )
+}

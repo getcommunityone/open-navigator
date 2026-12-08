@@ -14,9 +14,9 @@ const b = await chromium.launch()
 for (const [w, h] of sizes) {
   const p = await (await b.newContext({ viewport: { width: w, height: h } })).newPage()
   await p.goto(base + path, { timeout: 120000 })
-  await p.waitForSelector('.stance-map--county rect[data-group]', { timeout: 120000 })
+  await p.waitForSelector('.stance-map--county path[data-group]', { timeout: 120000 })
   await p.waitForTimeout(3000)
-  const pts = await p.evaluate(() => [...document.querySelectorAll('.stance-map--county rect[data-group]')]
+  const pts = await p.evaluate(() => [...document.querySelectorAll('.stance-map--county path[data-group]')]
     .map((r) => { const q = r.getBoundingClientRect(); return { x: q.x + q.width / 2, y: q.y + q.height / 2, f: r.getAttribute('fill') } })
     .filter((o) => o.f && !/^#(e|d|f)/i.test(o.f)))
   let box = null

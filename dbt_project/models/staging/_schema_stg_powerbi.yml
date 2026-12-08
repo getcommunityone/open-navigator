@@ -40,7 +40,7 @@ models:
       - name: measure_type
         data_type: text
       - name: state_code
-        description: "2-letter state code from the CSV, kept only when a clean 2-letter code; else NULL."
+        description: "2-letter state code: the CSV's own clean code, else derived from the state name via the state_code_to_name macro (the NCSL export carries StateName only)."
         data_type: varchar(2)
       - name: state
         description: "State name / label from the CSV."
@@ -62,6 +62,15 @@ models:
       - name: yes_percent
         data_type: double precision
       - name: source_url
+        data_type: text
+      - name: ballot_label
+        description: "Raw BallotTypeCombined, e.g. 'Amendment 1' / 'Proposition 312'."
+        data_type: text
+      - name: ncsl_topic
+        description: "Raw TOPICDESCRIPTION. The raw export repeats each measure once per NCSL topic."
+        data_type: text
+      - name: election_kind
+        description: "Raw Election: General / Primary / Special."
         data_type: text
       - name: source_csv_path
         data_type: text

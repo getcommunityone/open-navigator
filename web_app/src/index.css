@@ -233,8 +233,7 @@ body {
   font-family: 'IBM Plex Mono', monospace;
   font-size: 10px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 1.5px;
+  letter-spacing: 0.01em;
   color: var(--jmq-teal);
   margin-bottom: 14px;
 }
@@ -510,7 +509,6 @@ body {
   font-family: 'IBM Plex Mono', monospace;
   font-size: 10px;
   font-weight: 600;
-  text-transform: uppercase;
   letter-spacing: 0.8px;
   color: var(--jmq-text-muted);
   padding: 7px 10px;
@@ -909,3 +907,23 @@ input.range-x:disabled::-moz-range-thumb { border-color: #d6d3d1; cursor: defaul
     scroll-behavior: auto !important;
   }
 }
+
+/* #2125: the drill zoom animates the map's viewBox, so strokes drawn in map units grew with it (the state outline and box
+   borders turned into thick black ribbons mid-zoom). While a zoom runs, keep every stroke at its on-screen width. */
+svg[data-hero-zoom] :is(path, rect, circle, line, polyline, polygon) {
+  vector-effect: non-scaling-stroke;
+}
+
+/* #2393: the map's way back to the country, as a clear pill button. */
+.map-drill-back {
+  appearance: none; display: inline; min-height: 0; padding: 0; border: 0; background: none; color: #115e59;
+  font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; cursor: pointer;
+}
+.map-drill-back:hover { color: #0f766e; }
+.map-drill-back:focus-visible { outline: 2px solid #0f766e; outline-offset: 2px; }
+/* #2451: the home map's Back bar stays in view (below the sticky site header) while the reader scrolls through the map. */
+.home-map-bar[data-sticky-bar] {
+  position: sticky; top: var(--site-header-h, 0px); z-index: 30;
+  background: #fff; padding-top: 6px;
+}
+.home-map-bar[data-sticky-bar] .map-drill-bar { margin-bottom: 0.4rem !important; }

@@ -1,0 +1,63 @@
+- generic [ref=f16e2]:
+  - link "Skip to main content" [ref=f16e3] [cursor=pointer]:
+    - /url: "#main-content"
+  - generic [ref=f16e4]:
+    - banner [ref=f16e5]:
+      - generic [ref=f16e6]:
+        - link "Open Navigator home" [ref=f16e7] [cursor=pointer]:
+          - /url: /?state=OR
+          - generic [aria-hidden] [ref=f16e8]: C1
+        - group "Place for this page" [ref=f16e10]:
+          - button "OR. Change town" [pressed] [ref=f16e11] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f16e12]: 📍
+            - generic [ref=f16e13]: OR
+            - generic [aria-hidden] [ref=f16e14]: ▾
+          - button "National" [ref=f16e15] [cursor=pointer]
+        - button "Register/Login" [ref=f16e18] [cursor=pointer]
+      - generic "Trending topics" [ref=f16e22]:
+        - generic [aria-hidden] [ref=f16e23]: ↗
+        - generic [ref=f16e25]:
+          - link "Data centers" [ref=f16e26] [cursor=pointer]:
+            - /url: /stories/data-centers?state=OR
+            - text: Data centers
+            - generic [aria-hidden] [ref=f16e27]: +
+          - link "Short-term rentals" [ref=f16e28] [cursor=pointer]:
+            - /url: /stories/short-term-rentals?state=OR
+            - text: Short-term rentals
+            - generic [aria-hidden] [ref=f16e29]: +
+        - button "More topics" [ref=f16e31] [cursor=pointer]
+    - generic [ref=f16e34]:
+      - main [ref=f16e35]:
+        - status [ref=f16e36]: Loading Data story…
+      - contentinfo [ref=f16e37]:
+        - generic [ref=f16e38]:
+          - generic [ref=f16e39]:
+            - navigation "Site" [ref=f16e40]:
+              - link "Chat & Contact" [ref=f16e41] [cursor=pointer]:
+                - /url: /chat
+              - link "Impact" [ref=f16e42] [cursor=pointer]:
+                - /url: /#impact
+              - link "Privacy Policy" [ref=f16e43] [cursor=pointer]:
+                - /url: https://www.communityone.com/docs/legal/privacy-policy
+              - link "Terms of Service" [ref=f16e44] [cursor=pointer]:
+                - /url: https://www.communityone.com/docs/legal/terms-of-service
+              - link "Data Provider Terms" [ref=f16e45] [cursor=pointer]:
+                - /url: https://www.communityone.com/docs/legal/data-provider-terms
+            - navigation "CommunityOne on social media" [ref=f16e46]:
+              - link "Instagram" [ref=f16e47] [cursor=pointer]:
+                - /url: https://www.instagram.com/getcommunityone/
+              - link "Facebook" [ref=f16e50] [cursor=pointer]:
+                - /url: https://www.facebook.com/getcommunityone
+              - link "X (Twitter)" [ref=f16e53] [cursor=pointer]:
+                - /url: https://x.com/getcommunityone/
+              - link "LinkedIn" [ref=f16e56] [cursor=pointer]:
+                - /url: https://www.linkedin.com/company/getcommunityone
+              - link "YouTube" [ref=f16e59] [cursor=pointer]:
+                - /url: https://www.youtube.com/@getcommunityone
+              - link "Discord" [ref=f16e62] [cursor=pointer]:
+                - /url: https://discord.gg/uH6Dytek
+          - generic [ref=f16e65]:
+            - text: CommunityOne Navigator · a 501(c)(3) nonprofit ·
+            - link "EIN 42-2467803" [ref=f16e66] [cursor=pointer]:
+              - /url: https://projects.propublica.org/nonprofits/organizations/422467803
+            - text: · Tuscaloosa, Alabama

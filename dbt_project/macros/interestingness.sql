@@ -11,6 +11,12 @@ Helpers for the civic interestingness score.
   * civic_max_stated_dollar(expr)  -> largest non-rate dollar figure (>= $100)
                                       written in `expr`, ignoring per-unit rates
                                       like "$60/month" or "$150,000 per unit" (#1622).
+  * civic_cents_inflated_amount(amount_expr, text_expr)
+                                   -> true iff |amount| is exactly 100x a dollar
+                                      figure with non-zero cents written in
+                                      `text_expr` ("$258,559.25" stored as
+                                      25,855,925): the cents lost their decimal
+                                      point upstream (#2091).
   * civic_is_plausible_billion_decision(title_expr, summary_expr)
                                    -> true iff a >= $1B local-decision impact is
                                       corroborated by the decision's own text and
@@ -78,6 +84,24 @@ end
     ) as v(amt)
     where m[5] is null
       and v.amt >= 100
+)
+{%- endmacro %}
+
+
+{#- #2091: an amount whose cents lost their decimal point is exactly 100x a
+    "$x,xxx.cc" figure in the decision's own text. Only non-zero cents count:
+    "$1,000.00" next to a real $100,000 item is not evidence of a lost point. -#}
+{% macro civic_cents_inflated_amount(amount_expr, text_expr) -%}
+exists (
+    select 1
+    from regexp_matches(
+        coalesce({{ text_expr }}, ''),
+        '\$\s*((?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)\.[0-9]{2})(?![0-9])',
+        'g'
+    ) as m
+    cross join lateral (values (replace(m[1], ',', '')::numeric)) as v(stated)
+    where v.stated % 1 <> 0
+      and abs({{ amount_expr }}) = v.stated * 100
 )
 {%- endmacro %}
 

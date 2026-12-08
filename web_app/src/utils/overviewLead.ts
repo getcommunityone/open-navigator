@@ -14,12 +14,20 @@ export interface OverviewLead {
   lede: string | null
 }
 
-/** The subhead and lede to show under the Overview headline: a line that only restates "where it came up" is dropped. */
-export function overviewLead(subhead: string | null | undefined, lede: string | null | undefined): OverviewLead {
+/**
+ * The subhead and lede to show under the Overview headline: a line that only restates "where it came up" is dropped.
+ * `headlineSaysWhere` false (a rising headline, #2513): the headline names a trend, not where the topic came up, so the
+ * generic lede ("What local governments said about …") adds something and is kept.
+ */
+export function overviewLead(
+  subhead: string | null | undefined,
+  lede: string | null | undefined,
+  headlineSaysWhere = true,
+): OverviewLead {
   const s = (subhead ?? '').trim()
   const l = (lede ?? '').trim()
   return {
     subhead: s && !WHERE_SUBHEAD.test(s) ? s : null,
-    lede: l && !GENERIC_LEDE.test(l) ? l : null,
+    lede: l && !(headlineSaysWhere && GENERIC_LEDE.test(l)) ? l : null,
   }
 }

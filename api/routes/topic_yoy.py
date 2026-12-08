@@ -42,6 +42,7 @@ from api.routes.topic_timeline import (
     TimelineScope,
     _where,
     build_scope,
+    resolve_canonical_city,
 )
 from api.topic_registry import topic_status
 
@@ -247,6 +248,7 @@ async def topics_yoy(
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
+                scope = await resolve_canonical_city(conn, scope)
                 sql, p = yoy_sql(scope, ya, yb, norm_source)
                 rows = [dict(r) for r in await conn.fetch(sql, *p)]
                 heat_rows: list[dict[str, Any]] | None = None

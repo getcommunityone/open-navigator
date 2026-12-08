@@ -555,7 +555,7 @@ export function chartSpec(
     return { kind: 'dots', title, source, note: capNote(drawn, onRecord), onRecord, unit, groups: g, drawn, grandTotal, perDot: 1, dotMeans: dotMeaning(1, [unit, `${unit}s`]) }
   }
   if (view === 'meetings') {
-    return countChart(MEETINGS_TITLE, 'Open Navigator, local meeting recordings and transcripts', ['meeting', 'meetings'], [
+    return countChart(MEETINGS_TITLE, 'CommunityOne Navigator, local meeting recordings and transcripts', ['meeting', 'meetings'], [
       { key: 'meetings', label: 'Meetings where a data center came up', count: (data as DataCenterMeetingMentionsResponse).counts?.meetings },
     ])
   }
@@ -563,7 +563,7 @@ export function chartSpec(
     case 'positions': {
       const c = speakerCounts(data as DataCenterPositionsResponse)
       if (!c) return null
-      return countChart(CHART_TITLES.positions, 'Open Navigator, public comment in local meeting recordings', ['speaker', 'speakers'], [
+      return countChart(CHART_TITLES.positions, 'CommunityOne Navigator, public comment in local meeting recordings', ['speaker', 'speakers'], [
         { key: 'for', label: 'Spoke for', count: c.for, tone: 'for' },
         { key: 'against', label: 'Spoke against', count: c.against, tone: 'against' },
         { key: 'question', label: 'Asked a question', count: c.question, tone: 'question' },
@@ -585,7 +585,7 @@ export function chartSpec(
       })
       return dots(
         CHART_TITLES['job-claims'],
-        'Open Navigator, claims quoted from meeting transcripts',
+        'CommunityOne Navigator, claims quoted from meeting transcripts',
         'jobs claim',
         [
           { key: 'construction', label: 'Construction jobs', total: t?.construction ?? null, dots: items.filter((c) => c.phase === 'construction').map(toDot) },
@@ -634,7 +634,7 @@ export function chartSpec(
       const list = concernList(data as AreaConcernsResponse, place) ?? []
       return countChart(
         CHART_TITLES.concerns,
-        'Open Navigator, concerns found in meeting transcripts',
+        'CommunityOne Navigator, concerns found in meeting transcripts',
         ['mention', 'mentions'],
         [...list]
           .sort((a, b) => b.mention_count - a.mention_count || a.concern.localeCompare(b.concern))
@@ -649,7 +649,7 @@ export function chartSpec(
       )
       return dots(
         CHART_TITLES['meeting-mentions'],
-        'Open Navigator, passages quoted from meeting transcripts',
+        'CommunityOne Navigator, passages quoted from meeting transcripts',
         'meeting passage',
         years.map((y) => ({
           key: y || 'none',
@@ -693,7 +693,7 @@ export function chartSpec(
       })
       return dots(
         CHART_TITLES['agenda-items'],
-        'Open Navigator, agendas of local government meetings',
+        'CommunityOne Navigator, agendas of local government meetings',
         'agenda item',
         [
           { key: 'upcoming', label: 'Upcoming meetings', total: res.counts?.upcoming ?? null, dots: items.filter((a) => a.is_upcoming).map(toDot) },
@@ -730,7 +730,7 @@ export function chartSpec(
       const split = on != null && off != null && items.every((d) => d.relevance != null)
       return dots(
         CHART_TITLES.decisions,
-        'Open Navigator, decisions recorded in local meeting recordings',
+        'CommunityOne Navigator, decisions recorded in local meeting recordings',
         'decision',
         split
           ? [
@@ -749,7 +749,7 @@ export function chartSpec(
       const kinds = [...new Set(items.map((e) => e.event_kind))]
       return dots(
         CHART_TITLES['community-events'],
-        'Open Navigator, from news and company announcements',
+        'CommunityOne Navigator, from news and company announcements',
         'company-hosted meeting',
         kinds.map((k) => ({
           key: k,
@@ -774,7 +774,7 @@ export function chartSpec(
       // The endpoint counts projects for the whole scope but not per status, so a group states only what is drawn.
       const spec = dots(
         CHART_TITLES.projects,
-        'Open Navigator, curated announcements and Epoch AI',
+        'CommunityOne Navigator, curated announcements and Epoch AI',
         'data center project',
         tally(items, (p) => statusLabel(p.status)).map((t) => ({
           key: t.key,

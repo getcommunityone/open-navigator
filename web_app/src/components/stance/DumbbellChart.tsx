@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { fetchPeriodCompare, type PeriodCompareResponse } from '../../api/topicTimeline'
 import { pctLabel, ppLabel, sortDumbbell, type DumbbellSort } from '../../utils/storyTimeline'
+import { noComparisonNote } from '../../utils/periodCompareNote'
 import { DataTable } from '../matrix/SectionShell'
 import DumbbellRows, { type DumbbellRow } from './DumbbellRows'
 import './storyCharts.css'
@@ -62,14 +63,11 @@ export default function DumbbellChart({ topic, stateCode, scopeLabel, subject, i
   const d = q.data
   if (rows.length === 0 && d.hidden_rows === 0) {
     // No per-year counts of recorded meetings for the scope (recorded_meeting_year not loaded, #1194), or no meetings on
-    // the topic in either year: there is no share to compare, and the chart says so instead of drawing nothing.
+    // the topic in either year: there is no share to compare. The API says which (coverage_available, #1202).
     return (
       <div className="sc-block">
         {heading(`${d.from_year} and ${d.to_year}`)}
-        <p className="sc-note">
-          No comparison to draw for {scopeLabel} yet: either no meetings on the topic are on record for {d.from_year} or{' '}
-          {d.to_year}, or the yearly counts of recorded meetings per {d.grain === 'state' ? 'state' : 'town'} have not been loaded.
-        </p>
+        <p className="sc-note">{noComparisonNote(d, scopeLabel)}</p>
       </div>
     )
   }

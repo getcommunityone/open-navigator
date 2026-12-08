@@ -115,6 +115,16 @@ outputPorts:
   contractId: open-navigator-public-jurisdiction_finance_category
   type: table
   description: 'Tidy/long companion to jurisdiction_finance: one row per (government x expenditure category) with amount (whole dollars) and share_pct of direct_expenditure.'
+- name: jurisdiction_meeting_source
+  version: 1.0.0
+  contractId: open-navigator-public-jurisdiction_meeting_source
+  type: table
+  description: 'One row per government''s current meeting source (#1824): the history rows with ended_at null.'
+- name: jurisdiction_meeting_source_history
+  version: 1.0.0
+  contractId: open-navigator-public-jurisdiction_meeting_source_history
+  type: table
+  description: One row per government, platform and URL where it has published meetings (#1824), with first_seen_at, last_ok_at, last_checked_at, last_status and, when the portal moved, ended_at and end_reason.
 - name: federal_award
   version: 1.0.0
   contractId: open-navigator-public-federal_award
@@ -350,6 +360,21 @@ outputPorts:
   contractId: open-navigator-public-viral_meeting_signal
   type: table
   description: 'Government meeting videos with statistically significant YouTube view spikes relative to their channel''s baseline, ranked by standard deviations (1-5 stars) and enriched with clustered comment timestamps (privacy-safe: timestamps and counts only) (#1887).'
+- name: alpr_camera
+  version: 1.0.0
+  contractId: open-navigator-public-alpr_camera
+  type: table
+  description: One row per license plate reader (ALPR) camera mapped by DeFlock on OpenStreetMap (ODbL; credit "© OpenStreetMap contributors · DeFlock"), inside a U.S. county or county equivalent, with the state, county and city it stands in (Census 1:500k boundaries) and our jurisdiction ids for them.
+- name: homeless_resource
+  version: 1.0.0
+  contractId: open-navigator-public-homeless_resource
+  type: table
+  description: 'One row per resource site per source: HomelessShelterDirectory.org listings (shelters, food pantries and other services) and HRSA health center sites (FQHCs and look-alikes).'
+- name: public_service_link
+  version: 1.0.0
+  contractId: open-navigator-public-public_service_link
+  type: table
+  description: 'How to use a common public service where a person lives (#2357), one row per (jurisdiction, service): the official portal, the steps and documents in the page''s own words, the fee wording and phone, the official page read and the date it was checked.'
 - name: job_claim
   version: 1.0.0
   contractId: open-navigator-public-job_claim
@@ -520,6 +545,16 @@ outputPorts:
   contractId: open-navigator-public-meeting_bill_link
   type: table
   description: 'The state bills a meeting names (#1314, porting #1072''s draft).'
+- name: ballot_measure_result
+  version: 1.0.0
+  contractId: open-navigator-public-ballot_measure_result
+  type: table
+  description: One row per STATEWIDE ballot measure per election, from the NCSL Ballot Measures Database export (stg_powerbi__ballot_measure).
+- name: ballot_measure_topic_link
+  version: 1.0.0
+  contractId: open-navigator-public-ballot_measure_topic_link
+  type: table
+  description: Curated topic <-> statewide ballot measure, by the curated_topics keyword phrases (same rule as topic_transcript_link), matched against title + summary + NCSL topics.
 - name: topic_organization_serving
   version: 1.0.0
   contractId: open-navigator-public-topic_organization_serving
@@ -535,6 +570,21 @@ outputPorts:
   contractId: open-navigator-public-organization_event
   type: table
   description: Upcoming events nonprofits publish on their own websites (schema.org Event or iCal), one row per event (#1347).
+- name: conference
+  version: 1.0.0
+  contractId: open-navigator-public-conference
+  type: table
+  description: One row per homelessness or housing conference edition listed by CoC Alliance (PK conference_id = md5('cocalliance|' || conference_name || '|' || start_date)).
+- name: conference_topic_link
+  version: 1.0.0
+  contractId: open-navigator-public-conference_topic_link
+  type: table
+  description: Conference to topic link (#2181).
+- name: alpr_local_group
+  version: 1.0.0
+  contractId: open-navigator-public-alpr_local_group
+  type: table
+  description: One row per local group listed by DeFlock as organizing against Flock cameras (PK group_id = md5('deflock|' || lower(name) || '|' || state || '|' || coalesce(link_url, ''))).
 - name: company_grant
   version: 1.0.0
   contractId: open-navigator-public-company_grant
@@ -575,6 +625,11 @@ outputPorts:
   contractId: open-navigator-public-meeting_video_jurisdiction
   type: table
   description: 'One row per meeting video (video_id): the government its recording is attached to (event_youtube_with_jurisdiction), only when that government is in jurisdictions.'
+- name: meeting_openpublica
+  version: 1.0.0
+  contractId: open-navigator-public-meeting_openpublica
+  type: table
+  description: 'One row per Open Publica meeting: title, date, body, Open Publica''s AI summary and topics, links (Open Publica page, the government''s source recording, the archive copy, the transcript JSON), attached to our jurisdiction through openpublica_jurisdiction_crosswalk.'
 - name: proposition_meeting_reading
   version: 1.0.0
   contractId: open-navigator-public-proposition_meeting_reading

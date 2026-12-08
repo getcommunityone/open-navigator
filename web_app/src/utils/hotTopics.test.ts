@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { YoyResponse, YoyTopic } from '../api/topicsYoy'
-import { buildHotPills, parsePillSort, pillBadgeText, pinFirst, rankByMeetings, allTopicPills, storyRow, headerRowPills, sortHotPills, topicHeated, topicRise } from './hotTopics'
+import { buildHotPills, parsePillSort, pillBadgeText, pinFirst, rankByMeetings, allTopicPills, storyRow, headerRowPills, menuTopicPills, ROW_LIMIT, sortHotPills, topicHeated, topicRise } from './hotTopics'
 
 const topic = (o: Partial<YoyTopic> & { slug: string }): YoyTopic => ({
   topic_id: 1, name: o.slug, source: 'civicsearch', has_story: false, year_a: '2025', year_b: '2026',
@@ -157,5 +157,22 @@ describe('headerRowPills (#1709: chip bar and headline menu share one list)', ()
     const row = headerRowPills(many as never, 'none', 't15')
     expect(row).toHaveLength(14)
     expect(row[13]!.id).toBe('t15')
+  })
+})
+
+describe('menuTopicPills (#2472: every live story is in the headline menu)', () => {
+  it('lists the top row first, then every other live story by meetings', async () => {
+    const { storyTopicOptions } = await import('./storyNav')
+    const n = ROW_LIMIT + 3
+    const l = Array.from({ length: n }, (_, i) => ({ id: `t${i}`, title: `Topic ${i}` }))
+    const y = yoy(l.map((s, i) => topic({ slug: s.id, meetings_b: 1000 - i })))
+    const pills = allTopicPills(l, y)
+    const menu = menuTopicPills(pills, 't0')
+    expect(menu.map((p) => p.id).sort()).toEqual(l.map((s) => s.id).sort())
+    expect(menu.slice(ROW_LIMIT).map((p) => p.id)).toEqual(['t14', 't15', 't16'])
+    expect(headerRowPills(pills, 't0')).toHaveLength(ROW_LIMIT)
+    const opts = storyTopicOptions(menu, 't0', 'Topic 0', ROW_LIMIT)
+    expect(opts.map((o) => o.value).sort()).toEqual(l.map((s) => s.id).sort())
+    expect(opts.filter((o) => o.group === 'More topics').map((o) => o.value)).toEqual(['t14', 't15', 't16'])
   })
 })

@@ -106,7 +106,7 @@ function ThumbnailCover({
         className="pointer-events-none absolute -bottom-[18%] -right-[6%] h-[85%] w-auto text-white/[0.09]"
       />
       {unavailable && (
-        <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-black/35 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white/90 ring-1 ring-inset ring-white/20">
+        <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-black/35 px-2 py-0.5 text-[10px] font-semibold text-white/90 ring-1 ring-inset ring-white/20">
           <VideoOff aria-hidden className="h-3 w-3" />
           No video preview
         </span>

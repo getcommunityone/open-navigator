@@ -22,7 +22,7 @@ interface Props {
 export interface TopicControl {
   /** The current story's slug. */
   value: string
-  options: { value: string; label: string }[]
+  options: { value: string; label: string; group?: string }[]
   onPick: (slug: string) => void
 }
 
@@ -49,11 +49,22 @@ export function TopicSelect({ word, control, tail = '' }: { word: string; contro
         </span>
       </span>
       <select className="home-topic-select" aria-label="Topic" value={control.value} onChange={(e) => control.onPick(e.target.value)}>
-        {control.options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.value === control.value ? word : o.label}
-          </option>
-        ))}
+        {[...new Set(control.options.map((o) => o.group))].map((g) => {
+          const opts = control.options
+            .filter((o) => o.group === g)
+            .map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.value === control.value ? word : o.label}
+              </option>
+            ))
+          return g ? (
+            <optgroup key={g} label={g}>
+              {opts}
+            </optgroup>
+          ) : (
+            opts
+          )
+        })}
       </select>
     </span>
   )

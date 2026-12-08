@@ -1,0 +1,131 @@
+version: 2
+
+models:
+  - name: ballot_measure_result
+    description: >
+      public.ballot_measure_result - one row per STATEWIDE ballot measure per election,
+      from the NCSL Ballot Measures Database export (stg_powerbi__ballot_measure). The
+      raw export repeats each measure once per NCSL topic; topics are kept as text[].
+      passed is NULL and is_upcoming true while a measure has no pass/fail yet. yes_share
+      is the yes fraction (0-1). See web_docs/docs/development/ballot-measures-data.md.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+    columns:
+      - name: ballot_measure_result_id
+        description: "Primary key - md5(state_code|election_year|measure_title|ballot_label)."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: primary_key
+        data_tests:
+          - unique
+          - not_null
+      - name: state_code
+        description: "2-letter state code (derived from StateName)."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: foreign_key
+            to: ref('jurisdictions')
+            to_columns: [jurisdiction_id]
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: state
+        description: "Full state name."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: election_year
+        description: "Election calendar year (integer)."
+        data_type: integer
+        constraints:
+          - type: not_null
+      - name: election_date
+        description: "Date of the election. Derived for General elections only (first Tuesday after the first Monday in November); NULL otherwise."
+        data_type: date
+      - name: measure_title
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: measure_summary
+        data_type: text
+      - name: measure_type
+        description: "IRTypeDefinition, e.g. Legislative Referendum, Initiated State Statute."
+        data_type: text
+      - name: ballot_label
+        description: "BallotTypeCombined, e.g. Amendment 1, Proposition 312."
+        data_type: text
+      - name: ncsl_topics
+        description: "NCSL topic descriptions for the measure."
+        data_type: text[]
+      - name: passed
+        description: "true = Pass, false = Fail, NULL = undecided / no result."
+        data_type: boolean
+      - name: yes_share
+        description: "Yes vote share as a fraction 0-1 (e.g. 0.584); NULL when absent."
+        data_type: numeric
+      - name: is_upcoming
+        description: "true when the source has no pass/fail yet."
+        data_type: boolean
+        constraints:
+          - type: not_null
+      - name: source_url
+        description: "Source link. The NCSL export carries none, so currently NULL."
+        data_type: text
+
+  - name: ballot_measure_topic_link
+    description: >
+      public.ballot_measure_topic_link - curated topic <-> statewide ballot measure,
+      by the curated_topics keyword phrases (same rule as topic_transcript_link),
+      matched against title + summary + NCSL topics. matched_term is the evidence.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+    constraints:
+      - type: primary_key
+        columns: [ballot_measure_result_id, topic_id]
+    columns:
+      - name: ballot_measure_result_id
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: foreign_key
+            to: ref('ballot_measure_result')
+            to_columns: [ballot_measure_result_id]
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('ballot_measure_result')
+                field: ballot_measure_result_id
+      - name: topic_id
+        data_type: integer
+        constraints:
+          - type: not_null
+          - type: foreign_key
+            to: ref('civicsearch_topic')
+            to_columns: [topic_id]
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('civicsearch_topic')
+                field: topic_id
+      - name: matched_term
+        description: "First (alphabetical) curated keyword phrase found in the measure text."
+        data_type: text
+        constraints:
+          - type: not_null
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [ballot_measure_result_id, topic_id]

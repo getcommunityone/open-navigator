@@ -18,7 +18,14 @@ MODEL_SQL = REPO_ROOT / "dbt_project/models/marts/topic_transcript_link.sql"
 def _render_model() -> str:
     raw = MODEL_SQL.read_text(encoding="utf-8")
     raw = re.sub(r"\A\s*\{\{\s*config\([\s\S]*?\n\s*\)\s*\}\}", "", raw)
-    return jinja2.Environment().from_string(raw).render(ref=lambda name: f"tmp_{name}")
+    # The model calls the sensitive-topic screen macros (#1135); dbt loads them globally, so render them first here.
+    macros = (REPO_ROOT / "dbt_project/macros/sensitive_topic_evidence.sql").read_text(encoding="utf-8")
+    return jinja2.Environment().from_string(macros + "\n" + raw).render(
+        ref=lambda name: f"tmp_{name}",
+        is_incremental=lambda: False,  # incremental since #2510; render the full path
+        var=lambda _name, default=None: default,
+        this="tmp_this",
+    )
 
 
 @pytest.mark.db

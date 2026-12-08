@@ -59,7 +59,7 @@ _RETRY_BACKOFF_S = 1.0
 
 # SSRF allow-list: a URL is proxyable only if it is a document we already serve.
 _URL_KNOWN_SQL = """
-    SELECT 1
+    SELECT document_url
     FROM event_meeting_document
     WHERE document_url = $1
     LIMIT 1
@@ -146,6 +146,29 @@ async def _stream_bounded_body(resp: httpx.Response) -> bytes:
     return bytes(buf)
 
 
+async def fetch_public_document(
+    url: str, *, headers: dict[str, str], timeout: httpx.Timeout | float = _TIMEOUT
+) -> tuple[int, bytes, str | None]:
+    """GET ``url`` following at most ``_MAX_REDIRECTS`` redirects by hand, checking EVERY hop with
+    ``_validate_public_url`` (#2144). Returns ``(status, body, content_type)``; the body is bounded by ``_MAX_BYTES``.
+    Raises ``_BlockedTargetError`` for a non-public target and ``HTTPException(502)`` for too many redirects."""
+    current_url = url
+    async with httpx.AsyncClient(follow_redirects=False, timeout=timeout, headers=headers) as client:
+        for _ in range(_MAX_REDIRECTS + 1):
+            await _validate_public_url(current_url)
+            async with client.stream("GET", current_url, follow_redirects=False) as resp:
+                if resp.is_redirect:
+                    location = resp.headers.get("location")
+                    if not location:
+                        return resp.status_code, b"", None
+                    current_url = urljoin(current_url, location)
+                    continue
+                if resp.status_code != 200:
+                    return resp.status_code, b"", None
+                return 200, await _stream_bounded_body(resp), resp.headers.get("content-type")
+    raise HTTPException(status_code=502, detail="Too many redirects")
+
+
 @router.get("/proxy")
 async def proxy_document(
     url: str = Query(..., description="Document URL to proxy (must be a known meeting document)"),
@@ -157,6 +180,8 @@ async def proxy_document(
     if not known:
         # Not a document we serve — refuse rather than fetch an arbitrary URL.
         raise HTTPException(status_code=404, detail="Unknown document")
+    # Fetch the URL as stored, never the request's string (#2144, CodeQL #22).
+    url = str(known)
 
     with tracer.start_as_current_span("document.proxy") as span:
         span.set_attribute("document.url", url)

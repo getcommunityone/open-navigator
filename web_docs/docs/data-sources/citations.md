@@ -29,9 +29,13 @@ This page documents all data sources, standards, and research contributions used
  <strong>🆚 Comparative & Deliberative Analysis</strong><br/>
  <span style={{fontSize: '0.9em', color: '#666'}}>AllSides, ProCon.org, iSideWith, OnTheIssues, Kialo, Ground News</span>
  </a>
+ <a href="#public-meeting-search-and-transcript-services" className="card" style={{textDecoration: 'none', padding: '15px', borderLeft: '4px solid #00897B'}}>
+ <strong> Public meeting search &amp; transcript services</strong><br/>
+ <span style={{fontSize: '0.9em', color: '#666'}}>OpenPublica, SeeGov, Civic Sunlight, Alabama Record (OpenCity)</span>
+ </a>
  <a href="#proprietary-competitors" className="card" style={{textDecoration: 'none', padding: '15px', borderLeft: '4px solid #E91E63'}}>
  <strong> Proprietary competitors</strong><br/>
- <span style={{fontSize: '0.9em', color: '#666'}}>American Sentiment, ProphecyGov, GroundVue, USLege, Hamlet</span>
+ <span style={{fontSize: '0.9em', color: '#666'}}>American Sentiment, ProphecyGov, GroundVue, USLege, Hamlet, GovWell, Curate, CivicTally</span>
  </a>
  <a href="#data-center-hearing-trackers-and-facility-inventories" className="card" style={{textDecoration: 'none', padding: '15px', borderLeft: '4px solid #795548'}}>
  <strong> Data center trackers &amp; inventories</strong><br/>
@@ -40,6 +44,10 @@ This page documents all data sources, standards, and research contributions used
  <a href="#meeting-agenda-and-video-platforms" className="card" style={{textDecoration: 'none', padding: '15px', borderLeft: '4px solid #009688'}}>
  <strong> Meeting agenda &amp; video platforms</strong><br/>
  <span style={{fontSize: '0.9em', color: '#666'}}>Granicus, CivicPlus / CivicClerk, Town Hall Streams</span>
+ </a>
+ <a href="#health-care-access-tools-and-ai-connectors" className="card" style={{textDecoration: 'none', padding: '15px', borderLeft: '4px solid #D32F2F'}}>
+ <strong> Health care access tools &amp; AI connectors</strong><br/>
+ <span style={{fontSize: '0.9em', color: '#666'}}>Vital Care Finder, HealthEx, Flexpa, Turquoise Health, NPI Registry MCP servers</span>
  </a>
  <a href="#government-data" className="card" style={{textDecoration: 'none', padding: '15px', borderLeft: '4px solid #4CAF50'}}>
  <strong> Government Data</strong><br/>
@@ -125,30 +133,43 @@ This page documents all data sources, standards, and research contributions used
 
 ### LocalView Dataset (Harvard Dataverse)
 
-**Organization:** Harvard University Mellon Urbanism Lab
-**What we use:** 1,000+ municipalities with meeting videos and automated transcripts for large-scale civic data analysis.
+**Creators:** Soubhik Barari, Tyler Simko and Mason Reece.
+**What we use:** local government meetings on YouTube (city and county councils, planning and zoning boards, school
+boards), with each meeting's place (`st_fips`), date, government type and YouTube auto-captions.
 
 - **Website:** https://www.localview.net/
 - **Dataverse:** https://dataverse.harvard.edu/dataset.xhtml?persistentId=doi:10.7910/DVN/NJTBEM
-- **GitHub:** https://mellonurbanism.harvard.edu/localview
-- **Coverage:** Thousands of U.S. jurisdictions with continuous data collection
-- **Data Included:**
- - Meeting videos (YouTube URLs)
- - Automated transcripts via speech-to-text
- - Metadata (meeting dates, agencies, agendas)
- - Quality tracking per jurisdiction
-- **License:** Research use (Harvard Dataverse)
-- **Research-grade:** Designed for large-scale quantitative analysis
+- **Version we load:** 27, released 7 December 2026. It has 308,637 meetings from 2008 to June 2026: a metadata file
+  (`meta_localview.parquet`) and three tar files of captions, one gzipped `<channel_id>__<id>.txt.gz` per meeting.
+  Meetings with no YouTube captions carry `<No transcript available>`.
+- **License:** CC0 1.0 (public domain dedication). We credit LocalView anyway.
+- **Loader:** `python -m ingestion.localview.dataverse --meta` (meetings into `bronze.bronze_events_localview`) and
+  `--transcripts` (captions streamed from Dataverse into `bronze.bronze_event_youtube_transcript` with
+  `transcript_source = 'localview'`; nothing is copied to disk; stops when C: is low). Issue
+  [#2500](https://github.com/getcommunityone/open-navigator/issues/2500). The older `ingestion.localview.events` reads the
+  pre-v27 yearly files, whose local copy was lost (#1620).
+- **Caveats (from the codebook):** places are the team's predictions, mostly accurate; some meetings are not regular
+  public meetings (filter by title or government type); captions are YouTube's automatic ones.
 
 **BibTeX:**
 ```bibtex
-@dataset{localview_2024,
- author = {{Harvard Mellon Urbanism Lab}},
- title = {LocalView: Municipal Meeting Videos and Transcripts},
- year = {2024},
+@article{barari_simko_2023_localview,
+ author = {Barari, Soubhik and Simko, Tyler},
+ title = {LocalView, a database of public meetings for the study of local politics and policy-making in the United States},
+ journal = {Scientific Data},
+ volume = {10},
+ number = {1},
+ pages = {135},
+ year = {2023}
+}
+@dataset{localview_dataverse,
+ author = {Barari, Soubhik and Simko, Tyler and Reece, Mason},
+ title = {LocalView Public Meetings Database},
+ year = {2023},
+ version = {27},
  publisher = {Harvard Dataverse},
  doi = {10.7910/DVN/NJTBEM},
- url = {https://www.localview.net/}
+ note = {CC0 1.0}
 }
 ```
 
@@ -635,6 +656,238 @@ These platforms present **multiple positions on the same issue side by side** �
 
 ---
 
+## Homelessness and housing conference lists
+
+### CoC Alliance
+
+**Organization:** CoC Alliance
+**What they do:** Keeps a public list of homelessness and housing conferences, with dates, venues and organizers.
+
+- **Website:** https://cocalliance.org/conferences/
+- **How we reference them:** Reference use. We list each conference, link to its organizer and credit CoC Alliance as the source on every row. We fetch the one page once a day, identified as `open-navigator`, and read only the schema.org `Event` data it publishes. Nothing is trained on it.
+- **robots.txt / terms (checked 6 Dec 2026):** robots.txt gives `User-agent: *` `Allow: /` with `Content-Signal: search=yes, ai-train=no, use=reference`. The terms (https://cocalliance.org/terms) forbid scraping only the CoC Finder dataset, which we never fetch.
+- **Pipeline:** [Conferences from CoC Alliance](../development/conferences-cocalliance.md).
+
+```bibtex
+@misc{cocalliance_conferences,
+ author = {{CoC Alliance}},
+ title = {Homelessness and Housing Conferences},
+ url = {https://cocalliance.org/conferences/},
+ note = {Reference use (Content-Signal: search=yes, ai-train=no, use=reference). Listed and linked with credit; not used for training.}
+}
+```
+
+---
+
+## Surveillance camera and local group lists
+
+### DeFlock local groups
+
+**Organization:** DeFlock
+**What they do:** Maps automated license plate readers on OpenStreetMap and keeps a list of independent local groups organizing against Flock cameras.
+
+- **Website:** https://deflock.org/groups
+- **How we reference them:** Reference use. We list each group, link to its own page and credit DeFlock as the source. The groups are independently run and are not affiliated with DeFlock, and the page says so. Nothing is trained on it.
+- **robots.txt / terms (checked 6 Dec 2026):** deflock.org robots.txt gives `Allow: /` with `Content-Signal: search=yes, ai-train=no, use=reference`. The list itself is served by `cms.deflock.me`, whose robots.txt is `Disallow: /`, so we never fetch it. The owner saves the rendered page from a browser and we parse that file. The DeFlock code is MIT licensed.
+- **Pipeline and decisions:** [DeFlock local groups](../development/deflock-local-groups.md).
+
+```bibtex
+@misc{deflock_groups,
+ author = {{DeFlock}},
+ title = {DeFlock Groups},
+ url = {https://deflock.org/groups},
+ note = {Reference use (Content-Signal: search=yes, ai-train=no, use=reference). Listed and linked with credit; not used for training. Groups are independently run and not affiliated with DeFlock.}
+}
+```
+
+---
+
+## Health care access: public sources and AI care navigation
+
+Issue [#2294](https://github.com/getcommunityone/open-navigator/issues/2294) plans MCP help tools that point people
+to medical, dental and oral health, mental health and addiction care near where they live. This section lists the
+public sources those tools would read, and the AI care-navigation products we looked at for the design.
+
+**Status:** none of these sources is loaded or on the site yet, so nothing needs on-screen credit. Reviewed 7 Dec 2026.
+
+### Public sources for finding care (candidates)
+
+These are U.S. government sources, free to use. Each result the tools return will name its source and link back to it.
+
+- **NPPES NPI Registry** (CMS): https://npiregistry.cms.hhs.gov/ , API https://npiregistry.cms.hhs.gov/api-page .
+  Every licensed provider and organization with an NPI, searchable by place and specialty (taxonomy): dentists,
+  psychiatrists, counselors, clinics. Public domain. It does not say whether a provider takes new patients or which
+  insurance they accept, and the tools must say so.
+- **HRSA Find a Health Center**: https://findahealthcenter.hrsa.gov/ . Federally funded health centers. They offer
+  medical, dental and behavioral health care on a sliding fee scale, whether or not a patient has insurance. Public
+  domain.
+- **FindTreatment.gov** (SAMHSA): https://findtreatment.gov/ . State-licensed treatment for substance use and mental
+  health. Public domain.
+- **988 Suicide & Crisis Lifeline**: https://988lifeline.org/ . Call or text 988. Any answer about mental health or
+  addiction shows it.
+- **CMS Medicare Coverage Database**: https://www.cms.gov/medicare-coverage-database/ . National and Local Coverage
+  Determinations. For the planned "appeal a denial" letter (#2297), if the owner approves it. Public domain.
+
+```bibtex
+@misc{nppes_npi_registry,
+ author = {{Centers for Medicare \& Medicaid Services}},
+ title = {NPPES NPI Registry},
+ url = {https://npiregistry.cms.hhs.gov/},
+ note = {U.S. government work, public domain. Candidate source for the MCP find-help tool (#2294).}
+}
+@misc{hrsa_find_a_health_center,
+ author = {{Health Resources and Services Administration}},
+ title = {Find a Health Center},
+ url = {https://findahealthcenter.hrsa.gov/},
+ note = {U.S. government work, public domain. Candidate source (#2294).}
+}
+@misc{samhsa_findtreatment,
+ author = {{Substance Abuse and Mental Health Services Administration}},
+ title = {FindTreatment.gov},
+ url = {https://findtreatment.gov/},
+ note = {U.S. government work, public domain. Candidate source (#2294).}
+}
+```
+
+### AI care-navigation products (reference only)
+
+We name these products as reference for how others help patients get to care. We don't fetch, copy or redistribute
+anything from them. The descriptions below come from each company's own announcement or site. The launch dates were
+checked against the company's announcement, with press coverage where we have it.
+
+- **Anthropic, Claude for Healthcare** (January 2026):
+  https://www.anthropic.com/news/healthcare-life-sciences . Connectors to the CMS Coverage Database, ICD-10 and the NPI
+  Registry, used by care teams for prior authorization and appeals. On the consumer side, HealthEx and Function
+  connectors let a patient connect their own records. Coverage:
+  [Fierce Healthcare](https://www.fiercehealthcare.com/ai-and-machine-learning/jpm26-anthropic-launches-claude-healthcare-targeting-health-systems-payers),
+  [Fortune](https://fortune.com/2026/01/11/anthropic-unveils-claude-for-healthcare-and-expands-life-science-features-partners-with-healthex-to-let-users-connect-medical-records/).
+- **OpenAI, OpenAI for Healthcare / ChatGPT for Healthcare** (8 January 2026):
+  https://openai.com/index/openai-for-healthcare/ . A HIPAA-eligible workspace and API for health organizations;
+  OpenAI names early customers including AdventHealth, Cedars-Sinai and HCA Healthcare.
+- **Google Cloud, Gemini for healthcare** (preview, 10 November 2026):
+  https://www.googlecloudpresscorner.com/2026-11-10-Google-Cloud-Launches-Gemini-for-Healthcare . Agents for
+  registration, eligibility, care coordination, prior authorization and claims. Launch customers named include HCA
+  Healthcare, Highmark Health and Northwell Health. Coverage:
+  [Healthcare Dive](https://www.healthcaredive.com/news/google-cloud-debuts-gemini-for-healthcare/874371/).
+- **Amazon, Amazon Connect Health**:
+  https://aws.amazon.com/blogs/industries/introducing-amazon-connect-health-agentic-ai-for-healthcare-built-for-the-people-who-deliver-it .
+  Voice and chat agents that book, reschedule or cancel appointments in the health system's record, with real-time
+  insurance checks and a hand-off to staff ([appointment management](https://aws.amazon.com/blogs/industries/one-call-no-waiting-amazon-connect-health-expands-agentic-ai-for-patient-access/)).
+- **Transcarent (WayFinding)**: https://transcarent.com/ . Navigation for people with health coverage through an
+  employer: benefits, in-network doctors, booking.
+- **Luma Health (Navigator)**: https://www.lumahealth.io/ . Scheduling, refills and care-gap outreach for health
+  systems, in English and Spanish.
+- **Pager Health (Navigator)**: https://www.pagerhealth.com/ . Symptom triage and benefit guidance for health plan
+  members, with escalation to registered nurses.
+- **Hyro**: https://www.hyro.ai/ and **Sierra**: https://sierra.ai/ . Voice and web agents for hospital front doors
+  and call centers.
+- **HealthEx**: https://healthex.io/ and **Function Health**: https://www.functionhealth.com/ . Let a patient connect
+  their own records to an assistant (the Claude connectors above).
+- **Counterforce Health**: https://www.counterforcehealth.org/ . Helps patients appeal insurance denials.
+
+**What we took from them for #2294:**
+- **Escalate to a person.** Pager hands off to nurses and Amazon to staff. Our equivalent: every mental health or
+  addiction answer shows 988, and every answer gives the provider's own phone and site.
+- **Link, don't book.** These products book into a health system's own records. We have no such access and keep no
+  patient data, so our tools link to the provider and the official finder.
+- **Work alongside the health connectors.** A person using Claude with the NPI Registry or HealthEx connectors can
+  add our MCP server for the local, civic side: which clinics their county funds, when the board meets about the
+  hospital, and how to comment. We never read or receive anyone's health records.
+
+---
+
+## Public meeting search and transcript services
+
+**In this section:**
+- [OpenPublica](#openpublica)
+- [SeeGov](#seegov)
+- [Civic Sunlight](#civic-sunlight)
+- [Alabama Record (OpenCity)](#alabama-record-opencity)
+
+These services transcribe, summarize and index local government meetings, the same records Open Navigator builds on. Council Data Project, the open-source member of this group, is listed under [Academic Research](#council-data-project-cdp). Each entry says whether we may use the data, based on the service's published terms, robots.txt and API docs as read on **December 6, 2026**. Where the terms forbid automated collection, we cite and link and never fetch (see `AGENTS.md`, "Privacy and data ethics").
+
+### OpenPublica
+
+**Organization:** Open Publica
+**What they do:** Free, no-account search across U.S. city, county and district meetings. Every meeting has a machine transcript (timed segments with speaker diarization), a structured AI summary, topic tags and a link back to the government's own recording. A free REST API and a read-only Model Context Protocol (MCP) server are also offered.
+
+- **Website:** https://www.openpublica.com/
+- **API docs:** https://www.openpublica.com/api-docs (base URL `https://api.openpublica.com/v1`, OpenAPI at `/v1/openapi.json`)
+- **MCP server:** `https://api.openpublica.com/mcp` (Streamable HTTP, no auth, 12 read-only tools)
+- **Coverage (self-reported, `/v1/stats` on 2026-12-06):** 757 governments, 50 states plus DC, about 65,200 meetings. The project calls these "stored-record estimates" that "do not establish completeness, searchability or freshness."
+- **Sources:** mostly Granicus, CivicClerk, YouTube, Cablecast and Swagit meeting archives. A meeting's `source_url` is often a YouTube watch URL, so it can be matched to our own `video_id`.
+- **Can we use the data?** Yes, within its terms. The API "is free and needs no key" and is "offered free for public-interest, research, and civic projects." robots.txt is `Allow: /` for every user agent. No license (CC or similar) is named. Rules: respect `Cache-Control`, keep requests bounded, back off on `429 Retry-After`, and "Reach out" before high-volume use. AI transcripts and summaries "may contain errors. The official record is authoritative."
+- **Attribution:** "Cite meetings by title and date, and link to the meeting's page on https://www.openpublica.com."
+- **Status:** Loaded. Meetings, summaries and links are in `public.meeting_openpublica`; transcripts are fetched on demand. See [Open Publica meetings](./openpublica.md) (#2186).
+
+**BibTeX:**
+```bibtex
+@misc{openpublica,
+ author = {{Open Publica}},
+ title = {Open Publica: Local Government Meeting Transcripts and Summaries},
+ url = {https://www.openpublica.com/},
+ note = {Free API (no key) and MCP server for U.S. local government meeting transcripts, AI summaries and topics. Cite meetings by title and date with a link to the meeting page. Accessed 2026-12-06.}
+}
+```
+
+### SeeGov
+
+**Organization:** See Gov (nonprofit, founded 2023)
+**What they do:** Tools for local newsrooms and civic creators. They break long meeting transcripts into "moments," summarize them, and help creators clip and share video highlights from the government's own meeting video. Newsroom partners include Illinois Times (Springfield, Illinois) and highlight coverage of Durham City Council.
+
+- **Website:** https://seegov-20240722.azurewebsites.net/about (newsroom page: https://seegov-20240722.azurewebsites.net/news-organizations)
+- **Background:** [Online News Association: Monitor local governments and share videos with SeeGov](https://www.journalists.org/news/monitor-local-governments-and-share-videos-with-seegov)
+- **Can we use the data?** No public API or data download found. The service is free for news organizations. Reference only: link and credit; don't scrape or redistribute.
+
+**BibTeX:**
+```bibtex
+@misc{seegov,
+ author = {{See Gov}},
+ title = {See Gov: Local Government Meeting Highlights for Newsrooms and Civic Creators},
+ url = {https://seegov-20240722.azurewebsites.net/about},
+ note = {Nonprofit newsroom tool for meeting transcripts and video highlights; friendly reference-only.}
+}
+```
+
+### Civic Sunlight
+
+**Organization:** Civic Sunlight
+**What they do:** AI-generated summaries and transcripts of town, city and state meetings, delivered as email newsletters and keyword or topic alerts. Newsrooms (Midcoast Villager in Maine, Chalkbeat) use the summary database for story leads.
+
+- **Website:** https://civicsunlight.ai/
+- **Background:** [Columbia Journalism Review on Civic Sunlight in Maine](https://www.cjr.org/analysis/ai-local-news-civic-sunlight-maine.php). The article also records published summary errors, a reminder to check AI summaries against the official record.
+- **Can we use the data?** No public API found, and we haven't reviewed its terms. Reference only: link and credit; don't scrape or redistribute.
+
+**BibTeX:**
+```bibtex
+@misc{civic_sunlight,
+ author = {{Civic Sunlight}},
+ title = {Civic Sunlight},
+ url = {https://civicsunlight.ai/},
+ note = {AI summaries and alerts for local government meetings; friendly reference-only.}
+}
+```
+
+### Alabama Record (OpenCity)
+
+**Organization:** OpenCityUSA LLC, which runs TheCityRecord.org and state sites such as Alabama Record
+**What they do:** City sites with searchable AI transcripts of public meetings, issue tracking, development-application follow-up and official profiles across Alabama cities (for example Trussville, Hoover, Decatur, Athens and Muscle Shoals).
+
+- **Website:** https://alabamarecord.org/ (network: https://thecityrecord.org/)
+- **Can we use the data?** No. Their terms forbid any attempt "to scrape, bulk-download, or reverse-engineer the Service beyond normal browser use." Their llms.txt forbids collecting, caching or reusing the content and allows only real-time answers to a single user's question. Statewide search and their MCP server need an OpenCity API key. **We never fetch** these sites. We link to them, and we take Alabama meetings from the governments' own records.
+
+**BibTeX:**
+```bibtex
+@misc{alabama_record,
+ author = {{OpenCityUSA LLC}},
+ title = {Alabama Record},
+ url = {https://alabamarecord.org/},
+ note = {Alabama city meeting transcripts and civic tracking; terms forbid scraping and bulk download; reference-only, never fetched by Open Navigator.}
+}
+```
+
+---
+
 ## Proprietary competitors
 
 **In this section:**
@@ -644,6 +897,10 @@ These platforms present **multiple positions on the same issue side by side** �
 - [USLege](#uslege)
 - [Hamlet](#hamlet)
 - [GovWell](#govwell)
+- [Curate (FiscalNote)](#curate-fiscalnote)
+- [CivicTally / CivicMeeting](#civictally--civicmeeting)
+- [Citizen Portal](#citizen-portal)
+- [MyTownView](#mytownview)
 
 These are **commercial peers** in local government data, meeting intelligence, legislative AI, and resident-facing civic tools. We name them here with respect for the work they do and as **friendly reference** for the product category Open Navigator also serves. We **do not scrape, mirror, or redistribute** their content or data. When a site's terms forbid competitors' use, we also **never fetch** that host (see American Sentiment and ProphecyGov). Our own meeting stance and summaries come only from sources we are allowed to use (our transcripts and analyses).
 
@@ -761,13 +1018,87 @@ These are **commercial peers** in local government data, meeting intelligence, l
 }
 ```
 
+### Citizen Portal
+
+**Organization:** Citizen Portal
+**What they do:** Commercial **civic AI** product (citizenportal.ai) in the local-government and resident information space.
+
+- **Website:** https://citizenportal.ai/
+- **How we reference them:** As a commercial peer in civic AI tools for residents and local government.
+- **License / use:** Proprietary product. **Reference-only**: link and credit; we do not scrape or redistribute their data or UI. The site answers automated requests with a bot check, so Open Navigator does not fetch it.
+
+**BibTeX:**
+```bibtex
+@misc{citizen_portal,
+ author = {{Citizen Portal}},
+ title = {Citizen Portal},
+ url = {https://citizenportal.ai/},
+ note = {Civic AI peer; friendly reference-only. Not fetched by Open Navigator.}
+}
+```
+
+### MyTownView
+
+**Organization:** MyTownView
+**What they do:** Commercial **local civic information** product (mytownview.com) for residents following their town.
+
+- **Website:** https://mytownview.com/
+- **How we reference them:** As a commercial peer in resident-facing local government information.
+- **License / use:** Proprietary product. **Reference-only**: link and credit; we do not scrape or redistribute their data or UI. The site answers automated requests with a bot check (403), so Open Navigator does not fetch it.
+
+**BibTeX:**
+```bibtex
+@misc{mytownview,
+ author = {{MyTownView}},
+ title = {MyTownView},
+ url = {https://mytownview.com/},
+ note = {Local civic information peer; friendly reference-only. Not fetched by Open Navigator.}
+}
+```
+
+### Curate (FiscalNote)
+
+**Organization:** FiscalNote
+**What they do:** Commercial local policy tracking for public-affairs, government-relations and local-government teams. Curate scans meeting minutes, agendas and planning documents from councils, commissions and school boards and tags them against a set of tracked topics. FiscalNote reports more than 12,000 municipalities, more than 4,000 school boards and hundreds of state boards (self-reported).
+
+- **Website:** https://fiscalnote.com/products/curate
+- **License / use:** Proprietary, paid product. **Reference-only**: link and credit; do not scrape or redistribute their data or UI.
+
+**BibTeX:**
+```bibtex
+@misc{fiscalnote_curate,
+ author = {{FiscalNote}},
+ title = {Curate: Local Policy Tracking},
+ url = {https://fiscalnote.com/products/curate},
+ note = {Local government minutes/agenda monitoring peer; friendly reference-only.}
+}
+```
+
+### CivicTally / CivicMeeting
+
+**Organization:** CivicTally
+**What they do:** CivicMeeting organizes local government meeting records so people can search them and jump to timestamped moments in the source video. Its sister product, CivicReport, handles resident-reported issues. CivicTally says coverage and freshness vary by community, and that a community's listing does not mean the municipality is a customer.
+
+- **Website:** https://civictally.com/ (product: https://civictally.com/products/civicmeeting)
+- **License / use:** Proprietary product. **Reference-only**: link and credit; do not scrape or redistribute their data or UI.
+
+**BibTeX:**
+```bibtex
+@misc{civictally_civicmeeting,
+ author = {{CivicTally}},
+ title = {CivicMeeting},
+ url = {https://civictally.com/products/civicmeeting},
+ note = {Timestamped local meeting record search peer; friendly reference-only.}
+}
+```
+
 ---
 
 ## Data center hearing trackers and facility inventories
 
 **In this section:**
 - Hearing trackers: [Data Center Fights](#data-center-fights) · [Siting Radar](#siting-radar) · [Pennsylvania Data Center Ordinance Tracker](#pennsylvania-data-center-ordinance-tracker) · [NC GovWatch](#nc-govwatch) · [Data Centers Atlas](#data-centers-atlas) · [GridWatch USA, The Docket](#gridwatch-usa-the-docket) · [GovMeet](#govmeet)
-- Facility inventories: [Public Evidence Project](#public-evidence-project) · [US Data Center Registry (SueDataCenters.org)](#us-data-center-registry-suedatacentersorg) · [Compute Atlas](#compute-atlas) · [US Data Centers by State (greencalculus)](#us-data-centers-by-state-greencalculus) · [DCMap.us](#dcmapus) · [Cleanview](#cleanview) · [Pew Research Center](#pew-research-center-data-centers) · [Data Center Record](#data-center-record) · [Geolocity](#geolocity) · [ZoningLabs](#zoninglabs) · [Data Center Map](#data-center-map) · [ITAMG](#itamg)
+- Facility inventories: [Public Evidence Project](#public-evidence-project) · [US Data Center Registry (SueDataCenters.org)](#us-data-center-registry-suedatacentersorg) · [Epoch AI](#epoch-ai-ai-data-centers) · [Compute Atlas](#compute-atlas) · [US Data Centers by State (greencalculus)](#us-data-centers-by-state-greencalculus) · [DCMap.us](#dcmapus) · [Cleanview](#cleanview) · [Pew Research Center](#pew-research-center-data-centers) · [Data Center Record](#data-center-record) · [Geolocity](#geolocity) · [ZoningLabs](#zoninglabs) · [Data Center Map](#data-center-map) · [ITAMG](#itamg)
 
 Trackers and inventories of U.S. data center hearings and facilities. Some are civic projects, some are commercial peers.
 We checked each one's terms, license and robots.txt on **25 Nov 2026**; the evidence, with quotes, is in
@@ -932,7 +1263,8 @@ Counts quoted below are what each source states about itself on that date, not f
 **What they do:** A facility registry built on the Compute Atlas survey, with the site's own joins, corrections and additions.
 
 - **Website:** https://suedatacenters.org/data-centers/data
-- **How we use them:** Importable. https://suedatacenters.org/data-centers.csv and `.json`. Records have no primary source URLs (only a `source_count`), so imported rows are marked as registry records, not verified facts.
+- **How we use them:** Imported into `public.data_center_site`. The sites are drawn on the data-centers topic's state map
+  ([#2212](https://github.com/getcommunityone/open-navigator/issues/2212)), credited under the map with the Compute Atlas base. Source files: https://suedatacenters.org/data-centers.csv and `.json`. Records have no primary source URLs (only a `source_count`), so imported rows are marked as registry records, not verified facts.
 - **License / use:** "The data is CC BY 4.0." Credit Compute Atlas for the base and SueDataCenters.org for the joins, corrections and additional records.
 
 ```bibtex
@@ -941,6 +1273,26 @@ Counts quoted below are what each source states about itself on that date, not f
  title = {US Data Center Registry},
  url = {https://suedatacenters.org/data-centers/data},
  note = {CC BY 4.0; base data Compute Atlas (CC BY 4.0).}
+}
+```
+
+### Epoch AI: AI data centers
+
+**Organization:** Epoch AI
+**What they do:** A dataset of the largest AI data centers, with operator, users, power and construction status over time.
+
+- **Website:** https://epoch.ai/data/data-centers
+- **How we use them:** Imported into `public.data_center_site` (`source_name = 'Epoch AI'`). The sites are listed on the Data
+  Centers page and drawn as diamonds on the data-centers topic's state map
+  ([#2212](https://github.com/getcommunityone/open-navigator/issues/2212)), with the source credited under the map.
+- **License / use:** CC BY 4.0. Credit as: Epoch AI, "AI data centers". Published online at epoch.ai.
+
+```bibtex
+@misc{epoch_ai_data_centers,
+ author = {{Epoch AI}},
+ title = {AI data centers},
+ url = {https://epoch.ai/data/data-centers},
+ note = {CC BY 4.0.}
 }
 ```
 
@@ -1189,6 +1541,78 @@ Municipalities and school boards often publish **official agendas, packets, and 
 
 ---
 
+## Health care access tools and AI connectors
+
+**In this section:**
+- [Vital Care Finder](#vital-care-finder)
+- [HealthEx](#healthex)
+- [Flexpa](#flexpa)
+- [Turquoise Health](#turquoise-health)
+- [NPI Registry MCP servers](#npi-registry-mcp-servers)
+- [Awesome Healthcare MCP Servers](#awesome-healthcare-mcp-servers)
+- [Launch coverage](#launch-coverage-claude-for-healthcare)
+
+We reviewed these tools on **December 7, 2026** for the "book a health appointment" action (#2305, #2306). They are Claude connectors and Model Context Protocol (MCP) servers. Each covers one slice of access to care: finding a provider, seeing your own records, or checking a price. **None of them books an appointment or confirms insurance coverage end to end.** None of them is a data source Open Navigator loads. They are cited as context, and so a reader or their AI assistant can find them.
+
+Known gaps across the group, as of that review:
+- Provider directories inherit the same stale network data as insurer directories.
+- None reads live appointment availability.
+- None covers social needs (transport, language, cost help) or routes people to safety-net clinics.
+- Dental coverage is thin.
+
+### Vital Care Finder
+
+**What it does:** Finds and compares U.S. doctors by specialty or medical need, location (ZIP, or city and state) and, optionally, an insurance carrier or plan. It compares on distance, ratings, insurance match and cost indicators. No sign-in is needed.
+**What it doesn't do:** It doesn't book appointments or guarantee coverage. The reader still confirms availability and network status with the provider and the insurer.
+
+- **Connector:** https://claude.com/marketplace/connectors/vital-care-finder
+- **Status:** Reviewed, not used.
+
+### HealthEx
+
+**What it does:** Lets a patient bring their own medical records into Claude, consolidated from more than 50,000 health systems, and ask questions grounded in them. Access needs identity verification and explicit, revocable consent.
+
+- **Connector:** https://claude.com/marketplace/connectors/healthex
+- **Tutorial:** https://claude.com/resources/tutorials/using-the-healthex-connector-in-claude
+- **Status:** Reviewed, not used. Personal records stay between the reader, HealthEx and their assistant; Open Navigator never sees them.
+
+### Flexpa
+
+**What it does:** Pulls a patient's clinical records and payer data (claims, coverage and care team) with their consent. Of this group, its coverage and claims data is the most relevant to access.
+
+- **Website:** https://www.flexpa.com/
+- **Status:** Reviewed, not used.
+
+### Turquoise Health
+
+**What it does:** Queries negotiated prices from hospital and payer price-transparency files, for medical, drug, lab and professional services.
+
+- **Website:** https://turquoise.health/
+- **Status:** Reviewed, not used.
+
+### NPI Registry MCP servers
+
+**What they do:** Community MCP servers on Apify that search the public CMS NPPES NPI Registry for U.S. providers, by name, organization, specialty (taxonomy), city and state. The registry is the authoritative source; these are wrappers around it that developers run themselves. They are not one-click connectors.
+
+- **Example:** Healthcare Provider MCP (NPI), https://apify.com/technicaldost/healthcare-provider-mcp
+- **Underlying data:** CMS NPPES NPI Registry, https://npiregistry.cms.hhs.gov/
+- **Status:** Reviewed, not used. Quality and upkeep vary by listing.
+
+### Awesome Healthcare MCP Servers
+
+**What it is:** A community catalog of healthcare MCP servers, covering provider search, Medicaid drug pricing and formularies (from data.medicaid.gov), records and more.
+
+- **Catalog:** https://github.com/rdmgator12/awesome-healthcare-mcp-servers
+- **Status:** Reviewed, used as a reading list.
+
+### Launch coverage: Claude for Healthcare
+
+- Anthropic, "Claude for Healthcare and Life Sciences": https://www.anthropic.com/news/healthcare-life-sciences
+- Fortune, "Anthropic unveils Claude for Healthcare … partners with HealthEx to let users connect medical records" (January 11, 2026): https://fortune.com/2026/01/11/anthropic-unveils-claude-for-healthcare-and-expands-life-science-features-partners-with-healthex-to-let-users-connect-medical-records/
+- The Register, "Claude joins the ward as Anthropic eyes US healthcare data" (January 12, 2026): https://www.theregister.com/2026/01/12/claude_anthropic_healthcare/
+
+---
+
 ## Government Data
 
 **In this section:**
@@ -1202,6 +1626,7 @@ Municipalities and school boards often publish **official agendas, packets, and 
 - [Grants.gov](#grantsgov)
 - [State Symbols USA (reference)](#state-symbols-usa-reference)
 - [IRS Exempt Organizations Business Master File (EO-BMF)](#irs-exempt-organizations-business-master-file-eo-bmf)
+- [NCSL Statewide Ballot Measures Database](#ncsl-statewide-ballot-measures-database)
 - [Open States / Plural Policy](#open-states--plural-policy)
 - [LegiScan](#legiscan)
 
@@ -1213,6 +1638,7 @@ Municipalities and school boards often publish **official agendas, packets, and 
 - **License:** Public Domain (U.S. Government)
 - **Datasets:** Census Gazetteer, American Community Survey (ACS), Decennial Census
 - **Coverage:** All 50 states, 3,144 counties, 19,000+ incorporated places
+- **Story rankings:** ACS state population ranks the states on a topic story by meetings per 100,000 residents ([#2094](https://github.com/getcommunityone/open-navigator/issues/2094)). The headline gives the rank in words, and the note under it gives the rate ([#2214](https://github.com/getcommunityone/open-navigator/pull/2214)).
 
 ### Census of Governments (U.S. Census Bureau)
 
@@ -1430,6 +1856,26 @@ Municipalities and school boards often publish **official agendas, packets, and 
 
 ---
 
+### NCSL Statewide Ballot Measures Database
+
+**Organization:** National Conference of State Legislatures (NCSL)
+**What they do:** A database of statewide ballot measures, with titles, summaries, topics, election dates and results.
+
+- **Website:** https://www.ncsl.org/elections-and-campaigns/statewide-ballot-measures-database
+- **How we use them:** We use the database's public CSV export. The "Voters decided" story screen
+  ([#2178](https://github.com/getcommunityone/open-navigator/pull/2178)) lists each topic's statewide measures with
+  their results. Each measure links back to the database, because the export has no per-measure URL. Load and limits:
+  [Ballot measures data](../development/ballot-measures-data.md).
+- **License / use:** Public reference data. Cite NCSL and link to the database.
+
+```bibtex
+@misc{ncsl_ballot_measures,
+ author = {{National Conference of State Legislatures}},
+ title = {Statewide Ballot Measures Database},
+ url = {https://www.ncsl.org/elections-and-campaigns/statewide-ballot-measures-database}
+}
+```
+
 ### Open States / Plural Policy
 
 **Organization:** Plural Policy (formerly Open States Foundation)
@@ -1505,7 +1951,11 @@ python scripts/bulk_legislative_download.py --postgres --month 2026-04
 ### LegiScan
 
 **Organization:** LegiScan
-**What we use:** Comprehensive state legislative tracking with bill text, votes, people, and datasets for all 50 states.
+**What it offers:** Comprehensive state legislative tracking with bill text, votes, people, and datasets for all 50 states.
+
+:::note[Not loaded yet]
+Open Navigator does not load LegiScan data today, and no LegiScan API key is configured. Our state bills come from [Open States / Plural Policy](#open-states--plural-policy). The uses below are possible future uses, not current ones.
+:::
 
 - **Website:** https://legiscan.com/
 - **API Documentation:** https://legiscan.com/legiscan
@@ -1551,8 +2001,8 @@ python scripts/bulk_legislative_download.py --postgres --month 2026-04
 - **SQL dumps** available for subscribers
 - **RSS feeds** for bill monitoring
 
-**What We Use:**
-- Bill text and status for legislative tracking (see `scripts/legislative_tracker.py`)
+**How we could use it:**
+- Bill text and status for legislative tracking
 - Legislator contact information for advocacy features
 - Roll call votes for voting pattern analysis
 - Dataset downloads for bulk legislative analysis
@@ -1561,7 +2011,7 @@ python scripts/bulk_legislative_download.py --postgres --month 2026-04
 - **LegiScan:** More detailed bill tracking, commercial support, datasets for download
 - **Open States:** Free bulk PostgreSQL dumps, open source scrapers, community-driven
 
-Both are complementary - we use Open States for bulk data and LegiScan for detailed bill tracking and datasets.
+The two are complementary. We use Open States for bulk data today; LegiScan (free API key, 30,000 requests per month) would add detailed bill tracking and roll-call datasets.
 
 **License:**
 - API data: Terms of Service apply (https://legiscan.com/legiscan)

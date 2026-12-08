@@ -1,0 +1,49 @@
+version: 2
+
+# #2271: our meetings whose stored date disagrees with the date said at their opening. A worklist, not served.
+
+models:
+  - name: meeting_date_review
+    description: >
+      One row per event_meeting whose transcript states, at its opening, a date other than event_meeting.meeting_date.
+      Not applied to event_meeting: a person checks these. spoken_weekday_confirms ranks the strongest cases first.
+    config:
+      materialized: table
+      contract:
+        enforced: true
+      tags: ['marts', 'meeting_date']
+    constraints:
+      - type: primary_key
+        columns: [event_meeting_id]
+      - type: foreign_key
+        columns: [event_meeting_id]
+        to: ref('event_meeting')
+        to_columns: [event_meeting_id]
+    columns:
+      - name: event_meeting_id
+        description: "Our meeting. Primary key; FK to event_meeting."
+        data_type: integer
+        constraints:
+          - type: not_null
+        tests: [unique, not_null]
+      - name: video_id
+        description: "YouTube video id."
+        data_type: text
+      - name: meeting_date
+        description: "The date event_meeting stores (from the AI analysis)."
+        data_type: date
+      - name: spoken_meeting_date
+        description: "The date said at the meeting's opening."
+        data_type: date
+      - name: days_apart
+        description: "spoken_meeting_date minus meeting_date, in days."
+        data_type: integer
+      - name: spoken_weekday_confirms
+        description: "True when the weekday said with the date is that date's weekday."
+        data_type: boolean
+      - name: likely_cause
+        description: "days_off (1-3 days apart), year_off (360-370 days) or other (often another meeting named, or a misheard year)."
+        data_type: text
+        tests:
+          - accepted_values:
+              values: ['days_off', 'year_off', 'other']

@@ -368,6 +368,15 @@ sources:
           - name: end_date
           - name: synced_at
 
+      - name: bronze_officials_civicpatch_membership
+        description: >
+          CivicPatch / CivicMirror Civic-Data (CC0) officeholdings, one row per membership file, loaded by
+          ingestion.civicpatch.civic_data (#2480). PK membership_id.
+      - name: bronze_officials_civicpatch_person
+        description: "CivicPatch people (name, contact, verification, sources). PK person_id."
+      - name: bronze_officials_civicpatch_organization
+        description: "CivicPatch bodies with their jurisdiction's OCD division, name, website, tier and state. PK organization_id."
+
       - name: bronze_officials_scraped
         description: >
           Municipal council members scraped from city sites by
@@ -884,6 +893,12 @@ sources:
         description: >
           Upcoming events nonprofits publish on their own websites as schema.org Event markup or an iCal feed, one
           row per event_key (#1347). Landed by python -m ingestion.org_events.crawl.
+
+      - name: bronze_conference_cocalliance
+        description: >
+          Homelessness and housing conferences listed at cocalliance.org/conferences (#2181), one row per
+          schema.org Event JSON-LD object per scrape batch (raw_event jsonb). Landed by
+          python -m ingestion.conferences.cocalliance; staging reads the latest scrape_batch_id only.
 
       - name: bronze_grants_gt990_schedule_i
         description: >
@@ -1561,6 +1576,31 @@ sources:
             description: "Service OBJECTID (primary key)."
           - name: funding_amount
             description: "Activity funding in dollars."
+      - name: bronze_openpublica_government
+        description: |
+          Open Publica tracked governments (#2190): one row per government_id, landed by
+          `python -m ingestion.openpublica.load --governments` (free public API, no key).
+        columns:
+          - name: government_id
+            description: "Open Publica government id, e.g. 'tuscaloosa-alabama' (primary key)."
+      - name: bronze_openpublica_meeting
+        description: |
+          Open Publica meetings (#2190): one row per meeting_id with AI summary, topics, source and
+          transcript links, landed by `python -m ingestion.openpublica.load --meetings`. Transcripts
+          themselves are not stored here; the API fetches one on first view.
+        columns:
+          - name: meeting_id
+            description: "Open Publica meeting id (primary key)."
+          - name: government_id
+            description: "FK to bronze_openpublica_government."
+      - name: bronze_openpublica_transcript
+        description: |
+          Open Publica transcripts (#2190): one row per meeting_id with plain text, segment count and status,
+          landed by `python -m ingestion.openpublica.load --transcripts`. Timed segments are in the gzipped cache
+          data/cache/openpublica/transcripts/. speaker_names and metadata are dropped before writing.
+        columns:
+          - name: meeting_id
+            description: "Primary key; FK to bronze_openpublica_meeting."
       - name: bronze_grants_gov_opportunity
         description: |
           Grants.gov federal grant opportunities — one row per prospective
@@ -1940,6 +1980,138 @@ sources:
             description: "The site name this timeline row belongs to (Epoch's 'Data center' link)."
           - name: record
             description: "The whole CSV row, header -> value."
+      - name: bronze_census_boundary
+        description: >
+          U.S. Census Bureau cartographic boundary polygons (cb_<year>_us_<layer>_500k; public domain) for
+          state, county and place, one row per (layer, vintage, geoid), as PostGIS MultiPolygon (SRID 4326,
+          stored from NAD83). Loaded by `python -m ingestion.census.boundaries` (#2229) from
+          data/cache/census/shapefiles. Needs the postgis extension.
+        columns:
+          - name: layer
+            description: "state, county or place; with vintage and geoid, the primary key."
+          - name: vintage
+            description: "Census vintage year (integer)."
+          - name: geoid
+            description: "Census GEOID."
+          - name: name
+            description: "Census NAME."
+          - name: name_lsad
+            description: "Census NAMELSAD."
+          - name: state_fips
+            description: "2-digit state FIPS."
+          - name: state_code
+            description: "2-letter state code (STUSPS)."
+          - name: aland
+            description: "Land area, square metres."
+          - name: awater
+            description: "Water area, square metres."
+          - name: geom
+            description: "Boundary geometry."
+          - name: loaded_at
+            description: "When the row was last written."
+      - name: bronze_deflock_alpr_camera
+        config:
+          # Freshness (context-engineering.md, principle 5): `dbt source freshness`
+          loaded_at_field: last_seen_at
+          freshness:
+            warn_after: {count: 14, period: day}
+            error_after: {count: 45, period: day}
+        description: >
+          Automated license plate reader (ALPR) cameras, Flock Safety and other brands, as mapped by
+          DeFlock (https://deflock.org/) on OpenStreetMap (`surveillance:type=ALPR`), one row per OSM
+          element. Landed by `python -m ingestion.deflock.cameras` (#2225) from DeFlock's published
+          file https://data.dontgetflocked.com/cameras.geojson.gz. ODbL: credit "© OpenStreetMap
+          contributors" and DeFlock wherever it shows. first_seen_at is kept; last_seen_at moves to
+          each load that lists the camera, so a camera removed upstream stays with an older date.
+        columns:
+          - name: osm_type
+            description: "OpenStreetMap element type (node, way or relation); with osm_id, the primary key."
+          - name: osm_id
+            description: "OpenStreetMap element id; with osm_type, the primary key."
+          - name: osm_version
+            description: "Version of the OSM element in the file."
+          - name: osm_timestamp
+            description: "When the OSM element was last edited."
+          - name: longitude
+            description: "WGS 84 longitude of the camera (DeFlock's point; a way's is its centroid)."
+          - name: latitude
+            description: "WGS 84 latitude of the camera."
+          - name: source_url
+            description: "The DeFlock file the row came from."
+          - name: file_sha256
+            description: "SHA-256 of the file that last listed the camera."
+          - name: record
+            description: "The whole GeoJSON feature (properties: brand, operator, direction, directions, directionCardinal, mountType, surveillanceZone, ref, startDate)."
+          - name: first_seen_at
+            description: "First load that listed the camera."
+          - name: last_seen_at
+            description: "Latest load that listed the camera."
+      - name: bronze_deflock_group
+        description: >
+          Local groups organizing against Flock cameras, as listed at https://deflock.org/groups (#2235), one row
+          per group per batch. Landed by `python -m ingestion.deflock.groups` from a browser-saved copy of the
+          page (the list comes from a host whose robots.txt disallows fetching, so nothing is fetched).
+          scrape_batch_id is the saved file's sha256; staging reads the newest batch (max fetched_at) only.
+          The groups are independently run and are not affiliated with DeFlock.
+      - name: bronze_shelter_directory_listing
+        config:
+          loaded_at_field: last_seen_at
+          freshness:
+            warn_after: {count: 45, period: day}
+            error_after: {count: 120, period: day}
+        description: >
+          Homeless shelters, food pantries and other services listed on HomelessShelterDirectory.org, one row per
+          listing id (#2285). Landed by `python -m ingestion.shelters.directory` from the site's own listings JSON
+          endpoint. Organization fields and the shelter's own contact (name, email, fax; staff in their role) are kept;
+          the submitter's user id, session and IP address and the data-broker enrichment blob are dropped by the loader
+          and never stored (#2299). record is the listing as the site
+          wrote it (service flags are '1'/'0' strings). first_seen_at is kept; last_seen_at moves to each run that
+          returns the listing.
+      - name: bronze_hrsa_health_center_site
+        config:
+          loaded_at_field: last_seen_at
+          freshness:
+            warn_after: {count: 45, period: day}
+            error_after: {count: 120, period: day}
+        description: >
+          Active health center service sites (FQHCs and look-alikes) from HRSA's "Health Center Service Delivery
+          and Look-Alike Sites" file, one row per site, keyed by its BPHC assigned number (#2285). Landed by
+          `python -m ingestion.shelters.hrsa`. Public U.S. government data, no personal data. record is the CSV
+          row with HRSA's column names; staging reads the newest load only.
+      - name: bronze_hsds_record
+        config:
+          loaded_at_field: last_seen_at
+          freshness:
+            warn_after: {count: 45, period: day}
+            error_after: {count: 120, period: day}
+        description: >
+          Records from Open Referral HSDS 3.0 feeds, one row per (source, resource, record_id) (#2309). Landed raw by
+          `python -m ingestion.shelters.hsds --source <source>`. Today: feedam = Feed America (https://feedam.org),
+          U.S. food-assistance listings, CC BY 4.0, credit "Data from Feed America, feedam.org, EIN 92-1761881".
+          resource is the HSDS resource (services, locations, addresses, phones, service_at_location, attributes,
+          taxonomy_terms). HSDS contacts (named staff) are never fetched.
+      - name: bronze_shelter_open_data_feature
+        config:
+          loaded_at_field: last_seen_at
+          freshness:
+            warn_after: {count: 45, period: day}
+            error_after: {count: 120, period: day}
+        description: >
+          Shelter features from government open-data ArcGIS layers (city, county and state agencies' own published
+          layers), one row per (layer_id, feature_id) (#2310). Landed by `python -m ingestion.shelters.open_data` from
+          the layers listed in the `shelter_open_data_layer` seed. properties and geometry are the layer's GeoJSON as
+          published (WGS84); the field names differ by layer and the seed names which hold the name, address and phone.
+      - name: bronze_womenshelters_listing
+        config:
+          loaded_at_field: last_seen_at
+          freshness:
+            warn_after: {count: 45, period: day}
+            error_after: {count: 120, period: day}
+        description: >
+          Women's shelters listed on WomenShelters.org, one row per listing_id (#2288). Landed by
+          `python -m ingestion.shelters.womenshelters`, which crawls the state, city and listing pages. record holds
+          the organization's own listing fields. Visitor comments and questionnaire answers are never read. The street
+          address is shown on the site only as an image and is not read (street is null).
       - name: bronze_data_center_hearing_source
         config:
           loaded_at_field: fetched_at
@@ -2080,6 +2252,16 @@ sources:
             description: "The government (jurisdictions.jurisdiction_id)."
           - name: data_center_site_id
             description: "The data center site (data_center_site.data_center_site_id) the government was surveyed for."
+      - name: bronze_jurisdiction_meeting_source_history
+        description: >
+          The dated history of each government's meeting sources (#1824), one row per
+          (jurisdiction_id, platform, url); closed with ended_at when a portal moves, never deleted.
+          Written by `python -m scrapers.discovery.survey_meeting_sources --apply`,
+          `python -m scrapers.platforms.run --jurisdiction-id` and
+          `python -m scrapers.discovery.meeting_source_history --seed --apply`.
+        columns:
+          - name: jurisdiction_id
+            description: "The government (jurisdictions.jurisdiction_id)."
       - name: bronze_platform_meeting
         description: >
           Meetings read from Granicus portals and the Legistar Web API (#536), one row per

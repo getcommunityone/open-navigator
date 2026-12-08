@@ -37,9 +37,12 @@
     Privacy posture (identical in both modes):
       * The person-graph PII (mdm_person, mdm_bridge_person_*, organization_
         nonprofit_compensation) is deliberately ABSENT — it is gold-only / private.
-      * `contact_official` ("leaders") and `person_government` are published
-        PII/PHI-LIGHT: the per-person contact fields (email, phone) are REDACTED
-        to NULL. Officials' name/title/office/jurisdiction/party/district/photo/bio
+      * `contact_official` ("leaders") serves CURRENT officials' official email
+        and phone (owner, 2026-12-07, #2363): from OpenStates, the government's
+        own pages, or the curated override seed. A former official's contacts,
+        and any personal mailbox (free-mail domains), are NULL.
+      * `person_government` is published PII/PHI-LIGHT: the per-person contact
+        fields (email, phone) are REDACTED to NULL. Officials' name/title/office/jurisdiction/party/district/photo/bio
         remain (public-figure role data). Column shape is preserved (NULL::text
         aliases) so API queries selecting email/phone keep working — they get NULL.
         `person_government.email_sha256` (a one-way hash of the email) IS kept so
@@ -144,6 +147,8 @@
 {%- set launch_predicates = {
     'jurisdictions':                       "_s.geoid in {{geoids}}",
     'civic_jurisdiction':                  "_s.geoid in {{geoids}}",
+    'jurisdiction_meeting_source':          "_s.state_code in {{states}}",
+    'jurisdiction_meeting_source_history':  "_s.state_code in {{states}}",
     'event':                               "_s.state_code in {{states}}",
     'event_meeting':                       "_s.state_code in {{states}}",
     'event_decision':                      "_s.state_code in {{states}}",
@@ -209,6 +214,10 @@
     'topic_meeting_lean':                  "_s.state_code in {{states}}",
     'topic_place_meeting':                 "_s.state_code in {{states}}",
     'meeting_video_jurisdiction':          "_s.state_code in {{states}}",
+    'meeting_openpublica':                 "_s.state_code in {{states}}",
+    'alpr_camera':                         "_s.state_code in {{states}}",
+    'homeless_resource':                   "_s.state_code in {{states}}",
+    'public_service_link':                 "_s.state_code in {{states}}",
     'proposition_meeting_reading':         "_s.state_code in {{states}}",
     'proposition_place_summary':           "_s.state_code in {{states}}",
     'proposition_area_summary':            "(_s.state_code is null or _s.state_code in {{states}})",
@@ -270,6 +279,7 @@
     'contact_official', 'person_government', 'jurisdictions', 'civic_jurisdiction',
     'jurisdiction_county_crosswalk',
     'jurisdiction_document', 'jurisdiction_finance', 'jurisdiction_finance_category',
+    'jurisdiction_meeting_source', 'jurisdiction_meeting_source_history',
     'federal_award', 'jurisdiction_federal_funding', 'cdbg_allocation', 'cdbg_activity_summary',
     'opioid_settlement_spending',
     'jurisdiction_public_payroll', 'jurisdiction_public_payroll_latest',
@@ -294,6 +304,9 @@
     'meeting_headline',
     'meeting_vote',
     'viral_meeting_signal',
+    'alpr_camera',
+    'homeless_resource',
+    'public_service_link',
     'job_claim', 'data_center_site', 'data_center_site_timeline', 'data_center_agenda_item', 'area_concern',
     'data_center_meeting_mention',
     'data_center_meeting_position', 'data_center_public_comment', 'data_center_decision',
@@ -309,8 +322,9 @@
     'meeting_policy_question_jev',
     'topic_company', 'topic_company_mention',
     'topic_legislation_bill', 'topic_legislation_category',
-    'topic_upcoming', 'meeting_bill_link',
+    'topic_upcoming', 'meeting_bill_link', 'ballot_measure_result', 'ballot_measure_topic_link',
     'topic_organization_serving', 'topic_organization_count', 'organization_event',
+    'conference', 'conference_topic_link', 'alpr_local_group',
     'company_grant',
     'business', 'business_mention',
     'person_government_term',
@@ -318,6 +332,7 @@
     'topic_meeting_lean',
     'topic_place_meeting',
     'meeting_video_jurisdiction',
+    'meeting_openpublica',
     'proposition_meeting_reading', 'proposition_place_summary', 'proposition_area_summary',
     'meeting_video_kind',
     'student_event_video',
@@ -376,8 +391,11 @@
         'excerpt_source, start_seconds, speaker_display_name from gold.trending_term_evidence',
     'contact_official':
         'select id, full_name, title, jurisdiction, state_code, state, party, '
-        'district, office, null::text as email, null::text as phone, photo_url, '
-        'biography, is_current, website_url from gold.contact_official',
+        'district, office, '
+        'case when is_current is not false and email !~* $fm$@(gmail|googlemail|yahoo|ymail|hotmail|aol|outlook|icloud|me|mac|live|msn|comcast|att|sbcglobal|bellsouth|verizon|protonmail|proton)[.]$fm$ then email end as email, '
+        'case when is_current is not false then phone end as phone, photo_url, '
+        'biography, is_current, website_url, '
+        'case when is_current is not false then email_source_url end as email_source_url from gold.contact_official',
     'person_government':
         'select person_id, master_person_id, full_name, title, jurisdiction, '
         'jurisdiction_id, office, state_code, state, party, district, '
@@ -502,6 +520,8 @@ kept_org_ids as (
 {#- Neon-scoped table bodies. Keys present here override the default
     `select * from gold.x` / the projection for materialize mode only. -#}
 {%- set neon_bodies = {
+    'meeting_openpublica':
+        "select * from gold.meeting_openpublica where false /* #2190: ~200 MB of Open Publica summaries; kept out of Neon (0.5 GB budget) until the owner decides */",
     'event':
         analyzed_cte ~ "
 select c.*

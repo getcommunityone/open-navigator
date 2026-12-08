@@ -60,24 +60,18 @@ import { useInflationToggle } from '../hooks/useInflationToggle'
 import { useCpiAnnual } from '../hooks/useCpiAnnual'
 import InflationToggle from '../components/InflationToggle'
 import { tracedFetch } from '../lib/api'
+import {
+  FIPS2_TO_USPS,
+  USPS_TO_FIPS2,
+  parseDrillParams,
+  applyDrillParams,
+  type DrillLevel,
+} from '../lib/censusDrillUrl'
 
 const STATES_ALBERS_TOPO = 'https://cdn.jsdelivr.net/npm/us-atlas@3/states-albers-10m.json'
 const COUNTIES_ALBERS_TOPO = 'https://cdn.jsdelivr.net/npm/us-atlas@3/counties-albers-10m.json'
 // Unprojected (lng/lat) counties — for the Leaflet local-view county outline overlay.
 const COUNTIES_LL_TOPO = 'https://cdn.jsdelivr.net/npm/us-atlas@3/counties-10m.json'
-
-const FIPS2_TO_USPS: Record<string, string> = {
-  '01': 'AL', '02': 'AK', '04': 'AZ', '05': 'AR', '06': 'CA', '08': 'CO', '09': 'CT', '10': 'DE',
-  '11': 'DC', '12': 'FL', '13': 'GA', '15': 'HI', '16': 'ID', '17': 'IL', '18': 'IN', '19': 'IA',
-  '20': 'KS', '21': 'KY', '22': 'LA', '23': 'ME', '24': 'MD', '25': 'MA', '26': 'MI', '27': 'MN',
-  '28': 'MS', '29': 'MO', '30': 'MT', '31': 'NE', '32': 'NV', '33': 'NH', '34': 'NJ', '35': 'NM',
-  '36': 'NY', '37': 'NC', '38': 'ND', '39': 'OH', '40': 'OK', '41': 'OR', '42': 'PA', '44': 'RI',
-  '45': 'SC', '46': 'SD', '47': 'TN', '48': 'TX', '49': 'UT', '50': 'VT', '51': 'VA', '53': 'WA',
-  '54': 'WV', '55': 'WI', '56': 'WY', '72': 'PR',
-}
-const USPS_TO_FIPS2: Record<string, string> = Object.fromEntries(
-  Object.entries(FIPS2_TO_USPS).map(([f, u]) => [u, f]),
-)
 
 function fips2(raw) {
   if (raw == null) return ''
@@ -183,9 +177,11 @@ export default function CensusDrilldownMapPage() {
   const [searchParams, setSearchParams] = useSearchParams()
 
   // ── view state ────────────────────────────────────────────────────────────
-  const [view, setView] = useState<DrilldownView | 'local'>('nation')
-  const [selectedStateFips, setSelectedStateFips] = useState<string | null>(null)
-  const [selectedCountyGeoid, setSelectedCountyGeoid] = useState<string | null>(null)
+  // Drill state is carried in the URL (?state=&county=&level=, #1295) so reload / deep link / back restore the view.
+  const initialDrill = useMemo(() => parseDrillParams(searchParams), []) // eslint-disable-line react-hooks/exhaustive-deps
+  const [view, setView] = useState<DrilldownView | 'local'>(initialDrill.view)
+  const [selectedStateFips, setSelectedStateFips] = useState<string | null>(initialDrill.stateFips)
+  const [selectedCountyGeoid, setSelectedCountyGeoid] = useState<string | null>(initialDrill.countyGeoid)
   const [localPin, setLocalPin] = useState<{
     lat: number
     lng: number
@@ -904,6 +900,18 @@ export default function CensusDrilldownMapPage() {
     return () => window.clearInterval(t)
   }, [playing, vintages, displayVintage, onVintageChange])
 
+  // Mirror drill state into the URL (replace, so it doesn't spam history). 'local' (address pin) has no level.
+  useEffect(() => {
+    const level: DrillLevel | null = view === 'place' || view === 'zip' || view === 'county' ? view : null
+    setSearchParams(
+      (prev) => {
+        const next = applyDrillParams(prev, { stateFips: selectedStateFips, countyGeoid: selectedCountyGeoid, level })
+        return next.toString() === prev.toString() ? prev : next
+      },
+      { replace: true },
+    )
+  }, [view, selectedStateFips, selectedCountyGeoid, setSearchParams])
+
   // ── navigation handlers ───────────────────────────────────────────────────
   const onPickState = useCallback((fips: string) => {
     setSelectedStateFips(fips)
@@ -1455,12 +1463,11 @@ export default function CensusDrilldownMapPage() {
             {view === 'zip' || view === 'place' ? (
               <div
                 className={
-                  // Touch: a small control row above the map, never over it (#1238).
+                  // A small control row above the map, never over it (#1238); on desktop too, where an overlay covered the
+                  // map's title (#2252).
                   phone
                     ? 'absolute left-2 top-2 z-10 flex flex-wrap items-center gap-1'
-                    : touchUi
-                    ? 'mb-2 flex flex-wrap items-center gap-1.5'
-                    : 'absolute left-3 top-3 z-10 flex flex-col gap-1'
+                    : 'mb-2 flex flex-wrap items-center gap-1.5'
                 }
               >
                 <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-slate-300 bg-white/95 px-2 py-1 text-[11px] font-medium text-slate-700 shadow-sm backdrop-blur hover:bg-white">
@@ -1505,7 +1512,7 @@ export default function CensusDrilldownMapPage() {
                         setPinnedCounty(null)
                         setView(selectedStateFips ? 'state' : 'nation')
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-700 shadow-md hover:bg-slate-50"
+                      className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 shadow-md hover:bg-slate-50"
                     >
                       <ArrowLeftIcon className="h-3.5 w-3.5" aria-hidden />
                       Back to map
@@ -1516,7 +1523,7 @@ export default function CensusDrilldownMapPage() {
                   <div className="pointer-events-auto absolute right-3 bottom-3 z-[500] w-[300px] max-w-[calc(100%-1.5rem)] rounded-lg border border-slate-300 bg-white p-3 shadow-xl">
                     <div className="flex items-start gap-2">
                       <div className="min-w-0 flex-1">
-                        <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                        <div className="text-[10px] font-semibold text-slate-500">
                           Property details
                         </div>
                         <div className="mt-0.5 truncate text-[12px] text-slate-700" title={propertyLookup.query}>
@@ -1656,7 +1663,7 @@ export default function CensusDrilldownMapPage() {
                   setTapPreview(null)
                   p.drill()
                 }}
-                className="shrink-0 rounded-md bg-[#354F52] px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-white shadow-sm hover:bg-[#2c4346]"
+                className="shrink-0 rounded-md bg-[#354F52] px-2.5 py-1.5 text-[11px] font-semibold text-white shadow-sm hover:bg-[#2c4346]"
               >
                 {tapPreview.info.kind === 'state' ? 'Open state ▸' : 'Show towns ▸'}
               </button>
@@ -1672,7 +1679,7 @@ export default function CensusDrilldownMapPage() {
             ) : null
           ) : (
           <div className="flex items-center justify-between gap-2 rounded-md border border-slate-200 bg-slate-900 px-3 py-1.5 text-xs text-slate-200 shadow-sm">
-            <span className="font-mono text-[10px] uppercase tracking-widest text-amber-200">
+            <span className="font-mono text-[10px] text-amber-200">
               {view.toUpperCase()}
             </span>
             <span className="min-w-0 flex-1 truncate text-slate-100">
@@ -2040,7 +2047,7 @@ export default function CensusDrilldownMapPage() {
                   {idle ? (
                     <div className="flex items-start gap-2">
                       <div className="min-w-0 flex-1">
-                        <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                        <div className="text-[10px] font-semibold text-slate-500">
                           Region details
                         </div>
                         <div className="mt-0.5 text-sm font-semibold leading-snug text-slate-900">
@@ -2066,7 +2073,7 @@ export default function CensusDrilldownMapPage() {
                   ) : (
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0 flex-1">
-                        <div className="truncate text-[12px] font-semibold uppercase tracking-[0.08em] text-slate-500">
+                        <div className="truncate text-[12px] font-semibold text-slate-500">
                           {showing!.name}
                           {showNameSuffix ? (
                             <span className="font-normal text-slate-400">, {stateName}</span>
@@ -2096,7 +2103,7 @@ export default function CensusDrilldownMapPage() {
                             ) : null}
                           </div>
                         ) : null}
-                        <div className="mt-1.5 text-[13px] font-semibold uppercase tracking-wide text-slate-600">
+                        <div className="mt-1.5 text-[13px] font-semibold text-slate-600">
                           {metricLabel}
                         </div>
                         {inflationFootnote ? (
@@ -2164,7 +2171,7 @@ export default function CensusDrilldownMapPage() {
                         type="button"
                         onClick={drillPinnedCountyToStreet}
                         disabled={!pinnedCounty!.lngLat}
-                        className="inline-flex items-center justify-center gap-1.5 rounded-md bg-[#354F52] px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-white shadow-sm hover:bg-[#2c4346] disabled:cursor-not-allowed disabled:opacity-50"
+                        className="inline-flex items-center justify-center gap-1.5 rounded-md bg-[#354F52] px-2.5 py-1.5 text-[11px] font-semibold text-white shadow-sm hover:bg-[#2c4346] disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         Drill down to street view
                       </button>
@@ -2173,7 +2180,7 @@ export default function CensusDrilldownMapPage() {
                           type="button"
                           onClick={goZip}
                           title="Zoom back out to show every ZIP in this county."
-                          className="inline-flex items-center justify-center gap-1.5 rounded-md bg-[#354F52] px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-white shadow-sm hover:bg-[#2c4346]"
+                          className="inline-flex items-center justify-center gap-1.5 rounded-md bg-[#354F52] px-2.5 py-1.5 text-[11px] font-semibold text-white shadow-sm hover:bg-[#2c4346]"
                         >
                           Re-frame all county ZIPs
                         </button>
@@ -2182,7 +2189,7 @@ export default function CensusDrilldownMapPage() {
                           type="button"
                           onClick={goZip}
                           title="Show ZCTA (ZIP) boundaries within this county. Requires running scripts/frontend/prep_zcta_tiles.sh to generate per-state ZCTA topology."
-                          className="inline-flex items-center justify-center gap-1.5 rounded-md bg-[#354F52] px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-white shadow-sm hover:bg-[#2c4346]"
+                          className="inline-flex items-center justify-center gap-1.5 rounded-md bg-[#354F52] px-2.5 py-1.5 text-[11px] font-semibold text-white shadow-sm hover:bg-[#2c4346]"
                         >
                           Drill down to ZIP
                         </button>
@@ -2192,7 +2199,7 @@ export default function CensusDrilldownMapPage() {
                           type="button"
                           onClick={goPlace}
                           title="Zoom back out to show every city/town in this county."
-                          className="inline-flex items-center justify-center gap-1.5 rounded-md bg-[#354F52] px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-white shadow-sm hover:bg-[#2c4346]"
+                          className="inline-flex items-center justify-center gap-1.5 rounded-md bg-[#354F52] px-2.5 py-1.5 text-[11px] font-semibold text-white shadow-sm hover:bg-[#2c4346]"
                         >
                           Re-frame all county cities
                         </button>
@@ -2205,7 +2212,7 @@ export default function CensusDrilldownMapPage() {
                               type="button"
                               onClick={goPlace}
                               title="Show Census places (cities, towns, CDPs) within this county."
-                              className="inline-flex items-center justify-center gap-1.5 rounded-md bg-[#354F52] px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-white shadow-sm hover:bg-[#2c4346]"
+                              className="inline-flex items-center justify-center gap-1.5 rounded-md bg-[#354F52] px-2.5 py-1.5 text-[11px] font-semibold text-white shadow-sm hover:bg-[#2c4346]"
                             >
                               Drill down to cities &amp; towns
                             </button>
@@ -2214,7 +2221,7 @@ export default function CensusDrilldownMapPage() {
                               type="button"
                               disabled
                               title={`Place GeoJSON not exported for this state yet — run scripts/datasources/census/export_census_map_static.py --fetch --place-states ${selectedStateFips ?? '{fips}'} --year 2022`}
-                              className="inline-flex cursor-not-allowed items-center justify-between rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500"
+                              className="inline-flex cursor-not-allowed items-center justify-between rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] font-semibold text-slate-500"
                             >
                               Drill down to cities &amp; towns
                               <span className="ml-2 rounded bg-slate-200 px-1 py-px text-[9px] font-medium normal-case tracking-normal text-slate-600">
@@ -2228,7 +2235,7 @@ export default function CensusDrilldownMapPage() {
                         type="button"
                         disabled
                         title="School-zone tier needs district/attendance-zone polygons (Census EDGE / NCES) — not yet ingested."
-                        className="inline-flex cursor-not-allowed items-center justify-between rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500"
+                        className="inline-flex cursor-not-allowed items-center justify-between rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] font-semibold text-slate-500"
                       >
                         Drill down to school zones
                         <span className="ml-2 rounded bg-slate-200 px-1 py-px text-[9px] font-medium normal-case tracking-normal text-slate-600">
@@ -2251,7 +2258,7 @@ export default function CensusDrilldownMapPage() {
               <div className="hidden rounded-md border border-slate-200 border-l-4 xl:block border-l-[#52796F] bg-white px-3 py-3 shadow-sm">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1 text-[9px] font-semibold uppercase tracking-wide text-slate-500">
+                    <div className="flex items-center gap-1 text-[9px] font-semibold text-slate-500">
                       <MapPinIcon className="h-3 w-3 text-[#52796F]" />
                       Hovering{' '}
                       {hoverInfo.kind === 'state'
@@ -2289,7 +2296,7 @@ export default function CensusDrilldownMapPage() {
                           lngLat: null,
                         })
                       }}
-                      className="shrink-0 rounded-md border border-slate-300 bg-white px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-slate-700 hover:bg-slate-50"
+                      className="shrink-0 rounded-md border border-slate-300 bg-white px-2 py-1 text-[10px] font-semibold text-slate-700 hover:bg-slate-50"
                       title="Replace pin with this county"
                     >
                       Pin
@@ -2300,7 +2307,7 @@ export default function CensusDrilldownMapPage() {
             ) : null}
             {pinnedAddress && !(sheetMode && !sheetOpen) ? (
               <div className="rounded-lg border border-rose-200 bg-white p-3 shadow-sm">
-                <div className="text-[10px] font-semibold uppercase tracking-wide text-rose-700">
+                <div className="text-[10px] font-semibold text-rose-700">
                   Pinned address
                 </div>
                 <div className="mt-0.5 text-sm font-semibold text-slate-900">{pinnedAddress.label}</div>
@@ -2311,14 +2318,14 @@ export default function CensusDrilldownMapPage() {
                       setLocalPin({ lat: pinnedAddress.lat, lng: pinnedAddress.lng, label: pinnedAddress.label, zoom: 17, basemap: 'satellite' })
                       || setView('local')
                     }
-                    className="rounded-md bg-[#354F52] px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-white hover:bg-[#2c4346]"
+                    className="rounded-md bg-[#354F52] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-[#2c4346]"
                   >
                     Open satellite view
                   </button>
                   <button
                     type="button"
                     onClick={() => setPinnedAddress(null)}
-                    className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-700 hover:bg-slate-50"
+                    className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
                   >
                     Clear pin
                   </button>
@@ -2373,7 +2380,7 @@ function MetricPicker({
   return (
     <div className="flex min-w-0 flex-col gap-0.5">
       <span className="inline-flex items-center gap-1">
-        <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+        <span className="text-[10px] font-semibold text-slate-500">
           What do you want to explore?
         </span>
         <InfoHelpTrigger help={metricFullHelp} topic="Metric" align="left" />
@@ -2484,7 +2491,7 @@ function CensusMapOptionsFlyout({
         <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain p-3">
           <div id="drilldown-section-year" data-highlighted={highlightSection === 'year' ? '' : undefined} className={`rounded-lg border p-3 transition-colors ${highlightSection === 'year' ? 'border-[#354F52] bg-white ring-2 ring-[#354F52]/40' : 'border-slate-200 bg-slate-50/50'}`}>
             <div className="mb-2 flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              <span className="text-xs font-semibold text-slate-500">
                 Year
               </span>
               {vintages.length >= 2 ? (
@@ -2498,7 +2505,7 @@ function CensusMapOptionsFlyout({
                     }
                     setPlaying(!playing)
                   }}
-                  className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold uppercase tracking-wide text-slate-700 shadow-sm hover:bg-slate-50"
+                  className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 shadow-sm hover:bg-slate-50"
                   aria-pressed={playing}
                   title={
                     playing
@@ -2538,7 +2545,7 @@ function CensusMapOptionsFlyout({
             </p>
           </div>
           <div id="drilldown-section-view" data-highlighted={highlightSection === 'view' ? '' : undefined} className={`rounded-lg border p-3 transition-colors ${highlightSection === 'view' ? 'border-[#354F52] bg-white ring-2 ring-[#354F52]/40' : 'border-slate-200 bg-slate-50/50'}`}>
-            <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+            <div className="mb-2 text-xs font-semibold text-slate-500">
               Map view
             </div>
             <div className="flex overflow-hidden rounded-md border border-slate-200">
@@ -2563,7 +2570,7 @@ function CensusMapOptionsFlyout({
             </div>
           </div>
           <div id="drilldown-section-scale" data-highlighted={highlightSection === 'scale' ? '' : undefined} className={`rounded-lg border p-3 transition-colors ${highlightSection === 'scale' ? 'border-[#354F52] bg-white ring-2 ring-[#354F52]/40' : 'border-slate-200 bg-slate-50/50'}`}>
-            <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+            <div className="mb-2 text-xs font-semibold text-slate-500">
               Color spread
             </div>
             <select
@@ -2579,7 +2586,7 @@ function CensusMapOptionsFlyout({
             </select>
           </div>
           <div id="drilldown-section-values" data-highlighted={highlightSection === 'values' ? '' : undefined} className={`rounded-lg border p-3 transition-colors ${highlightSection === 'values' ? 'border-[#354F52] bg-white ring-2 ring-[#354F52]/40' : 'border-slate-200 bg-slate-50/50'}`}>
-            <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+            <div className="mb-2 text-xs font-semibold text-slate-500">
               What numbers are on the map
             </div>
             <select

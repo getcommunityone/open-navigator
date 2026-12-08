@@ -305,8 +305,7 @@
   margin: 0;
   font-family: var(--font-mono);
   font-size: var(--t-micro);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
   color: var(--ink-2);
 }
 .stance-card-title {
@@ -749,8 +748,7 @@
   order: 2;
   font-family: var(--font-mono);
   font-size: var(--t-micro);
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
   color: var(--ink-2);
 }
 .stance-stats dd {
@@ -787,8 +785,7 @@
   margin: 0;
   font-family: var(--font-mono);
   font-size: var(--t-micro);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
   color: var(--violet-ink);
 }
 .stance-statement {
@@ -854,8 +851,7 @@ a.stance-dot {
   gap: 0 8px;
   font-family: var(--font-mono);
   font-size: var(--t-micro);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
   color: var(--ink-2);
 }
 .stance-title {
@@ -1102,6 +1098,46 @@ a.stance-dot {
 .stance-story .stance-lede {
   font-size: clamp(14px, 1.15vw, 17px);
 }
+/* #2125: while an Overview's counts load, its headline is a skeleton of the finished headline's height (two lines, three on a phone), and the
+   line under it keeps room, so the headline arriving rewraps and moves nothing. */
+.stance-story .stance-headline[data-loading] {
+  min-height: 2.24em;
+}
+.stance-headline-skel {
+  display: block;
+  height: 2.24em;
+  border-radius: 8px;
+  background:
+    linear-gradient(#efedea, #efedea) 0 0.14em / 92% 0.84em no-repeat,
+    linear-gradient(#efedea, #efedea) 0 1.26em / 64% 0.84em no-repeat;
+  animation: stance-headline-skel 1.6s ease-in-out infinite;
+}
+@keyframes stance-headline-skel {
+  50% {
+    opacity: 0.55;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stance-headline-skel {
+    animation: none;
+  }
+}
+.stance-story .stance-head:has(.stance-headline[data-loading]) .stance-lede {
+  min-height: 2.9em;
+}
+@media (max-width: 700px) {
+  .stance-story .stance-headline[data-loading],
+  .stance-headline-skel {
+    min-height: 3.36em;
+    height: 3.36em;
+  }
+  .stance-headline-skel {
+    background:
+      linear-gradient(#efedea, #efedea) 0 0.14em / 92% 0.84em no-repeat,
+      linear-gradient(#efedea, #efedea) 0 1.26em / 78% 0.84em no-repeat,
+      linear-gradient(#efedea, #efedea) 0 2.38em / 52% 0.84em no-repeat;
+  }
+}
 .stance-game[data-mode='pinned'] .stance-hbars li {
   font-size: 14px;
 }
@@ -1147,6 +1183,11 @@ a.stance-dot {
   letter-spacing: -0.02em;
   line-height: 1.2;
   color: var(--ink);
+}
+/* #2125: a story's title is rewritten as its counts arrive (a short line, then the verdict on two), so it holds two lines from the
+   first frame and the bar under it never moves. */
+.stance-story .stance-sentence {
+  min-height: 2.4em;
 }
 .stance-sentence.stories-title {
   font-size: clamp(30px, 5vw, 64px);
@@ -1446,8 +1487,7 @@ select.stance-blank {
   margin: 0 0 4px;
   font-family: var(--font-mono);
   font-size: var(--t-micro);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
   color: var(--ink-2);
 }
 .stance-side-list {
@@ -1636,8 +1676,7 @@ select.stance-blank {
   margin: 0 0 4px;
   font-family: var(--font-mono);
   font-size: var(--t-micro);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
   color: var(--ink);
 }
 .stance-choice .stance-result-title {
@@ -1888,8 +1927,7 @@ select.stance-blank {
   flex: 0 0 auto;
   font-family: var(--font-mono);
   font-size: var(--t-micro);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
   white-space: nowrap;
   color: var(--ink-2);
 }
@@ -2208,8 +2246,7 @@ html.stance-snap {
   order: 2;
   font-family: var(--font-mono);
   font-size: var(--t-micro);
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
   color: var(--ink-2);
 }
 .stance-voices-figures dd {
@@ -2257,8 +2294,7 @@ html.stance-snap {
   font-family: var(--font-mono);
   font-size: var(--t-micro);
   font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
   color: var(--ink-2);
 }
 /* The screen with quotes to read leaves out the large background word: it would sit under the text. */
@@ -2641,17 +2677,6 @@ svg[data-hero-zoom] {
   font-size: 14px;
   color: var(--ink-2);
 }
-/* #1691: while a state's card shows, the card opens with this sentence in this place. The line stays in the document and
-   is taken out of sight, so the sentence is not printed twice. */
-.stance-map-readout.is-carded {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
 .stance-map-legend {
   display: flex;
   flex-wrap: wrap;
@@ -2723,8 +2748,7 @@ svg[data-hero-zoom] {
   margin: 0 0 4px;
   font-family: var(--font-mono);
   font-size: var(--t-label);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
   color: var(--violet-ink);
 }
 .story-statement-text {
@@ -2757,8 +2781,7 @@ svg[data-hero-zoom] {
   margin: 0 0 8px;
   font-family: var(--font-mono);
   font-size: var(--t-micro);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
   color: var(--ink-2);
 }
 .story-continuum {
@@ -2995,8 +3018,7 @@ svg[data-hero-zoom] {
 .story-next-eyebrow {
   font-family: var(--font-mono);
   font-size: var(--t-micro);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
   opacity: 0.85;
 }
 .story-next-title {
@@ -3077,8 +3099,7 @@ svg[data-hero-zoom] {
   .story-bottombar-left {
     font-family: var(--font-mono);
     font-size: var(--t-micro);
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    letter-spacing: 0.01em;
     color: var(--ink-2);
     white-space: nowrap;
   }
@@ -3710,6 +3731,26 @@ html.stance-snap .stance-intro {
   width: 100%;
   height: auto;
 }
+.stance-map-fit .map-skeleton {
+  max-height: none;
+}
+/* #2125: on a story's Overview the map sits under the Question / Compare / place controls and the key, about 520px from the top
+   of the screen, so the 230px the rule above leaves for chrome let the map's foot run off the screen. */
+.stance-story .stance-map-fit {
+  --map-chrome: 520px;
+}
+/* #2125: on a wide screen the Overview's figure column is as tall as the screen allows from the first frame, so the controls, key
+   and map arriving fill it and the text column beside it (centred on it) does not move. */
+@media (min-width: 768px) {
+  .stance-story [data-screen='overview'] .stance-right {
+    min-height: calc(100svh - 254px);
+  }
+}
+@media (max-width: 767px) {
+  .stance-story .stance-map-fit {
+    --map-chrome: 330px;
+  }
+}
 @media (max-width: 767px) {
   /* Phones: the site header, the story bar and the bottom bar leave less room; the title and picker row get compact. */
   .stance-map-fit {
@@ -3760,7 +3801,9 @@ html.stance-snap .stance-intro {
 @container (min-width: 600px) {
   .stance-map-layout[data-shape='tall'] {
     display: grid;
-    grid-template-columns: auto minmax(200px, 1fr);
+    /* #2443 (owner: "too narrow for this map and you can't read the long questions"): the side column keeps at least
+       300px; the map gives up width for it (see .stance-map-fit below). */
+    grid-template-columns: auto minmax(300px, 1fr);
     grid-template-rows: auto auto 1fr;
     grid-template-areas:
       'stage head'
@@ -3786,8 +3829,20 @@ html.stance-snap .stance-intro {
   /* Beside the map, nothing sits above it: the map takes the screen's height below the bars, up to 60% of the width. */
   .stance-map-layout[data-shape='tall'] .stance-map-fit {
     --map-chrome: 200px;
-    width: min(60cqi, calc((100svh - var(--map-chrome)) * var(--map-ar, 1)));
+    width: min(60cqi, calc(100cqi - 328px), calc((100svh - var(--map-chrome)) * var(--map-ar, 1)));
     margin: 0;
+  }
+  /* #2443: beside the map, the Question label sits above its menu and the menu spans the column, so a long question
+     shows as much as the column allows (the whole question is in the tooltip and the summary line). */
+  .stance-map-layout[data-shape='tall'] .topic-question-menu {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+    gap: 2px;
+  }
+  .stance-map-layout[data-shape='tall'] .topic-question-menu .folio-select {
+    width: 100%;
   }
   .stance-map-layout[data-shape='tall'] .stance-map-legend {
     flex-direction: column;
@@ -3845,7 +3900,7 @@ html.stance-snap .stance-intro {
 .stance-positions-summary { display: grid; gap: 4px; margin: 0 0 10px; }
 .stance-positions-who { margin: 0; font-size: 15px; line-height: 1.4; color: var(--ink); }
 .stance-positions-disagree { margin: 4px 0 0; font-size: 15px; line-height: 1.4; font-weight: 600; color: var(--ink); }
-.stance-voices-subhead { margin: 8px 0 2px; font-family: var(--font-mono); font-size: var(--t-micro, 12px); letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-2); }
+.stance-voices-subhead { margin: 8px 0 2px; font-family: var(--font-mono); font-size: var(--t-micro, 12px); letter-spacing: 0.01em; color: var(--ink-2); }
 
 /* The phone Overview (#1337, #1380): one compact stat row (number big, label small) and the real map filling the rest of
    the screen above the bottom bar. The boxed word and the headline stay in the DOM for screen readers, off screen. */
@@ -4023,8 +4078,7 @@ html.stance-snap .stance-intro {
   margin: 0;
   font-family: var(--font-mono);
   font-size: var(--t-micro, 12px);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
   color: var(--ink-2);
 }
 
@@ -4073,9 +4127,9 @@ html.stance-snap .stance-intro {
     max-width: calc(max(280px, 100svh - 380px) * 1.6);
     margin-inline: auto;
   }
-  /* A wide state keeps the key above and the map below it: leave room for the key's line. */
+  /* A wide state keeps the key above and the map below it: leave room for the key and, on a story, the Question / Compare controls (#2125). */
   .stance-story .stance-map-layout[data-shape='wide'] .stance-map-fit {
-    --map-chrome: 340px;
+    --map-chrome: 520px;
   }
 }
 
@@ -4147,3 +4201,70 @@ html.stance-snap .stance-intro {
   /* The headline gives way to the window's height too: a tall headline on a short window is what pushed the rest out. */
   .stance-story .stance-headline { font-size: clamp(22px, min(2.8vw, 4.4vh), 42px); }
 }
+
+/* #2402: the state map's bubble size key, under the map (the Census bubble map's legend). */
+.stance-bubble-key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.stance-bubble-key-title { font-weight: 600; }
+.stance-bubble-key-item { display: inline-flex; align-items: center; gap: 5px; }
+/* #2402: the state map arrives on one eased zoom, so it does not also fade in over it. */
+svg[data-hero-zoom] { animation: none !important; }
+
+/* #2471 (owner round 21): on the home story map, the text of the controls, the key and the notes is at least 13px on a
+   phone and on a desktop. Scoped to the home card so the story pages keep their own sizes. */
+.home-story-map [data-chart-legend],
+.home-story-map [data-chart-caption],
+.home-story-map [data-chart-why],
+.home-story-map .chart-frame-source,
+.home-story-map .stance-note,
+.home-story-map .stance-map-controls,
+.home-story-map .stance-map-legend,
+.home-story-map .text-xs,
+.home-story-map .folio-select,
+.home-story-map details > summary,
+.home-story-map .text-\[11px\],
+.home-story-map .text-\[10px\],
+.map-drill-bar { font-size: 13px; }
+.home-story-map .chart-frame-why { font-size: 13px; width: 20px; height: 20px; }
+.home-story-map [data-chart-legend] li, .home-story-map [data-chart-legend] span { font-size: inherit; }
+/* The Compare row on a phone: label and menu on one row, the neutral checkbox on its own row, flush with the rows above
+   (no left rule and no indent, which looked like a stray, misaligned item). */
+@media (max-width: 480px) {
+  .home-story-map .topic-compare-menu { justify-content: flex-start; row-gap: 6px; width: 100%; }
+  .home-story-map .topic-compare-menu > label:last-child { flex-basis: 100%; border-left: 0; padding-left: 0; }
+  .home-story-map .topic-question-menu { width: 100%; }
+  .home-story-map .stance-map-controls { flex-wrap: wrap; width: 100%; }
+}
+.home-map-bar .map-drill-bar { font-size: 14px !important; }
+/* #2493: the Question and Compare rows start at the map's left edge, with labels of one width and selects of one width,
+   so the chevrons line up on desktop and phone. */
+.home-story-map .topic-reading-controls { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; width: 100%; flex-basis: 100%; gap: 6px; }
+.home-story-map .topic-reading-controls .topic-question-menu,
+.home-story-map .topic-reading-controls .topic-compare-menu { display: flex; flex-wrap: nowrap; justify-content: flex-start; align-items: center; width: 100%; gap: 0 8px; }
+.home-story-map .topic-reading-controls .topic-question-menu > label:first-child,
+.home-story-map .topic-reading-controls .topic-compare-menu > label:first-child { flex: 0 0 4.75rem; text-align: left; }
+.home-story-map .topic-reading-controls .topic-question-menu .folio-select,
+.home-story-map .topic-reading-controls .topic-compare-menu .folio-select { flex: 0 1 20rem; width: 20rem; max-width: calc(100% - 4.75rem - 8px); min-width: 0; }
+.home-story-map .topic-reading-controls .topic-compare-menu { flex-wrap: wrap; row-gap: 6px; }
+.home-story-map .topic-reading-controls .topic-compare-menu > label:last-child { margin-left: 8px; }
+/* #2497: on a phone the neutral checkbox sits on the Compare row, so the select shrinks to fit and "(no side)" is dropped. */
+@media (max-width: 480px) {
+  .home-story-map .topic-reading-controls .topic-compare-menu { flex-wrap: nowrap; }
+  .home-story-map .topic-reading-controls .topic-compare-menu .folio-select { flex: 1 1 0; width: auto; max-width: none; }
+  .home-story-map .topic-reading-controls .topic-compare-menu > label:last-child { margin-left: 0; flex: 0 0 auto; white-space: nowrap; }
+  .home-story-map .topic-compare-menu > label:last-child { flex-basis: auto; }
+  .home-story-map .compare-neutral-aside { display: none; }
+  /* #2497: tighter phone rows (re-layout only). */
+  .home-story-map .topic-reading-controls { gap: 2px; }
+  .home-story-map .topic-reading-controls .folio-select { padding-top: 3px; padding-bottom: 3px; }
+  .home-story-map .chart-frame-head { margin-bottom: 0; row-gap: 0; }
+  .home-story-map .home-map-bar { padding-top: 0; }
+}
+.home-story-map .text-\[0\.68rem\] { font-size: 13px; }

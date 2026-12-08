@@ -18,6 +18,7 @@ Claude Haiku 5.5 (`claude-haiku-5-5`) by default, through the official `anthropi
 | `CHAT_PROVIDER` | `anthropic` or `gemini` | `anthropic` |
 | `CHAT_MODEL` | a model id of the chosen provider | `claude-haiku-5-5`, or the Flash-Lite default for `gemini` |
 | `ANTHROPIC_API_KEY` | the Anthropic key; read by the SDK, never logged | none |
+| `ant auth login` profile | used when `ANTHROPIC_API_KEY` is unset: the SDK signs in with the profile in `~/.config/anthropic` (or `$ANTHROPIC_CONFIG_DIR`). Usage is billed to that Claude Console organization, not to a claude.ai subscription (#2221) | none |
 
 Set them in `.env` and restart the API. To go back to Gemini, set `CHAT_PROVIDER=gemini`; that path is unchanged and
 needs a Gemini key with credit.
@@ -66,7 +67,7 @@ The API log line `chat model call failed (<error type>): …` names the cause:
 
 | Error type | Meaning | Fix |
 |---|---|---|
-| `AuthenticationError`, or a message about a missing key | `ANTHROPIC_API_KEY` is absent or wrong | set it in `.env`, restart |
+| `AuthenticationError`, or a message about a missing key | `ANTHROPIC_API_KEY` is absent or wrong, or the `ant` sign-in expired | set the key in `.env`, or run `ant auth login` (check with `ant auth status`); restart |
 | `RateLimitError` | the account's rate limit | wait, or raise the limit |
 | `NotFoundError` | `CHAT_MODEL` is not a model the key can use | correct the id |
 | `ClaudeRefusalError` | the model declined the question | nothing to fix |
@@ -79,7 +80,7 @@ After a deploy on November 24, 2026 the live chat failed for every question that
 - **`GET /api/chat/status`** returns `{ "provider", "model", "configured" }`. `configured` is false when the provider's
   key variable is not set. It holds no secret.
 - **Before any model call**, a missing key answers **503** with "Chat is not set up on this site yet." and logs one error
-  line naming the provider and the missing variable (`ANTHROPIC_API_KEY` or `GEMINI_API_KEY`), never a value. A question
+  line naming the provider and the missing variable (`ANTHROPIC_API_KEY (or ant auth login)` or `GEMINI_API_KEY`), never a value. A question
   that finds no meetings still answers normally, because it needs no model.
 - **A model call that fails** still answers 502, and the log line gives the provider, model, exception type and status code.
 

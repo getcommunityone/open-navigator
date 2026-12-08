@@ -16,8 +16,7 @@
   color: var(--ink, #1f2328);
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: 11px;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
   cursor: pointer;
   opacity: 0;
   pointer-events: none;

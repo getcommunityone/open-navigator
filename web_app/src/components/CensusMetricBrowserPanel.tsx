@@ -110,7 +110,7 @@ export default function CensusMetricBrowserPanel({
                   ) : (
                     t.groups.map((g) => (
                       <div key={g.id} className="mb-1 last:mb-0">
-                        <div className="px-2 pb-0.5 pt-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                        <div className="px-2 pb-0.5 pt-1.5 text-[11px] font-semibold text-slate-400">
                           {g.shortTitle ?? g.title}
                         </div>
                         <ul>

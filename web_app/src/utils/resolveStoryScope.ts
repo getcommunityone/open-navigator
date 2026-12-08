@@ -37,12 +37,22 @@ export interface ResolvedScope {
   city: string | null
   /** Set only at county level. */
   county: string | null
+  /** The place asked, by name (the city, else the state); null for national. */
+  askedName: string | null
+  /** Meetings on record for the place asked, when known (a real count, the one that fell short). */
+  askedMeetings: number | null
   /** Meetings at the level used, when known. */
   meetings: number | null
   /** Why the story stepped up, in plain words; null when it speaks for the place asked. */
   reason: string | null
   /** The same, as one short line for the sticky bar (the reason sits behind "Why?"); null when `reason` is null. */
   short: string | null
+  /**
+   * #2499: the one fact the step-up notice ("Tuscaloosa · 2 meetings, too few — showing Alabama") doesn't give: the shown
+   * state's own count, "Alabama had 89 meetings on data centers." Null unless a state's count is what is shown; the full
+   * `reason` stays for the pages that print it whole.
+   */
+  heroLine: string | null
 }
 
 const plural = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'meeting' : 'meetings'}`
@@ -54,24 +64,27 @@ const enough = (n: number | null | undefined): n is number => n != null && n >= 
  */
 export function resolveStoryScope(c: ScopeCounts): ResolvedScope {
   const r = resolveLevel(c)
-  return { ...r, short: r.reason ? shortReason(c, r) : null }
+  const heroLine = r.reason && r.level === 'state' && r.meetings != null && r.stateName ? `${r.stateName} had ${plural(r.meetings)} on ${c.topic}.` : null
+  return { ...r, short: r.reason ? shortReason(c, r) : null, heroLine }
 }
 
 /** "Showing Alabama": what is shown, on one line. The fact that moved it (the asked place's count) is in `reason`, behind "Why?". */
-function shortReason(_c: ScopeCounts, r: Omit<ResolvedScope, 'short'>): string {
+function shortReason(_c: ScopeCounts, r: Omit<ResolvedScope, 'short' | 'heroLine'>): string {
   const shown = r.level === 'national' ? 'the whole country' : (r.stateName ?? 'the state')
   return `Showing ${shown}`
 }
 
-function resolveLevel(c: ScopeCounts): Omit<ResolvedScope, 'short'> {
+function resolveLevel(c: ScopeCounts): Omit<ResolvedScope, 'short' | 'heroLine'> {
   const stateCode = c.stateCode ?? null
   const stateName = stateCode ? (c.stateName ?? stateCode) : null
   const city = stateCode ? (c.city?.trim() || null) : null
   const asked: ScopeLevel = city ? 'city' : stateCode ? 'state' : 'national'
-  const base = { asked, stateCode, stateName, city: null, county: null }
-  const national = (why: string): Omit<ResolvedScope, 'short'> => ({ ...base, stateCode: null, stateName: null, level: 'national', meetings: null, reason: why })
-  const stateLevel = (why: string | null): Omit<ResolvedScope, 'short'> => ({ ...base, level: 'state', meetings: c.stateMeetings ?? null, reason: why })
-  const stateOr = (lead: string): Omit<ResolvedScope, 'short'> => {
+  const askedName = city ?? stateName
+  const askedMeetings = (city ? c.cityMeetings : stateCode ? c.stateMeetings : null) ?? null
+  const base = { asked, askedName, askedMeetings, stateCode, stateName, city: null, county: null }
+  const national = (why: string): Omit<ResolvedScope, 'short' | 'heroLine'> => ({ ...base, stateCode: null, stateName: null, level: 'national', meetings: null, reason: why })
+  const stateLevel = (why: string | null): Omit<ResolvedScope, 'short' | 'heroLine'> => ({ ...base, level: 'state', meetings: c.stateMeetings ?? null, reason: why })
+  const stateOr = (lead: string): Omit<ResolvedScope, 'short' | 'heroLine'> => {
     if (c.stateMeetings == null || enough(c.stateMeetings)) {
       return stateLevel(`${lead}, so this shows ${stateName}${c.stateMeetings != null ? ` (${plural(c.stateMeetings)})` : ''}.`)
     }

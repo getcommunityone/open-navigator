@@ -57,7 +57,10 @@
   "name": "rag-chat-app",
   "overrides": {
     "vite": "npm:rolldown-vite@7.1.14",
-    "gaxios": "^7.1.4"
+    "gaxios": "^7.1.4",
+    "dompurify": "^3.5.0",
+    "ws": "^8.23.0",
+    "minimatch@^11": "^11.0.10"
   },
   "scripts": {
     "build": "npm run build:server && npm run build:client",
