@@ -169,8 +169,10 @@ function useHomeKpiCards({ topic, subject, stateCode, city, label, dataCenterSto
     cards.push({ key: 'locations', eyebrow, value, line, screen: 'overview' })
   }
 
-  if (hideMeetingsCount != null) {
-    const at = cards.findIndex((c) => c.key === 'meetings' && c.value === hideMeetingsCount)
+  // Nationally the map title already prints the meeting count ("… came up in 2,493 meetings nationwide", #2518), and in a
+  // place the scope line may print it: either way the Meetings card is not drawn again.
+  {
+    const at = cards.findIndex((c) => c.key === 'meetings' && (!stateCode || (hideMeetingsCount != null && c.value === hideMeetingsCount)))
     if (at >= 0) cards.splice(at, 1)
   }
 
