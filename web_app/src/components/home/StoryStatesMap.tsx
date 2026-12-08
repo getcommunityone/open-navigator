@@ -49,7 +49,7 @@ import { useFingerPress } from '../../hooks/useFingerPress'
 import { isCurrentPage } from '../../utils/currentPage'
 import { useMapKeyboard, westToEast } from '../../hooks/useMapKeyboard'
 import { STANCE_ORDER, bandSides, speakersOf, stanceCount, type Stance, type StanceCounts } from '../../utils/boxSplit'
-import { pickBoxQuote } from '../../utils/mapQuote'
+import { quoteForTile } from './quoteForTile'
 import { layoutHoverBadge } from '../../utils/mapHoverBadge'
 import { missingLegend, SPLIT_NOTE, type TopicPositions } from '../../utils/topicPositions'
 import { pickInsight, type InsightInput } from '../../utils/chartInsight'
@@ -642,10 +642,10 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   const divergentFeats = grid.feats.filter((f) => stanceBy.get(STATE_FIPS_TO_CODE[f.id] ?? '')?.readingDivergent)
   const shown = hover != null ? boxes[hover] : undefined
   const shownCode = shown?.code ?? null
-  // The card (#1277, #1357): moving across a state's stance bands or zones walks through its real speaker/meeting
-  // passages (named speakers first, matching the hovered band when available) in contiguous zones so small mouse moves
-  // keep the current recording playing while moving to another band or part of the state swaps cleanly. Desktop only.
-  const quote = !touch && shown && shownCode ? pickBoxQuote(shown, quotes?.get(shownCode) ?? []) : undefined
+  // The card (#1277, #2610): a state's tiles, west to east, are divided among its real passages in contiguous runs, so
+  // moving across the state moves through its quotes, a small move keeps the recording playing, and the same tile always
+  // shows the same quote. Desktop only.
+  const quote = !touch && shown && shownCode ? quoteForTile(quotes?.get(shownCode) ?? [], shown.rank, shown.stateCount) : undefined
   const shownFeat = shownCode ? grid.feats.find((f) => STATE_FIPS_TO_CODE[f.id] === shownCode) : undefined
   // Autoplay only for the mouse, and not for a reader who asked for less motion or data: then the still image and a play button.
   const inlineVideo = keyNav.keyed || prefersStillMedia() ? 'click' : 'autoplay'
