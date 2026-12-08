@@ -6,7 +6,7 @@ models:
   - name: stg_tml__official
     description: >
       One row per TML directory official (city x individual x title) with the city, county, website, official city
-      hall phone and address, profile URL, state_code + state. Feeds contact_official.
+      hall phone (city hall number only), profile URL, state_code + state. Feeds contact_official.
     columns:
       - name: tml_individual_id
         tests: [not_null]
