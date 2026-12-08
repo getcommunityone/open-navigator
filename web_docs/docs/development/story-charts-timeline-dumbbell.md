@@ -162,6 +162,8 @@ One lane per kind present (never an empty lane), on the line's x scale (a year's
 at its date). The selected marker is larger and vermilion; the default is the newest. Arrow keys, Home and End move the
 selection, clamped at the ends (`stepMarker`). The card shows date, kind, place, the meeting or bill title, an
 "AI reading" or "Official record" tag, and a link. Under 560px the track becomes a tap list, newest first, 12 at a time.
+The caption describes the AI-read meeting outcomes for the topic. Data centers use approved, denied, tabled or
+paused. Other topics use advanced, blocked or tabled.
 
 ## Dumbbell
 
