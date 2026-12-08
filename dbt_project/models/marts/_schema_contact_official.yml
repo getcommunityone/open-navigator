@@ -19,6 +19,8 @@ models:
       contacts and any personal mailbox (free-mail domain) are NULL there.
       LOCAL LEG (#2480): also unions CivicPatch / CivicMirror Civic-Data (CC0) county, municipal and
       school-board officeholders (id 'civicpatch:<membership_id>'; office county | government | school_board).
+      TEXAS LEG (#2520): also unions Texas Municipal League directory city officials (id 'tml:<individual_id>';
+      office government; city hall phone, no email).
     config:
       materialized: table
       on_schema_change: fail
