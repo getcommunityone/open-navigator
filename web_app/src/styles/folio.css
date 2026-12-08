@@ -66,7 +66,9 @@
 /* Map pins and numbered clusters are round, as on the Data explorer's maps (#2279); a square read as a sign, not a count. */
 .folio .map-pin-round,
 .folio .place-cluster-bubble > div,
-.folio .place-cluster-pin > span {
+.folio .place-cluster-pin > span,
+/* #2445 (owner: "Bubble sizes should be circles not squares"): the bubble size key's swatches match the round bubbles. */
+.folio .stance-bubble-key-item > span {
   border-radius: 9999px !important;
 }
 .folio code {
