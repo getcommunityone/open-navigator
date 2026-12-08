@@ -49,10 +49,10 @@ def test_get_script_resident_role_matches_contact_script():
 
 def test_family_member_guide_quotes_samhsa_and_lists_helplines():
     out = a.get_script("family_member")
-    assert out["channel"] == "conversation" and len(out["steps"]) == 8  # SAMHSA's 5 + Crisis Text Line's 3 (#2530)
-    assert len([st for st in out["steps"] if not st.get("source")]) == 5
-    assert out["what_to_say"][0] == "I've been worried about you. Can we talk? If not, who are you comfortable talking to?"
-    assert len(out["what_to_say"]) == 4
+    assert out["channel"] == "conversation" and len(out["guidance"]["steps"]) == 8  # SAMHSA's 5 + Crisis Text Line's 3 (#2530)
+    assert len([st for st in out["guidance"]["steps"] if not st.get("source")]) == 5
+    assert out["guidance"]["what_to_say"][0] == "I've been worried about you. Can we talk? If not, who are you comfortable talking to?"
+    assert len(out["guidance"]["what_to_say"]) == 4
     phones = {h["name"]: h["phone"] for h in out["helplines"]}
     assert phones["SAMHSA National Helpline"] == "1-800-662-4357" and phones["988 Suicide & Crisis Lifeline"] == "988"
     assert "SAMHSA" in out["credit"] and out["resources"] == []
@@ -102,7 +102,7 @@ def test_crisis_text_line_is_named_and_reached_as_its_guidelines_ask():
 def test_family_member_has_a_check_in_text_and_crisis_text_line_steps():
     out = a.get_script("family_member", "text")
     assert out["channel"] == "text" and out["script"].startswith("Hey, I've been thinking about you.")
-    assert [st["step"] for st in out["steps"] if st.get("source") == "Crisis Text Line"] == [
+    assert [st["step"] for st in out["guidance"]["steps"] if st.get("source") == "Crisis Text Line"] == [
         "Let them choose", "Share a way to reach help any time", "Act if there is danger"]
     assert a.get_script("family_member")["script"] is None  # conversation: steps and lines, no single script
 
@@ -131,10 +131,10 @@ def test_docs_page_is_generated_from_the_code():
 ])
 def test_outside_resource_roles_cite_and_link_their_sources(role, urls):
     out = a.get_script(role)
-    assert out["scripts_version"] == s.SCRIPTS_VERSION == "1.2.0"
-    assert {x["url"] for x in out["learn_more"]} == urls
+    assert out["scripts_version"] == s.SCRIPTS_VERSION == "1.3.0"
+    assert {x["url"] for x in out["guidance"]["learn_more"]} == urls
     assert out["source"]["url"] in urls and out["credit"] and "in our words" in out["credit"]
-    assert out["steps"] and all(st["step"] and st["how"] for st in out["steps"])
+    assert out["guidance"]["steps"] and all(st["step"] and st["how"] for st in out["guidance"]["steps"])
     assert out["script"] and out["channel"] == "conversation"
     assert any("Nothing about the person" in n for n in out["notes"])
 
@@ -158,3 +158,61 @@ def test_homeless_role_lists_shelters_near_a_place_when_given():
     assert calls == ["shelter"] and out["resources"][0]["name"] == "Shelter A"
     assert "From the homeless resources list." in out["notes"]
     assert any("Give a place" in n for n in a.get_script("helping_someone_homeless")["notes"])
+
+
+def _scripts_of(role):
+    """Every forwardable script a role can return: its templates (resident: rendered with sample values)."""
+    if role == "resident_to_official":
+        return list(s.render_resident("Tuscaloosa", "Traffic safety", "Walt Maddox, Mayor", "Walt Maddox", "").values())
+    return list(s.ROLES[role]["templates"].values())
+
+
+@pytest.mark.parametrize("role", list(s.ROLES))
+def test_scripts_never_carry_guidance_sources_or_links(role):
+    """#2573: the words meant to be sent or said hold no tips, training, organization names or links."""
+    spec = s.ROLES[role]
+    orgs = {spec["source"]["publisher"]} | {x["name"].split(":")[0].split(" (")[0] for x in spec.get("learn_more", [])}
+    orgs |= {"Crisis Text Line", "SAMHSA", "Braver Angels", "Prison Fellowship", "NRCCFI", "Homeless Training", "Open Navigator"}
+    for text in _scripts_of(role):
+        low = text.lower()
+        assert "http" not in low and "www." not in low, text
+        for word in ("course", "training", "guidance", "local_issue"):
+            assert word not in low, (word, text)
+        for org in orgs:
+            assert org.lower() not in low, (org, text)
+
+
+@pytest.mark.parametrize("role", ["family_member", "self_seeking_support", "helping_someone_homeless",
+                                  "family_of_incarcerated", "talking_politics_with_family"])
+def test_guidance_is_its_own_block_and_can_be_turned_off(role):
+    on = a.get_script(role)
+    assert on["guidance_available"] is True and on["guidance"]["steps"]
+    for k in ("steps", "what_to_say", "learn_more", "check_in_text"):
+        assert k not in on
+    off = a.get_script(role, include_guidance=False)
+    assert "guidance" not in off and off["guidance_available"] is True
+    assert off["script"] == on["script"] and off["source"] == on["source"]
+
+
+def test_no_step_advertises_a_course_or_names_a_tool():
+    for role, spec in s.ROLES.items():
+        for st in spec.get("steps", []):
+            assert st["step"] != "Learn the skills" and "local_issue" not in st["how"], (role, st)
+
+
+def test_guidance_is_titled_know_before_you_by_channel():
+    assert a.get_script("family_of_incarcerated")["guidance"]["title"] == "Know before you talk"
+    assert a.get_script("family_of_incarcerated", "text")["guidance"]["title"] == "Know before you text"
+    assert s.know_before_you(("conversation", "text")) == "Know before you talk or text"
+    assert s.know_before_you(("call", "text", "email")) == "Know before you call, text or email"
+
+
+def test_know_before_you_go_for_meetings_and_appointments():
+    m = a.get_directions("City Hall", "2201 University Blvd", "Tuscaloosa", "AL", purpose="meeting")
+    assert m["know_before_you_go"]["title"] == "Know before you go"
+    assert any("agenda" in t for t in m["know_before_you_go"]["tips"])
+    ap = a.get_directions("Clinic", "1 Main St", "Tuscaloosa", "AL", purpose="appointment")
+    assert any("Call ahead" in t for t in ap["know_before_you_go"]["tips"])
+    assert "know_before_you_go" not in a.get_directions("City Hall", "2201 University Blvd", "Tuscaloosa", "AL")
+    with pytest.raises(a.ActionError):
+        a.get_directions("City Hall", "2201 University Blvd", purpose="party")

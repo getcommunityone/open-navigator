@@ -91,7 +91,7 @@ The help tools follow the [help agent design](help-agent-design.md). They never 
   - `call_url` (`tel:`) for calls, and `text_url` (`sms:`) or `email_url` (`mailto:`) for the other two.
   A call also returns `follow_up.text_url` and `follow_up.email_url` to the same office. Missing contacts or meetings
   are written in `notes`, never invented. Nothing is sent.
-- **`list_script_roles()`, `get_script(role, channel?, place?, topic?, need?, official?)`** (#2526): script templates
+- **`list_script_roles()`, `get_script(role, channel?, place?, topic?, need?, official?, include_guidance?)`** (#2526): script templates
   live in `navigator_mcp.scripts` as versioned data (`SCRIPTS_VERSION`), keyed by role.
   - `resident_to_official` renders the `contact_script` call, text and email scripts.
   - `family_member` (channel `conversation`) returns SAMHSA's five steps, its four "what to say" lines quoted word for
@@ -102,13 +102,23 @@ The help tools follow the [help agent design](help-agent-design.md). They never 
   - `self_seeking_support` (channel `text`, #2530): how to reach Crisis Text Line, what to expect, an opening text.
     `family_member` also has a `text` check-in and Crisis Text Line's steps. Every template's words, generated from
     the code: [Script templates](script-templates.md).
-  - Three roles follow outside training resources (#2540), each returning `steps`, `script`, `learn_more` links,
-    `source`, `credit` and `notes`. Their guidance is in our words, with links
+  - Three roles follow outside training resources (#2540), each returning `script`, `source`, `credit`, `notes` and
+    a `guidance` block. Their guidance is in our words, with links
     ([citations](../data-sources/citations.md#conversation-and-action-scripts)):
     - `helping_someone_homeless` (Homeless Training): with a place, it adds `find_help` shelters nearby.
     - `family_of_incarcerated` (Prison Fellowship, NRCCFI): `conversation` or `text`.
     - `talking_politics_with_family` (Braver Angels), for local disputes such as data centers or license-plate
       cameras: `conversation` or `text`.
+  - **Script and guidance are kept apart (#2573).** `script` is only the words to send or say: no tips, training,
+    organization names or links, and a test checks every template for this. Steps, the "what to say" lines and
+    training links come in a separate `guidance` block (`title`, `steps`, `what_to_say`, `learn_more`), which an
+    assistant shows in its own panel. The panel is titled by channel: "Know before you call", "Know before you text",
+    "Know before you email", or "Know before you talk" for a conversation.
+  - **Know before you go (#2573).** Travel to a meeting or an appointment gets its own `know_before_you_go` block
+    (`title`, `tips`): from `get_directions(..., purpose="meeting" | "appointment")`, from `local_issue` when there is
+    an upcoming meeting, and from `find_help` with its places. The tips are general, in our words, and point to where
+    the real details are (the agenda, the place itself). `include_guidance=false` leaves the block out, and `guidance_available` says whether the role has
+    one. A text meant to be forwarded never carries guidance.
 
 Nothing is invented: fields Open Navigator does not hold (`coordinates`, `duration_minutes`, Open Publica's semantic
 score) are null, and gaps are written in a result's `notes`. Every result carries an attribution line.

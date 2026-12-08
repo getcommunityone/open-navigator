@@ -16,16 +16,20 @@ from typing import Any
 from urllib.parse import quote, urlencode
 
 from navigator_mcp.scripts import (
+    GO_PURPOSES,
+    GUIDANCE_KEYS,
     GUIDE_CREDITS,
     ROLES,
     SCRIPTS_VERSION,
     family_member_guide,
+    know_before_you,
+    know_before_you_go,
     render_resident,
     role_guide,
     self_support_guide,
 )
 
-ACTIONS_VERSION = "1.0.0"
+ACTIONS_VERSION = "1.1.0"
 MAPS_DIR = "https://www.google.com/maps/dir/"
 TRAVEL_MODES = ("driving", "walking", "bicycling", "transit")
 CHANNELS = ("call", "text", "email")
@@ -72,7 +76,10 @@ def get_directions(
     latitude: float | None = None,
     longitude: float | None = None,
     travel_mode: str | None = None,
+    purpose: str | None = None,
 ) -> dict[str, Any]:
+    if purpose is not None and purpose not in GO_PURPOSES:
+        raise ActionError(f"purpose must be one of: {', '.join(GO_PURPOSES)}")
     if (latitude is None) != (longitude is None):
         raise ActionError("Give both latitude and longitude, or neither.")
     url = directions_url(name, address, city, state, latitude, longitude, travel_mode)
@@ -89,6 +96,7 @@ def get_directions(
         "destination": destination,
         "travel_mode": travel_mode,
         "note": "Opens Google Maps directions from the person's current location. No starting point is sent.",
+        **({"know_before_you_go": know_before_you_go(purpose)} if purpose else {}),
     }
 
 
@@ -191,6 +199,16 @@ def contact_script(issue: dict[str, Any], channel: str, official: str | None = N
 FAMILY_NEEDS = ("mental_health", "addiction")
 
 
+def _split_guidance(out: dict[str, Any], include: bool) -> dict[str, Any]:
+    """Move guidance out of the top level (#2573): `script` stays the words to send, and guidance never rides in it."""
+    guidance = {k: out.pop(k) for k in GUIDANCE_KEYS if out.get(k)}
+    out.pop("check_in_text", None)  # the same words as `script` on the text channel
+    out["guidance_available"] = bool(guidance)
+    if include and guidance:
+        out["guidance"] = {"title": know_before_you([out["channel"]]), **guidance}
+    return out
+
+
 def get_script(
     role: str,
     channel: str | None = None,
@@ -199,6 +217,7 @@ def get_script(
     need: str | None = None,
     issue: Any = None,
     help_for: Any = None,
+    include_guidance: bool = True,
 ) -> dict[str, Any]:
     """A script for one role (#2526). ``issue`` is a callable returning the local_issue result (resident_to_official);
     ``help_for(need)`` returns find_help results near the place, or None when no place was given (family_member)."""
@@ -213,9 +232,10 @@ def get_script(
             raise ActionError("resident_to_official needs a place and a topic.")
         out = contact_script(issue(), channel, official)
         out["source"] = spec["source"]
+        out["guidance_available"] = False
         return out
     if role == "self_seeking_support":
-        return {
+        return _split_guidance({
             "version": ACTIONS_VERSION,
             "scripts_version": SCRIPTS_VERSION,
             "role": role,
@@ -226,7 +246,7 @@ def get_script(
                 "If you are in danger now, call 911.",
                 "Nothing you share here is asked for or kept by Open Navigator.",
             ],
-        }
+        }, include_guidance)
     if role in GUIDE_CREDITS:  # the three roles from outside training resources (#2540)
         g = role_guide(role)
         notes = ["Nothing about the person you are helping is asked for or kept.", "In an emergency, call 911."]
@@ -240,7 +260,7 @@ def get_script(
             else:
                 notes.append("Give a place to add shelters near it, with directions.")
         templates = g.pop("templates")
-        return {
+        return _split_guidance({
             "version": ACTIONS_VERSION,
             "scripts_version": SCRIPTS_VERSION,
             "role": role,
@@ -250,7 +270,7 @@ def get_script(
             "script": templates.get(channel),
             "resources": resources,
             "notes": notes,
-        }
+        }, include_guidance)
     # family_member
     need = need or "mental_health"
     if need not in FAMILY_NEEDS:
@@ -268,7 +288,7 @@ def get_script(
         notes.extend(n for n in extra if n not in notes)
     else:
         notes.append("Give a place to add treatment options near it, with directions.")
-    return {
+    return _split_guidance({
         "version": ACTIONS_VERSION,
         "scripts_version": SCRIPTS_VERSION,
         "role": role,
@@ -279,4 +299,4 @@ def get_script(
         "need": need,
         "resources": resources,
         "notes": notes,
-    }
+    }, include_guidance)
