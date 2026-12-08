@@ -1624,6 +1624,7 @@ Known gaps across the group, as of that review:
 - [HUD CDBG activity](#hud-open-data-community-development-block-grant-activity)
 - [Census ASPEP public payroll](#census-annual-survey-of-public-employment--payroll-aspep)
 - [Grants.gov](#grantsgov)
+- [USAGov state and local government directories](#usagov-state-and-local-government-directories)
 - [State Symbols USA (reference)](#state-symbols-usa-reference)
 - [IRS Exempt Organizations Business Master File (EO-BMF)](#irs-exempt-organizations-business-master-file-eo-bmf)
 - [NCSL Statewide Ballot Measures Database](#ncsl-statewide-ballot-measures-database)
@@ -1707,6 +1708,16 @@ Known gaps across the group, as of that review:
 - **Date accessed:** 27 Nov 2026.
 - **Not loaded:** street addresses, ZIP codes and coordinates (privacy), HUD Exchange allocation pages (not fetchable).
 - **Caveat:** activities are matched to jurisdictions by grantee name and state with a `match_confidence`.
+
+### USAGov state and local government directories
+
+**Organization:** USAGov, U.S. General Services Administration
+**What we use:** USAGov's lists of each state's own directories: local governments (cities and counties), governors, election offices, attorneys general and other state agencies. They are where each state's crawl starts, for example the Texas Municipal League directory for Texas cities and their officials.
+
+- **Source:** https://www.usa.gov/local-governments and its sibling pages under "State and local governments"
+- **License:** Public Domain (U.S. Government)
+- **Loaded to:** `bronze.bronze_usagov_directory_link` ([#2519](https://github.com/getcommunityone/open-navigator/issues/2519))
+- **More:** [USAGov state and local directories](./usagov-state-local-directories.md)
 
 ### Grants.gov
 

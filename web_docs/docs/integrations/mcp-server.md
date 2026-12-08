@@ -18,7 +18,7 @@ computer (below). The site shows an "Add to your AI assistant" button only once 
 
 ## What it can do
 
-The server has 17 read-only tools, and its meeting tools match the Open Publica MCP server's names and arguments:
+The server has 19 read-only tools, and its meeting tools match the Open Publica MCP server's names and arguments:
 
 - **Find a place:** by name, by ZIP code, or by location.
 - **List meetings:** a place's meetings, newest first, by body, topic or date.
@@ -29,6 +29,15 @@ The server has 17 read-only tools, and its meeting tools match the Open Publica 
   your local government is doing about a topic, with the next meeting and who decides (`local_issue`).
 - **Use a public service:** the official portal, steps and fees for 311 or boat registration where you live
   (`get_service`).
+- **Get directions:** a Google Maps directions link to a meeting place, shelter, clinic or site, from a name and address
+  or from coordinates (`get_directions`). It uses Google's public Maps URL format: free, no key, and it opens in the
+  browser or the phone's Maps app. No starting point is sent, so the person's location never reaches us. Help results
+  and upcoming meetings also carry a `directions_url` when they have an address. A domestic violence shelter never
+  does, because its address stays private.
+- **Contact an official:** a standard call, text or email script about a topic (`contact_script`). It names the next
+  meeting with its directions link, and addresses the official's office phone or email from our official contacts.
+  A call script ends with follow-up links to the same office: a pre-written text (`sms:`) and email (`mailto:`). The
+  person's name and view stay as placeholders, and nothing is sent: the tool only returns text and links.
 
 The full tool list and how ids work: [MCP server](../development/mcp-server.md).
 

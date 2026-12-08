@@ -53,6 +53,8 @@ Bodies follow Open Publica where there is no competing standard: a meeting's bod
 | `find_help` | Places that help with one need (shelter, food, health care, women, pets, benefits), with 211/988 | `/api/homeless-resources` |
 | `local_issue` | What a place said, decided and scheduled on one active topic; local groups; officials | `/api/topics/...`, `/api/officials/contacts` |
 | `get_service` | Official portal, steps, documents and fees for 311 or boat registration | `/api/public-services` |
+| `get_directions` | Google Maps directions link to a place (name and address, or coordinates) | none (built locally) |
+| `contact_script` | Standard call, text or email script to an official on a topic, with follow-up links | `local_issue`'s sources |
 
 ### Help tools (#2294)
 
@@ -73,6 +75,20 @@ The help tools follow the [help agent design](help-agent-design.md). They never 
   `checked_date`, from `public_service_link` ([Public service links](../data-sources/public-services.md), #2357). A
   state service says it is the same everywhere in the state; a row checked over a year ago says to confirm on the
   official site. With no checked source it says so (`available: false`) and never guesses a link or fee.
+- **`get_directions(name?, address?, city?, state?, latitude?, longitude?, travel_mode?)`** (#2522): returns
+  `directions_url` in Google's public Maps URLs format (`https://www.google.com/maps/dir/?api=1&destination=...`,
+  free, no key), plus `destination`, `travel_mode` (driving, walking, bicycling or transit) and a note. Coordinates win
+  over an address, and a name alone is not routed. No origin is sent: the person's device starts from where it is.
+  `find_help` items and `local_issue` upcoming meetings carry the same `directions_url` when they have an address;
+  `location_withheld` shelters never do.
+- **`contact_script(place, topic, channel, official?)`** (#2522): `channel` is `call`, `text` or `email`. It reads
+  `local_issue` and returns:
+  - `to`: the official's name, office, phone, email and contact page, from `contact_official`;
+  - `script`, with `[your name]`, `[your street or neighborhood]` and `[what you want them to do]` left for the person;
+  - `next_meeting`, with its `directions_url`;
+  - `call_url` (`tel:`) for calls, and `text_url` (`sms:`) or `email_url` (`mailto:`) for the other two.
+  A call also returns `follow_up.text_url` and `follow_up.email_url` to the same office. Missing contacts or meetings
+  are written in `notes`, never invented. Nothing is sent.
 
 Nothing is invented: fields Open Navigator does not hold (`coordinates`, `duration_minutes`, Open Publica's semantic
 score) are null, and gaps are written in a result's `notes`. Every result carries an attribution line.
