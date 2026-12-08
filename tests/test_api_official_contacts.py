@@ -129,3 +129,24 @@ def test_every_column_the_route_selects_is_in_the_public_projection() -> None:
     assert selected
     columns = {c.strip() for c in selected.group(1).split(",")}
     assert columns - served == set(), f"selected but not in the public projection: {sorted(columns - served)}"
+
+
+def test_public_view_serves_current_officials_official_contacts_only() -> None:
+    """#2363 (owner, 2026-12-07): the public contact_official view serves current officials' email and phone, from
+    OpenStates, the government's own pages or the curated override, but never a former official's, and never a
+    personal mailbox (free-mail domains). person_government stays redacted (the profile claim reads its hash)."""
+    from pathlib import Path
+
+    from models import odcs
+
+    macro = (Path(__file__).resolve().parents[1] / "dbt_project/macros/publish_public_serving.sql").read_text(encoding="utf-8")
+    proj = odcs.projections(macro)
+    assert "email" not in proj["contact_official"]["redacted"]
+    assert "phone" not in proj["contact_official"]["redacted"]
+    assert {"email", "phone"} <= set(proj["person_government"]["redacted"])
+    import re
+
+    sql = re.search(r"'contact_official':\s*\n\s*'select .*?from gold\.contact_official'", macro, re.DOTALL).group(0)
+    assert "is_current is not false" in sql
+    for domain in ("gmail", "yahoo", "hotmail", "aol", "outlook", "icloud"):
+        assert domain in sql, domain

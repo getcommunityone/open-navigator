@@ -37,9 +37,12 @@
     Privacy posture (identical in both modes):
       * The person-graph PII (mdm_person, mdm_bridge_person_*, organization_
         nonprofit_compensation) is deliberately ABSENT — it is gold-only / private.
-      * `contact_official` ("leaders") and `person_government` are published
-        PII/PHI-LIGHT: the per-person contact fields (email, phone) are REDACTED
-        to NULL. Officials' name/title/office/jurisdiction/party/district/photo/bio
+      * `contact_official` ("leaders") serves CURRENT officials' official email
+        and phone (owner, 2026-12-07, #2363): from OpenStates, the government's
+        own pages, or the curated override seed. A former official's contacts,
+        and any personal mailbox (free-mail domains), are NULL.
+      * `person_government` is published PII/PHI-LIGHT: the per-person contact
+        fields (email, phone) are REDACTED to NULL. Officials' name/title/office/jurisdiction/party/district/photo/bio
         remain (public-figure role data). Column shape is preserved (NULL::text
         aliases) so API queries selecting email/phone keep working — they get NULL.
         `person_government.email_sha256` (a one-way hash of the email) IS kept so
@@ -388,8 +391,11 @@
         'excerpt_source, start_seconds, speaker_display_name from gold.trending_term_evidence',
     'contact_official':
         'select id, full_name, title, jurisdiction, state_code, state, party, '
-        'district, office, null::text as email, null::text as phone, photo_url, '
-        'biography, is_current, website_url, null::text as email_source_url from gold.contact_official',
+        'district, office, '
+        'case when is_current is not false and email !~* $fm$@(gmail|googlemail|yahoo|ymail|hotmail|aol|outlook|icloud|me|mac|live|msn|comcast|att|sbcglobal|bellsouth|verizon|protonmail|proton)[.]$fm$ then email end as email, '
+        'case when is_current is not false then phone end as phone, photo_url, '
+        'biography, is_current, website_url, '
+        'case when is_current is not false then email_source_url end as email_source_url from gold.contact_official',
     'person_government':
         'select person_id, master_person_id, full_name, title, jurisdiction, '
         'jurisdiction_id, office, state_code, state, party, district, '
