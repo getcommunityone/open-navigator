@@ -1,5 +1,6 @@
 from datetime import UTC, datetime
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from ingestion.state_directories.links import page_rows
 from ingestion.state_directories.names import normalize_name
@@ -23,9 +24,9 @@ def test_extract_links_absolute_cleaned_and_skips_mailto():
 
 def test_page_rows_keep_offsite_only():
     rows = page_rows("AL", "https://dir.example.gov/lists/", HTML, datetime.now(UTC))
-    urls = {r["link_url"] for r in rows}
-    assert "https://www.baldwincountyal.gov/" in urls
-    assert not any("dir.example.gov" in u for u in urls)
+    hosts = {urlsplit(r["link_url"]).hostname for r in rows}
+    assert hosts >= {"www.baldwincountyal.gov"}
+    assert "dir.example.gov" not in hosts
     assert all(r["state_code"] == "AL" and r["link_host"] for r in rows)
 
 

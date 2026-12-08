@@ -40,7 +40,7 @@ def test_403_over_vpn_then_200_from_home_line_is_served_and_the_host_stays_direc
     f = _fetcher(_vpn({}), _home(200, calls))
     outcome, resp = asyncio.run(f.fetch("https://dos.example.gov/dir"))
     assert outcome == "ok" and isinstance(resp, httpx.Response)
-    assert "dos.example.gov" in f.direct_hosts and not f.blocked
+    assert set(f.direct_hosts) == {"dos.example.gov"} and not f.blocked
     outcome2, _ = asyncio.run(f.fetch("https://dos.example.gov/counties"))
     assert outcome2 == "ok" and calls.count("/counties") == 1
 
