@@ -141,7 +141,7 @@ boards), with each meeting's place (`st_fips`), date, government type and YouTub
 - **Dataverse:** https://dataverse.harvard.edu/dataset.xhtml?persistentId=doi:10.7910/DVN/NJTBEM
 - **Version we load:** 27, released 7 December 2026. It has 308,637 meetings from 2008 to June 2026: a metadata file
   (`meta_localview.parquet`) and three tar files of captions, one gzipped `<channel_id>__<id>.txt.gz` per meeting.
-  Meetings with no YouTube captions carry "<No transcript available>".
+  Meetings with no YouTube captions carry `<No transcript available>`.
 - **License:** CC0 1.0 (public domain dedication). We credit LocalView anyway.
 - **Loader:** `python -m ingestion.localview.dataverse --meta` (meetings into `bronze.bronze_events_localview`) and
   `--transcripts` (captions streamed from Dataverse into `bronze.bronze_event_youtube_transcript` with
