@@ -269,3 +269,46 @@ describe('QuoteCard speaker first (#2450, the map quote cards)', () => {
     expect(css).not.toMatch(/letter-spacing/)
   })
 })
+
+// Test-only wording: nothing here is served by the app.
+describe('QuoteCard layout="media-meta-quote" (#2609)', () => {
+  const long = 'we came tonight to talk about the <mark>short-term rental</mark> rules. ' + 'Every word is shown. '.repeat(30) + 'The end.'
+  const card = (o: Partial<Parameters<typeof QuoteCard>[0]> = {}) =>
+    renderToStaticMarkup(
+      <QuoteCard layout="media-meta-quote" compact speakerFirst place="Testville, MS" date="2026-05-07" meeting="City Council" counts="Mississippi · 119 meetings" quote={long} videoId="7VghnjHd_1w" startSeconds={60} speakerName="Test F." {...o}>
+        <button type="button">Click Mississippi to see its counties</button>
+      </QuoteCard>,
+    )
+
+  it('puts the video and its details in one row, then the speaker and the full quote', () => {
+    const html = card()
+    const at = (s: string) => html.indexOf(s)
+    expect(html).toContain('data-layout="media-meta-quote"')
+    // Order: media, the place and count line, the meeting and date, the drill link, then the speaker and the quote.
+    expect(at('hqdefault.jpg')).toBeGreaterThan(-1)
+    expect(at('hqdefault.jpg')).toBeLessThan(at('Mississippi · 119 meetings'))
+    expect(at('Mississippi · 119 meetings')).toBeLessThan(at('City Council · Testville, MS · May 7, 2026'))
+    expect(at('City Council · Testville, MS · May 7, 2026')).toBeLessThan(at('Click Mississippi'))
+    expect(at('Click Mississippi')).toBeLessThan(at('Test F.:'))
+    expect(at('Test F.:')).toBeLessThan(at('we came tonight'))
+    // The quote is the API's whole passage, with no ellipsis added.
+    expect(html).toContain('The end.')
+    expect(html).not.toContain('…')
+    expect(html).toMatch(/<mark[^>]*>short-term rental<\/mark>/)
+  })
+
+  it('says "Speaker not named in the record:" when the record names no one', () => {
+    const html = card({ speakerName: null })
+    expect(html).toContain('Speaker not named in the record:')
+    expect(html.indexOf('Speaker not named in the record:')).toBeLessThan(html.indexOf('we came tonight'))
+  })
+
+  it('without the counts line, the place leads the details', () => {
+    const html = card({ counts: null })
+    expect(html.indexOf('Testville, MS')).toBeLessThan(html.indexOf('City Council · May 7, 2026'))
+  })
+
+  it('a card with no video keeps the stacked layout', () => {
+    expect(card({ videoId: null })).not.toContain('data-layout="media-meta-quote"')
+  })
+})
