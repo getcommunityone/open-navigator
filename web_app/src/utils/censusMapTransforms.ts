@@ -149,6 +149,9 @@ export function bubbleRadiusPx(
  * Radius in px of a bubble for a count (#2402): the Census bubble map's square-root scale, so the bubble's AREA follows the
  * count. A count of 0 or none has no bubble (0); the largest count in the set gets `rMax`; any positive count is at least `rMin`.
  */
+/** #2548: every town mark on a story map is this one dot size (px); a mark is never sized by its meeting count. */
+export const TOWN_DOT_PX = 6
+
 export function countBubbleRadiusPx(count: number | null | undefined, max: number, rMin = 4, rMax = 20): number {
   if (count == null || !Number.isFinite(count) || count <= 0 || !(max > 0)) return 0
   const t = Math.sqrt(Math.min(1, count / max))
