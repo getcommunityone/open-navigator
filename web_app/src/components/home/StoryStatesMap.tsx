@@ -45,6 +45,7 @@ import LayerSwitch from '../stance/LayerSwitch'
 import SiteMarks, { StateSiteBubbles } from '../stance/SiteMarks'
 import SiteCard, { useSiteCard } from '../stance/SiteCard'
 import { isTouchOnly, prefersStillMedia } from '../../utils/touchOnly'
+import { useFingerPress } from '../../hooks/useFingerPress'
 import { isCurrentPage } from '../../utils/currentPage'
 import { useMapKeyboard, westToEast } from '../../hooks/useMapKeyboard'
 import { STANCE_ORDER, bandSides, speakersOf, stanceCount, type Stance, type StanceCounts } from '../../utils/boxSplit'
@@ -450,6 +451,8 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   }
   useEffect(() => keepCard, [])
   const touch = isTouchOnly()
+  // #1252: a finger tap on a hover-capable device (touch laptop, iPad with a trackpad) is read from the press, not (hover).
+  const finger = useFingerPress()
   // Stable handlers for the boxes (see StateBox): they call whatever this render's closures are.
   const boxActs = useRef<{ enter: (i: number) => void; pick: (i: number) => void }>({ enter: () => {}, pick: () => {} })
   const boxEnter = useCallback((i: number) => boxActs.current.enter(i), [])
@@ -861,7 +864,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   }
   boxActs.current = {
     enter: (i) => {
-      if (isDrilling()) return
+      if (isDrilling() || finger.fingerNow()) return
       keepCard()
       keyNav.pointed()
       const c = boxes[i]?.code
@@ -918,6 +921,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
     <div
       ref={mapWrapRef}
       className="map-fade-in"
+      onPointerDownCapture={finger.onPointerDownCapture}
       onMouseLeave={hideSoon}
       onMouseEnter={() => {
         keepCard()
@@ -958,6 +962,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
               touch
                 ? undefined
                 : () => {
+                    if (finger.fingerNow()) return
                     keepCard()
                     keyNav.pointed()
                     setHover(firstBox.get(zoom.stateCode) ?? null)

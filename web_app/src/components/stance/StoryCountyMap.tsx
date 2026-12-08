@@ -46,6 +46,7 @@ import { dataCenterQuoteNote } from '../../utils/topicPositions'
 import { MAP_CARD_EXCERPT_CHARS, resolveVideoId, startFromUrl } from './quoteCardUtils'
 import type { MapPassage } from './StoryDotMap'
 import { isTouchOnly, prefersStillMedia } from '../../utils/touchOnly'
+import { useFingerPress } from '../../hooks/useFingerPress'
 import { useMapKeyboard, westToEast } from '../../hooks/useMapKeyboard'
 import { useChartWidth } from './useChartWidth'
 import { pickInsight, type InsightInput } from '../../utils/chartInsight'
@@ -433,11 +434,14 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     }
   }, [placed])
   const touch = isTouchOnly()
+  // #1252: a finger tap on a hover-capable device is a touch too (no card, no pinned card); read from the press, not (hover).
+  const finger = useFingerPress()
+  const touchNow = () => touch || finger.fingerNow()
   // A click keeps a county's card open (and the rest of the map dimmed) only when it has a card to keep (#2068). A county with
   // no passage to show is just hovered: it clears as the pointer leaves, and the map is never left faded around it.
   const hasCard = (id: string) =>
     (passages ?? []).some((m) => m.evidence && (placed?.byCounty.get(id) ?? []).some((p) => norm(p.jurisdiction_name) === norm(m.jurisdiction_name)))
-  const pinCounty = (id: string) => pin(!touch && keepOpen && hasCard(id) ? id : null)
+  const pinCounty = (id: string) => pin(!touchNow() && keepOpen && hasCard(id) ? id : null)
   const keyNav = useMapKeyboard<string>({
     keys: order,
     active: hover,
@@ -446,7 +450,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     // Enter drills like a click (#1307), when the page drills.
     onActivate: !onDrill
       ? (id) => {
-          if (!touch && keepOpen) pinCounty(id)
+          if (!touchNow() && keepOpen) pinCounty(id)
           if (onTown) pickPlace(id, null)
           setHover(id)
         }
@@ -557,6 +561,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   // The pointer entered a county. With a card up in the slot, a county that has no card of its own waits a moment before it
   // replaces the shown one (#1715), so a mouse crossing the map to the card's button doesn't lose the card on the way.
   const enterCounty = (id: string) => {
+    if (finger.fingerNow()) return
     keepCard()
     keyNav.pointed()
     const wait = cardHoldDelay({
@@ -579,7 +584,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     [...(byCounty.get(id) ?? [])].filter((p) => p.jurisdiction_type !== 'county').sort((a, b) => b.meetings - a.meetings)[0]
   const clickCounty = (id: string, placeId: string | null = null) => {
     if (!onDrill) {
-      if (!touch && keepOpen) pinCounty(id)
+      if (!touchNow() && keepOpen) pinCounty(id)
       if (onTown) pickPlace(id, placeId)
       return setHover(id)
     }
@@ -851,6 +856,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     <figure
       className="stance-map stance-map--county map-fade-in"
       aria-labelledby={labelledBy}
+      onPointerDownCapture={finger.onPointerDownCapture}
       onMouseLeave={leaveMap}
       onMouseEnter={() => {
         keepCard()
