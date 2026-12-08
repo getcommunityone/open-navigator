@@ -3825,7 +3825,9 @@ html.stance-snap .stance-intro {
 @container (min-width: 600px) {
   .stance-map-layout[data-shape='tall'] {
     display: grid;
-    grid-template-columns: auto minmax(200px, 1fr);
+    /* #2443 (owner: "too narrow for this map and you can't read the long questions"): the side column keeps at least
+       300px; the map gives up width for it (see .stance-map-fit below). */
+    grid-template-columns: auto minmax(300px, 1fr);
     grid-template-rows: auto auto 1fr;
     grid-template-areas:
       'stage head'
@@ -3851,8 +3853,20 @@ html.stance-snap .stance-intro {
   /* Beside the map, nothing sits above it: the map takes the screen's height below the bars, up to 60% of the width. */
   .stance-map-layout[data-shape='tall'] .stance-map-fit {
     --map-chrome: 200px;
-    width: min(60cqi, calc((100svh - var(--map-chrome)) * var(--map-ar, 1)));
+    width: min(60cqi, calc(100cqi - 328px), calc((100svh - var(--map-chrome)) * var(--map-ar, 1)));
     margin: 0;
+  }
+  /* #2443: beside the map, the Question label sits above its menu and the menu spans the column, so a long question
+     shows as much as the column allows (the whole question is in the tooltip and the summary line). */
+  .stance-map-layout[data-shape='tall'] .topic-question-menu {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+    gap: 2px;
+  }
+  .stance-map-layout[data-shape='tall'] .topic-question-menu .folio-select {
+    width: 100%;
   }
   .stance-map-layout[data-shape='tall'] .stance-map-legend {
     flex-direction: column;
