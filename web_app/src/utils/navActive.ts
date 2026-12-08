@@ -1,11 +1,12 @@
 // Which header link is lit (#1191, #1513). Pure, so the rule is tested without rendering the header.
 // On home the links name page sections, so the one in view is lit (scroll-spy); elsewhere the route decides.
 
-export type NavKey = 'home' | 'stories' | 'search' | 'how'
+export type NavKey = 'home' | 'stories' | 'places' | 'search' | 'how'
 
 /** Home section ids the header's scroll-spy watches, and the link each lights. */
 export const HOME_SECTION_NAV: Record<string, NavKey> = {
   'data-stories': 'stories',
+  places: 'places',
   search: 'search',
   'how-it-works': 'how',
 }

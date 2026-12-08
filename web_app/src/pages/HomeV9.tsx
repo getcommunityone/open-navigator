@@ -1685,6 +1685,10 @@ export default function HomeV9() {
             signal for the user rather than a pair of dead-end empty states.
             The shared time-window selector moves into that fallback header so
             Money Moves below always keeps its control. ── */}
+        <section id="places" style={{ scrollMarginTop: 'calc(var(--site-header-h, 104px) + 8px)' }}>
+        <h2 className="font-display" style={{ fontSize: 26, fontWeight: 700, margin: '30px 0 0', color: '#1c1917' }} data-testid="places-heading">
+          {national || !stateCode ? 'National' : city ? `${city}, ${stateCode}` : stateCode}
+        </h2>
         {(() => {
           const contestedLens = lensById['contested']
           const flagsLens = lensById['flags']
@@ -1915,6 +1919,7 @@ export default function HomeV9() {
             </>
           )
         })()}
+        </section>
 
         {/* ── Money Moves — compact one-line summary (REAL /api/money-flow
             headline figure) that drills down into the full tabbed Sankey in a
