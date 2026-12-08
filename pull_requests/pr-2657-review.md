@@ -1,49 +1,25 @@
 ---
 pr: 2657
+issue: 1687
 branch: fix/1687-single-series-navy
 title: "fix(stories): single-series chart marks are navy, so teal only ever means Spoke for"
 author: jcbowyer
 reviewed_at: 2026-12-08
-reviewer: github-actions
-head_sha: 343b58ee6c9ed518b1d96701bfe43f96efb21d91
-verdict: approve
+reviewer: claude-code (/pr-review)
+verdict: approve-with-nits
 ---
 
 # PR Review: fix(stories): single-series chart marks are navy, so teal only ever means Spoke for
 
 ## Summary
 
-Automated review (#648) for PR #2657 on `fix/1687-single-series-navy`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Rule (a): single-series marks, the legends that match them, the bill stages, and the map's pin and hover cue read one --series navy. Stance marks, focus rings and links are unchanged. The new test fails on main (3 of 4) and passes here. The full suite and tsc are clean. Nits: no browser screenshots were taken, and the home map's pin and cue change colour, which the 9/10 rounds may re-score.
 
-## Scope of Change
+## Rubric
 
-- `web_app/src/components/home/StoryStatesMap.tsx`
-- `web_app/src/components/stance/DumbbellRows.tsx`
-- `web_app/src/components/stance/FitDisplay.tsx`
-- `web_app/src/components/stance/HeatYearBoxes.tsx`
-- `web_app/src/components/stance/TimelineChart.tsx`
-- `web_app/src/components/stance/UnitMatrixChart.tsx`
-- `web_app/src/components/stance/storyCharts.css`
-- `web_app/src/styles/stance.css`
-- `web_app/src/utils/houseTheme.ts`
-- `web_app/src/utils/singleSeriesColour.test.ts`
-- `web_app/src/utils/topicPolicy.ts`
-- `web_docs/docs/development/site-usability-refactor-design.md`
-- `web_docs/docs/guides/data-stories.md`
-
-## CI Status
-
-See the PR checks on `343b58ee6c9e`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+- **Issue first / branch / PR body:** #1687 has its four parts; the branch is `fix/1687-single-series-navy`; the body names the issue.
+- **Decision recorded:** on a page under `web_docs/docs/development/` (or the governing page), with a dated line on the issue (AGENTS.md "Decisions are written down").
+- **No fabricated data, privacy or secrets problems:** none.
 
 ## Findings
 
@@ -53,12 +29,12 @@ None.
 
 ### 🟡 Should fix (Important)
 
-None from automated heuristics.
+None.
 
 ### 🔵 Nit (Minor)
 
-None from automated heuristics.
+- See the summary: no screenshots, and the home pin and cue colours change.
 
 ## Verdict
 
-**approve**
+**approve-with-nits**
