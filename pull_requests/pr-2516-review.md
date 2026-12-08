@@ -4,51 +4,31 @@ branch: fix/2515-callout-public-officials
 title: "fix(maps): drilled callout shows public and officials for/against in colour; state rows only on the state (#2515)"
 author: jcbowyer
 reviewed_at: 2026-12-08
-reviewer: github-actions
-head_sha: ff087db3ce5a43a9c65d43456a214182ce284667
+reviewer: claude (coordinator review, replaces the heuristic bot file)
+head_sha: 4cafe77be
 verdict: approve
 ---
 
-# PR Review: fix(maps): drilled callout shows public and officials for/against in colour; state rows only on the state (#2515)
+# PR Review: #2516
 
-## Summary
+## Scans
+- Secrets: none.
+- Fabricated data: none. The counts come from /places for each side, and a side that isn't read says 'not read yet', never 0.
+- Personal data: none. The counts are meetings, with no names.
+- Destructive changes: none.
 
-Automated review (#648) for PR #2516 on `fix/2515-callout-public-officials`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
-
-## Scope of Change
-
-- `web_app/src/components/home/HomeShapeMap.tsx`
-- `web_app/src/components/home/shapeMeasure.test.ts`
-- `web_app/src/components/home/shapeMeasure.ts`
-
-## CI Status
-
-See the PR checks on `ff087db3ce5a`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+## Verified
+- The second /places request reuses the same query key as the map's own query for the side in view, so it adds one request per drilled state.
+- The callout's state rows (p.kpis) are hidden under a hovered county, which fixes the scope-label mismatch (web_app/CLAUDE.md).
+- A visual check on /?map_state=AL against the local API shows both rows in colour. 154 home tests pass, tsc is clean, and CI is green.
 
 ## Findings
-
-### 🔴 Blocking (Critical)
-
+### 🔴 Blocking
+None.
+### 🟡 Should fix
+None.
+### 🔵 Nit
 None.
 
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
 ## Verdict
-
 **approve**
