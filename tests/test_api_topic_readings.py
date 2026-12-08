@@ -324,10 +324,11 @@ def test_state_map_v4_reads_the_side_and_gates(monkeypatch):
     count_sql, count_params = next(c for c in conn.calls if "AS read_meetings" in c[0])
     assert "r.axis IN ('officials')" in count_sql
     gate = next(c for c in conn.calls if "proposition_area_summary" in c[0] and "a.axis" in c[0])
-    assert gate[1][3] == ["officials"] and gate[1][4] == P1  # nothing contested in the fake summary: p1
-    assert body["default_reason"] == "fallback_p1" and body["contested"] is False
-    assert count_params[2] == P1
-    assert body["proposition"] == P1 and [p["slug"] for p in body["propositions"]] == [P1, P2]
+    # #2592: every question of the topic has a colour direction, so the default is All questions, merged by colour.
+    assert gate[1][3] == ["officials"] and gate[1][4] == tr.ALL_QUESTIONS
+    assert body["default_reason"] == "all_questions" and body["contested"] is False
+    assert count_params[2] == tr.ALL_QUESTIONS
+    assert body["proposition"] == tr.ALL_QUESTIONS and [p["slug"] for p in body["propositions"]] == [P1, P2]
 
 
 def test_requested_proposition_is_used_and_a_foreign_one_is_422(monkeypatch):
@@ -529,3 +530,75 @@ def test_default_proposition_endpoint_returns_the_scope_pick(monkeypatch):
     body = resp.json()
     assert (body["proposition"], body["default_reason"], body["contested_counts"]) == (P3, "most_contested", {"for": 15, "against": 15})
     assert seen["state_code"] == "CA" and seen["city_like"] and seen["requested"] is None
+
+
+# --- #2592: All questions, merged by colour ------------------------------------------------------------------------
+
+DC1, DC3 = "data-centers.p1-approve-project", "data-centers.p3-mitigation"  # support, restrict
+BIKE = ["bike-lanes.p1-add-lane", "bike-lanes.p2-remove-lane"]  # no hand-set direction
+
+
+def test_direction_table_equals_the_web_app_table():
+    """api PROPOSITION_DIRECTION mirrors web_app/src/utils/propositionColor.ts exactly (slug -> support | restrict)."""
+    import pathlib
+    import re as _re
+
+    ts = (pathlib.Path(__file__).resolve().parents[1] / "web_app/src/utils/propositionColor.ts").read_text()
+    body = ts.split("PROPOSITION_DIRECTION", 1)[1].split("\n}\n", 1)[0]
+    web = dict(_re.findall(r"'([a-z0-9.\-]+)':\s*(support|restrict)\(", body))
+    assert web and web == tr.PROPOSITION_DIRECTION
+
+
+def test_all_questions_turns_a_restrict_question_round():
+    # For a support question is teal; for a restrict question (conditions on the data center) is red.
+    assert tr.all_questions_side_stance(TopicSide.public, [(DC1, P, "for_only", True)]) == "for"
+    assert tr.all_questions_side_stance(TopicSide.public, [(DC3, P, "for_only", True)]) == "against"
+    assert tr.all_questions_side_stance(TopicSide.public, [(DC3, P, "against_only", True)]) == "for"
+    assert tr.colour_side(DC3, "for") == "against" and tr.colour_side(DC1, "for") == "for"
+
+
+def test_all_questions_counts_a_meeting_with_both_sides_as_split():
+    # Teal on p1 and red on p3 (for its conditions) in one meeting: split, not a cancel-out and not two meetings.
+    rows = [(DC1, P, "for_only", True), (DC3, P, "for_only", True)]
+    assert tr.all_questions_side_stance(TopicSide.public, rows) == "split"
+    # Both teal-side (for p1, against p3's conditions) stays teal.
+    same = [(DC1, P, "for_only", True), (DC3, P, "against_only", True)]
+    assert tr.all_questions_side_stance(TopicSide.public, same) == "for"
+    # Silent and thin readings follow the usual rule.
+    assert tr.all_questions_side_stance(TopicSide.public, [(DC1, P, "did_not_speak", True), (DC3, P, "for_only", False)]) == "silent"
+
+
+def test_all_questions_sql_swaps_only_the_restrict_slugs():
+    sql = tr.v4_stance_ctes(TopicSide.public, "$3")
+    assert "$3::text = 'all' OR r.proposition_slug = $3::text" in sql
+    assert f"'{DC3}'" in sql and f"'{DC1}'" not in sql  # only restrict slugs are listed for the swap
+    assert "has_enough" in sql
+    assert "$4::text = 'all'" in tr.PLACE_GATE_SQL and "$5::text = 'all'" in tr.AREA_GATE_SQL
+    area = tr.all_area_gate_sql()
+    assert "jurisdiction_county_crosswalk" in area and "bool_or(g.publishable)" in area and "$5::text = 'all'" in area
+    assert "for_m" in tr.divergence_all_src_sql()
+
+
+def test_all_questions_is_the_default_only_where_every_question_has_a_direction():
+    assert tr.merges_by_colour([DC1, DC3]) and not tr.merges_by_colour([DC1, BIKE[0]]) and not tr.merges_by_colour([])
+    ch = _resolve([DC1, DC3], None, topic_id=100001)
+    assert (ch.slug, ch.default_reason) == ("all", "all_questions")
+    assert _resolve([DC1, DC3], "all", topic_id=100001).slug == "all"
+    from fastapi import HTTPException
+
+    with pytest.raises(HTTPException) as e:
+        _resolve(BIKE, "all", topic_id=100020)
+    assert e.value.status_code == 422
+    assert _resolve(BIKE, None, topic_id=100020).slug == BIKE[0]  # no direction: the per-question default stays
+    assert _resolve([], "all") is None  # a v1 topic: nothing to merge
+
+
+def test_all_questions_area_rows_use_merged_silent_and_summary_presence():
+    row = {
+        "area_id": "01003", "area_name": "Baldwin County", "axis": P, "meetings_read": 6, "meetings_enough_evidence": 4,
+        "for_only_meetings": 0, "against_only_meetings": 1, "both_heard_meetings": 0, "silent_meetings": 3,
+        "meets_floor": False, "validation_passed": True, "publishable": False, "has_summary": True,
+    }
+    a = topics._area_reading(row, "county")
+    assert (a.against_meetings, a.silent_meetings, a.publish_reason) == (1, 3, "below_floor")
+    assert tr.publish_gate({**row, "has_summary": False}) == (False, "no_reading")

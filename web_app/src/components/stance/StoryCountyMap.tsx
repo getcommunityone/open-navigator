@@ -29,6 +29,7 @@ import {
 import type { PublishReason, TopicAreaReading, TopicCompare, TopicDivergence, TopicNeutral, TopicSide } from '../../api/topics'
 import NotCheckedPattern from '../home/NotCheckedPattern'
 import { restrictsTopic } from '../../utils/propositionColor'
+import type { ColourWords } from '../../utils/allQuestionsWords'
 import { BOX_COLORS, LEGEND_LABEL, featPath, positionLine, stanceLine } from '../home/StoryStatesMap'
 import type { TopicPositions } from '../../utils/topicPositions'
 import {
@@ -169,6 +170,8 @@ interface Props {
     question?: string | null
     /** The proposition's slug (#2134): a restrict proposition draws for = red, against = teal. */
     proposition?: string | null
+    /** #2592: under All questions, what teal and red mean across the topic's questions (the key's words). */
+    colourWords?: ColourWords | null
   } | null
   /** The Compare menu (#2038), in the frame's top-right control slot. */
   compareControl?: ReactNode
@@ -815,7 +818,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const fullKey: LegendItem[] = positionReading
     ? [
         ...(scopeCity ? [{ key: 'focus', label: `${scopeCity}’s county`, color: '#0f172a', shape: 'hatch' as const }] : []),
-        ...countyReadingKey({ divergence: showDivergenceKey ? positionReading?.neutral ?? 'exclude' : null, question: positionReading?.question, restrict }),
+        ...countyReadingKey({ divergence: showDivergenceKey ? positionReading?.neutral ?? 'exclude' : null, question: positionReading?.question, restrict, colourWords: positionReading?.colourWords }),
         ...(rings.some((g) => isSchoolDistrict(g.place)) ? [{ key: 'school', label: SCHOOL_RING_LABEL, color: HOUSE_THEME.ramp[5] ?? '#0f766e', shape: 'box' as const }] : []),
       ]
     : [

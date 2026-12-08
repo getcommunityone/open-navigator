@@ -16,6 +16,8 @@ import {
 import CompareMenu from '../components/stance/CompareMenu'
 import QuestionMenu from '../components/stance/QuestionMenu'
 import { topicStanceForMap } from '../utils/topicStance'
+import { ALL_QUESTIONS, mergesByColour } from '../utils/propositionColor'
+import { colourWordsFor } from '../utils/allQuestionsWords'
 
 /**
  * What a topic story's map reads (#2038, #2042): the Compare menu's choice from the URL (`?compare=`, `&neutral=`, old `?side=`),
@@ -29,7 +31,11 @@ import { topicStanceForMap } from '../utils/topicStance'
  */
 export function askedProposition(url: string | undefined, topicSlugs: readonly string[] | undefined, listFailed: boolean): { asked: string | undefined; foreign: boolean } {
   if (!url) return { asked: undefined, foreign: false }
-  if (topicSlugs) return topicSlugs.includes(url) ? { asked: url, foreign: false } : { asked: undefined, foreign: true }
+  // #2592: `all` belongs to every topic whose questions all have a colour direction.
+  if (topicSlugs) {
+    const ok = url === ALL_QUESTIONS ? mergesByColour(topicSlugs) : topicSlugs.includes(url)
+    return ok ? { asked: url, foreign: false } : { asked: undefined, foreign: true }
+  }
   return { asked: listFailed ? url : undefined, foreign: false }
 }
 
@@ -78,7 +84,9 @@ export function useTopicReading({
     )
   }, [foreignAsked, setSp])
   const pickSettled = !defaultQ.isPending
-  const propositionParam = askedParam ?? defaultQ.data?.proposition ?? undefined
+  // #2592 (owner, 2026-12-08: "probably should default to all questions per topic"): with no `?proposition=`, a topic whose
+  // questions all have a colour direction opens on All questions; the scope's most contested pick is used only elsewhere.
+  const propositionParam = askedParam ?? (mergesByColour(topicSlugs) ? ALL_QUESTIONS : defaultQ.data?.proposition ?? undefined)
   // Divergence: public vs. voting officials per state, for the same proposition as the map. It also says whether the officials'
   // readings are validated: All comments reads the public alone until they are. The previous answer is kept while a changed
   // "Exclude neutral" refetches, so the side the page reads never flips back and forth.
@@ -163,6 +171,8 @@ export function useTopicReading({
   // Only while the map's data is the question the URL names: during a switch the page keeps neither question's words.
   const showingAsked = !askedParam || stanceQ.data?.proposition === askedParam
   const chosenQuestion = v4 && showingAsked ? propositionLabel : null
+  /** #2592: under All questions, what teal and red mean across the topic's questions (null for one question). */
+  const colourWords = v4 ? colourWordsFor(stanceQ.data?.proposition, stanceQ.data?.propositions) : null
   const positionReading = v4
     ? {
         notChecked: anyNotChecked((stanceQ.data?.by_state ?? []).map((st) => compareReading(stateReading(st), compare, officialsValidated))),
@@ -170,6 +180,7 @@ export function useTopicReading({
         neutral: choice.neutral,
         question: propositionLabel,
         proposition: stanceQ.data?.proposition ?? null,
+        colourWords,
       }
     : null
   // "Voting officials" and "Divergence" say "not checked yet" until the officials axis is validated (#2038, owner 5 Dec).
@@ -200,7 +211,7 @@ export function useTopicReading({
     <p className="mt-1 text-xs text-stone-600" data-testid="reading-side-label">
       {compareScopeLabel(choice)}
       {choice.compare === 'divergence' ? '' : ` · ${neutralScopeNote(choice)}`}
-      {propositionLabel ? ` · Showing: ${propositionLabel}` : ''}
+      {propositionLabel ? ` · Showing: ${propositionLabel}` : colourWords ? ' · Showing: All questions, each meeting coloured by the side it took across them' : ''}
       {statusLine ? `. ${statusLine}.` : ''}
     </p>
   ) : null

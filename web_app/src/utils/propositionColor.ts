@@ -59,3 +59,10 @@ export const propositionDirection = (slug: string | null | undefined): Propositi
 
 /** True where the proposition's action is itself a restriction, so for = red and against = teal. */
 export const restrictsTopic = (slug: string | null | undefined): boolean => propositionDirection(slug) === 'restrict'
+
+/** The reserved `?proposition=` value for "All questions" (#2592): every question of the topic, merged by colour. */
+export const ALL_QUESTIONS = 'all'
+
+/** True when every question has a hand-set direction above, so the topic can be read as All questions (the API's rule). */
+export const mergesByColour = (slugs: readonly string[] | null | undefined): boolean =>
+  Boolean(slugs?.length) && slugs!.every((s) => s in PROPOSITION_DIRECTION)

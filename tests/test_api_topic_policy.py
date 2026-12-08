@@ -297,14 +297,15 @@ def test_v4_positions_use_the_caption_keys_and_the_default_proposition(monkeypat
     ]
     conn = _V4Conn(rows)
     body = _get(monkeypatch, conn, "/api/topics/homelessness-and-shelters/positions", {"state": "al"}).json()
-    assert body["reading"] == "v4" and body["side"] == "public" and body["proposition"] == P1
+    # #2592: the default is All questions where every question has a colour direction.
+    assert body["reading"] == "v4" and body["side"] == "public" and body["proposition"] == "all"
     assert body["scale"] == "lean" and body["available"] is True
     assert body["read_meetings"] == 148 and body["did_not_speak"] == 145 and body["spoke_meetings"] == 3
     assert [(o["key"], o["meetings"]) for o in body["options"]] == [
         ("mostly_supportive", 2), ("mixed", 0), ("mostly_opposed", 1),
     ]
     sql, params = next(c for c in conn.calls if "AS spoke_states" in c[0])
-    assert params == (100018, P1, "AL") and "s.pub" in sql
+    assert params == (100018, "all", "AL") and "s.pub" in sql
 
 
 def test_v4_positions_side_and_proposition_choose_the_reading(monkeypatch) -> None:

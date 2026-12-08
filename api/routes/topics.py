@@ -344,7 +344,7 @@ class TopicMeetingList(BaseModel):
     proposition: Optional[str] = None
     # #2101: how the proposition was chosen. "explicit" (?proposition=), "most_contested" (the scope's pick) or
     # "fallback_p1" (nothing contested in this scope yet). contested_counts = the pick's {for, against} public meetings.
-    default_reason: Optional[Literal["most_coloured", "most_contested", "fallback_p1", "explicit", "unavailable"]] = None
+    default_reason: Optional[Literal["all_questions", "most_coloured", "most_contested", "fallback_p1", "explicit", "unavailable"]] = None
     contested: bool = False
     contested_counts: Optional[Dict[str, int]] = None
     count_unit: Optional[Literal["areas", "meetings"]] = None
@@ -671,8 +671,8 @@ async def list_topic_meetings(
     proposition: Optional[str] = Query(
         None,
         description="The one proposition the stance chip is read on (full slug, e.g. "
-        "'homelessness-and-shelters.p2-add-new-capacity'; #2016). Default: the most contested proposition for the scope (#2101), else the topic's p1. 422 if it is not one of the "
-        "topic's propositions. Propositions point in opposite directions and are never merged.",
+        "'homelessness-and-shelters.p2-add-new-capacity'; #2016). 'all' (#2592) reads every question merged by colour, and is the default where every question has a colour direction; else the default is the most contested proposition for the scope (#2101), else the topic's p1. 422 if it is not one of the "
+        "topic's propositions. Propositions point in opposite directions: raw for/against is never merged; 'all' merges by colour.",
     ),
 ) -> TopicMeetingList:
     """Meetings whose transcript matched a curated topic's keywords, each with its highlighted verbatim passage, who said
@@ -1100,7 +1100,7 @@ class TopicStanceMap(BaseModel):
     propositions: List[PropositionRef] = []
     # #2101: how the proposition was chosen. "explicit" (?proposition=), "most_contested" (the scope's pick) or
     # "fallback_p1" (nothing contested in this scope yet). contested_counts = the pick's {for, against} public meetings.
-    default_reason: Optional[Literal["most_coloured", "most_contested", "fallback_p1", "explicit", "unavailable"]] = None
+    default_reason: Optional[Literal["all_questions", "most_coloured", "most_contested", "fallback_p1", "explicit", "unavailable"]] = None
     contested: bool = False
     contested_counts: Optional[Dict[str, int]] = None
     count_unit: Optional[Literal["areas", "meetings"]] = None
@@ -1192,7 +1192,7 @@ class TopicDefaultProposition(BaseModel):
     topic_id: int
     proposition: Optional[str] = None  # None: a v1 topic with no proposition readings
     propositions: List[PropositionRef] = Field(default_factory=list)
-    default_reason: Optional[Literal["most_coloured", "most_contested", "fallback_p1", "explicit", "unavailable"]] = None
+    default_reason: Optional[Literal["all_questions", "most_coloured", "most_contested", "fallback_p1", "explicit", "unavailable"]] = None
     contested: bool = False
     contested_counts: Optional[Dict[str, int]] = None
     count_unit: Optional[Literal["areas", "meetings"]] = None
@@ -1236,7 +1236,7 @@ async def topic_state_map(
     ),
     proposition: Optional[str] = Query(
         None,
-        description="The one proposition to read (full slug; #2016). Default: the most contested proposition for the scope (#2101), else the topic's p1. 422 if it is not one of "
+        description="The one proposition to read (full slug; #2016). 'all' (#2592) reads every question merged by colour, and is the default where every question has a colour direction; else the default is the most contested proposition for the scope (#2101), else the topic's p1. 422 if it is not one of "
         "the topic's propositions.",
     ),
 ) -> TopicStanceMap:
@@ -1350,7 +1350,7 @@ class TopicPlaces(BaseModel):
     propositions: List[PropositionRef] = []
     # #2101: how the proposition was chosen. "explicit" (?proposition=), "most_contested" (the scope's pick) or
     # "fallback_p1" (nothing contested in this scope yet). contested_counts = the pick's {for, against} public meetings.
-    default_reason: Optional[Literal["most_coloured", "most_contested", "fallback_p1", "explicit", "unavailable"]] = None
+    default_reason: Optional[Literal["all_questions", "most_coloured", "most_contested", "fallback_p1", "explicit", "unavailable"]] = None
     contested: bool = False
     contested_counts: Optional[Dict[str, int]] = None
     count_unit: Optional[Literal["areas", "meetings"]] = None
@@ -1609,7 +1609,10 @@ def _area_reading(r: Any, level: str) -> TopicAreaReading:
         for_meetings=int(r["for_only_meetings"] or 0),
         against_meetings=int(r["against_only_meetings"] or 0),
         split_meetings=int(r["both_heard_meetings"] or 0),
-        silent_meetings=readings.silent_from_label_counts(r["label_counts"], axis),
+        silent_meetings=(
+            int(r["silent_meetings"] or 0) if "silent_meetings" in r.keys()  # noqa: SIM118 (asyncpg Record). All questions: merged per meeting (#2592)
+            else readings.silent_from_label_counts(r["label_counts"], axis)
+        ),
         publishable=ok,
         publish_reason=reason,
     )
@@ -1692,7 +1695,7 @@ async def topic_places(
     ),
     proposition: Optional[str] = Query(
         None,
-        description="The one proposition to read (full slug; #2016). Default: the most contested proposition for the scope (#2101), else the topic's p1. 422 if it is not one of "
+        description="The one proposition to read (full slug; #2016). 'all' (#2592) reads every question merged by colour, and is the default where every question has a colour direction; else the default is the most contested proposition for the scope (#2101), else the topic's p1. 422 if it is not one of "
         "the topic's propositions.",
     ),
 ) -> TopicPlaces:
@@ -1720,8 +1723,10 @@ async def topic_places(
                     place_gate = await readings.fetch_gate(
                         conn, readings.PLACE_GATE_SQL, topic_id, state_code, axes, choice.slug
                     )
+                    # #2592: All questions rolls the merged readings up itself (the summary is per question).
+                    area_sql = readings.all_area_gate_sql() if choice.slug == readings.ALL_QUESTIONS else readings.AREA_GATE_SQL
                     area_gate = await readings.fetch_gate(
-                        conn, readings.AREA_GATE_SQL, topic_id, state_code, ["county", "state"], axes, choice.slug
+                        conn, area_sql, topic_id, state_code, ["county", "state"], axes, choice.slug
                     )
         except HTTPException:
             raise
@@ -1771,7 +1776,7 @@ class TopicDivergence(BaseModel):
     proposition: Optional[str] = None
     # #2101: how the proposition was chosen. "explicit" (?proposition=), "most_contested" (the scope's pick) or
     # "fallback_p1" (nothing contested in this scope yet). contested_counts = the pick's {for, against} public meetings.
-    default_reason: Optional[Literal["most_coloured", "most_contested", "fallback_p1", "explicit", "unavailable"]] = None
+    default_reason: Optional[Literal["all_questions", "most_coloured", "most_contested", "fallback_p1", "explicit", "unavailable"]] = None
     contested: bool = False
     contested_counts: Optional[Dict[str, int]] = None
     count_unit: Optional[Literal["areas", "meetings"]] = None
@@ -1829,7 +1834,7 @@ async def topic_divergence(
         description="'exclude' (default): a side's base is meetings that took a side; 'include': meetings heard with no side "
         "taken count in the base too (#2038).",
     ),
-    proposition: Optional[str] = Query(None, description="The one proposition to compare on (full slug). Default: the most contested proposition for the scope (#2101), else the topic's p1."),
+    proposition: Optional[str] = Query(None, description="The one proposition to compare on (full slug). 'all' (#2592) reads every question merged by colour, and is the default where every question has a colour direction; else the default is the most contested proposition for the scope (#2101), else the topic's p1."),
 ) -> TopicDivergence:
     """Public vs. voting officials on ONE proposition per area (#2038): each side's meetings with a position and majority,
     and ``divergence`` where both have a majority of opposite sides (rule in ``readings.divergence_sql``)."""
@@ -1844,8 +1849,9 @@ async def topic_divergence(
                 rows = None
                 if choice:
                     levels = ["county", "state"] if state_code else ["state"]
+                    src = readings.divergence_all_src_sql() if choice.slug == readings.ALL_QUESTIONS else readings.DIVERGENCE_SRC_SQL
                     rows = await readings.fetch_gate(
-                        conn, readings.divergence_sql(), topic_id, state_code, levels, choice.slug, neutral is NeutralMode.include
+                        conn, readings.divergence_sql(src), topic_id, state_code, levels, choice.slug, neutral is NeutralMode.include
                     )
         except HTTPException:
             raise
