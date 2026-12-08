@@ -131,7 +131,7 @@ def test_docs_page_is_generated_from_the_code():
 ])
 def test_outside_resource_roles_cite_and_link_their_sources(role, urls):
     out = a.get_script(role)
-    assert out["scripts_version"] == s.SCRIPTS_VERSION == "1.3.0"
+    assert out["scripts_version"] == s.SCRIPTS_VERSION == "1.4.0"
     assert {x["url"] for x in out["guidance"]["learn_more"]} == urls
     assert out["source"]["url"] in urls and out["credit"] and "in our words" in out["credit"]
     assert out["guidance"]["steps"] and all(st["step"] and st["how"] for st in out["guidance"]["steps"])
@@ -216,3 +216,44 @@ def test_know_before_you_go_for_meetings_and_appointments():
     assert "know_before_you_go" not in a.get_directions("City Hall", "2201 University Blvd", "Tuscaloosa", "AL")
     with pytest.raises(a.ActionError):
         a.get_directions("City Hall", "2201 University Blvd", purpose="party")
+
+
+CONVERSATION_ROLES = ["family_member", "helping_someone_homeless", "family_of_incarcerated", "talking_politics_with_family"]
+
+
+@pytest.mark.parametrize("role", list(s.ROLES))
+def test_every_role_has_specific_do_and_avoid(role):
+    """#2582: each item names what to do or avoid and says how, specifically."""
+    spec = s.ROLES[role]
+    assert len(spec["do"]) >= 3 and len(spec["avoid"]) >= 2
+    for x in spec["do"] + spec["avoid"]:
+        assert x["what"] and len(x["how"].split()) >= 6, x
+    for x in spec["avoid"]:
+        assert x["what"].startswith("Don't"), x
+
+
+@pytest.mark.parametrize("role", CONVERSATION_ROLES)
+def test_conversation_roles_cover_listening_and_patience(role):
+    whats = " ".join(x["what"].lower() for x in s.ROLES[role]["do"])
+    assert "listen" in whats and "patient" in whats
+
+
+def test_do_and_avoid_come_in_the_guidance_block_with_a_note():
+    out = a.get_script("family_member")
+    g = out["guidance"]
+    assert g["do"] and g["avoid"] and g["note"] == s.DO_AVOID_NOTE
+    assert "do" not in out and "avoid" not in out
+    assert "do" not in a.get_script("family_member", include_guidance=False)
+
+
+def test_resident_role_now_has_guidance_titled_by_channel():
+    issue = _issue(**_upcoming_with_location())
+    out = a.get_script("resident_to_official", "call", issue=lambda: issue)
+    assert out["guidance_available"] is True and out["guidance"]["title"] == "Know before you call"
+    assert any("one clear ask" in x["what"].lower() for x in out["guidance"]["do"])
+
+
+def test_know_before_you_go_has_do_and_avoid():
+    for purpose in s.GO_PURPOSES:
+        g = s.know_before_you_go(purpose)
+        assert g["do"] and g["avoid"] and any("patient" in x["what"].lower() for x in g["do"])

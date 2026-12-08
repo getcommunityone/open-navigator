@@ -16,6 +16,7 @@ from typing import Any
 from urllib.parse import quote, urlencode
 
 from navigator_mcp.scripts import (
+    DO_AVOID_NOTE,
     GO_PURPOSES,
     GUIDANCE_KEYS,
     GUIDE_CREDITS,
@@ -199,9 +200,15 @@ def contact_script(issue: dict[str, Any], channel: str, official: str | None = N
 FAMILY_NEEDS = ("mental_health", "addiction")
 
 
-def _split_guidance(out: dict[str, Any], include: bool) -> dict[str, Any]:
-    """Move guidance out of the top level (#2573): `script` stays the words to send, and guidance never rides in it."""
+def _split_guidance(out: dict[str, Any], include: bool, role: str) -> dict[str, Any]:
+    """Move guidance out of the top level (#2573): `script` stays the words to send, and guidance never rides in it.
+    Each role's do and avoid lists (#2582) join it."""
+    for k in ("do", "avoid"):
+        if ROLES[role].get(k):
+            out[k] = [dict(x) for x in ROLES[role][k]]
     guidance = {k: out.pop(k) for k in GUIDANCE_KEYS if out.get(k)}
+    if "do" in guidance or "avoid" in guidance:
+        guidance["note"] = DO_AVOID_NOTE
     out.pop("check_in_text", None)  # the same words as `script` on the text channel
     out["guidance_available"] = bool(guidance)
     if include and guidance:
@@ -232,8 +239,8 @@ def get_script(
             raise ActionError("resident_to_official needs a place and a topic.")
         out = contact_script(issue(), channel, official)
         out["source"] = spec["source"]
-        out["guidance_available"] = False
-        return out
+        out.setdefault("channel", channel)
+        return _split_guidance(out, include_guidance, role)
     if role == "self_seeking_support":
         return _split_guidance({
             "version": ACTIONS_VERSION,
@@ -246,7 +253,7 @@ def get_script(
                 "If you are in danger now, call 911.",
                 "Nothing you share here is asked for or kept by Open Navigator.",
             ],
-        }, include_guidance)
+        }, include_guidance, role)
     if role in GUIDE_CREDITS:  # the three roles from outside training resources (#2540)
         g = role_guide(role)
         notes = ["Nothing about the person you are helping is asked for or kept.", "In an emergency, call 911."]
@@ -270,7 +277,7 @@ def get_script(
             "script": templates.get(channel),
             "resources": resources,
             "notes": notes,
-        }, include_guidance)
+        }, include_guidance, role)
     # family_member
     need = need or "mental_health"
     if need not in FAMILY_NEEDS:
@@ -299,4 +306,4 @@ def get_script(
         "need": need,
         "resources": resources,
         "notes": notes,
-    }, include_guidance)
+    }, include_guidance, role)

@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from typing import Any
 
-SCRIPTS_VERSION = "1.3.0"
+SCRIPTS_VERSION = "1.4.0"
 
 NAME = "[your name]"
 WHERE_YOU_LIVE = "[your street or neighborhood]"
@@ -249,8 +249,104 @@ GUIDE_CREDITS = {
     "talking_politics_with_family": "Steps follow Braver Angels' eCourses, in our words (braverangels.org).",
 }
 
+
+# Do and avoid (owner, #2582): specific instructions, in our words. They are general practice for each situation; the
+# role's cited source is credited for its steps, not for these lists.
+def _da(what: str, how: str) -> dict[str, str]:
+    return {"what": what, "how": how}
+
+
+DO_AVOID: dict[str, dict[str, list[dict[str, str]]]] = {
+    "resident_to_official": {
+        "do": [
+            _da("Say where you live first", "Give your street or neighborhood in the first sentence: offices weigh calls from the people they represent."),
+            _da("Make one clear ask", "Name one thing you want them to do, such as vote no on an item or put it on an agenda."),
+            _da("Keep it short", "Aim for under a minute on a call or a voicemail, and one screen for an email."),
+            _da("Be patient with staff", "You will usually reach a staff member. Thank them; they log and pass on what you say."),
+            _da("Follow up once", "If you hear nothing in a week or two, call or write once more and mention your first message."),
+        ],
+        "avoid": [
+            _da("Don't threaten or insult", "Anger gets a message set aside. Say what you want and why it matters to you."),
+            _da("Don't send a form letter as is", "Put it in your own words; identical messages count for less."),
+            _da("Don't argue with the person who answers", "Staff can't decide for the official. Ask them to pass on your message and your name."),
+        ],
+    },
+    "family_member": {
+        "do": [
+            _da("Listen more than you talk", "Let them finish, then say back what you heard (\"It sounds like…\") before you answer."),
+            _da("Be patient", "One talk rarely changes things. If they're not ready, say you'll check in again in a few days, and do it."),
+            _da("Ask before you help", "Ask \"What would help right now?\" and go with their answer when it's safe to."),
+            _da("Pick a calm, private moment", "Not during an argument, and not when either of you has been drinking or using."),
+            _da("Look after yourself too", "Talk to someone you trust, or text HOME to 741741, about how this is affecting you."),
+        ],
+        "avoid": [
+            _da("Don't diagnose or label", "Say what you've noticed (\"you haven't been sleeping\"), not what you think they have."),
+            _da("Don't lecture or give ultimatums", "Threats and long speeches end conversations; short questions keep them going."),
+            _da("Don't promise to keep a secret about danger", "If they may hurt themselves or someone else, call or text 988, or call 911."),
+            _da("Don't rush to fix it", "Advice before listening can feel like not being heard. Ask first if they want ideas."),
+        ],
+    },
+    "self_seeking_support": {
+        "do": [
+            _da("Find a private moment", "Text when you can write freely for 15 to 45 minutes, if you can."),
+            _da("Say it in your own words", "There's no right way to start. \"I'm having a hard time\" is enough."),
+            _da("Be patient with the wait", "A reply can take a few minutes when it's busy. Stay with the conversation."),
+        ],
+        "avoid": [
+            _da("Don't wait for things to get worse", "You don't need to be in an emergency to reach out."),
+            _da("Don't expect medical advice", "Volunteer Crisis Counselors listen and help you find a next step; ask a doctor about medicine."),
+        ],
+    },
+    "helping_someone_homeless": {
+        "do": [
+            _da("Speak low and slow", "Lower your voice and slow down, especially when the other person gets louder."),
+            _da("Listen first", "Let them say what they need before you explain any rules; nod and repeat it back briefly."),
+            _da("Be patient", "Give one short instruction or choice at a time, and wait for an answer before the next."),
+            _da("Give space", "Stand a little more than an arm's length away, at an angle, and leave them a clear way out."),
+            _da("Offer a choice", "\"You can sit here or by the window\" works better than an order."),
+        ],
+        "avoid": [
+            _da("Don't argue with what they believe", "If someone describes things that aren't there, don't debate it; respond to how they feel and what they need."),
+            _da("Don't crowd, touch or block", "Don't stand over someone, touch them without asking, or stand between them and the door."),
+            _da("Don't raise your voice or rush", "Hurrying and loud voices make an overwhelmed person more upset."),
+            _da("Don't make police the first step", "Call 911 when someone is in danger; otherwise try calming and choices first."),
+        ],
+    },
+    "family_of_incarcerated": {
+        "do": [
+            _da("Listen without fixing", "Let them talk about how it is inside; ask \"How are you holding up?\" and wait."),
+            _da("Keep small promises", "If you say you'll call or write on a day, do it. Reliability matters more than length."),
+            _da("Be patient with the system", "Calls drop, mail is slow and visits get cancelled. Plan for it and don't take it personally."),
+            _da("Learn the rules before you visit", "Check the facility's own page for ID, dress code, what you can bring and how to book."),
+            _da("Tell children the truth, simply", "Say where their family member is in words that fit their age, and let them ask questions."),
+        ],
+        "avoid": [
+            _da("Don't promise what you can't control", "Not a release date, an outcome or money you don't have."),
+            _da("Don't discuss the case on calls or in letters", "Calls and mail are usually monitored and can be used in court."),
+            _da("Don't give children a cover story", "\"Away at work\" or \"at school\" breaks trust when they find out."),
+        ],
+    },
+    "talking_politics_with_family": {
+        "do": [
+            _da("Listen first", "Ask why it matters to them, then say their view back until they agree you've got it."),
+            _da("Start from what you share", "Name a local value you both hold, such as the town's water, its schools or its safety."),
+            _da("Speak for yourself", "Use \"I\" statements: \"I worry about the power bills,\" not \"You don't care about…\"."),
+            _da("Be patient", "Aim to understand each other this time, not to settle it. Offer to talk again."),
+            _da("Agree to pause", "If voices rise, say \"Let's take a break and come back to this,\" and do."),
+        ],
+        "avoid": [
+            _da("Don't attack their sources", "Talk about the local facts and the decision, not where they get their news."),
+            _da("Don't use labels", "Skip party names and \"you people\"; they turn a local question into a national fight."),
+            _da("Don't try to win", "Pushing for a concession usually hardens both sides."),
+        ],
+    },
+}
+DO_AVOID_NOTE = "Do and avoid are general practice, in our words; the cited source is credited for the steps."
+for _role, _lists in DO_AVOID.items():
+    ROLES[_role].update(_lists)
+
 # Fields that are guidance for the person, never words to send (#2573). get_script returns them apart from `script`.
-GUIDANCE_KEYS = ("steps", "what_to_say", "learn_more")
+GUIDANCE_KEYS = ("steps", "what_to_say", "do", "avoid", "learn_more")
 # The guidance panel's name, by channel (owner, #2573): "Know before you call", "Know before you text"...
 CHANNEL_VERBS = {"call": "call", "text": "text", "email": "email", "conversation": "talk", "visit": "go"}
 
@@ -277,9 +373,40 @@ KNOW_BEFORE_YOU_GO: dict[str, list[str]] = {
 GO_PURPOSES = tuple(KNOW_BEFORE_YOU_GO)
 
 
+GO_DO_AVOID: dict[str, dict[str, list[dict[str, str]]]] = {
+    "meeting": {
+        "do": [
+            _da("Arrive early", "Come 15 minutes before the start: sign-up to speak often closes when the meeting begins."),
+            _da("Write your comment down", "Keep it to the time limit on the agenda; say your name, where you live and your one ask."),
+            _da("Be patient", "Your item may come late in the meeting. Check the agenda order and plan for the wait."),
+        ],
+        "avoid": [
+            _da("Don't rely on an old notice", "Check the agenda the same day; times, rooms and items change."),
+            _da("Don't speak to the audience", "Address the council or board, not the room, and stay on the item."),
+        ],
+    },
+    "appointment": {
+        "do": [
+            _da("Call ahead", "Confirm the hours and that they can help with what you need."),
+            _da("Bring what they ask for", "Ask on the call: often an ID, papers or a list of medicines."),
+            _da("Be patient", "Plan for a wait; bring water, a charger and anything you need to pass the time."),
+        ],
+        "avoid": [
+            _da("Don't assume walk-ins are taken", "Ask whether you need an appointment before you travel."),
+            _da("Don't go without checking the address", "Large buildings have many entrances; ask which door or suite to use."),
+        ],
+    },
+}
+
+
 def know_before_you_go(purpose: str) -> dict[str, Any]:
-    """The 'Know before you go' block for travel to a meeting or an appointment."""
-    return {"title": "Know before you go", "tips": list(KNOW_BEFORE_YOU_GO[purpose])}
+    """The 'Know before you go' block for travel to a meeting or an appointment: tips, do and avoid."""
+    return {
+        "title": "Know before you go",
+        "tips": list(KNOW_BEFORE_YOU_GO[purpose]),
+        "do": [dict(x) for x in GO_DO_AVOID[purpose]["do"]],
+        "avoid": [dict(x) for x in GO_DO_AVOID[purpose]["avoid"]],
+    }
 
 
 def roles() -> list[dict[str, Any]]:
@@ -397,6 +524,11 @@ def to_markdown() -> str:
             lines.append("")
         if r.get("what_to_say"):
             lines += ["#### What to say (quoted from SAMHSA)", ""] + [f"- \"{q}\"" for q in r["what_to_say"]] + [""]
+        for k, head in (("do", "Do"), ("avoid", "Avoid")):
+            if r.get(k):
+                lines += [f"#### {head}", ""] + [f"- **{x['what']}.** {x['how']}" for x in r[k]] + [""]
+        if r.get("do") or r.get("avoid"):
+            lines += [f"*{DO_AVOID_NOTE}*", ""]
         if r.get("learn_more"):
             lines += ["#### Learn more", ""] + [f"- **[{x['name']}]({x['url']})**: {x['what']}" for x in r["learn_more"]] + [""]
     lines += ["## Know before you go", "",
@@ -404,6 +536,8 @@ def to_markdown() -> str:
               "`local_issue` when there is an upcoming meeting, and by `find_help` with its places.", ""]
     for purpose, tips in KNOW_BEFORE_YOU_GO.items():
         lines += [f"### {purpose.capitalize()}", ""] + [f"- {t}" for t in tips] + [""]
+        for k, head in (("do", "Do"), ("avoid", "Avoid")):
+            lines += [f"#### {head}", ""] + [f"- **{x['what']}.** {x['how']}" for x in GO_DO_AVOID[purpose][k]] + [""]
     return "\n".join(lines).rstrip() + "\n"
 
 

@@ -114,6 +114,10 @@ The help tools follow the [help agent design](help-agent-design.md). They never 
     training links come in a separate `guidance` block (`title`, `steps`, `what_to_say`, `learn_more`), which an
     assistant shows in its own panel. The panel is titled by channel: "Know before you call", "Know before you text",
     "Know before you email", or "Know before you talk" for a conversation.
+  - **Do and avoid (#2582).** Every role's guidance, `resident_to_official` included, has `do` and `avoid` lists of
+    `{what, how}`, where `how` is a specific instruction. Each conversation role covers listening and patience. A
+    `note` says the lists are general practice in our words, so nothing is credited to a source that didn't say it.
+    "Know before you go" has them too.
   - **Know before you go (#2573).** Travel to a meeting or an appointment gets its own `know_before_you_go` block
     (`title`, `tips`): from `get_directions(..., purpose="meeting" | "appointment")`, from `local_issue` when there is
     an upcoming meeting, and from `find_help` with its places. The tips are general, in our words, and point to where
