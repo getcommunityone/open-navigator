@@ -19,6 +19,12 @@ This page gives the reasons.
 | Private residents | people who spoke at public comment, applicants named in a case | Only what the record says. Names are shortened to "First L." in served data. Nothing is added from elsewhere |
 | Our users | people who sign in | Their sign-in identity and what they choose to save. See "Our users' data" below |
 
+**Public pay** (owner, 2026-12-08, [#1398](https://github.com/getcommunityone/open-navigator/issues/1398)): the pay of
+elected officials and department heads may be held and shown, with name, title and department, only as a government's
+own official payroll portal publishes it, with the source link and the date fetched. Rank-and-file employees' pay is
+shown only as aggregates (Census ASPEP), never per person. Third-party aggregators are not used. See
+[Census ASPEP public payroll decision](aspep-public-payroll-decision.md).
+
 A public meeting is a public record, but that doesn't make a resident a public figure. Someone who spoke for three
 minutes about a rezoning is shown with the quote and where it was said, and nothing more.
 
