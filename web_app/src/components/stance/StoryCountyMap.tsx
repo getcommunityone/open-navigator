@@ -56,11 +56,11 @@ import { nudgeBubbles } from '../../utils/bubbleNudge'
 import ChartFrame, { Swatch, type LegendItem } from '../chart/ChartFrame'
 import { splitCountyKey } from './countyMapKey'
 import { countyShade, keepsCountyShading } from '../home/shapeMeasure'
-import { drawableSites, type MapSite } from './siteMarkers'
+import { drawableSites, siteKey, type MapSite } from './siteMarkers'
 import { layerNote, ownLayer, resolveLayer, type MapLayer, type PickableLayer, type UnplacedSplit } from './mapLayer'
 import LayerSwitch from './LayerSwitch'
 import CameraLayerFrame from './CameraLayerFrame'
-import SiteLayerFrame from './SiteLayerFrame'
+import SiteMarks from './SiteMarks'
 import { MAP_MIN_COUNTY_PX, MAP_MIN_LABEL_PX, TALL_ASPECT, labelUnits, mapAspect } from '../../utils/mapFit'
 
 /** Meetings for one government in the scoped state (meeting-mentions `counts.by_place`, #1039). */
@@ -292,7 +292,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
       return pt && featAt(pt[0], pt[1], grid.feats) ? [{ site, x: pt[0], y: pt[1] }] : []
     })
   }, [grid, sites])
-  // One stable list for the street map (#2279): a new array each render would rebuild its pins and close an open popup.
+  // The sites drawn (#2454), for the key.
   const siteList = useMemo(() => siteMarks.map((m) => m.site), [siteMarks])
   // #2402: the neighbouring states, drawn as thin outlines around the state's own counties (no dot grid, no pattern).
   const neighbours = useMemo(() => {
@@ -766,7 +766,11 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const placeRows = fullKey.filter((i) => i.key === 'focus' || i.key === 'ring' || i.key === 'school')
   const commentRows = fullKey.filter((i) => i.key !== 'ring' && i.key !== 'school')
   const { key: legend, reading: readingKey } =
-    shown === 'comments' ? splitCountyKey(commentRows, Boolean(positionReading) || anySide) : { key: placeRows, reading: [] as LegendItem[] }
+    shown === 'comments'
+      ? splitCountyKey(commentRows, Boolean(positionReading) || anySide)
+      : shown === 'sites'
+        ? { key: siteKey(siteList), reading: [] as LegendItem[] }
+        : { key: placeRows, reading: [] as LegendItem[] }
   const note = layerNote(choice, stateName, unplacedSplit)
 
   // #2393: the reader chose the locations layer; wait for the state's locations rather than flash comment squares.
@@ -775,9 +779,8 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   // #2229: the camera layer is its own clustered pin map in the same frame, with the switch to go back to comments.
   if (shown === 'cameras')
     return <CameraLayerFrame stateCode={stateCode} scopeLabel={stateName} note={note} controls={onLayer ? <LayerSwitch layer={shown} onLayer={onLayer} locations="cameras" /> : null} />
-  // #2279: data center sites are a street map in the same frame, drilled in place (numbers split as you zoom, pins open).
-  if (shown === 'sites')
-    return <SiteLayerFrame sites={siteList} scopeLabel={stateName} note={note} controls={onLayer ? <LayerSwitch layer={shown} onLayer={onLayer} locations="sites" /> : null} />
+  // #2454 (owner: "simple county shapes like others not road background"): data center sites are drawn on the county
+  // shapes (SiteMarks below), not a street map.
 
   return (
     // Leaving the figure (map, lines and card), not moving between them, hides the card (#1277).
@@ -958,6 +961,8 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
               </circle>
             )
           })}
+          {/* #2454: the state's data center sites on its county shapes, about 7 screen pixels a mark. */}
+          {shown === 'sites' && siteMarks.length > 0 && <SiteMarks marks={siteMarks} unit={unit * 7} near={3} />}
           {/* The count inside the larger bubbles (#2402); every bubble shows its count on hover or focus (the hint below). */}
           {shown === 'cities' && (
             <g pointerEvents="none" aria-hidden="true" data-bubble-counts="">
