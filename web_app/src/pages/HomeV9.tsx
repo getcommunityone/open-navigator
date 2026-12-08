@@ -105,6 +105,8 @@ html { scroll-behavior: smooth; }
 .v9 .home-story-drill { margin: 10px 0 0; font-size: 13.5px; color: #57534e; }
 .v9 .home-story-drill strong { color: #1c1917; }
 .v9 .home-story-map { position: relative; }
+/* #2635: the map's colour key at a readable size (ChartFrame draws it at 11px). */
+.v9 .home-story-map .chart-frame-legend { font-size: 14px; line-height: 1.35; }
 /* The state's county map (#1307) fits the first screen like the national map: capped by height, centred. */
 .v9 .home-story-map .stance-map-svg { max-height: min(56vh, 520px); width: auto; max-width: 100%; margin: 0 auto; }
 /* The map never pushes the card past one screen (#1176): capped by height, kept centred at its aspect ratio. */

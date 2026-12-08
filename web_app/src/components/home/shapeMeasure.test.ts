@@ -329,3 +329,11 @@ describe('drilledCountyFill (#2533)', () => {
     expect(drilledCountyFill('state', undefined)).toBe(COUNTY_LIGHT)
   })
 })
+
+describe('stateSlotColours one grey (#2635)', () => {
+  it('draws a state with meetings and no reading in the key\'s Unknown grey, whatever its meeting count', () => {
+    const few = stateSlotColours({ st: undefined, meetings: 1, maxMeetings: 500, hasStance: true, byMeetings: true, restrict: false })
+    const many = stateSlotColours({ st: undefined, meetings: 500, maxMeetings: 500, hasStance: true, byMeetings: true, restrict: false })
+    expect(new Set([...few, ...many])).toEqual(new Set([BOX_COLORS.meetings]))
+  })
+})

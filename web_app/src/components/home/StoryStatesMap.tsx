@@ -612,6 +612,9 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
     if (b.side) return b.side === 'for' || b.side === 'against' ? readingColor(b.side, b.thin === true, restrict) : BOX_COLORS[b.side]
     const n = meetings.get(b.code) ?? 0
     if (n > 0 && hasStance && b.official) return OFFICIAL_COLORS[b.official]
+    // #2635: under a reading the key names one grey, "Unknown", so a state with no reading of its own is that one grey,
+    // never a darker-by-meetings shade the key can't explain. Without a reading the ramp and its "darker = more meetings" key stay.
+    if (n > 0 && positionReading) return leanFill(stanceBy.get(b.code), BOX_COLORS.meetings)
     if (n > 0) return hasStance ? leanFill(stanceBy.get(b.code), meetingColor(n, maxMeetings, MEETING_GREYS, BOX_COLORS.meetings)) : noSidesFill(n, maxMeetings)
     return BOX_COLORS.none
   }

@@ -101,4 +101,6 @@ The split is deterministic (`readingSquareSplit` in `readingKey.ts`, built on `b
 
 - Two to four meetings, all one side: one light colour, as before.
 - Not publishable, or read but not validated: as before (plum or hatched "not checked yet").
-- Unread areas, and areas with no clear side while neutral is excluded: grey by meetings, as before.
+- Unread areas, and areas with no clear side while neutral is excluded: grey. On a map that shows a reading (the home
+  map's default) that is one grey, the key's "Unknown", whatever the meeting count (#2635): the darker-by-meetings shades
+  had no key entry of their own. A map with no reading keeps the darker-by-meetings ramp and its "darker = more meetings" key.
