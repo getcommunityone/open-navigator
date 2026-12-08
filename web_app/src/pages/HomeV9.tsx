@@ -41,6 +41,7 @@ import { highlightSnippet } from '../lib/highlight'
 import { useTopicStories } from '../hooks/useTopicStories'
 import HomeDataStories from '../components/home/HomeDataStories'
 import { STATE_CODES } from '../lib/usStates'
+import { stateName } from '../utils/routeMeta'
 import { HOME_CARD_QUERY, cardState, fetchWidening, widenedNote } from '../utils/homeWindow'
 import { lensRuleLine } from '../utils/lensRule'
 import { SEARCH_CATEGORIES, SEARCH_CATEGORY_TYPES, countForCategory, type SearchCategory } from '../lib/searchCategories'
@@ -1687,7 +1688,7 @@ export default function HomeV9() {
             Money Moves below always keeps its control. ── */}
         <section id="places" style={{ scrollMarginTop: 'calc(var(--site-header-h, 104px) + 8px)' }}>
         <h2 className="font-display" style={{ fontSize: 26, fontWeight: 700, margin: '30px 0 0', color: '#1c1917' }} data-testid="places-heading">
-          {national || !stateCode ? 'National' : city ? `${city}, ${stateCode}` : stateCode}
+          {national || !stateCode ? 'National' : city ? `${city}, ${stateCode}` : (stateName(stateCode) ?? stateCode)}
         </h2>
         {(() => {
           const contestedLens = lensById['contested']
