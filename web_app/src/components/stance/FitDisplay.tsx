@@ -63,7 +63,7 @@ export function CountBars({ rows, label }: { rows: CategoryCount[]; label: strin
   const legend: LegendItem[] = [
     ...(stanceRows.length
       ? stanceRows.map((r) => ({ key: r.label, label: r.label, color: stanceGroupColor(r.label)! }))
-      : [{ key: 'bar', label: 'Bar length = how many; count and share at the right', color: 'var(--teal, #0f766e)' }]),
+      : [{ key: 'bar', label: 'Bar length = how many; count and share at the right', color: 'var(--series, #36489F)' }]),
     ...(top.some((r) => r.other) ? [{ key: 'other', label: 'Other: the smaller groups together', color: 'var(--ink-2)' }] : []),
   ]
   return (

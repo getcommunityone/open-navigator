@@ -130,8 +130,8 @@ export default function DumbbellRows({
   // The key (#1409): the same CSS colours the dots and lines draw with (storyCharts.css).
   const legend: LegendItem[] = [
     ...(!single && aName ? [{ key: 'a', label: aName, color: 'var(--ink)', shape: 'ring' as const }] : []),
-    { key: 'b', label: bName, color: 'var(--violet)', shape: 'dot' },
-    ...(!single ? [{ key: 'up', label: 'Rose', color: 'var(--violet)', shape: 'line' as const }] : []),
+    { key: 'b', label: bName, color: 'var(--series, #36489F)', shape: 'dot' },
+    ...(!single ? [{ key: 'up', label: 'Rose', color: 'var(--series, #36489F)', shape: 'line' as const }] : []),
     ...(!single && rows.some((r) => r.negative) ? [{ key: 'down', label: 'Fell', color: 'var(--vermilion)', shape: 'line' as const }] : []),
   ]
 

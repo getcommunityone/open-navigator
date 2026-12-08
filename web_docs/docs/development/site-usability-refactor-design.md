@@ -109,6 +109,12 @@ and a mixed reading in plum.
 - A chart of anything else (site status, concerns, years, kinds of meeting) takes its colours from `GROUP_COLORS` in
   `web_app/src/utils/houseTheme.ts`, which no longer holds the stance hues or their tints. A chart that needs more
   groups than that list has uses lighter and darker steps of one hue.
+- **A chart with one series is navy** (owner, 2026-12-08, rule (a) of
+  [#1687](https://github.com/getcommunityone/open-navigator/issues/1687)). Its marks read `--series` (`SERIES_COLOR`,
+  `GROUP_COLORS[0]`) from the house theme: the timeline's boxes and line, the heated-speaker boxes, the dumbbells' later
+  dot and "Rose" line, the fit display's bars, the one-colour matrix grouping, and the bill stages (shades of navy). The
+  asked city's pin and the hover cue on the map are navy too. Teal never appears on a chart that isn't about stances.
+  `web_app/src/utils/singleSeriesColour.test.ts` fails if one of them goes back to teal.
 - One thing has one colour and one word on a screen. On Over time the strip and the map key use the same four status
   names and colours.
 - The home map and the story's Overview map draw their key with one component, so the entries and words can't differ.
