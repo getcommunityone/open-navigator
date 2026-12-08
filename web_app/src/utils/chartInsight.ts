@@ -146,7 +146,7 @@ function volumeFinding(i: InsightInput): Insight | null {
   const n = i.totalMeetings ?? 0
   if (n <= 0) return null
   const where = i.topPlaces && i.topPlaces.length > 1 ? `, most in ${i.topPlaces.slice(0, 2).join(' and ')}` : ''
-  return { kind: 'volume', title: `${cap(i.subject)} came up in ${meetingsWord(n)} in ${i.place}${where}`, support: null }
+  return { kind: 'volume', title: i.place === 'the United States' ? `${cap(i.subject)} came up in ${meetingsWord(n)} nationwide` : `${cap(i.subject)} came up in ${meetingsWord(n)} in ${i.place}${where}`, support: null }
 }
 
 /** Shortens a title to ~90 characters by dropping its trailing clause (after ";" or ", most in"), never mid-number. */

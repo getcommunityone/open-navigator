@@ -529,7 +529,7 @@ export default function HomeShapeMap(p: Props) {
         { size: labelSize, frame: [target[0], target[1], target[0] + target[2], target[1] + target[3]] },
       )
     : []
-  const stateOpacity = (code: string) => (mapState ? (code === mapState ? (countyLevel ? 0 : 1) : 0.5) : hover && hover.kind === 'state' && hover.id !== code ? 0.62 : 1)
+  const stateOpacity = (code: string) => (mapState ? (code === mapState ? (countyLevel ? 0 : 1) : 0.3) : hover && hover.kind === 'state' && hover.id !== code ? 0.62 : 1)
   const countiesOn = Boolean(mapState) && mode !== 'loading'
 
   return (
@@ -720,7 +720,7 @@ export default function HomeShapeMap(p: Props) {
           </svg>
           {callout && (
             <aside
-              className="mt-2 rounded-lg border border-stone-200 bg-white/95 p-3 shadow-sm md:absolute md:right-2 md:top-2 md:mt-0 md:w-52 md:max-h-[calc(100%-1rem)] md:overflow-y-auto"
+              className="mt-2 rounded-lg border border-stone-200 bg-white/95 p-3 shadow-sm md:absolute md:right-2 md:top-2 md:mt-0 md:w-56 md:max-h-[calc(100%-1rem)] md:overflow-y-auto"
               data-callout=""
               aria-live="off"
             >
