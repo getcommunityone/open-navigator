@@ -129,6 +129,8 @@ html { scroll-behavior: smooth; }
   .v9 .home-story-card, .v9 .home-story-card[data-scope-level] { gap: 6px; }
   .v9 .home-story-card .home-story-stepup { margin-bottom: 0; }
   .v9 .home-story-card .home-story-headline { margin-top: 0; line-height: 1.08; }
+  /* #2499: the same 12px under the headline on every phone view: with the Back button it is already 12px, without it (the national view) the map title sat 6px under the headline. */
+  .v9 .home-story-card:not(:has(.map-drill-bar)) > .home-story-map { margin-top: 6px; }
   .v9 .home-story-card .home-map-bar { min-height: 0; }
   /* The text fade on a topic switch (#1416, story-actions.css) is on .home-story-text, which draws nothing here: its children
      take the same animation, and none with reduced motion (the card crossfades instead), as there. */

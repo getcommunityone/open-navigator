@@ -94,7 +94,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
   })
   const pending = dcFacts.isPending
   const dcCaption = pickCaption('data-centers', dcFacts.data, scope)
-  const dcSubhead = placeScope.resolved.reason ?? captionSubhead(dcCaption, 'data-centers', scope)
+  const dcSubhead = (placeScope.resolved.heroLine ?? placeScope.resolved.reason) ?? captionSubhead(dcCaption, 'data-centers', scope)
   const dcTopic = CAPTION_COPY['data-centers']!.topic
   // #2493: when the paragraph already gives the shown scope's meeting count ("so this shows Alabama (89 meetings)"), the grey line is not said again.
   const subheadSaysCount = (sub: string | null, basis: string | null): boolean => {
@@ -309,7 +309,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
             {/* The subhead speaks only for the caption's scope (#1134): never a national claim on a place's page. */}
             {!pending && <HomeStorySubhead caption={dcCaption} topic={dcTopic} scope={scope} onPlaceApply={applyPlace} subhead={dcSubhead} />}
             {/* One sentence shows; the rest of the counts and the recordings line wait behind "How we counted". */}
-            <BasisLine text={dcCaption.basis} className="home-story-basis" hideLead={subheadSaysCount(dcSubhead, dcCaption.basis)}>
+            <BasisLine text={dcCaption.basis} className="home-story-basis" hideLead={!scope.stateCode || subheadSaysCount(dcSubhead, dcCaption.basis)}>
               {!pending && <CoverageLine scope={scope} className="home-story-coverage" />}
             </BasisLine>
             {/* Next steps first (#1176): Start, Next story and the drill-down hint sit in the first screen. */}

@@ -139,11 +139,12 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
           scope={scope}
           onPlaceApply={onPlaceApply}
           subhead={
+            placeScope.resolved.heroLine ??
             placeScope.resolved.reason ??
             (caption.kind === 'wider_position' || caption.kind === 'wider_sentiment' ? captionSubhead(caption, def.slug, scope) : def.lede)
           }
         />
-        <BasisLine text={caption.basis ?? 'Counted from local meeting recordings and transcripts that mention the topic.'} className="home-story-basis" />
+        <BasisLine text={caption.basis ?? 'Counted from local meeting recordings and transcripts that mention the topic.'} className="home-story-basis" hideLead={!scope.stateCode} />
         <div className="home-story-actions">
           <Link
             to={href}
