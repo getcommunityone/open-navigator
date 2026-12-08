@@ -78,10 +78,8 @@ html { scroll-behavior: smooth; }
 /* Tall state maps (e.g. Alabama, #1498): give the map more width, stretch the text column so Start sits at the map foot. */
 .v9 .home-story-card[data-scope-level="state"] { grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.35fr); align-items: stretch; gap: 20px 32px; }
 .v9 .home-story-card[data-scope-level="state"] .home-story-map .stance-map-svg { max-height: min(68vh, 640px); }
-/* #2503: beside a tall map the text column sits level with the map's middle, not at its top over an empty band. */
 /* #2503: the map card holds all its rows (the last one is no longer cut mid-row) by tightening their padding. */
 .v9 .home-story-map [data-callout] .home-kpi-row { padding: 2px 0; }
-@media (min-width: 861px) { .v9 .home-story-card > .home-story-text, .v9 .home-story-card[data-scope-level] > .home-story-text { align-self: center; } }
 .v9 .home-story-stepup { margin: 0 0 6px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; font-size: 13px; line-height: 1.35; font-weight: 600; color: #9a3412; }
 .v9 .home-story-stepup-btn { font-size: 13px; font-weight: 600; color: #0f766e; text-decoration: underline; background: none; border: 0; padding: 4px 0; cursor: pointer; min-height: 28px; }
 .v9 .home-story-eyebrow { margin: 0; font-size: 11.5px; letter-spacing: 0.01em; color: #0f766e; font-weight: 600; }
