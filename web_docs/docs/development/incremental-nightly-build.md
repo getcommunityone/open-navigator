@@ -48,6 +48,30 @@ v27 load (#2500) added about 166,000 meetings the YouTube catalog doesn't hold, 
 city. Because the sync hook refreshes metadata from `int_event_documents__meta`, older transcripts that were missing a
 place pick it up on the next run too.
 
+## events_text_search (#2512)
+
+`events_text_search` (the best transcript per video, linked to its meeting) was a 49-minute nightly rebuild and a 12 GB
+table. It is now incremental: `delete+insert` on `video_id`, reading only bronze transcripts whose
+`coalesce(last_updated, created_at)` is newer than the table's `source_updated_at`.
+
+The staging view under it trims every transcript's full text, so making it a plain view was tried and rejected: every
+read would scan about 12 GB of text. The incremental predicate is evaluated first, so the full-text checks only run on
+new and updated rows.
+
+`events_text_search_sync()` removes rows whose transcript is gone, now excluded or tombstoned, gated as junk, or
+changed without being re-inserted. It also re-links `event_id` through `int_event_video_keys`, because the event mart is
+renumbered on every build. `--vars '{full_run: true}'` reads every transcript again, with no table swap.
+
+**First switch-over:** the table built before #2512 has no `source_updated_at`. Add it and fill it from bronze once:
+
+```sql
+alter table gold.events_text_search add column if not exists source_updated_at timestamp;
+update gold.events_text_search e
+  set source_updated_at = coalesce(b.last_updated, b.created_at)
+  from bronze.bronze_event_youtube_transcript b
+  where trim(b.video_id) = e.video_id;
+```
+
 ## Rules for every incremental model
 
 - **Stable keys.** No `ROW_NUMBER()` over the whole table as a key, because an incremental row would get a number
