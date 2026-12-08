@@ -119,7 +119,7 @@ models:
         data_tests:
           - accepted_values:
               arguments:
-                values: ['suiteone', 'scraped_meetings', 'legistar', 'granicus']
+                values: ['suiteone', 'scraped_meetings', 'legistar', 'granicus', 'civicclerk', 'civicplus_agenda_center', 'swagit']
       - name: created_at
         description: "When the document row was landed in bronze."
         data_type: timestamp
@@ -153,6 +153,8 @@ unit_tests:
           - {event_meeting_id: 3, jurisdiction: tuscaloosa_01125, jurisdiction_name: Tuscaloosa County, state_code: AL, meeting_date: '2026-03-05', body_name: Planning Commission}
       - input: source('bronze', 'bronze_meeting_document_text')
         rows: []
+      - input: source('bronze', 'bronze_suiteone_document_snapshot_20261206')
+        rows: []
     expect:
       rows:
         - {event_meeting_document_id: county-same-day-as-freetext-city, event_meeting_id: null}
@@ -175,6 +177,8 @@ unit_tests:
       - input: ref('event_meeting')
         rows: []
       - input: source('bronze', 'bronze_meeting_document_text')
+        rows: []
+      - input: source('bronze', 'bronze_suiteone_document_snapshot_20261206')
         rows: []
     expect:
       rows:
