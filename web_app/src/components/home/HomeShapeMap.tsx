@@ -58,6 +58,8 @@ import {
   fitFrame,
   rankOf,
   rankStrip,
+  SIDE_ROW_COLORS,
+  sideRows,
   stateSided,
   stateSlotColours,
   stateLean,
@@ -204,6 +206,9 @@ export default function HomeShapeMap(p: Props) {
 
   // The state's places (the same query the old state map made, so the cache is shared); warmed on hover and click.
   const places = useQuery({ ...statePlacesQuery(topicId, shownState ?? '', p.side, p.proposition), enabled: Boolean(shownState), retry: 1 })
+  // #2515: both sides for the callout, whichever one the map is coloured by (one of them shares the query above).
+  const publicPlaces = useQuery({ ...statePlacesQuery(topicId, shownState ?? '', 'public', p.proposition), enabled: Boolean(shownState), retry: 1 })
+  const officialsPlaces = useQuery({ ...statePlacesQuery(topicId, shownState ?? '', 'council', p.proposition), enabled: Boolean(shownState), retry: 1 })
   const v4 = Boolean(p.positionReading)
   const isDc = p.topicSlug === 'data-centers'
   const dcPositions = useQuery({
@@ -437,6 +442,13 @@ export default function HomeShapeMap(p: Props) {
   }
   const shown = hover ?? (mapState ? { kind: 'state' as const, id: mapState } : null)
   const callout = infoFor(shown)
+  // #2515: the public's and the officials' for and against, for the drilled state or a county in it.
+  const areaOf = (d: typeof publicPlaces.data, id: string, kind: 'county' | 'state') =>
+    kind === 'county' ? (d?.by_county ?? []).find((a) => a.area_id === id) : d?.state_area
+  const sides =
+    mapState && shown && (shown.kind === 'county' || shown.id === mapState) && publicPlaces.data && officialsPlaces.data
+      ? sideRows(areaOf(publicPlaces.data, shown.id, shown.kind), areaOf(officialsPlaces.data, shown.id, shown.kind))
+      : null
   const strip = shown ? (shown.kind === 'county' ? rankStrip(countySided, shown.id) : rankStrip(stateSidedBy, shown.id)) : null
 
   // The hover card in the page's slot: a real passage for the state (national) or for the county (drilled).
@@ -730,7 +742,31 @@ export default function HomeShapeMap(p: Props) {
               {callout.split && <p className="mt-0.5 text-xs font-semibold text-stone-700">{callout.split}</p>}
               {callout.rank && <p className="mt-1 text-xs font-bold text-stone-800" data-callout-rank="">{callout.rank}</p>}
               {callout.line && <p className="mt-1 text-xs text-stone-600">{callout.line}</p>}
-              {mapState && p.kpis}
+              {sides && (
+                <dl className="mt-2 space-y-0.5 text-xs" data-callout-sides="">
+                  {sides.map((r) => (
+                    <div key={r.who} className="flex items-center gap-1.5">
+                      <dt className="w-16 font-semibold text-stone-700">{r.who}</dt>
+                      {r.read ? (
+                        <dd className="flex items-center gap-2 text-stone-800">
+                          <span className="inline-flex items-center gap-1">
+                            <span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: SIDE_ROW_COLORS.against }} aria-hidden="true" />
+                            {r.against.toLocaleString('en-US')} against
+                          </span>
+                          <span className="inline-flex items-center gap-1">
+                            <span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: SIDE_ROW_COLORS.for }} aria-hidden="true" />
+                            {r.for.toLocaleString('en-US')} for
+                          </span>
+                        </dd>
+                      ) : (
+                        <dd className="text-stone-500">not read yet</dd>
+                      )}
+                    </div>
+                  ))}
+                </dl>
+              )}
+              {/* #2515: the state's rows only on the state's card, never under a hovered county's name. */}
+              {mapState && shown?.kind !== 'county' && p.kpis}
               {strip && callout.rank && (
                 <svg viewBox={`0 0 ${strip.bars.length * 4} 20`} className="mt-1 block h-5 w-full" preserveAspectRatio="none" aria-hidden="true" data-callout-strip="">
                   {strip.bars.map((b, k) => (

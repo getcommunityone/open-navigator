@@ -6,7 +6,7 @@ import { topicStanceForMap } from '../../utils/topicStance'
 import { bandSides } from '../../utils/boxSplit'
 import { areaReading, readingColor, type AreaReading } from './readingKey'
 import { BOX_COLORS, MEETING_GREYS } from './storyColors'
-import { leanBand, leanLine, solidColour, acrossStateNote, areaMeasure, areaSlotColours, calloutFor, countyFills, countyMeasures, countySourceNote, fillStops, fitFrame, rankOf, rankStrip, stateSlotColours, NEITHER_COLOR, COUNTY_LIGHT, countyShade, countySolid, threeColour, stateLean, leanColour, drilledMode, keepsCountyShading } from './shapeMeasure'
+import { leanBand, leanLine, solidColour, acrossStateNote, areaMeasure, areaSlotColours, calloutFor, countyFills, countyMeasures, countySourceNote, fillStops, fitFrame, rankOf, rankStrip, stateSlotColours, NEITHER_COLOR, COUNTY_LIGHT, countyShade, countySolid, threeColour, stateLean, leanColour, drilledMode, keepsCountyShading, sideRows, SIDE_ROW_COLORS } from './shapeMeasure'
 
 // Counts as the API serves them: 6 meetings read, all 6 for the "against" side (the test's own rows, not served data).
 const stateMap = (over: Partial<TopicStanceMap['by_state'][number]> = {}): TopicStanceMap => ({
@@ -275,5 +275,28 @@ describe('a state leans the same way on the national and the drilled map (#2458)
     expect(leanColour('for', true)).not.toBe(leanColour('for', false))
     expect(leanColour('neither', true)).toBe(NEITHER_COLOR)
     expect(leanColour('none', false)).toBe(COUNTY_LIGHT)
+  })
+})
+
+describe('sideRows (#2515)', () => {
+  const area = (o: Partial<TopicAreaReading>): TopicAreaReading => ({
+    area_level: 'county' as const, area_id: '01071', axis: 'x', meetings_read: 10, meetings_enough_evidence: 8,
+    for_meetings: 0, against_meetings: 0, split_meetings: 0, silent_meetings: 0, publishable: true, ...o,
+  })
+  it('gives the public and the officials their own real counts', () => {
+    expect(sideRows(area({ against_meetings: 1 }), area({ for_meetings: 2, against_meetings: 1 }))).toEqual([
+      { who: 'Public', read: true, against: 1, for: 0 },
+      { who: 'Officials', read: true, against: 1, for: 2 },
+    ])
+  })
+  it('says a side with no reading is not read, never zero', () => {
+    expect(sideRows(null, area({ meetings_read: 0 }))).toEqual([
+      { who: 'Public', read: false, against: 0, for: 0 },
+      { who: 'Officials', read: false, against: 0, for: 0 },
+    ])
+  })
+  it('uses the map colours for against and for', () => {
+    expect(SIDE_ROW_COLORS.against).toBe(readingColor('against'))
+    expect(SIDE_ROW_COLORS.for).toBe(readingColor('for'))
   })
 })
