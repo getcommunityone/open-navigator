@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { SITE_STYLE, type MapSite } from './siteMarkers'
+// #2599: the card's white background, border and shadow (qcard--card) live here; never rely on a quote card loading first.
+import './QuoteCard.css'
 
 /**
  * The card a data center site mark opens (#2483): each site's name, operator, status, city and a link to its source,
@@ -8,7 +10,7 @@ import { SITE_STYLE, type MapSite } from './siteMarkers'
 export default function SiteCard({ sites, onClose }: { sites: readonly MapSite[]; onClose?: () => void }) {
   if (sites.length === 0) return null
   return (
-    <div className="map-hover-card qcard qcard--compact site-card" data-site-card="" role="region" aria-label={sites.length === 1 ? 'Data center site' : `${sites.length} data center sites`}>
+    <div className="map-hover-card qcard qcard--card qcard--compact site-card" data-site-card="" role="region" aria-label={sites.length === 1 ? 'Data center site' : `${sites.length} data center sites`}>
       <div className="qcard-in" style={{ display: 'block', padding: '10px 12px' }}>
         {sites.length > 1 && <p className="stance-note" style={{ marginTop: 0 }}>{sites.length} data center sites close together</p>}
         <ul style={{ listStyle: 'none', margin: 0, padding: 0, maxHeight: 260, overflowY: 'auto' }}>
