@@ -84,7 +84,9 @@ Each place is put in its county and city by point-in-polygon on Census boundarie
   organization's phone and website.
 - **HUD Find Shelter** (`hud.gov/findshelter`). It has no data of its own: the page runs a Google Places search in
   the browser with HUD's Google key. Copying it would copy Google's data under HUD's key, so we don't.
-- **petsofthehomeless.org**. It answers automated requests with a bot-check page, and we don't get around those.
+- **Pet-friendly shelter directories** (Pets of the Homeless, My Dog Is My Home, Safe Havens for Pets, Pet Help
+  Finder, DomesticShelters.org). We link to them and don't load them. Their terms and our data requests (#2569, #2574)
+  are listed in [citations](citations.md#pet-friendly-shelters-linked-not-loaded).
 - **foodpantries.org, transitionalhousing.org, shelterlistings.org**. These are sister directories of
   womenshelters.org (now loaded). They are follow-up work: [#2288](https://github.com/getcommunityone/open-navigator/issues/2288).
 

@@ -60,6 +60,8 @@ import { cardCountsLine, stateCountsLine } from './stateCountsLine'
 import { coverageCase, coverageCaseLine } from '../../utils/coverageCase'
 import { useStateCoverage } from '../../hooks/useStateCoverage'
 import { restrictsTopic } from '../../utils/propositionColor'
+import MeetingCountTitle from './MeetingCountTitle'
+import type { ColourWords } from '../../utils/allQuestionsWords'
 import { DIVERGENCE_COLORS, NOT_CHECKED, readingColor, topicReadingKey } from './readingKey'
 import NotCheckedPattern from './NotCheckedPattern'
 import { stateHasRecord } from '../stance/positionPlaces'
@@ -173,7 +175,7 @@ interface Props {
   positions?: TopicPositions
   /** The topic's map reads the v4 position readings (#2016): the key is the shared `topicReadingKey` (the same entries and
    *  words as the state and county maps), and `notChecked` adds its "not checked yet" entry. Absent: the v1 or speaker map. */
-  positionReading?: { notChecked: boolean; divergence?: 'exclude' | 'include' | null; neutral?: 'exclude' | 'include'; question?: string | null; proposition?: string | null } | null
+  positionReading?: { notChecked: boolean; divergence?: 'exclude' | 'include' | null; neutral?: 'exclude' | 'include'; question?: string | null; proposition?: string | null; colourWords?: ColourWords | null } | null
   /** The Compare menu (#2038), drawn in the frame's top-right control slot. */
   compareControl?: ReactNode
   /** What the map is filtered to and why (#2038), shown in "How to read this map". */
@@ -848,11 +850,17 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
     officials: officialsMeetings > 0 ? { meetings: officialsMeetings } : undefined,
     lean: split.length > 0 && !grid.zoomed && !positionReading ? { unit: byMeetings ? 'meetings' : 'speakers', against: leanSum.speakers_against, for: leanSum.speakers_for, other: leanSum.speakers_neutral + leanSum.speakers_question } : undefined,
   }, { map: true })
-  const title = insight.kind === 'none' ? `Meetings where ${subject} came up, by state` : insight.title
+  // #2592 (owner, 2026-12-08): on the home topic cards the title leads with the meeting count in large type, the nation's,
+  // or the hovered state's while one is hovered; the same number as the panel's Meetings row. Story pages keep the finding.
+  const hoverState = hover != null ? boxes[hover]?.code ?? null : null
+  const countTitle = plainDrill ? (
+    <MeetingCountTitle count={hoverState ? meetings.get(hoverState) ?? 0 : stateTotal} subject={subjectPlural} place={hoverState ? stateName(hoverState) : null} />
+  ) : null
+  const title = countTitle ?? (insight.kind === 'none' ? `Meetings where ${subject} came up, by state` : insight.title)
   // #2080: the question every colour is for or against, first.
   // #2247, #2264: say what the colour bands mean; a square is part of the state's shape, never one meeting.
   const caption = showSites ? 'Data center sites from open inventories, by status' : undefined
-  const fullKey: LegendItem[] = positionReading ? topicReadingKey({ notChecked: positionReading.notChecked, divergence: positionReading.divergence, neutral: positionReading.neutral, question: positionReading.question, restrict }) : [
+  const fullKey: LegendItem[] = positionReading ? topicReadingKey({ notChecked: positionReading.notChecked, divergence: positionReading.divergence, neutral: positionReading.neutral, question: positionReading.question, restrict, colourWords: positionReading.colourWords }) : [
     ...(hasStance && split.length > 0 ? stanceMapKey.stances(words ? { ...LEGEND_LABEL, against: words.against, for: words.for, neutral: words.split } : byMeetings ? AI_LEGEND_LABEL : LEGEND_LABEL) : []),
     // #2275: no separate pink entry; those areas are drawn in the same red as Spoke against, and the note says why.
     hasStance
@@ -886,7 +894,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
       }}
       {...keyNav.stageProps}
     >
-      <ChartFrame title={title} titleSupport={insight.support} caption={!showSites && insight.kind === 'none' && !positionReading?.question ? undefined : caption} legend={legend} controls={siteLayer && siteList.length > 0 ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} />}{!showSites && compareControl}</>) : cameraLayer ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="cameras" />}{compareControl}</>) : compareControl}>
+      <ChartFrame title={title} titleSupport={countTitle ? null : insight.support} caption={!showSites && insight.kind === 'none' && !positionReading?.question ? undefined : caption} legend={legend} controls={siteLayer && siteList.length > 0 ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} />}{!showSites && compareControl}</>) : cameraLayer ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="cameras" />}{compareControl}</>) : compareControl}>
       <div style={{ position: 'relative' }}>
       {keyNav.sr}
       <svg

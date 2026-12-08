@@ -26,6 +26,7 @@ export type ConversionEvent =
   | 'share_shelter'
   | 'share_health_center'
   | 'send_text'
+  | 'sign_up'
 
 /** Adding a meeting to a calendar, and sending it to someone, one pair per kind of meeting (#2325). */
 export type MeetingConversion =
@@ -69,7 +70,21 @@ export function meetingConversion(kind: MeetingKind, isShelter = false): { add: 
  * `donate_start` (#2348): the reader opened an Every.org donate link after an action (engagement). The completed donation is
  * the key event `donation_completed`, reported by the server from Every.org's webhook, never from the page.
  */
-export type AnalyticsEvent = ConversionEvent | 'map_drill' | 'select_content' | 'share' | 'donate_start'
+export type AnalyticsEvent = ConversionEvent | 'map_drill' | 'select_content' | 'share' | 'donate_start' | 'login'
+
+/**
+ * #2595: the sign-in the API's OAuth callback just finished, from its redirect (`auth=sign_up|login`, `auth_method=<provider>`).
+ * `sign_up` (a new account) is a key event; `login` (an existing account) is engagement. GA4's recommended names, with only
+ * the provider as `method`. Null without both parameters, for anything else, or when the callback reported an error.
+ */
+export function authEventFromSearch(search: string): { name: 'sign_up' | 'login'; method: string } | null {
+  const q = new URLSearchParams(search)
+  if (q.get('error') || !q.get('token')) return null
+  const name = q.get('auth')
+  const method = q.get('auth_method')
+  if ((name !== 'sign_up' && name !== 'login') || !method || !/^[a-z0-9_-]{1,32}$/.test(method)) return null
+  return { name, method }
+}
 
 /**
  * The GA client id from the `_ga` cookie ("GA1.1.123.456" -> "123.456"), so a donation reported later by the server lands

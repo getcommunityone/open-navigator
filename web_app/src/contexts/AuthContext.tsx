@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { tracedFetch } from '../lib/api';
+import { authEventFromSearch, track } from '../lib/analytics';
 
 interface User {
   id: number;
@@ -36,6 +37,8 @@ function urlWithoutAuthParams(): string {
   const params = new URLSearchParams(window.location.search);
   params.delete('token');
   params.delete('error');
+  params.delete('auth');
+  params.delete('auth_method');
   const q = params.toString();
   return `${window.location.pathname}${q ? `?${q}` : ''}${window.location.hash}`;
 }
@@ -66,6 +69,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
     
     if (urlToken && !urlError) {
+      // #2595: one GA4 event per completed sign-in (sign_up for a new account, login otherwise), sent before the URL is cleaned.
+      const authEvent = authEventFromSearch(window.location.search);
+      if (authEvent) track(authEvent.name, { method: authEvent.method });
       localStorage.setItem('auth_token', urlToken);
       setToken(urlToken);
       fetchUser(urlToken);

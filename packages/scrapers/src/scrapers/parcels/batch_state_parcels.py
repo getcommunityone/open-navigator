@@ -43,6 +43,7 @@ OA_ROOT = _PROJECT_ROOT / "data/cache/openaddresses/openaddresses/sources/us"
 CACHE_STATE = _PROJECT_ROOT / "data/cache/parcels"
 CENSUS_COUNTIES = _PROJECT_ROOT / "data/cache/census/gazetteer/counties.csv"
 OVERRIDES_PATH = _SCRIPT_DIR / "seeds/al_manual_overrides.json"
+LICENSE_FIELDS = ("license_status", "license_url", "republish_allowed")
 
 
 def _slug(name: str) -> str:
@@ -107,6 +108,7 @@ def discover_state_jobs(state: str) -> list[dict[str, Any]]:
                     "geoid": entry.get("geoid"),
                     "esri_endpoint": entry["esri_endpoint"],
                     "source_id": f"manual/{_slug(county)}",
+                    **{f: entry.get(f, "unknown" if f != "license_url" else "") for f in LICENSE_FIELDS},
                 }
             )
 
@@ -150,6 +152,8 @@ def run_batch(
             "esri_endpoint": endpoint,
             "csv_path": str(csv_path.relative_to(_PROJECT_ROOT)),
             "status": "pending",
+            # #2612: whether this source may be republished; "unknown" until someone reads its terms.
+            **{f: job.get(f, "unknown" if f != "license_url" else "") for f in LICENSE_FIELDS},
         }
         logger.info("=== [{}/{}] {} County, {} ===", i, len(jobs), county, state_upper)
 

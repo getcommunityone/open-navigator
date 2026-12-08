@@ -1,0 +1,116 @@
+"""#2579: data-request issue parsing, status precedence and the admin route."""
+
+from __future__ import annotations
+
+import asyncio
+
+import httpx
+
+import api.routes.data_requests as dr
+from api.auth import require_admin
+from api.main import app
+
+BODY = """Data request to a publisher. The owner sends it.
+
+| | |
+|---|---|
+| **Organization** | Erin Brockovich (Brockovich Inc.) |
+| **Source** | [Brockovich data center map](https://brockovichdatacenter.com/) (community reports) |
+| **Send to** | contact@brockovich.com |
+| **Draft (Google Drive)** | [Data request: Erin](https://docs.google.com/document/d/abc/edit) in the folder |
+| **Related** | #2557 |
+
+## Problem
+| not | table row after heading |
+"""
+
+
+def _issue(labels, body=BODY, **kw):
+    base = {
+        "number": 2578,
+        "title": "ask",
+        "html_url": "https://github.com/x/y/issues/2578",
+        "state": "open",
+        "updated_at": "2026-12-08T10:00:00Z",
+        "body": body,
+        "labels": [{"name": n} for n in labels],
+    }
+    base.update(kw)
+    return base
+
+
+def test_table_parse_with_source_trailing_text():
+    row = dr.parse_issue(_issue(["data-request", "request: drafted"]))
+    assert row.organization == "Erin Brockovich (Brockovich Inc.)"
+    assert row.source == "Brockovich data center map"
+    assert row.source_url == "https://brockovichdatacenter.com/"
+    assert row.send_to == "contact@brockovich.com"
+    assert row.draft_url == "https://docs.google.com/document/d/abc/edit"
+    assert row.status == "drafted"
+    assert row.state == "open"
+
+
+def test_missing_rows_are_null():
+    row = dr.parse_issue(_issue(["data-request"], body="no table here"))
+    assert row.organization is None
+    assert row.source is None and row.source_url is None
+    assert row.send_to is None and row.draft_url is None
+    assert row.status == "unknown"
+
+
+def test_status_precedence():
+    f = dr.status_from_labels
+    assert f(["request: drafted", "request: sent"]) == "sent"
+    assert f(["request: sent", "request: replied"]) == "replied"
+    assert f(["request: replied", "request: declined"]) == "declined"
+    assert f(["request: declined", "request: granted"]) == "granted"
+    assert f(["request: drafted", "request: no contact"]) == "no_contact"
+    assert f(["request: no contact"]) == "no_contact"
+    assert f(["data-request"]) == "unknown"
+
+
+def test_parse_issues_skips_pull_requests_and_sorts():
+    older = _issue(["request: sent"], number=1, updated_at="2026-01-01T00:00:00Z")
+    newer = _issue(["request: sent"], number=2, updated_at="2026-02-01T00:00:00Z")
+    pr = _issue(["request: sent"], number=3, pull_request={"url": "x"})
+    assert [r.number for r in dr.parse_issues([older, pr, newer])] == [2, 1]
+
+
+def _get(path):
+    async def go():
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://t") as c:
+            return await c.get(path)
+
+    return asyncio.run(go())
+
+
+def test_route_admin_only_caches_and_502(monkeypatch):
+    dr._cache.update(at=0.0, value=None)
+    assert _get("/api/data-requests").status_code in (401, 403)
+
+    app.dependency_overrides[require_admin] = lambda: object()
+    try:
+        calls = {"n": 0}
+
+        async def fake_ok():
+            calls["n"] += 1
+            return [_issue(["request: granted"])]
+
+        monkeypatch.setattr(dr, "_fetch_issues", fake_ok)
+        r1 = _get("/api/data-requests")
+        r2 = _get("/api/data-requests")
+        assert r1.status_code == 200
+        assert r1.json()["requests"][0]["status"] == "granted"
+        assert r2.json() == r1.json() and calls["n"] == 1
+
+        dr._cache.update(at=0.0, value=None)
+
+        async def fake_bad():
+            raise dr.HTTPException(status_code=502, detail="GitHub returned 500")
+
+        monkeypatch.setattr(dr, "_fetch_issues", fake_bad)
+        assert _get("/api/data-requests").status_code == 502
+    finally:
+        app.dependency_overrides.pop(require_admin, None)
+        dr._cache.update(at=0.0, value=None)

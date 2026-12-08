@@ -60,6 +60,7 @@ def test_sections_come_from_the_api_for_this_place():
     assert out["said"]["total"] == 7 and out["said"]["items"][0]["video_url"].endswith("t=60")
     assert out["next"]["items"][0]["date"] == "2026-12-16" and out["next"]["items"][0]["source_url"]
     assert out["who_decides"]["items"][0]["office"] == "Mayor"
+    assert any("agenda" in t for t in out["know_before_you_go"]["tips"])  # #2573: meeting tips
 
 
 def test_decisions_are_on_topic_only_and_carry_no_speakers():

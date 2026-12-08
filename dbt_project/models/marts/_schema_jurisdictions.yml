@@ -79,6 +79,15 @@ models:
       - name: website_url
         description: "Best single official website (ranked by source quality from int_jurisdiction_websites). NULL where unknown."
         data_type: text
+      - name: is_government
+        description: >
+          True when the Census FUNCSTAT is A (active government) or B/C (consolidated). False for
+          census-designated places and statistical county subdivisions (FUNCSTAT S and others),
+          which have no government and so no website. Website coverage counts only rows where this
+          is true (#2577).
+        data_type: boolean
+        constraints:
+          - type: not_null
       - name: search_text
         description: "FTS blob: name + state + state_code + type (+ county for counties). Backs the API to_tsvector match/rank."
         data_type: text

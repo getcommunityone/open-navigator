@@ -252,10 +252,12 @@ def build_server(api: NavigatorAPI | None = None) -> MCPServer:
         latitude: Annotated[float | None, Field(ge=-90, le=90, description="Destination latitude (with longitude)")] = None,
         longitude: Annotated[float | None, Field(ge=-180, le=180, description="Destination longitude")] = None,
         travel_mode: Annotated[str | None, Field(description="One of: " + ", ".join(actions.TRAVEL_MODES))] = None,
+        purpose: Annotated[str | None, Field(description="Why they're going, for 'Know before you go' tips: meeting or appointment")] = None,
     ) -> dict[str, Any]:
-        """A Google Maps directions link to a meeting place, shelter, clinic or site. No starting point is sent."""
+        """A Google Maps directions link to a meeting place, shelter, clinic or site. No starting point is sent. With a
+        purpose, adds 'Know before you go' tips; show them apart from anything the person forwards."""
         try:
-            return actions.get_directions(name, address, city, state, latitude, longitude, travel_mode)
+            return actions.get_directions(name, address, city, state, latitude, longitude, travel_mode, purpose)
         except actions.ActionError as e:
             raise tools.ToolError(str(e)) from e
 
@@ -287,13 +289,15 @@ def build_server(api: NavigatorAPI | None = None) -> MCPServer:
         topic: Annotated[str | None, Field(description="For resident_to_official: one of " + ", ".join(help_tools.ACTIVE_TOPICS))] = None,
         need: Annotated[str | None, Field(description="For family_member: one of " + ", ".join(actions.FAMILY_NEEDS))] = None,
         official: Annotated[str | None, Field(description="For resident_to_official: optional name or office")] = None,
+        include_guidance: Annotated[bool, Field(description="Return the guidance (steps, what to say, training links) in its own `guidance` block; false leaves it out")] = True,
     ) -> dict[str, Any]:
         """A standard script for a role: a resident contacting an official (call, text, email); a family member
         starting a conversation with a loved one about mental health or substance use (SAMHSA's guide, with helplines
         and nearby treatment); someone seeking support for themselves; a worker helping someone who is homeless
         (Homeless Training); a family member supporting a loved one in prison (Prison Fellowship, NRCCFI); or talking
         with family who disagree about a local issue (Braver Angels). Placeholders are left for what only the person
-        can say; nothing is sent or stored."""
+        can say; nothing is sent or stored. `script` is only the words to send or say: show `guidance` in its own
+        panel and never paste guidance, sources or links from it into a message meant to be forwarded."""
         if role == "resident_to_official" and not (place and topic):
             raise tools.ToolError("resident_to_official needs a place and a topic.")
         try:
@@ -304,6 +308,7 @@ def build_server(api: NavigatorAPI | None = None) -> MCPServer:
                 need=need,
                 issue=(lambda: help_tools.local_issue(ctx, place, topic, 3)) if place and topic else None,
                 help_for=(lambda n: help_tools.find_help(ctx, place, n)) if place else None,
+                include_guidance=include_guidance,
             )
         except actions.ActionError as e:
             raise tools.ToolError(str(e)) from e

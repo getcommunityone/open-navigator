@@ -98,8 +98,9 @@ def topic_conn(**extra) -> _Conn:
         ],
         "FROM jurisdictions": POPS,
     }
-    routes.update(extra.pop("routes", {}))
-    return _Conn(routes, **extra)
+    # A test's own routes are matched first (a marker can sit inside another query, e.g. topic_meeting_year's state name).
+    mine = extra.pop("routes", {})
+    return _Conn({**mine, **{k: v for k, v in routes.items() if k not in mine}}, **extra)
 
 
 def test_national_topic_counts_and_ratio(get):
@@ -499,6 +500,8 @@ def v4_conn(lean_row: dict[str, Any]) -> _Conn:
     return topic_conn(routes={
         "SELECT DISTINCT proposition_slug": [{"proposition_slug": P2}, {"proposition_slug": P1}],
         "AS lean_meetings": [lean_row],
+        # #2592: a v4 topic counts its meetings as its map does (topic_meeting_year).
+        "FROM topic_meeting_year": [{"state_code": "CA", "state": "California", "meetings": 40}],
     })
 
 
@@ -521,9 +524,11 @@ def test_v4_topic_caption_reads_the_proposition_counts(get):
     assert d["wider"][0]["level"] == "national"
 
 
-def test_v4_topic_caption_defaults_to_p1_and_rejects_a_foreign_slug(get):
+def test_v4_topic_caption_defaults_to_all_questions_and_rejects_a_foreign_slug(get):
+    # #2592: the stand-in topic's questions all have a colour direction, so it opens on All questions.
     d = get(v4_conn(LEAN_ROW), "short-term-rentals").json()
-    assert d["proposition"] == P1 and d["side"] == "public"
+    assert d["proposition"] == "all" and d["side"] == "public"
+    assert d["meetings"] == 40  # the map's count: the states' sum, the number the map title shows
     assert get(v4_conn(LEAN_ROW), "short-term-rentals", {"proposition": "bike-lanes.p1-add-lane"}).status_code == 422
 
 
@@ -557,7 +562,7 @@ def dc_v4_conn(**extra) -> _Conn:
 
 def test_data_centers_meetings_are_the_maps_count_not_the_mention_count(get):
     d = get(dc_v4_conn(), "data-centers").json()
-    assert d["reading"] == "v4" and d["proposition"] == DC_P1 and d["side"] == "public"
+    assert d["reading"] == "v4" and d["proposition"] == "all" and d["side"] == "public"  # #2592 default
     # The headline count is the states' sum (the map title); the wider mention set is named, never mixed in.
     assert d["meetings"] == 76
     assert d["v1_basis"]["meetings"] == 1859

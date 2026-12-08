@@ -4,10 +4,18 @@ One place for three rules, so the meeting list, the state map and the county map
 
 1. **Routing.** A topic with any row in ``proposition_meeting_reading`` is read from the v4 readings; every other topic
    keeps the v1 ``topic_meeting_lean`` path (``resolve_proposition``).
-2. **One proposition at a time.** A topic's propositions point in opposite directions (``bike-lanes.p1-add-lane`` vs
-   ``p2-remove-lane``: "for" the second is against bike lanes), so nothing is ever aggregated across them. Every
-   stance, count and gate is scoped to one ``proposition_slug``: the requested one, else the most contested for the
-   request's scope, else the topic's lowest ``pN`` (``resolve_proposition``, #2101). A slug that is not one of the topic's propositions is a 422.
+2. **One proposition at a time, or all of them by colour.** A topic's propositions point in opposite directions
+   (``bike-lanes.p1-add-lane`` vs ``p2-remove-lane``: "for" the second is against bike lanes), so raw for / against is
+   never aggregated across them. Every stance, count and gate is scoped to one ``proposition_slug``: the requested
+   one, else the most contested for the request's scope, else the topic's lowest ``pN`` (``resolve_proposition``,
+   #2101). A slug that is not one of the topic's propositions is a 422.
+   The one exception is the reserved value ``all`` (#2592, "All questions"), the default where EVERY proposition of
+   the topic has a hand-set colour direction (``PROPOSITION_DIRECTION``, mirrored from
+   web_app/src/utils/propositionColor.ts). It merges by COLOUR, never by raw for / against: on a ``support``
+   proposition for = teal and against = red, on a ``restrict`` one the other way round. Per meeting and axis, teal-side
+   readings only -> ``for`` (teal), red-side only -> ``against`` (red), both -> ``split``; silent as below. In an
+   ``all`` response, for / against mean teal side / red side. A topic with any proposition lacking a direction has no
+   ``all`` (422 if asked), so nothing is merged on a guess.
 3. **Label -> stance** (``axis_stance`` / ``combine_stances`` / ``side_stance``, and the SQL fragment
    ``v4_stance_ctes`` that builds the same thing in the database). Per meeting and axis, over the episodes of the
    proposition read with ``enough_evidence`` (a reading without enough evidence is ignored, as the publish floor does):
@@ -60,6 +68,66 @@ SILENT_LABELS = {
 }
 
 STANCES = ("for", "against", "split", "silent")
+
+#: The reserved ``proposition`` value for "All questions" (#2592): every proposition of the topic, merged by colour.
+ALL_QUESTIONS = "all"
+
+#: Which colour "for" each proposition is drawn in (#2134), set by hand and never inferred from wording: ``support`` draws
+#: for as teal, ``restrict`` draws for as red. The SAME table as web_app/src/utils/propositionColor.ts (a test checks the
+#: two agree); a slug missing here has no direction, so its topic offers no ``all`` reading.
+PROPOSITION_DIRECTION: dict[str, str] = {
+    "homelessness-and-shelters.p1-continue-existing": "support",
+    "homelessness-and-shelters.p2-add-new-capacity": "support",
+    "homelessness-and-shelters.p3-camping-rules": "restrict",
+    "homelessness-and-shelters.p4-clear-encampment": "restrict",
+    "homelessness-and-shelters.p5-site": "support",
+    "homeless-encampments.p1-camping-rules": "restrict",
+    "homeless-encampments.p2-clear-encampment": "restrict",
+    "homeless-encampments.p3-site": "support",
+    "data-centers.p1-approve-project": "support",
+    "data-centers.p2-siting": "support",
+    "data-centers.p3-mitigation": "restrict",
+    "license-plate-readers.p1-procure": "restrict",
+    "license-plate-readers.p2-limits": "support",
+    "license-plate-readers.p3-remove": "support",
+    "short-term-rentals.p1-permit": "restrict",
+    "short-term-rentals.p2-operating-rules": "support",
+    "short-term-rentals.p3-moratorium-cap": "support",
+    "traffic-safety.p1-install-measure": "support",
+    "traffic-safety.p2-lower-speed-limit": "support",
+    "traffic-safety.p3-safety-plan": "support",
+    "traffic-safety.p4-location-design": "support",
+}
+
+#: The ``restrict`` slugs, as a SQL list (constants from the table above, safe to inline).
+_RESTRICT_SLUGS = tuple(sorted(slug for slug, d in PROPOSITION_DIRECTION.items() if d == "restrict"))
+
+
+def merges_by_colour(slugs: Iterable[str]) -> bool:
+    """True when every slug has a hand-set direction, so the topic can be read as All questions (#2592)."""
+    slugs = list(slugs)
+    return bool(slugs) and all(slug in PROPOSITION_DIRECTION for slug in slugs)
+
+
+def colour_side(slug: str, stance: str | None) -> str | None:
+    """One proposition's for / against turned to its colour side for the All questions reading: "for" = teal side,
+    "against" = red side. A ``restrict`` proposition swaps them; split, silent and None stay as they are."""
+    if PROPOSITION_DIRECTION.get(slug) == "restrict" and stance in ("for", "against"):
+        return "against" if stance == "for" else "for"
+    return stance
+
+
+def all_questions_side_stance(side: TopicSide, rows: Iterable[tuple[str, str, str | None, bool]]) -> str | None:
+    """A meeting's All questions stance for ``side`` from its (proposition_slug, axis, label, enough_evidence) readings
+    on every proposition of the topic (#2592): each label turned to its colour side, then the usual per-axis rule (teal
+    only = for, red only = against, both = split). The pure twin of ``v4_stance_ctes(side, 'all')``."""
+    swap = {"for_only": "against_only", "against_only": "for_only"}
+    pub: list[tuple[str | None, bool]] = []
+    cou: list[tuple[str | None, bool]] = []
+    for slug, axis, label, enough in rows:
+        coloured = swap.get(label, label) if PROPOSITION_DIRECTION.get(slug) == "restrict" and label else label
+        (pub if axis == PUBLIC_AXIS else cou if axis == COUNCIL_AXIS else []).append((coloured, enough))
+    return side_stance(side, pub, cou)
 
 
 class TopicSide(str, Enum):
@@ -152,7 +220,8 @@ def v4_stance_ctes(side: TopicSide, proposition_sql: str, topic_param: str = "$1
     stance)``: one row per meeting read for the topic's ONE proposition (only readings with a jurisdiction, the same rule
     as proposition_place_summary / proposition_area_summary, so the counts and the area panel agree), with ``stance`` as ``axis_stance`` /
     ``combine_stances`` say. ``side`` is a validated enum, so it is safe to inline; ``proposition_sql`` is a bind
-    placeholder (``$3``) or ``proposition_literal(slug)``."""
+    placeholder (``$3``) or ``proposition_literal(slug)``. Its value ``'all'`` reads every proposition merged by colour
+    (#2592; ``all_questions_side_stance`` is the pure twin)."""
     axes = SIDE_AXES[side]
     axis_list = _in(axes)
     stance_expr = (
@@ -162,14 +231,19 @@ def v4_stance_ctes(side: TopicSide, proposition_sql: str, topic_param: str = "$1
     silent_case = " ".join(
         f"WHEN r.axis = '{axis}' THEN r.label IN {_in(labels)}" for axis, labels in SILENT_LABELS.items()
     )
+    # #2592: with ``proposition_sql`` = 'all' every proposition of the topic is read, and a restrict proposition's labels
+    # swap sides, so has_for / has_against are the teal side / red side. With one slug, ``swapped`` is false throughout.
+    swapped = f"({proposition_sql}::text = '{ALL_QUESTIONS}' AND r.proposition_slug IN {_in(_RESTRICT_SLUGS)})"
     axis_cte = f"""v4_axis AS (
         SELECT r.video_id, r.axis, max(r.state_code) AS state_code, max(r.jurisdiction_id) AS jurisdiction_id,
                max(r.jurisdiction_name) AS jurisdiction_name,
-               bool_or(r.enough_evidence AND r.label IN {_in(FOR_LABELS)}) AS has_for,
-               bool_or(r.enough_evidence AND r.label IN {_in(AGAINST_LABELS)}) AS has_against,
+               bool_or(r.enough_evidence) AS has_enough,
+               bool_or(r.enough_evidence AND CASE WHEN {swapped} THEN r.label IN {_in(AGAINST_LABELS)} ELSE r.label IN {_in(FOR_LABELS)} END) AS has_for,
+               bool_or(r.enough_evidence AND CASE WHEN {swapped} THEN r.label IN {_in(FOR_LABELS)} ELSE r.label IN {_in(AGAINST_LABELS)} END) AS has_against,
                bool_or(r.enough_evidence AND CASE {silent_case} ELSE false END) AS has_silent
         FROM proposition_meeting_reading r
-        WHERE r.topic_id = {topic_param} AND r.proposition_slug = {proposition_sql} AND r.jurisdiction_id IS NOT NULL AND r.axis IN {axis_list}
+        WHERE r.topic_id = {topic_param} AND ({proposition_sql}::text = '{ALL_QUESTIONS}' OR r.proposition_slug = {proposition_sql}::text)
+          AND r.jurisdiction_id IS NOT NULL AND r.axis IN {axis_list}
         GROUP BY r.video_id, r.axis
     )"""
     if side is not TopicSide.all:
@@ -266,7 +340,7 @@ def _registry_labels() -> dict[int, dict[str, str]]:
 #: A proposition needs this many positioned meetings (for + against) in the scope before it can be the contested pick (#2101).
 CONTESTED_FLOOR = 5
 
-DEFAULT_REASONS = ("most_coloured", "most_contested", "fallback_p1", "explicit", "unavailable")
+DEFAULT_REASONS = ("all_questions", "most_coloured", "most_contested", "fallback_p1", "explicit", "unavailable")
 
 
 class _PickUnavailable(Exception):
@@ -439,6 +513,7 @@ async def resolve_proposition(
     """Route and scope one request. None = the topic has no v4 reading rows: the v1 ``topic_meeting_lean`` path (a
     ``requested`` slug is still checked against the proposition registry, so a typo is a 422, not silently ignored).
     Otherwise the requested slug (422 unless it is one of the topic's propositions; ``default_reason`` "explicit"), else
+    ``all`` (#2592) where every proposition has a colour direction (``requested`` ``all`` elsewhere is a 422), else
     the most contested proposition for the request's scope (#2101: ``city_like`` + ``state_code`` a town, ``county_geoid``
     a county, ``state_code`` a state, none the nation), else the topic's lowest pN with ``contested`` false. This is the
     ONE place the default is picked, called once per request, so every map endpoint agrees for the same scope."""
@@ -452,6 +527,17 @@ async def resolve_proposition(
         labels = _registry_labels().get(topic_id, {})
         slugs = sorted({str(r["proposition_slug"]) for r in rows}, key=proposition_order)
         known = slugs or sorted(labels, key=proposition_order)
+        props = tuple((s, labels.get(s, s)) for s in slugs)
+        if requested == ALL_QUESTIONS:
+            if not slugs:
+                return None  # a v1 topic: nothing to merge, the v1 reading as with no proposition
+            if not merges_by_colour(slugs):
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"topic {topic_id} has no All questions reading: not every question has a colour direction",
+                )
+            span.set_attribute("topics.proposition", ALL_QUESTIONS)
+            return PropositionChoice(slug=ALL_QUESTIONS, propositions=props)
         if requested is not None and requested not in known:
             raise HTTPException(
                 status_code=422, detail=f"proposition {requested!r} is not one of topic {topic_id}'s propositions"
@@ -459,10 +545,14 @@ async def resolve_proposition(
         span.set_attribute("topics.reading", "v4" if slugs else "v1")
         if not slugs:
             return None
-        props = tuple((s, labels.get(s, s)) for s in slugs)
         if requested:
             span.set_attribute("topics.proposition", requested)
             return PropositionChoice(slug=requested, propositions=props)
+        if merges_by_colour(slugs):
+            # #2592: All questions is the default wherever every question has a colour direction; no scope pick needed.
+            span.set_attribute("topics.proposition", ALL_QUESTIONS)
+            span.set_attribute("topics.default_reason", "all_questions")
+            return PropositionChoice(slug=ALL_QUESTIONS, propositions=props, default_reason="all_questions")
         try:
             pick = await _scope_pick(conn, topic_id, slugs, state_code, city_like, county_geoid)
         except _PickUnavailable:
@@ -490,14 +580,17 @@ async def resolve_proposition(
 PUBLISH_REASONS = ("below_floor", "not_validated", "no_reading")
 
 #: One proposition's summary row per place: of the side's axes, publishable first, then floor met, then most evidence
-#: (only side=all has two axes to choose between).
+#: (only side=all has two axes to choose between). With $4 = 'all' (#2592) the same order runs over every proposition of
+#: the topic, so a place passes the gate where it passes on at least one question (the merged reading has at least as
+#: many meetings as any one question). Only the gate flags of such a row are read, never its counts.
 PLACE_GATE_SQL = """
     SELECT DISTINCT ON (p.jurisdiction_id)
            p.jurisdiction_id, p.axis, p.meetings_read, p.meetings_enough_evidence, p.for_only_meetings,
            p.against_only_meetings, p.both_heard_meetings, p.label_counts::text AS label_counts,
            p.meets_floor, p.validation_passed, p.publishable
     FROM proposition_place_summary p
-    WHERE p.topic_id = $1 AND p.state_code = $2 AND p.axis = ANY($3::text[]) AND p.proposition_slug = $4
+    WHERE p.topic_id = $1 AND p.state_code = $2 AND p.axis = ANY($3::text[])
+      AND ($4::text = 'all' OR p.proposition_slug = $4::text)
     ORDER BY p.jurisdiction_id, p.publishable DESC, p.meets_floor DESC, p.meetings_enough_evidence DESC, p.axis
 """
 
@@ -509,14 +602,78 @@ AREA_GATE_SQL = """
            a.meets_floor, a.validation_passed, a.publishable
     FROM proposition_area_summary a
     WHERE a.topic_id = $1 AND ($2::text IS NULL OR a.state_code = $2::text) AND a.area_level = ANY($3::text[])
-      AND a.axis = ANY($4::text[]) AND a.proposition_slug = $5
+      AND a.axis = ANY($4::text[]) AND ($5::text = 'all' OR a.proposition_slug = $5::text)
     ORDER BY a.area_level, a.area_id, a.publishable DESC, a.meets_floor DESC, a.meetings_enough_evidence DESC, a.axis
+"""
+
+
+def all_area_axis_sql(levels_param: str = "$3", proposition_sql: str = "$4") -> str:
+    """#2592: the All questions reading rolled up to counties and states, one row per (area_level, area_id, axis) for both
+    axes. The summary marts are per proposition and a meeting can sit in several of them, so the merged counts are built
+    from the readings here, with the marts' county placement (a county by its own geoid, a city or town by
+    jurisdiction_county_crosswalk; nothing else is placed). $1 = topic, $2 = optional state, ``levels_param`` = area
+    levels, ``proposition_sql`` = 'all'. Gate flags come from proposition_area_summary: an area passes where it passes on
+    at least one of the topic's questions for that axis. Columns match ``AREA_GATE_SQL`` (``silent_meetings`` in place
+    of ``label_counts``)."""
+    return f"""
+    WITH {v4_stance_ctes(TopicSide.all, proposition_sql)},
+    place_map AS (
+        SELECT j.jurisdiction_id, j.state_code, j.state_name AS state,
+               CASE WHEN j.jurisdiction_type = 'county' THEN j.geoid ELSE x.county_fips END AS county_id,
+               CASE WHEN j.jurisdiction_type = 'county' THEN j.name ELSE x.county_name END AS county_name
+        FROM jurisdictions j
+        LEFT JOIN jurisdiction_county_crosswalk x ON x.geoid = j.geoid AND j.jurisdiction_type IN ('city', 'town')
+        WHERE ($2::text IS NULL OR j.state_code = $2::text)
+          AND j.jurisdiction_id IN (SELECT a.jurisdiction_id FROM v4_axis a)
+    ),
+    scoped AS (
+        SELECT 'county'::text AS area_level, m.county_id::text AS area_id, m.county_name::text AS area_name,
+               m.state_code AS area_state, a.*
+        FROM v4_axis a JOIN place_map m ON m.jurisdiction_id = a.jurisdiction_id
+        WHERE m.county_id IS NOT NULL AND 'county' = ANY({levels_param}::text[])
+        UNION ALL
+        SELECT 'state', m.state_code::text, m.state::text, m.state_code, a.*
+        FROM v4_axis a JOIN place_map m ON m.jurisdiction_id = a.jurisdiction_id
+        WHERE m.state_code IS NOT NULL AND 'state' = ANY({levels_param}::text[])
+    ),
+    merged AS (
+        SELECT area_level, area_id, max(area_name) AS area_name, max(area_state) AS state_code, axis,
+               count(*)::int AS meetings_read,
+               count(*) FILTER (WHERE has_enough)::int AS meetings_enough_evidence,
+               count(*) FILTER (WHERE has_for AND NOT has_against)::int AS for_only_meetings,
+               count(*) FILTER (WHERE has_against AND NOT has_for)::int AS against_only_meetings,
+               count(*) FILTER (WHERE has_for AND has_against)::int AS both_heard_meetings,
+               count(*) FILTER (WHERE has_silent AND NOT has_for AND NOT has_against)::int AS silent_meetings
+        FROM scoped GROUP BY area_level, area_id, axis
+    ),
+    gate AS (
+        SELECT g.area_level, g.area_id, g.axis, bool_or(g.meets_floor) AS meets_floor,
+               bool_or(g.validation_passed) AS validation_passed, bool_or(g.publishable) AS publishable
+        FROM proposition_area_summary g
+        WHERE g.topic_id = $1 AND ($2::text IS NULL OR g.state_code = $2::text) AND g.area_level = ANY({levels_param}::text[])
+          AND g.axis IN {_in(SIDE_AXES[TopicSide.all])}
+        GROUP BY g.area_level, g.area_id, g.axis
+    )
+    SELECT m.*, coalesce(g.meets_floor, false) AS meets_floor, coalesce(g.validation_passed, false) AS validation_passed,
+           coalesce(g.publishable, false) AS publishable, (g.area_id IS NOT NULL) AS has_summary
+    FROM merged m LEFT JOIN gate g ON g.area_level = m.area_level AND g.area_id = m.area_id AND g.axis = m.axis
+"""
+
+
+def all_area_gate_sql() -> str:
+    """#2592: ``AREA_GATE_SQL`` for All questions, same params ($1 topic, $2 state, $3 levels, $4 axes, $5 'all') and the
+    same pick of one axis per area (publishable first, then floor met, then most evidence)."""
+    return f"""
+    SELECT DISTINCT ON (x.area_level, x.area_id) x.*
+    FROM ({all_area_axis_sql("$3", "$5")}) x
+    WHERE x.axis = ANY($4::text[])
+    ORDER BY x.area_level, x.area_id, x.publishable DESC, x.meets_floor DESC, x.meetings_enough_evidence DESC, x.axis
 """
 
 
 def publish_gate(row: Optional[Any]) -> tuple[bool, Optional[str]]:
     """(publishable, reason) from a summary row (or None when there is none). Never invents a pass."""
-    if row is None:
+    if row is None or ("has_summary" in row.keys() and not row["has_summary"]):  # noqa: SIM118 (asyncpg Record)
         return False, "no_reading"
     if row["publishable"]:
         return True, None
@@ -566,6 +723,16 @@ DIVERGENCE_SRC_SQL = """
     FROM proposition_area_summary a
     WHERE a.topic_id = $1 AND ($2::text IS NULL OR a.state_code = $2::text) AND a.area_level = ANY($3::text[])
       AND a.axis IN ('public_presence', 'officials') AND a.proposition_slug = $4
+"""
+
+
+def divergence_all_src_sql() -> str:
+    """#2592: ``DIVERGENCE_SRC_SQL`` for All questions (same params: $3 levels, $4 'all'), from the merged area counts:
+    each axis's teal-side, red-side and both-sides meetings in the area."""
+    return f"""
+    SELECT x.area_level, x.area_id, x.area_name, x.axis, x.for_only_meetings AS for_m, x.against_only_meetings AS against_m,
+           x.both_heard_meetings AS neutral_m, x.meetings_enough_evidence AS meetings, x.publishable, x.validation_passed
+    FROM ({all_area_axis_sql("$3", "$4")}) x
 """
 
 

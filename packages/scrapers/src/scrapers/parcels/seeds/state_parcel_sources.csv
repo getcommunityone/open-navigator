@@ -1,0 +1,52 @@
+state_code,state,statewide_status,statewide_url,access_note,status_source_url,license_status,license_url,republish_allowed,checked_date
+AL,Alabama,no,,No statewide program (NSGIC 2025); county by county,https://mmcganalytics.com/articles/state-of-us-parcel-records/,unknown,,unknown,2026-12-08
+AK,Alaska,no,https://gis.data.alaska.gov/datasets/458be3d8aafa47cd882af05cee983f6b_0/explore,No statewide program (NSGIC 2025); 2023 list has a state layer covering part of the state,https://mmcganalytics.com/articles/state-of-us-parcel-records/,unknown,,unknown,2026-12-08
+AZ,Arizona,unknown,,NSGIC 2025 lists a program (15 jurisdictions) with no public-access figure; 2023 list: no statewide layer,https://mmcganalytics.com/articles/state-of-us-parcel-records/,unknown,,unknown,2026-12-08
+AR,Arkansas,yes,https://geodata.gis.arkansas.gov/,75 of 75 jurisdictions public (NSGIC 2025),https://mmcganalytics.com/articles/state-of-us-parcel-records/,unknown,,unknown,2026-12-08
+CA,California,no,,No statewide program (NSGIC 2025),https://mmcganalytics.com/articles/state-of-us-parcel-records/,unknown,,unknown,2026-12-08
+CO,Colorado,unknown,https://geodata.colorado.gov/datasets/COOIT::colorado-public-parcels/about,Not in the NSGIC 2025 summary; 2023 list has Colorado Public Parcels,https://revolutionarygis.wordpress.com/2023/01/31/state-wide-parcel-data-dumps/,unknown,,unknown,2026-12-08
+CT,Connecticut,yes,https://geodata.ct.gov/datasets/ctmaps::connecticut-cama-and-parcel-layer/about,9 of 9 jurisdictions public (NSGIC 2025),https://mmcganalytics.com/articles/state-of-us-parcel-records/,unknown,,unknown,2026-12-08
+DE,Delaware,yes,https://de-firstmap-delaware.hub.arcgis.com/maps/35154346e73748ef915d863651839ccc/about,3 of 3 jurisdictions public (NSGIC 2025),https://mmcganalytics.com/articles/state-of-us-parcel-records/,unknown,,unknown,2026-12-08
+DC,District of Columbia,unknown,https://opendata.dc.gov/pages/lots-in-dc,Not in the NSGIC 2025 summary table; 2023 list has DC lots,https://revolutionarygis.wordpress.com/2023/01/31/state-wide-parcel-data-dumps/,unknown,,unknown,2026-12-08
+FL,Florida,yes,https://geodata.floridagio.gov/datasets/FGIO::florida-statewide-parcels/about,67 of 67 jurisdictions public (NSGIC 2025),https://mmcganalytics.com/articles/state-of-us-parcel-records/,unknown,,unknown,2026-12-08
+GA,Georgia,no,,Program state but 0 of 159 counties public (NSGIC 2025),https://mmcganalytics.com/articles/state-of-us-parcel-records/,unknown,,unknown,2026-12-08
+HI,Hawaii,yes,https://planning.hawaii.gov/gis/download-gis-data-expanded/,5 of 5 jurisdictions public (NSGIC 2025),https://mmcganalytics.com/articles/state-of-us-parcel-records/,unknown,,unknown,2026-12-08
+ID,Idaho,partial,https://the-idaho-map-open-data-idaho.hub.arcgis.com/datasets/parcels-public,13 of 44 counties public (NSGIC 2025),https://mmcganalytics.com/articles/state-of-us-parcel-records/,unknown,,unknown,2026-12-08
+IL,Illinois,no,,No statewide program (NSGIC 2025),https://mmcganalytics.com/articles/state-of-us-parcel-records/,unknown,,unknown,2026-12-08
+IN,Indiana,yes,https://www.indianamap.org/datasets/INMap::parcel-boundaries-of-indiana-current/about,92 of 92 jurisdictions public (NSGIC 2025),https://mmcganalytics.com/articles/state-of-us-parcel-records/,unknown,,unknown,2026-12-08
+IA,Iowa,no,,No statewide program (NSGIC 2025),https://mmcganalytics.com/articles/state-of-us-parcel-records/,unknown,,unknown,2026-12-08
+KS,Kansas,no,,Program state but 0 of 105 jurisdictions public (NSGIC 2025),https://mmcganalytics.com/articles/state-of-us-parcel-records/,unknown,,unknown,2026-12-08
+KY,Kentucky,no,,No statewide program (NSGIC 2025),https://mmcganalytics.com/articles/state-of-us-parcel-records/,unknown,,unknown,2026-12-08
+LA,Louisiana,no,,No statewide program (NSGIC 2025),https://mmcganalytics.com/articles/state-of-us-parcel-records/,unknown,,unknown,2026-12-08
+ME,Maine,no,https://www.maine.gov/geolib/catalog.html#planning,No statewide program (NSGIC 2025); 2023 list points to the state GeoLibrary catalog,https://mmcganalytics.com/articles/state-of-us-parcel-records/,unknown,,unknown,2026-12-08
+MD,Maryland,yes,https://planning.maryland.gov/Pages/OurProducts/downloadFiles.aspx,100% public access (NSGIC 2025),https://mmcganalytics.com/articles/state-of-us-parcel-records/,unknown,,unknown,2026-12-08
+MA,Massachusetts,yes,https://www.mass.gov/info-details/massgis-data-property-tax-parcels,14 of 14 jurisdictions public (NSGIC 2025),https://mmcganalytics.com/articles/state-of-us-parcel-records/,unknown,,unknown,2026-12-08
+MI,Michigan,partial,https://www.michigan.gov/dtmb/services/maps/mgf-data-hub/boundaries-and-mgf/tax-parcels,4 of 83 counties public (NSGIC 2025),https://mmcganalytics.com/articles/state-of-us-parcel-records/,unknown,,unknown,2026-12-08
+MN,Minnesota,partial,https://gisdata.mn.gov/dataset/plan-parcels-open,Counties opt in; 32 jurisdictions without public access (NSGIC 2025),https://mmcganalytics.com/articles/state-of-us-parcel-records/,unknown,,unknown,2026-12-08
+MS,Mississippi,yes,https://maris.mississippi.edu/HTML/DATA/data_Cadastral/CadastralFramework.html,82 of 82 jurisdictions public (NSGIC 2025),https://mmcganalytics.com/articles/state-of-us-parcel-records/,unknown,,unknown,2026-12-08
+MO,Missouri,no,,No statewide program (NSGIC 2025),https://mmcganalytics.com/articles/state-of-us-parcel-records/,unknown,,unknown,2026-12-08
+MT,Montana,yes,https://msl.mt.gov/geoinfo/msdi/cadastral/,56 of 56 jurisdictions; monthly downloads (NSGIC 2025),https://mmcganalytics.com/articles/state-of-us-parcel-records/,unknown,,unknown,2026-12-08
+NE,Nebraska,no,,Program state but 0 of 93 jurisdictions public (NSGIC 2025),https://mmcganalytics.com/articles/state-of-us-parcel-records/,unknown,,unknown,2026-12-08
+NV,Nevada,no,,No statewide program (NSGIC 2025),https://mmcganalytics.com/articles/state-of-us-parcel-records/,unknown,,unknown,2026-12-08
+NH,New Hampshire,no,https://www.nhgeodata.unh.edu/datasets/NHGRANIT::nh-parcel-mosaic-polygons/explore,No statewide program (NSGIC 2025); 2023 list has an NH parcel mosaic,https://mmcganalytics.com/articles/state-of-us-parcel-records/,unknown,,unknown,2026-12-08
+NJ,New Jersey,yes,https://nj.gov/njgin/edata/parcels/,21 of 21 jurisdictions public (NSGIC 2025),https://mmcganalytics.com/articles/state-of-us-parcel-records/,unknown,,unknown,2026-12-08
+NM,New Mexico,no,,Program state but 0 of 33 jurisdictions public (NSGIC 2025),https://mmcganalytics.com/articles/state-of-us-parcel-records/,unknown,,unknown,2026-12-08
+NY,New York,partial,https://gis.ny.gov/parcels,36 of 62 jurisdictions public (NSGIC 2025),https://mmcganalytics.com/articles/state-of-us-parcel-records/,unknown,,unknown,2026-12-08
+NC,North Carolina,yes,https://www.nconemap.gov/pages/parcels,100 of 100 jurisdictions public (NSGIC 2025),https://mmcganalytics.com/articles/state-of-us-parcel-records/,unknown,,unknown,2026-12-08
+ND,North Dakota,yes,https://gishubdata-ndgov.hub.arcgis.com/maps/ac6da1176038457db16e8debe3f1abaf/about,53 of 53 jurisdictions public (NSGIC 2025),https://mmcganalytics.com/articles/state-of-us-parcel-records/,unknown,,unknown,2026-12-08
+OH,Ohio,yes,https://www.arcgis.com/home/item.html?id=26ab5fad8d5d4258a7492a14de83bc0e,88 of 88 jurisdictions public (NSGIC 2025),https://mmcganalytics.com/articles/state-of-us-parcel-records/,unknown,,unknown,2026-12-08
+OK,Oklahoma,no,,No statewide program (NSGIC 2025),https://mmcganalytics.com/articles/state-of-us-parcel-records/,unknown,,unknown,2026-12-08
+OR,Oregon,no,,Program state but 0 of 36 jurisdictions public (NSGIC 2025); the 2023 ORMAP link was struck through,https://mmcganalytics.com/articles/state-of-us-parcel-records/,unknown,,unknown,2026-12-08
+PA,Pennsylvania,unknown,https://www.pasda.psu.edu/uci/DataSummary.aspx?dataset=1696,Not in the NSGIC 2025 summary; 2023 list points to PASDA,https://revolutionarygis.wordpress.com/2023/01/31/state-wide-parcel-data-dumps/,unknown,,unknown,2026-12-08
+RI,Rhode Island,no,,No statewide program (NSGIC 2025),https://mmcganalytics.com/articles/state-of-us-parcel-records/,unknown,,unknown,2026-12-08
+SC,South Carolina,partial,,6 of 46 counties public (NSGIC 2025),https://mmcganalytics.com/articles/state-of-us-parcel-records/,unknown,,unknown,2026-12-08
+SD,South Dakota,no,,Program state but 0 of 66 jurisdictions public (NSGIC 2025),https://mmcganalytics.com/articles/state-of-us-parcel-records/,unknown,,unknown,2026-12-08
+TN,Tennessee,partial,https://comptroller.tn.gov/office-functions/pa/gisredistricting/redistricting-and-land-use-maps/parcel-data.html,86 of 95 counties public (NSGIC 2025),https://mmcganalytics.com/articles/state-of-us-parcel-records/,unknown,,unknown,2026-12-08
+TX,Texas,partial,https://geographic.texas.gov/stratmap/land-parcels.html,253 of 254 counties public (NSGIC 2025),https://mmcganalytics.com/articles/state-of-us-parcel-records/,unknown,,unknown,2026-12-08
+UT,Utah,yes,https://gis.utah.gov/products/sgid/cadastre/parcels/,29 of 29 counties public (NSGIC 2025),https://mmcganalytics.com/articles/state-of-us-parcel-records/,unknown,,unknown,2026-12-08
+VT,Vermont,yes,https://geodata.vermont.gov/pages/parcels,14 of 14 jurisdictions public (NSGIC 2025),https://mmcganalytics.com/articles/state-of-us-parcel-records/,unknown,,unknown,2026-12-08
+VA,Virginia,no,https://vgin.vdem.virginia.gov/datasets/virginia-parcels-local-schema-tables/about,No statewide program (NSGIC 2025); 2023 list has a VGIN statewide layer: check,https://mmcganalytics.com/articles/state-of-us-parcel-records/,unknown,,unknown,2026-12-08
+WA,Washington,yes,https://geo.wa.gov/datasets/wa-geoservices::current-parcels/about,100% public access (NSGIC 2025),https://mmcganalytics.com/articles/state-of-us-parcel-records/,unknown,,unknown,2026-12-08
+WV,West Virginia,yes,https://data.wvgis.wvu.edu/pub/Clearinghouse/planningLanduseCadastres/Parcels/,55 of 55 jurisdictions public (NSGIC 2025),https://mmcganalytics.com/articles/state-of-us-parcel-records/,unknown,,unknown,2026-12-08
+WI,Wisconsin,yes,https://www.sco.wisc.edu/parcels/data/,72 of 72 jurisdictions; annual versions (NSGIC 2025),https://mmcganalytics.com/articles/state-of-us-parcel-records/,unknown,,unknown,2026-12-08
+WY,Wyoming,yes,https://ptd.wyo.gov/parcels/Wyoming_Parcels.zip,100% public access (NSGIC 2025),https://mmcganalytics.com/articles/state-of-us-parcel-records/,unknown,,unknown,2026-12-08

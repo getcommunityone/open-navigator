@@ -11,6 +11,9 @@ import { STATE_FIPS_TO_CODE } from '../../utils/stateFips'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import { HOUSE_THEME } from '../../utils/houseTheme'
 import { restrictsTopic } from '../../utils/propositionColor'
+import MeetingCountTitle from './MeetingCountTitle'
+import { calloutQuestion } from './calloutQuestion'
+import type { ColourWords } from '../../utils/allQuestionsWords'
 import { sumStances, speakersOf } from '../../utils/boxSplit'
 import { TOWN_DOT_PX } from '../../utils/censusMapTransforms'
 import { placeTownLabels } from '../stance/townLabels'
@@ -106,7 +109,7 @@ interface Props {
   passages?: MapPassage[] | null
   subject: string
   positions?: TopicPositions
-  positionReading?: { notChecked: boolean; divergence?: TopicNeutral | null; neutral?: TopicNeutral; question?: string | null; proposition?: string | null } | null
+  positionReading?: { notChecked: boolean; divergence?: TopicNeutral | null; neutral?: TopicNeutral; question?: string | null; proposition?: string | null; colourWords?: ColourWords | null } | null
   side: TopicSide
   compare: TopicCompare
   neutral: TopicNeutral
@@ -504,7 +507,7 @@ export default function HomeShapeMap(p: Props) {
   const siteMarks = showSites ? siteList.flatMap((site) => { const pt = albersPoint(site.longitude, site.latitude); return pt ? [{ site, x: pt[0], y: pt[1] }] : [] }) : []
   const siteBubbles = nationalPlain ? stateSiteBubbles(siteMarks.map((m) => m.site), (c) => { const f = featByCode.get(c); return f ? featCentre(f) : null }, 12) : []
   const fullKey: LegendItem[] = p.positionReading
-    ? countyReadingKey({ divergence: p.positionReading.divergence, question: p.positionReading.question, restrict })
+    ? countyReadingKey({ divergence: p.positionReading.divergence, question: p.positionReading.question, restrict, colourWords: p.positionReading.colourWords })
     : countyReadingKey({ restrict })
   const anySide = Boolean(p.positionReading) || (stance ?? []).some((s) => speakersOf(s) > 0)
   const focusKey: LegendItem[] = mine && !showSites ? [{ key: 'focus', label: `${p.scopeCity}’s county`, color: '#0f172a', shape: 'box' }] : []
@@ -512,7 +515,11 @@ export default function HomeShapeMap(p: Props) {
 
   const divergentStates = p.compare === 'divergence' ? new Set([...stanceBy].filter(([, s]) => s.readingDivergent).map(([c]) => c)) : new Set<string>()
   const divergentCounties = p.compare === 'divergence' ? divergentAreas(p.divergence, 'county') : new Map<string, never>()
-  const title = mapState ? `Meetings where ${subject} came up · ${stateName(mapState)}` : `Meetings where ${subject} came up, by state`
+  // #2592: the title leads with the scope's meeting count (the panel's Meetings row): the drilled state's, else the hovered
+  // state's on the national shapes, else the nation's (the states' sum). No count: today's words.
+  const titleState = mapState ?? (hover?.kind === 'state' ? hover.id : null)
+  const titleCount = titleState ? meetings.get(titleState) ?? null : byState ? (byState ?? []).reduce((a, s) => a + Math.max(0, s.meetings), 0) : null
+  const title = <MeetingCountTitle count={titleCount} subject={subject} place={titleState ? stateName(titleState) : null} />
 
   // The notes under the map. Never "no public comments took a side" for a state the national map coloured.
   const stateNote =
@@ -572,6 +579,12 @@ export default function HomeShapeMap(p: Props) {
               {callout.split && <p className="mt-0.5 text-xs font-semibold text-stone-700">{callout.split}</p>}
               {callout.rank && <p className="mt-1 text-xs font-bold text-stone-800" data-callout-rank="">{callout.rank}</p>}
               {callout.line && <p className="mt-1 text-xs text-stone-600">{callout.line}</p>}
+              {/* #2592: with one question chosen, the card says which question its counts are for. */}
+              {calloutQuestion(p.positionReading) && (
+                <p className="mt-1 text-xs text-stone-700" data-callout-question="">
+                  {calloutQuestion(p.positionReading)}
+                </p>
+              )}
               {sides && (
                 <dl className="mt-2 space-y-0.5 text-xs" data-callout-sides="">
                   {sides.map((r) => (

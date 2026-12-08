@@ -164,15 +164,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/alpr-cameras/points": {
+    "/api/alpr-cameras/clusters": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Alpr Camera Points */
-        get: operations["alpr_camera_points_api_alpr_cameras_points_get"];
+        /** Alpr Camera Clusters */
+        get: operations["alpr_camera_clusters_api_alpr_cameras_clusters_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1002,6 +1002,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/data-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Data Requests
+         * @description Data-request issues with their status, cached for 10 minutes.
+         */
+        get: operations["list_data_requests_api_data_requests_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/data/ingest/census": {
         parameters: {
             query?: never;
@@ -1258,6 +1278,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/homeless-resources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Homeless Resources */
+        get: operations["homeless_resources_api_homeless_resources_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/jurisdictions": {
         parameters: {
             query?: never;
@@ -1391,6 +1428,23 @@ export interface paths {
          * @description Store a proposed edit (or feedback) as pending, for the owner to approve.
          */
         post: operations["propose_edit_api_people_claim__person_claim_id__edits_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/public-services": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Public Services */
+        get: operations["public_services_api_public_services_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1867,8 +1921,8 @@ export interface components {
             /** State Code */
             state_code: string;
         };
-        /** CameraPoints */
-        CameraPoints: {
+        /** CameraClusters */
+        CameraClusters: {
             /**
              * Attribution
              * @default © OpenStreetMap contributors · DeFlock
@@ -1880,45 +1934,15 @@ export interface components {
              */
             available: boolean;
             /**
-             * Brand
+             * Clusters
              * @default []
              */
-            brand: number[];
-            /**
-             * Brands
-             * @default []
-             */
-            brands: string[];
-            /**
-             * Ids
-             * @default []
-             */
-            ids: string[];
-            /**
-             * Lat
-             * @default []
-             */
-            lat: number[];
+            clusters: components["schemas"]["Cluster"][];
             /**
              * License
              * @default ODbL
              */
             license: string;
-            /**
-             * Lon
-             * @default []
-             */
-            lon: number[];
-            /**
-             * Operator
-             * @default []
-             */
-            operator: number[];
-            /**
-             * Operators
-             * @default []
-             */
-            operators: string[];
             /**
              * Source Url
              * @default https://deflock.org/
@@ -1931,6 +1955,11 @@ export interface components {
              * @default 0
              */
             total: number;
+            /**
+             * Zoom
+             * @default 0
+             */
+            zoom: number;
         };
         /** CaptionComment */
         CaptionComment: {
@@ -2080,6 +2109,21 @@ export interface components {
             updated_at?: string | null;
             /** Verified Via */
             verified_via?: string | null;
+        };
+        /** Cluster */
+        Cluster: {
+            /** Brand */
+            brand?: string | null;
+            /** Count */
+            count: number;
+            /** Id */
+            id?: string | null;
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+            /** Operator */
+            operator?: string | null;
         };
         /** CohortsResponse */
         CohortsResponse: {
@@ -2798,6 +2842,45 @@ export interface components {
             items: components["schemas"]["DataCenterMeetingMention"][];
             scope: components["schemas"]["JobClaimScope"];
         };
+        /**
+         * DataCenterPositionPlace
+         * @description One government's sums from ``data_center_meeting_position`` in a drilled state (#2400), with the same
+         *     caption-shape fallback as ``by_state``. The mart has no government id, so the meeting's ``jurisdiction_name`` is
+         *     matched to ``jurisdictions`` the way ``GET /api/topics/{id}/places`` matches it, and the ids line up with that
+         *     endpoint's ``by_place`` rows.
+         */
+        DataCenterPositionPlace: {
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /** Jurisdiction Name */
+            jurisdiction_name?: string | null;
+            /**
+             * Meetings
+             * @description Meetings in the mart (or with a caption-shape side) for the government.
+             * @default 0
+             */
+            meetings: number;
+            /**
+             * Speakers Against
+             * @default 0
+             */
+            speakers_against: number;
+            /**
+             * Speakers For
+             * @default 0
+             */
+            speakers_for: number;
+            /**
+             * Speakers Neutral
+             * @default 0
+             */
+            speakers_neutral: number;
+            /**
+             * Speakers Question
+             * @default 0
+             */
+            speakers_question: number;
+        };
         /** DataCenterPositionsResponse */
         DataCenterPositionsResponse: {
             /**
@@ -2806,6 +2889,11 @@ export interface components {
              * @default true
              */
             available: boolean;
+            /**
+             * By Place
+             * @description #2400: speakers per government in the scope's state, from the same rows as by_state (and the same caption-shape fallback when the state has no analysed speakers), so a drilled state map colours its towns and counties from the counts that colour the state nationally. Filled only when `state` is given; a meeting whose government can't be matched to a drawable jurisdiction is left out.
+             */
+            by_place?: components["schemas"]["DataCenterPositionPlace"][];
             /**
              * By State
              * @description Speakers per state across the whole country (never narrowed by the scope), for the home map (#1087). Only states with at least one meeting in the mart; empty when the mart isn't loaded.
@@ -3016,6 +3104,44 @@ export interface components {
             /** Items */
             items: components["schemas"]["DataCenterSite"][];
             scope: components["schemas"]["JobClaimScope"];
+        };
+        /** DataRequest */
+        DataRequest: {
+            /** Draft Url */
+            draft_url?: string | null;
+            /** Number */
+            number: number;
+            /** Organization */
+            organization?: string | null;
+            /** Send To */
+            send_to?: string | null;
+            /** Source */
+            source?: string | null;
+            /** Source Url */
+            source_url?: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "open" | "closed";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "drafted" | "sent" | "replied" | "granted" | "declined" | "no_contact" | "unknown";
+            /** Title */
+            title: string;
+            /** Updated At */
+            updated_at: string;
+            /** Url */
+            url: string;
+        };
+        /** DataRequestsResponse */
+        DataRequestsResponse: {
+            /** Fetched At */
+            fetched_at: string;
+            /** Requests */
+            requests: components["schemas"]["DataRequest"][];
         };
         /**
          * DecisionPerson
@@ -4357,6 +4483,63 @@ export interface components {
             /** Value */
             value: number;
         };
+        /** PublicService */
+        PublicService: {
+            /** Checked Date */
+            checked_date: string;
+            /**
+             * Documents
+             * @default []
+             */
+            documents: string[];
+            /** Fees Text */
+            fees_text?: string | null;
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /** Notes */
+            notes?: string | null;
+            /** Phone */
+            phone?: string | null;
+            /** Portal Url */
+            portal_url?: string | null;
+            /** Scope */
+            scope: string;
+            /** Service */
+            service: string;
+            /** Service Name */
+            service_name?: string | null;
+            /** Source Url */
+            source_url: string;
+            /**
+             * Stale
+             * @default false
+             */
+            stale: boolean;
+            /** State */
+            state?: string | null;
+            /** State Code */
+            state_code: string;
+            /**
+             * Steps
+             * @default []
+             */
+            steps: string[];
+        };
+        /** PublicServices */
+        PublicServices: {
+            /**
+             * Available
+             * @default false
+             */
+            available: boolean;
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["PublicService"][];
+            /** Note */
+            note?: string | null;
+        };
         /** QuarterItem */
         QuarterItem: {
             /**
@@ -4515,6 +4698,73 @@ export interface components {
             title?: string | null;
             /** Url */
             url?: string | null;
+        };
+        /** Resource */
+        Resource: {
+            /** Address */
+            address?: string | null;
+            /** As Of */
+            as_of?: string | null;
+            /** Attribution */
+            attribution: string;
+            /** City */
+            city?: string | null;
+            /** Distance Miles */
+            distance_miles?: number | null;
+            /** Jurisdiction Id */
+            jurisdiction_id?: string | null;
+            /** Latitude */
+            latitude?: number | null;
+            /**
+             * Location Withheld
+             * @default false
+             */
+            location_withheld: boolean;
+            /** Longitude */
+            longitude?: number | null;
+            /** Name */
+            name: string;
+            /** Phone */
+            phone?: string | null;
+            /** Resource Id */
+            resource_id: string;
+            /** Resource Type */
+            resource_type?: string | null;
+            /**
+             * Service Tags
+             * @default []
+             */
+            service_tags: string[];
+            /** Source */
+            source: string;
+            /** Source Url */
+            source_url: string;
+            /** State Code */
+            state_code?: string | null;
+            /** Website Url */
+            website_url?: string | null;
+            /** Zip */
+            zip?: string | null;
+        };
+        /** Resources */
+        Resources: {
+            /**
+             * Available
+             * @default false
+             */
+            available: boolean;
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["Resource"][];
+            /** Note */
+            note?: string | null;
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
         };
         /** RetryFailuresRequest */
         RetryFailuresRequest: {
@@ -4883,14 +5133,22 @@ export interface components {
         StateCount: {
             /** Cameras */
             cameras: number;
+            /** East */
+            east: number;
             /** Latitude */
             latitude: number;
             /** Longitude */
             longitude: number;
+            /** North */
+            north: number;
+            /** South */
+            south: number;
             /** State */
             state?: string | null;
             /** State Code */
             state_code: string;
+            /** West */
+            west: number;
         };
         /** StateCounts */
         StateCounts: {
@@ -5666,9 +5924,13 @@ export interface operations {
             };
         };
     };
-    alpr_camera_points_api_alpr_cameras_points_get: {
+    alpr_camera_clusters_api_alpr_cameras_clusters_get: {
         parameters: {
-            query?: {
+            query: {
+                /** @description west,south,east,north in degrees. */
+                bbox: string;
+                /** @description The map's zoom level. */
+                zoom: number;
                 /** @description Optional 2-letter state code. */
                 state?: string | null;
             };
@@ -5684,7 +5946,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CameraPoints"];
+                    "application/json": components["schemas"]["CameraClusters"];
                 };
             };
             /** @description Validation Error */
@@ -7004,6 +7266,26 @@ export interface operations {
             };
         };
     };
+    list_data_requests_api_data_requests_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataRequestsResponse"];
+                };
+            };
+        };
+    };
     ingest_census_data_api_data_ingest_census_post: {
         parameters: {
             query?: never;
@@ -7358,6 +7640,49 @@ export interface operations {
             };
         };
     };
+    homeless_resources_api_homeless_resources_get: {
+        parameters: {
+            query?: {
+                /** @description A city or county jurisdiction_id. */
+                jurisdiction_id?: string | null;
+                /** @description 2-letter state code. */
+                state?: string | null;
+                /** @description Latitude; used for this search only, never stored. */
+                lat?: number | null;
+                /** @description Longitude; used for this search only, never stored. */
+                lon?: number | null;
+                /** @description With lat/lon: how far to look. */
+                radius_miles?: number;
+                /** @description Service tag(s) every result must have, e.g. food_pantry. */
+                tag?: string[] | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Resources"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_jurisdictions_api_jurisdictions_get: {
         parameters: {
             query?: {
@@ -7595,6 +7920,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EditOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    public_services_api_public_services_get: {
+        parameters: {
+            query: {
+                /** @description A city, town or county jurisdiction_id. */
+                jurisdiction_id: string;
+                /** @description 311 or boat_registration; omit for all. */
+                service?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicServices"];
                 };
             };
             /** @description Validation Error */

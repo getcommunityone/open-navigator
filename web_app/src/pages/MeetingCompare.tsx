@@ -1,3 +1,4 @@
+import { readableCase } from '../lib/readableCase'
 import { useMemo, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { useQuery, useMutation } from '@tanstack/react-query'
@@ -133,7 +134,7 @@ function OmissionsSection({ items, docType }: { items: GapItem[]; docType: strin
             <li key={idx} className="text-sm">
               {item.quote && (
                 <blockquote className="mb-1 border-l-2 border-amber-300 pl-3 italic text-gray-600">
-                  “{item.quote}”
+                  “{readableCase(item.quote)}”
                 </blockquote>
               )}
               <p className="text-gray-800">{item.detail}</p>
@@ -169,7 +170,7 @@ function CorrectionsSection({ items, docType }: { items: Correction[]; docType: 
             </p>
             {c.quote && (
               <blockquote className="mt-1 border-l-2 border-[#1d6b5f]/40 pl-3 text-xs italic text-gray-500">
-                “{c.quote}”
+                “{readableCase(c.quote)}”
               </blockquote>
             )}
           </li>

@@ -3,6 +3,7 @@ import { useAuth } from '../contexts/AuthContext'
 import {
   ADMIN_APPLICATION_LINKS,
   ADMIN_BATCH_JOBS,
+  ADMIN_DATA_REQUESTS,
   ADMIN_LIGHTHOUSE_REPORT,
   ADMIN_MEETING_KINDS,
 } from '../utils/adminPaths'
@@ -91,6 +92,13 @@ export default function AdminLayout() {
               className={({ isActive }) => `${tabCls({ isActive })} shrink-0 whitespace-nowrap`}
             >
               Application links
+            </NavLink>
+            <NavLink
+              to={ADMIN_DATA_REQUESTS}
+              end
+              className={({ isActive }) => `${tabCls({ isActive })} shrink-0 whitespace-nowrap`}
+            >
+              Data requests
             </NavLink>
             <NavLink
               to={ADMIN_LIGHTHOUSE_REPORT}

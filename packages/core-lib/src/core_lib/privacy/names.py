@@ -147,7 +147,10 @@ STREET_SUFFIX = (
     r"(?:street|st|avenue|ave|road|rd|drive|dr|lane|ln|court|ct|boulevard|blvd|way|place|pl|circle|cir|parkway|"
     r"pkwy|highway|hwy|terrace|ter|trail|trl|loop|run|pike|square|sq|crossing|xing|cove|cv|ridge|point|pt)"
 )
-_NUM_ADDR = rf"\d{{1,6}}[A-Za-z]?(?:\s+[A-Za-z0-9.'’\-]+){{0,4}}\s+{STREET_SUFFIX}\b\.?"
+# #2607: captions split a house number ("160. 60 Brierfield Avenue", "1 20 Oak St"), so a second short group of digits after
+# a period, comma or space still belongs to the number.
+_HOUSE_NUM = r"\d{1,6}(?:[.,]?\s\d{1,5})?[A-Za-z]?"
+_NUM_ADDR = rf"{_HOUSE_NUM}(?:\s+[A-Za-z0-9.'’\-]+){{0,4}}\s+{STREET_SUFFIX}\b\.?"
 # "I live at 412 Elm", "my address is 412 Elm Street": the number and up to four words (or up to the suffix).
 _ADDR_PERSONAL = re.compile(
     rf"(\b(?:i\s+live\s+(?:over\s+)?at|i\s+live\s+on|i\s+reside\s+at|i'm\s+at|i\s+am\s+at|my\s+address\s+is|"
@@ -158,6 +161,17 @@ _ADDR_PERSONAL = re.compile(
 )
 # "John Smith of 412 Elm Street", "from 1200 Oak Ridge Drive".
 _ADDR_PREP = re.compile(rf"(\b(?:of|at|from|on)\s+)({_NUM_ADDR})", re.I)
+# #2607: any house-number street address, with no cue before it ("the rental coming up 160 Brierfield Avenue"), as the
+# ingestion scrubber already does (comment_segments rule 2). Words that make it a measurement or a count are not a street.
+_NOT_STREET_WORD = (
+    r"(?!(?:acres?|feet|foot|miles?|megawatts?|mw|gallons?|on|of|the|from|to|at|and|in|near|off|along|by|units?"
+    r"|homes?|houses?|people|jobs|years?|percent|minutes?|trucks?|lanes?)\b)"
+)
+_ADDR_BARE = re.compile(
+    rf"()(\b{_HOUSE_NUM}\s+(?:(?:[NSEW]\.?|north|south|east|west)\s+)?(?:{_NOT_STREET_WORD}[A-Za-z][A-Za-z'’\-]*\s+){{1,4}}"
+    rf"{STREET_SUFFIX}\b\.?)",
+    re.IGNORECASE,
+)
 # The chair's sign-up sheet: "Mike Smith, 96 Maple Street".
 _ADDR_AFTER_NAME = re.compile(rf"((?:\b[A-Z][a-z'’\-]+|\b[A-Z]\.),\s+)((?i:{_NUM_ADDR}))")
 
@@ -293,7 +307,7 @@ class NameRedactor:
 
     def _edits(self, plain: str, officials: frozenset[str], school: bool = False) -> list[tuple[int, int, str]]:
         edits: list[tuple[int, int, str]] = []
-        for rx in (_ADDR_PERSONAL, _ADDR_PREP, _ADDR_AFTER_NAME):
+        for rx in (_ADDR_PERSONAL, _ADDR_PREP, _ADDR_AFTER_NAME, _ADDR_BARE):
             for m in rx.finditer(plain):
                 if not _overlaps(edits, m.start(2), m.end(2)):
                     edits.append((m.start(2), m.end(2), ADDRESS_MASK))
