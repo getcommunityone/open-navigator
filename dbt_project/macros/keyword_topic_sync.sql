@@ -19,11 +19,14 @@ where not exists (
         select 1 from {{ ref('event_documents') }} d
         where d.video_id = t.video_id and d.document_type = 'transcript' and d.state_code is not null
           and d.content_tsv is not null
-      )
-   or exists (
-        select 1 from {{ ref('stg_jev__video_meeting_kind') }} k
-        where k.video_id = t.video_id and k.meeting_kind not in ('government_meeting', 'town_hall')
       );
+
+{#- #2552: a separate statement, not OR'd into the one above (an OR'd NOT EXISTS runs row by row). -#}
+delete from {{ this }} t
+where t.video_id in (
+    select k.video_id from {{ ref('stg_jev__video_meeting_kind') }} k
+    where k.meeting_kind not in ('government_meeting', 'town_hall')
+);
 
 delete from {{ this }} t
 where not exists (
