@@ -17,6 +17,7 @@ import {
   type TopicStanceStateCount,
 } from '../../api/topics'
 import { HOUSE_THEME } from '../../utils/houseTheme'
+import type { ColourWords } from '../../utils/allQuestionsWords'
 import { BOX_COLORS, MEETING_GREYS, tint } from './storyColors'
 import { splitBoxes, type StanceCounts } from '../../utils/boxSplit'
 
@@ -220,7 +221,9 @@ export const anyNotChecked = (rs: ReadonlyArray<{ publishReason?: PublishReason 
  * what is its own geometry (a ring for a town, a focus county) after these. `notChecked` adds the "not checked yet" entry.
  */
 /** The key's for / against words for one question (#2080): red and teal mean against or for THAT question. */
-export function questionWords(question?: string | null, restrict = false): { against: string; for: string } {
+export function questionWords(question?: string | null, restrict = false, colourWords?: ColourWords | null): { against: string; for: string } {
+  // #2592: All questions says what teal and red backed across the topic's questions (merged by colour, so for = teal).
+  if (colourWords) return { for: colourWords.teal, against: colourWords.red }
   // #2518: the question is already in the Question control above the map, so the swatches say only For / Against (the
   // reading words when no question is known). On a restrict question (#2134) the teal swatch (against) keeps its note.
   const q = question?.trim()
@@ -243,8 +246,8 @@ export function questionCaption(question?: string | null, restrict = false): str
   return restrict ? `Teal = against, red = for: ${Q} (teal is always the side that protects residents)` : `Teal = for, red = against: ${Q}`
 }
 
-export function topicReadingKey(opts: { notChecked?: boolean; divergence?: TopicNeutral | null; neutral?: TopicNeutral; question?: string | null; restrict?: boolean } = {}): LegendItem[] {
-  const words = questionWords(opts.question, opts.restrict === true)
+export function topicReadingKey(opts: { notChecked?: boolean; divergence?: TopicNeutral | null; neutral?: TopicNeutral; question?: string | null; restrict?: boolean; colourWords?: ColourWords | null } = {}): LegendItem[] {
+  const words = questionWords(opts.question, opts.restrict === true, opts.colourWords)
   const rs = opts.restrict === true
   return [
     ...tealFirst(
@@ -270,8 +273,8 @@ export function topicReadingKey(opts: { notChecked?: boolean; divergence?: Topic
  * #2449 (owner: "green if for and red if against and gray if neither"): the key of the state-level county maps. Three rows,
  * For, Against and Unknown (#2468), and a divergence row only where that highlight is drawn. The same grey as the county fill.
  */
-export function countyReadingKey(opts: { divergence?: TopicNeutral | null; question?: string | null; restrict?: boolean } = {}): LegendItem[] {
-  const words = questionWords(opts.question, opts.restrict === true)
+export function countyReadingKey(opts: { divergence?: TopicNeutral | null; question?: string | null; restrict?: boolean; colourWords?: ColourWords | null } = {}): LegendItem[] {
+  const words = questionWords(opts.question, opts.restrict === true, opts.colourWords)
   const rs = opts.restrict === true
   return [
     ...tealFirst(

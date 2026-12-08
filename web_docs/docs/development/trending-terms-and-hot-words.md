@@ -5,6 +5,8 @@ description: How we find open-ended terms rising in what people say at meetings 
 
 # Trending terms and hot words in meeting speech
 
+> **Trend rule:** a trend is the share of recorded meetings (or mentions per meeting), never a raw count. See [Trend measures](trend-measures.md) (#2558).
+
 Issue: [#1399](https://github.com/getcommunityone/open-navigator/issues/1399). Decided 2026-11-27. Builds on
 #1352 (Browse all topics, share of recorded meetings), #1387 (public-comment speaker turns and heat) and #1140
 (recorded meetings per year).

@@ -1,3 +1,4 @@
+import { readableCase } from '../lib/readableCase'
 import { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
@@ -815,7 +816,7 @@ function ClaimCard({ claim }: { claim: JobClaim }) {
       </div>
       {claim.project_name && <p className="mt-1 text-sm font-medium text-gray-700">{claim.project_name}</p>}
       <blockquote className="mt-2 border-l-4 border-primary-300 pl-3 text-sm italic text-gray-800">
-        {claim.quote}
+        {readableCase(claim.quote)}
       </blockquote>
       {/* DC-1.2 (#247): who said it (with role), when, and the moment in the recording. */}
       <div className="mt-2">
@@ -1020,7 +1021,7 @@ function ProjectCard({ project }: { project: DataCenterProject }) {
         </p>
       )}
       <blockquote className="mt-2 border-l-4 border-gray-200 pl-3 text-xs italic text-gray-700">
-        “{project.source_excerpt}”{' '}
+        “{readableCase(project.source_excerpt)}”{' '}
         <a href={project.source_url} target="_blank" rel="noopener noreferrer" className="not-italic text-primary-700 hover:underline">
           source
         </a>
@@ -1033,7 +1034,7 @@ function ProjectCard({ project }: { project: DataCenterProject }) {
           <ul className="ml-4 list-disc">
             {figures.map((f) => (
               <li key={`${f.metric}-${f.source_url}-${f.value}`}>
-                {figureLabel(f.metric, f.value, f.unit)}: “{f.source_excerpt}”{' '}
+                {figureLabel(f.metric, f.value, f.unit)}: “{readableCase(f.source_excerpt)}”{' '}
                 <a href={f.source_url} target="_blank" rel="noopener noreferrer" className="text-primary-700 hover:underline">
                   source
                 </a>

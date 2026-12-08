@@ -40,6 +40,28 @@ a cited source, and so the table below shows which states are done.
 | `state-motor-vehicle-services` | 54 |
 | `state-social-services` | 56 |
 
+## Phase 1 crawl: every state's directory, URLs first (#2538)
+
+The 50 `local-governments` links above are the seeds. For each one we cache the directory pages and keep every
+outbound link with its anchor text, so county and city website URLs can be matched to `jurisdictions`.
+
+| Step | Where |
+| --- | --- |
+| Crawl | `python -m scrapers.state_directories.crawl [--states AL TX] [--depth 2] [--max-pages 400] [--dry-run]` |
+| Politeness | States run in parallel; each host gets one request at a time, at least 2 seconds apart (or its robots.txt `Crawl-delay`). Honours robots.txt, identifies as `open-navigator`, stops a host on 403, 429 or a bot-check page. No headless browser. |
+| Scope | Stays on the seed's host (and its www twin), depth 2, 400 pages per state, following only links that look like a county or city list (`county`, `city`, `town`, `municipal`, `directory`, `parish`, A to Z index pages) |
+| Cache | `data/cache/state_directories/<ST>/<sha1-of-url>.html` plus `index.jsonl` (url, status, fetched_at, depth); re-runs resume from the cache |
+| Bronze | `python -m ingestion.state_directories.links` loads `bronze.bronze_state_directory_link` (PK `state_code, page_url, link_url`; off-site links only) |
+| Match | dbt `int_state_directory_jurisdiction_url`: normalizes "Baldwin County", "County of Baldwin", "City of Foley", "Town of X", "X Parish", "X Borough", joins on state plus name, keeps only unambiguous matches, drops links to the directory's own host, social media and portal hosts. Output is a website candidate (`source = 'state_directory'`) for #2537. |
+
+Some states cannot be crawled this way: a 403 on robots.txt or the page stops the host, and several USAGov seed links
+are stale (404) or script-built (Texas TML). Those states are listed in the issue with follow-ups.
+
+## Phase 2: directories that list officials
+
+Where a directory lists the officeholders, a per-site reader loads them. Alabama is done:
+[Alabama SOS city-county lookup](alabama-sos-city-county-lookup.md). Texas TML is done in #2520.
+
 ## Local-government directories by state
 
 Each state's directory is its own site, so each needs its own crawler, and each gets its own issue. "League directory
@@ -49,7 +71,7 @@ not from the USAGov link.
 | State | Directory (from USAGov) | Our status |
 | --- | --- | --- |
 | AK | [Alaska](https://alaska.gov/communit.html) | League directory loaded (165 rows); not crawled from this link |
-| AL | [Alabama](https://www.sos.alabama.gov/index.php/city-county-lookup) | League directory loaded (456 rows); not crawled from this link |
+| AL | [Alabama](https://www.sos.alabama.gov/index.php/city-county-lookup) | League directory loaded (456 rows); county offices and officeholders read from this directory ([page](alabama-sos-city-county-lookup.md)) |
 | AR | [Arkansas](https://portal.arkansas.gov/) | League directory loaded (2 rows); not crawled from this link |
 | AZ | [Arizona](https://www.azcounties.org) | League directory loaded (53 rows); not crawled from this link |
 | CA | [California](https://www.counties.org/county-websites-profile-information) | League directory loaded (483 rows); not crawled from this link |

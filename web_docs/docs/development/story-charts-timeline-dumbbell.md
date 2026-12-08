@@ -5,6 +5,8 @@ description: Design, data contract and thresholds for the story Meetings screen'
 
 # Story charts: timeline, dumbbell and unit matrix
 
+> **Trend rule:** a trend is the share of recorded meetings (or mentions per meeting), never a raw count. See [Trend measures](trend-measures.md) (#2558).
+
 **Issue:** [#1140](https://github.com/getcommunityone/open-navigator/issues/1140)
 **Status:** built (2026-11-26); thin-coverage years and the production milestone fix: [#1207](https://github.com/getcommunityone/open-navigator/issues/1207); entrance motion and the phone dumbbell fix: [#1228](https://github.com/getcommunityone/open-navigator/issues/1228)
 
@@ -160,6 +162,8 @@ One lane per kind present (never an empty lane), on the line's x scale (a year's
 at its date). The selected marker is larger and vermilion; the default is the newest. Arrow keys, Home and End move the
 selection, clamped at the ends (`stepMarker`). The card shows date, kind, place, the meeting or bill title, an
 "AI reading" or "Official record" tag, and a link. Under 560px the track becomes a tap list, newest first, 12 at a time.
+The caption describes the AI-read meeting outcomes for the topic. Data centers use approved, denied, tabled or
+paused. Other topics use advanced, blocked or tabled.
 
 ## Dumbbell
 

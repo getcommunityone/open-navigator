@@ -2639,6 +2639,15 @@ html.stance-snap {
 .stance-map-stage {
   position: relative;
 }
+/* #2641: the browser's focus ring on an SVG mark is drawn in map units, so in a zoomed map it covers the view. The mark shows
+   focus with its own outline colour instead. */
+[data-sites-layer] [role='button']:focus {
+  outline: none;
+}
+[data-sites-layer] [role='button']:focus-visible > circle,
+[data-sites-layer] path[role='button']:focus-visible {
+  stroke: #0f172a;
+}
 /* The map drill (#1552, useMapZoom): one straight viewBox zoom, home and story. While the new map mounts its boxes it stays
    hidden, so the zoom's first frame is the first thing seen; while it zooms, what lies outside its frame stays clipped. */
 .stance-map-morph {
@@ -3570,7 +3579,7 @@ html.stance-snap .stance-intro {
   display: block;
   height: 100%;
   min-width: 2px;
-  background: var(--teal, #0f766e);
+  background: var(--series, #36489F);
 }
 .stance-fit-bars li[data-other] .stance-fit-bar {
   background: var(--ink-2);
@@ -4268,3 +4277,9 @@ svg[data-hero-zoom] { animation: none !important; }
   .home-story-map .home-map-bar { padding-top: 0; }
 }
 .home-story-map .text-\[0\.68rem\] { font-size: 13px; }
+
+/* The "i" after a headline (#2597): how the number was calculated, a quiet popover. */
+.how-calculated { position: relative; display: inline-block; margin-left: 0.35em; vertical-align: middle; font-family: var(--font-body, inherit); font-weight: 400; letter-spacing: normal; text-align: left; }
+.how-calculated-btn { width: 20px; height: 20px; padding: 0; border: 1px solid currentColor; border-radius: 50%; background: transparent; color: var(--ink-2, #555); font: italic 600 12px/1 Georgia, serif; cursor: pointer; opacity: 0.7; }
+.how-calculated-btn:hover, .how-calculated-btn:focus-visible, .how-calculated-btn[aria-expanded='true'] { opacity: 1; }
+.how-calculated-panel { position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; width: min(320px, 80vw); padding: 10px 12px; border: 1px solid var(--rule, #d4d4d4); border-radius: 8px; background: var(--paper, #fff); color: var(--ink, #222); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12); font-size: 13px; line-height: 1.45; }

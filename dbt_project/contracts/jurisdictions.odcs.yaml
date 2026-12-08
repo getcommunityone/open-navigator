@@ -120,6 +120,12 @@ schema:
     logicalType: string
     physicalType: text
     description: Best single official website (ranked by source quality from int_jurisdiction_websites). NULL where unknown.
+  - id: is_government
+    name: is_government
+    logicalType: boolean
+    physicalType: boolean
+    description: True when the Census FUNCSTAT is A (active government) or B/C (consolidated). False for census-designated places and statistical county subdivisions (FUNCSTAT S and others), which have no government and so no website. Website coverage counts only rows where this is true (#2577).
+    required: true
   - id: search_text
     name: search_text
     logicalType: string

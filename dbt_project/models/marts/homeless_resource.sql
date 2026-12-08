@@ -47,6 +47,9 @@
     description, the street address, latitude and longitude are null (location_withheld = true).
     The city, ZIP, county and jurisdiction are kept so the place can still be listed by area,
     with its phone number.
+
+    where_inside (#2581): the suite, floor or building the source wrote into the address
+    (macro address_where_inside); null when it names none, and for withheld locations.
 */
 
 with hsd as (
@@ -272,6 +275,7 @@ select
     p.resource_type::text                                      as resource_type,
     p.description::text                                        as description,
     case when p.location_withheld then null else p.address end::text as address,
+    case when p.location_withheld then null else {{ address_where_inside('p.address') }} end::text as where_inside,
     p.city::text                                               as city,
     p.state_code::text                                         as state_code,
     {{ state_code_to_name('p.state_code') }}::text             as state,

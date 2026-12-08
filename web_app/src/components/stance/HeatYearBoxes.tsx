@@ -48,7 +48,7 @@ export default function HeatYearBoxes({ topic, stateCode, city, scopeLabel, subj
   const caption = `Speakers whose own words on ${subject} were rated heated, by year of the meeting · ${scopeLabel}`
   const title = insight.kind === 'heat' ? insight.title : caption
   const legend: LegendItem[] = [
-    { key: 'box', label: `1 box = ${fmt(unit)} ${unit === 1 ? 'heated speaker' : 'heated speakers'} (heat 4 or 5 of 5); the top box may be partial`, color: 'var(--violet)' },
+    { key: 'box', label: `1 box = ${fmt(unit)} ${unit === 1 ? 'heated speaker' : 'heated speakers'} (heat 4 or 5 of 5); the top box may be partial`, color: 'var(--series, #36489F)' },
   ]
 
   return (

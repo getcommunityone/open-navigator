@@ -76,6 +76,8 @@ html { scroll-behavior: smooth; }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 .v9 .home-stories { background: #fff; border-bottom: 1px solid #e7e5e4; padding: 28px 24px 30px; }
 .v9 .home-stories-inner { max-width: 1180px; margin: 0 auto; }
+/* #2626: on a wide screen the hero fills the first screen, so the next section's heading never shows cut at the bottom edge. */
+@media (min-width: 768px) { .v9 .home-stories { box-sizing: border-box; min-height: calc(100svh - var(--site-header-h, 104px)); } }
 .v9 .v9-find-town { display: inline-flex; align-items: center; gap: 10px; margin: 20px auto 0; max-width: 760px; padding: 11px 22px; border-radius: 999px; background: rgba(13,148,136,0.08); border: 1px solid rgba(13,148,136,0.3); font: inherit; font-size: 15px; color: #0f766e; line-height: 1.4; cursor: pointer; text-align: left; }
 .v9 .v9-find-town:hover { background: rgba(13,148,136,0.14); }
 .v9 .v9-find-town:focus-visible { outline: 2px solid #0f766e; outline-offset: 2px; }
@@ -103,6 +105,21 @@ html { scroll-behavior: smooth; }
 .v9 .home-story-drill { margin: 10px 0 0; font-size: 13.5px; color: #57534e; }
 .v9 .home-story-drill strong { color: #1c1917; }
 .v9 .home-story-map { position: relative; }
+/* #2639: readable sizes for the words around the map and in its card (were 11-12px). The map's controls grow on a wide
+   screen only, where the row has room; the card's rows and "What happens next" grow everywhere. */
+@media (min-width: 768px) {
+  .v9 .home-story-map .topic-question-menu, .v9 .home-story-map .topic-compare-menu { font-size: 14px; }
+  .v9 .home-story-map .topic-question-menu .folio-select, .v9 .home-story-map .topic-compare-menu .folio-select { font-size: 14px; }
+}
+.v9 .home-story-map details > summary { font-size: 14px; color: #44403c; }
+.v9 .home-kpi-eyebrow { font-size: 14px; }
+/* #2646: the map's count line wraps in balanced lines, never one word ("nationwide") alone on the second. */
+.v9 .home-story-map .chart-frame-title { text-wrap: balance; }
+.v9 .home-story-start { text-wrap: balance; }
+.v9 .home-outcomes-h { font-size: 14px; }
+.v9 .home-outcome-eyebrow { font-size: 13px; }
+/* #2635: the map's colour key at a readable size (ChartFrame draws it at 11px). */
+.v9 .home-story-map .chart-frame-legend { font-size: 14px; line-height: 1.35; }
 /* The state's county map (#1307) fits the first screen like the national map: capped by height, centred. */
 .v9 .home-story-map .stance-map-svg { max-height: min(56vh, 520px); width: auto; max-width: 100%; margin: 0 auto; }
 /* The map never pushes the card past one screen (#1176): capped by height, kept centred at its aspect ratio. */

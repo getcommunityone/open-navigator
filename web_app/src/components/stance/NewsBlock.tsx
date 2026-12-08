@@ -33,7 +33,7 @@ export function NewsBlockView({ scopeLabel, status, items }: ViewProps) {
   const title = <p className="sc-h">In the news · {scopeLabel}</p>
   // A phone's screen fit sets detail aside before it zooms the figure: this block is one of those extras (#1359).
   const wrap = (body: React.ReactNode) => (
-    <div className="sc-block news-block" data-fit-extra="" data-testid="news-block">
+    <div id="news" className="sc-block news-block" data-fit-extra="" data-testid="news-block">
       {title}
       {body}
     </div>

@@ -47,6 +47,9 @@ class Resource(BaseModel):
     resource_type: str | None = None
     service_tags: list[str] = []
     address: str | None = None
+    # Where inside the building, as the source wrote it in the address ("Suite 201", "2nd Floor"); null when it
+    # names none (#2581).
+    where_inside: str | None = None
     city: str | None = None
     state_code: str | None = None
     zip: str | None = None
@@ -77,7 +80,7 @@ _DIST = (
 )
 
 _COLS = """
-    resource_id, name, resource_type, service_tags, address, city, state_code, zip, phone, website_url,
+    resource_id, name, resource_type, service_tags, address, where_inside, city, state_code, zip, phone, website_url,
     latitude, longitude, location_withheld, jurisdiction_id, source, source_url, attribution, last_updated_at
 """
 
@@ -136,6 +139,7 @@ def to_resource(r) -> Resource:
         resource_type=r["resource_type"],
         service_tags=list(r["service_tags"] or []),
         address=r["address"],
+        where_inside=r.get("where_inside"),
         city=r["city"],
         state_code=r["state_code"],
         zip=r["zip"],
@@ -217,7 +221,15 @@ async def homeless_resources(
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
-                rows = await conn.fetch(sql, *params)
+                try:
+                    rows = await conn.fetch(sql, *params)
+                except asyncpg.exceptions.UndefinedColumnError as e:
+                    # A served copy built before #2581 has no where_inside: serve the rest, with it null.
+                    if "where_inside" not in str(e):
+                        raise
+                    rows = await conn.fetch(
+                        sql.replace("where_inside,", "NULL::text AS where_inside,", 1), *params
+                    )
         except (
             asyncpg.exceptions.UndefinedTableError,
             asyncpg.exceptions.UndefinedColumnError,

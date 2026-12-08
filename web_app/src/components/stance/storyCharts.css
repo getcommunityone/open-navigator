@@ -35,15 +35,15 @@
 .sc-tone-none { fill: var(--paper-raised); stroke: var(--ink-3); stroke-width: 1; }
 
 /* Trend line */
-.sc-line { fill: none; stroke: var(--violet); stroke-width: 2; stroke-dasharray: 1; stroke-dashoffset: 0; }
+.sc-line { fill: none; stroke: var(--series, #36489F); stroke-width: 2; stroke-dasharray: 1; stroke-dashoffset: 0; }
 .sc-line.is-drawing { animation: sc-draw var(--d-4, 900ms) var(--ease-out) both; }
 @keyframes sc-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
-.sc-pt { fill: var(--violet); cursor: pointer; }
+.sc-pt { fill: var(--series, #36489F); cursor: pointer; }
 /* A year whose count isn't comparable (thin recording coverage, #1207): dashed segments and a hollow point, never a
    solid plunge. A share over too few recorded meetings is hollow too. */
 .sc-line--thin { stroke-dasharray: 5 4; stroke-width: 1.5; animation: sc-fade var(--d-2, 240ms) var(--ease-out) var(--d-4, 900ms) both; }
 @keyframes sc-fade { from { opacity: 0; } to { opacity: 1; } }
-.sc-pt.is-hollow { fill: var(--paper-raised); stroke: var(--violet); stroke-width: 1.5; }
+.sc-pt.is-hollow { fill: var(--paper-raised); stroke: var(--series, #36489F); stroke-width: 1.5; }
 .sc-end { font-size: 22px; font-weight: 500; letter-spacing: -0.015em; fill: var(--ink); }
 
 /* #1228 entrance (§4.5): until the chart is on screen the line is undrawn and the points, end value and milestone squares
@@ -82,12 +82,12 @@
 .sc-row { transition: transform var(--d-3, 600ms) var(--ease-in-out); cursor: pointer; }
 .sc-row:focus-visible .sc-row-hit { stroke: var(--violet-ink); stroke-width: 2; }
 .sc-bar { stroke-width: 2; transition: transform var(--d-3, 600ms) var(--ease-out); }
-.sc-up { stroke: var(--violet); }
+.sc-up { stroke: var(--series, #36489F); }
 .sc-down { stroke: var(--vermilion); }
 .sc-delta-up { fill: var(--violet-ink); font-size: 13px; font-weight: 500; }
 .sc-delta-down { fill: var(--vermilion-ink); font-size: 13px; font-weight: 500; }
 .sc-dot-early { fill: var(--paper); stroke: var(--ink); stroke-width: 2; }
-.sc-dot-late { fill: var(--violet); }
+.sc-dot-late { fill: var(--series, #36489F); }
 .sc-dot-late.sc-dot-down { fill: var(--vermilion); stroke: var(--vermilion-ink); stroke-width: 1.5; }
 /* #1209: a single-value row (no comparison) is a stem from zero to the filled dot. */
 .sc-stem { stroke: var(--rule); }

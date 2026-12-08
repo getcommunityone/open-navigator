@@ -36,7 +36,7 @@ import {
 } from './storyColors'
 import { STATE_FIPS_TO_CODE } from '../../utils/stateFips'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
-import { HOUSE_THEME } from '../../utils/houseTheme'
+import { HOUSE_THEME, SERIES_COLOR } from '../../utils/houseTheme'
 import { fetchDataCenterSitePoints } from '../../api/dataCenters'
 import { CLUSTER_KEY, STATE_BUBBLE_KEY, drawableSites, featCentre, siteCredit, siteKey, stateSiteBubbles, toMapSite } from '../stance/siteMarkers'
 import { layerNote, parseLayer, resolveLayer, type LayerChoice, type PickableLayer } from '../stance/mapLayer'
@@ -49,7 +49,7 @@ import { useFingerPress } from '../../hooks/useFingerPress'
 import { isCurrentPage } from '../../utils/currentPage'
 import { useMapKeyboard, westToEast } from '../../hooks/useMapKeyboard'
 import { STANCE_ORDER, bandSides, speakersOf, stanceCount, type Stance, type StanceCounts } from '../../utils/boxSplit'
-import { pickBoxQuote } from '../../utils/mapQuote'
+import { quoteForTile } from './quoteForTile'
 import { layoutHoverBadge } from '../../utils/mapHoverBadge'
 import { missingLegend, SPLIT_NOTE, type TopicPositions } from '../../utils/topicPositions'
 import { pickInsight, type InsightInput } from '../../utils/chartInsight'
@@ -60,6 +60,8 @@ import { cardCountsLine, stateCountsLine } from './stateCountsLine'
 import { coverageCase, coverageCaseLine } from '../../utils/coverageCase'
 import { useStateCoverage } from '../../hooks/useStateCoverage'
 import { restrictsTopic } from '../../utils/propositionColor'
+import MeetingCountTitle from './MeetingCountTitle'
+import type { ColourWords } from '../../utils/allQuestionsWords'
 import { DIVERGENCE_COLORS, NOT_CHECKED, readingColor, topicReadingKey } from './readingKey'
 import NotCheckedPattern from './NotCheckedPattern'
 import { stateHasRecord } from '../stance/positionPlaces'
@@ -173,7 +175,7 @@ interface Props {
   positions?: TopicPositions
   /** The topic's map reads the v4 position readings (#2016): the key is the shared `topicReadingKey` (the same entries and
    *  words as the state and county maps), and `notChecked` adds its "not checked yet" entry. Absent: the v1 or speaker map. */
-  positionReading?: { notChecked: boolean; divergence?: 'exclude' | 'include' | null; neutral?: 'exclude' | 'include'; question?: string | null; proposition?: string | null } | null
+  positionReading?: { notChecked: boolean; divergence?: 'exclude' | 'include' | null; neutral?: 'exclude' | 'include'; question?: string | null; proposition?: string | null; colourWords?: ColourWords | null } | null
   /** The Compare menu (#2038), drawn in the frame's top-right control slot. */
   compareControl?: ReactNode
   /** What the map is filtered to and why (#2038), shown in "How to read this map". */
@@ -610,6 +612,9 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
     if (b.side) return b.side === 'for' || b.side === 'against' ? readingColor(b.side, b.thin === true, restrict) : BOX_COLORS[b.side]
     const n = meetings.get(b.code) ?? 0
     if (n > 0 && hasStance && b.official) return OFFICIAL_COLORS[b.official]
+    // #2635: under a reading the key names one grey, "Unknown", so a state with no reading of its own is that one grey,
+    // never a darker-by-meetings shade the key can't explain. Without a reading the ramp and its "darker = more meetings" key stay.
+    if (n > 0 && positionReading) return leanFill(stanceBy.get(b.code), BOX_COLORS.meetings)
     if (n > 0) return hasStance ? leanFill(stanceBy.get(b.code), meetingColor(n, maxMeetings, MEETING_GREYS, BOX_COLORS.meetings)) : noSidesFill(n, maxMeetings)
     return BOX_COLORS.none
   }
@@ -640,10 +645,10 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   const divergentFeats = grid.feats.filter((f) => stanceBy.get(STATE_FIPS_TO_CODE[f.id] ?? '')?.readingDivergent)
   const shown = hover != null ? boxes[hover] : undefined
   const shownCode = shown?.code ?? null
-  // The card (#1277, #1357): moving across a state's stance bands or zones walks through its real speaker/meeting
-  // passages (named speakers first, matching the hovered band when available) in contiguous zones so small mouse moves
-  // keep the current recording playing while moving to another band or part of the state swaps cleanly. Desktop only.
-  const quote = !touch && shown && shownCode ? pickBoxQuote(shown, quotes?.get(shownCode) ?? []) : undefined
+  // The card (#1277, #2610): a state's tiles, west to east, are divided among its real passages in contiguous runs, so
+  // moving across the state moves through its quotes, a small move keeps the recording playing, and the same tile always
+  // shows the same quote. Desktop only.
+  const quote = !touch && shown && shownCode ? quoteForTile(quotes?.get(shownCode) ?? [], shown.rank, shown.stateCount) : undefined
   const shownFeat = shownCode ? grid.feats.find((f) => STATE_FIPS_TO_CODE[f.id] === shownCode) : undefined
   // Autoplay only for the mouse, and not for a reader who asked for less motion or data: then the still image and a play button.
   const inlineVideo = keyNav.keyed || prefersStillMedia() ? 'click' : 'autoplay'
@@ -728,7 +733,9 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
           inlineVideo={inlineVideo}
           place={quote.place}
           date={quote.date}
-          quote={excerptAroundMark(quote.text, MAP_CARD_EXCERPT_CHARS)}
+          // #2609: in the wide column slot the passage is shown whole under the video, with the details beside it.
+          layout={cardSlot ? 'media-meta-quote' : undefined}
+          quote={cardSlot ? quote.text : excerptAroundMark(quote.text, MAP_CARD_EXCERPT_CHARS)}
           side={quote.side}
           speakerName={quote.speakerName}
           role={quote.role}
@@ -848,11 +855,17 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
     officials: officialsMeetings > 0 ? { meetings: officialsMeetings } : undefined,
     lean: split.length > 0 && !grid.zoomed && !positionReading ? { unit: byMeetings ? 'meetings' : 'speakers', against: leanSum.speakers_against, for: leanSum.speakers_for, other: leanSum.speakers_neutral + leanSum.speakers_question } : undefined,
   }, { map: true })
-  const title = insight.kind === 'none' ? `Meetings where ${subject} came up, by state` : insight.title
+  // #2592 (owner, 2026-12-08): on the home topic cards the title leads with the meeting count in large type, the nation's,
+  // or the hovered state's while one is hovered; the same number as the panel's Meetings row. Story pages keep the finding.
+  const hoverState = hover != null ? boxes[hover]?.code ?? null : null
+  const countTitle = plainDrill ? (
+    <MeetingCountTitle count={hoverState ? meetings.get(hoverState) ?? 0 : stateTotal} subject={subjectPlural} place={hoverState ? stateName(hoverState) : null} />
+  ) : null
+  const title = countTitle ?? (insight.kind === 'none' ? `Meetings where ${subject} came up, by state` : insight.title)
   // #2080: the question every colour is for or against, first.
   // #2247, #2264: say what the colour bands mean; a square is part of the state's shape, never one meeting.
   const caption = showSites ? 'Data center sites from open inventories, by status' : undefined
-  const fullKey: LegendItem[] = positionReading ? topicReadingKey({ notChecked: positionReading.notChecked, divergence: positionReading.divergence, neutral: positionReading.neutral, question: positionReading.question, restrict }) : [
+  const fullKey: LegendItem[] = positionReading ? topicReadingKey({ notChecked: positionReading.notChecked, divergence: positionReading.divergence, neutral: positionReading.neutral, question: positionReading.question, restrict, colourWords: positionReading.colourWords }) : [
     ...(hasStance && split.length > 0 ? stanceMapKey.stances(words ? { ...LEGEND_LABEL, against: words.against, for: words.for, neutral: words.split } : byMeetings ? AI_LEGEND_LABEL : LEGEND_LABEL) : []),
     // #2275: no separate pink entry; those areas are drawn in the same red as Spoke against, and the note says why.
     hasStance
@@ -886,7 +899,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
       }}
       {...keyNav.stageProps}
     >
-      <ChartFrame title={title} titleSupport={insight.support} caption={!showSites && insight.kind === 'none' && !positionReading?.question ? undefined : caption} legend={legend} controls={siteLayer && siteList.length > 0 ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} />}{!showSites && compareControl}</>) : cameraLayer ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="cameras" />}{compareControl}</>) : compareControl}>
+      <ChartFrame title={title} titleSupport={countTitle ? null : insight.support} caption={!showSites && insight.kind === 'none' && !positionReading?.question ? undefined : caption} legend={legend} controls={siteLayer && siteList.length > 0 ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} />}{!showSites && compareControl}</>) : cameraLayer ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="cameras" />}{compareControl}</>) : compareControl}>
       <div style={{ position: 'relative' }}>
       {keyNav.sr}
       <svg
@@ -1004,7 +1017,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
         {shownFeat && (
           <path d={featPath(shownFeat)} fill="none" stroke="#1c1917" strokeWidth={grid.step * 0.2} strokeLinejoin="round" pointerEvents="none" data-active-outline="" />
         )}
-        {/* On-map drill-down cue (#1360): non-blocking teal pill anchored to the hovered state on desktop. */}
+        {/* On-map drill-down cue (#1360): non-blocking pill anchored to the hovered state on desktop; navy, never the stance teal (#1687). */}
         {drillCue && drillCueLabel && (
           <g pointerEvents="none" data-hover-drill-cue="">
             <rect
@@ -1013,7 +1026,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
               width={drillCue.width}
               height={drillCue.height}
               rx={drillCue.rx}
-              fill="#0f766e"
+              fill={SERIES_COLOR}
               stroke="#ffffff"
               strokeWidth={Math.max(1.5, grid.step * 0.16)}
             />
@@ -1054,7 +1067,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
         {/* The asked city (#1285), at the coordinate its meeting record holds: the map's most prominent mark. */}
         {pinPt && zoom?.pin && (
           <g pointerEvents="none" data-pin={zoom.pin.name}>
-            <circle cx={pinPt[0]} cy={pinPt[1]} r={grid.step * 1.4} fill="#0f766e" stroke="#fff" strokeWidth={grid.step * 0.3} />
+            <circle cx={pinPt[0]} cy={pinPt[1]} r={grid.step * 1.4} fill={SERIES_COLOR} stroke="#fff" strokeWidth={grid.step * 0.3} />
             <circle cx={pinPt[0]} cy={pinPt[1]} r={grid.step * 0.35} fill="#fff" />
             <text
               x={pinPt[0] + grid.step * 1.6}

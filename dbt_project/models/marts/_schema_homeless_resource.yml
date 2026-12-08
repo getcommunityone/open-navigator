@@ -70,6 +70,9 @@ models:
         data_type: text
       - name: address
         data_type: text
+      - name: where_inside
+        description: "Where inside the building, as the source wrote it in the address: suite, floor, unit, room or a named building (\"Suite 201\", \"2nd Floor\", \"North Pavilion\"). Null when the address names none, and when the location is withheld (#2581)."
+        data_type: text
       - name: city
         data_type: text
       - name: state_code

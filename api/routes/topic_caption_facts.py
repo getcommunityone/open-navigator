@@ -802,6 +802,11 @@ async def topic_caption_facts(
                 elif is_dc:
                     national_rows = await conn.fetch(DC_NATIONAL_SQL)
                     state_rows = await conn.fetch(DC_STATES_SQL)
+                elif choice is not None:
+                    # #2592: every v4 topic counts its meetings as its map does (topic_meeting_year), so the map title's
+                    # count and the panel's Meetings row are the same number.
+                    national_rows = []
+                    state_rows = list(await _fetch_topic_state_counts(conn, topic_id, None))
                 else:
                     national_rows = await conn.fetch(TOPIC_NATIONAL_SQL, tid)
                     state_rows = await conn.fetch(TOPIC_STATES_SQL, tid)
@@ -905,8 +910,8 @@ async def topic_caption_facts(
             meetings = matched.meetings if matched else 0
     elif state_code:
         meetings = next((s.meetings for s in states if s.state_code == state_code), 0)
-    elif dc_v4:
-        # The nation's count is the states' sum, as the map's title states it (#2077).
+    elif choice is not None:
+        # The nation's count is the states' sum, as the map's title states it (#2077; every v4 topic since #2592).
         meetings = sum(s.meetings for s in states)
     else:
         meetings = int(national_rows[0]["n"] or 0) if national_rows and national_rows[0]["n"] is not None else None

@@ -257,10 +257,11 @@ export default function TimelineChart({ topic, stateCode, city, scopeLabel, subj
     years: years.map((y) => ({ year: y.year, meetings: y.meetings, share: y.share, recorded: y.all_recorded_meetings })),
   })
   const captionText = activeMode === 'share' ? `Share of recorded meetings that discussed ${subject}, by year · ${scopeLabel}` : `Meetings that discussed ${subject}, by year · ${scopeLabel}`
+  const milestoneActions = data.topic === 'data-centers' ? 'approved, denied, tabled or paused' : 'advanced, blocked or tabled'
   const frameTitle = insight.kind === 'none' || insight.kind === 'volume' ? captionText : insight.title
   const legend: LegendItem[] = [
-    { key: 'box', label: `1 box = ${unitText}; the top box of a year is partial`, color: 'var(--violet)' },
-    ...(thinDrawn.size > 0 || hollowShare ? [{ key: 'thin', label: 'Hollow box: few meetings recorded, not comparable', color: 'var(--violet)', shape: 'ring' as const }] : []),
+    { key: 'box', label: `1 box = ${unitText}; the top box of a year is partial`, color: 'var(--series, #36489F)' },
+    ...(thinDrawn.size > 0 || hollowShare ? [{ key: 'thin', label: 'Hollow box: few meetings recorded, not comparable', color: 'var(--series, #36489F)', shape: 'ring' as const }] : []),
     ...(ms.length > 0 ? [{ key: 'ms', label: 'Square on the track: a milestone (selected one in red)', color: 'var(--ink)', shape: 'square' as const }] : []),
   ]
 
@@ -435,7 +436,7 @@ export default function TimelineChart({ topic, stateCode, city, scopeLabel, subj
         {gaps.length > 0 && ` No boxes are drawn for ${gaps.join(', ')}: too few recorded meetings to say.`}
         {data.undated_meetings > 0 && ` ${fmt(data.undated_meetings)} ${data.undated_meetings === 1 ? 'meeting has' : 'meetings have'} no date and ${data.undated_meetings === 1 ? 'is' : 'are'} not on the line.`}
         {ms.length > 0 &&
-          ' Milestones are meetings where officials approved, denied, tabled or paused the item, as an AI read the transcript'}
+          ` Milestones are meetings where officials ${milestoneActions} the item, as an AI read the transcript`}
         {ms.length > 0 && (data.bills_available ? ', and state bills enacted.' : '.')}
       </p>
       {ms.length > 0 && !compact && <p className="stance-note stance-hint-keys">Select a square on the track, then use the arrow keys to move between milestones.</p>}

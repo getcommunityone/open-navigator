@@ -457,6 +457,20 @@ describe('conclusion headlines (#2464)', () => {
     )
   })
 
+  it('national rising: the "i" method gives the shares, their ratio and the rounded headline (#2597)', () => {
+    const c = pickCaption('short-term-rentals', yearFacts(), nat)
+    expect(c.method).toBe(
+      "Texas: short-term rentals came up in 120 of 4,000 recorded meetings in 2026 so far (3.0%), against 40 of 3,200 in 2025 (1.3%). Dividing the first share by the second, before rounding, gives 2.4, so up 2.4 times. We compare shares of recorded meetings, so more recordings don't count as growth.",
+    )
+  })
+
+  it('state rising under 2x: the method says "so up N%"', () => {
+    const states = RISING_STATES.map((s) => (s.state_code === 'OH' ? { ...s, meetings_this_year: 90, recorded_this_year: 1000 } : s))
+    const c = pickCaption('short-term-rentals', yearFacts({ states }, oh), oh)
+    expect(c.kind).toBe('state_rising')
+    expect(c.method).toMatch(/^Ohio: short-term rentals came up in 90 of 1,000 recorded meetings in 2026 so far \(9\.0%\), against .* gives 1\.\d\d, so up \d+%\. We compare shares/)
+  })
+
   it('national rising: no clear lead over the next state falls through to the most per capita', () => {
     const states = RISING_STATES.map((s) => (s.state_code === 'OH' ? { ...s, meetings_this_year: 125, recorded_this_year: 1000 } : s))
     // OH now 2.5 times, TX 2.4: under RISING_MIN_LEAD apart.

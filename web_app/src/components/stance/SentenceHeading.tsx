@@ -37,6 +37,8 @@ interface Props {
   as?: 'h1' | 'h2'
   className?: string
   suggestions?: Suggestion[]
+  /** Drawn at the end of the sentence, after its last word (the headline's "i", #2597). */
+  after?: ReactNode
 }
 
 /** A template part that is only closing punctuation ("?", "."), which must stay on the line of the word before it. */
@@ -82,7 +84,7 @@ export function sentenceText(template: TemplatePart[], blanks: Blank[]): string 
     .trim()
 }
 
-export default function SentenceHeading({ template, blanks, as: Tag = 'h1', className, suggestions }: Props) {
+export default function SentenceHeading({ template, blanks, as: Tag = 'h1', className, suggestions, after }: Props) {
   // The heading is the plain sentence (visually hidden); the controls sit in a div beside it. Inside a heading, a
   // select's options become the heading's text, so crawlers and screen readers read "America ▾ is divided on Data
   // centers Gun control Pickleball…" as the page's h1 (#2206).
@@ -107,6 +109,7 @@ export default function SentenceHeading({ template, blanks, as: Tag = 'h1', clas
             </span>
           )
         })}
+        {after}
       </div>
       {suggestions && suggestions.length > 0 && (
         <p className="stance-try">

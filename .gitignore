@@ -128,6 +128,7 @@ data/
 *.csv
 # The vendored NTEE seed is package data the loader falls back to (#321).
 !packages/ingestion/src/ingestion/ntee/seed_ntee_codes.csv
+!packages/scrapers/src/scrapers/parcels/seeds/*.csv
 # dbt seeds are source, not data dumps — must be tracked
 !dbt_project/seeds/*.csv
 *.parquet

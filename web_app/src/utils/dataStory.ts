@@ -621,10 +621,12 @@ function concernsText(res: AreaConcernsResponse, scope: StoryScope): ScreenText 
   }
 }
 
-function meetingsText(res: DataCenterMeetingMentionsResponse, scope: StoryScope): ScreenText | null {
+function meetingsText(res: DataCenterMeetingMentionsResponse, scope: StoryScope, captionMeetings?: number | null): ScreenText | null {
   const items = res.items ?? []
   const passages = res.counts?.passages ?? 0
-  const meetings = res.counts?.meetings ?? 0
+  // #2594: the meetings the page's map, caption and the home panel's Meetings row count (the caption facts', #2077), never the
+  // wider mention set (which also holds undated and unlinked recordings: Alabama 91 against 89).
+  const meetings = captionMeetings ?? res.counts?.meetings ?? 0
   if (items.length === 0 && passages <= 0) return null
   const place = placeFor('meeting-mentions', scope)
   // The timeline's year (#1140): only from a complete list, so "most of them" is a real count of distinct meetings.
@@ -949,7 +951,7 @@ function screenTextRaw(
       out = concernsText(d as AreaConcernsResponse, scope)
       break
     case 'meeting-mentions':
-      out = meetingsText(d as DataCenterMeetingMentionsResponse, scope)
+      out = meetingsText(d as DataCenterMeetingMentionsResponse, scope, caption?.meetings)
       break
     case 'agenda-items':
       out = agendasText(d as DataCenterAgendaItemsResponse, scope)

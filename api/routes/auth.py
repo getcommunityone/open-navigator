@@ -5,7 +5,7 @@ import hashlib
 import hmac
 import os
 from datetime import UTC, datetime, timedelta
-from typing import Annotated
+from typing import Annotated, Any
 from urllib.parse import urlencode
 
 import httpx
@@ -163,6 +163,7 @@ def get_or_create_user(
         user.last_login = _utcnow_naive()
         user.is_admin = admin
         db.commit()
+        user.created_this_sign_in = False
         return user
 
     # Try to find by email
@@ -192,6 +193,7 @@ def get_or_create_user(
         user.is_verified = True  # OAuth emails are verified
         user.is_admin = admin
         db.commit()
+        user.created_this_sign_in = False
         return user
 
     # Create new user
@@ -210,7 +212,20 @@ def get_or_create_user(
     db.add(user)
     db.commit()
     db.refresh(user)
+    # #2595: not stored; tells the callback this sign-in created the account (GA4 sign_up, not login).
+    user.created_this_sign_in = True
     return user
+
+
+def auth_redirect_params(jwt_token: str, user: Any, provider: str) -> dict[str, str]:
+    """The query the callback adds to its redirect (#2595): the token, and whether this sign-in created the account
+    (`auth=sign_up`) or signed in an existing one (`auth=login`), with the provider as `auth_method`. The app sends the GA4
+    event of that name with `method` and strips all three from the address bar. No email, name or id goes in."""
+    return {
+        'token': jwt_token,
+        'auth': 'sign_up' if getattr(user, 'created_this_sign_in', False) else 'login',
+        'auth_method': provider,
+    }
 
 
 # OAuth routes
@@ -497,7 +512,7 @@ async def oauth_callback(
         redirect_url = '/'
 
     # Append token as URL parameter
-    params = urlencode({'token': jwt_token})
+    params = urlencode(auth_redirect_params(jwt_token, user, provider))
     full_redirect_url = f"{redirect_url}?{params}" if '?' not in redirect_url else f"{redirect_url}&{params}"
     
     return RedirectResponse(url=full_redirect_url)

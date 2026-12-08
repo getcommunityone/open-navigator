@@ -6,7 +6,8 @@ import HomeOutcomesScroller, { HomeKpiRows } from './HomeOutcomesScroller'
 
 // #2484: the strip's ballot measure, news and location cards. Each read is seeded in the query cache (or put in its error
 // state, or left unseeded for "Loading..."), so the markup is exactly what that state draws.
-vi.mock('../../hooks/useTopicUpcoming', () => ({ useTopicUpcoming: () => ({ isPending: false, isError: false, data: { total: 1, pending_bills: { total: 2 }, state: 'Alabama' }, refetch: vi.fn() }) }))
+const upcomingData = vi.hoisted(() => ({ current: { available: true, total: 1, pending_bills: { total: 2 }, state: 'Alabama' } as Record<string, unknown> }))
+vi.mock('../../hooks/useTopicUpcoming', () => ({ useTopicUpcoming: () => ({ isPending: false, isError: false, data: upcomingData.current, refetch: vi.fn() }) }))
 vi.mock('../../hooks/useTopicOutcomes', () => ({ useTopicOutcomes: () => ({ isPending: false, isError: false, data: { steps: { actions: { available: true, count: 4 } } }, refetch: vi.fn() }) }))
 vi.mock('../../utils/topicUpcoming', () => ({ upcomingCardLine: () => 'upcoming line' }))
 
@@ -14,7 +15,7 @@ const FAIL = Symbol('fail')
 
 interface P { topic: string; stateCode: string | null; city?: string | null; label: string; dc?: boolean; seed?: { news?: unknown; ballot?: unknown; cameras?: unknown; sites?: unknown } }
 
-function strip(p: P): Record<string, { num: string; line: string }> {
+function strip(p: P): Record<string, { num: string; line: string; tag: string; href: string | null }> {
   const qc = new QueryClient({ defaultOptions: { queries: { retryOnMount: false } } })
   const st = p.stateCode ?? ''
   const city = p.dc === false ? '' : (p.stateCode && p.city) || ''
@@ -35,9 +36,9 @@ function strip(p: P): Record<string, { num: string; line: string }> {
       </MemoryRouter>
     </QueryClientProvider>,
   )
-  const out: Record<string, { num: string; line: string }> = {}
-  for (const m of html.matchAll(/<a [^>]*href="([^"]*)"[^>]*><span class="home-outcome-eyebrow">([^<]*)<\/span><span class="home-outcome-num"[^>]*>([^<]*)<\/span><span class="home-outcome-line">([^<]*)<\/span>/g)) {
-    out[m[2]] = { num: m[3], line: m[4].replace(/&#x27;/g, "'"), href: m[1] } as { num: string; line: string }
+  const out: Record<string, { num: string; line: string; tag: string; href: string | null }> = {}
+  for (const m of html.matchAll(/<(a|button|div) ([^>]*)><span class="home-outcome-eyebrow">([^<]*)<\/span><span class="home-outcome-num"[^>]*>([^<]*)<\/span><span class="home-outcome-line">([^<]*)<\/span>/g)) {
+    out[m[3]] = { num: m[4], line: m[5].replace(/&#x27;/g, "'"), tag: m[1], href: /href="([^"]*)"/.exec(m[2])?.[1]?.replace(/&amp;/g, '&') ?? null }
   }
   return out
 }
@@ -155,7 +156,48 @@ describe('HomeKpiRows (the drilled map card)', () => {
     )
     expect(html).toContain('home-kpi-rows')
     expect(html).toMatch(/home-kpi-num[^>]*>12</)
-    expect(html).toContain('href="/stories/data-centers?state=AL&amp;screen=overview"')
+    expect(html).toContain('href="/stories/data-centers?state=AL&amp;screen=overview#news"')
     for (const e of ['Meetings', 'Votes', 'State bills', 'Ballot measures', 'News', 'Data center sites']) expect(html).toContain(e)
+  })
+})
+
+describe('row links (#2594)', () => {
+  const news = { total: 12, items: [], checked_through: null }
+  const site = { scope: { level: 'state', state: 'Alabama', state_code: 'AL' }, counts: { operating: 28 }, items: [] }
+  it('each row with a count links to the list it counts', () => {
+    const s = strip({ topic: 'fluoride', stateCode: 'AL', label: 'Alabama', dc: false, seed: { news, ballot: ballot(3) } })
+    expect(s['Coming up'].href).toBe('/stories/fluoride?state=AL&screen=upcoming')
+    expect(s.Votes.href).toBe('/stories/fluoride?state=AL&screen=outcomes')
+    expect(s['State bills'].href).toBe('/stories/fluoride?state=AL&screen=bills')
+    expect(s['Ballot measures'].href).toBe('/stories/fluoride?state=AL&screen=ballot')
+    expect(s.News.href).toBe('/stories/fluoride?state=AL&screen=overview#news')
+  })
+  it('a row whose count is 0 or "—" is not a link', () => {
+    const s = strip({ ...AL, seed: { news: { total: 0, items: [], checked_through: null }, ballot: ballot(0, { passed: 0, failed: 0, upcoming: 0, result_not_loaded: 0 }) } })
+    expect(s.News).toMatchObject({ tag: 'div', href: null })
+    expect(s['Ballot measures']).toMatchObject({ tag: 'div', href: null })
+    // Still loading: "—", not a link.
+    expect(strip({ ...AL })['Data center sites']).toMatchObject({ num: '—', tag: 'div' })
+  })
+  it('the Data Center Story has no ballot list: its ballot row is never a link', () => {
+    expect(strip({ ...AL, seed: { ballot: ballot(3) } })['Ballot measures']).toMatchObject({ num: '3', tag: 'div' })
+  })
+  it('Data center sites switches the map to its locations layer: a button, no page link', () => {
+    expect(strip({ ...AL, seed: { sites: site } })['Data center sites']).toMatchObject({ num: '28', tag: 'button', href: null })
+  })
+})
+
+describe('unavailable upcoming data (#2659)', () => {
+  it('shows no number, not 0, when the topic is not in the upcoming data', () => {
+    upcomingData.current = { available: false, total: 0, pending_bills: { total: 0 }, state: null }
+    try {
+      const s = strip({ topic: 'access-to-health-care', stateCode: null, label: 'National', dc: false })
+      expect(s['Coming up'].line).toBe('Not available for this topic yet.')
+      expect(s['Coming up'].num).not.toBe('0')
+      expect(s['State bills'].line).toBe('Not available for this topic yet.')
+      expect(s['State bills'].num).not.toBe('0')
+    } finally {
+      upcomingData.current = { available: true, total: 1, pending_bills: { total: 2 }, state: 'Alabama' }
+    }
   })
 })

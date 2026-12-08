@@ -122,3 +122,8 @@ schema:
     logicalType: string
     physicalType: text
     description: Verbatim transcript excerpt (ts_headline, up to 2 fragments joined by ' … ') with the matched keyword words wrapped in <mark>…</mark>. The match evidence for the tile; rendered via highlightSnippet (React-escaped).
+  - id: start_seconds
+    name: start_seconds
+    logicalType: number
+    physicalType: numeric
+    description: 'Seconds into the recording where the topic first comes up: the start of the first timed caption (joined with the next) containing one of the topic''s keywords (#2547). Null when the transcript has no timed captions (LocalView, Open Publica); the app then plays from the start.'
