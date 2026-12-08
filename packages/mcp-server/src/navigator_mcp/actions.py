@@ -15,13 +15,17 @@ import re
 from typing import Any
 from urllib.parse import quote, urlencode
 
+from navigator_mcp.scripts import (
+    ROLES,
+    SCRIPTS_VERSION,
+    family_member_guide,
+    render_resident,
+)
+
 ACTIONS_VERSION = "1.0.0"
 MAPS_DIR = "https://www.google.com/maps/dir/"
 TRAVEL_MODES = ("driving", "walking", "bicycling", "transit")
 CHANNELS = ("call", "text", "email")
-NAME = "[your name]"
-WHERE_YOU_LIVE = "[your street or neighborhood]"
-ASK = "[what you want them to do]"
 
 
 class ActionError(ValueError):
@@ -130,29 +134,11 @@ def _meeting_line(m: dict[str, Any] | None) -> str:
 def build_scripts(
     place_name: str, topic_name: str, official: dict[str, Any] | None, meeting: dict[str, Any] | None
 ) -> dict[str, str]:
-    """The three standard scripts, with placeholders for the person's own name and view."""
+    """The resident_to_official scripts (templates in navigator_mcp.scripts, #2526)."""
     who = (official or {}).get("name") or "the council"
     office = (official or {}).get("office")
     to = f"{who}, {office}" if office and who != "the council" else who
-    meeting_line = _meeting_line(meeting)
-    call = (
-        f"Hello, may I leave a message for {to}? My name is {NAME} and I live at {WHERE_YOU_LIVE} in {place_name}. "
-        f"I'm calling about {topic_name}. I'd like {who} to {ASK}. "
-        + (f"{meeting_line} I plan to follow it. " if meeting_line else "")
-        + "Could you tell me the best way to stay updated? Thank you."
-    )
-    text = (
-        f"Hi, this is {NAME}, a {place_name} resident. About {topic_name}: please {ASK}. "
-        + (f"{meeting_line} " if meeting_line else "")
-        + "Thank you."
-    )
-    email = (
-        f"Dear {who},\n\nMy name is {NAME} and I live at {WHERE_YOU_LIVE} in {place_name}. "
-        f"I'm writing about {topic_name}. I'd like you to {ASK}.\n\n"
-        + (f"{meeting_line}\n\n" if meeting_line else "")
-        + f"Thank you for your time.\n\n{NAME}"
-    )
-    return {"call": call, "text": text, "email": email, "subject": f"{topic_name} in {place_name}"}
+    return render_resident(place_name, topic_name, to, who, _meeting_line(meeting))
 
 
 def contact_script(issue: dict[str, Any], channel: str, official: str | None = None) -> dict[str, Any]:
@@ -180,6 +166,8 @@ def contact_script(issue: dict[str, Any], channel: str, official: str | None = N
     notes.append("Fill in the bracketed parts in your own words. Nothing has been sent.")
     return {
         "version": ACTIONS_VERSION,
+        "scripts_version": SCRIPTS_VERSION,
+        "role": "resident_to_official",
         "channel": channel,
         "to": None if to is None else {k: to.get(k) for k in ("name", "office", "phone", "email", "contact_url")},
         "script": s[channel],
@@ -193,5 +181,61 @@ def contact_script(issue: dict[str, Any], channel: str, official: str | None = N
             "location": meeting.get("location"), "directions_url": meeting.get("directions_url"),
             "source_url": meeting.get("source_url"),
         },
+        "notes": notes,
+    }
+
+
+FAMILY_NEEDS = ("mental_health", "addiction")
+
+
+def get_script(
+    role: str,
+    channel: str | None = None,
+    *,
+    official: str | None = None,
+    need: str | None = None,
+    issue: Any = None,
+    help_for: Any = None,
+) -> dict[str, Any]:
+    """A script for one role (#2526). ``issue`` is a callable returning the local_issue result (resident_to_official);
+    ``help_for(need)`` returns find_help results near the place, or None when no place was given (family_member)."""
+    if role not in ROLES:
+        raise ActionError(f"role must be one of: {', '.join(ROLES)}")
+    spec = ROLES[role]
+    channel = channel or spec["channels"][0]
+    if channel not in spec["channels"]:
+        raise ActionError(f"role {role} supports: {', '.join(spec['channels'])}")
+    if role == "resident_to_official":
+        if issue is None:
+            raise ActionError("resident_to_official needs a place and a topic.")
+        out = contact_script(issue(), channel, official)
+        out["source"] = spec["source"]
+        return out
+    # family_member
+    need = need or "mental_health"
+    if need not in FAMILY_NEEDS:
+        raise ActionError(f"need must be one of: {', '.join(FAMILY_NEEDS)}")
+    guide = family_member_guide()
+    notes = [
+        "Nothing about your loved one is asked for or kept.",
+        "In an emergency, call 911. For a mental health or substance use crisis, call or text 988.",
+    ]
+    resources: list[dict[str, Any]] = []
+    found = help_for(need) if help_for is not None else None
+    if found is not None:
+        resources = [r for r in found.get("results") or found.get("items") or [] if r.get("kind") != "hotline"]
+        extra = list(found.get("notes") or []) + ([found["note"]] if found.get("note") else [])
+        notes.extend(n for n in extra if n not in notes)
+    else:
+        notes.append("Give a place to add treatment options near it, with directions.")
+    return {
+        "version": ACTIONS_VERSION,
+        "scripts_version": SCRIPTS_VERSION,
+        "role": role,
+        "channel": channel,
+        "label": spec["label"],
+        **guide,
+        "need": need,
+        "resources": resources,
         "notes": notes,
     }

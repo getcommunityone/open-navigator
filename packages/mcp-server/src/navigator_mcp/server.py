@@ -16,7 +16,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
-from navigator_mcp import __version__, actions, tools
+from navigator_mcp import __version__, actions, scripts, tools
 from navigator_mcp import help as help_tools
 from navigator_mcp.api import NavigatorAPI
 from navigator_mcp.places import PlaceResolver
@@ -271,6 +271,37 @@ def build_server(api: NavigatorAPI | None = None) -> MCPServer:
         issue = help_tools.local_issue(ctx, place, topic, 3)
         try:
             return actions.contact_script(issue, channel, official)
+        except actions.ActionError as e:
+            raise tools.ToolError(str(e)) from e
+
+    @tool
+    def list_script_roles() -> dict[str, Any]:
+        """The roles scripts are written for (who is speaking to whom), with their channels and sources."""
+        return {"version": scripts.SCRIPTS_VERSION, "roles": scripts.roles()}
+
+    @tool
+    def get_script(
+        role: Annotated[str, Field(description="One of: " + ", ".join(scripts.ROLES))],
+        channel: Annotated[str | None, Field(description="A channel the role supports (see list_script_roles)")] = None,
+        place: Annotated[str | None, Field(description="jurisdiction_id, Census GEOID or Open Publica id; needed for resident_to_official, optional for family_member")] = None,
+        topic: Annotated[str | None, Field(description="For resident_to_official: one of " + ", ".join(help_tools.ACTIVE_TOPICS))] = None,
+        need: Annotated[str | None, Field(description="For family_member: one of " + ", ".join(actions.FAMILY_NEEDS))] = None,
+        official: Annotated[str | None, Field(description="For resident_to_official: optional name or office")] = None,
+    ) -> dict[str, Any]:
+        """A standard script for a role: a resident contacting an official (call, text, email), or a family member
+        starting a conversation with a loved one about mental health or substance use (SAMHSA's guide, with helplines
+        and nearby treatment). Placeholders are left for what only the person can say; nothing is sent or stored."""
+        if role == "resident_to_official" and not (place and topic):
+            raise tools.ToolError("resident_to_official needs a place and a topic.")
+        try:
+            return actions.get_script(
+                role,
+                channel,
+                official=official,
+                need=need,
+                issue=(lambda: help_tools.local_issue(ctx, place, topic, 3)) if place and topic else None,
+                help_for=(lambda n: help_tools.find_help(ctx, place, n)) if place else None,
+            )
         except actions.ActionError as e:
             raise tools.ToolError(str(e)) from e
 

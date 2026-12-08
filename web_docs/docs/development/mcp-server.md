@@ -55,6 +55,8 @@ Bodies follow Open Publica where there is no competing standard: a meeting's bod
 | `get_service` | Official portal, steps, documents and fees for 311 or boat registration | `/api/public-services` |
 | `get_directions` | Google Maps directions link to a place (name and address, or coordinates) | none (built locally) |
 | `contact_script` | Standard call, text or email script to an official on a topic, with follow-up links | `local_issue`'s sources |
+| `list_script_roles` | The roles scripts are written for, with channels and sources | none |
+| `get_script` | A script for a role: resident to official, or family member to a loved one | `local_issue`, `find_help` |
 
 ### Help tools (#2294)
 
@@ -89,6 +91,14 @@ The help tools follow the [help agent design](help-agent-design.md). They never 
   - `call_url` (`tel:`) for calls, and `text_url` (`sms:`) or `email_url` (`mailto:`) for the other two.
   A call also returns `follow_up.text_url` and `follow_up.email_url` to the same office. Missing contacts or meetings
   are written in `notes`, never invented. Nothing is sent.
+- **`list_script_roles()`, `get_script(role, channel?, place?, topic?, need?, official?)`** (#2526): script templates
+  live in `navigator_mcp.scripts` as versioned data (`SCRIPTS_VERSION`), keyed by role.
+  - `resident_to_official` renders the `contact_script` call, text and email scripts.
+  - `family_member` (channel `conversation`) returns SAMHSA's five steps, its four "what to say" lines quoted word for
+    word, the helplines (SAMHSA National Helpline 1-800-662-4357, 988, FindTreatment.gov), the credit, and, with a
+    place, `find_help` results for `mental_health` or `addiction` with `directions_url`. Until #2354 loads treatment
+    locations, it says so in `notes`.
+  - The person's own words stay `[bracketed]`, and the family role asks nothing about the loved one.
 
 Nothing is invented: fields Open Navigator does not hold (`coordinates`, `duration_minutes`, Open Publica's semantic
 score) are null, and gaps are written in a result's `notes`. Every result carries an attribution line.
