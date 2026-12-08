@@ -63,6 +63,8 @@ import {
   rankStrip,
   stateSided,
   stateSlotColours,
+  stateLean,
+  leanColour,
   type AreaMeasure,
 } from './shapeMeasure'
 import type { PlaceCount } from '../stance/StoryCountyMap'
@@ -243,7 +245,15 @@ export default function HomeShapeMap(p: Props) {
     return m
   }, [featByCode, stanceBy, meetings, maxMeetings, hasStance, restrict])
   // One solid fill per state (#2431, owner: no left-to-right split): the state's leaning colour on the national scale.
-  const stateFill = useMemo(() => new Map([...stateColours].map(([code, c]) => [code, solidColour(c, restrict)] as const)), [stateColours, restrict])
+  // #2458: on a drilled map every state (the drilled one, what its counties inherit, the neighbours) takes the colour of its
+  // lean, from the counts the national squares are drawn from, never a mode of 40 re-banded slots.
+  const stateFill = useMemo(
+    () =>
+      new Map(
+        [...stateColours].map(([code, c]) => [code, mapState ? leanColour(stateLean(stanceBy.get(code), { neutral: p.neutral, restrict, meetings: meetings.get(code) ?? 0 }), restrict) : solidColour(c, restrict)] as const),
+      ),
+    [stateColours, restrict, mapState, stanceBy, p.neutral, meetings],
+  )
   const stateSidedBy = useMemo(() => new Map([...stanceBy].map(([c, st]) => [c, stateSided(st)])), [stanceBy])
 
   // --- The same measure at county level, for the drilled state.
