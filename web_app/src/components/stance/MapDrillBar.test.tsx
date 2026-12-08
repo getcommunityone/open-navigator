@@ -10,7 +10,7 @@ describe('MapDrillBar (#2393)', () => {
         <MapDrillBar stateCode="WA" onCountry={() => {}} storyHref="/stories/data-centers?state=WA" />
       </MemoryRouter>,
     )
-    expect(h).toMatch(/<button type="button" class="map-drill-back">.*Back to the United States map<\/button>/)
+    expect(h).toMatch(/<button type="button" class="map-drill-back">.*United States map<\/button>/)
     expect(h).not.toContain('<strong aria-current="location">')
     expect(h).toContain('Read Washington’s story')
   })

@@ -216,7 +216,7 @@ export default function HomeOutcomesScroller(props: Props) {
 }
 
 /**
- * The same cards as compact rows (a big number and a short label each), for the drilled map's right-hand place card
+ * The same cards as compact rows (a big number and a label each; the sentence is the row's tooltip, #2505), for the drilled map's right-hand place card
  * (#2484, owner: the strip under the map is much harder to see than the card on the right). Same reads, same loading,
  * empty and error words as the strip; each row opens its screen of the story at the same place.
  */
@@ -225,11 +225,10 @@ export function HomeKpiRows(props: Props) {
   return (
     <div className="home-kpi-rows" data-home-kpis="" aria-label={`What happens next, ${props.label}`}>
       {cards.map((c) => (
-        <Link key={c.key} to={outcomeCardHref(props.topic, scope, c.screen)} className="home-kpi-row">
+        <Link key={c.key} to={outcomeCardHref(props.topic, scope, c.screen)} className="home-kpi-row" title={c.line}>
           <span className="home-kpi-num" aria-busy={c.value == null || undefined}>{c.value == null ? '—' : fmt(c.value)}</span>
           <span className="home-kpi-text">
             <span className="home-kpi-eyebrow">{c.eyebrow}</span>
-            <span className="home-kpi-line" title={c.line}>{c.line}</span>
           </span>
         </Link>
       ))}
