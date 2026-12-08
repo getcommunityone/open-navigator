@@ -6,7 +6,8 @@ import HomeOutcomesScroller, { HomeKpiRows } from './HomeOutcomesScroller'
 
 // #2484: the strip's ballot measure, news and location cards. Each read is seeded in the query cache (or put in its error
 // state, or left unseeded for "Loading..."), so the markup is exactly what that state draws.
-vi.mock('../../hooks/useTopicUpcoming', () => ({ useTopicUpcoming: () => ({ isPending: false, isError: false, data: { total: 1, pending_bills: { total: 2 }, state: 'Alabama' }, refetch: vi.fn() }) }))
+const upcomingData = vi.hoisted(() => ({ current: { available: true, total: 1, pending_bills: { total: 2 }, state: 'Alabama' } as Record<string, unknown> }))
+vi.mock('../../hooks/useTopicUpcoming', () => ({ useTopicUpcoming: () => ({ isPending: false, isError: false, data: upcomingData.current, refetch: vi.fn() }) }))
 vi.mock('../../hooks/useTopicOutcomes', () => ({ useTopicOutcomes: () => ({ isPending: false, isError: false, data: { steps: { actions: { available: true, count: 4 } } }, refetch: vi.fn() }) }))
 vi.mock('../../utils/topicUpcoming', () => ({ upcomingCardLine: () => 'upcoming line' }))
 
@@ -183,5 +184,20 @@ describe('row links (#2594)', () => {
   })
   it('Data center sites switches the map to its locations layer: a button, no page link', () => {
     expect(strip({ ...AL, seed: { sites: site } })['Data center sites']).toMatchObject({ num: '28', tag: 'button', href: null })
+  })
+})
+
+describe('unavailable upcoming data (#2659)', () => {
+  it('shows no number, not 0, when the topic is not in the upcoming data', () => {
+    upcomingData.current = { available: false, total: 0, pending_bills: { total: 0 }, state: null }
+    try {
+      const s = strip({ topic: 'access-to-health-care', stateCode: null, label: 'National', dc: false })
+      expect(s['Coming up'].line).toBe('Not available for this topic yet.')
+      expect(s['Coming up'].num).not.toBe('0')
+      expect(s['State bills'].line).toBe('Not available for this topic yet.')
+      expect(s['State bills'].num).not.toBe('0')
+    } finally {
+      upcomingData.current = { available: true, total: 1, pending_bills: { total: 2 }, state: 'Alabama' }
+    }
   })
 })
