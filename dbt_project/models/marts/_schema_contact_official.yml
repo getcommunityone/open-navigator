@@ -17,6 +17,8 @@ models:
       follow-up. CONTACTS IN PUBLIC (owner, 2026-12-07, #2363): the public serving
       copy shows current officials' official email and phone; a former official's
       contacts and any personal mailbox (free-mail domain) are NULL there.
+      LOCAL LEG (#2480): also unions CivicPatch / CivicMirror Civic-Data (CC0) county, municipal and
+      school-board officeholders (id 'civicpatch:<membership_id>'; office county | government | school_board).
     config:
       materialized: table
       on_schema_change: fail
