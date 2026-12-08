@@ -768,7 +768,8 @@ export default function HomeShapeMap(p: Props) {
         )}
       </p>
       {!slot && cardShown}
-      {stateNote && <p className="stance-note" data-state-note="">{stateNote}</p>}
+      {/* #2499: the county-reading sentence below already says how the state's meetings are placed; the state sentence repeated the card. */}
+      {stateNote && !sourceNote && <p className="stance-note" data-state-note="">{stateNote}</p>}
       {sourceNote && <p className="stance-note" data-county-source-note="">{sourceNote}</p>}
       {citiesNote && <p className="stance-note" data-layer-note="cities">{citiesNote}</p>}
       {missingSites && <p className="stance-note" data-layer-note="sites">{missingSites}</p>}

@@ -217,11 +217,14 @@ export function calloutFor(c: CalloutInput): Callout {
   const noun = c.unit === 'meetings' ? 'meetings' : 'speakers'
   const has = c.sided > 0
   const parts = [c.against > 0 ? `${fmt(c.against)} against` : null, c.for > 0 ? `${fmt(c.for)} for` : null].filter(Boolean)
+  // #2499: when every one that took a side went the same way, the count is said once: "meetings where the public took a side, all against".
+  const oneWay = has && parts.length === 1 && (c.against === c.sided || c.for === c.sided) ? (c.against > 0 ? 'all against' : 'all for') : null
+  const took = c.unit === 'meetings' ? `${noun} where the public took a side` : `${noun} who took a side`
   return {
     title: c.name,
     value: has ? fmt(c.sided) : '—',
-    label: has ? (c.unit === 'meetings' ? `${noun} where the public took a side` : `${noun} who took a side`) : 'no side on record',
-    split: has && parts.length ? parts.join(' · ') : null,
+    label: has ? (oneWay ? `${took}, ${oneWay}` : took) : 'no side on record',
+    split: has && !oneWay && parts.length ? parts.join(' · ') : null,
     rank: has && c.rank ? `#${c.rank.rank} of ${c.rank.total} ${c.among}` : null,
     line: has ? null : c.line ?? null,
   }
