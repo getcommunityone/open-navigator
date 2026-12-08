@@ -16,10 +16,12 @@ from typing import Any
 from urllib.parse import quote, urlencode
 
 from navigator_mcp.scripts import (
+    GUIDE_CREDITS,
     ROLES,
     SCRIPTS_VERSION,
     family_member_guide,
     render_resident,
+    role_guide,
     self_support_guide,
 )
 
@@ -224,6 +226,30 @@ def get_script(
                 "If you are in danger now, call 911.",
                 "Nothing you share here is asked for or kept by Open Navigator.",
             ],
+        }
+    if role in GUIDE_CREDITS:  # the three roles from outside training resources (#2540)
+        g = role_guide(role)
+        notes = ["Nothing about the person you are helping is asked for or kept.", "In an emergency, call 911."]
+        resources: list[dict[str, Any]] = []
+        if role == "helping_someone_homeless":
+            found = help_for("shelter") if help_for is not None else None
+            if found is not None:
+                resources = list(found.get("results") or found.get("items") or [])
+                extra = list(found.get("notes") or []) + ([found["note"]] if found.get("note") else [])
+                notes.extend(n for n in extra if n not in notes)
+            else:
+                notes.append("Give a place to add shelters near it, with directions.")
+        templates = g.pop("templates")
+        return {
+            "version": ACTIONS_VERSION,
+            "scripts_version": SCRIPTS_VERSION,
+            "role": role,
+            "channel": channel,
+            "label": spec["label"],
+            **g,
+            "script": templates.get(channel),
+            "resources": resources,
+            "notes": notes,
         }
     # family_member
     need = need or "mental_health"

@@ -56,7 +56,7 @@ Bodies follow Open Publica where there is no competing standard: a meeting's bod
 | `get_directions` | Google Maps directions link to a place (name and address, or coordinates) | none (built locally) |
 | `contact_script` | Standard call, text or email script to an official on a topic, with follow-up links | `local_issue`'s sources |
 | `list_script_roles` | The roles scripts are written for, with channels and sources | none |
-| `get_script` | A script for a role: resident to official, or family member to a loved one | `local_issue`, `find_help` |
+| `get_script` | A script for a role: resident to official, family member to a loved one, self support, helping someone homeless, a loved one in prison, talking politics with family | `local_issue`, `find_help` |
 
 ### Help tools (#2294)
 
@@ -102,6 +102,13 @@ The help tools follow the [help agent design](help-agent-design.md). They never 
   - `self_seeking_support` (channel `text`, #2530): how to reach Crisis Text Line, what to expect, an opening text.
     `family_member` also has a `text` check-in and Crisis Text Line's steps. Every template's words, generated from
     the code: [Script templates](script-templates.md).
+  - Three roles follow outside training resources (#2540), each returning `steps`, `script`, `learn_more` links,
+    `source`, `credit` and `notes`. Their guidance is in our words, with links
+    ([citations](../data-sources/citations.md#conversation-and-action-scripts)):
+    - `helping_someone_homeless` (Homeless Training): with a place, it adds `find_help` shelters nearby.
+    - `family_of_incarcerated` (Prison Fellowship, NRCCFI): `conversation` or `text`.
+    - `talking_politics_with_family` (Braver Angels), for local disputes such as data centers or license-plate
+      cameras: `conversation` or `text`.
 
 Nothing is invented: fields Open Navigator does not hold (`coordinates`, `duration_minutes`, Open Publica's semantic
 score) are null, and gaps are written in a result's `notes`. Every result carries an attribution line.

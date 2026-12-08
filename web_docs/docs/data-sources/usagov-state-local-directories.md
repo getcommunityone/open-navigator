@@ -112,7 +112,7 @@ not from the USAGov link.
 | SC | [South Carolina](https://sc.gov/government) | League directory loaded (205 rows); not crawled from this link |
 | SD | [South Dakota](https://www.sdcounties.org/counties/) | Not crawled |
 | TN | [Tennessee](https://www.tn.gov/directory/county-city-web-sites.html) | League directory loaded (11 rows); not crawled from this link |
-| TX | [Texas](https://directory.tml.org/) | Crawl in progress (#2520) |
+| TX | [Texas](https://directory.tml.org/) | Crawling the TML directory, city profiles and officials ([TML directory](./tml-directory.md), #2520) |
 | UT | [Utah](https://www.utah.gov/government/cityCounty.html) | League directory loaded (7 rows); not crawled from this link |
 | VA | [Virginia](https://www.virginia.gov/local-government/) | Not crawled |
 | VT | [Vermont](https://www.vermont.gov/towns-and-Cities#gsc.tab=0) | Not crawled |

@@ -45,6 +45,10 @@ This page documents all data sources, standards, and research contributions used
  <strong> Meeting agenda &amp; video platforms</strong><br/>
  <span style={{fontSize: '0.9em', color: '#666'}}>Granicus, CivicPlus / CivicClerk, Town Hall Streams</span>
  </a>
+ <a href="#help-tools-helplines-and-places-to-get-help" className="card" style={{textDecoration: 'none', padding: '15px', borderLeft: '4px solid #00796B'}}>
+ <strong> Help tools: helplines &amp; places to get help</strong><br/>
+ <span style={{fontSize: '0.9em', color: '#666'}}>988, Crisis Text Line, SAMHSA National Helpline, 211, HomelessShelterDirectory, HRSA, Feed America, womenshelters.org, Homeless Training, Prison Fellowship, NRCCFI, Braver Angels</span>
+ </a>
  <a href="#health-care-access-tools-and-ai-connectors" className="card" style={{textDecoration: 'none', padding: '15px', borderLeft: '4px solid #D32F2F'}}>
  <strong> Health care access tools &amp; AI connectors</strong><br/>
  <span style={{fontSize: '0.9em', color: '#666'}}>Vital Care Finder, HealthEx, Flexpa, Turquoise Health, NPI Registry MCP servers</span>
@@ -789,6 +793,51 @@ The MCP server's script templates (`navigator_mcp.scripts`, #2526) are keyed by 
   - its terms don't allow derivative works of its content, so we link to it and put its guidance in our own words.
   Checked 8 Dec 2026.
 
+- **Training resources behind three more roles (#2540).** We link to each and put its guidance in our own words. We
+  don't copy, host or fetch their materials, and we don't imply a partnership. Checked 8 Dec 2026.
+  - **Homeless Training**, https://homelesstraining.com/ . Trauma-informed de-escalation training for library and
+    nonprofit workers, including a free introductory online course about an hour long. It covers how trauma affects
+    the brain, ready-to-use scripts, and tone of voice when someone is overwhelmed, intoxicated or having delusions.
+    The `helping_someone_homeless` role follows it.
+  - **Prison Fellowship**, support for friends and family of prisoners,
+    https://www.prisonfellowship.org/resources/support-friends-family-of-prisoners/ . Family crisis support and
+    training on realistic boundaries, guilt and anger, and staying a non-judgmental companion through calls, letters
+    and video visits. The `family_of_incarcerated` role follows it.
+  - **National Resource Center on Children and Families of the Incarcerated (NRCCFI)**, Rutgers University–Camden,
+    https://nrccfi.camden.rutgers.edu/ . Caregiver guides and training on honest, age-appropriate talk with children
+    when a family member is incarcerated. The `family_of_incarcerated` role's step on children follows it.
+  - **Braver Angels eCourses**, https://braverangels.org/what-we-do/take-an-ecourse/ . Free online courses of about
+    40 minutes, "Families & Politics" and "Skills for Bridging the Divide": spotting polarizing traps, "I" statements
+    rather than attacking the other person's sources, and finding shared local values before disagreeing. The
+    `talking_politics_with_family` role follows it, for local disputes such as data centers and license-plate cameras.
+
+```bibtex
+@misc{homeless_training,
+ author = {{Homeless Training}},
+ title = {Homeless Training: de-escalation training for libraries and nonprofits},
+ url = {https://homelesstraining.com/},
+ note = {Linked from the MCP helping_someone_homeless script role (#2540). Guidance in our words.}
+}
+@misc{prison_fellowship_family,
+ author = {{Prison Fellowship}},
+ title = {Support for Friends and Family of Prisoners},
+ url = {https://www.prisonfellowship.org/resources/support-friends-family-of-prisoners/},
+ note = {Linked from the MCP family_of_incarcerated script role (#2540). Guidance in our words.}
+}
+@misc{nrccfi,
+ author = {{National Resource Center on Children and Families of the Incarcerated, Rutgers University--Camden}},
+ title = {National Resource Center on Children and Families of the Incarcerated},
+ url = {https://nrccfi.camden.rutgers.edu/},
+ note = {Linked from the MCP family_of_incarcerated script role (#2540). Guidance in our words.}
+}
+@misc{braver_angels_ecourses,
+ author = {{Braver Angels}},
+ title = {Take an eCourse: Families \& Politics; Skills for Bridging the Divide},
+ url = {https://braverangels.org/what-we-do/take-an-ecourse/},
+ note = {Linked from the MCP talking_politics_with_family script role (#2540). Guidance in our words.}
+}
+```
+
 The words of every template, by role: [Script templates](../development/script-templates.md) (generated from
 `navigator_mcp.scripts`).
 
@@ -838,6 +887,104 @@ checked against the company's announcement, with press coverage where we have it
   hospital, and how to comment. We never read or receive anyone's health records.
 
 ---
+
+## Help tools: helplines and places to get help
+
+Every helpline and listing source the MCP help tools (`find_help`, `get_script`) and the site's help pages give
+people (#2543). The script roles' own guidance sources (SAMHSA, Crisis Text Line, Homeless Training, Prison
+Fellowship, NRCCFI, Braver Angels) are cited above, under
+[Conversation and action scripts](#conversation-and-action-scripts). Checked 8 Dec 2026.
+
+### Helplines
+
+We give each helpline's name, number and link as the service gives them. We don't call or text anyone for the person.
+
+- **988 Suicide & Crisis Lifeline**, https://988lifeline.org/ . Call or text 988. Given for mental health and
+  addiction needs and in every crisis note.
+- **Crisis Text Line**, https://www.crisistextline.org/ . Text HOME to 741741 (HOLA in Spanish). Named as its
+  [brand guidelines](https://www.crisistextline.org/brand-guidelines/) ask; see
+  [Conversation and action scripts](#conversation-and-action-scripts).
+- **SAMHSA National Helpline**, https://www.samhsa.gov/find-help/helplines/national-helpline . 1-800-662-4357, free
+  and confidential treatment referral. Given in the `family_member` script role. U.S. government, public domain.
+- **211**, https://www.211.org . Local help with housing, food, utilities and more. Given with every `find_help`
+  answer.
+
+### Places to get help (the `homeless_resource` table)
+
+Shelters, food help, health centers and benefit offices that `find_help` returns (#2285). Each row carries its own
+`attribution` and `source_url`, and we show that credit wherever the row is shown. How each source is loaded and what
+is kept: [Homeless shelters, food pantries and health centers](homeless-resources.md).
+
+- **HomelessShelterDirectory.org**, https://www.homelessshelterdirectory.org/ . Shelters, food pantries and other
+  services. The site had no robots.txt and no terms of use when checked (7 Dec 2026).
+- **HRSA health center sites** (Health Center Service Delivery and Look-Alike Sites), HRSA Data Warehouse,
+  https://data.hrsa.gov/ . Community health centers that see anyone, on a sliding fee. U.S. government, public
+  domain.
+- **Feed America** open food directory, https://feedam.org . Licensed CC BY 4.0. Its required credit: "Data from
+  Feed America, feedam.org, EIN 92-1761881", linked to https://feedam.org.
+- **Open Referral Human Services Data Specification (HSDS) 3.0**, https://docs.openreferral.org . The format of the
+  Feed America feed and the one our loader reads.
+- **womenshelters.org**, https://www.womenshelters.org/ . Women's shelters and domestic violence programs. Read only
+  where its robots.txt allows. Domestic violence locations are always withheld.
+- **Government open-data shelter layers.** ArcGIS layers that city, county and state agencies publish themselves,
+  listed in the `shelter_open_data_layer` seed. Each row credits its own agency and links to its layer.
+
+```bibtex
+@misc{lifeline_988,
+ author = {{988 Suicide \& Crisis Lifeline}},
+ title = {988 Suicide \& Crisis Lifeline},
+ url = {https://988lifeline.org/},
+ note = {Helpline given by the MCP find_help and get_script tools.}
+}
+@misc{crisis_text_line,
+ author = {{Crisis Text Line}},
+ title = {Crisis Text Line: Text HOME to 741741},
+ url = {https://www.crisistextline.org/},
+ note = {Helpline given by the MCP tools (#2530). Named per its brand guidelines; guidance in our words.}
+}
+@misc{samhsa_national_helpline,
+ author = {{Substance Abuse and Mental Health Services Administration}},
+ title = {SAMHSA's National Helpline},
+ url = {https://www.samhsa.gov/find-help/helplines/national-helpline},
+ note = {U.S. government, public domain. Given in the MCP family_member script role.}
+}
+@misc{line_211,
+ author = {{211}},
+ title = {211: local help with housing, food, utilities and more},
+ url = {https://www.211.org},
+ note = {Helpline given with every MCP find_help answer.}
+}
+@misc{homeless_shelter_directory,
+ author = {{HomelessShelterDirectory.org}},
+ title = {Homeless Shelter Directory},
+ url = {https://www.homelessshelterdirectory.org/},
+ note = {Source of homeless_resource rows (#2285); each row links its listing.}
+}
+@misc{hrsa_health_center_sites,
+ author = {{Health Resources and Services Administration}},
+ title = {Health Center Service Delivery and Look-Alike Sites},
+ url = {https://data.hrsa.gov/},
+ note = {U.S. government, public domain. Source of homeless_resource health center rows (#2285).}
+}
+@misc{feed_america,
+ author = {{Feed America}},
+ title = {Feed America open food directory},
+ url = {https://feedam.org},
+ note = {CC BY 4.0. Credit: "Data from Feed America, feedam.org, EIN 92-1761881". Source of homeless_resource food rows (#2285).}
+}
+@misc{open_referral_hsds,
+ author = {{Open Referral}},
+ title = {Human Services Data Specification (HSDS) 3.0},
+ url = {https://docs.openreferral.org},
+ note = {Data standard of the Feed America feed and our HSDS loader.}
+}
+@misc{womenshelters_org,
+ author = {{womenshelters.org}},
+ title = {Women's Shelters},
+ url = {https://www.womenshelters.org/},
+ note = {Source of homeless_resource women's shelter rows (#2285); domestic violence locations withheld.}
+}
+```
 
 ## Public meeting search and transcript services
 

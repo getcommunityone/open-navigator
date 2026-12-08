@@ -6,7 +6,7 @@ import { topicStanceForMap } from '../../utils/topicStance'
 import { bandSides } from '../../utils/boxSplit'
 import { areaReading, readingColor, type AreaReading } from './readingKey'
 import { BOX_COLORS, MEETING_GREYS } from './storyColors'
-import { leanBand, leanLine, solidColour, acrossStateNote, areaMeasure, areaSlotColours, calloutFor, countyFills, countyMeasures, countySourceNote, fillStops, fitFrame, rankOf, rankStrip, stateSlotColours, NEITHER_COLOR, COUNTY_LIGHT, countyShade, countySolid, threeColour, stateLean, leanColour, drilledMode, keepsCountyShading, sideRows, SIDE_ROW_COLORS } from './shapeMeasure'
+import { leanBand, leanLine, solidColour, acrossStateNote, areaMeasure, areaSlotColours, calloutFor, countyFills, countyMeasures, countySourceNote, fillStops, fitFrame, rankOf, rankStrip, stateSlotColours, NEITHER_COLOR, COUNTY_LIGHT, countyShade, countySolid, threeColour, stateLean, leanColour, drilledMode, drilledCountyFill, COUNTY_LOADING, keepsCountyShading, sideRows, SIDE_ROW_COLORS } from './shapeMeasure'
 
 // Counts as the API serves them: 6 meetings read, all 6 for the "against" side (the test's own rows, not served data).
 const stateMap = (over: Partial<TopicStanceMap['by_state'][number]> = {}): TopicStanceMap => ({
@@ -300,5 +300,17 @@ describe('sideRows (#2515)', () => {
   it('uses the map colours for against and for', () => {
     expect(SIDE_ROW_COLORS.against).toBe(readingColor('against'))
     expect(SIDE_ROW_COLORS.for).toBe(readingColor('for'))
+  })
+})
+
+describe('drilledCountyFill (#2533)', () => {
+  it('draws every county in the loading slate until the readings answer, never a reading colour', () => {
+    expect(drilledCountyFill('loading', BOX_COLORS.against)).toBe(COUNTY_LOADING)
+    expect(drilledCountyFill('loading', undefined)).toBe(COUNTY_LOADING)
+    expect(COUNTY_LOADING).not.toBe(NEITHER_COLOR)
+  })
+  it('uses the county\'s own fill once the readings are in', () => {
+    expect(drilledCountyFill('counties', BOX_COLORS.against)).toBe(BOX_COLORS.against)
+    expect(drilledCountyFill('state', undefined)).toBe(COUNTY_LIGHT)
   })
 })

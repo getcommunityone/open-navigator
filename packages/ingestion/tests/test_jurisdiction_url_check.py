@@ -1,0 +1,141 @@
+"""Offline tests for ingestion.jurisdiction_urls.check (httpx.MockTransport)."""
+
+from __future__ import annotations
+
+import asyncio
+
+import httpx
+from ingestion.jurisdiction_urls import check as c
+
+
+def _run(candidates, handler, throttle=None, on_batch=None):
+    async def go():
+        async with httpx.AsyncClient(
+            transport=httpx.MockTransport(handler),
+            follow_redirects=True,
+            headers={"User-Agent": c.USER_AGENT},
+        ) as client:
+            return await c.run_checks(candidates, client, on_batch, throttle=throttle)
+
+    return asyncio.run(go())
+
+
+def _fast():
+    return c.HostThrottle(min_interval=0.0)
+
+
+def test_normalize_and_names():
+    assert c.normalize_url("www.foo.gov") == "https://www.foo.gov"
+    assert c.normalize_url(" ") is None and c.normalize_url(None) is None
+    assert c.norm_name("City of Foo Springs") == c.norm_name("Foo Springs city")
+
+
+def test_head_ok_and_redirect_row_shape():
+    def handler(req):
+        if req.url.path == "/robots.txt":
+            return httpx.Response(404)
+        if req.url.path == "/old":
+            return httpx.Response(301, headers={"location": "https://a.gov/new"})
+        return httpx.Response(200)
+
+    [r] = _run([c.Candidate("j1", "https://a.gov/old", "gsa")], handler, _fast())
+    assert (r.jurisdiction_id, r.url, r.source) == ("j1", "https://a.gov/old", "gsa")
+    assert (
+        r.status_code == 200 and r.final_url == "https://a.gov/new" and r.error is None
+    )
+    assert r.checked_at.tzinfo is not None
+
+
+def test_head_405_falls_back_to_get():
+    methods = []
+
+    def handler(req):
+        if req.url.path == "/robots.txt":
+            return httpx.Response(404)
+        methods.append(req.method)
+        return httpx.Response(405 if req.method == "HEAD" else 200)
+
+    [r] = _run([c.Candidate("j", "https://a.gov/", "x")], handler, _fast())
+    assert methods == ["HEAD", "GET"] and r.status_code == 200
+
+
+def test_robots_disallow_not_fetched():
+    seen = []
+
+    def handler(req):
+        seen.append(req.url.path)
+        if req.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nDisallow: /")
+        return httpx.Response(200)
+
+    [r] = _run([c.Candidate("j", "https://a.gov/page", "x")], handler, _fast())
+    assert r.error == "robots" and r.status_code is None
+    assert seen == ["/robots.txt"]
+
+
+def test_429_blocks_host_for_rest_of_run():
+    calls = []
+
+    def handler(req):
+        calls.append(req.url.path)
+        if req.url.path == "/robots.txt":
+            return httpx.Response(404)
+        return httpx.Response(429)
+
+    cands = [
+        c.Candidate("j1", "https://a.gov/1", "x"),
+        c.Candidate("j2", "https://a.gov/2", "x"),
+    ]
+    r1, r2 = _run(cands, handler, _fast())
+    assert (
+        r1.status_code == 429 and r2.status_code == 429 and r2.error == "host_blocked"
+    )
+    assert "/2" not in calls
+
+
+def test_network_error_recorded():
+    def handler(req):
+        if req.url.path == "/robots.txt":
+            return httpx.Response(404)
+        raise httpx.ConnectError("boom")
+
+    [r] = _run([c.Candidate("j", "https://a.gov/", "x")], handler, _fast())
+    assert r.status_code is None and r.error.startswith("ConnectError")
+
+
+def test_throttle_interval_and_single_in_flight():
+    now = [0.0]
+    t = c.HostThrottle(min_interval=2.0, clock=lambda: now[0])
+    assert t.wait_needed("h") == 0.0
+    t.mark("h")
+    now[0] = 0.5
+    assert t.wait_needed("h") == 1.5
+    now[0] = 3.0
+    assert t.wait_needed("h") == 0.0
+
+    def handler(req):
+        return httpx.Response(404 if req.url.path == "/robots.txt" else 200)
+
+    assert t.lock("h") is t.lock("h") and t.lock("h") is not t.lock("g")
+    cands = [c.Candidate(f"j{i}", f"https://a.gov/{i}", "x") for i in range(5)]
+    res = _run(cands, handler, _fast())
+    assert len(res) == 5
+
+
+def test_batches_written():
+    batches = []
+
+    def handler(req):
+        return httpx.Response(404 if req.url.path == "/robots.txt" else 200)
+
+    cands = [c.Candidate("j", f"https://h{i}.gov/", "x") for i in range(3)]
+    _run(cands, handler, _fast(), on_batch=batches.append)
+    assert sum(len(b) for b in batches) == 3
+
+
+def test_summarize():
+    mk = lambda s, f, e=None: c.CheckResult("j", "https://a.gov", None, s, f, e, "x")
+    s = c.summarize(
+        [mk(200, "https://a.gov/"), mk(200, "https://b.gov"), mk(None, None, "robots")]
+    )
+    assert s["status"] == {200: 2, "robots": 1} and s["final_url_differs"] == 1
