@@ -413,12 +413,18 @@ export function countySourceNote(_stateName: string, fills: ReadonlyMap<string, 
 
 
 /** A viewBox of exactly `aspect` (width over height) around a bounding box, grown by `pad` each side, never under `minW` wide. */
-export function fitFrame(b: [number, number, number, number], aspect: number, pad = 0.14, minW = 60): [number, number, number, number] {
-  let w = Math.max(minW, (b[2] - b[0]) * (1 + pad * 2))
+/**
+ * The camera frame for a box at the map's aspect. #2605: `rightInset` (0..1, a share of the frame's width) keeps the box in
+ * the area left of a panel drawn over the map's right edge; the frame keeps the map's aspect, the box sits in its left part.
+ */
+export function fitFrame(b: [number, number, number, number], aspect: number, pad = 0.14, minW = 60, rightInset = 0): [number, number, number, number] {
+  const keep = 1 - Math.min(0.6, Math.max(0, rightInset))
+  const area = aspect * keep
+  let w = Math.max(minW * keep, (b[2] - b[0]) * (1 + pad * 2))
   let h = Math.max(minW / aspect, (b[3] - b[1]) * (1 + pad * 2))
-  if (w / h < aspect) w = h * aspect
-  else h = w / aspect
-  return [(b[0] + b[2]) / 2 - w / 2, (b[1] + b[3]) / 2 - h / 2, w, h]
+  if (w / h < area) w = h * area
+  else h = w / area
+  return [(b[0] + b[2]) / 2 - w / 2, (b[1] + b[3]) / 2 - h / 2, w / keep, h]
 }
 
 /** One side's line in the drilled callout (#2515): the public's or the officials' meetings for and against. */
