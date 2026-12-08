@@ -1,0 +1,23 @@
+version: 2
+
+# Texas Municipal League directory (https://directory.tml.org/), #2520. Bronze tables are declared in _staging.yml.
+
+models:
+  - name: stg_tml__official
+    description: >
+      One row per TML directory official (city x individual x title) with the city, county, website, official city
+      hall phone and address, profile URL, state_code + state. Feeds contact_official.
+    columns:
+      - name: tml_individual_id
+        tests: [not_null]
+      - name: full_name
+        tests: [not_null]
+      - name: office
+        tests:
+          - accepted_values:
+              values: ['government']
+      - name: state_code
+        tests: [not_null]
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [tml_city_id, tml_individual_id, title]

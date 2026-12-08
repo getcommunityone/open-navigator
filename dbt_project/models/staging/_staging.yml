@@ -368,6 +368,11 @@ sources:
           - name: end_date
           - name: synced_at
 
+      - name: bronze_tml_city
+        description: "Texas Municipal League directory city profiles (ingestion.tml.directory, #2520). PK tml_city_id."
+      - name: bronze_tml_official
+        description: "TML directory officials, one row per city x individual x title. PK (tml_city_id, tml_individual_id, title); FK tml_city_id -> bronze_tml_city."
+
       - name: bronze_officials_civicpatch_membership
         description: >
           CivicPatch / CivicMirror Civic-Data (CC0) officeholdings, one row per membership file, loaded by
