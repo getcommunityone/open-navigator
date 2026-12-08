@@ -18,7 +18,7 @@ computer (below). The site shows an "Add to your AI assistant" button only once 
 
 ## What it can do
 
-The server has 19 read-only tools, and its meeting tools match the Open Publica MCP server's names and arguments:
+The server has 21 read-only tools, and its meeting tools match the Open Publica MCP server's names and arguments:
 
 - **Find a place:** by name, by ZIP code, or by location.
 - **List meetings:** a place's meetings, newest first, by body, topic or date.
@@ -38,6 +38,11 @@ The server has 19 read-only tools, and its meeting tools match the Open Publica 
   meeting with its directions link, and addresses the official's office phone or email from our official contacts.
   A call script ends with follow-up links to the same office: a pre-written text (`sms:`) and email (`mailto:`). The
   person's name and view stay as placeholders, and nothing is sent: the tool only returns text and links.
+- **Scripts for different roles:** templates keyed by who is speaking to whom (`list_script_roles`, `get_script`). A
+  resident contacting an official gets the call, text and email scripts. A family member starting a conversation with
+  a loved one about mental health or substance use gets SAMHSA's five steps and its "what to say" lines, quoted and
+  credited, with the SAMHSA National Helpline, 988, FindTreatment.gov and, given a place, treatment options near it
+  with directions. Nothing about the loved one is asked for or kept.
 
 The full tool list and how ids work: [MCP server](../development/mcp-server.md).
 

@@ -749,6 +749,34 @@ These are U.S. government sources, free to use. Each result the tools return wil
 }
 ```
 
+### Conversation and action scripts
+
+The MCP server's script templates (`navigator_mcp.scripts`, #2526) are keyed by **role**: who is speaking to whom.
+
+- **SAMHSA, "Supporting a loved one dealing with mental and/or substance use disorders: Starting the conversation."**
+  The source of the `family_member` role: its five steps (summarized) and its four "What to say" lines (quoted word
+  for word, with credit), plus the SAMHSA National Helpline, 1-800-662-HELP (4357). It is a U.S. government
+  publication, and we credit it wherever the role is shown. https://www.samhsa.gov/families
+- **Google Maps URLs (directions).** `get_directions` and every `directions_url` (#2522) use Google's public Maps URLs
+  format: `https://www.google.com/maps/dir/?api=1&destination=<place>`, with an optional `travelmode`. It needs no API
+  key or billing, and it opens in the browser or the phone's Maps app. We send no starting point, so the person's
+  device picks it and their location never reaches us. Documentation: https://developers.google.com/maps/documentation/urls/get-started
+
+```bibtex
+@misc{samhsa_starting_the_conversation,
+ author = {{Substance Abuse and Mental Health Services Administration}},
+ title = {Supporting a Loved One Dealing with Mental and/or Substance Use Disorders: Starting the Conversation},
+ url = {https://www.samhsa.gov/families},
+ note = {U.S. government publication. Steps and "what to say" lines used in the MCP family_member script role (#2526).}
+}
+@misc{google_maps_urls,
+ author = {{Google}},
+ title = {Maps URLs},
+ url = {https://developers.google.com/maps/documentation/urls/get-started},
+ note = {Directions links in the MCP server (#2522). No API key; no origin sent.}
+}
+```
+
 ### AI care-navigation products (reference only)
 
 We name these products as reference for how others help patients get to care. We don't fetch, copy or redistribute
