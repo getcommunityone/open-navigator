@@ -579,9 +579,10 @@ export default function HomeShapeMap(p: Props) {
               data-callout=""
               aria-live="off"
             >
-              <p className="text-[0.68rem] font-bold text-stone-500">{callout.title}</p>
+              <p className="text-sm font-bold text-stone-700">{callout.title}</p>
               <p className="mt-0.5 text-3xl font-bold leading-none text-stone-900" data-callout-value="">{callout.value}</p>
-              <p className="mt-1 text-xs text-stone-600">{callout.label}</p>
+              {/* The Public and Officials rows below give the split, so the label doesn't say "all against" as well. */}
+              <p className="mt-1 text-sm text-stone-700">{sides ? callout.plainLabel : callout.label}</p>
               {callout.split && <p className="mt-0.5 text-xs font-semibold text-stone-700">{callout.split}</p>}
               {callout.rank && <p className="mt-1 text-xs font-bold text-stone-800" data-callout-rank="">{callout.rank}</p>}
               {callout.line && <p className="mt-1 text-xs text-stone-600">{callout.line}</p>}
