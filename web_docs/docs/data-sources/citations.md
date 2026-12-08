@@ -133,30 +133,43 @@ This page documents all data sources, standards, and research contributions used
 
 ### LocalView Dataset (Harvard Dataverse)
 
-**Organization:** Harvard University Mellon Urbanism Lab
-**What we use:** 1,000+ municipalities with meeting videos and automated transcripts for large-scale civic data analysis.
+**Creators:** Soubhik Barari, Tyler Simko and Mason Reece.
+**What we use:** local government meetings on YouTube (city and county councils, planning and zoning boards, school
+boards), with each meeting's place (`st_fips`), date, government type and YouTube auto-captions.
 
 - **Website:** https://www.localview.net/
 - **Dataverse:** https://dataverse.harvard.edu/dataset.xhtml?persistentId=doi:10.7910/DVN/NJTBEM
-- **GitHub:** https://mellonurbanism.harvard.edu/localview
-- **Coverage:** Thousands of U.S. jurisdictions with continuous data collection
-- **Data Included:**
- - Meeting videos (YouTube URLs)
- - Automated transcripts via speech-to-text
- - Metadata (meeting dates, agencies, agendas)
- - Quality tracking per jurisdiction
-- **License:** Research use (Harvard Dataverse)
-- **Research-grade:** Designed for large-scale quantitative analysis
+- **Version we load:** 27, released 7 December 2026. It has 308,637 meetings from 2008 to June 2026: a metadata file
+  (`meta_localview.parquet`) and three tar files of captions, one gzipped `<channel_id>__<id>.txt.gz` per meeting.
+  Meetings with no YouTube captions carry `<No transcript available>`.
+- **License:** CC0 1.0 (public domain dedication). We credit LocalView anyway.
+- **Loader:** `python -m ingestion.localview.dataverse --meta` (meetings into `bronze.bronze_events_localview`) and
+  `--transcripts` (captions streamed from Dataverse into `bronze.bronze_event_youtube_transcript` with
+  `transcript_source = 'localview'`; nothing is copied to disk; stops when C: is low). Issue
+  [#2500](https://github.com/getcommunityone/open-navigator/issues/2500). The older `ingestion.localview.events` reads the
+  pre-v27 yearly files, whose local copy was lost (#1620).
+- **Caveats (from the codebook):** places are the team's predictions, mostly accurate; some meetings are not regular
+  public meetings (filter by title or government type); captions are YouTube's automatic ones.
 
 **BibTeX:**
 ```bibtex
-@dataset{localview_2024,
- author = {{Harvard Mellon Urbanism Lab}},
- title = {LocalView: Municipal Meeting Videos and Transcripts},
- year = {2024},
+@article{barari_simko_2023_localview,
+ author = {Barari, Soubhik and Simko, Tyler},
+ title = {LocalView, a database of public meetings for the study of local politics and policy-making in the United States},
+ journal = {Scientific Data},
+ volume = {10},
+ number = {1},
+ pages = {135},
+ year = {2023}
+}
+@dataset{localview_dataverse,
+ author = {Barari, Soubhik and Simko, Tyler and Reece, Mason},
+ title = {LocalView Public Meetings Database},
+ year = {2023},
+ version = {27},
  publisher = {Harvard Dataverse},
  doi = {10.7910/DVN/NJTBEM},
- url = {https://www.localview.net/}
+ note = {CC0 1.0}
 }
 ```
 
