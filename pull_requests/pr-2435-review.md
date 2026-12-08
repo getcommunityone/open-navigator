@@ -5,7 +5,7 @@ title: "fix(maps): town bubbles no longer overlap in dense clusters (#2411)"
 author: jcbowyer
 reviewed_at: 2026-12-08
 reviewer: github-actions
-head_sha: b64b7b30cdbeed80a060f2ccb7db225057a089c1
+head_sha: 53494cbdc06c8b0fe0cd5ea0a553f309ac1d7ba8
 verdict: approve
 ---
 
@@ -18,6 +18,7 @@ Automated review (#648) for PR #2435 on `fix/2411-bubble-overlap`. Heuristic rub
 
 ## Scope of Change
 
+- `pull_requests/pr-2435-review.md`
 - `web_app/src/components/home/HomeShapeMap.tsx`
 - `web_app/src/components/stance/StoryCountyMap.tsx`
 - `web_app/src/utils/bubbleNudge.test.ts`
@@ -33,7 +34,7 @@ Automated review (#648) for PR #2435 on `fix/2411-bubble-overlap`. Heuristic rub
 
 ## CI Status
 
-See the PR checks on `b64b7b30cdbe`.
+See the PR checks on `53494cbdc06c`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
