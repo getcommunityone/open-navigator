@@ -194,3 +194,13 @@ def test_county_contacts_unavailable_and_bad_input(monkeypatch) -> None:
     assert r.json() == {"state_code": "TX", "county": "Anderson", "available": False, "officials": []}
     assert _get(monkeypatch, _Conn(), {"state": "Texas", "county": "Anderson"}, path).status_code == 400
     assert _get(monkeypatch, _Conn(), {"state": "TX"}, path).status_code == 422
+
+
+def test_county_key_strips_only_a_trailing_county_or_parish():
+    from api.routes.official_contacts import _county_key
+
+    assert _county_key("Anderson County") == "Anderson"
+    assert _county_key("  St.  Tammany   Parish ") == "St. Tammany"
+    assert _county_key("County") == "County"
+    assert _county_key("Anderson") == "Anderson"
+    assert _county_key("x" + " " * 5000 + "y county") == "x y"

@@ -21,7 +21,6 @@ depends on your address, which we don't ask for. A relation that is not publishe
 
 from __future__ import annotations
 
-import re
 from typing import Any
 
 import asyncpg
@@ -104,7 +103,15 @@ _COUNTY_SQL = """
     LIMIT $3
 """
 
-_COUNTY_SUFFIX = re.compile(r"\s+(county|parish)$", re.IGNORECASE)
+_COUNTY_SUFFIXES = {"county", "parish"}
+
+
+def _county_key(name: str) -> str:
+    """The county name without a trailing "County" or "Parish" (split on whitespace: no regex on user input)."""
+    words = name.split()
+    if len(words) > 1 and words[-1].lower() in _COUNTY_SUFFIXES:
+        words = words[:-1]
+    return " ".join(words)
 
 
 def _clean(v: Any) -> str | None:
@@ -175,7 +182,7 @@ async def county_official_contacts(
     if not state_code:
         raise HTTPException(status_code=422, detail="state must be a 2-letter state code")
     county_name = county.strip()
-    key = _COUNTY_SUFFIX.sub("", county_name).strip()
+    key = _county_key(county_name)
     with tracer.start_as_current_span("officials.county_contacts") as span:
         span.set_attribute("officials.state", state_code)
         span.set_attribute("officials.county", county_name)
