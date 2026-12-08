@@ -1153,8 +1153,8 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
             {`${plural(withMeetings, 'state', 'states')} with at least one meeting where ${subject} came up. `}
             {touch
               ? onMapState
-                ? 'Tap a state to see its counties, or open the data table below for every state.'
-                : 'Tap a state to open its story, or open the data table below for every state.'
+                ? 'Tap a state to see its counties.'
+                : 'Tap a state to open its story.'
               : <strong className="font-semibold text-teal-800">{onMapState ? 'Hover a state to hear what was said · click it to see its counties →' : 'Hover a state to hear what was said · click any state to drill down →'}</strong>}
           </>
         )}

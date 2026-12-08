@@ -916,11 +916,10 @@ svg[data-hero-zoom] :is(path, rect, circle, line, polyline, polygon) {
 
 /* #2393: the map's way back to the country, as a clear pill button. */
 .map-drill-back {
-  appearance: none; display: inline-flex; align-items: center; min-height: 36px; padding: 4px 14px;
-  border: 1px solid #0f766e; border-radius: 999px; background: #fff; color: #115e59;
-  font: inherit; font-weight: 600; cursor: pointer;
+  appearance: none; display: inline; min-height: 0; padding: 0; border: 0; background: none; color: #115e59;
+  font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; cursor: pointer;
 }
-.map-drill-back:hover { background: #f0fdfa; }
+.map-drill-back:hover { color: #0f766e; }
 .map-drill-back:focus-visible { outline: 2px solid #0f766e; outline-offset: 2px; }
 /* #2451: the home map's Back bar stays in view (below the sticky site header) while the reader scrolls through the map. */
 .home-map-bar[data-sticky-bar] {

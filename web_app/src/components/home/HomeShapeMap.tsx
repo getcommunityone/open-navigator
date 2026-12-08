@@ -762,7 +762,7 @@ export default function HomeShapeMap(p: Props) {
         {mapState ? (
           touch ? 'Tap a county to see its numbers.' : <strong className="font-semibold text-teal-800">Hover a county to see its numbers</strong>
         ) : touch ? (
-          'Tap a state to fly into its counties, or open the data table below for every state.'
+          'Tap a state to fly into its counties.'
         ) : (
           <strong className="font-semibold text-teal-800">Hover a state to see its numbers · click it to fly into its counties →</strong>
         )}
