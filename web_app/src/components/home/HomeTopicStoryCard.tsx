@@ -121,8 +121,7 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
       <HomeStoryCardBody
         textKey={def.slug}
         head={<>
-        <StepUpScopeLine resolved={placeScope.resolved} onBroaden={onPlaceApply ? () => onPlaceApply(null, null) : undefined} />
-        <p className="font-mono-x home-story-eyebrow">Data story · {def.title}</p>
+        <StepUpScopeLine resolved={placeScope.resolved} />
         <h1
           id="home-story-dc"
           className={`font-display home-story-headline${isLongTitle(title) ? ' is-long' : ''}`}
@@ -154,7 +153,7 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
             {storyStartLabel(def.slug, label, def.subject)} <span aria-hidden="true">→</span>
           </Link>
         </div>
-        <HomeStoryDrill slotRef={setCardSlot} hint={mapState && !mapOnly ? 'Hover or tap a county to hear what was said there.' : undefined} />
+        <HomeStoryDrill slotRef={setCardSlot} />
         </>}
         map={
       <div className="home-story-map">
@@ -233,10 +232,10 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
  * repeats it. It is also the slot the map's desktop hover card fills (#1277): the card replaces the line while a state is
  * hovered, and the slot keeps its height so the page doesn't jump.
  */
-export function HomeStoryDrill({ slotRef, hint = 'Pick a state on the map to open its story.' }: { slotRef?: (el: HTMLDivElement | null) => void; hint?: string }) {
+export function HomeStoryDrill({ slotRef, hint }: { slotRef?: (el: HTMLDivElement | null) => void; hint?: string }) {
   return (
     <div className="map-card-slot" ref={slotRef}>
-      <p className="home-story-drill map-card-slot-hint">{hint}</p>
+      {hint && <p className="home-story-drill map-card-slot-hint">{hint}</p>}
     </div>
   )
 }

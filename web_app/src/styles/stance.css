@@ -4254,7 +4254,17 @@ svg[data-hero-zoom] { animation: none !important; }
 .home-story-map .topic-reading-controls .topic-compare-menu .folio-select { flex: 0 1 20rem; width: 20rem; max-width: calc(100% - 4.75rem - 8px); min-width: 0; }
 .home-story-map .topic-reading-controls .topic-compare-menu { flex-wrap: wrap; row-gap: 6px; }
 .home-story-map .topic-reading-controls .topic-compare-menu > label:last-child { margin-left: 8px; }
+/* #2497: on a phone the neutral checkbox sits on the Compare row, so the select shrinks to fit and "(no side)" is dropped. */
 @media (max-width: 480px) {
-  .home-story-map .topic-reading-controls .topic-compare-menu > label:last-child { margin-left: 0; }
+  .home-story-map .topic-reading-controls .topic-compare-menu { flex-wrap: nowrap; }
+  .home-story-map .topic-reading-controls .topic-compare-menu .folio-select { flex: 1 1 0; width: auto; max-width: none; }
+  .home-story-map .topic-reading-controls .topic-compare-menu > label:last-child { margin-left: 0; flex: 0 0 auto; white-space: nowrap; }
+  .home-story-map .topic-compare-menu > label:last-child { flex-basis: auto; }
+  .home-story-map .compare-neutral-aside { display: none; }
+  /* #2497: tighter phone rows (re-layout only). */
+  .home-story-map .topic-reading-controls { gap: 2px; }
+  .home-story-map .topic-reading-controls .folio-select { padding-top: 3px; padding-bottom: 3px; }
+  .home-story-map .chart-frame-head { margin-bottom: 0; row-gap: 0; }
+  .home-story-map .home-map-bar { padding-top: 0; }
 }
 .home-story-map .text-\[0\.68rem\] { font-size: 13px; }

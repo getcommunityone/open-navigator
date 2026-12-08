@@ -98,9 +98,9 @@ describe('one key for the national, state and county maps (#2016)', () => {
     const county = topicReadingKey({ notChecked: false, neutral: 'include' })
     expect(entries(state)).toEqual(entries(national))
     expect(entries(county)).toEqual(entries(national))
-    expect(entries(national).map((e) => e.key)).toEqual(['against', 'for', 'neutral', 'unknown', 'meetings', 'empty'])
+    expect(entries(national).map((e) => e.key)).toEqual(['for', 'against', 'neutral', 'unknown', 'meetings', 'empty'])
     // the owner's words (#2038), in the owner's order: against, for, no side, ... didn't come up
-    expect(entries(national).map((e) => e.label).filter((l) => l !== READING_WORDS.unread)).toEqual(['Spoke against', 'Spoke for', 'Spoke, no side', 'Unknown', 'We record meetings here; this didn’t come up'])
+    expect(entries(national).map((e) => e.label).filter((l) => l !== READING_WORDS.unread)).toEqual(['Spoke for', 'Spoke against', 'Spoke, no side', 'Unknown', 'We record meetings here; this didn’t come up'])
     const byKey = Object.fromEntries(national.map((i) => [i.key, i]))
     expect(byKey.for!.color).toBe(BOX_COLORS.for)
     expect(byKey.against!.color).toBe(BOX_COLORS.against)
@@ -126,10 +126,10 @@ describe('one key for the national, state and county maps (#2016)', () => {
     expect(DEFAULT_NEUTRAL).toBe('exclude')
     const ex = topicReadingKey({ notChecked: false })
     // #2275: no light lean entries
-    expect(ex.map((i) => i.key)).toEqual(['against', 'for', 'unknown', 'meetings', 'empty'])
+    expect(ex.map((i) => i.key)).toEqual(['for', 'against', 'unknown', 'meetings', 'empty'])
     expect(ex.find((i) => i.key === 'meetings')!.label).toBe(READING_WORDS.unreadOrNoSide)
     const inc = topicReadingKey({ notChecked: false, neutral: 'include' })
-    expect(inc.map((i) => i.key)).toEqual(['against', 'for', 'neutral', 'unknown', 'meetings', 'empty'])
+    expect(inc.map((i) => i.key)).toEqual(['for', 'against', 'neutral', 'unknown', 'meetings', 'empty'])
     expect(inc.find((i) => i.key === 'meetings')!.label).toBe(READING_WORDS.unread)
     // both greys stay: the ramp and the "didn't come up" colour
     expect(ex.map((i) => i.key)).toEqual(expect.arrayContaining(['meetings', 'empty']))
@@ -167,11 +167,11 @@ describe('one key for the national, state and county maps (#2016)', () => {
   })
   it('keys the county maps with For, Against and Unknown only (#2449, #2468)', () => {
     const k = countyReadingKey({ question: null, restrict: false })
-    expect(k.map((i) => i.key)).toEqual(['against', 'for', 'unknown'])
+    expect(k.map((i) => i.key)).toEqual(['for', 'against', 'unknown'])
     expect(k.find((i) => i.key === 'unknown')!.color).toBe(NEITHER_COLOR)
     expect(k.find((i) => i.key === 'unknown')!.label).toBe('Unknown')
     expect(k.find((i) => i.key === 'for')!.color).toBe(readingColor('for', false, false))
-    expect(countyReadingKey({ divergence: 'exclude' }).map((i) => i.key)).toEqual(['against', 'for', 'unknown', 'divergence'])
+    expect(countyReadingKey({ divergence: 'exclude' }).map((i) => i.key)).toEqual(['for', 'against', 'unknown', 'divergence'])
     // restrict flips for/against colours, never the grey
     expect(countyReadingKey({ restrict: true }).find((i) => i.key === 'for')!.color).toBe(readingColor('for', false, true))
   })
@@ -351,5 +351,14 @@ describe('proportional squares and the restrict flip (#2134)', () => {
     expect(get(flipped, 'against').color).toBe(get(plain, 'for').color)
     expect(readingColor('for', false, true)).toBe(BOX_COLORS.against)
     expect(readingColor('against', true, true)).toBe(readingColor('for', true))
+  })
+})
+
+describe('teal first, and the restrict note lives in the key (#2497, #2465, #2134)', () => {
+  it('lists teal first: for, or against on a restrict question, with the note on the teal row', () => {
+    expect(topicReadingKey({ question: 'buy plate readers' }).map((i) => i.key).slice(0, 2)).toEqual(['for', 'against'])
+    const r = topicReadingKey({ question: 'buy plate readers', restrict: true })
+    expect(r.map((i) => i.key).slice(0, 2)).toEqual(['against', 'for'])
+    expect(String(r[0]!.label)).toContain('teal is always the side that protects residents')
   })
 })

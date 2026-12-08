@@ -2,8 +2,6 @@ import type { ResolvedScope } from '../../utils/resolveStoryScope'
 
 interface Props {
   resolved: ResolvedScope
-  /** One click up to the whole country (the URL changes only because the reader chose it). */
-  onBroaden?: () => void
 }
 
 /**
@@ -12,7 +10,7 @@ interface Props {
  * the line says "too few meetings". Renders nothing when the story speaks for the place asked. The headline names
  * `resolved`'s level, so the line and the headline never name different places.
  */
-export default function StepUpScopeLine({ resolved, onBroaden }: Props) {
+export default function StepUpScopeLine({ resolved }: Props) {
   if (!resolved.reason || !resolved.askedName) return null
   const shown = resolved.level === 'national' ? 'the whole country' : (resolved.stateName ?? 'the state')
   const n = resolved.askedMeetings
@@ -23,11 +21,6 @@ export default function StepUpScopeLine({ resolved, onBroaden }: Props) {
         <span aria-hidden="true">📍 </span>
         {resolved.askedName} · {count} — showing {shown}
       </span>
-      {onBroaden && resolved.level !== 'national' && (
-        <button type="button" className="home-story-stepup-btn" onClick={onBroaden}>
-          Show the whole country
-        </button>
-      )}
     </p>
   )
 }

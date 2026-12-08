@@ -39,7 +39,7 @@ export default function CompareMenu({ choice, onChange }: Props) {
           checked={choice.neutral === 'exclude'}
           onChange={(e) => onChange({ ...choice, neutral: (e.target.checked ? 'exclude' : 'include') as TopicNeutral })}
         />
-        Exclude neutral (no side)
+        Exclude neutral<span className="compare-neutral-aside"> (no side)</span>
       </label>
     </div>
   )

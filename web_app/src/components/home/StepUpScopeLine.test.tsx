@@ -8,10 +8,10 @@ const tusc = (cityMeetings: number | null, stateMeetings = 40) =>
 
 describe('the step-up scope label (#2469)', () => {
   it('names the asked place, its real count and the place shown, on one line', () => {
-    const out = renderToStaticMarkup(<StepUpScopeLine resolved={tusc(2)} onBroaden={() => {}} />)
+    const out = renderToStaticMarkup(<StepUpScopeLine resolved={tusc(2)} />)
     expect(out).toContain('Tuscaloosa · 2 meetings, too few — showing Alabama')
     expect(out).toContain('data-shown-level="state"')
-    expect(out).toContain('Show the whole country')
+    expect(out).not.toContain('Show the whole country')
   })
   it('uses the singular and never invents a count', () => {
     expect(renderToStaticMarkup(<StepUpScopeLine resolved={tusc(1)} />)).toContain('1 meeting, too few')
@@ -19,7 +19,7 @@ describe('the step-up scope label (#2469)', () => {
   })
   it('steps a thin state up to the country with no broaden control left', () => {
     const r = resolveStoryScope({ topic: 'data centers', stateCode: 'WY', stateName: 'Wyoming', city: null, stateMeetings: 3 })
-    const out = renderToStaticMarkup(<StepUpScopeLine resolved={r} onBroaden={() => {}} />)
+    const out = renderToStaticMarkup(<StepUpScopeLine resolved={r} />)
     expect(out).toContain('Wyoming · 3 meetings, too few — showing the whole country')
     expect(out).not.toContain('<button')
   })

@@ -22,7 +22,6 @@ import {
   DIVERGENCE_COLORS,
   sumReadings,
   countyReadingKey,
-  questionCaption,
   sideNoun,
   type AreaReading,
   type ReadingFill,
@@ -803,7 +802,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
       ? `Data center sites from open inventories, by status · ${stateName}`
       : shown === 'cities'
         ? `Cities and towns with meetings on ${subjectWords} · ${stateName}`
-        : [questionCaption(positionReading?.question, restrict), `${subjectCap} meetings by county · ${stateName}`].filter(Boolean).join(' · ')
+        : `${subjectCap} meetings by county · ${stateName}`
   // The key (#1409): every colour and shape drawn, from the same constants the dots use.
   const anySide = stances.size > 0 || captions.size > 0 || leanCounties > 0
   const sideWords = positions

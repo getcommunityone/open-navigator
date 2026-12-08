@@ -124,6 +124,12 @@ html { scroll-behavior: smooth; }
   .v9 .home-story-card, .v9 .home-story-card[data-scope-level] { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
   .v9 .home-story-card .home-story-text, .v9 .home-story-card[data-scope-level] .home-story-text { display: contents; }
   .v9 .home-story-card .home-story-headline { margin-bottom: 0; }
+  /* #2497: phone hero spacing, re-layout only: the map sits higher without losing a line. */
+  .v9 .home-stories { padding-top: 12px; }
+  .v9 .home-story-card, .v9 .home-story-card[data-scope-level] { gap: 6px; }
+  .v9 .home-story-card .home-story-stepup { margin-bottom: 0; }
+  .v9 .home-story-card .home-story-headline { margin-top: 0; line-height: 1.08; }
+  .v9 .home-story-card .home-map-bar { min-height: 0; }
   /* The text fade on a topic switch (#1416, story-actions.css) is on .home-story-text, which draws nothing here: its children
      take the same animation, and none with reduced motion (the card crossfades instead), as there. */
   .v9 .home-story-card .home-story-text > * { animation: home-card-in 180ms ease-out; }

@@ -137,7 +137,7 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
             See {subject} meetings <span aria-hidden="true">→</span>
           </Link>
         </div>
-        <HomeStoryDrill slotRef={setCardSlot} hint={mapState ? (mapOnly ? undefined : 'Hover or tap a county to hear what was said there.') : 'Pick a state on the map to see its counties.'} />
+        <HomeStoryDrill slotRef={setCardSlot} />
         </>}
         map={
       <div className="home-story-map">
