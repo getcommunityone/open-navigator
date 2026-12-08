@@ -131,3 +131,16 @@ models:
         description: "Transcript text with {HH:MM:SS} markers; null when absent."
       - name: transcript_source
         description: "Where the transcript came from (lower-cased)."
+
+  - name: stg_usa_structure
+    description: "USA Structures building outlines near data center sites (#2557), typed; one row per building UUID."
+    columns:
+      - name: structure_uuid
+        tests: [unique, not_null]
+      - name: geom
+        tests: [not_null]
+  - name: stg_data_center_structure_candidate
+    description: "Every (data center site, nearby building) pair the loader found (#2557)."
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [data_center_site_id, structure_uuid]

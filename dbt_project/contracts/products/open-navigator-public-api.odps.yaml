@@ -385,6 +385,11 @@ outputPorts:
   contractId: open-navigator-public-data_center_site
   type: table
   description: One row per data center site (PK data_center_site_id), each credited to its source on the row (source, source_name, source_url, license, attribution).
+- name: data_center_site_structure
+  version: 1.0.0
+  contractId: open-navigator-public-data_center_site_structure
+  type: table
+  description: One row per data center site with a matched building (PK data_center_site_id, FK to data_center_site).
 - name: data_center_site_timeline
   version: 1.0.0
   contractId: open-navigator-public-data_center_site_timeline
