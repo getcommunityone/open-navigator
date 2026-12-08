@@ -43,7 +43,7 @@ class _Pool:
         return _Acquire(self.conn)
 
 
-def _get(monkeypatch, conn: _Conn, params: dict) -> httpx.Response:
+def _get(monkeypatch, conn: _Conn, params: dict, path: str = "/api/officials/contacts") -> httpx.Response:
     async def pool():
         return _Pool(conn)
 
@@ -53,7 +53,7 @@ def _get(monkeypatch, conn: _Conn, params: dict) -> httpx.Response:
 
     async def go():
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
-            return await c.get("/api/officials/contacts", params=params)
+            return await c.get(path, params=params)
 
     return asyncio.run(go())
 
@@ -150,3 +150,47 @@ def test_public_view_serves_current_officials_official_contacts_only() -> None:
     assert "is_current is not false" in sql
     for domain in ("gmail", "yahoo", "hotmail", "aol", "outlook", "icloud"):
         assert domain in sql, domain
+
+
+def _county_row(**kw) -> dict[str, Any]:
+    return _row(id="civicpatch:anderson-tx-county-commissioner-chapin", full_name="Jane Chapin",
+                title="County Commissioner", district="Precinct 1", phone="903-555-0100",
+                website_url="http://www.co.anderson.tx.us/", jurisdiction="County of Anderson", state_code="TX", **kw)
+
+
+def test_county_contacts_match_by_name_with_or_without_the_word_county(monkeypatch) -> None:
+    conn = _Conn(rows=[_county_row()])
+    r = _get(monkeypatch, conn, {"state": "tx", "county": "Anderson County"}, "/api/officials/county-contacts")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["state_code"] == "TX" and body["county"] == "Anderson County" and body["available"] is True
+    assert body["officials"][0]["name"] == "Jane Chapin" and body["officials"][0]["district"] == "Precinct 1"
+    assert body["officials"][0]["jurisdiction"] == "County of Anderson"
+    sql, params = conn.calls[0]
+    assert sql is official_contacts._COUNTY_SQL
+    assert params == ("TX", "Anderson", 10)  # "County" stripped before matching
+    _get(monkeypatch, conn, {"state": "TX", "county": "anderson"}, "/api/officials/county-contacts")
+    assert conn.calls[1][1] == ("TX", "anderson", 10)
+
+
+def test_county_sql_serves_only_current_county_officers_with_a_contact_and_is_projected() -> None:
+    import re
+    from pathlib import Path
+
+    from models import odcs
+
+    sql = official_contacts._COUNTY_SQL
+    assert "office = 'county'" in sql and "is_current IS NOT FALSE" in sql
+    assert "phone), '') IS NOT NULL OR nullif(trim(email)" in sql
+    macro = (Path(__file__).resolve().parents[1] / "dbt_project/macros/publish_public_serving.sql").read_text(encoding="utf-8")
+    served = set(odcs.projections(macro)["contact_official"]["columns"])
+    selected = re.search(r"SELECT\s+(.*?)\s+FROM\s+contact_official", sql, re.DOTALL | re.IGNORECASE)
+    assert {c.strip() for c in selected.group(1).split(",")} - served == set()
+
+
+def test_county_contacts_unavailable_and_bad_input(monkeypatch) -> None:
+    path = "/api/officials/county-contacts"
+    r = _get(monkeypatch, _Conn(missing=True), {"state": "TX", "county": "Anderson"}, path)
+    assert r.json() == {"state_code": "TX", "county": "Anderson", "available": False, "officials": []}
+    assert _get(monkeypatch, _Conn(), {"state": "Texas", "county": "Anderson"}, path).status_code == 400
+    assert _get(monkeypatch, _Conn(), {"state": "TX"}, path).status_code == 422

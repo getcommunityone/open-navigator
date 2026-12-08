@@ -80,6 +80,12 @@ in `web_app/src/utils/officialScripts.ts`, and the events are in `web_app/src/ut
   or the curated override seed (with the page each email was copied from). A former official's contacts, and any
   personal mailbox (a free-mail domain such as Gmail or Yahoo), are blank in public. The rule is in
   `publish_public_serving.sql` (`projections['contact_official']`) and tested in `tests/test_api_official_contacts.py`.
+- **County, town and school-board officials** (#2480): `contact_official` also holds CivicPatch / CivicMirror Civic-Data
+  officeholders (`id = 'civicpatch:<membership_id>'`; `office` is `county`, `government` or `school_board`). Counties
+  are read at `GET /api/officials/county-contacts?state=&county=`, cities still at `/api/officials/contacts`. Few records
+  carry a phone or email, and the list leaves out anyone without one. Many records are machine-extracted, and Texas
+  county officers are the 2024 election winners, not a checked 2026 incumbent. See
+  [CivicPatch Civic-Data](../data-sources/civicpatch.md).
 - The reader contacts the official from their own phone or mail app. The site never contacts anyone (AGENTS.md "Contact").
 
 ## Help listings: Call and Send to someone (#2367)

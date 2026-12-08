@@ -10,10 +10,18 @@ Officials are public in their role (AGENTS.md "Privacy and data ethics"): only t
 publishes is served, and the site never contacts anyone itself. State legislators aren't returned: which one is yours
 depends on your address, which we don't ask for. A relation that is not published yet answers 200 with
 ``available: false``.
+
+``GET /api/officials/county-contacts?state=&county=&limit=``
+    The same, for a county's elected officers (``office = 'county'``: commissioners, judge, sheriff, clerk and so on),
+    from CivicPatch / CivicMirror Civic-Data (CC0; #2480). The county is matched by name, with or without the word
+    "County" ("Anderson", "Anderson County"; the source names it "County of Anderson" or "Anderson County"). Many of
+    these records are machine-extracted and Texas ones are 2024 winners, not a verified 2026 incumbency check, so the
+    page that shows them says so.
 """
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 import asyncpg
@@ -73,6 +81,32 @@ _SQL = """
 """
 
 
+class CountyOfficialContacts(BaseModel):
+    state_code: str
+    county: str
+    available: bool = True
+    officials: list[OfficialContact] = []
+
+
+# The county name is the jurisdiction without "County of " / " County" / " County Government" / " Government"
+# ("County of Anderson" -> "anderson"); the caller's name loses a trailing " county" the same way.
+_COUNTY_SQL = """
+    SELECT id, full_name, title, district, phone, email, website_url, email_source_url, jurisdiction, state_code
+    FROM contact_official
+    WHERE state_code = $1
+      AND is_current IS NOT FALSE
+      AND office = 'county'
+      AND lower(regexp_replace(regexp_replace(trim(jurisdiction), '^county of\\s+', '', 'i'),
+                               '\\s+(county|parish)(\\s+government)?$|\\s+government$', '', 'i')) = lower($2)
+      AND (nullif(trim(phone), '') IS NOT NULL OR nullif(trim(email), '') IS NOT NULL)
+    ORDER BY CASE WHEN title ~* 'judge|chair' THEN 0 WHEN title ~* 'commissioner' THEN 1 ELSE 2 END,
+             district NULLS LAST, full_name
+    LIMIT $3
+"""
+
+_COUNTY_SUFFIX = re.compile(r"\s+(county|parish)$", re.IGNORECASE)
+
+
 def _clean(v: Any) -> str | None:
     s = str(v).strip() if v is not None else ""
     return s or None
@@ -128,3 +162,30 @@ async def official_contacts(
         officials = shape(rows)
         span.set_attribute("officials.count", len(officials))
         return OfficialContacts(state_code=state_code, city=city_name, officials=officials)
+
+
+@router.get("/county-contacts", response_model=CountyOfficialContacts)
+async def county_official_contacts(
+    state: str = Query(..., description="2-letter state code."),
+    county: str = Query(..., min_length=2, max_length=80, description="County name, with or without 'County'."),
+    limit: int = Query(10, ge=1, le=MAX_OFFICIALS),
+) -> CountyOfficialContacts:
+    """Current county officers with an official phone or email (#2480)."""
+    state_code = _state_code(state)
+    if not state_code:
+        raise HTTPException(status_code=422, detail="state must be a 2-letter state code")
+    county_name = county.strip()
+    key = _COUNTY_SUFFIX.sub("", county_name).strip()
+    with tracer.start_as_current_span("officials.county_contacts") as span:
+        span.set_attribute("officials.state", state_code)
+        span.set_attribute("officials.county", county_name)
+        try:
+            pool = await get_db_pool()
+            async with pool.acquire() as conn:
+                rows = list(await conn.fetch(_COUNTY_SQL, state_code, key, limit))
+        except asyncpg.exceptions.UndefinedTableError:
+            logger.warning("contact_official is not published yet")
+            return CountyOfficialContacts(state_code=state_code, county=county_name, available=False)
+        officials = shape(rows)
+        span.set_attribute("officials.count", len(officials))
+        return CountyOfficialContacts(state_code=state_code, county=county_name, officials=officials)

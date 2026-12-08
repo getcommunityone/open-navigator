@@ -368,6 +368,15 @@ sources:
           - name: end_date
           - name: synced_at
 
+      - name: bronze_officials_civicpatch_membership
+        description: >
+          CivicPatch / CivicMirror Civic-Data (CC0) officeholdings, one row per membership file, loaded by
+          ingestion.civicpatch.civic_data (#2480). PK membership_id.
+      - name: bronze_officials_civicpatch_person
+        description: "CivicPatch people (name, contact, verification, sources). PK person_id."
+      - name: bronze_officials_civicpatch_organization
+        description: "CivicPatch bodies with their jurisdiction's OCD division, name, website, tier and state. PK organization_id."
+
       - name: bronze_officials_scraped
         description: >
           Municipal council members scraped from city sites by

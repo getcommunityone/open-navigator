@@ -35,6 +35,10 @@ Lineage:
                                   drop jurisdiction-less committee memberships)
     -> contact_official          (this mart)
 
+Third leg (#2480): CivicPatch / CivicMirror Civic-Data (CC0) county, municipal and school-board officeholders
+  bronze.bronze_officials_civicpatch_* (ingestion.civicpatch.civic_data) -> stg_civicpatch__official.
+  id = 'civicpatch:' || membership_id; office = county | government | school_board from the tier.
+
 KEYS: PK id (text, = ocd_membership_id). No FK is declared: the official's
 organization is identified by an OCD jurisdiction slug
 (ocd-jurisdiction/.../place:tuscaloosa/government), which has no clean key into
@@ -90,17 +94,46 @@ scraped as (
     from {{ ref('stg_scraped__official') }}
 ),
 
+-- CivicPatch / CivicMirror Civic-Data (CC0) officeholders (#2480): county, municipal and school-board seats.
+-- Same contract columns. district carries the seat label; email is only what the source holds (office email
+-- where published, nothing inferred) and email_source_url is that record's source. The verification status
+-- and "as of" date stay in stg_civicpatch__official.
+civicpatch as (
+    select
+        'civicpatch:' || membership_id                        as id,
+        full_name,
+        role                                                  as title,
+        jurisdiction_name                                     as jurisdiction,
+        state_code,
+        state,
+        cast(null as text)                                    as party,
+        seat                                                  as district,
+        office,
+        email,
+        case when email is not null then source_url end       as email_source_url,
+        phone,
+        cast(null as text)                                    as photo_url,
+        cast(null as text)                                    as biography,
+        is_current,
+        website_url
+    from {{ ref('stg_civicpatch__official') }}
+),
+
 -- OpenStates carries no biography; only the scraped path does. Pad the OpenStates
 -- side with a NULL biography so the union is column-compatible.
 unioned_raw as (
     select id, full_name, title, jurisdiction, state_code, state,
            party, district, office, email, phone, photo_url,
-           cast(null as text) as biography, is_current
+           cast(null as text) as biography, is_current, cast(null as text) as email_source_url, cast(null as text) as source_website_url
     from openstates
     union all
     select id, full_name, title, jurisdiction, state_code, state,
-           party, district, office, email, phone, photo_url, biography, is_current
+           party, district, office, email, phone, photo_url, biography, is_current, cast(null as text) as email_source_url, cast(null as text) as source_website_url
     from scraped
+    union all
+    select id, full_name, title, jurisdiction, state_code, state,
+           party, district, office, email, phone, photo_url, biography, is_current, email_source_url, website_url as source_website_url
+    from civicpatch
 ),
 
 -- Curated/scraped overrides for officials whose source carries no image or bio
@@ -134,8 +167,11 @@ unioned as (
         u.id, u.full_name, u.title, u.jurisdiction, u.state_code, u.state,
         u.party, u.district, u.office,
         coalesce(co.email, u.email)                           as email,
-        case when co.email is not null then co.source_url end as email_source_url,
+        case when co.email is not null then co.source_url
+             else u.email_source_url
+             end                                              as email_source_url,
         u.phone,
+        u.source_website_url,
         coalesce(u.photo_url, po.photo_url)                   as photo_url,
         coalesce(u.biography, po.biography)                   as biography,
         coalesce(co.is_current, u.is_current)                 as is_current
@@ -161,7 +197,7 @@ unioned as (
 select
     u.id, u.full_name, u.title, u.jurisdiction, u.state_code, u.state,
     u.party, u.district, u.office, u.email, u.email_source_url, u.phone, u.photo_url, u.biography, u.is_current,
-    jw.website_url
+    coalesce(jw.website_url, u.source_website_url) as website_url
 from unioned u
 left join lateral (
     select j.website_url
