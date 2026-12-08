@@ -31,6 +31,7 @@ describe('the home numbers card (#2631)', () => {
         </QueryClientProvider>,
       )
     expect(out(null)).toContain('What happens next · Alabama')
-    expect(out('Tuscaloosa')).toContain('What happens next · Tuscaloosa, AL')
+    // The rows' own lines name the same label, so a place that stepped up to its state says the state.
+    expect(out('Tuscaloosa')).toContain('What happens next · Alabama')
   })
 })
