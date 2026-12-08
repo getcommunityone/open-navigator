@@ -730,7 +730,9 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
           inlineVideo={inlineVideo}
           place={quote.place}
           date={quote.date}
-          quote={excerptAroundMark(quote.text, MAP_CARD_EXCERPT_CHARS)}
+          // #2609: in the wide column slot the passage is shown whole under the video, with the details beside it.
+          layout={cardSlot ? 'media-meta-quote' : undefined}
+          quote={cardSlot ? quote.text : excerptAroundMark(quote.text, MAP_CARD_EXCERPT_CHARS)}
           side={quote.side}
           speakerName={quote.speakerName}
           role={quote.role}
