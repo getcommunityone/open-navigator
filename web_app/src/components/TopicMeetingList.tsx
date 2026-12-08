@@ -4,6 +4,7 @@ import { StoryCard, TRANSCRIPT_LENS, type Lens, type RenderCard } from './StoryL
 import HeadlineSummary, { pickHeadline } from './HeadlineSummary'
 import { highlightSnippet } from '../lib/highlight'
 import { inferThumbnailKind } from '../lib/youtubeThumbnail'
+import { momentUrl } from '../utils/trendingTerms'
 
 const VIRAL_TOPIC_ID = 100902
 
@@ -80,7 +81,7 @@ export function toCard(m: TopicMeeting): RenderCard {
     stats,
     juris: place,
     when,
-    url: m.peak_timestamp_url || m.video_url || undefined,
+    url: momentUrl(m.video_url ?? null, m.start_seconds ?? null) || m.peak_timestamp_url || undefined,
     stateCode: m.state_code || undefined,
     videoId: m.video_id || undefined,
     date: m.date || undefined,
@@ -149,7 +150,7 @@ export default function TopicMeetingList({ topicId, topicName, state, city, plac
                 saved={false}
                 onToggleSave={() => {}}
                 onOpen={() => {
-                  const target = m.peak_timestamp_url || m.video_url
+                  const target = momentUrl(m.video_url ?? null, m.start_seconds ?? null) || m.peak_timestamp_url
                   if (target) window.open(target, '_blank', 'noopener,noreferrer')
                 }}
               />

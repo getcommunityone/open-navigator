@@ -65,7 +65,7 @@ def passages(seeded_db):
                 "jurisdiction_name text, n_phrase_hits integer);"
                 "CREATE TEMP TABLE tmp_event_documents (video_id text, document_type text, content text, "
                 "content_length integer, content_tsv tsvector, event_title text, event_date date, state_code text, "
-                "state text, city text, jurisdiction_name text, video_url text);"
+                "state text, city text, jurisdiction_name text, video_url text, segments jsonb);"
             )
             topics = {(t, kw) for _, t, kw, _ in DOCS}
             for t, kw in topics:

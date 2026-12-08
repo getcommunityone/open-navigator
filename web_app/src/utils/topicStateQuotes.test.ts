@@ -22,4 +22,17 @@ describe('Data Center Story wiring', () => {
     expect(q.get('VA')![0]).toMatchObject({ place: 'Loudoun County, VA', text: 'a <mark>data center</mark> here' })
     expect(topicStateQuotes(undefined, 'data-centers', 'data centers').size).toBe(0)
   })
+  // #2547: the quote's video starts where the topic comes up, when the captions are timed.
+  it('carries the start time, or null without timings', () => {
+    const q = topicStateQuotes(
+      [
+        { state_code: 'WA', excerpt: 'a <mark>shelter</mark>', video_url: 'https://www.youtube.com/watch?v=d31', video_id: 'd31', start_seconds: 4321.5 },
+        { state_code: 'UT', excerpt: 'a <mark>shelter</mark>', video_url: 'https://www.youtube.com/watch?v=lz5', video_id: 'lz5' },
+      ] as never,
+      'homelessness-and-shelters',
+      'shelters',
+    )
+    expect(q.get('WA')![0]!.startSeconds).toBe(4321.5)
+    expect(q.get('UT')![0]!.startSeconds).toBeNull()
+  })
 })

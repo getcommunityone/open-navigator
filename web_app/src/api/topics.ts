@@ -98,6 +98,8 @@ export interface TopicMeeting extends HeadlineFields {
    *  Render with highlightSnippet (React-escaped), never as raw HTML. */
   excerpt: string | null
   n_keyword_hits: number
+  /** Seconds into the recording where the topic first comes up, from timed captions (#2547); null without timings. */
+  start_seconds?: number | null
   /** Who said the passage, from their self-introduction in the recording (#1231): an official's name, a resident's
    *  "First L.", or null (unknown, or withheld for a student, a minor or a school board resident). /states only. */
   speaker_display_name?: string | null

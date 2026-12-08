@@ -308,6 +308,8 @@ class TopicMeeting(HeadlineFields):
     peak_timestamp_label: Optional[str] = None
     peak_timestamp_mentions: Optional[int] = None
     peak_timestamp_url: Optional[str] = None
+    # Seconds into the recording where the topic first comes up, from timed captions (#2547); None without timings.
+    start_seconds: Optional[float] = None
 
 
 class TopicSaidCounts(BaseModel):
@@ -791,6 +793,7 @@ async def list_topic_meetings(
                     video_url=r["video_url"],
                     excerpt=r["evidence_passage"],
                     n_keyword_hits=r["n_keyword_hits"] or 0,
+                    start_seconds=float(r["start_seconds"]) if r.get("start_seconds") is not None else None,
                     **headline_fields(r),
                 )
                 for r in rows
@@ -1900,6 +1903,7 @@ async def topic_states(
                     video_url=r["video_url"],
                     excerpt=r["evidence_passage"],
                     n_keyword_hits=r["n_keyword_hits"] or 0,
+                    start_seconds=float(r["start_seconds"]) if r.get("start_seconds") is not None else None,
                     speaker_display_name=speaker_fields(speakers.get(str(r.get("topic_transcript_link_id"))))[0],
                     speaker_role=speaker_fields(speakers.get(str(r.get("topic_transcript_link_id"))))[1],
                     public_stance=r["public_stance"],
@@ -2158,7 +2162,7 @@ _DC_PLACE_MEETINGS_SQL = """
 _TOPIC_PLACE_MEETINGS_SQL = """
     WITH hits AS (
         SELECT l.topic_transcript_link_id AS passage_id, l.video_id, l.video_url, l.event_title AS meeting_title,
-               l.event_date AS meeting_date, v.jurisdiction_id, j.jurisdiction_name, NULL::float8 AS start_seconds, l.evidence_passage AS evidence
+               l.event_date AS meeting_date, v.jurisdiction_id, j.jurisdiction_name, l.start_seconds::float8 AS start_seconds, l.evidence_passage AS evidence
         FROM topic_transcript_link l
         JOIN meeting_video_jurisdiction v ON v.video_id = l.video_id
         LEFT JOIN LATERAL (
@@ -2187,7 +2191,7 @@ _TOPIC_PLACE_MEETINGS_NAME_SQL = """
           )
     ), hits AS (
         SELECT l.topic_transcript_link_id AS passage_id, l.video_id, l.video_url, l.event_title AS meeting_title,
-               l.event_date AS meeting_date, i.jurisdiction_id, i.jurisdiction_name, NULL::float8 AS start_seconds, l.evidence_passage AS evidence
+               l.event_date AS meeting_date, i.jurisdiction_id, i.jurisdiction_name, l.start_seconds::float8 AS start_seconds, l.evidence_passage AS evidence
         FROM topic_transcript_link l
         JOIN ids i ON i.name_key = lower(btrim(l.jurisdiction_name))
         WHERE l.topic_id = $1 AND l.state_code = $2 AND """ + not_student_event("l") + """
