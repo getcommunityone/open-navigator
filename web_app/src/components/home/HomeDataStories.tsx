@@ -355,6 +355,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
                 }}
                 shape={{
                   topicSlug: 'data-centers',
+                  scopeCity: scope.stateCode && scope.stateCode === mapState ? scope.city ?? null : null,
                   siteLayer: true,
                   byState: topicStates.data?.states,
                   quotes,
