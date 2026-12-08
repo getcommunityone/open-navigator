@@ -36,7 +36,7 @@ import {
 } from './storyColors'
 import { STATE_FIPS_TO_CODE } from '../../utils/stateFips'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
-import { HOUSE_THEME } from '../../utils/houseTheme'
+import { HOUSE_THEME, SERIES_COLOR } from '../../utils/houseTheme'
 import { fetchDataCenterSitePoints } from '../../api/dataCenters'
 import { CLUSTER_KEY, STATE_BUBBLE_KEY, drawableSites, featCentre, siteCredit, siteKey, stateSiteBubbles, toMapSite } from '../stance/siteMarkers'
 import { layerNote, parseLayer, resolveLayer, type LayerChoice, type PickableLayer } from '../stance/mapLayer'
@@ -1017,7 +1017,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
         {shownFeat && (
           <path d={featPath(shownFeat)} fill="none" stroke="#1c1917" strokeWidth={grid.step * 0.2} strokeLinejoin="round" pointerEvents="none" data-active-outline="" />
         )}
-        {/* On-map drill-down cue (#1360): non-blocking teal pill anchored to the hovered state on desktop. */}
+        {/* On-map drill-down cue (#1360): non-blocking pill anchored to the hovered state on desktop; navy, never the stance teal (#1687). */}
         {drillCue && drillCueLabel && (
           <g pointerEvents="none" data-hover-drill-cue="">
             <rect
@@ -1026,7 +1026,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
               width={drillCue.width}
               height={drillCue.height}
               rx={drillCue.rx}
-              fill="#0f766e"
+              fill={SERIES_COLOR}
               stroke="#ffffff"
               strokeWidth={Math.max(1.5, grid.step * 0.16)}
             />
@@ -1067,7 +1067,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
         {/* The asked city (#1285), at the coordinate its meeting record holds: the map's most prominent mark. */}
         {pinPt && zoom?.pin && (
           <g pointerEvents="none" data-pin={zoom.pin.name}>
-            <circle cx={pinPt[0]} cy={pinPt[1]} r={grid.step * 1.4} fill="#0f766e" stroke="#fff" strokeWidth={grid.step * 0.3} />
+            <circle cx={pinPt[0]} cy={pinPt[1]} r={grid.step * 1.4} fill={SERIES_COLOR} stroke="#fff" strokeWidth={grid.step * 0.3} />
             <circle cx={pinPt[0]} cy={pinPt[1]} r={grid.step * 0.35} fill="#fff" />
             <text
               x={pinPt[0] + grid.step * 1.6}
