@@ -3,7 +3,7 @@ import type { TopicAreaReading, TopicStanceMap } from '../../api/topics'
 import { topicStanceForMap } from '../../utils/topicStance'
 import { areaReading, readingColor } from './readingKey'
 import { BOX_COLORS } from './storyColors'
-import { leanBand, leanLine, solidColour, acrossStateNote, areaMeasure, areaSlotColours, calloutFor, countyFills, countyMeasures, countySourceNote, sharedColourLine, fillStops, fitFrame, rankOf, rankStrip, stateSlotColours } from './shapeMeasure'
+import { leanBand, leanLine, solidColour, acrossStateNote, areaMeasure, areaSlotColours, calloutFor, countyFills, countyMeasures, countySourceNote, countyFillOpacity, INHERITED_OPACITY, sharedColourLine, fillStops, fitFrame, rankOf, rankStrip, stateSlotColours } from './shapeMeasure'
 
 // Counts as the API serves them: 6 meetings read, all 6 for the "against" side (the test's own rows, not served data).
 const stateMap = (over: Partial<TopicStanceMap['by_state'][number]> = {}): TopicStanceMap => ({
@@ -116,8 +116,8 @@ describe('counties are colour coded by state on Comments (#2431)', () => {
 
   it("says which counties carry their own reading and which show the state's", () => {
     const fills = countyFills(['a', 'b', 'c'], new Map([['a', ['#f00']]]), '#00f')
-    expect(countySourceNote('Alabama', fills)).toBe("1 of 3 counties carry their own reading; the other 2 show Alabama's colour.")
-    expect(countySourceNote('Alabama', countyFills(['a', 'b'], new Map(), '#00f'))).toBe("No county has a reading of its own yet, so every county shows Alabama's colour.")
+    expect(countySourceNote('Alabama', fills)).toBe("1 of 3 counties carry their own reading (solid); the other 2 show Alabama's overall lean (pale).")
+    expect(countySourceNote('Alabama', countyFills(['a', 'b'], new Map(), '#00f'))).toBe("No county has a reading of its own yet; every county shows Alabama's overall lean, drawn pale.")
     expect(countySourceNote('Alabama', countyFills(['a'], new Map([['a', ['#f00']]]), '#00f'))).toBeNull()
     expect(sharedColourLine('Alabama')).toContain("Alabama's")
   })
@@ -150,5 +150,13 @@ describe('one solid colour, never a left-to-right split (#2431)', () => {
     expect(leanLine('Georgia', 18, 4)).toBe('Georgia mostly against: 18 against, 4 for.')
     expect(leanLine('Georgia', 14, 8)).toBe('Georgia leaned against: 14 against, 8 for.')
     expect(leanLine('Georgia', 0, 0)).toBeNull()
+  })
+
+  it('draws a county showing its state\'s colour pale, its own reading solid (#2441)', () => {
+    const fills = countyFills(['a', 'b'], new Map([['a', ['#f00']]]), '#00f')
+    expect(countyFillOpacity(fills.get('a'))).toBe(1)
+    expect(countyFillOpacity(fills.get('b'))).toBe(INHERITED_OPACITY)
+    expect(INHERITED_OPACITY).toBeLessThan(0.6)
+    expect(countyFillOpacity(undefined)).toBe(1)
   })
 })

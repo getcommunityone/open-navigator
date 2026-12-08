@@ -300,8 +300,16 @@ export function countySourceNote(stateName: string, fills: ReadonlyMap<string, C
   const total = fills.size
   const own = [...fills.values()].filter((f) => f.own).length
   if (total === 0 || own === total) return null
-  if (own === 0) return `No county has a reading of its own yet, so every county shows ${stateName}'s colour.`
-  return `${fmt(own)} of ${fmt(total)} counties carry their own reading; the other ${fmt(total - own)} show ${stateName}'s colour.`
+  if (own === 0) return `No county has a reading of its own yet; every county shows ${stateName}'s overall lean, drawn pale.`
+  return `${fmt(own)} of ${fmt(total)} counties carry their own reading (solid); the other ${fmt(total - own)} show ${stateName}'s overall lean (pale).`
+}
+
+/** #2441: a county showing its state's colour is drawn pale, so it never reads as a reading of its own ("why is this all green"). */
+export const INHERITED_OPACITY = 0.4
+
+/** The fill opacity of a county on the drilled Comments view: full for its own reading, pale for its state's. */
+export function countyFillOpacity(fill?: CountyFill | null): number {
+  return fill && !fill.own ? INHERITED_OPACITY : 1
 }
 
 /** The callout's sentence for a county with no reading of its own, so the card says whose colour it shows. */
