@@ -5,7 +5,7 @@ title: "feat(topics): All questions as the default topic map reading, with the m
 author: jcbowyer
 reviewed_at: 2026-12-08
 reviewer: github-actions
-head_sha: 79c7003f7195818cc979ee384074403176b9e689
+head_sha: 86d0881e9fe55cb96d493ea835ba8ae32bb53445
 verdict: approve
 ---
 
@@ -24,6 +24,7 @@ Automated review (#648) for PR #2619 on `feat/2592-all-questions`. Heuristic rub
 - `pull_requests/assets/2619/al-all-questions.png`
 - `pull_requests/assets/2619/al-one-question.png`
 - `pull_requests/assets/2619/national-hover-texas.png`
+- `pull_requests/pr-2619-review.md`
 - `tests/test_api_topic_caption_facts.py`
 - `tests/test_api_topic_policy.py`
 - `tests/test_api_topic_readings.py`
@@ -49,7 +50,7 @@ Automated review (#648) for PR #2619 on `feat/2592-all-questions`. Heuristic rub
 
 ## CI Status
 
-See the PR checks on `79c7003f7195`.
+See the PR checks on `86d0881e9fe5`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
