@@ -15,6 +15,8 @@ import {
 } from '../components/DocumentViewerContext'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
 import PlaceGovernance from '../components/bodies/PlaceGovernance'
+import GetHelpHere from '../components/place/GetHelpHere'
+import OpenPublicaMeetingsSection from '../components/OpenPublicaMeetingsSection'
 
 /**
  * Jurisdiction-scoped "Meeting Documents" browser.
@@ -244,6 +246,12 @@ function MeetingDocumentsInner({ jurisdictionId }: { jurisdictionId: string }) {
 
         {/* Who governs the place and which officials were heard recently (#1446). */}
         <PlaceGovernance jurisdictionId={jurisdictionId} />
+
+        {/* Local shelters, food, health care: one tag at a time, list plus clustered map (#2314). */}
+        <GetHelpHere jurisdictionId={jurisdictionId} placeName={data?.jurisdiction_name} />
+
+        {/* Open Publica meeting summaries and transcripts for this place (#2191). */}
+        <OpenPublicaMeetingsSection jurisdictionId={jurisdictionId} placeName={data?.jurisdiction_name} />
 
         {/* Loading */}
         {isLoading && (

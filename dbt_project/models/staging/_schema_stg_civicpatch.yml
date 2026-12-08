@@ -1,0 +1,34 @@
+version: 2
+
+# CivicPatch / CivicMirror Civic-Data (CC0), #2480. Bronze tables are declared as sources in _staging.yml.
+
+models:
+  - name: stg_civicpatch__person
+    description: "One row per CivicPatch person (OCD person id) with office phone, email, profile URL and verification status."
+    columns:
+      - name: person_id
+        tests: [unique, not_null]
+      - name: verification_status
+        description: "unverified | machine-extracted | volunteer-verified | disputed."
+        tests: [not_null]
+
+  - name: stg_civicpatch__official
+    description: >
+      One row per CivicPatch officeholding (county, municipal, school tiers) with person, role, seat, how_seated,
+      dates, jurisdiction name/division/website, state_code + state, office phone, profile and source URL, and the
+      person's verification status. Feeds contact_official.
+    columns:
+      - name: membership_id
+        tests: [unique, not_null]
+      - name: person_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('stg_civicpatch__person')
+              field: person_id
+      - name: office
+        tests:
+          - accepted_values:
+              values: ['county', 'government', 'school_board']
+      - name: state_code
+        tests: [not_null]

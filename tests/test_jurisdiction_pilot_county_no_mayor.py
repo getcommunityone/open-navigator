@@ -1,4 +1,11 @@
-"""Counties must not probe or scrape mayor office pages."""
+"""Counties must not probe or scrape mayor office pages.
+
+No test here may reach the county's website (#2174): ``no_network`` makes any outbound connection fail the test.
+"""
+
+import socket
+
+import pytest
 
 from scrapers.discovery.mayor_url_discovery import (
     candidate_urls,
@@ -8,6 +15,17 @@ from scripts.datasources.jurisdiction_pilot.scrape_priority_states import (
     Jurisdiction,
     _resolve_seed_urls,
 )
+
+
+@pytest.fixture(autouse=True)
+def no_network(monkeypatch):
+    """Fail on any outbound connection: these are offline tests of URL logic (#2174)."""
+
+    def refuse(self, address, *args, **kwargs):
+        raise AssertionError(f"test tried to open a network connection to {address!r}")
+
+    monkeypatch.setattr(socket.socket, "connect", refuse)
+    monkeypatch.setattr(socket.socket, "connect_ex", refuse)
 
 
 def test_county_candidate_urls_skip_mayor_paths():
@@ -36,6 +54,16 @@ def test_discover_seed_urls_county_returns_no_mayor(monkeypatch):
     monkeypatch.setattr(
         "scrapers.discovery.mayor_url_discovery.probe_urls",
         fake_probe,
+    )
+    # A county also looks for its commission page and, with nothing found, crawls the homepage: both fetch the live
+    # site, so they are stubbed too (#2174).
+    monkeypatch.setattr(
+        "scrapers.discovery.mayor_url_discovery.discover_county_commission_page_url",
+        lambda homepage_url, *, session=None: None,
+    )
+    monkeypatch.setattr(
+        "scrapers.discovery.mayor_url_discovery.crawl_homepage_anchors",
+        lambda homepage_url, *, session=None, **kw: [],
     )
     out = discover_seed_urls(
         "https://www.bartowcountyga.gov/",

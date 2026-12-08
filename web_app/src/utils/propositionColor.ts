@@ -33,10 +33,11 @@ export const PROPOSITION_DIRECTION: Readonly<Record<string, Entry>> = {
   'homeless-encampments.p1-camping-rules': restrict('camping rules are enforcement against people experiencing homelessness, even when worded as "adopt"'),
   'homeless-encampments.p2-clear-encampment': restrict('clearing an encampment removes people experiencing homelessness'),
   'homeless-encampments.p3-site': support('approving a shelter, service or housing site adds help for people experiencing homelessness'),
-  // Data centers: approving the developer's project is red; protecting the community from it is green.
-  'data-centers.p1-approve-project': restrict('approving the project sides with the developer'),
-  'data-centers.p2-siting': restrict('approving the proposed site sides with the developer'),
-  'data-centers.p3-mitigation': support('water, power or utility-rate conditions protect the community from the project'),
+  // Data centers: against a data center is red (owner, 2026-12-06, #2167), as on the speaker maps; so approving the project
+  // or its site is teal, and conditions placed on the project are red.
+  'data-centers.p1-approve-project': support('against a data center is red (owner), so approving the project draws teal'),
+  'data-centers.p2-siting': support('against a data center is red (owner), so approving the proposed site draws teal'),
+  'data-centers.p3-mitigation': restrict('water, power or utility-rate requirements are conditions on the data center'),
   // Flock and license plate readers: more surveillance of residents is red; limits and removal are green.
   'license-plate-readers.p1-procure': restrict('buying, renewing or expanding readers adds surveillance of residents'),
   'license-plate-readers.p2-limits': support('retention and sharing limits protect residents\' data'),

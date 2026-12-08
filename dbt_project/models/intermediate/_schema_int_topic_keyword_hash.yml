@@ -1,0 +1,20 @@
+version: 2
+
+models:
+  - name: int_topic_keyword_hash
+    description: >
+      One row per topic: an md5 fingerprint of its keyword phrases and minimum phrase hits (#2510).
+      int_transcript_keyword_topic stores it on every link; a changed fingerprint makes the next incremental run
+      re-scan that topic across every transcript.
+    config:
+      materialized: table
+    columns:
+      - name: topic_id
+        description: "civicsearch_topic.topic_id as text. Primary key."
+        data_tests:
+          - unique
+          - not_null
+      - name: topic_keyword_hash
+        description: "md5 of the topic's source, minimum phrase hits and sorted phrases."
+        data_tests:
+          - not_null

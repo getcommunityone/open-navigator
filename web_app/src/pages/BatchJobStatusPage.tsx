@@ -294,7 +294,7 @@ function SummaryCard({
 }) {
   const content = (
     <>
-      <div className="text-[10px] font-medium uppercase tracking-wide text-slate-500">{label}</div>
+      <div className="text-[10px] font-medium text-slate-500">{label}</div>
       <div
         className={`mt-0.5 text-xl font-semibold tabular-nums ${
           emphasis === 'danger' ? 'text-red-700' : 'text-slate-900'
@@ -379,7 +379,7 @@ function FailedVideosPanel({
           </p>
         ) : (
           <table className="min-w-full text-sm">
-            <thead className="sticky top-0 bg-white text-left text-xs uppercase text-slate-500">
+            <thead className="sticky top-0 bg-white text-left text-xs text-slate-500">
               <tr>
                 <th className="px-3 py-2 font-medium">Jurisdiction</th>
                 <th className="px-3 py-2 font-medium">Video</th>
@@ -490,7 +490,7 @@ function JurisdictionTable({
   return (
     <div className="overflow-auto max-h-[min(420px,50vh)]">
       <table className="min-w-full text-sm">
-        <thead className="sticky top-0 bg-slate-50 text-left text-xs uppercase text-slate-500">
+        <thead className="sticky top-0 bg-slate-50 text-left text-xs text-slate-500">
           <tr>
             <th className="px-3 py-2 font-medium">State</th>
             <th className="px-3 py-2 font-medium">Jurisdiction</th>
@@ -633,7 +633,7 @@ function VideoDrillDown({
       </div>
       <div className="overflow-auto max-h-[min(360px,45vh)]">
         <table className="min-w-full text-sm">
-          <thead className="sticky top-0 bg-white text-left text-xs uppercase text-slate-500">
+          <thead className="sticky top-0 bg-white text-left text-xs text-slate-500">
             <tr>
               <th className="px-3 py-2 font-medium">Video</th>
               <th className="px-3 py-2 font-medium">Title</th>
@@ -867,7 +867,7 @@ function BatchDetailPanel({
           <div className="flex items-center gap-2">
             <label
               htmlFor="batch-jobs-state-filter"
-              className="text-[10px] font-medium uppercase tracking-wide text-slate-500"
+              className="text-[10px] font-medium text-slate-500"
             >
               State <span className="text-red-600">*</span>
             </label>
@@ -2050,7 +2050,7 @@ export default function BatchJobStatusPage() {
                         className="flex items-center gap-1.5 text-xs text-slate-500"
                         title="Filter: which places a run targets (priority states, data-center jurisdictions, or all US states). Use Scope to narrow to one state. Applies to the next launch and stage numbers."
                       >
-                        <span className="font-medium uppercase tracking-wide text-slate-500">
+                        <span className="font-medium text-slate-500">
                           Filter
                         </span>
                         <select
@@ -2099,7 +2099,7 @@ export default function BatchJobStatusPage() {
                             ? 'Finish the running step(s) before a full-pipeline run'
                             : `Run stages 1–5 in parallel (discover, catalog, captions, analysis light, reports light) for ${scopeLaunchLabel}`
                         }
-                        className="inline-flex items-center gap-1 rounded-md bg-[#354F52] px-2.5 py-1.5 text-xs font-semibold uppercase tracking-wide text-white shadow-sm hover:bg-[#2c4346] disabled:cursor-not-allowed disabled:opacity-50"
+                        className="inline-flex items-center gap-1 rounded-md bg-[#354F52] px-2.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-[#2c4346] disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {launching ? 'Launching…' : `▶ Run all · ${scopeLaunchLabel}`}
                       </button>
@@ -2110,7 +2110,7 @@ export default function BatchJobStatusPage() {
                         disabled={stopping}
                         onClick={() => void stopLaunch()}
                         title="Stop all running pipeline jobs (SIGTERM — work checkpoints and exits)"
-                        className="inline-flex items-center gap-1 rounded-md bg-rose-600 px-2.5 py-1.5 text-xs font-semibold uppercase tracking-wide text-white shadow-sm hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50"
+                        className="inline-flex items-center gap-1 rounded-md bg-rose-600 px-2.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {stopping ? 'Stopping…' : '■ Stop all'}
                       </button>
@@ -2120,7 +2120,7 @@ export default function BatchJobStatusPage() {
                         className="flex items-center gap-1.5 text-xs text-slate-500"
                         title="Scope the stage numbers (and the detail tables) to one state within the Filter"
                       >
-                        <span className="font-medium uppercase tracking-wide text-slate-500">
+                        <span className="font-medium text-slate-500">
                           Scope
                         </span>
                         <select
@@ -2146,7 +2146,7 @@ export default function BatchJobStatusPage() {
                   </div>
                 ) : null}
                 <div
-                  className={`${cols} px-4 py-2 text-[10px] font-semibold uppercase tracking-wide text-slate-400`}
+                  className={`${cols} px-4 py-2 text-[10px] font-semibold text-slate-400`}
                 >
                   <div>Stage</div>
                   <div>Last activity</div>
@@ -2519,13 +2519,13 @@ export default function BatchJobStatusPage() {
 
               {stateOpts.length > 0 ? (
                 <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-                  <div className="border-b border-slate-100 px-4 py-2 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                  <div className="border-b border-slate-100 px-4 py-2 text-[10px] font-semibold text-slate-400">
                     State coverage · {stateOpts.length} states · click a row to scope
                   </div>
                   <div className="overflow-x-auto">
                     <table className="w-full text-sm">
                       <thead>
-                        <tr className="text-[10px] uppercase tracking-wide text-slate-400">
+                        <tr className="text-[10px] text-slate-400">
                           <th className="px-4 py-2 text-left font-semibold">State</th>
                           {stageList.map((s) => (
                             <th key={s} className="px-3 py-2 text-right font-semibold">

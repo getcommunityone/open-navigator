@@ -1,0 +1,192 @@
+---
+title: Open Publica meetings
+sidebar_label: Open Publica meetings
+description: How Open Navigator loads, matches, serves and credits Open Publica's meeting transcripts and summaries.
+---
+
+# Open Publica meetings
+
+[Open Publica](https://www.openpublica.com/) publishes machine transcripts, AI summaries and topic tags for U.S. city,
+county and district meetings. Its [API](https://www.openpublica.com/api-docs) is free, needs no key, and is "offered
+free for public-interest, research, and civic projects". We use it to add meetings for places we don't record
+ourselves, and to add a second transcript and summary to the meetings we do record. Story: [#2186](https://github.com/getcommunityone/open-navigator/issues/2186). Loader and marts:
+[#2190](https://github.com/getcommunityone/open-navigator/issues/2190). API and site:
+[#2191](https://github.com/getcommunityone/open-navigator/issues/2191).
+
+## Why
+
+On 2026-12-06, 711 of Open Publica's 757 governments matched one of our jurisdictions, and we had meetings for only 64
+of them. Their recordings come mostly from Granicus and CivicClerk archives, where our own coverage is thin.
+
+## Pipeline
+
+| Step | What | Grain |
+|---|---|---|
+| `python -m ingestion.openpublica.load --governments` | `bronze.bronze_openpublica_government` | one row per `government_id` |
+| `python -m ingestion.openpublica.load --meetings` | `bronze.bronze_openpublica_meeting` | one row per `meeting_id` |
+| `python -m ingestion.openpublica.load --transcripts` | `bronze.bronze_openpublica_transcript` + gzipped cache | one row per `meeting_id` |
+| dbt `stg_openpublica__governments`, `stg_openpublica__meetings` | typed staging views | as bronze |
+| dbt `openpublica_jurisdiction_crosswalk` (gold) | Open Publica government → our `jurisdiction_id` | one row per `government_id` |
+| dbt `meeting_openpublica` (gold, published to `public`) | meetings attached to our jurisdictions | one row per `meeting_id` |
+
+**Keys.** `meeting_openpublica` has primary key `meeting_id` and a foreign key `jurisdiction_id` → `jurisdictions`,
+which is null when a government has no match. The crosswalk has primary key `government_id`.
+
+**Matching.** Within the same state, the place part of Open Publica's "Place, State" name must equal our jurisdiction
+name. Case, periods and spacing are ignored. If that fails, a trailing city/town/village/borough/township word is
+dropped from both names and they are compared again. Ties go to the type the name implies (a name ending "County" or
+"Parish" matches a county; any other name matches a city, then a town), and then to the larger population. School
+districts are never matched.
+
+**Places and meetings we already record.** Open Publica meetings are shown for every matched place, including places
+we record ourselves (owner decision, 2026-12-06), because their transcript and summary add to our analysis. When the
+same YouTube recording is also one of our analysed meetings, `in_our_archive` is true and `our_event_meeting_id` names
+our meeting. Each page then links to the other, and our meeting page shows the Open Publica summary and transcript.
+
+**Transcripts.** All of them are downloaded (owner decision, 2026-12-07; #2186). We run our own analysis on them,
+and use Open Publica's summaries to grade and update ours. Running that analysis is paid, so it gets its own cost
+estimate and needs the owner's yes. Run `python -m ingestion.openpublica.load --transcripts [--limit-transcripts N]`.
+It fetches newest first. Bronze keeps every response whole (owner decision, 2026-12-07; #2295): `raw` holds it
+verbatim, and `speaker_names` and `metadata` (transcription model, diarization settings, source file) are also
+pulled into their own columns. The cache the API reads keeps only timed text with "Speaker N" labels.
+`--transcripts --backfill-raw` fetches the rest, then re-fetches transcripts stored before `raw` was kept, in one
+process at one request a second. Output goes to two places:
+
+- `bronze.bronze_openpublica_transcript`: one row per `meeting_id`, holding the plain text, segment count, last
+  timestamp and a status (`ok`, `empty`, `missing` or `skipped_host`), plus the whole response (`raw`, `speaker_names`,
+  `metadata`).
+- `data/cache/openpublica/transcripts/<meeting_id>.json.gz`: the timed segments, which the API serves.
+
+A reduced transcript is about 44 KB gzipped plus about 40 KB of text in Postgres, so all ~65k come to roughly 5.5 GB.
+The run checks free space on Windows C: (where the WSL disk image grows) and stops below `--min-free-gb` (default 15).
+At one request per second, the full pull takes about 18 hours. A transcript not yet downloaded is fetched by the API
+the first time a page asks for it. Transcripts are never loaded to Neon.
+
+**Refresh.** Run `python -m ingestion.openpublica.load --governments` to pick up new governments. To pick up new
+meetings, run `python -m ingestion.openpublica.load --meetings --refresh-older-than 7`, then
+`dbt run -s stg_openpublica__governments stg_openpublica__meetings openpublica_jurisdiction_crosswalk meeting_openpublica`.
+
+**Neon.** `meeting_openpublica` is served from the local warehouse only. In Neon materialize mode it publishes empty,
+because about 200 MB of summaries won't fit the 0.5 GB budget. Changing that is the owner's decision.
+
+## On the site (#2191)
+
+| Surface | What it shows | Reads |
+|---|---|---|
+| `/meetings/openpublica/:meetingId` | Title, date, body and place; the summary, labelled "AI summary by Open Publica"; topics; links to the government recording, the archive copy and Open Publica; the transcript (loaded when asked for), with "Speaker N" labels and timestamps linked to the YouTube recording; a link to our own analysis when we have the same recording | `GET /api/openpublica/meetings/{meeting_id}` and `/transcript` |
+| `/jurisdiction/:jurisdictionId/meetings` | "Meeting summaries & transcripts": the place's Open Publica meetings, newest first, with summary previews and topics; recordings we also analysed say "Also analysed here" | `GET /api/openpublica/meetings?jurisdiction_id=` |
+| `/meetings/:id` (our meeting page) | "Also from Open Publica": their summary and transcript of the same recording | `GET /api/openpublica/meetings/by-video/{video_id}` |
+| Meeting lists scoped to a state or city (`MeetingCardList`) | Open Publica meetings alongside ours, sorted by date, marked as Open Publica's. Recordings we also analysed are not listed twice | `GET /api/meetings?include_openpublica=true` (sort=recent, no content filter) |
+
+**API parameters.**
+
+- `GET /api/openpublica/meetings` takes `jurisdiction_id`, `state`, `city`, `q`, `exclude_ours`, `limit` (up to 100)
+  and `offset`. It returns `{items, pagination, attribution}`.
+- Every summary and transcript string passes through `redact_response`.
+- A transcript is read from the gzipped cache. When it isn't cached yet, it is fetched from Open Publica's own hosts
+  only, at most one request per second for the whole process.
+
+**Compared with our analysis.** On the 78 meetings both sides have, our light analysis found 140 decisions where
+Open Publica lists 315 outcomes. The comparison and what it means for paid analysis:
+[Open Publica vs our light analysis](../development/openpublica-vs-our-analysis.md) (#2236).
+
+## Checked and rewritten (#2246)
+
+Two model steps read the loaded rows. Both write only to bronze, and nothing here is on the site yet.
+
+**Jev screen** (`python -m llm.openpublica.jev_screen`) reads each downloaded transcript in full, the same way
+`llm.typesafe.screen_transcripts` reads ours: chunks of up to 100,000 characters at sentence breaks, up to four per
+meeting. It asks the screen's own questions (meeting kind, decisions, topic flags) and one more per meeting,
+`right_meeting`: is this the meeting the title names, in that place? The question names the meeting's title, not
+Open Publica's category, because the category is a broad bucket that files a zoning board under the council.
+Results go to `bronze.bronze_openpublica_screen_jev` (PK `meeting_id`, `question_version`). Topic for/against
+readings are not asked until #1792 and #2119 land.
+
+**Haiku rewrite** (`python -m llm.openpublica.rewrite submit`, then `collect`) sends each Open Publica summary, never
+the transcript, to `claude-haiku-5-5` through the Message Batches API, with the prompt
+`prompts/openpublica_summary_rewrite.md`. The prompt asks for our own words, at most 220 words. It forbids anything
+not in the source, names of private people, house numbers and children. House numbers are also stripped in code. Votes are kept only "as reported". An
+agenda-only summary becomes "on the agenda", never decisions. Results go to
+`bronze.bronze_openpublica_summary_rewrite` (PK `meeting_id`, `prompt_version`). Batches are tracked in
+`bronze.bronze_openpublica_rewrite_batch`. A cut-off or refused answer is stored with that status and no text. The full
+run is several times the Batch API's 256 MB per-batch cap, so `submit` splits it into batches of about 200 MB (3
+for all 64,575 summaries) and records each batch's meeting ids; a meeting in a batch not yet collected is never sent
+again (#2286).
+
+Both runs are paid and need the owner's yes for each run (`AGENTS.md`, "GPU and paid compute"). Usage is logged
+through `llm.usage`, as stage `openpublica_jev_screen` or `openpublica_rewrite`.
+
+**First test, 2026-12-07 (50 meetings each):**
+
+- **Jev:** cost $0.039, or about $0.00078 a meeting at 18,500 input tokens each. All 64,608 would be about $50 on
+  the Jev account.
+  - It found 3 recordings with no meeting in them: a cooking demonstration, a mic check and a recording test. For
+    those three, Open Publica's summaries say they were built from the agenda.
+  - The first question wording named the category and flagged 4 real meetings of other boards. The question now
+    names the title.
+  - The title's date then caused the same problem (#2272): Open Publica's date is often a day late, and Jev read
+    the mismatch as "a different meeting". The full screen of the 1,464 video meetings ($1.18) flagged 236 under
+    0.5. The question now takes the date out of the title (`title_without_date`); dates are checked in dbt
+    instead (#2271). Re-screening the 229 flagged in that run cost $0.09: 201 now read as the right meeting, and
+    the 28 still flagged are mostly real problems (recordings with no meeting, an unintelligible transcript, a
+    Nashville committee filed under Nashua).
+- **Haiku rewrite:** 50 of 50 succeeded for $0.012 (Batch API), about 2,650 input and 440 output tokens each, or
+  about $0.00024 a meeting. All 64,581 would be about $15.60 from the Anthropic credit.
+  - The rewrites dropped residents' names.
+  - 5 of them kept house numbers from zoning, variance and code-enforcement cases, which are often homes.
+  - The prompt now forbids every street number, but a re-check still found them in 3 of 6. So `collect` also strips
+    every house number in code before storing, keeping the street name (`strip_house_numbers`). Over the 56 test
+    rewrites, house numbers went from 8 to 0.
+
+## Meeting dates (#2271)
+
+Open Publica's date is often the day the recording was posted, not the day of the meeting. Where a transcript
+states its date at call to order (3,651 of 15,160 checked on 2026-12-06), Open Publica's date matched 89% of the
+time and was one day late 11% of the time. A caption can also mishear a date, though, so neither source wins by
+default. `meeting_openpublica.meeting_date` is Open Publica's date, corrected only on evidence, and each row says
+how sure we are (`meeting_date_confidence`) and where the date came from (`meeting_date_source`).
+
+**The evidence.** `macros/spoken_meeting_date.sql` reads the date the meeting states in its first 2,500 characters,
+only in a meeting context ("I call this meeting to order on…", "welcome to the … meeting for…"), in figures or in
+words ("November sixteenth, twenty twenty-six"). "Approve the minutes of September 21st" isn't read as the meeting's
+date. A weekday said with the date ("Monday, November 2nd") confirms it: it matched in 96% of the meetings where
+the two sources already agreed.
+
+| Confidence | When | Date used |
+|---|---|---|
+| high | Two sources agree on the day (the date said at call to order, our archive, Open Publica), or the said date is 1 to 3 days before Open Publica's and the weekday said with it confirms it | The agreed or said date |
+| medium | The said date is 1 to 3 days before Open Publica's and falls on that body's usual meeting weekday, or our archive's date is 1 to 3 days earlier and no date was said | The said date, or ours |
+| low | One source only, or a disagreement nothing settles | Open Publica's |
+
+The date only ever moves 1 to 3 days earlier, because a recording is posted after the meeting, never before.
+Open Publica's own date stays in `openpublica_meeting_date`.
+
+On the first build (2026-12-07, about 16,000 of 64,608 transcripts downloaded), 185 dates moved: 137 at high
+confidence, 45 at medium and 3 from our archive. Most rows are low only because their transcript isn't downloaded
+yet or doesn't state a date. The share rises as the download finishes and the model is rebuilt.
+
+**Our own dates.** `event_meeting.meeting_date` comes from the AI analysis. Against the date said at call to order,
+it matched exactly in 87.5% of 1,083 meetings. `gold.meeting_date_review` (not served) lists our meetings whose
+opening states a different date: 170 on the first build, 19 of them confirmed by the weekday said. Nothing changes
+`event_meeting` automatically; a person checks the list.
+
+## Rules we keep
+
+- **Fair use.** Requests identify as `open-navigator` and run at most one per second (the CLI refuses a faster setting).
+  They honour `429 Retry-After`, back off on server errors, and resume per government. For higher volume, the owner
+  contacts Open Publica first, as their docs ask.
+- **Attribution.** Each meeting is cited by title and date, with a link to its Open Publica page (`openpublica_url`). A
+  summary is labelled "AI summary by Open Publica — may contain errors; the official record is authoritative."
+- **Privacy** (AGENTS.md, "Privacy and data ethics").
+  - The transcripts' `speaker_names` map is kept in bronze only (`bronze_openpublica_transcript.raw` and
+    `speaker_names`, #2295), so all of Open Publica's information is there. It is never served: the transcript cache
+    the API reads, and every served model, carry "Speaker N" only.
+  - Summary and transcript text pass through serve-time name redaction (`api/privacy_redaction.py`, #1468). A private
+    resident becomes "First L.", a home address becomes `[address]`, and at school boards private names are masked.
+- **Source forward.** Every served row keeps `meeting_id`, `openpublica_url`, and the government's own `source_url`.
+
+## Not used
+
+Other meeting-search services are listed, with their terms, under
+[Public meeting search and transcript services](./citations.md#public-meeting-search-and-transcript-services).
+Alabama Record's terms forbid scraping, so we never fetch it.

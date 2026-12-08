@@ -1,19 +1,24 @@
+import HomeStoryCardBody from './HomeStoryCardBody'
 import { HOME_CARD_QUERY } from '../../utils/homeWindow'
 import { useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { fetchTopicStates } from '../../api/topics'
 import type { YoyResponse, YoyTopic } from '../../api/topicsYoy'
 import { stanceFromPublicLean } from '../../utils/mapQuote'
 import { changeLabel, relChange, topicDestination, yearBLabel } from '../../utils/topicsYoy'
 import { strongVerbNote } from '../../utils/storyCaption'
-import TopicCountyMap from '../stance/TopicCountyMap'
 import PlaceControl from '../stance/PlaceControl'
-import StoryStatesMap, { type StateQuote } from './StoryStatesMap'
+import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
+import MapDrillBar from '../stance/MapDrillBar'
+import { useMapDrill } from '../../hooks/useMapDrill'
+import type { StateQuote } from './StoryStatesMap'
+import HomeStoryMap from './HomeStoryMap'
 import { HomeStoryDrill } from './HomeTopicStoryCard'
 import { TopicSelect, type TopicControl } from './HomeStoryTitle'
 import '../../styles/story-actions.css'
 import '../../styles/home-place.css'
+import { track } from '../../lib/analytics'
 
 const QUOTES_PER_STATE = 12
 const fmt = (n: number) => n.toLocaleString('en-US')
@@ -34,7 +39,6 @@ interface Props {
  * nothing was recorded, it says so.
  */
 export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topicControl }: Props) {
-  const navigate = useNavigate()
   const [cardSlot, setCardSlot] = useState<HTMLDivElement | null>(null)
   const scope = yoy.scope
   const stateCode = scope.state_code ?? undefined
@@ -88,26 +92,11 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
       : ''
   const href = topicDestination(topic, stateCode, city)
   const where = (code: string) => `/browse-topics?${new URLSearchParams({ topic_id: String(topic.topic_id), state: code }).toString()}`
-  const drill = (c: string | null) => {
-    if (!stateCode) return
-    const p = new URLSearchParams({ topic_id: String(topic.topic_id), state: stateCode })
-    if (c) p.set('city', c)
-    navigate(`/browse-topics?${p.toString()}`)
-  }
-  const statesMap = (
-    <StoryStatesMap
-      revealFullGrid
-      strongVerbNote={strongVerbNote(topic.slug)}
-      byState={states.data?.states}
-      quotes={quotes}
-      highlight={stateCode ?? null}
-      zoom={stateCode ? { stateCode, pin: null, note: null } : null}
-      href={where}
-      subject={subject}
-      stanceUnit="meetings"
-      cardSlot={cardSlot}
-    />
-  )
+  // The map drills on its own (#2304): `map_state` is the state the map shows; that state's meetings are a separate link.
+  const mapDrill = useMapDrill()
+  const mapState = mapDrill.state ?? stateCode ?? null
+  const mapOnly = mapDrill.state != null && mapDrill.state !== stateCode
+  const mapToCountry = () => (stateCode && !mapOnly ? onPlaceApply?.(null, null) : mapDrill.open(null))
   const topicWord = topicControl ? <TopicSelect word={topic.name} control={topicControl} /> : topic.name
   const placeBlank = onPlaceApply ? (
     <span className="home-place-nowrap">
@@ -124,7 +113,9 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
       data-hero-kind="meetings"
       data-scope-level={city ? 'city' : stateCode ? 'state' : 'national'}
     >
-      <div className="home-story-text">
+      <HomeStoryCardBody
+        textKey={topic.slug}
+        head={<>
         <p className="font-mono-x home-story-eyebrow">Meetings · {topic.name}</p>
         <h1 id="home-story-dc" className="font-display home-story-headline">
           {none ? (
@@ -135,17 +126,20 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
             </>
           )}
         </h1>
+        </>}
+        rest={<>
         <p className="home-story-subhead">{subhead}</p>
         <p className="home-story-basis">
           Counted from local meeting recordings and transcripts that mention the topic.{heat}
         </p>
         <div className="home-story-actions">
-          <Link to={href} className="home-story-start">
+          <Link to={href} className="home-story-start" onClick={() => track('select_content', { content_type: 'story_start', item_id: topic.slug })}>
             See {subject} meetings <span aria-hidden="true">→</span>
           </Link>
         </div>
-        <HomeStoryDrill slotRef={setCardSlot} hint={stateCode ? 'Pick a county or a town on the map to open its meetings.' : 'Pick a state on the map to open its meetings.'} />
-      </div>
+        <HomeStoryDrill slotRef={setCardSlot} />
+        </>}
+        map={
       <div className="home-story-map">
         {states.isError ? (
           <p className="text-sm text-stone-500">
@@ -154,23 +148,44 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
               Try again
             </button>
           </p>
-        ) : stateCode ? (
-          <TopicCountyMap
-            topicId={topic.topic_id}
-            stateCode={stateCode}
-            scopeCity={city}
-            scopeLabel={place}
-            subject={subject}
-            cardSlot={cardSlot}
-            onPickState={(code) => onPlaceApply?.(code, null)}
-            onDrill={drill}
-            chrome={false}
-            fallback={statesMap}
-          />
         ) : (
-          statesMap
+          // The country is the square map; a state is the shape map, flown into from the squares (#2431).
+          <HomeStoryMap
+            topicId={topic.topic_id}
+            mapState={mapState}
+            onMapState={(code) => (code ? mapDrill.open(code) : mapToCountry())}
+            bar={mapState ? <MapDrillBar stateCode={mapState} onCountry={mapToCountry} storyHref={mapOnly ? where(mapState) : null} linkWords={`See ${STATE_CODE_TO_NAME[mapState] ?? mapState}’s meetings`} /> : null}
+            squares={{
+              revealFullGrid: true,
+              phoneStateRow: true,
+              strongVerbNote: strongVerbNote(topic.slug),
+              byState: states.data?.states,
+              quotes,
+              highlight: stateCode ?? null,
+              href: where,
+              subject,
+              stanceUnit: 'meetings',
+              cardSlot,
+            }}
+            shape={{
+              topicSlug: topic.slug,
+              scopeCity: stateCode && stateCode === mapState ? city ?? null : null,
+              byState: states.data?.states,
+              quotes,
+              subject,
+              side: 'public',
+              compare: 'all',
+              neutral: 'exclude',
+              officialsValidated: false,
+              highlight: stateCode ?? null,
+              cardSlot,
+              href: where,
+            }}
+          />
         )}
       </div>
+        }
+      />
     </div>
   )
 }

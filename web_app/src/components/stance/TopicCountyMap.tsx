@@ -1,4 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
+import { useSearchParams } from 'react-router-dom'
+import { layerNote, parseLayer, topicSites, type PickableLayer } from './mapLayer'
+import CameraLayerFrame from './CameraLayerFrame'
 import type { ReactNode } from 'react'
 import { fetchTopicDivergence, fetchTopicPlaces, type TopicCompare, type TopicNeutral, type TopicSide } from '../../api/topics'
 import type { TopicPositions } from '../../utils/topicPositions'
@@ -7,6 +10,14 @@ import MapSkeleton, { useStateAspect } from './MapSkeleton'
 import { useInsightYears } from '../chart/useInsightYears'
 import { useInsightHeatConcern } from '../chart/useInsightHeatConcern'
 import type { MapPassage } from './StoryDotMap'
+import { fetchDataCenterPositions, fetchDataCenterSitePoints } from '../../api/dataCenters'
+import { mergePositionPlaces, placesHaveSides, speakerPlaces, stateSplitOf, unplacedStateSplit, v4HasSides } from './positionPlaces'
+import { toMapSite, type MapSite } from './siteMarkers'
+
+/** The topic whose state map marks data center sites (#2212). */
+const DATA_CENTERS_SLUG = 'data-centers'
+/** The topic whose maps offer license plate reader camera locations (#2229). */
+const CAMERAS_SLUG = 'license-plate-readers'
 
 interface Props {
   topicId: number
@@ -97,28 +108,82 @@ export default function TopicCountyMap({
     staleTime: 5 * 60_000,
     retry: 1,
   })
-  if (places.isPending || (compare === 'divergence' && divergence.isPending)) return <MapSkeleton aspect={aspect} label={`Loading the map of ${scopeLabel}`} />
+  // #2212: the data-centers topic marks the state's sites, so the map shows where data centers are even where public comment
+  // is too thin to colour it. The map draws without them while they load or if they fail.
+  // #2233: one layer at a time, the reader's choice carried in `?layer=` (replace, so Back leaves the page, not the layer).
+  const [params, setParams] = useSearchParams()
+  const layer = parseLayer(params)
+  const onLayer = (l: PickableLayer) =>
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        next.set('layer', l)
+        return next
+      },
+      { replace: true },
+    )
+  const sites = useQuery({
+    queryKey: ['data-centers', 'site-points', stateCode],
+    queryFn: () => fetchDataCenterSitePoints({ state: stateCode }),
+    enabled: topicSlug === DATA_CENTERS_SLUG,
+    staleTime: 30 * 60_000,
+    retry: 1,
+    select: (d): MapSite[] => (d.items ?? []).map(toMapSite),
+  })
+  // #2400: the data-centers state map colours its towns from the same speaker counts that colour the state nationally
+  // (`/data-centers/positions` → `by_place`, and `by_state` for the state-wide split). The map draws without them if they fail.
+  const isDc = topicSlug === DATA_CENTERS_SLUG
+  const dcPositions = useQuery({
+    queryKey: ['data-centers', 'positions', 'by-place', stateCode],
+    queryFn: () => fetchDataCenterPositions({ state: stateCode, limit: 1 }),
+    enabled: isDc,
+    staleTime: 5 * 60_000,
+    retry: 1,
+  })
+  if (places.isPending || (compare === 'divergence' && divergence.isPending) || (isDc && dcPositions.isPending)) return <MapSkeleton fit aspect={aspect} label={`Loading the map of ${scopeLabel}`} />
   // A failed place request is an error with a retry, never the outline with "not mapped yet" (#1971):
   // that note would be false when the places exist and the request only timed out.
-  if (places.isError) return <MapSkeleton aspect={aspect} label={`Loading the map of ${scopeLabel}`} error onRetry={() => void places.refetch()} />
+  if (places.isError) return <MapSkeleton fit aspect={aspect} label={`Loading the map of ${scopeLabel}`} error onRetry={() => void places.refetch()} />
   const data = places.data
-  if (!data || !data.available || data.by_place.length === 0) return <>{fallback}</>
+  if (!data || !data.available || data.by_place.length === 0) {
+    // #2229: a camera topic still has its camera locations where no meeting can be placed on a county.
+    if (topicSlug === CAMERAS_SLUG) return <CameraLayerFrame stateCode={stateCode} scopeLabel={scopeLabel} controls={null} note={layerNote({ layer: 'cameras', fellBack: true })} />
+    return <>{fallback}</>
+  }
   // The topic's words only where some meeting here was read; otherwise the map shows meetings only.
   const read = data.by_place.some((p) => p.lean_meetings > 0)
   // The v4 reading (#2016): its own colours and key, whatever the topic's old position words are. by_county may be empty.
   const v4 = data.reading === 'v4'
+  // #2400: a data-centers state the topic reading leaves uncoloured takes the speaker counts that colour it nationally.
+  // v1: merged into the places with no side of their own (never into a read state, whose counts are meetings). v4: the
+  // published readings keep the map wherever they colour something; where they colour nothing, the map draws speakers
+  // instead, with the v4 menu and notes left off so the key and the colours speak for the same counts.
+  const v4Coloured = v4 && v4HasSides(data.by_place, data.by_county)
+  const dcSpeakers = isDc && v4 && !v4Coloured ? speakerPlaces(data.by_place, dcPositions.data?.by_place) : null
+  const speakerMode = dcSpeakers != null && placesHaveSides(dcSpeakers)
+  const byPlace = speakerMode ? dcSpeakers : isDc && !v4 ? mergePositionPlaces(data.by_place, dcPositions.data?.by_place) : data.by_place
+  const readingShown = v4 && !speakerMode
+  // The state-wide split when none of it could be placed on a town: the map then shows the towns and says the split.
+  const unplacedSplit = isDc && !v4Coloured ? unplacedStateSplit(dcSpeakers ?? byPlace, stateSplitOf(dcPositions.data?.by_state, stateCode)) : null
   return (
     <StoryCountyMap
       stateCode={stateCode}
       scopeCity={scopeCity}
       scopeLabel={scopeLabel}
-      byPlace={data.by_place}
+      byPlace={byPlace}
+      unplacedSplit={unplacedSplit}
       unplacedMeetings={data.unplaced_meetings}
       subject={subject}
-      positions={read && !v4 ? positions : undefined}
-      positionReading={v4 ? { side, byCounty: data.by_county ?? [], stateArea: data.state_area ?? null, compare, neutral, divergence: divergence.data ?? null, question, proposition: data.proposition ?? proposition ?? null } : null}
-      compareControl={compareControl}
-      readingNotes={readingNotes}
+      positions={read && !v4 && !speakerMode ? positions : undefined}
+      sites={topicSites(topicSlug, sites.data)}
+      sitesPending={topicSlug === DATA_CENTERS_SLUG && sites.isPending}
+      layer={layer}
+      onLayer={onLayer}
+      cameraLayer={topicSlug === CAMERAS_SLUG}
+      locationsLayer={topicSlug === DATA_CENTERS_SLUG ? 'sites' : topicSlug === CAMERAS_SLUG ? 'cameras' : null}
+      positionReading={readingShown ? { side, byCounty: data.by_county ?? [], stateArea: data.state_area ?? null, compare, neutral, divergence: divergence.data ?? null, question, proposition: data.proposition ?? proposition ?? null } : null}
+      compareControl={speakerMode ? null : compareControl}
+      readingNotes={speakerMode ? null : readingNotes}
       passages={passages}
       cardSlot={cardSlot}
       labelledBy={labelledBy}

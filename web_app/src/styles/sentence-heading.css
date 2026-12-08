@@ -131,8 +131,7 @@
   padding: 10px 12px 4px;
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
   color: var(--ink-2, #4a4752);
 }
 .sh-option {
@@ -219,8 +218,7 @@
 .sh-try-label {
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
   color: var(--ink-2, #4a4752);
 }
 .sh .sh-try-btn {

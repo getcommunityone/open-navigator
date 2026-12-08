@@ -1,0 +1,167 @@
+version: 2
+
+# #2285: homeless shelters, food pantries and health care sites. Mart: homeless_resource.
+
+models:
+  - name: stg_shelter_directory__listing
+    description: >
+      HomelessShelterDirectory.org listings (https://www.homelessshelterdirectory.org/), one row per approved
+      listing that doesn't redirect elsewhere. Typed from bronze.bronze_shelter_directory_listing. The loader keeps
+      organization fields and the shelter's own contact (never the submitter's user id, session or IP, nor the
+      data-broker enrichment blob). Service flags are the site's own.
+    columns:
+      - name: listing_id
+        description: "The site's listing id; primary key."
+        tests: [unique, not_null]
+      - name: name
+        description: "Listing title as the site wrote it."
+        tests: [not_null]
+      - name: listing_type
+        description: "The site's listing type (e.g. shelter, foodbank)."
+      - name: description_text
+        description: "The listing's description with HTML tags removed."
+      - name: state_code
+        description: "2-letter state code; null when the site gave none."
+      - name: zip
+        description: "5-digit ZIP code."
+      - name: website_url
+        description: "The organization's website (http/https only)."
+      - name: contact_name
+        description: "The shelter's listed contact (staff in their role). Not served by homeless_resource."
+      - name: email
+        description: "The shelter's listed email, lower-cased; null unless it looks like an address. Not served by homeless_resource."
+      - name: fax
+        description: "The shelter's listed fax. Not served by homeless_resource."
+      - name: latitude
+        description: "WGS 84 latitude; null when missing, 0 or outside the U.S. range."
+      - name: longitude
+        description: "WGS 84 longitude; null when missing, 0 or outside the U.S. range."
+      - name: source_url
+        description: "The listing's page on HomelessShelterDirectory.org."
+  - name: stg_hrsa__health_center_site
+    description: >
+      Active HRSA health center service sites (FQHCs and look-alikes), one row per site in the newest load of
+      bronze.bronze_hrsa_health_center_site. Public U.S. government data (https://data.hrsa.gov/).
+    columns:
+      - name: site_key
+        description: "BPHC assigned number; primary key."
+        tests: [unique, not_null]
+      - name: name
+        description: "Site name."
+        tests: [not_null]
+      - name: state_code
+        description: "2-letter state or territory code."
+      - name: latitude
+        description: "WGS 84 latitude (HRSA's Y coordinate)."
+      - name: longitude
+        description: "WGS 84 longitude (HRSA's X coordinate)."
+  - name: stg_hsds__service_location
+    description: >
+      One row per service at its location from an HSDS 3.0 feed (bronze.bronze_hsds_record), with the feed's own
+      categories (taxonomy_term_ids). Today: Feed America food-assistance listings (CC BY 4.0).
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [source, service_id]
+    columns:
+      - name: source
+        description: "Which HSDS feed (feedam)."
+        tests: [not_null]
+      - name: service_id
+        description: "The feed's service id; with source, the primary key."
+        tests: [not_null]
+      - name: taxonomy_term_ids
+        description: "The feed's categories for the service, e.g. {food-pantries}."
+      - name: latitude
+        description: "WGS 84 latitude; null when missing, 0,0 or out of range."
+      - name: longitude
+        description: "WGS 84 longitude; null when missing, 0,0 or out of range."
+
+  - name: stg_shelter_open_data__feature
+    description: >
+      Shelters from government open-data ArcGIS layers, one row per (layer_id, feature_id) (#2310). Name, address and
+      phone come from the property the shelter_open_data_layer seed names for each layer; city, ZIP and website from
+      the usual ArcGIS names. A polygon is placed at a point on its surface. withhold_location (a domestic violence
+      shelter layer) is carried from the seed; homeless_resource drops the address and coordinates for those rows.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [layer_id, feature_id]
+    columns:
+      - name: layer_id
+        description: "The layer, as in shelter_open_data_layer."
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('shelter_open_data_layer')
+                field: layer_id
+      - name: feature_id
+        description: "The layer's own id for the feature."
+        tests: [not_null]
+      - name: name
+        description: "The shelter's name. Null when the layer has no name field."
+      - name: address
+        description: "Street address as the publisher wrote it."
+      - name: city
+        description: "City, when the layer has a City field."
+      - name: state_code
+        description: "2-letter state code of the place the layer covers."
+        tests: [not_null]
+      - name: zip
+        description: "5-digit ZIP, when the layer has one."
+      - name: phone
+        description: "Phone, as the publisher wrote it."
+      - name: description
+        description: "The layer's own words about the place: description, categories, population served, notes."
+      - name: website_url
+        description: "The shelter's website, when the layer has one."
+      - name: latitude
+        description: "WGS84 latitude; null outside the U.S. box."
+      - name: longitude
+        description: "WGS84 longitude; null outside the U.S. box."
+      - name: publisher
+        description: "The agency that publishes the layer."
+      - name: jurisdiction_name
+        description: "The place the layer covers."
+      - name: layer_url
+        description: "The ArcGIS layer the feature came from."
+      - name: license_or_terms
+        description: "The layer's licence or use terms."
+      - name: withhold_location
+        description: "True for a domestic violence shelter layer."
+        tests: [not_null]
+      - name: last_seen_at
+        description: "When the loader last read the feature."
+
+  - name: stg_womenshelters__listing
+    description: >
+      Women's shelters listed on WomenShelters.org, one row per listing_id (#2288). There is no street (the site shows
+      it only as an image, which we don't read) and no coordinates. Email and fax are the organization's own and are
+      not served by homeless_resource.
+    columns:
+      - name: listing_id
+        description: "The site's listing id."
+        tests: [unique, not_null]
+      - name: name
+        description: "The organization's name."
+      - name: city
+        description: "City, as listed."
+      - name: state_code
+        description: "2-letter state code."
+      - name: zip
+        description: "5-digit ZIP."
+      - name: phone
+        description: "Phone, as listed."
+      - name: website_url
+        description: "The organization's website."
+      - name: email
+        description: "The organization's listed email (bronze and staging only)."
+      - name: fax
+        description: "Fax, as listed (bronze and staging only)."
+      - name: description
+        description: "The listing's description and services text."
+      - name: source_url
+        description: "The listing page on WomenShelters.org."
+      - name: last_seen_at
+        description: "When the loader last read the listing."

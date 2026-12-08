@@ -1,7 +1,9 @@
 import { useMemo } from 'react'
 import { useQuery, type QueryClient } from '@tanstack/react-query'
-import { fetchTopicCaptionFacts } from '../api/topics'
+import { fetchTopicCaptionFacts, fetchTopicDefaultProposition, fetchTopicPlaces } from '../api/topics'
+import { DEFAULT_SIDE } from '../components/home/readingKey'
 import { fetchDataCenterMeetingMentions } from '../api/dataCenters'
+import { fetchChartData } from '../api/stance'
 import { resolveStoryScope, scopeForLevel, type ResolvedScope } from '../utils/resolveStoryScope'
 import { STATE_CODE_TO_NAME } from '../utils/stateMapping'
 import { STATE_FIPS_TO_CODE } from '../utils/stateFips'
@@ -111,19 +113,43 @@ export function useStoryScope(topicSlug: string, topicNoun: string, stateCode: s
  * Warm the queries `useStoryScope` waits on for a place (#1564), with the same keys, so a page opened there (a county or town
  * drilled from the home map) knows its level at once instead of after a round trip.
  */
-export function prefetchStoryScope(qc: QueryClient, topicSlug: string, stateCode: string, city: string | null): void {
+export function prefetchStoryScope(qc: QueryClient, topicSlug: string, stateCode: string, city: string | null, topicId = 0): void {
   void qc.prefetchQuery({
     queryKey: ['caption-facts', topicSlug, stateCode, city ?? ''],
     queryFn: () => fetchTopicCaptionFacts(topicSlug, stateCode, city),
     staleTime: 5 * 60_000,
   })
+  // #2125: the story page's Overview waits on the county shapes (a state's map) and, for the data-center story, on the state's
+  // meeting counts (the headline and the map's boxes). Warm both with the keys the page reads (`useStoryData`, the Overview's
+  // shapes query), so the drill lands on a page that already has them instead of waiting on a round trip after it opens.
+  void qc.prefetchQuery({ queryKey: ['us-atlas-counties-albers'], queryFn: () => fetchTopo(COUNTIES_ALBERS_TOPO), staleTime: 1000 * 60 * 60 })
+  if (topicSlug === 'data-centers') {
+    void qc.prefetchQuery({
+      queryKey: ['stance', 'chart', 'meeting-mentions', stateCode, city ?? ''],
+      queryFn: () => fetchChartData('meeting-mentions', stateCode, city ?? undefined),
+      staleTime: 5 * 60_000,
+    })
+  }
+  // The state's county map reads the topic's places for the question the page opens on (`useTopicReading`, `TopicCountyMap`):
+  // ask which question that is, then warm the places for it, the two requests the map otherwise makes one after the other.
+  if (topicId > 0 && !city) {
+    const key = ['topic-story', topicId, 'default-proposition', stateCode, '']
+    void qc
+      .fetchQuery({ queryKey: key, queryFn: () => fetchTopicDefaultProposition(topicId, { state: stateCode }), staleTime: 5 * 60_000 })
+      .then((d) => {
+        const proposition = d?.proposition ?? undefined
+        return qc.prefetchQuery({
+          queryKey: ['topic-story', topicId, 'places', stateCode, DEFAULT_SIDE, proposition ?? ''],
+          queryFn: () => fetchTopicPlaces(topicId, stateCode, { side: DEFAULT_SIDE, ...(proposition ? { proposition } : {}) }),
+          staleTime: 5 * 60_000,
+        })
+      })
+      .catch(() => {})
+  }
   if (!city) return
   void qc.prefetchQuery({
     queryKey: ['story-scope', 'place-coords', stateCode],
     queryFn: () => fetchDataCenterMeetingMentions({ state: stateCode, limit: 1 }),
     staleTime: 30 * 60_000,
   })
-  if (topicSlug === 'data-centers') {
-    void qc.prefetchQuery({ queryKey: ['us-atlas-counties-albers'], queryFn: () => fetchTopo(COUNTIES_ALBERS_TOPO), staleTime: 1000 * 60 * 60 })
-  }
 }

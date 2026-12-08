@@ -839,7 +839,7 @@ function QuestionDashboardModal({
                       {/* Money & talk — absolute, labelled figures for this scope. */}
                       <div className="mt-4 grid gap-3 sm:grid-cols-2">
                         <div className="rounded-md border border-gray-100 bg-gray-50 px-3 py-2.5">
-                          <div className="text-[10px] uppercase tracking-widest" style={{ color: SPEND_COLOR }}>Money</div>
+                          <div className="text-[10px]" style={{ color: SPEND_COLOR }}>Money</div>
                           {money !== 0 && moneySources.length > 0 ? (
                             <>
                               <div className="text-lg font-semibold text-gray-900">
@@ -864,7 +864,7 @@ function QuestionDashboardModal({
                           )}
                         </div>
                         <div className="rounded-md border border-gray-100 bg-gray-50 px-3 py-2.5">
-                          <div className="text-[10px] uppercase tracking-widest" style={{ color: TALK_COLOR }}>Talk</div>
+                          <div className="text-[10px]" style={{ color: TALK_COLOR }}>Talk</div>
                           <div className="text-lg font-semibold text-gray-900">
                             {decisionsInScope.toLocaleString()}{' '}
                             <span className="text-sm font-normal text-gray-500">
@@ -883,7 +883,7 @@ function QuestionDashboardModal({
                       {/* By quarter — only when there is a history to show. */}
                       <div className="mt-4 rounded-md border border-gray-100 bg-gray-50 px-3 py-2.5">
                         <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-[10px] uppercase tracking-widest text-gray-500">By quarter</span>
+                          <span className="text-[10px] text-gray-500">By quarter</span>
                           {trend.length >= 2 && (
                             <span className="flex items-center gap-3 text-[11px] text-gray-500">
                               <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: SPEND_COLOR }} />money</span>
@@ -910,7 +910,7 @@ function QuestionDashboardModal({
                       {(pros.length > 0 || cons.length > 0) && (
                         <div className="mt-4 grid gap-4 sm:grid-cols-2">
                           <div>
-                            <div className="mb-1.5 text-[10px] uppercase tracking-widest text-teal-700">The case for</div>
+                            <div className="mb-1.5 text-[10px] text-teal-700">The case for</div>
                             {pros.length ? (
                               pros.map((a) => (
                                 <p key={a.argument_id} className="mb-1.5 text-sm leading-snug text-gray-600">— {a.label || a.summary}</p>
@@ -920,7 +920,7 @@ function QuestionDashboardModal({
                             )}
                           </div>
                           <div>
-                            <div className="mb-1.5 text-[10px] uppercase tracking-widest text-rose-700">The case against</div>
+                            <div className="mb-1.5 text-[10px] text-rose-700">The case against</div>
                             {cons.length ? (
                               cons.map((a) => (
                                 <p key={a.argument_id} className="mb-1.5 text-sm leading-snug text-gray-600">— {a.label || a.summary}</p>
@@ -935,7 +935,7 @@ function QuestionDashboardModal({
                       {/* The decisions — what, when, outcome, and where/who when the data backs it. */}
                       <div className="mt-5">
                         <div className="mb-1.5 flex items-baseline justify-between gap-2">
-                          <span className="text-[10px] uppercase tracking-widest text-gray-500">
+                          <span className="text-[10px] text-gray-500">
                             {outcome ? `${OUTCOME_LABEL[outcome]} decisions` : 'Decisions'}, newest first
                           </span>
                           {rows.length > 0 && (

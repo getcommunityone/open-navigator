@@ -1,0 +1,83 @@
+version: 2
+
+models:
+  - name: place_meeting_mention
+    description: >
+      Places we map, named in meetings of their own city or county (#2317). One row per (place_kind, place_id,
+      video_id, passage_index). Today place_kind is homeless_resource. The method is a deterministic match of our
+      own names, with no LLM:
+      - the name is distinctive (at least 4 letters left once generic words are removed, and not the jurisdiction's own name);
+      - it matches as a whole phrase;
+      - the meeting is in the place's own city or county;
+      - a help word is within about 250 characters;
+      - the row keeps a <mark>ed excerpt.
+      Places whose location is withheld (domestic violence shelters) are never linked.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [place_kind, place_id, video_id, passage_index]
+    columns:
+      - name: place_meeting_mention_id
+        description: "md5(place_kind|place_id|video_id|passage_index). Primary key."
+        tests: [unique, not_null]
+      - name: place_kind
+        description: "Which mapped table the place is in: homeless_resource."
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['homeless_resource']
+      - name: place_id
+        description: "The place's id in its table (homeless_resource.resource_id)."
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('homeless_resource')
+                field: resource_id
+              config:
+                where: "place_kind = 'homeless_resource'"
+      - name: place_name
+        description: "The place's name as its source lists it (the phrase matched)."
+        tests: [not_null]
+      - name: video_id
+        description: "The meeting's YouTube video id."
+        tests: [not_null]
+      - name: passage_index
+        description: "The passage within the transcript (int_homeless_transcript__passage)."
+        tests: [not_null]
+      - name: start_seconds
+        description: "Where to start the video: the first help word in the passage. Null when the transcript is untimed."
+      - name: video_url
+        description: "The meeting video, with &t= at start_seconds when known."
+      - name: meeting_title
+        description: "The meeting video's title."
+      - name: meeting_date
+        description: "Meeting date (null when the source date is in the future)."
+      - name: jurisdiction_id
+        description: "The meeting's jurisdiction, also the place's city or county."
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: jurisdiction_name
+        description: "The meeting's jurisdiction name."
+      - name: state_code
+        description: "2-letter state code."
+      - name: state
+        description: "Full state name."
+      - name: match_basis
+        description: "same_city or same_county: how the meeting's jurisdiction matches the place's."
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['same_city', 'same_county']
+      - name: name_shared
+        description: "True when several places of this kind in the jurisdiction share the name."
+        tests: [not_null]
+      - name: excerpt_html
+        description: "Verbatim excerpt with the place name in <mark>…</mark> (ts_headline). Never null."
+        tests: [not_null]

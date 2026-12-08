@@ -1,0 +1,47 @@
+import api from '../lib/api'
+
+/**
+ * License plate reader cameras (#2229): DeFlock on OpenStreetMap (ODbL), clustered on the server (#2308).
+ * `GET /api/alpr-cameras/clusters` answers the visible box at a zoom with one feature per grid cell (about 60 px): its
+ * camera count and mean position, and, for a cell holding one camera, that camera's id and tags.
+ */
+export interface AlprCameraCluster {
+  lat: number
+  lon: number
+  count: number
+  id: string | null
+  brand: string | null
+  operator: string | null
+}
+
+export interface AlprCameraClusters {
+  state_code: string | null
+  available: boolean
+  zoom: number
+  total: number
+  attribution: string
+  source_url: string
+  license: string
+  clusters: AlprCameraCluster[]
+}
+
+/** `bbox` is [west, south, east, north] in degrees. */
+export async function fetchAlprCameraClusters(params: { bbox: readonly [number, number, number, number]; zoom: number; state?: string | null }): Promise<AlprCameraClusters> {
+  const res = await api.get<AlprCameraClusters>('/alpr-cameras/clusters', {
+    params: { bbox: params.bbox.join(','), zoom: params.zoom, ...(params.state ? { state: params.state } : {}) },
+  })
+  return res.data
+}
+
+/** Listed cameras per state, with their mean position and bounds: a state's map opens fitted to its cameras. */
+export interface AlprCameraStates {
+  available: boolean
+  total: number
+  attribution: string
+  states: { state_code: string; state: string | null; cameras: number; latitude: number; longitude: number; west: number; south: number; east: number; north: number }[]
+}
+
+export async function fetchAlprCameraStates(): Promise<AlprCameraStates> {
+  const res = await api.get<AlprCameraStates>('/alpr-cameras/states')
+  return res.data
+}

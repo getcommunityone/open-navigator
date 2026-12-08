@@ -51,3 +51,27 @@ Distinct staging states equal distinct `StateName` values (31).
 
 The snapshot predates the 2026-11-03 election, so 2026 measures still show as upcoming.
 Re-scrape the NCSL export (public download, per AGENTS.md scraping rules) to pick up results.
+
+## On the site: the "Voters decided" screen
+
+Added 2026-12-06 (#2105). Each topic story has a **Voters decided** screen after **State bills**. It lists
+the statewide measures that `ballot_measure_topic_link` ties to the topic, read from
+`GET /api/topics/{topic}/ballot-measures?state=&limit=` (`api/routes/topic_ballot_measures.py`).
+
+- **Two signals, kept apart.** The meeting map's teal and red mean "said at public meetings". A ballot
+  result is a whole electorate's vote. A few speakers and a statewide vote are not the same evidence,
+  so the measures get their own screen and never change the map's colours. Pass and fail are written
+  in words and ink, not in teal and red, so they cannot be read as the map's for and against.
+- **Status comes from the date, not `is_upcoming`.** The API derives `status` (`passed`, `failed`,
+  `upcoming`, `result_not_loaded`) from the result and the election date. A measure with no result
+  whose election has passed is "Result not loaded", never upcoming and never a pass or a fail.
+  The mart's own flag is wrong for 627 past rows (#2172).
+- **Match evidence.** Each measure shows the curated term that tied it to the topic
+  (web_app/CLAUDE.md, "show the match evidence").
+- **Source.** The export has no per-measure URL, so each measure links the NCSL Statewide Ballot
+  Measures Database.
+- **Empty scopes drop the screen.** Data centers, short-term rentals and Flock have no linked
+  measure, so their stories have no Voters decided screen, and the story quality report says why.
+  Measures are statewide, so a city story shows its state's measures.
+- **Not built yet:** the meeting-vs-ballot disagreement list (#2173) and the November 2026 results
+  and freshness date (#2172).

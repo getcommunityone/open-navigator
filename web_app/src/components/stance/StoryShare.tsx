@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { buildStoryShareUrl } from '../../lib/storyShareUrl'
+import { track } from '../../lib/analytics'
 
 /** Copy `text`: the async clipboard where there is one, otherwise a selected, off-screen text input. */
 async function copyText(text: string): Promise<boolean> {
@@ -49,13 +50,16 @@ export default function StoryShare({ title, text }: { title: string; text?: stri
     if (typeof navigator.share === 'function') {
       try {
         await navigator.share(text ? { title, text, url } : { title, url })
+        track('share', { method: 'native', content_type: 'story' })
         return
       } catch (e) {
         if ((e as { name?: string })?.name === 'AbortError') return
         // Any other failure: fall back to copying.
       }
     }
-    say((await copyText(url)) ? 'Link copied' : 'Could not copy the link')
+    const copied = await copyText(url)
+    if (copied) track('share', { method: 'copy', content_type: 'story' })
+    say(copied ? 'Link copied' : 'Could not copy the link')
   }
 
   return (

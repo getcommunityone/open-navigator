@@ -18,6 +18,16 @@ create table topic_transcript_link (
     event_title text
 );
 
+-- The columns of public.jurisdictions that the canonical city name reads (#1354).
+create table jurisdictions (
+    jurisdiction_id text primary key,
+    name text,
+    display_name text,
+    state_code text not null,
+    jurisdiction_type text not null,
+    population int
+);
+
 create table topic_company (
     topic_company_id bigint primary key,
     topic_query_id text not null,
@@ -73,3 +83,9 @@ insert into topic_company_mention (topic_company_id, mention_kind, title, event_
     (1, 'meeting',  'Synthetic meeting 2',  '2026-02-05', 'City of Tuscaloosa', 'AL'),
     (1, 'decision', 'Synthetic decision 1', '2026-03-05', 'Tuscaloosa County',  'AL'),
     (2, 'meeting',  'Synthetic meeting 3',  '2026-04-05', 'Tuscaloosa County',  'AL');
+
+insert into jurisdictions (jurisdiction_id, name, state_code, jurisdiction_type, population) values
+    ('syn-j-city',   'Tuscaloosa',                      'AL', 'city',            100000),
+    ('syn-j-county', 'Tuscaloosa County',               'AL', 'county',          230000),
+    ('syn-j-school', 'Tuscaloosa City School District', 'AL', 'school_district',  null),
+    ('syn-j-ga',     'Tuscaloosa',                      'GA', 'town',               500);

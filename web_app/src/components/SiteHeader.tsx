@@ -46,7 +46,6 @@ const menuSectionLabel: CSSProperties = {
   fontSize: 11,
   fontWeight: 700,
   letterSpacing: 0.4,
-  textTransform: 'uppercase',
   color: '#a8a29e',
   padding: '8px 12px 2px',
   borderTop: '1px solid #f5f5f4',
@@ -283,7 +282,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
       setActiveSection('')
       return
     }
-    const ids = ['data-stories', 'search', 'how-it-works', 'impact']
+    const ids = ['data-stories', 'search', 'places', 'how-it-works', 'impact']
     // The section crossing the middle of the screen is active; between sections (the meetings and maps in the
     // middle of the page) none is, so no tab stays lit over unrelated content.
     const inView = new Set<string>()
@@ -368,6 +367,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
   const filtersLink = searchFiltersTarget(location.pathname, location.search, location.state, carried)
   const navItems: { key: NavKey; label: string; href: string; onClick: () => void }[] = [
     { key: 'stories', label: 'Data Stories', href: `/stories${carried}`, onClick: () => goSection('data-stories') },
+    { key: 'places', label: 'Places', href: `/${carried}#places`, onClick: () => goSection('places') },
     { key: 'how', label: 'How It Works', href: `/${carried}#how-it-works`, onClick: () => goSection('how-it-works') },
   ]
   /** A plain left click runs `run` in place; a modified or middle click opens the link's href as the browser would. */
@@ -442,7 +442,8 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
       <a
         href={`/${carried}#search`}
         className="sh-dd-nav"
-        style={{ ...menuBtn, display: undefined, fontWeight: 600 }}
+        aria-current={active === 'search' ? 'page' : undefined}
+        style={{ ...menuBtn, display: undefined, fontWeight: 600, color: active === 'search' ? TEAL_DARK : menuBtn.color }}
         onClick={onNavClick(() => {
           setShowLoginMenu(false)
           goSection('search')
@@ -466,7 +467,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
     <header ref={headerRef} className="site-header" style={{ position: 'sticky', top: 0, zIndex: 50 }}>
       <style>{HEADER_CSS}</style>
       <div className="sh-top">
-        <Link to={homeHref} onClick={onNavClick(goHome)} aria-label="Open Navigator home" data-testid="header-home-link" className="sh-brand">
+        <Link to={homeHref} onClick={onNavClick(goHome)} aria-label="CommunityOne Navigator home" data-testid="header-home-link" className="sh-brand">
           <div
             className="font-mono-x"
             aria-hidden="true"
@@ -475,11 +476,12 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
             C1
           </div>
           <div className="sh-brand-text">
+            {/* #2350: the company name on top and the product under it, so it reads as one name, "CommunityOne Navigator". */}
             <div className="font-display" style={{ fontSize: 18, fontWeight: 700, lineHeight: 1.05, letterSpacing: '-0.02em' }}>
-              Open Navigator
+              CommunityOne
             </div>
-            <div className="sh-brand-sub" style={{ fontSize: 11, color: '#78716c' }}>
-              by CommunityOne
+            <div className="sh-brand-sub" style={{ fontSize: 12, fontWeight: 600, color: '#57534e', letterSpacing: '0.02em' }}>
+              Navigator
             </div>
           </div>
         </Link>
@@ -507,6 +509,8 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
             to={{ pathname: '/', search: homeTopics ? location.search : carried, hash: '#search' }}
             className="sh-search-control"
             aria-label="Search meetings and stories"
+            aria-current={active === 'search' ? 'page' : undefined}
+            style={active === 'search' ? { color: TEAL_DARK, background: '#f0fdfa' } : undefined}
             onClick={onNavClick(() => {
               setShowLoginMenu(false)
               goSection('search')

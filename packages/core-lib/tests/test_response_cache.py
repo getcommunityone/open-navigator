@@ -1,0 +1,230 @@
+"""#2383: the in-memory cache of public JSON answers."""
+
+import asyncio
+import json
+
+from core_lib.http.response_cache import (
+    ResponseCache,
+    ResponseCacheConfig,
+    ResponseCacheMiddleware,
+    _Entry,
+    cache_key,
+)
+
+
+class Clock:
+    def __init__(self):
+        self.t = 1000.0
+
+    def __call__(self):
+        return self.t
+
+
+class App:
+    """A tiny ASGI app that counts calls and answers what it is told to."""
+
+    def __init__(
+        self, status=200, ctype=b"application/json", extra=(), body=None, delay=0.0
+    ):
+        self.calls = 0
+        self.status, self.ctype, self.extra, self.body, self.delay = (
+            status,
+            ctype,
+            list(extra),
+            body,
+            delay,
+        )
+
+    async def __call__(self, scope, receive, send):
+        self.calls += 1
+        if self.delay:
+            await asyncio.sleep(self.delay)
+        body = (
+            self.body
+            if self.body is not None
+            else json.dumps({"n": self.calls, "path": scope["path"]}).encode()
+        )
+        await send(
+            {
+                "type": "http.response.start",
+                "status": self.status,
+                "headers": [(b"content-type", self.ctype), *self.extra],
+            }
+        )
+        await send({"type": "http.response.body", "body": body, "more_body": False})
+
+
+def scope(path="/api/topics", qs=b"", method="GET", headers=()):
+    return {
+        "type": "http",
+        "method": method,
+        "path": path,
+        "query_string": qs,
+        "headers": list(headers),
+    }
+
+
+def mw(app, clock=None, **cfg):
+    config = ResponseCacheConfig(prefixes=cfg.pop("prefixes", ("/api/topics",)), **cfg)
+    return ResponseCacheMiddleware(app, config, clock=clock or Clock())
+
+
+async def _run(m, sc):
+    sent = []
+
+    async def receive():
+        return {"type": "http.request", "body": b"", "more_body": False}
+
+    async def send(msg):
+        sent.append(msg)
+
+    await m(sc, receive, send)
+    start = next(x for x in sent if x["type"] == "http.response.start")
+    body = b"".join(
+        x.get("body", b"") for x in sent if x["type"] == "http.response.body"
+    )
+    return (
+        start["status"],
+        {k.decode().lower(): v.decode() for k, v in start["headers"]},
+        body,
+    )
+
+
+def call(m, sc):
+    return asyncio.run(_run(m, sc))
+
+
+def test_second_identical_get_is_served_from_the_cache():
+    app = App()
+    m = mw(app)
+    s1, h1, b1 = call(m, scope())
+    s2, h2, b2 = call(m, scope())
+    assert app.calls == 1
+    assert (s1, s2) == (200, 200) and b1 == b2
+    assert h1["x-cache"] == "MISS" and h2["x-cache"] == "HIT"
+    assert h2["content-length"] == str(len(b2))
+
+
+def test_query_order_does_not_matter_but_values_do():
+    app = App()
+    m = mw(app)
+    call(m, scope(qs=b"a=1&b=2"))
+    call(m, scope(qs=b"b=2&a=1"))
+    assert app.calls == 1
+    call(m, scope(qs=b"a=1&b=3"))
+    assert app.calls == 2
+    assert cache_key(scope(qs=b"b=2&a=1")) == "/api/topics?a=1&b=2"
+
+
+def test_a_signed_in_request_always_goes_through():
+    app = App()
+    m = mw(app)
+    call(m, scope())
+    _, h, _ = call(m, scope(headers=[(b"authorization", b"Bearer x")]))
+    assert app.calls == 2 and "x-cache" not in h
+
+
+def test_only_allowlisted_get_requests_are_cached():
+    app = App()
+    m = mw(app)
+    for _ in range(2):
+        call(m, scope(path="/api/geocode"))
+        call(m, scope(method="POST"))
+    assert app.calls == 4
+
+
+def test_errors_cookies_and_non_json_are_never_stored():
+    for app in (
+        App(status=500),
+        App(extra=[(b"set-cookie", b"s=1")]),
+        App(ctype=b"text/html"),
+    ):
+        m = mw(app)
+        call(m, scope())
+        call(m, scope())
+        assert app.calls == 2
+
+
+def test_cache_control_is_added_for_a_cdn_unless_the_route_set_one():
+    _, h, _ = call(mw(App(), ttl_s=300), scope())
+    assert h["cache-control"] == "public, max-age=60, s-maxage=300"
+    _, h, _ = call(mw(App(extra=[(b"cache-control", b"no-store")])), scope())
+    assert h["cache-control"] == "no-store"
+
+
+def test_entries_expire_after_the_ttl():
+    clock = Clock()
+    app = App()
+    m = mw(app, clock=clock, ttl_s=300)
+    call(m, scope())
+    clock.t += 299
+    call(m, scope())
+    assert app.calls == 1
+    clock.t += 2
+    call(m, scope())
+    assert app.calls == 2
+
+
+def test_an_answer_over_the_entry_cap_is_passed_through_whole_but_not_stored():
+    body = b'{"x":"' + b"a" * 2000 + b'"}'
+    app = App(body=body)
+    m = mw(app, max_entry_bytes=1000)
+    _, _, b = call(m, scope())
+    assert b == body
+    call(m, scope())
+    assert app.calls == 2
+
+
+def test_memory_is_bounded_least_recently_used_out():
+    c = ResponseCache(max_bytes=10, clock=Clock())
+    e = lambda b: _Entry(200, [], b, expires=10**9)
+    c.put("a", e(b"12345"))
+    c.put("b", e(b"12345"))
+    assert c.get("a") is not None  # a is now the most recent
+    c.put("c", e(b"12345"))
+    assert c.get("b") is None and c.get("a") is not None and c.get("c") is not None
+    assert c.bytes == 10
+
+
+def test_concurrent_misses_on_one_key_make_one_upstream_call():
+    app = App(delay=0.05)
+    m = mw(app)
+
+    async def burst():
+        return await asyncio.gather(*[_run(m, scope()) for _ in range(20)])
+
+    results = asyncio.run(burst())
+    assert app.calls == 1
+    assert len({r[2] for r in results}) == 1
+    assert sum(r[1]["x-cache"] == "MISS" for r in results) == 1
+
+
+def test_disabled_or_zero_ttl_passes_everything_through():
+    for cfg in ({"enabled": False}, {}):
+        app = App()
+        config = (
+            ResponseCacheConfig.from_env(
+                "NOPE_UNSET", prefixes=("/api/topics",), ttl_s=0
+            )
+            if not cfg
+            else ResponseCacheConfig(prefixes=("/api/topics",), **cfg)
+        )
+        m = ResponseCacheMiddleware(app, config, clock=Clock())
+        call(m, scope())
+        call(m, scope())
+        assert app.calls == 2
+
+
+def test_from_env(monkeypatch):
+    monkeypatch.setenv("T_RESPONSE_CACHE_TTL_S", "60")
+    monkeypatch.setenv("T_RESPONSE_CACHE_MAX_MB", "1")
+    monkeypatch.setenv("T_RESPONSE_CACHE_PREFIXES", "/a, /b")
+    c = ResponseCacheConfig.from_env("T", prefixes=("/x",))
+    assert (c.ttl_s, c.max_bytes, c.prefixes, c.enabled) == (
+        60.0,
+        1024 * 1024,
+        ("/a", "/b"),
+        True,
+    )
+    monkeypatch.setenv("T_RESPONSE_CACHE_ENABLED", "false")
+    assert ResponseCacheConfig.from_env("T", prefixes=("/x",)).enabled is False

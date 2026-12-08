@@ -97,6 +97,11 @@ def main() -> None:
         help="Skip videos shorter than this many seconds (default: 120)",
     )
     parser.add_argument("--days", type=int, default=None, help="Only videos newer than N days")
+    parser.add_argument(
+        "--title-regex",
+        default=None,
+        help="Keep only videos whose title matches (case-insensitive); for shared regional channels (#2209)",
+    )
     parser.add_argument("--skip-transcripts", action="store_true")
     parser.add_argument(
         "--transcript-delay",
@@ -178,6 +183,7 @@ def main() -> None:
         transcript_delay=args.transcript_delay,
         cookies_file=cookies,
         proxy_url=proxy,
+        title_regex=args.title_regex,
     )
 
     jurisdiction = {

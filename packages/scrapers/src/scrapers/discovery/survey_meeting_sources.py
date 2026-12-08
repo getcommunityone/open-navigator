@@ -402,6 +402,23 @@ class PgWarehouse:
             )
         return len(rows)
 
+    def record_history(self, results: Sequence["GovernmentResult"]) -> None:
+        """Date what the survey found in ``bronze_jurisdiction_meeting_source_history`` (#1824).
+
+        The current table above is still rewritten as before. A government whose own site
+        could not be read (blocked, unreachable, missing) and gave no source is left alone.
+        """
+        from scrapers.discovery.meeting_source_history import FoundSource, MeetingSourceHistory
+
+        hist = MeetingSourceHistory(self._conn)
+        hist.ensure_table()
+        for r in results:
+            if not r.sources and r.website_status != "ok":
+                logger.info("{}: own site {}; history left as is", r.government.jurisdiction_id, r.website_status)
+                continue
+            found = [FoundSource(s.platform, s.url, s.found_on) for s in r.sources]
+            hist.record_survey(r.government.jurisdiction_id, found)
+
     def close(self) -> None:
         self._conn.close()
 
@@ -1091,6 +1108,7 @@ async def run(args: argparse.Namespace, wh: Warehouse) -> dict[str, Any]:
     if args.apply:
         written = wh.write_rows(rows)  # type: ignore[attr-defined]
         logger.success("Upserted {} rows into {}", written, TABLE)
+        wh.record_history(results)  # type: ignore[attr-defined]
     else:
         logger.info("Dry run: {} rows not written (use --apply)", len(rows))
     return summary

@@ -1,4 +1,5 @@
-import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
+import { foldPlacePossessive, placeWithPossessive } from '../utils/captionPlace'
+import { lazy, Suspense, useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import api from '../lib/api'
@@ -49,6 +50,9 @@ import { useTopicReading } from '../hooks/useTopicReading'
 import { topicStateQuotes } from '../utils/topicStateQuotes'
 import StoryStatesMap from '../components/home/StoryStatesMap'
 import TopicCountyMap from '../components/stance/TopicCountyMap'
+import MapDrillBar from '../components/stance/MapDrillBar'
+import { useMapDrill } from '../hooks/useMapDrill'
+import { MAP_STATE_PARAM } from '../utils/mapDrill'
 import type { MapPassage } from '../components/stance/StoryDotMap'
 import { overviewLead } from '../utils/overviewLead'
 import TimelineChart from '../components/stance/TimelineChart'
@@ -75,6 +79,17 @@ import LocalActionsTracker from '../components/stance/LocalActionsTracker'
 import PositionBreakdown from '../components/stance/PositionBreakdown'
 import { fetchTopicLegislation, fetchTopicLocalActions } from '../api/topicPolicy'
 import UpcomingPanel from '../components/stance/UpcomingPanel'
+import BallotMeasuresPanel from '../components/stance/BallotMeasuresPanel'
+import MovingPanel from '../components/stance/MovingPanel'
+import { useTopicConferences } from '../hooks/useTopicConferences'
+import { conferencesAvailability, conferencesHeadline } from '../utils/topicConferences'
+import LocalGroupsPanel from '../components/stance/LocalGroupsPanel'
+import { useTopicLocalGroups } from '../hooks/useTopicLocalGroups'
+import { LOCAL_GROUPS_TOPIC, localGroupsAvailability } from '../utils/topicLocalGroups'
+import { useTopicMoving } from '../hooks/useTopicMoving'
+import { movingAvailability, movingHeadline } from '../utils/topicMoving'
+import { useTopicBallotMeasures } from '../hooks/useTopicBallotMeasures'
+import { ballotAvailability, ballotHeadline } from '../utils/ballotMeasures'
 import NextStepsPanel from '../components/stance/NextStepsPanel'
 import NewsBlock from '../components/stance/NewsBlock'
 import NonprofitsPanel from '../components/stance/NonprofitsPanel'
@@ -94,6 +109,9 @@ import { HOUSE_STYLE } from '../utils/houseTheme'
 import ScreenBoxes from '../components/stance/ScreenBoxes'
 import UpcomingBoxes from '../components/stance/UpcomingBoxes'
 import { actionsBoxes, billsBoxes, decidedBoxes, nonprofitsBoxes, recapBoxes, saidBoxes } from '../utils/screenBoxes'
+
+// Lazy: the panel pulls in leaflet, which needs `window` at import and is only wanted on the Conferences screen.
+const ConferencesPanel = lazy(() => import('../components/stance/ConferencesPanel'))
 
 /**
  * A topic story (#1013): one curated topic's meetings, told from the transcript record. Since #1224 it is told screen by
@@ -294,6 +312,8 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
           else n.delete('city')
           // A place change always restarts on Overview (#1367); never keep the old place's ?screen=.
           n.set('screen', 'overview')
+          // #2332: a new story place resets the map's own drill, so the map follows the place chosen.
+          n.delete(MAP_STATE_PARAM)
           return n
         },
         { replace: true },
@@ -383,6 +403,16 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
     retry: 1,
   })
 
+  // How voters decided (#2105): statewide ballot measures, tracked by state; the same cache entry as the screen's panel.
+  const ballot = useTopicBallotMeasures(def.slug, stateCode)
+  // Where it's moving (#2182): places active on it in the last weeks; the same cache entry as the screen's panel.
+  const moving = useTopicMoving(def.slug, stateCode)
+  // Conferences (#2189): the same cache entry as the screen's panel.
+  const conferences = useTopicConferences(def.slug, stateCode)
+  // Local groups against Flock cameras (#2235): only on the license plate reader story; the same cache entry as the panel.
+  const hasGroups = def.slug === LOCAL_GROUPS_TOPIC
+  const groupsCity = stateCode ? (city ?? cityAsked) : null
+  const localGroups = useTopicLocalGroups(def.slug, stateCode, groupsCity, hasGroups)
   // What's coming up (#1302): the same query (and cache entry) as the screen's panel.
   const upcoming = useTopicUpcoming(def.slug, stateCode, city)
   // Who's working on this (#1345): the same query (and cache entry) as the screen's panel.
@@ -399,12 +429,16 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
   const named = (companies.data ?? []).filter((c) => c.meetings + c.decisions > 0)
   const loadOf = (q: { isPending: boolean; isError: boolean }): LoadState => (q.isPending ? 'loading' : q.isError ? 'error' : 'ready')
   const availability: Partial<Record<TopicScreenId, ScreenAvailability>> = {
+    moving: movingAvailability(loadOf(moving), moving.data),
     upcoming: upcomingAvailability(loadOf(upcoming), upcoming.data),
+    conferences: conferencesAvailability(loadOf(conferences), conferences.data),
     nonprofits: nonprofitsAvailability(loadOf(nonprofits), nonprofits.data),
+    groups: localGroupsAvailability(def.slug, hasGroups ? loadOf(localGroups) : 'ready', localGroups.data),
     outcomes: outcomesAvailability(loadOf(outcomes), outcomes.data),
     timeline: avail(captionQ, () => meetingCount > 0),
     positions: positionsAvailability(loadOf(captionQ), counts),
     bills: billsAvailability(loadOf(legislation), legislation.data, stateCode),
+    ballot: ballotAvailability(loadOf(ballot), ballot.data),
     actions: actionsAvailability(loadOf(localActions), localActions.data),
     companies: def.companiesPath ? avail(companies, () => named.length > 0) : 'absent',
     said: avail(meetings, () => total > 0),
@@ -459,12 +493,15 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
       : ['No meetings on record about ', { blank: 'topic' }, ' across ', { blank: 'place' }, ' yet.']
     : caption.template
   // The topic is always a control in the title (#1224), even when the conclusion's words don't name it.
-  const titleTemplate = withTopicBlank(template, topicWord)
+  // #2240: "America’s ▾ meetings …": a possessive after the place goes inside the place control.
+  const folded = foldPlacePossessive(withTopicBlank(template, topicWord))
+  const titleTemplate = folded.template
   const placeWord = city && stateName ? `${city}, ${stateName}` : (stateName ?? 'America')
-  const placeDisplay = noMeetings ? placeWord : caption.place
+  const placeDisplay = placeWithPossessive(noMeetings ? placeWord : caption.place, folded.possessive)
   const subhead = noMeetings ? null : captionSubhead(caption, def.slug, scope)
   // The Overview says "where it came up" once (#1349): its headline. A subhead or lede that only restates it is dropped.
-  const lead = overviewLead(subhead, def.lede)
+  // A rising headline (#2513) names a trend, so the topic's lede still says something under it.
+  const lead = overviewLead(subhead, def.lede, caption.kind !== 'state_rising' || noMeetings)
   const basis = caption.basis
   // Close and the last screen's Done go home, keeping the scope (owner 2026-11-27: readers pick the next story there).
   const homeHref = storyCloseHref(def.slug, scopeQ)
@@ -478,9 +515,21 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
   const whereHeading = city && stateName ? `in ${city}, ${stateName}` : stateName ? `in ${stateName}` : 'across America'
   const decisionsSearch = `/search?types=decisions&topic_id=${def.topicId}&sort=date_desc${stateCode ? `&state=${stateCode}` : ''}${stateCode && city ? `&city=${encodeURIComponent(city)}` : ''}`
 
+  // The map drills on its own (#2332, as #2304 on the home cards): `map_state` is the state the map shows, the story keeps its
+  // scope, and that state's story is a separate link (MapDrillBar). No map click opens or narrows the story.
+  const mapDrill = useMapDrill()
+  const mapState = mapDrill.state ?? stateCode
+  const mapOnly = mapDrill.state != null && mapDrill.state !== stateCode
+  const storyHref = (code: string) => `/stories/${def.slug}?${carryReading(new URLSearchParams({ state: code, screen: 'overview' })).toString()}`
+  // "United States": a map drilled past the story steps back out; on a state story it widens the story, as on the home cards.
+  const mapToCountry = () => (stateCode && !mapOnly ? applyPlace(null, null) : mapDrill.open(null))
+
   // The national box map; at state scope, the outline kept when no meeting there can be placed on a county (#1349).
   const statesMap = (
     <StoryStatesMap
+      onMapState={mapDrill.open}
+      siteLayer={def.slug === 'data-centers'}
+      cameraLayer={def.slug === 'license-plate-readers'}
       byState={national.data?.states}
       quotes={quotes}
       highlight={stateCode}
@@ -488,7 +537,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
       zoom={stateCode ? { stateCode } : null}
       // The count the page's own caption facts give for the scope (#1760), so the map's title and the basis line agree.
       officialsTotal={facts?.disagreement_meetings ?? null}
-      href={(code) => `/stories/${def.slug}?${carryReading(new URLSearchParams({ state: code, screen: 'overview' })).toString()}`}
+      href={storyHref}
       subject={subject}
       stance={stance}
       positionReading={positionReading}
@@ -565,9 +614,12 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
                 <p className="stance-nodata" role="status">
                   The map could not be loaded right now.
                 </p>
-              ) : stateCode ? (
+              ) : mapState ? (
                 // A chosen state (#1349): its counties with a ring for each town where the topic came up, like the Data
-                // Center Story. The state outline is kept only when none of its meetings can be placed.
+                // Center Story. The state outline is kept only when none of its meetings can be placed. #2332: also when only
+                // the map was drilled, with that state's story a link.
+                <>
+                {mapOnly && <MapDrillBar stateCode={mapState} onCountry={mapToCountry} storyHref={storyHref(mapState)} />}
                 <TopicCountyMap
                   topicId={def.topicId}
                   topicSlug={def.slug}
@@ -578,30 +630,38 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
                   readingNotes={readingNotes}
                   proposition={propositionParam}
                   question={reading.propositionLabel}
-                  stateCode={stateCode}
-                  scopeCity={city ?? cityAsked}
-                  scopeLabel={stateLabel}
+                  stateCode={mapState}
+                  scopeCity={mapOnly ? null : (city ?? cityAsked)}
+                  scopeLabel={mapOnly ? (STATE_CODE_TO_NAME[mapState] ?? mapState) : stateLabel}
                   subject={topicWord}
                   positions={words}
-                  passages={mapPassages}
+                  passages={mapOnly ? undefined : mapPassages}
                   labelledBy="story-h-overview"
-                  onPickState={(code) => applyPlace(code, null)}
+                  onPickState={(code) => (code ? mapDrill.open(code) : mapToCountry())}
                   // #1978 (owner: "like data explorer"): a county click lists the county's meetings on the topic, as on the
                   // Data Center Story; its towns are buttons that open the town's story (pushed, so Back returns, as #1959 did).
-                  onTown={(c) => {
-                    const p = carryReading(new URLSearchParams({ state: stateCode, screen: 'overview' }))
+                  // #2332: only on the story's own state; a ring click opens the list, never the story.
+                  onTown={mapOnly ? undefined : (c) => {
+                    const p = carryReading(new URLSearchParams({ state: mapState, screen: 'overview' }))
                     if (c) p.set('city', c)
                     navigate(`/stories/${def.slug}?${p.toString()}`)
                   }}
                   fallback={statesMap}
                 />
+                </>
               ) : (
                 statesMap
               )}
-              {!stateCode && <p className="stance-note">Drawn by state: choose a state to narrow the story to it.</p>}
+              {!mapState && <p className="stance-note">Drawn by state: click a state to see its counties.</p>}
               <NewsBlock topic={def.slug} stateCode={stateCode} city={city} scopeLabel={label} />
             </>
           ),
+        }
+      case 'moving':
+        return {
+          headline: loadingOr(moving, 'places', () => movingHeadline(moving.data, topicWord, stateName ?? null)),
+          context: `The places where it came up at a meeting in the last weeks, strongest first: where a body acted on it, where the public spoke on both sides, then where it is on an agenda. Each links the meeting it rests on.${city && stateName ? ` Places are listed for the whole state, so this shows ${stateName}.` : ''}`,
+          right: <MovingPanel topic={def.slug} stateCode={stateCode} scopeLabel={stateLabel} subject={subject} />,
         }
       case 'upcoming':
         return {
@@ -618,6 +678,22 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
               basePath={`/stories/${def.slug}`}
             />
           ),
+        }
+      case 'conferences':
+        return {
+          headline: loadingOr(conferences, 'conferences', () => conferencesHeadline(conferences.data, stateName ?? null)),
+          context: `National and state conferences on homelessness and housing, where people working on it meet. Each links its organizer; the list is read daily from CoC Alliance.${stateName ? ` National conferences are kept in a state's view.` : ''}`,
+          right: (
+            <Suspense fallback={<p className="sc-note" role="status">Loading conferences…</p>}>
+              <ConferencesPanel topic={def.slug} stateCode={stateCode} scopeLabel={stateLabel} />
+            </Suspense>
+          ),
+        }
+      case 'groups':
+        return {
+          headline: 'Local groups organizing against Flock cameras',
+          context: `Independent groups that organize against Flock cameras, listed by DeFlock. Each name links to the group's own page. The groups are not affiliated with DeFlock or with us.`,
+          right: <LocalGroupsPanel topic={def.slug} stateCode={stateCode} city={groupsCity} />,
         }
       case 'nonprofits':
         return {
@@ -733,6 +809,12 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
           right: <LegislationMap topic={def.slug} stateCode={stateCode ?? undefined} scopeLabel={stateLabel} subject={subject} />,
         }
       }
+      case 'ballot':
+        return {
+          headline: loadingOr(ballot, 'ballot measures', () => ballotHeadline(ballot.data, topicWord, stateName ?? null)),
+          context: `How voters decided statewide measures on it, from the NCSL Statewide Ballot Measures Database. A separate signal from the meetings: a few speakers and a whole electorate are not the same evidence, so the meeting map keeps its own colours.${city && stateName ? ` Ballot measures are statewide, so this shows ${stateName}.` : ''}`,
+          right: <BallotMeasuresPanel topic={def.slug} stateCode={stateCode} scopeLabel={stateLabel} subject={subject} />,
+        }
       case 'actions': {
         const A = localActions.data
         const w = actionLabels(def.slug)

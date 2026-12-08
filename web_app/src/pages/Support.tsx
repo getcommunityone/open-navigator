@@ -18,7 +18,7 @@ export const GET_INVOLVED = [
   {
     key: 'volunteer',
     title: 'Volunteer',
-    body: 'Help build Open Navigator. Our volunteer project, with its open roles, is on DemocracyLab.',
+    body: 'Help build CommunityOne Navigator. Our volunteer project, with its open roles, is on DemocracyLab.',
     cta: 'Volunteer on DemocracyLab',
     href: DEMOCRACYLAB_PROJECT_URL,
     external: true,

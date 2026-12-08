@@ -1,0 +1,1028 @@
+- generic [ref=f1e2]:
+  - link "Skip to main content" [ref=f1e3] [cursor=pointer]:
+    - /url: "#main-content"
+  - generic [ref=f1e4]:
+    - banner [ref=f1e5]:
+      - generic [ref=f1e6]:
+        - link "Open Navigator home" [ref=f1e7] [cursor=pointer]:
+          - /url: /
+          - generic [aria-hidden] [ref=f1e8]: C1
+          - generic [ref=f1e9]:
+            - generic [ref=f1e10]: Open Navigator
+            - generic [ref=f1e11]: by CommunityOne
+        - group "Place for this page" [ref=f1e13]:
+          - button "Find your town" [ref=f1e14] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e15]: 📍
+        - navigation "Main" [ref=f1e17]:
+          - link "Data Stories" [ref=f1e18] [cursor=pointer]:
+            - /url: /stories
+          - link "How It Works" [ref=f1e19] [cursor=pointer]:
+            - /url: /#how-it-works
+        - generic [ref=f1e20]:
+          - link "Search meetings and stories" [ref=f1e21] [cursor=pointer]:
+            - /url: /#search
+          - link "Open search filters" [ref=f1e25] [cursor=pointer]:
+            - /url: /search
+        - button "Register/Login" [ref=f1e29] [cursor=pointer]
+      - generic "Trending topics" [ref=f1e33]:
+        - generic [aria-hidden] [ref=f1e34]: ↗
+        - generic [ref=f1e36]:
+          - link "Data centers" [ref=f1e37] [cursor=pointer]:
+            - /url: /stories/data-centers
+            - text: Data centers
+            - generic [aria-hidden] [ref=f1e38]: +
+          - link "Homelessness and shelters" [ref=f1e74] [cursor=pointer]:
+            - /url: /stories/homelessness-and-shelters
+            - text: Homelessness and shelters
+            - generic [aria-hidden] [ref=f1e75]: +
+          - link "Traffic safety" [ref=f1e76] [cursor=pointer]:
+            - /url: /stories/traffic-safety
+            - text: Traffic safety
+            - generic [aria-hidden] [ref=f1e77]: +
+          - link "Parks funding" [ref=f1e78] [cursor=pointer]:
+            - /url: /stories/parks-funding
+            - text: Parks funding
+            - generic [aria-hidden] [ref=f1e79]: +
+          - link "Bike lanes" [ref=f1e80] [cursor=pointer]:
+            - /url: /stories/bike-lanes
+            - text: Bike lanes
+            - generic [aria-hidden] [ref=f1e81]: +
+          - link "Drugs and overdoses" [ref=f1e82] [cursor=pointer]:
+            - /url: /stories/drugs-and-overdoses
+            - text: Drugs and overdoses
+            - generic [aria-hidden] [ref=f1e83]: +
+          - link "Gun control" [ref=f1e84] [cursor=pointer]:
+            - /url: /stories/guns
+            - text: Gun control
+            - generic [aria-hidden] [ref=f1e85]: +
+          - link "Animal shelters" [ref=f1e86] [cursor=pointer]:
+            - /url: /stories/animal-shelters
+            - text: Animal shelters
+            - generic [aria-hidden] [ref=f1e87]: +
+          - link "Violent crime" [ref=f1e88] [cursor=pointer]:
+            - /url: /stories/violent-crime
+            - text: Violent crime
+            - generic [aria-hidden] [ref=f1e89]: +
+          - link "Pickleball" [ref=f1e90] [cursor=pointer]:
+            - /url: /stories/pickleball
+            - text: Pickleball
+            - generic [aria-hidden] [ref=f1e91]: +
+          - link "Fire and EMS" [ref=f1e92] [cursor=pointer]:
+            - /url: /stories/fire-and-ems
+            - text: Fire and EMS
+            - generic [aria-hidden] [ref=f1e93]: +
+          - link "Short-term rentals" [ref=f1e94] [cursor=pointer]:
+            - /url: /stories/short-term-rentals
+            - text: Short-term rentals
+            - generic [aria-hidden] [ref=f1e95]: +
+          - link "Domestic violence" [ref=f1e96] [cursor=pointer]:
+            - /url: /stories/domestic-violence
+            - text: Domestic violence
+            - generic [aria-hidden] [ref=f1e97]: +
+          - link "Police staffing" [ref=f1e98] [cursor=pointer]:
+            - /url: /stories/police-staffing
+            - text: Police staffing
+            - generic [aria-hidden] [ref=f1e99]: +
+        - button "Previous topics" [ref=f1e100] [cursor=pointer]
+    - generic [ref=f1e40]:
+      - main [ref=f1e41]:
+        - generic [ref=f1e103]:
+          - generic [ref=f1e104]:
+            - heading [level=1] [ref=f1e107]:
+              - text: What did local meetings in
+              - button "the United States" [ref=f1e110] [cursor=pointer]:
+                - text: the United States
+                - generic [aria-hidden]: ▾
+              - text: say about
+              - generic [ref=f1e111]:
+                - generic [ref=f1e112]:
+                  - combobox "Topic" [ref=f1e113] [cursor=pointer]:
+                    - option "Data centers"
+                    - option "Short-term rentals"
+                    - option "Flock and license plate readers"
+                    - option "gun control" [selected]
+                    - option "Pickleball"
+                    - option "Bike lanes"
+                    - option "Water fluoridation"
+                    - option "Water, sewer and stormwater"
+                    - option "Budget"
+                    - option "Affordable housing"
+                    - option "Children, youth and childcare"
+                    - option "Homelessness and shelters"
+                    - option "Parks funding"
+                    - option "Animal shelters"
+                    - option "Immigration and sanctuary"
+                    - option "Waste management"
+                    - option "Land use"
+                    - option "Development projects"
+                    - option "Local taxation"
+                    - option "Parking"
+                    - option "Traffic safety"
+                    - option "Drugs and overdoses"
+                    - option "Violent crime"
+                    - option "Fire and EMS"
+                    - option "School safety"
+                    - option "Domestic violence"
+                    - option "Theft and break-ins"
+                    - option "Police staffing"
+                    - option "Youth crime"
+                    - option "Annexation process"
+                    - option "Debt and bonds"
+                    - option "Alcohol licensing"
+                    - option "Public libraries"
+                    - option "Salary and compensation"
+                    - option "Public transit"
+                    - option "Tree management"
+                    - option "Zoning regulations"
+                    - option "Sports facilities"
+                    - option "Swimming pools"
+                    - option "Street lighting"
+                    - option "Duplexes and missing middle housing"
+                    - option "Downtown development"
+                    - option "Climate sustainability"
+                    - option "Public art"
+                    - option "Gas stations and travel centers"
+                    - option "Signage regulations"
+                    - option "Events and celebrations"
+                    - option "Sidewalk infrastructure"
+                    - option "Tenant issues"
+                    - option "Roundabouts"
+                    - option "Building setbacks"
+                    - option "Business licensing"
+                    - option "Airport operations"
+                    - option "Cannabis regulation"
+                    - option "Fencing issues"
+                    - option "Solar farms"
+                    - option "Speed bumps"
+                    - option "Homeless encampments"
+                    - option "Artificial turf fields"
+                    - option "Road diets"
+                    - option "Opioid settlement"
+                    - option "Battery storage facilities"
+                    - option "Backyard chickens"
+                    - option "Speed and red-light cameras"
+                  - generic [aria-hidden]: ▾
+                - text: "?"
+            - paragraph [ref=f1e114]: Overview
+            - button "Share this story" [ref=f1e115] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f1e119]: Share
+            - button "Close story" [ref=f1e120] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f1e121]: ×
+              - generic [aria-hidden] [ref=f1e122]: Close
+            - navigation "Story screens" [ref=f1e123]:
+              - list [ref=f1e124]:
+                - listitem [ref=f1e125]:
+                  - 'button "1 of 12: Overview" [ref=f1e126] [cursor=pointer]'
+                - listitem [ref=f1e128]:
+                  - 'button "2 of 12: Coming up" [ref=f1e129] [cursor=pointer]'
+                - listitem [ref=f1e131]:
+                  - 'button "3 of 12: Nonprofits" [ref=f1e132] [cursor=pointer]'
+                - listitem [ref=f1e134]:
+                  - 'button "4 of 12: What happened" [ref=f1e135] [cursor=pointer]'
+                - listitem [ref=f1e137]:
+                  - 'button "5 of 12: Over time" [ref=f1e138] [cursor=pointer]'
+                - listitem [ref=f1e140]:
+                  - 'button "6 of 12: Who spoke" [ref=f1e141] [cursor=pointer]'
+                - listitem [ref=f1e143]:
+                  - 'button "7 of 12: State bills" [ref=f1e144] [cursor=pointer]'
+                - listitem [ref=f1e146]:
+                  - 'button "8 of 12: Votes" [ref=f1e147] [cursor=pointer]'
+                - listitem [ref=f1e149]:
+                  - 'button "9 of 12: What was said" [ref=f1e150] [cursor=pointer]'
+                - listitem [ref=f1e152]:
+                  - 'button "10 of 12: Decisions" [ref=f1e153] [cursor=pointer]'
+                - listitem [ref=f1e155]:
+                  - 'button "11 of 12: What you can do" [ref=f1e156] [cursor=pointer]'
+                - listitem [ref=f1e158]:
+                  - 'button "12 of 12: Recap" [ref=f1e159] [cursor=pointer]'
+              - generic [ref=f1e161]: Eleven to go
+          - paragraph [ref=f1e162]: Overview, 1 of 12.
+          - generic [ref=f1e164]:
+            - region "Where gun control came up, state by state." [ref=f1e166]:
+              - generic [ref=f1e167]:
+                - generic [ref=f1e168]:
+                  - paragraph [ref=f1e170]: Overview
+                  - generic [ref=f1e171]:
+                    - heading "Where gun control came up, state by state." [level=2] [ref=f1e172]:
+                      - generic [ref=f1e173]: Where
+                      - generic [ref=f1e175]: gun
+                      - generic [ref=f1e177]: control
+                      - generic [ref=f1e179]: came
+                      - generic [ref=f1e181]: up,
+                      - generic [ref=f1e183]: state
+                      - generic [ref=f1e185]: by
+                      - generic [ref=f1e187]: state.
+                    - paragraph [ref=f1e189]: Counted from local meeting recordings and transcripts that mention the topic.
+                  - paragraph [ref=f1e191]: Firearm rules, gun shows and ranges, and gunshot detection, as councils weigh them, in the words said at the meeting.
+                - generic [ref=f1e193]:
+                  - status [ref=f1e194]:
+                    - generic [ref=f1e195]: Loading the map…
+                  - paragraph [ref=f1e196]: "Drawn by state: choose a state to narrow the story to it."
+                  - generic [ref=f1e197]:
+                    - paragraph [ref=f1e198]: In the news · National
+                    - status [ref=f1e199]: No local-government news found for National yet.
+            - region "1 meeting or hearing on the calendar where gun control could come up, the next on Dec 8." [ref=f1e201]:
+              - generic [ref=f1e202]:
+                - generic [ref=f1e203]:
+                  - paragraph [ref=f1e205]: Coming up
+                  - generic [ref=f1e206]:
+                    - heading "1 meeting or hearing on the calendar where gun control could come up, the next on Dec 8." [level=2] [ref=f1e207]:
+                      - generic [ref=f1e208]: "1"
+                      - generic [ref=f1e210]: meeting
+                      - generic [ref=f1e212]: or
+                      - generic [ref=f1e214]: hearing
+                      - generic [ref=f1e216]: "on"
+                      - generic [ref=f1e218]: the
+                      - generic [ref=f1e220]: calendar
+                      - generic [ref=f1e222]: where
+                      - generic [ref=f1e224]: gun
+                      - generic [ref=f1e226]: control
+                      - generic [ref=f1e228]: could
+                      - generic [ref=f1e230]: come
+                      - generic [ref=f1e232]: up,
+                      - generic [ref=f1e234]: the
+                      - generic [ref=f1e236]: next
+                      - generic [ref=f1e238]: "on"
+                      - generic [ref=f1e240]: Dec
+                      - generic [ref=f1e242]: "8."
+                    - paragraph [ref=f1e244]: Scheduled meetings and public hearings from today on, with the agenda, livestream or notice to take part, and the state bills still open. Nothing here is estimated.
+                  - button "Back" [ref=f1e246] [cursor=pointer]: ← Back
+                - generic [ref=f1e247]:
+                  - figure "1 meeting ahead across America; the next is Dec 8" [ref=f1e248]:
+                    - img "Upcoming items by week, the next 30 days" [ref=f1e250]:
+                      - generic "Week of Dec 6" [ref=f1e251]:
+                        - 'generic "Dec 8: Tuesday, 12-08-2026 City Council, Regular Meeting" [ref=f1e252]'
+                      - generic "Week of Dec 13" [ref=f1e253]
+                      - generic "Week of Dec 20" [ref=f1e254]
+                      - generic "Week of Dec 27" [ref=f1e255]
+                      - generic "Week of Jan 3" [ref=f1e256]
+                    - generic [aria-hidden] [ref=f1e257]:
+                      - generic [ref=f1e258]: Dec 6
+                      - generic [ref=f1e259]: +30 days
+                    - list [ref=f1e260]:
+                      - listitem [ref=f1e261]:
+                        - text: Scheduled meeting
+                        - generic [ref=f1e263]: "1"
+                  - generic [ref=f1e264]:
+                    - paragraph [ref=f1e265]: Coming up on gun control · National
+                    - list [ref=f1e266]:
+                      - listitem [ref=f1e267]:
+                        - generic [ref=f1e268]: Dec 8, 2026
+                        - generic [ref=f1e270]
+                    - generic [ref=f1e280]:
+                      - paragraph [ref=f1e281]: State bills still open (1,892)
+                      - list [ref=f1e282]:
+                        - listitem [ref=f1e283]
+                        - listitem [ref=f1e288]
+                        - listitem [ref=f1e293]
+                        - listitem [ref=f1e298]
+                        - listitem [ref=f1e303]
+                      - paragraph [ref=f1e308]: The 5 furthest along are listed; the State bills screen has them all.
+                    - paragraph [ref=f1e309]: Only items with a real date from Dec 6, 2026 on. A meeting is listed when its posted agenda names the topic, an official notice lists a hearing, or the same government discussed it in a recorded meeting in the last two years (its agenda isn't posted yet). A nonprofit event is one a nonprofit tied to the topic publishes on its own website. Bills show their last recorded action; the newest action in our copy is from May 4, 2026. Calendars last checked Dec 4, 2026.
+            - region "3,550 nonprofits on record working on gun control; 12 named in a meeting on it." [ref=f1e311]:
+              - generic [ref=f1e312]:
+                - generic [ref=f1e313]:
+                  - paragraph [ref=f1e315]: Nonprofits
+                  - generic [ref=f1e316]:
+                    - heading "3,550 nonprofits on record working on gun control; 12 named in a meeting on it." [level=2] [ref=f1e317]:
+                      - generic [ref=f1e318]: 3,550
+                      - generic [ref=f1e320]: nonprofits
+                      - generic [ref=f1e322]: "on"
+                      - generic [ref=f1e324]: record
+                      - generic [ref=f1e326]: working
+                      - generic [ref=f1e328]: "on"
+                      - generic [ref=f1e330]: gun
+                      - generic [ref=f1e332]: control;
+                      - generic [ref=f1e334]: "12"
+                      - generic [ref=f1e336]: named
+                      - generic [ref=f1e338]: in
+                      - generic [ref=f1e340]: a
+                      - generic [ref=f1e342]: meeting
+                      - generic [ref=f1e344]: "on"
+                      - generic [ref=f1e346]: it.
+                    - paragraph [ref=f1e348]: "Nonprofits tied to the topic by the record: named in a meeting on it, a 990 mission or name that names it, or an IRS category in its field. Strongest evidence first, from IRS and Form 990 filings."
+                  - button "Back" [ref=f1e350] [cursor=pointer]: ← Back
+                - generic [ref=f1e351]:
+                  - 'figure "National: 3,550 nonprofits, most tied by name names it (3,419)" [ref=f1e352]':
+                    - img "3,550 nonprofits, one box for 89" [ref=f1e354]
+                    - list [ref=f1e395]:
+                      - listitem [ref=f1e396]:
+                        - text: Named in a meeting
+                        - generic [ref=f1e398]: "12"
+                      - listitem [ref=f1e399]:
+                        - text: Mission names it
+                        - generic [ref=f1e401]: "119"
+                      - listitem [ref=f1e402]:
+                        - text: Name names it
+                        - generic [ref=f1e404]: 3,419
+                      - listitem [ref=f1e405]: 1 box = 89 nonprofits
+                  - generic [ref=f1e406]:
+                    - paragraph [ref=f1e407]: Nonprofits working on gun control · National
+                    - list [ref=f1e408]:
+                      - listitem [ref=f1e409]:
+                        - paragraph [ref=f1e410]
+                        - paragraph [ref=f1e412]: Seattle, WA · $8.8M revenue (2024)
+                        - paragraph [ref=f1e413]: Supports youth in reclaiming their purpose by shattering the school to prison pipeline and…
+                        - paragraph [ref=f1e414]: "Named in a meeting on gun control in Seattle on Feb 23, 2026:"
+                        - blockquote [ref=f1e415]
+                      - listitem [ref=f1e419]:
+                        - paragraph [ref=f1e420]
+                        - paragraph [ref=f1e422]: Mobile, AL · $1.6M revenue (2024)
+                        - paragraph [ref=f1e423]: Prevention & prosecution of child abuse
+                        - paragraph [ref=f1e424]: "Named in a meeting on gun control in Mobile on Oct 21, 2025:"
+                        - blockquote [ref=f1e425]
+                      - listitem [ref=f1e429]:
+                        - paragraph [ref=f1e430]
+                        - paragraph [ref=f1e432]: Mobile, AL · $954K revenue (2024)
+                        - paragraph [ref=f1e433]: To create and support one-to-one mentoring relationships that ignite the power and promise of youth.
+                        - paragraph [ref=f1e434]: "Named in a meeting on gun control in Mobile on Apr 8, 2026:"
+                        - blockquote [ref=f1e435]
+                        - link "Website →" [ref=f1e439] [cursor=pointer]:
+                          - /url: https://www.centralgulfbbbs.org/
+                    - button "Show all 20" [ref=f1e440] [cursor=pointer]
+                    - 'group "Nonprofits by how they are tied to gun control: Name names it leads with 3,419 of 3,550" [ref=f1e441]':
+                      - list "Nonprofits by how they are tied to gun control" [ref=f1e444]:
+                        - listitem [ref=f1e445]
+                        - listitem [ref=f1e451]
+                        - listitem [ref=f1e457]
+                      - list "Legend" [ref=f1e464]:
+                        - listitem [ref=f1e465]
+                    - paragraph [ref=f1e468]: Showing the 20 with the strongest evidence of 3,550.
+                    - paragraph [ref=f1e469]: From IRS and Form 990 records. A nonprofit is listed when it is named in a recorded meeting on gun control in its state, its 990 mission or its name names the topic, or its IRS category is the topic's field. A side is shown only when the organization's own name or mission states it. Revenue is the latest figure it reported, with the tax year.
+            - region "Across America, gun control came up in 7,560 meetings; local bodies voted or put it off in 553 and 188 named a state bill." [ref=f1e471]:
+              - generic [ref=f1e472]:
+                - generic [ref=f1e473]:
+                  - paragraph [ref=f1e475]: What happened
+                  - generic [ref=f1e476]:
+                    - heading "Across America, gun control came up in 7,560 meetings; local bodies voted or put it off in 553 and 188 named a state bill." [level=2] [ref=f1e477]:
+                      - generic [ref=f1e478]: Across
+                      - generic [ref=f1e480]: America,
+                      - generic [ref=f1e482]: gun
+                      - generic [ref=f1e484]: control
+                      - generic [ref=f1e486]: came
+                      - generic [ref=f1e488]: up
+                      - generic [ref=f1e490]: in
+                      - generic [ref=f1e492]: 7,560
+                      - generic [ref=f1e494]: meetings;
+                      - generic [ref=f1e496]: local
+                      - generic [ref=f1e498]: bodies
+                      - generic [ref=f1e500]: voted
+                      - generic [ref=f1e502]: or
+                      - generic [ref=f1e504]: put
+                      - generic [ref=f1e506]: it
+                      - generic [ref=f1e508]: "off"
+                      - generic [ref=f1e510]: in
+                      - generic [ref=f1e512]: "553"
+                      - generic [ref=f1e514]: and
+                      - generic [ref=f1e516]: "188"
+                      - generic [ref=f1e518]: named
+                      - generic [ref=f1e520]: a
+                      - generic [ref=f1e522]: state
+                      - generic [ref=f1e524]: bill.
+                    - paragraph [ref=f1e526]: From the meetings where it came up to what the public said, what local bodies did, the state bills and what is next. Tap a step to see its records.
+                  - button "Back" [ref=f1e528] [cursor=pointer]: ← Back
+                - generic [ref=f1e530]:
+                  - paragraph [ref=f1e531]: What happened next on gun control · National
+                  - list [ref=f1e532]:
+                    - listitem [ref=f1e533]:
+                      - generic [ref=f1e534]:
+                        - generic [ref=f1e535]: Meetings
+                        - generic [ref=f1e536]: 7,560
+                      - paragraph [ref=f1e562]: Meetings where gun control came up.
+                      - list [ref=f1e563]:
+                        - listitem [ref=f1e564]
+                        - listitem [ref=f1e569]
+                        - listitem [ref=f1e577]
+                      - button "See all →" [ref=f1e585] [cursor=pointer]
+                      - text: →
+                    - listitem [ref=f1e586]:
+                      - generic [ref=f1e587]:
+                        - generic [ref=f1e588]: The public
+                        - generic [ref=f1e589]: "434"
+                      - paragraph [ref=f1e592]: "Meetings where the public spoke: 95 mostly opposed, 142 both sides spoke and 197 mostly supportive."
+                      - list [ref=f1e593]:
+                        - listitem [ref=f1e594]
+                        - listitem [ref=f1e598]
+                        - listitem [ref=f1e602]
+                      - button "See all →" [ref=f1e606] [cursor=pointer]
+                      - text: →
+                    - listitem [ref=f1e607]:
+                      - generic [ref=f1e608]:
+                        - generic [ref=f1e609]: Officials
+                        - generic [ref=f1e610]: "553"
+                      - paragraph [ref=f1e614]: "Meetings where the body acted: 232 voted for a limit on firearms, 197 voted down a firearms limit, or approved a range or gun shop and 124 tabled or put off."
+                      - list [ref=f1e615]:
+                        - listitem [ref=f1e616]
+                        - listitem [ref=f1e620]
+                        - listitem [ref=f1e624]
+                      - button "See all →" [ref=f1e628] [cursor=pointer]
+                    - listitem [ref=f1e629]:
+                      - generic [ref=f1e630]:
+                        - generic [ref=f1e631]: State bills
+                        - generic [ref=f1e632]: 16,918
+                      - paragraph [ref=f1e658]: 1,387 enacted, 195 passed one chamber, 1,754 pending and 13,582 failed.
+                      - list [ref=f1e659]:
+                        - listitem [ref=f1e660]
+                        - listitem [ref=f1e664]
+                        - listitem [ref=f1e668]
+                      - button "See all →" [ref=f1e672] [cursor=pointer]
+                      - text: →
+                    - listitem [ref=f1e673]:
+                      - generic [ref=f1e674]:
+                        - generic [ref=f1e675]: Named a bill
+                        - generic [ref=f1e676]: "188"
+                      - paragraph [ref=f1e679]: Meetings that named 129 state bills by number.
+                      - list [ref=f1e680]:
+                        - listitem [ref=f1e681]
+                        - listitem [ref=f1e686]
+                        - listitem [ref=f1e691]
+                      - text: →
+                    - listitem [ref=f1e696]:
+                      - generic [ref=f1e697]:
+                        - generic [ref=f1e698]: What's next
+                        - generic [ref=f1e699]: 1,893
+                      - paragraph [ref=f1e707]: 1 meeting or hearing ahead and 1,892 state bills still open.
+                      - list [ref=f1e708]:
+                        - listitem [ref=f1e709]
+                      - button "See all →" [ref=f1e713] [cursor=pointer]
+                  - paragraph [ref=f1e714]: Counts are meetings, never speakers. The public's lean and what the body did are an AI (Jev) reading of each transcript, not official minutes. A meeting is tied to a state bill only when the transcript, a decision, the agenda or minutes write the bill's number, in the same state.
+            - region "How often gun control came up across America, year by year." [ref=f1e716]:
+              - generic [ref=f1e717]:
+                - generic [ref=f1e718]:
+                  - paragraph [ref=f1e720]: Over time
+                  - generic [ref=f1e721]:
+                    - heading "How often gun control came up across America, year by year." [level=2] [ref=f1e722]:
+                      - generic [ref=f1e723]: How
+                      - generic [ref=f1e725]: often
+                      - generic [ref=f1e727]: gun
+                      - generic [ref=f1e729]: control
+                      - generic [ref=f1e731]: came
+                      - generic [ref=f1e733]: up
+                      - generic [ref=f1e735]: across
+                      - generic [ref=f1e737]: America,
+                      - generic [ref=f1e739]: year
+                      - generic [ref=f1e741]: by
+                      - generic [ref=f1e743]: year.
+                    - paragraph [ref=f1e745]: Loading meeting counts…
+                  - button "Back" [ref=f1e747] [cursor=pointer]: ← Back
+                - generic [ref=f1e749]:
+                  - generic [ref=f1e750]:
+                    - group "Series" [ref=f1e752]:
+                      - button "Meetings" [ref=f1e753] [cursor=pointer]
+                      - button "Share of recorded meetings" [pressed] [ref=f1e754] [cursor=pointer]
+                    - paragraph [ref=f1e755]: "2022 has the most: 1,011 meetings that discussed gun control, 13.5% of all 7,509."
+                    - group "Gun control is up 32% as a share of the United States meetings in 2026 Show the numbers behind this title" [ref=f1e756]:
+                      - generic [ref=f1e758]:
+                        - text: Gun control is up 32% as a share of the United States meetings in 2026
+                        - button "Show the numbers behind this title" [ref=f1e759] [cursor=pointer]: i
+                      - generic [ref=f1e760]: Share of recorded meetings that discussed gun control, by year · National
+                      - generic [ref=f1e761]:
+                        - group "Box columns by year, National" [ref=f1e762]
+                        - 'group "Milestones, National: 1937 dated events. Use the arrow keys to move between them." [ref=f1e825]'
+                        - generic [ref=f1e4708]
+                      - list "Legend" [ref=f1e4716]:
+                        - listitem [ref=f1e4717]
+                        - listitem [ref=f1e4720]
+                        - listitem [ref=f1e4723]
+                    - paragraph [ref=f1e4726]: "Meetings in our record by year; recording coverage grew sharply in 2025–26, so the rise partly reflects coverage. The share divides by every recorded meeting in the same place and year. Only 957 meetings were recorded in 2024, so that year's count is not comparable. The share of recorded meetings still compares, so the chart opens on it; Meetings shows the counts. Hollow boxes are a share of fewer than 25 recorded meetings. No boxes are drawn for 2007: too few recorded meetings to say. 51 meetings have no date and are not on the line. Milestones are meetings where officials approved, denied, tabled or paused the item, as an AI read the transcript, and state bills enacted."
+                    - paragraph [ref=f1e4727]: Select a square on the track, then use the arrow keys to move between milestones.
+                    - button "Show data table ↓" [ref=f1e4728] [cursor=pointer]
+                  - group "Speakers whose own words on gun control were rated heated, by year of the meeting · National" [ref=f1e4730]:
+                    - group "Speakers whose own words on gun control were rated heated, by year of the meeting · National" [ref=f1e4733]:
+                      - 'img "2018: 36 of 53 rated speakers heated, average heat 3.5 of 5" [ref=f1e4734]':
+                        - generic [ref=f1e4735] [cursor=pointer]
+                        - generic [ref=f1e4736] [cursor=pointer]
+                        - generic [ref=f1e4737] [cursor=pointer]
+                        - generic [ref=f1e4738] [cursor=pointer]
+                        - generic [ref=f1e4739] [cursor=pointer]
+                        - generic [ref=f1e4740] [cursor=pointer]
+                        - generic [ref=f1e4741] [cursor=pointer]
+                        - generic [ref=f1e4742] [cursor=pointer]
+                        - generic [ref=f1e4743]: "2018"
+                        - generic [ref=f1e4744]: avg 3.5
+                        - generic [ref=f1e4745]: 53 rated
+                      - 'img "2019: 37 of 49 rated speakers heated, average heat 3.5 of 5" [ref=f1e4746]':
+                        - generic [ref=f1e4747] [cursor=pointer]
+                        - generic [ref=f1e4748] [cursor=pointer]
+                        - generic [ref=f1e4749] [cursor=pointer]
+                        - generic [ref=f1e4750] [cursor=pointer]
+                        - generic [ref=f1e4751] [cursor=pointer]
+                        - generic [ref=f1e4752] [cursor=pointer]
+                        - generic [ref=f1e4753] [cursor=pointer]
+                        - generic [ref=f1e4754] [cursor=pointer]
+                        - generic [ref=f1e4755]: "2019"
+                        - generic [ref=f1e4756]: avg 3.5
+                        - generic [ref=f1e4757]: 49 rated
+                      - 'img "2020: 27 of 34 rated speakers heated, average heat 3.6 of 5" [ref=f1e4758]':
+                        - generic [ref=f1e4759] [cursor=pointer]
+                        - generic [ref=f1e4760] [cursor=pointer]
+                        - generic [ref=f1e4761] [cursor=pointer]
+                        - generic [ref=f1e4762] [cursor=pointer]
+                        - generic [ref=f1e4763] [cursor=pointer]
+                        - generic [ref=f1e4764] [cursor=pointer]
+                        - generic [ref=f1e4765]: "2020"
+                        - generic [ref=f1e4766]: avg 3.6
+                        - generic [ref=f1e4767]: 34 rated
+                      - 'img "2021: 15 of 28 rated speakers heated, average heat 3.0 of 5" [ref=f1e4768]':
+                        - generic [ref=f1e4769] [cursor=pointer]
+                        - generic [ref=f1e4770] [cursor=pointer]
+                        - generic [ref=f1e4771] [cursor=pointer]
+                        - generic [ref=f1e4772]: "2021"
+                        - generic [ref=f1e4773]: avg 3.0
+                        - generic [ref=f1e4774]: 28 rated
+                      - 'img "2022: 20 of 44 rated speakers heated, average heat 2.6 of 5" [ref=f1e4775]':
+                        - generic [ref=f1e4776] [cursor=pointer]
+                        - generic [ref=f1e4777] [cursor=pointer]
+                        - generic [ref=f1e4778] [cursor=pointer]
+                        - generic [ref=f1e4779] [cursor=pointer]
+                        - generic [ref=f1e4780]: "2022"
+                        - generic [ref=f1e4781]: avg 2.6
+                        - generic [ref=f1e4782]: 44 rated
+                      - 'img "2023: 18 of 29 rated speakers heated, average heat 3.2 of 5" [ref=f1e4783]':
+                        - generic [ref=f1e4784] [cursor=pointer]
+                        - generic [ref=f1e4785] [cursor=pointer]
+                        - generic [ref=f1e4786] [cursor=pointer]
+                        - generic [ref=f1e4787] [cursor=pointer]
+                        - generic [ref=f1e4788]: "2023"
+                        - generic [ref=f1e4789]: avg 3.2
+                        - generic [ref=f1e4790]: 29 rated
+                      - 'img "2025: 18 of 21 rated speakers heated, average heat 3.9 of 5" [ref=f1e4791]':
+                        - generic [ref=f1e4792] [cursor=pointer]
+                        - generic [ref=f1e4793] [cursor=pointer]
+                        - generic [ref=f1e4794] [cursor=pointer]
+                        - generic [ref=f1e4795] [cursor=pointer]
+                        - generic [ref=f1e4796]: "2025"
+                        - generic [ref=f1e4797]: avg 3.9
+                        - generic [ref=f1e4798]: 21 rated
+                      - 'img "2026: 41 of 49 rated speakers heated, average heat 3.7 of 5" [ref=f1e4799]':
+                        - generic [ref=f1e4800] [cursor=pointer]
+                        - generic [ref=f1e4801] [cursor=pointer]
+                        - generic [ref=f1e4802] [cursor=pointer]
+                        - generic [ref=f1e4803] [cursor=pointer]
+                        - generic [ref=f1e4804] [cursor=pointer]
+                        - generic [ref=f1e4805] [cursor=pointer]
+                        - generic [ref=f1e4806] [cursor=pointer]
+                        - generic [ref=f1e4807] [cursor=pointer]
+                        - generic [ref=f1e4808] [cursor=pointer]
+                        - generic [ref=f1e4809]: "2026"
+                        - generic [ref=f1e4810]: avg 3.7
+                        - generic [ref=f1e4811]: 49 rated
+                    - list "Legend" [ref=f1e4813]:
+                      - listitem [ref=f1e4814]:
+                        - generic [ref=f1e4816]: 1 box = 5 heated speakers (heat 4 or 5 of 5); the top box may be partial
+                    - paragraph [ref=f1e4817]: Classifier ratings of public speakers' own words (meeting_speaker_topic_side). Years with fewer than 20 rated speakers are left out.
+                  - generic [ref=f1e4818]:
+                    - group "Sort the rows" [ref=f1e4820]:
+                      - button "By 2026" [pressed] [ref=f1e4821] [cursor=pointer]
+                      - button "By change" [ref=f1e4822] [cursor=pointer]
+                      - button "By 2025" [ref=f1e4823] [cursor=pointer]
+                    - group "Share of recorded meetings that discussed gun control, 2025 and 2026, by state · National" [ref=f1e4824]:
+                      - group "Dumbbell chart, 2025 against 2026, National" [ref=f1e4828]:
+                        - generic [ref=f1e4829]: 0.0%
+                        - generic [ref=f1e4831]: 6.3%
+                        - generic [ref=f1e4833]: 12.5%
+                        - generic [ref=f1e4835]: 18.8%
+                        - generic [ref=f1e4837]: 25.0%
+                        - 'img "New Mexico: 2025 2.9% (3 of 105 meetings), 2026 16.9% (13 of 77), change +14.0 percentage points" [ref=f1e4839] [cursor=pointer]'
+                        - 'img "Pennsylvania: 2025 3.6% (12 of 333 meetings), 2026 15.4% (41 of 267), change +11.8 percentage points" [ref=f1e4845] [cursor=pointer]'
+                        - 'img "Minnesota: 2025 1.4% (3 of 211 meetings), 2026 11.0% (39 of 353), change +9.6 percentage points" [ref=f1e4851] [cursor=pointer]'
+                        - 'img "North Carolina: 2025 5.1% (8 of 157 meetings), 2026 9.4% (90 of 962), change +4.3 percentage points" [ref=f1e4857] [cursor=pointer]'
+                        - 'img "Arkansas: 2025 4.5% (6 of 133 meetings), 2026 9.1% (7 of 77), change +4.6 percentage points" [ref=f1e4863] [cursor=pointer]'
+                        - 'img "Washington: 2025 5.8% (57 of 985 meetings), 2026 8.5% (71 of 840), change +2.7 percentage points" [ref=f1e4869] [cursor=pointer]'
+                        - 'img "Alaska: 2025 3.2% (3 of 94 meetings), 2026 8.3% (4 of 48), change +5.1 percentage points" [ref=f1e4875] [cursor=pointer]'
+                        - 'img "West Virginia: 2025 1.6% (1 of 63 meetings), 2026 8.3% (2 of 24), change +6.7 percentage points" [ref=f1e4881] [cursor=pointer]'
+                        - 'img "Kansas: 2025 2.0% (2 of 100 meetings), 2026 8.2% (6 of 73), change +6.2 percentage points" [ref=f1e4887] [cursor=pointer]'
+                        - 'img "California: 2025 6.0% (18 of 302 meetings), 2026 8.1% (67 of 831), change +2.1 percentage points" [ref=f1e4893] [cursor=pointer]'
+                        - 'img "Virginia: 2025 3.6% (11 of 302 meetings), 2026 8.0% (22 of 274), change +4.4 percentage points" [ref=f1e4899] [cursor=pointer]'
+                        - 'img "Colorado: 2025 2.0% (3 of 151 meetings), 2026 7.4% (21 of 285), change +5.4 percentage points" [ref=f1e4905] [cursor=pointer]'
+                      - list "Legend" [ref=f1e4912]:
+                        - listitem [ref=f1e4913]
+                        - listitem [ref=f1e4916]
+                        - listitem [ref=f1e4919]
+                        - listitem [ref=f1e4922]
+                    - button "Show all 47 states" [ref=f1e4925] [cursor=pointer]
+                    - paragraph [ref=f1e4926]: Each row divides meetings that discussed gun control by every recorded meeting in that state and year. 2026 is the year so far. Rows with fewer than 20 recorded meetings in either year, or fewer than 3 meetings on the topic across both, are left out (2 states).
+                    - button "Show data table ↓" [ref=f1e4927] [cursor=pointer]
+            - region "Loading who spoke…" [ref=f1e4929]:
+              - generic [ref=f1e4931]:
+                - paragraph [ref=f1e4933]: Who spoke
+                - generic [ref=f1e4934]:
+                  - heading "Loading who spoke…" [level=2] [ref=f1e4935]:
+                    - generic [ref=f1e4936]: Loading
+                    - generic [ref=f1e4938]: who
+                    - generic [ref=f1e4940]: spoke…
+                  - paragraph [ref=f1e4942]: "An AI read each meeting's transcript for the public's position: these are meetings, never counted speakers."
+                - button "Back" [ref=f1e4944] [cursor=pointer]: ← Back
+            - region "50 statehouses have taken up gun control since 1985." [ref=f1e4947]:
+              - generic [ref=f1e4948]:
+                - generic [ref=f1e4949]:
+                  - paragraph [ref=f1e4951]: State bills
+                  - generic [ref=f1e4952]:
+                    - heading "50 statehouses have taken up gun control since 1985." [level=2] [ref=f1e4953]:
+                      - generic [ref=f1e4954]: "50"
+                      - generic [ref=f1e4956]: statehouses
+                      - generic [ref=f1e4958]: have
+                      - generic [ref=f1e4960]: taken
+                      - generic [ref=f1e4962]: up
+                      - generic [ref=f1e4964]: gun
+                      - generic [ref=f1e4966]: control
+                      - generic [ref=f1e4968]: since
+                      - generic [ref=f1e4970]: "1985."
+                    - paragraph [ref=f1e4972]: 16,918 state bills in our copy of OpenStates, 1,387 enacted. Each state is coloured by the furthest any of its bills got; choose one to see its bills.
+                  - button "Back" [ref=f1e4974] [cursor=pointer]: ← Back
+                - generic [ref=f1e4975]:
+                  - 'figure "Across America: 16,918 state bills on record, most failed (13,582)" [ref=f1e4976]':
+                    - img "16,918 bills, one box for 423" [ref=f1e4978]
+                    - list [ref=f1e5019]:
+                      - listitem [ref=f1e5020]:
+                        - text: Enacted
+                        - generic [ref=f1e5022]: 1,387
+                      - listitem [ref=f1e5023]:
+                        - text: Passed one chamber
+                        - generic [ref=f1e5025]: "195"
+                      - listitem [ref=f1e5026]:
+                        - text: Pending
+                        - generic [ref=f1e5028]: 1,754
+                      - listitem [ref=f1e5029]:
+                        - text: Failed
+                        - generic [ref=f1e5031]: 13,582
+                      - listitem [ref=f1e5032]: 1 box = 423 bills
+                    - paragraph [ref=f1e5033]: Bills from every year in our copy of OpenStates; the map below draws the recent years.
+                  - generic [ref=f1e5034]:
+                    - group "Which bills" [ref=f1e5035]:
+                      - group "Period" [ref=f1e5036]:
+                        - button "2025–2026" [pressed] [ref=f1e5037] [cursor=pointer]
+                        - button "All years (1985–2026)" [ref=f1e5038] [cursor=pointer]
+                      - combobox "Direction of the bill" [ref=f1e5040]:
+                        - option "Every direction" [selected]
+                        - option "Restrict (1,231)"
+                        - option "Support (518)"
+                        - option "Other (1,209)"
+                    - paragraph [ref=f1e5041]: 2,958 bills in 50 states, 2025–2026.
+                    - group "2,958 state bills on gun control in 50 states; 34 states enacted · 2025–2026" [ref=f1e5042]:
+                      - generic [ref=f1e5045]: State bills on gun control by the furthest any bill got
+                      - generic [ref=f1e5046]:
+                        - group "Map of state bills on gun control" [ref=f1e5047]
+                        - paragraph [aria-hidden] [ref=f1e5099]: Tap or hover a state.
+                      - list "Legend" [ref=f1e5101]:
+                        - listitem [ref=f1e5102]
+                        - listitem [ref=f1e5105]
+                        - listitem [ref=f1e5108]
+                        - listitem [ref=f1e5111]
+                        - listitem [ref=f1e5114]
+                    - group [ref=f1e5117]:
+                      - generic "Every state with a bill (50)" [ref=f1e5118] [cursor=pointer]
+                    - paragraph [ref=f1e5119]: "From our copy of OpenStates: state bills whose subject tags, title or abstract name gun control. Colour is the furthest any bill got, from its own recorded actions. Direction comes from keyword rules on the title and abstract; a bill whose text doesn't say which way is counted as “direction not stated” and shown by status only. Omnibus bills that never name the topic in their title or abstract are missed."
+            - region "Across America, local bodies voted for a limit on firearms in 232 meetings and voted down a firearms limit, or approved a range or gun shop in 197." [ref=f1e5121]:
+              - generic [ref=f1e5122]:
+                - generic [ref=f1e5123]:
+                  - paragraph [ref=f1e5125]: Votes
+                  - generic [ref=f1e5126]:
+                    - heading "Across America, local bodies voted for a limit on firearms in 232 meetings and voted down a firearms limit, or approved a range or gun shop in 197." [level=2] [ref=f1e5127]:
+                      - generic [ref=f1e5128]: Across
+                      - generic [ref=f1e5130]: America,
+                      - generic [ref=f1e5132]: local
+                      - generic [ref=f1e5134]: bodies
+                      - generic [ref=f1e5136]: voted
+                      - generic [ref=f1e5138]: for
+                      - generic [ref=f1e5140]: a
+                      - generic [ref=f1e5142]: limit
+                      - generic [ref=f1e5144]: "on"
+                      - generic [ref=f1e5146]: firearms
+                      - generic [ref=f1e5148]: in
+                      - generic [ref=f1e5150]: "232"
+                      - generic [ref=f1e5152]: meetings
+                      - generic [ref=f1e5154]: and
+                      - generic [ref=f1e5156]: voted
+                      - generic [ref=f1e5158]: down
+                      - generic [ref=f1e5160]: a
+                      - generic [ref=f1e5162]: firearms
+                      - generic [ref=f1e5164]: limit,
+                      - generic [ref=f1e5166]: or
+                      - generic [ref=f1e5168]: approved
+                      - generic [ref=f1e5170]: a
+                      - generic [ref=f1e5172]: range
+                      - generic [ref=f1e5174]: or
+                      - generic [ref=f1e5176]: gun
+                      - generic [ref=f1e5178]: shop
+                      - generic [ref=f1e5180]: in
+                      - generic [ref=f1e5182]: "197."
+                    - paragraph [ref=f1e5184]: 553 meetings where a council or board acted on it, 124 of them put off, as an AI read the transcript.
+                  - button "Back" [ref=f1e5186] [cursor=pointer]: ← Back
+                - generic [ref=f1e5187]:
+                  - 'figure "National: bodies acted in 553 meetings; most often voted for a limit on firearms (232)" [ref=f1e5188]':
+                    - img "553 meetings, one box for 14" [ref=f1e5190]
+                    - list [ref=f1e5231]:
+                      - listitem [ref=f1e5232]:
+                        - text: Voted for a limit on firearms
+                        - generic [ref=f1e5234]: "232"
+                      - listitem [ref=f1e5235]:
+                        - text: Voted down a firearms limit, or approved a range or gun shop
+                        - generic [ref=f1e5237]: "197"
+                      - listitem [ref=f1e5238]:
+                        - text: Put off
+                        - generic [ref=f1e5240]: "124"
+                      - listitem [ref=f1e5241]: 1 box = 14 meetings
+                  - generic [ref=f1e5242]:
+                    - paragraph [ref=f1e5243]: Where local bodies acted on gun control · National
+                    - list "Totals" [ref=f1e5244]:
+                      - listitem [ref=f1e5245]:
+                        - button "232 Voted for a limit on firearms" [ref=f1e5246] [cursor=pointer]
+                      - listitem [ref=f1e5250]:
+                        - button "197 Voted down a firearms limit, or approved a range or gun shop" [ref=f1e5251] [cursor=pointer]
+                      - listitem [ref=f1e5255]:
+                        - button "124 Tabled or put off" [ref=f1e5256] [cursor=pointer]
+                    - 'group "553 meetings with a vote or delay on gun control: 232 voted for a limit on firearms" [ref=f1e5260]':
+                      - generic [ref=f1e5263]: Meetings with an action on gun control, by year · National
+                      - figure "Meetings per year; 3 more have no recorded date. Hover or tap a year for its counts." [ref=f1e5264]:
+                        - img "Meetings with an action on gun control, by year" [ref=f1e5265]
+                      - list "Legend" [ref=f1e5358]:
+                        - listitem [ref=f1e5359]
+                        - listitem [ref=f1e5362]
+                        - listitem [ref=f1e5365]
+                    - generic [ref=f1e5368]:
+                      - paragraph [ref=f1e5369]: By state (41)
+                      - list [ref=f1e5370]:
+                        - listitem "23 voted for a limit on firearms, 14 voted down a firearms limit, or approved a range or gun shop, 5 tabled or put off" [ref=f1e5371]
+                        - listitem "8 voted for a limit on firearms, 16 voted down a firearms limit, or approved a range or gun shop, 13 tabled or put off" [ref=f1e5378]
+                        - listitem "21 voted for a limit on firearms, 9 voted down a firearms limit, or approved a range or gun shop, 6 tabled or put off" [ref=f1e5385]
+                        - listitem "23 voted for a limit on firearms, 2 voted down a firearms limit, or approved a range or gun shop, 6 tabled or put off" [ref=f1e5392]
+                        - listitem "18 voted for a limit on firearms, 6 voted down a firearms limit, or approved a range or gun shop, 7 tabled or put off" [ref=f1e5399]
+                        - listitem "13 voted for a limit on firearms, 6 voted down a firearms limit, or approved a range or gun shop, 7 tabled or put off" [ref=f1e5406]
+                        - listitem "5 voted for a limit on firearms, 16 voted down a firearms limit, or approved a range or gun shop, 5 tabled or put off" [ref=f1e5413]
+                        - listitem "6 voted for a limit on firearms, 11 voted down a firearms limit, or approved a range or gun shop, 7 tabled or put off" [ref=f1e5420]
+                        - listitem "14 voted for a limit on firearms, 7 voted down a firearms limit, or approved a range or gun shop, 1 tabled or put off" [ref=f1e5427]
+                        - listitem "5 voted for a limit on firearms, 13 voted down a firearms limit, or approved a range or gun shop, 4 tabled or put off" [ref=f1e5434]
+                        - listitem "9 voted for a limit on firearms, 6 voted down a firearms limit, or approved a range or gun shop, 5 tabled or put off" [ref=f1e5441]
+                        - listitem "10 voted for a limit on firearms, 4 voted down a firearms limit, or approved a range or gun shop, 2 tabled or put off" [ref=f1e5448]
+                    - paragraph [ref=f1e5455]: Meetings (553)
+                    - list [ref=f1e5456]:
+                      - listitem [ref=f1e5457]:
+                        - generic [ref=f1e5459]: Nov 7, 2026
+                        - link "Deerfield, MA" [ref=f1e5461] [cursor=pointer]:
+                          - /url: https://www.youtube.com/watch?v=LodR52MVvWE
+                        - generic [ref=f1e5462]
+                      - listitem [ref=f1e5464]:
+                        - generic [ref=f1e5466]: Nov 4, 2026
+                        - link "Deerfield, MA" [ref=f1e5468] [cursor=pointer]:
+                          - /url: https://www.youtube.com/watch?v=Kp8tozMx4oU
+                        - generic [ref=f1e5469]
+                      - listitem [ref=f1e5471]:
+                        - generic [ref=f1e5473]: Oct 21, 2026
+                        - link "Abington, MA" [ref=f1e5475] [cursor=pointer]:
+                          - /url: https://www.youtube.com/watch?v=Vqn6RnOT3B0
+                        - generic [ref=f1e5476]
+                      - listitem [ref=f1e5478]:
+                        - generic [ref=f1e5480]: Oct 20, 2026
+                        - link "Barron County, WI" [ref=f1e5482] [cursor=pointer]:
+                          - /url: https://www.youtube.com/watch?v=wRBpb9o1XEU
+                        - generic [ref=f1e5483]
+                      - listitem [ref=f1e5485]:
+                        - generic [ref=f1e5487]: Aug 20, 2026
+                        - link "West Memphis, AR" [ref=f1e5489] [cursor=pointer]:
+                          - /url: https://www.youtube.com/watch?v=F_h2S52GjH8
+                        - generic [ref=f1e5490]
+                      - listitem [ref=f1e5492]:
+                        - generic [ref=f1e5494]: Jun 29, 2026
+                        - link "Acushnet Center, MA" [ref=f1e5496] [cursor=pointer]:
+                          - /url: https://www.youtube.com/watch?v=h3eyZlTjw5I
+                        - generic [ref=f1e5497]
+                      - listitem [ref=f1e5499]:
+                        - generic [ref=f1e5501]: Jun 2, 2026
+                        - link "Bellevue, NE" [ref=f1e5503] [cursor=pointer]:
+                          - /url: https://www.youtube.com/watch?v=9Xr6gyRrHtI
+                        - generic [ref=f1e5504]
+                      - listitem [ref=f1e5506]:
+                        - generic [ref=f1e5508]: Jun 2, 2026
+                        - link "Corpus Christi, TX" [ref=f1e5510] [cursor=pointer]:
+                          - /url: https://www.youtube.com/watch?v=TfeBoFJrbO8
+                        - generic [ref=f1e5511]
+                      - listitem [ref=f1e5513]:
+                        - generic [ref=f1e5515]: May 26, 2026
+                        - link "Marion, OR" [ref=f1e5517] [cursor=pointer]:
+                          - /url: https://www.youtube.com/watch?v=0ZG43-S3gFQ
+                        - generic [ref=f1e5518]
+                      - listitem [ref=f1e5520]:
+                        - generic [ref=f1e5522]: May 11, 2026
+                        - link "Beaufort, SC" [ref=f1e5524] [cursor=pointer]:
+                          - /url: https://www.youtube.com/watch?v=8h23VefmGGk
+                        - generic [ref=f1e5525]
+                      - listitem [ref=f1e5527]:
+                        - generic [ref=f1e5529]: May 7, 2026
+                        - link "Minneapolis, MN" [ref=f1e5531] [cursor=pointer]:
+                          - /url: https://www.youtube.com/watch?v=E5hYG2nPinI
+                        - generic [ref=f1e5532]
+                      - listitem [ref=f1e5534]:
+                        - generic [ref=f1e5536]: Apr 29, 2026
+                        - link "Dublin, GA" [ref=f1e5538] [cursor=pointer]:
+                          - /url: https://www.youtube.com/watch?v=IHRg4g8eTSs
+                        - generic [ref=f1e5539]
+                    - button "Show all 553" [ref=f1e5541] [cursor=pointer]
+                    - paragraph [ref=f1e5542]: What the body did, as an AI (Jev) read it from the meeting transcript, not from official minutes; the percent is how sure the reading was. A council, board or commission's action only, never a person's.
+            - region "Loading meetings…" [ref=f1e5544]:
+              - generic [ref=f1e5545]:
+                - generic [ref=f1e5546]:
+                  - paragraph [ref=f1e5548]: What was said
+                  - generic [ref=f1e5549]:
+                    - heading "Loading meetings…" [level=2] [ref=f1e5550]:
+                      - generic [ref=f1e5551]: Loading
+                      - generic [ref=f1e5553]: meetings…
+                    - paragraph [ref=f1e5555]: Passages are quoted from the transcript; a position is the meeting's, as an AI read it, never the speaker's.
+                  - button "Back" [ref=f1e5557] [cursor=pointer]: ← Back
+                - generic [ref=f1e5558]:
+                  - list
+            - region "What was decided on gun control across America." [ref=f1e5560]:
+              - generic [ref=f1e5561]:
+                - generic [ref=f1e5562]:
+                  - paragraph [ref=f1e5564]: Decisions
+                  - generic [ref=f1e5565]:
+                    - heading "What was decided on gun control across America." [level=2] [ref=f1e5566]:
+                      - generic [ref=f1e5567]: What
+                      - generic [ref=f1e5569]: was
+                      - generic [ref=f1e5571]: decided
+                      - generic [ref=f1e5573]: "on"
+                      - generic [ref=f1e5575]: gun
+                      - generic [ref=f1e5577]: control
+                      - generic [ref=f1e5579]: across
+                      - generic [ref=f1e5581]: America.
+                    - paragraph [ref=f1e5583]: 16 decisions on gun control; 24 more mention it in passing. A decision counts as on gun control only when its wording names the policy, or the meeting's reading backs it; anything unsure is in passing.
+                  - button "Back" [ref=f1e5585] [cursor=pointer]: ← Back
+                - generic [ref=f1e5586]:
+                  - 'figure "National: 16 of 40 decisions name the policy" [ref=f1e5587]':
+                    - img "40 decisions" [ref=f1e5589]
+                    - list [ref=f1e5630]:
+                      - listitem [ref=f1e5631]:
+                        - text: Names the policy
+                        - generic [ref=f1e5633]: "16"
+                      - listitem [ref=f1e5634]:
+                        - text: Mentioned in passing
+                        - generic [ref=f1e5636]: "24"
+                  - generic [ref=f1e5637]:
+                    - heading "Decisions on gun control" [level=3] [ref=f1e5638]
+                    - list [ref=f1e5639]:
+                      - listitem [ref=f1e5640]:
+                        - link "Gun club automatic-fire ordinance discussed" [ref=f1e5641] [cursor=pointer]:
+                          - /url: /decisions/4893bdff3a91b9de8b71bc4af04e8ba7
+                        - paragraph [ref=f1e5642]: Beresford, SD · Directed staff to pursue ordinance
+                        - paragraph [ref=f1e5643]
+                        - paragraph [ref=f1e5646]
+                      - listitem [ref=f1e5650]:
+                        - link "Prohibiting firearm possession while under the influence" [ref=f1e5651] [cursor=pointer]:
+                          - /url: /decisions/4ed4146da7eb139caa2ccc1d2e1b8d0e
+                        - paragraph [ref=f1e5652]: Tuscaloosa, AL · Supported for legislative action
+                        - paragraph [ref=f1e5653]
+                        - list "Who was on each side" [ref=f1e5656]
+                        - paragraph [ref=f1e5659]
+                      - listitem [ref=f1e5663]:
+                        - link "Requiring notification of firearm possession upon inquiry" [ref=f1e5664] [cursor=pointer]:
+                          - /url: /decisions/3a052e1466672787c2c30123c8033145
+                        - paragraph [ref=f1e5665]: Tuscaloosa, AL · Supported for legislative action
+                        - paragraph [ref=f1e5666]
+                        - list "Who was on each side" [ref=f1e5669]
+                        - paragraph [ref=f1e5672]
+                      - listitem [ref=f1e5676]:
+                        - link "Prohibiting felons from possessing firearms" [ref=f1e5677] [cursor=pointer]:
+                          - /url: /decisions/12a6544596176c3ec89018dcd1c2e045
+                        - paragraph [ref=f1e5678]: Tuscaloosa, AL · Supported for legislative action
+                        - paragraph [ref=f1e5679]
+                        - list "Who was on each side" [ref=f1e5682]
+                        - paragraph [ref=f1e5685]
+                      - listitem [ref=f1e5689]:
+                        - link "Drafting of Shooting Range Regulations Underway" [ref=f1e5690] [cursor=pointer]:
+                          - /url: /decisions/49365e023ec682a055b25c9a753830b8
+                        - paragraph [ref=f1e5691]: Whitley County, IN · Discussion and review of draft regulations
+                        - paragraph [ref=f1e5692]
+                        - list "Who was on each side" [ref=f1e5698]
+                        - paragraph [ref=f1e5701]
+                      - listitem [ref=f1e5705]:
+                        - link "Decision on enforcement action for unpermitted shooting range" [ref=f1e5706] [cursor=pointer]:
+                          - /url: /decisions/99a908d0472a74d8ad6ad28bedd9591f
+                        - paragraph [ref=f1e5707]: Whitley County, IN · Delayed Enforcement
+                        - paragraph [ref=f1e5708]
+                        - list "Who was on each side" [ref=f1e5711]
+                        - paragraph [ref=f1e5714]
+                  - generic [ref=f1e5718]:
+                    - heading "Mentioned in passing · 24" [level=3] [ref=f1e5719]
+                    - paragraph [ref=f1e5720]: 24 decisions only mention it in passing nationally.
+                    - group [ref=f1e5721]:
+                      - generic "Show the newest 6" [ref=f1e5722] [cursor=pointer]
+                  - link "See all 40 decisions →" [ref=f1e5723] [cursor=pointer]:
+                    - /url: /search?types=decisions&topic_id=100005&sort=date_desc
+            - region "What you can do next" [ref=f1e5725]:
+              - generic [ref=f1e5726]:
+                - generic [ref=f1e5727]:
+                  - paragraph [ref=f1e5729]: What you can do
+                  - generic [ref=f1e5730]:
+                    - heading "What you can do next" [level=2] [ref=f1e5731]:
+                      - generic [ref=f1e5732]: What
+                      - generic [ref=f1e5734]: you
+                      - generic [ref=f1e5736]: can
+                      - generic [ref=f1e5738]: do
+                      - generic [ref=f1e5740]: next
+                    - paragraph [ref=f1e5742]: Meetings you can attend, the nonprofits on record, and a way to find your own town. Every line is from a real record; where we have none, it says so.
+                  - button "Back" [ref=f1e5744] [cursor=pointer]: ← Back
+                - generic [ref=f1e5746]:
+                  - paragraph [ref=f1e5747]: What you can do on gun control · National
+                  - paragraph [ref=f1e5748]: Meetings
+                  - list [ref=f1e5749]:
+                    - listitem [ref=f1e5750]:
+                      - paragraph [ref=f1e5751]:
+                        - link "Dec 8, 2026 · Tuesday, 12-08-2026 City Council, Regular Meeting" [ref=f1e5752] [cursor=pointer]:
+                          - /url: https://www.youtube.com/watch?v=xOdasDfilIo
+                      - paragraph [ref=f1e5753]: Scheduled meeting · Alexander City, AL
+                  - paragraph [ref=f1e5754]:
+                    - link "All of what's coming up →" [ref=f1e5755] [cursor=pointer]:
+                      - /url: /stories/guns?screen=upcoming
+                  - paragraph [ref=f1e5756]: Nonprofits
+                  - list [ref=f1e5757]:
+                    - listitem [ref=f1e5758]:
+                      - paragraph [ref=f1e5759]:
+                        - link "Community Passageways" [ref=f1e5760] [cursor=pointer]:
+                          - /url: /organizations/813806946
+                      - paragraph [ref=f1e5761]: Seattle, WA
+                    - listitem [ref=f1e5762]:
+                      - paragraph [ref=f1e5763]:
+                        - link "The Child Advocacy Center Inc" [ref=f1e5764] [cursor=pointer]:
+                          - /url: /organizations/630917400
+                      - paragraph [ref=f1e5765]: Mobile, AL
+                    - listitem [ref=f1e5766]:
+                      - paragraph [ref=f1e5767]:
+                        - link "Big Brothers Big Sisters Of The Central Gulf Coast Inc" [ref=f1e5768] [cursor=pointer]:
+                          - /url: /organizations/611683905
+                      - paragraph [ref=f1e5769]: Mobile, AL
+                  - paragraph [ref=f1e5770]:
+                    - link "All 3,550 nonprofits →" [ref=f1e5771] [cursor=pointer]:
+                      - /url: /stories/guns?screen=nonprofits
+                  - paragraph [ref=f1e5772]: Your town
+                  - button "📍 Find your town" [ref=f1e5773] [cursor=pointer]
+            - region "That's the record on gun control across America." [ref=f1e5774]:
+              - generic [ref=f1e5775]:
+                - generic [ref=f1e5776]:
+                  - paragraph [ref=f1e5778]: Recap
+                  - generic [ref=f1e5779]:
+                    - heading "That's the record on gun control across America." [level=2] [ref=f1e5780]:
+                      - generic [ref=f1e5781]: That's
+                      - generic [ref=f1e5783]: the
+                      - generic [ref=f1e5785]: record
+                      - generic [ref=f1e5787]: "on"
+                      - generic [ref=f1e5789]: gun
+                      - generic [ref=f1e5791]: control
+                      - generic [ref=f1e5793]: across
+                      - generic [ref=f1e5795]: America.
+                    - paragraph [ref=f1e5797]: 40 decisions, from local meeting recordings and transcripts.
+                  - button "Back" [ref=f1e5799] [cursor=pointer]: ← Back
+                - generic [ref=f1e5800]:
+                  - 'figure "National: 40 decisions on record" [ref=f1e5801]':
+                    - img "40 records" [ref=f1e5803]
+                    - list [ref=f1e5844]:
+                      - listitem [ref=f1e5845]:
+                        - text: Decisions
+                        - generic [ref=f1e5847]: "40"
+                  - list [ref=f1e5848]:
+                    - listitem [ref=f1e5849]:
+                      - link "Every decision on gun control →" [ref=f1e5850] [cursor=pointer]:
+                        - /url: /search?types=decisions&topic_id=100005&sort=date_desc
+                    - listitem [ref=f1e5851]:
+                      - link "Browse every topic →" [ref=f1e5852] [cursor=pointer]:
+                        - /url: /browse-topics
+                    - listitem [ref=f1e5853]:
+                      - link "All data stories →" [ref=f1e5854] [cursor=pointer]:
+                        - /url: /stories
+          - 'button "Next: Coming up" [ref=f1e5855] [cursor=pointer]':
+            - text: Next
+            - generic [aria-hidden] [ref=f1e5856]: →
+          - paragraph [ref=f1e5857]: "Keys: → or PageDown next · ← or PageUp back · Home and End jump to the ends · on a phone, swipe left or right"
+      - contentinfo [ref=f1e43]:
+        - generic [ref=f1e44]:
+          - generic [ref=f1e45]:
+            - navigation "Site" [ref=f1e46]:
+              - link "Chat & Contact" [ref=f1e47] [cursor=pointer]:
+                - /url: /chat
+              - link "About" [ref=f1e48] [cursor=pointer]:
+                - /url: /about
+              - link "Impact" [ref=f1e49] [cursor=pointer]:
+                - /url: /#impact
+              - link "Privacy Policy" [ref=f1e50] [cursor=pointer]:
+                - /url: http://localhost:3000/docs/legal/privacy-policy
+              - link "Terms of Service" [ref=f1e51] [cursor=pointer]:
+                - /url: http://localhost:3000/docs/legal/terms-of-service
+              - link "Data Provider Terms" [ref=f1e52] [cursor=pointer]:
+                - /url: http://localhost:3000/docs/legal/data-provider-terms
+            - navigation "CommunityOne on social media" [ref=f1e53]:
+              - link "Instagram" [ref=f1e54] [cursor=pointer]:
+                - /url: https://www.instagram.com/getcommunityone/
+              - link "Facebook" [ref=f1e57] [cursor=pointer]:
+                - /url: https://www.facebook.com/getcommunityone
+              - link "X (Twitter)" [ref=f1e60] [cursor=pointer]:
+                - /url: https://x.com/getcommunityone/
+              - link "LinkedIn" [ref=f1e63] [cursor=pointer]:
+                - /url: https://www.linkedin.com/company/getcommunityone
+              - link "YouTube" [ref=f1e66] [cursor=pointer]:
+                - /url: https://www.youtube.com/@getcommunityone
+              - link "Discord" [ref=f1e69] [cursor=pointer]:
+                - /url: https://discord.gg/uH6Dytek
+          - generic [ref=f1e72]:
+            - text: CommunityOne Navigator · a 501(c)(3) nonprofit ·
+            - link "EIN 42-2467803" [ref=f1e73] [cursor=pointer]:
+              - /url: https://projects.propublica.org/nonprofits/organizations/422467803
+            - text: · Tuscaloosa, Alabama

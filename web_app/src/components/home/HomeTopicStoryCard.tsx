@@ -1,6 +1,8 @@
+import HomeStoryCardBody from './HomeStoryCardBody'
+import StepUpScopeLine from './StepUpScopeLine'
 import { useMemo, useState } from 'react'
 import BasisLine from '../stance/BasisLine'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchTopicCaptionFacts, fetchTopicStates } from '../../api/topics'
 import { useTopicReading } from '../../hooks/useTopicReading'
@@ -11,13 +13,18 @@ import { prefetchStoryScope, useStoryScope } from '../../hooks/useStoryScope'
 import { CAPTION_COPY, captionSubhead, captionText, isLongTitle, pickCaption, storyStartLabel, strongVerbNote } from '../../utils/storyCaption'
 import '../../styles/story-actions.css'
 import type { TopicStoryDef } from '../../utils/topicStories'
-import StoryStatesMap, { type StateQuote } from './StoryStatesMap'
+import MapDrillBar from '../stance/MapDrillBar'
+import { useMapDrill } from '../../hooks/useMapDrill'
+import type { StateQuote } from './StoryStatesMap'
+import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
+import HomeStoryMap from './HomeStoryMap'
+import { HomeKpiRows } from './HomeOutcomesScroller'
 import { stanceFromPublicLean } from '../../utils/mapQuote'
 import { useInsightYears } from '../chart/useInsightYears'
 import { useInsightHeatConcern } from '../chart/useInsightHeatConcern'
-import TopicCountyMap from '../stance/TopicCountyMap'
 import HomeStoryTitle, { type TopicControl, HomeStorySubhead } from './HomeStoryTitle'
 import { storyStartHref } from '../../utils/storyNav'
+import { track } from '../../lib/analytics'
 
 /** A state's map passages, newest first, at most this many. */
 const QUOTES_PER_STATE = 12
@@ -99,56 +106,22 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
   const title = captionText(caption, topicNoun)
   // Start opens the story past its cover (#1222).
   const href = storyStartHref(def.slug, query)
-  const navigate = useNavigate()
   const qc = useQueryClient()
   const positions = topicPositions(def.slug)
-  // At state scope (#1349) the hero draws the story Overview's county map: a county or a town ring opens the story there.
-  const drill = (city: string | null) => {
-    if (!scope.stateCode) return
-    const p = new URLSearchParams({ state: scope.stateCode, screen: 'overview' })
-    if (city) p.set('city', city)
-    navigate(`/stories/${encodeURIComponent(def.slug)}?${p.toString()}`)
-  }
-
-  const statesMap = (
-    <StoryStatesMap
-      revealFullGrid
-      phoneStateRow
-      onDrillStart={(code) => prefetchStoryScope(qc, def.slug, code, null)}
-      strongVerbNote={strongVerbNote(def.slug)}
-      insightExtras={{ years: natYears, ...natHeatConcern }}
-      byState={states.data?.states}
-      quotes={quotes}
-      highlight={scope.stateCode ?? null}
-      zoom={
-        scope.stateCode
-          ? {
-              stateCode: scope.stateCode,
-              pin: placeScope.pin,
-              note: asked.city && placeScope.pinKnown && !placeScope.pin ? `No map location on record for ${asked.city}.` : null,
-            }
-          : null
-      }
-      href={(code) => `/stories/${encodeURIComponent(def.slug)}?state=${encodeURIComponent(code)}&screen=overview`}
-      subject={topicNoun.toLowerCase()}
-      stance={stance && stance.length > 0 ? stance : undefined}
-      stanceLoading={stanceQ.isLoading}
-      // The count for the scope in effect, the one the card's paragraph prints (#1760).
-      officialsTotal={facts.data?.disagreement_meetings ?? null}
-      stanceUnit="meetings"
-      positions={positions}
-      positionReading={reading.positionReading}
-      compareControl={reading.compareControl}
-      readingNotes={reading.readingNotes}
-      cardSlot={cardSlot}
-    />
-  )
+  // The map drills on its own (#2304): `map_state` is the state the map shows; the story keeps its scope, and that state's
+  // story is a separate link (MapDrillBar). A click on a county shows what was said there; it never opens the story.
+  const mapDrill = useMapDrill()
+  const mapState = mapDrill.state ?? scope.stateCode
+  const mapOnly = mapDrill.state != null && mapDrill.state !== scope.stateCode
+  const mapToCountry = () => (scope.stateCode && !mapOnly ? onPlaceApply?.(null, null) : mapDrill.open(null))
 
   return (
     <div className="home-story-card" data-scope-level={scope.city ? 'city' : scope.stateCode ? 'state' : 'national'}>
       {/* Keyed text only: the map keeps its boxes and recolours in place when the topic changes (#1416). */}
-      <div className="home-story-text" key={def.slug}>
-        <p className="font-mono-x home-story-eyebrow">Data story · {def.title}</p>
+      <HomeStoryCardBody
+        textKey={def.slug}
+        head={<>
+        <StepUpScopeLine resolved={placeScope.resolved} />
         <h1
           id="home-story-dc"
           className={`font-display home-story-headline${isLongTitle(title) ? ' is-long' : ''}`}
@@ -157,6 +130,8 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
         >
           <HomeStoryTitle caption={caption} topic={topicNoun} scope={scope} onPlaceApply={onPlaceApply} topicControl={topicControl} />
         </h1>
+        </>}
+        rest={<>
         {/* A broader scope's title (#1222): the line under it names the place in scope (as its control); else the lede. */}
         <HomeStorySubhead
           caption={caption}
@@ -164,50 +139,90 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
           scope={scope}
           onPlaceApply={onPlaceApply}
           subhead={
+            placeScope.resolved.heroLine ??
             placeScope.resolved.reason ??
             (caption.kind === 'wider_position' || caption.kind === 'wider_sentiment' ? captionSubhead(caption, def.slug, scope) : def.lede)
           }
         />
-        <BasisLine text={caption.basis ?? 'Counted from local meeting recordings and transcripts that mention the topic.'} className="home-story-basis" />
+        <BasisLine text={caption.basis ?? 'Counted from local meeting recordings and transcripts that mention the topic.'} className="home-story-basis" hideLead={!scope.stateCode} />
         <div className="home-story-actions">
           <Link
             to={href}
+            onClick={() => track('select_content', { content_type: 'story_start', item_id: def.slug })}
             className="home-story-start"
           >
             {storyStartLabel(def.slug, label, def.subject)} <span aria-hidden="true">→</span>
           </Link>
         </div>
-        <HomeStoryDrill slotRef={setCardSlot} hint={scope.stateCode ? 'Pick a county or a town on the map to open its story.' : undefined} />
-      </div>
+        <HomeStoryDrill slotRef={setCardSlot} />
+        </>}
+        map={
       <div className="home-story-map">
         {states.isError ? (
           <p className="text-sm text-stone-500">The map could not be loaded right now.</p>
-        ) : scope.stateCode ? (
-          <TopicCountyMap
-            topicId={def.topicId}
-            topicSlug={def.slug}
-            stateCode={scope.stateCode}
-            scopeCity={scope.city ?? null}
-            scopeLabel={label}
-            subject={topicNoun.toLowerCase()}
-            positions={positions}
-            cardSlot={cardSlot}
-            onPickState={(code) => onPlaceApply?.(code, null)}
-            onDrill={drill}
-            onDrillStart={() => scope.stateCode && prefetchStoryScope(qc, def.slug, scope.stateCode, null)}
-            chrome={false}
-            side={reading.side}
-            compare={reading.compare}
-            neutral={reading.choice.neutral}
-            compareControl={reading.compareControl}
-            readingNotes={reading.readingNotes}
-            proposition={reading.propositionParam}
-            fallback={statesMap}
-          />
         ) : (
-          statesMap
+          // The country is the square map; a state is the shape map, flown into from the squares (#2431).
+          <HomeStoryMap
+            topicId={def.topicId}
+            mapState={mapState ?? null}
+            onMapState={(code) => (code ? mapDrill.open(code) : mapToCountry())}
+            bar={mapState ? <MapDrillBar stateCode={mapState} onCountry={mapToCountry} storyHref={mapOnly ? `/stories/${encodeURIComponent(def.slug)}?state=${encodeURIComponent(mapState)}&screen=overview` : null} /> : null}
+            squares={{
+              siteLayer: def.slug === 'data-centers',
+              cameraLayer: def.slug === 'license-plate-readers',
+              revealFullGrid: true,
+              phoneStateRow: true,
+              onDrillStart: (code) => prefetchStoryScope(qc, def.slug, code, null, def.topicId),
+              strongVerbNote: strongVerbNote(def.slug),
+              insightExtras: { years: natYears, ...natHeatConcern },
+              byState: states.data?.states,
+              quotes,
+              highlight: scope.stateCode ?? null,
+              href: (code) => `/stories/${encodeURIComponent(def.slug)}?state=${encodeURIComponent(code)}&screen=overview`,
+              subject: topicNoun.toLowerCase(),
+              stance: stance && stance.length > 0 ? stance : undefined,
+              stanceLoading: stanceQ.isLoading,
+              // The count for the scope in effect, the one the card's paragraph prints (#1760).
+              officialsTotal: facts.data?.disagreement_meetings ?? null,
+              stanceUnit: 'meetings',
+              positions,
+              positionReading: reading.positionReading,
+              compareControl: reading.compareControl,
+              readingNotes: reading.readingNotes,
+              cardSlot,
+            }}
+            shape={{
+              topicSlug: def.slug,
+              // #2484: the what-happens-next rows in the drilled state's place card.
+              kpis: mapState ? <HomeKpiRows topic={def.slug} subject={topicNoun.toLowerCase()} stateCode={mapState} city={null} label={STATE_CODE_TO_NAME[mapState] ?? mapState} dataCenterStory={false} /> : undefined,
+              scopeCity: scope.stateCode && scope.stateCode === mapState ? scope.city ?? null : null,
+              siteLayer: def.slug === 'data-centers',
+              cameraLayer: def.slug === 'license-plate-readers',
+              byState: states.data?.states,
+              quotes,
+              stance: stance && stance.length > 0 ? stance : undefined,
+              stanceLoading: stanceQ.isLoading,
+              subject: topicNoun.toLowerCase(),
+              positions,
+              positionReading: reading.positionReading,
+              side: reading.side,
+              compare: reading.compare,
+              neutral: reading.choice.neutral,
+              officialsValidated: reading.officialsValidated,
+              divergence: reading.divergence,
+              proposition: reading.propositionParam,
+              compareControl: reading.compareControl,
+              readingNotes: reading.readingNotes,
+              strongVerbNote: strongVerbNote(def.slug),
+              highlight: scope.stateCode ?? null,
+              cardSlot,
+              href: (code) => `/stories/${encodeURIComponent(def.slug)}?state=${encodeURIComponent(code)}&screen=overview`,
+            }}
+          />
         )}
       </div>
+        }
+      />
     </div>
   )
 }
@@ -218,10 +233,10 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
  * repeats it. It is also the slot the map's desktop hover card fills (#1277): the card replaces the line while a state is
  * hovered, and the slot keeps its height so the page doesn't jump.
  */
-export function HomeStoryDrill({ slotRef, hint = 'Pick a state on the map to open its story.' }: { slotRef?: (el: HTMLDivElement | null) => void; hint?: string }) {
+export function HomeStoryDrill({ slotRef, hint }: { slotRef?: (el: HTMLDivElement | null) => void; hint?: string }) {
   return (
     <div className="map-card-slot" ref={slotRef}>
-      <p className="home-story-drill map-card-slot-hint">{hint}</p>
+      {hint && <p className="home-story-drill map-card-slot-hint">{hint}</p>}
     </div>
   )
 }

@@ -53,8 +53,12 @@ class _Pool:
 
 
 @pytest.fixture(autouse=True)
-def _reset_limits(monkeypatch):
+def _reset_limits(monkeypatch, tmp_path):
     # The model call is mocked in these tests; the provider only has to look configured (#916).
+    # An empty ant config dir, so the machine's own `ant auth login` profile can't count (#2221).
+    monkeypatch.setenv("ANTHROPIC_CONFIG_DIR", str(tmp_path / "ant"))
+    monkeypatch.delenv("ANTHROPIC_AUTH_TOKEN", raising=False)
+    monkeypatch.delenv("ANTHROPIC_PROFILE", raising=False)
     monkeypatch.delenv("CHAT_PROVIDER", raising=False)
     monkeypatch.delenv("CHAT_MODEL", raising=False)
     monkeypatch.setenv("ANTHROPIC_API_KEY", "placeholder-for-tests")
@@ -305,9 +309,24 @@ def test_status_reports_provider_model_and_whether_the_key_is_set(monkeypatch):
 
 def test_the_missing_setting_names_the_variable_and_never_a_value(monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "   ")
-    assert chat.chat_missing_setting() == "ANTHROPIC_API_KEY"
+    assert chat.chat_missing_setting() == "ANTHROPIC_API_KEY (or ant auth login)"
     monkeypatch.setenv("ANTHROPIC_API_KEY", "placeholder-for-tests")
     assert chat.chat_missing_setting() is None
+
+
+def test_an_ant_login_profile_sets_up_the_chat_without_a_key(monkeypatch, tmp_path):
+    """#2221: `ant auth login` stores a profile the SDK signs in with; the chat counts it."""
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    ant = tmp_path / "ant"
+    (ant / "credentials").mkdir(parents=True)
+    monkeypatch.setenv("ANTHROPIC_CONFIG_DIR", str(ant))
+    assert chat.chat_missing_setting() == "ANTHROPIC_API_KEY (or ant auth login)"
+    (ant / "active_config").write_text("work\n")
+    (ant / "credentials" / "work.json").write_text("{}")
+    assert chat.chat_missing_setting() is None
+    # A named profile that has no credentials file doesn't count.
+    monkeypatch.setenv("ANTHROPIC_PROFILE", "other")
+    assert chat.chat_missing_setting() == "ANTHROPIC_API_KEY (or ant auth login)"
 
 
 # --- #922: a question asked as a sentence found no meetings ---------------------------------------

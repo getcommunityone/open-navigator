@@ -12,10 +12,10 @@ describe('propositionDirection: colour by what the action means for the problem 
     expect(propositionDirection('homeless-encampments.p2-clear-encampment')).toBe('restrict')
     expect(propositionDirection('homeless-encampments.p3-site')).toBe('support')
   })
-  it('data centers: approving the developer\'s project or site is red; mitigation conditions are green (owner: green is anti developer)', () => {
-    expect(propositionDirection('data-centers.p1-approve-project')).toBe('restrict')
-    expect(propositionDirection('data-centers.p2-siting')).toBe('restrict')
-    expect(propositionDirection('data-centers.p3-mitigation')).toBe('support')
+  it('data centers: against a data center is red (owner, 2026-12-06), so approving is teal and conditions are red', () => {
+    expect(propositionDirection('data-centers.p1-approve-project')).toBe('support')
+    expect(propositionDirection('data-centers.p2-siting')).toBe('support')
+    expect(propositionDirection('data-centers.p3-mitigation')).toBe('restrict')
   })
   it('Flock: more surveillance is red, limits and removal are green', () => {
     expect(propositionDirection('license-plate-readers.p1-procure')).toBe('restrict')

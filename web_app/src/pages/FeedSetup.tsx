@@ -369,7 +369,7 @@ export default function FeedSetup() {
                   <MapPinIcon className="h-4 w-4 text-[#1a6b6b]" aria-hidden />
                   {l.name}
                   {l.is_primary && (
-                    <span className="rounded-full bg-[#1a6b6b] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
+                    <span className="rounded-full bg-[#1a6b6b] px-1.5 py-0.5 text-[10px] font-bold text-white">
                       primary
                     </span>
                   )}

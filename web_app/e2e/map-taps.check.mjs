@@ -123,7 +123,7 @@ async function boxMapPhone(ctx, label, path, storyHref, codes) {
   const page = await ctx.newPage()
   await page.goto(base + path, { waitUntil: 'networkidle', timeout: 120_000 })
   const sel = 'svg[data-map-keys]'
-  await page.waitForSelector(`${sel} rect[data-state]`, { timeout: 60_000 })
+  await page.waitForSelector(`${sel} :is(rect,path)[data-state]`, { timeout: 60_000 })
   await page.waitForTimeout(800)
   console.log(`\n${label} ${path} (state box map)`)
   let r = await mapState(page, sel, 'p.mt-1')
@@ -133,7 +133,7 @@ async function boxMapPhone(ctx, label, path, storyHref, codes) {
     // A tap narrows the story to that state's county map, which has no state boxes, so start each tap from the national page.
     if (n > 0) {
       await page.goto(base + path, { waitUntil: 'networkidle', timeout: 120_000 })
-      await page.waitForSelector(`${sel} rect[data-state]`, { timeout: 60_000 }).catch(() => {})
+      await page.waitForSelector(`${sel} :is(rect,path)[data-state]`, { timeout: 60_000 }).catch(() => {})
     }
     const pts = await statePoints(page, sel)
     if (!pts[code]) {
@@ -147,7 +147,7 @@ async function boxMapPhone(ctx, label, path, storyHref, codes) {
     await page.waitForURL((u) => u.toString().replace(base, '').startsWith(storyHref(code)), { timeout: 8000 }).catch(() => {})
     ok(here(page).startsWith(storyHref(code)), `tap ${code} opens its story at once (${here(page)})`)
     await page.waitForTimeout(1500)
-    await page.waitForSelector(`${sel} rect[data-state]`, { timeout: 30_000 }).catch(() => {})
+    await page.waitForSelector(`${sel} :is(rect,path)[data-state]`, { timeout: 30_000 }).catch(() => {})
   }
   r = await mapState(page, sel, 'p.mt-1')
   ok(r.cards === 0, 'still no card after the story opened')
@@ -309,7 +309,7 @@ async function desktop(ctx) {
   // gone), which is what #1905 hit: no TX or AZ to hover. So the box-map checks use /stories/guns; the county map has its own section.
   await page.goto(base + '/stories/guns', { waitUntil: 'networkidle', timeout: 120_000 })
   const sel = 'svg[data-map-keys]'
-  await page.waitForSelector(`${sel} rect[data-state]`, { timeout: 60_000 })
+  await page.waitForSelector(`${sel} :is(rect,path)[data-state]`, { timeout: 60_000 })
   console.log('\nDesktop 1440x900 /stories/guns')
   await hoverChecks(page, sel, 'p.mt-1', 'TX', 'AZ', 'guns')
   // Keyboard: same card and highlight, but never autoplay from focus.
@@ -336,7 +336,7 @@ async function desktop(ctx) {
   ok(here(page).includes(`state=${target}`), `Enter opens ${target}'s story (${here(page)})`)
   // Enter opened a state's county map, so go back to the national box map for the click check.
   await page.goto(base + '/stories/guns', { waitUntil: 'networkidle', timeout: 120_000 })
-  await page.waitForSelector(`${sel} rect[data-state]`, { timeout: 60_000 })
+  await page.waitForSelector(`${sel} :is(rect,path)[data-state]`, { timeout: 60_000 })
   const pts = await statePoints(page, sel)
   if (!pts.OR) ok(false, `no click point for OR (map has ${Object.keys(pts).length} states)`)
   else {
@@ -352,7 +352,7 @@ async function desktop(ctx) {
 
   const home = await ctx.newPage()
   await home.goto(base + '/', { waitUntil: 'networkidle', timeout: 120_000 })
-  await home.waitForSelector(`${sel} rect[data-state]`, { timeout: 60_000 })
+  await home.waitForSelector(`${sel} :is(rect,path)[data-state]`, { timeout: 60_000 })
   console.log('\nDesktop 1440x900 / (home)')
   await hoverChecks(home, sel, 'p.mt-1', 'TX', 'VA', 'home')
   // Moving across different bands/boxes within Texas switches the meeting card (#1357).
@@ -404,7 +404,7 @@ async function desktop(ctx) {
   }
   // The card's link (in the text column) reaches the same story: hover Texas, cross to the card, click its link.
   await home.goto(base + '/', { waitUntil: 'networkidle', timeout: 120_000 })
-  await home.waitForSelector(`${sel} rect[data-state]`, { timeout: 60_000 })
+  await home.waitForSelector(`${sel} :is(rect,path)[data-state]`, { timeout: 60_000 })
   hp = await statePoints(home, sel)
   await home.mouse.move(hp.TX.x, hp.TX.y)
   await home.waitForTimeout(600)
@@ -451,7 +451,7 @@ async function home1690() {
   console.log('\n[#1690] Phone 390x844 / (map first, counts under it, small-state buttons)')
   await page.goto(base + '/', { waitUntil: 'networkidle', timeout: 120_000 })
   const sel = 'svg[data-national-grid="ready"]'
-  const mapUp = await page.waitForSelector(`${sel} rect[data-state]`, { timeout: 60_000 }).then(() => true, () => false)
+  const mapUp = await page.waitForSelector(`${sel} :is(rect,path)[data-state]`, { timeout: 60_000 }).then(() => true, () => false)
   ok1690(mapUp, 'the national map is drawn')
   if (!mapUp) {
     await ctx.close()
@@ -479,6 +479,52 @@ async function home1690() {
   ok1690(!!m.basis && m.basis.top >= m.map.bottom - 1, `the paragraph of counts is under the map (basis top ${Math.round(m.basis?.top)}, map bottom ${Math.round(m.map.bottom)})`)
   ok1690(!!m.coverage && m.coverage.top >= m.map.bottom - 1, `the coverage line is under the map (top ${Math.round(m.coverage?.top)}, map bottom ${Math.round(m.map.bottom)})`)
   await shot(page, 'phone-1690-first-screen')
+
+  // #1763: the document's order is the drawn order (WCAG 2.4.3): headline, map (and the small-state control), subhead/counts,
+  // Start, hint. Checked in the DOM and by pressing Tab from the headline's controls to the end of the card.
+  const dom = await page.evaluate((sel) => {
+    const card = document.querySelector('.home-story-card')
+    const pos = (el) => (el ? [...card.querySelectorAll('*')].indexOf(el) : -1)
+    return {
+      headline: pos(card.querySelector('#home-story-dc')),
+      map: pos(document.querySelector(sel)),
+      toggle: pos(card.querySelector('[data-testid="small-state-toggle"]')),
+      basis: pos(card.querySelector('.home-story-basis')),
+      start: pos(card.querySelector('.home-story-start')),
+      hint: pos(card.querySelector('.home-story-drill')),
+    }
+  }, sel)
+  const seq = [dom.headline, dom.map, dom.toggle, dom.basis, dom.start, dom.hint]
+  ok1690(seq.every((v) => v >= 0) && seq.every((v, i) => i === 0 || v > seq[i - 1]), `the document order is headline, map, small-state control, counts, Start, hint (${seq.join(' < ')})`)
+  await page.evaluate(() => document.querySelector('#home-story-dc')?.scrollIntoView())
+  await page.evaluate(() => {
+    const h = document.querySelector('#home-story-dc')
+    const probe = document.createElement('span')
+    probe.tabIndex = -1
+    probe.id = 'tab-probe-1763'
+    h.prepend(probe)
+    probe.focus()
+  })
+  const tabbed = []
+  for (let i = 0; i < 40; i++) {
+    await page.keyboard.press('Tab')
+    const hit = await page.evaluate(() => {
+      const a = document.activeElement
+      if (!a || !a.closest('.home-story-card')) return 'outside'
+      if (a.matches('[data-testid="small-state-toggle"]')) return 'toggle'
+      if (a.closest('.home-story-start')) return 'start'
+      // #2431: the map's own "How to read this map · data table" disclosure follows the small-state control.
+      if (a.closest('.home-story-map details')) return 'table'
+      if (a.closest('.home-story-map')) return 'map'
+      // The counts' "How we counted" disclosure sits between the map and Start (the document order checked above).
+      return a.closest('.home-story-headline') ? 'head' : 'basis'
+    })
+    if (hit === 'outside') break
+    if (tabbed[tabbed.length - 1] !== hit) tabbed.push(hit)
+  }
+  await page.evaluate(() => document.getElementById('tab-probe-1763')?.remove())
+  const rank = { head: 0, map: 1, toggle: 2, table: 2, basis: 3, start: 4 }
+  ok1690(tabbed.includes('start') && tabbed.every((t, i) => i === 0 || rank[t] >= rank[tabbed[i - 1]]), `Tab goes headline controls, map, small-state control, Start, without going back (${tabbed.join(' > ')})`)
 
   // The sticky Start control has a solid backdrop the card's width: no card text shows beside or behind it.
   const sticky = await page.evaluate(() => {
@@ -525,7 +571,7 @@ async function home1690() {
   ok1690(n > 0, `the open list has buttons (${n})`)
   const tiny = await page.evaluate((sel) => {
     const per = {}
-    for (const el of document.querySelector(sel).querySelectorAll('rect[data-state]')) {
+    for (const el of document.querySelector(sel).querySelectorAll(':is(rect,path)[data-state]')) {
       const b = el.getBoundingClientRect()
       if (b.width < 0.5) continue
       const c = (per[el.getAttribute('data-state')] ??= { l: 1e9, t: 1e9, r: -1e9, b: -1e9 })
@@ -546,7 +592,7 @@ async function home1690() {
   const isButton = await row.evaluateAll((els) => els.every((e) => e.tagName === 'BUTTON'))
   ok1690(isButton, 'the small-state controls are real <button>s')
 
-  // A tap on a small state's button opens its story, as a tap on a large state does. The story's path is the one the card's
+  // A tap on a small state's button drills the map, as a tap on a large state does. The story's path is the one the card's
   // own Start link goes to, so this still tests the tap if the home page's first story changes.
   const startPath = sticky?.startLink ? new URL(sticky.startLink, base).pathname : null
   ok1690(!!startPath, `the card's Start link has a path (${startPath})`)
@@ -557,10 +603,13 @@ async function home1690() {
     await page.waitForTimeout(400)
     const b = await btn.boundingBox()
     await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2)
+    // #2304/#2431: a tap drills the map on the home page (`?map_state=`), flying into the state's counties; its story is the bar's link.
     const at = (u) => new URL(u.toString())
-    await page.waitForURL((u) => at(u).pathname === startPath && at(u).searchParams.get('state') === code, { timeout: 8000 }).catch(() => {})
+    await page.waitForURL((u) => at(u).searchParams.get('map_state') === code, { timeout: 8000 }).catch(() => {})
     const u = new URL(page.url())
-    ok1690(u.pathname === startPath && u.searchParams.get('state') === code, `tap the ${code} button opens its story (${here(page)}, expected ${startPath}?state=${code})`)
+    ok1690(u.pathname === '/' && u.searchParams.get('map_state') === code, `tap the ${code} button drills the map into ${code} on the home page (${here(page)}, expected /?map_state=${code})`)
+    await page.waitForSelector(`.map-drill-bar[data-map-drill="${code}"]`, { timeout: 8000 }).catch(() => {})
+    ok1690((await page.locator(`.map-drill-bar[data-map-drill="${code}"]`).count()) === 1, `...and the Back bar names ${code}`)
   }
   await ctx.close()
 }

@@ -227,7 +227,7 @@ function DecisionDetailFromDoc({
   if (!hasAny) return null
   return (
     <div className="mt-2 rounded-md bg-[#1d6b5f]/5 px-3 py-2 text-xs text-gray-700">
-      <p className="mb-1 font-semibold uppercase tracking-wide text-[#155448]">
+      <p className="mb-1 font-semibold text-[#155448]">
         From the official {docType}
       </p>
       <div className="space-y-1">

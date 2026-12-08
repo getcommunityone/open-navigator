@@ -131,7 +131,8 @@ export const POSITION_FLOOR = 5
 export const LEAN_FLOOR = 2
 
 /** How far a thin side's colour is mixed toward white (#2070). */
-export const LEAN_TINT = 0.55
+/** #2275 (owner): a thin side is drawn in full colour too; its meeting count is in the hover and the data table. */
+export const LEAN_TINT = 0
 
 /** True where the area shows a side from fewer than POSITION_FLOOR meetings with a position: drawn light (#2070). */
 export function readingThin(a: AreaReading | null | undefined): boolean {
@@ -181,6 +182,8 @@ export const READING_WORDS = {
   unread: 'Came up, but the meetings have not been read for positions yet (darker = more meetings)',
   /** The same grey while "Exclude neutral" is ticked (#2042): it also holds the areas that were read but took no clear side. */
   unreadOrNoSide: 'Came up, but not read for positions yet, or no clear side (darker = more meetings)',
+  /** #2470 (owner: "Explain gray - simply one word like unknown"): the grey of a state or county with no reading of its own. */
+  unknown: 'Unknown',
   notChecked: 'Not checked yet: no side is shown, because this side’s readings have not been validated',
   empty: 'We record meetings here; this didn’t come up',
   divergence: 'Highlighted: Significant divergence (Public vs. Officials, excluding neutral)',
@@ -202,31 +205,63 @@ export const anyNotChecked = (rs: ReadonlyArray<{ publishReason?: PublishReason 
  * what is its own geometry (a ring for a town, a focus county) after these. `notChecked` adds the "not checked yet" entry.
  */
 /** The key's for / against words for one question (#2080): red and teal mean against or for THAT question. */
-export function questionWords(question?: string | null): { against: string; for: string } {
+export function questionWords(question?: string | null, restrict = false): { against: string; for: string } {
   const q = question?.trim()
-  return q ? { against: `Against: ${q}`, for: `For: ${q}` } : { against: READING_WORDS.against, for: READING_WORDS.for }
+  if (!q) return { against: READING_WORDS.against, for: READING_WORDS.for }
+  // #2497: the key is the one place the colours are explained. On a restrict question (#2134) teal is "against", and the key says why.
+  return { against: `Against: ${q}${restrict ? RESTRICT_NOTE : ''}`, for: `For: ${q}` }
 }
+const RESTRICT_NOTE = ' (teal is always the side that protects residents)'
+/** Teal first (#2465): "for" is teal, except on a restrict question, where "against" is. */
+const tealFirst = <T,>(against: T, forItem: T, restrict: boolean): T[] => (restrict ? [against, forItem] : [forItem, against])
 
-/** The map's subtitle line for one question (#2080): what teal and red mean, on every map. */
+/**
+ * The map's subtitle line for one question (#2080): what teal and red mean, on every map. Teal is always named first (#2465):
+ * on a restrict question (#2134) teal is "against", and the line says why, so the colours never read as switched.
+ */
 export function questionCaption(question?: string | null, restrict = false): string | null {
   const q = question?.trim()
-  return q ? `${restrict ? 'Red = for, teal = against' : 'Teal = for, red = against'}: ${q.charAt(0).toUpperCase()}${q.slice(1)}` : null
+  if (!q) return null
+  const Q = `${q.charAt(0).toUpperCase()}${q.slice(1)}`
+  return restrict ? `Teal = against, red = for: ${Q} (teal is always the side that protects residents)` : `Teal = for, red = against: ${Q}`
 }
 
 export function topicReadingKey(opts: { notChecked?: boolean; divergence?: TopicNeutral | null; neutral?: TopicNeutral; question?: string | null; restrict?: boolean } = {}): LegendItem[] {
-  const words = questionWords(opts.question)
+  const words = questionWords(opts.question, opts.restrict === true)
   const rs = opts.restrict === true
   return [
-    { key: 'against', label: words.against, color: readingColor('against', false, rs) },
-    { key: 'for', label: words.for, color: readingColor('for', false, rs) },
-    // The light tint (#2070) is a one-sided signal, not neutral: it stays in the key whatever "Exclude neutral" says.
-    { key: 'lean-against', label: READING_WORDS.leanAgainst, color: readingColor('against', true, rs) },
-    { key: 'lean-for', label: READING_WORDS.leanFor, color: readingColor('for', true, rs) },
+    ...tealFirst(
+      { key: 'against', label: words.against, color: readingColor('against', false, rs) },
+      { key: 'for', label: words.for, color: readingColor('for', false, rs) },
+      rs,
+    ),
+    // #2275 (owner): no light lean entries; a thin side is drawn in the full side colour and its count is in the hover.
     // "Spoke, no side" is drawn only when neutral is counted (#2042): excluded, those areas are in the "came up" grey.
     ...((opts.neutral ?? DEFAULT_NEUTRAL) === 'include' ? [{ key: 'neutral', label: READING_WORDS.neutral, color: BOX_COLORS.neutral }] : []),
     ...(opts.notChecked ? [{ key: 'not-checked', label: READING_WORDS.notChecked, color: NOT_CHECKED.stripe, shape: 'hatch' as const }] : []),
+    { key: 'unknown', label: READING_WORDS.unknown, color: BOX_COLORS.meetings },
     { key: 'meetings', label: (opts.neutral ?? DEFAULT_NEUTRAL) === 'exclude' ? READING_WORDS.unreadOrNoSide : READING_WORDS.unread, color: MEETING_GREYS[2], shape: 'ramp' as const, ramp: MEETING_GREYS },
     { key: 'empty', label: READING_WORDS.empty, color: HOUSE_THEME.neutral },
+    ...(opts.divergence
+      ? [{ key: 'divergence', label: opts.divergence === 'include' ? READING_WORDS.divergenceIncl : READING_WORDS.divergence, color: DIVERGENCE_COLORS.stroke, shape: 'box' as const }]
+      : []),
+  ]
+}
+
+/**
+ * #2449 (owner: "green if for and red if against and gray if neither"): the key of the state-level county maps. Three rows,
+ * For, Against and Unknown (#2468), and a divergence row only where that highlight is drawn. The same grey as the county fill.
+ */
+export function countyReadingKey(opts: { divergence?: TopicNeutral | null; question?: string | null; restrict?: boolean } = {}): LegendItem[] {
+  const words = questionWords(opts.question, opts.restrict === true)
+  const rs = opts.restrict === true
+  return [
+    ...tealFirst(
+      { key: 'against', label: words.against, color: readingColor('against', false, rs) },
+      { key: 'for', label: words.for, color: readingColor('for', false, rs) },
+      rs,
+    ),
+    { key: 'unknown', label: READING_WORDS.unknown, color: BOX_COLORS.meetings },
     ...(opts.divergence
       ? [{ key: 'divergence', label: opts.divergence === 'include' ? READING_WORDS.divergenceIncl : READING_WORDS.divergence, color: DIVERGENCE_COLORS.stroke, shape: 'box' as const }]
       : []),

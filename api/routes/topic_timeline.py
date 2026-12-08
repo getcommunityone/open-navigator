@@ -54,7 +54,7 @@ MIN_RECORDED_MEETINGS = 20
 #: …and at least this many topic meetings across the two years, so a row shows the topic, not noise.
 MIN_TOPIC_MEETINGS = 3
 
-MilestoneKind = Literal["approved", "denied", "tabled", "moratorium", "bill_enacted"]
+MilestoneKind = Literal["approved", "denied", "advanced", "blocked", "tabled", "moratorium", "bill_enacted"]
 
 #: dc_outcome → milestone kind (data centers). Other outcomes (discussed, no item) are not milestones.
 DC_OUTCOME_KIND: dict[str, MilestoneKind] = {
@@ -66,10 +66,12 @@ DC_OUTCOME_KIND: dict[str, MilestoneKind] = {
 #: topic_meeting_lean.outcome_group → milestone kind (other topics, #1278). ``outcome`` keeps each topic question's own
 #: labels (advanced / blocked; water fluoridation: voted_to_keep_or_start / voted_to_end_fluoridation), and
 #: ``outcome_group`` rolls them up to advanced / blocked / tabled_or_deferred / discussed_no_action / no_item. The last
-#: two are not milestones.
+#: two are not milestones. ``advanced`` and ``blocked`` keep their own kinds (#1214): the model's description says they mean
+#: the body moved the item forward or stopped it, which is not the same as the final "approved" / "denied" of a data center
+#: project, so the track must not label them that way.
 TOPIC_OUTCOME_KIND: dict[str, MilestoneKind] = {
-    "advanced": "approved",
-    "blocked": "denied",
+    "advanced": "advanced",
+    "blocked": "blocked",
     "tabled_or_deferred": "tabled",
 }
 
@@ -78,7 +80,9 @@ class TimelineScope(BaseModel):
     level: Literal["national", "state", "city"]
     state_code: str | None = None
     state: str | None = None
-    city: str | None = None
+    city: str | None = Field(
+        None, description="At city scope, the government's canonical name from jurisdictions (#1354); the passed name when none matches."
+    )
 
 
 class TimelineYear(BaseModel):
@@ -141,6 +145,11 @@ class PeriodCompareResponse(BaseModel):
     min_recorded_meetings: int
     min_topic_meetings: int
     hidden_rows: int = Field(..., description="Rows left out under the thresholds.")
+    coverage_available: bool = Field(
+        ...,
+        description="False when recorded_meeting_year can't be read, so empty rows mean 'counts not loaded', "
+        "not 'no meetings on the topic' (#1202).",
+    )
     rows: list[PeriodRow]
 
 
@@ -161,6 +170,34 @@ def build_scope(state: str | None, city: str | None) -> TimelineScope:
         state=_CODE_TO_STATE.get(code) if code else None,
         city=c,
     )
+
+
+#: One small read of the governed ``public.jurisdictions`` table (``name``, ``state_code``, ``jurisdiction_type``,
+#: ``population``), matched by the same whole-name rule as the filter (``place_name_sql``). A city or town wins over a
+#: county or school district that normalises to the same words; the largest population then the name breaks ties.
+CANONICAL_CITY_SQL = (
+    "SELECT COALESCE(j.display_name, j.name) FROM jurisdictions j WHERE j.state_code = $1 AND j.name IS NOT NULL AND "
+    + place_name_sql("j.name", "$2")
+    + " ORDER BY (j.jurisdiction_type IN ('city', 'town')) DESC, j.population DESC NULLS LAST, j.name LIMIT 1"
+)
+
+
+async def resolve_canonical_city(conn: Any, scope: TimelineScope) -> TimelineScope:
+    """At city scope, return ``scope`` with ``city`` set to the government's canonical name (#1354).
+
+    ``?city=tuscaloosa`` answers ``"Tuscaloosa"`` (the row's ``display_name``, which the API uses for UI, else ``name``). The match is the filter's own exact rule within the state, so the
+    name returned is the government the rows are filtered to. When no government matches, the name is NOT invented:
+    ``scope`` comes back unchanged (``city`` echoes what was passed) and the endpoint returns no rows for it.
+    Other scope levels are returned as they are, with no query.
+    """
+    if scope.level != "city" or not scope.city or not scope.state_code:
+        return scope
+    with tracer.start_as_current_span("topic-scope-canonical-city") as span:
+        span.set_attribute("scope.state", scope.state_code)
+        name = await conn.fetchval(CANONICAL_CITY_SQL, scope.state_code, normalize_place_name(scope.city))
+        found = isinstance(name, str) and bool(name.strip())
+        span.set_attribute("canonical.found", found)
+    return scope.model_copy(update={"city": name.strip()}) if found else scope
 
 
 def _check_slug(topic: str) -> str:
@@ -466,6 +503,7 @@ async def topic_timeline(
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
+                scope = await resolve_canonical_city(conn, scope)
                 topic_id, name = await _topic(conn, slug)
                 sql, p = topic_years_sql(slug, topic_id, scope)
                 topic_rows = [dict(r) for r in await conn.fetch(sql, *p)]
@@ -532,7 +570,8 @@ async def topic_period_compare(
                 topic_id, _ = await _topic(conn, slug)
                 grain = "place" if scope.state_code else "state"
                 rows: list[dict[str, Any]] = []
-                if await _exists(conn, "recorded_meeting_year"):
+                coverage = await _exists(conn, "recorded_meeting_year")
+                if coverage:
                     sql, p, grain = period_sql(slug, topic_id, scope, y0, y1)
                     rows = [dict(r) for r in await conn.fetch(sql, *p)]
         except HTTPException:
@@ -545,5 +584,5 @@ async def topic_period_compare(
     return PeriodCompareResponse(
         topic=slug, scope=scope, from_year=str(y0), to_year=str(y1), grain=grain,  # type: ignore[arg-type]
         min_recorded_meetings=MIN_RECORDED_MEETINGS, min_topic_meetings=MIN_TOPIC_MEETINGS,
-        hidden_rows=hidden, rows=kept,
+        hidden_rows=hidden, coverage_available=coverage, rows=kept,
     )

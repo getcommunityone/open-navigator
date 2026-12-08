@@ -43,14 +43,27 @@ export function storyStartHref(storyId: string, query = ''): string {
   return `/stories/${encodeURIComponent(storyId)}?${qs.toString()}`
 }
 
+/** The menu group for live stories past the header row (#2472). */
+export const MORE_TOPICS = 'More topics'
+
 /**
  * The title's topic control (#1224, owner 2026-11-27: "should be able to change data centers; now only 1 option"): every
  * live story, the Data Center Story and each topic story, never a coming-soon topic. The current story reads as the title
  * says it (`currentLabel`); the others by their story names. The same list on every story page.
  */
-export function storyTopicOptions(stories: LiveStory[], currentId: string, currentLabel: string): { value: string; label: string }[] {
+export function storyTopicOptions(
+  stories: LiveStory[],
+  currentId: string,
+  currentLabel: string,
+  /** When set, stories past this many go under a "More topics" group (#2472). */
+  topCount?: number,
+): { value: string; label: string; group?: string }[] {
   const list = stories.some((s) => s.id === currentId) ? stories : [{ id: currentId, title: currentLabel }, ...stories]
-  return list.map((s) => ({ value: s.id, label: s.id === currentId ? currentLabel : s.title }))
+  return list.map((s, i) => ({
+    value: s.id,
+    label: s.id === currentId ? currentLabel : s.title,
+    ...(topCount !== undefined && i >= topCount ? { group: MORE_TOPICS } : {}),
+  }))
 }
 
 /**

@@ -230,12 +230,37 @@ def anthropic_stub(monkeypatch):
     return holder
 
 
-def test_missing_key_fails_before_any_request(monkeypatch):
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+def _no_env_credentials(monkeypatch, ant_dir: Path) -> None:
+    for name in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_PROFILE"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("ANTHROPIC_CONFIG_DIR", str(ant_dir))
     monkeypatch.setattr(gtc, "Path", lambda *a, **k: SimpleNamespace(resolve=lambda: Path("/nonexistent/x/y/z/a/b/c")))
-    monkeypatch.setattr(anthropic, "Anthropic", lambda **k: pytest.fail("client built without a key"))
-    with pytest.raises(RuntimeError, match="ANTHROPIC_API_KEY not set"):
+
+
+def test_missing_key_fails_before_any_request(monkeypatch, tmp_path):
+    _no_env_credentials(monkeypatch, tmp_path / "ant")  # and no `ant auth login` profile
+    monkeypatch.setattr(anthropic, "Anthropic", lambda **k: pytest.fail("client built without a credential"))
+    with pytest.raises(RuntimeError, match="ANTHROPIC_API_KEY not set and no `ant auth login` profile"):
         gtc.call_gemini_text(api_key="", model=MODEL, user_text="t")
+
+
+def test_without_a_key_the_ant_login_profile_is_used(anthropic_stub, monkeypatch, tmp_path):
+    """#2221: no key, but `ant auth login` left a profile: the client is built without api_key,
+    so the SDK signs in with that profile."""
+    ant = tmp_path / "ant"
+    (ant / "credentials").mkdir(parents=True)
+    (ant / "credentials" / "default.json").write_text("{}")
+    _no_env_credentials(monkeypatch, ant)
+    anthropic_stub["client"] = _Client([_message("ok", usage=_usage(inp=10, out=5))])
+    result = gtc.call_gemini_text(api_key="", model=MODEL, user_text="t")
+    assert result.text == "ok"
+    assert anthropic_stub["init"] == [{"max_retries": 0}]
+
+
+def test_a_set_key_is_passed_to_the_client(anthropic_stub):
+    anthropic_stub["client"] = _Client([_message("ok", usage=_usage(inp=10, out=5))])
+    gtc.call_gemini_text(api_key="", model=MODEL, user_text="t")
+    assert anthropic_stub["init"][0]["api_key"] == "sk-test-not-real"
 
 
 def test_success_is_recorded_as_anthropic(anthropic_stub):

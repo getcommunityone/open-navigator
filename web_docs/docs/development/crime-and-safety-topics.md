@@ -157,7 +157,6 @@ data, and the school-safety and youth-crime keywords describe programs, not stud
 Since #1133 the home **Browse topics** strip builds its tiles from the topic catalog (`buildTiles` in
 `web_app/src/utils/homeTopicTiles.ts`): any curated topic with linked meetings gets a live tile that opens
 `/stories/<query_id>`, and a topic with no meetings gets no tile. The nine crime and safety topics take that path.
-`LIVE_TOPIC_DECOR` gives each a short blurb and the `crime-and-safety` group, and `HomeTopicStrip.tsx` gives each an
-icon. Grouped tiles sit together, placed at the meeting count of the group's busiest topic. The strip has no group
+`LIVE_TOPIC_DECOR` gives each a short blurb and the `crime-and-safety` group. Grouped tiles sit together, placed at the meeting count of the group's busiest topic. The tile list has no group
 heading. A tile's caption is the strongest statement the topic's record supports for the page's scope; until one
 loads, the tile shows its blurb.

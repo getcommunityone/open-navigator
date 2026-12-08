@@ -40,12 +40,23 @@ describe('stateCountsLine (#1691): one wording for the line under the map and th
   })
 })
 
-describe('cardCountsLine (#1691): the line a hover card opens with', () => {
-  it('is the state line when the state has meetings', () => {
-    const o = { name: 'Testland', meetings: 7, subject: 'a data center', sides: '3 spoke against' }
-    expect(cardCountsLine(o)).toBe(stateCountsLine(o))
+describe('cardCountsLine (#1691, #2450): the one small line a hover card opens with', () => {
+  it('is the place and its meeting count only, never the full sentence', () => {
+    const o = { name: 'Testland', meetings: 524, subject: 'a data center', sides: '3 spoke against' }
+    expect(cardCountsLine(o)).toBe('Testland · 524 meetings')
+    expect(cardCountsLine({ ...o, meetings: 1 })).toBe('Testland · 1 meeting')
+    expect(cardCountsLine(o)).not.toBe(stateCountsLine(o))
   })
   it('is nothing when no meeting is counted: a card with a quote never opens with "no meetings found"', () => {
     expect(cardCountsLine({ name: 'Testland', meetings: 0, subject: 'a data center' })).toBeNull()
+  })
+})
+
+describe('no "AI reading" sentence text on the box map (#1236)', () => {
+  it('stanceLine and leanLine never say "AI reading"', () => {
+    const s = { speakers_against: 3, speakers_for: 1, speakers_question: 0, speakers_neutral: 0 }
+    expect(stanceLine(s, 'meetings')).not.toMatch(/AI read/i)
+    expect(stanceLine(s)).not.toMatch(/AI read/i)
+    expect(leanLine({ public_against_meetings: 3, disagreement_meetings: 1 } as Parameters<typeof leanLine>[0])).not.toMatch(/AI read/i)
   })
 })

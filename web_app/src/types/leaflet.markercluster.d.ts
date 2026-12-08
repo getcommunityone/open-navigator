@@ -11,6 +11,8 @@ declare module 'leaflet' {
     spiderfyOnMaxZoom?: boolean
     removeOutsideVisibleBounds?: boolean
     chunkedLoading?: boolean
+    /** Called after each chunk of a chunked addLayers (processed, total, elapsed ms). */
+    chunkProgress?: (processed: number, total: number, elapsed: number) => void
     maxClusterRadius?: number | ((zoom: number) => number)
     iconCreateFunction?: (cluster: MarkerCluster) => L.Icon | L.DivIcon
   }
@@ -23,6 +25,8 @@ declare module 'leaflet' {
   interface MarkerClusterGroup extends L.FeatureGroup {
     addLayer(layer: L.Layer): this
     addLayers(layers: L.Layer[]): this
+    /** Zooms and spiderfies until the marker is visible, then calls back (#2279). */
+    zoomToShowLayer(layer: L.Layer, callback?: () => void): void
     removeLayers(layers: L.Layer[]): this
     clearLayers(): this
   }

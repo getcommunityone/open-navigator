@@ -53,6 +53,21 @@ export interface PositionQuote {
 /** One state's speaker sums for the home box map (#1087); national, never narrowed by the scope. Generated type. */
 export type PositionStateCount = Schemas['PositionStateCount']
 
+/**
+ * One government's speaker sums in a drilled state (#2400): the same `data_center_meeting_position` rows (or caption-shape
+ * fallback) that colour the state on the national map, matched to the government the way `/api/topics/{id}/places` is,
+ * so `jurisdiction_id` lines up with that endpoint's rows. Written by hand to match `DataCenterPositionPlace`.
+ */
+export interface DataCenterPositionPlace {
+  jurisdiction_id: string
+  jurisdiction_name?: string | null
+  speakers_for: number
+  speakers_against: number
+  speakers_question: number
+  speakers_neutral: number
+  meetings: number
+}
+
 export interface DataCenterPositionsResponse {
   scope: Schemas['JobClaimScope']
   /** False when the table is not in the database yet: every total is null, not zero. */
@@ -61,6 +76,8 @@ export interface DataCenterPositionsResponse {
   quotes: { for: PositionQuote[]; against: PositionQuote[]; question: PositionQuote[] }
   /** Speakers per state across the country (#1087); empty when the table isn't loaded. Optional for older servers. */
   by_state?: PositionStateCount[]
+  /** #2400: speakers per government in the scope's state; filled only when `state` is given. Optional for older servers. */
+  by_place?: DataCenterPositionPlace[]
   /** National totals of Jev's meeting readings for the home hero (#1122); null when the lean table isn't loaded. */
   lean_totals?: Schemas['LeanTotals'] | null
   /** The same AI-reading totals narrowed to the scope (#1134); equal to lean_totals nationally. */
@@ -212,6 +229,7 @@ export type JobClaimsResponse = Schemas['JobClaimsResponse']
 export type DataCenterSite = Schemas['DataCenterSite']
 export type DataCenterSiteStatus = NonNullable<DataCenterSite['status']>
 export type DataCenterSitesResponse = Schemas['DataCenterSitesResponse']
+export type DataCenterSitePoints = Schemas['SitePoints']
 export type DataCenterAgendaItem = Schemas['DataCenterAgendaItem']
 export type DataCenterAgendaItemsResponse = Schemas['DataCenterAgendaItemsResponse']
 export type DataCenterMeetingMention = Schemas['DataCenterMeetingMention']
@@ -246,6 +264,12 @@ export async function fetchJobClaims(params: {
 }
 
 /** Data center sites (DC-4.1, #249): Epoch AI, CC BY 4.0. Narrows by state only. */
+/** Every mapped site, lean, for a map's "Data center locations" layer (#2233). No `state`: the whole country. */
+export async function fetchDataCenterSitePoints(params: { state?: string } = {}): Promise<DataCenterSitePoints> {
+  const res = await api.get<DataCenterSitePoints>('/data-centers/site-points', { params: params.state ? { state: params.state } : {} })
+  return res.data
+}
+
 export async function fetchDataCenterSites(params: { state?: string; limit?: number }): Promise<DataCenterSitesResponse> {
   const q: Record<string, string> = {}
   if (params.state) q.state = params.state
