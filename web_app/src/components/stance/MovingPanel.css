@@ -12,3 +12,6 @@
   color: var(--ink-2); font-style: italic; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3;
   -webkit-box-orient: vertical; overflow: hidden; }
 .mv-go { display: inline-block; margin-top: 6px; font-size: 13.5px; font-weight: 600; color: var(--violet-ink); min-height: 24px; }
+.mv-go-btn { appearance: none; border: 0; background: none; padding: 0; font-family: inherit; cursor: pointer; text-align: left; }
+.mv-go-btn:hover { text-decoration: underline; }
+.mv-go-btn:focus-visible { outline: 2px solid var(--violet-ink); outline-offset: 2px; }
