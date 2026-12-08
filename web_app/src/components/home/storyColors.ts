@@ -189,3 +189,6 @@ export function officialBands(l: OfficialActionCounts | null | undefined, meetin
   while (out.length < boxes) out.push(null)
   return out
 }
+
+/** The map card's rank mark (#2491): neutral ink, never a side colour, so a rank can't read as for or against. */
+export const RANK_INK = '#292524'
