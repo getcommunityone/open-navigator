@@ -5,7 +5,7 @@ title: "feat(localview): load LocalView v27 meetings and captions from Harvard D
 author: jcbowyer
 reviewed_at: 2026-12-08
 reviewer: github-actions
-head_sha: 3bd989585b6e086e30910eafa91822343682a915
+head_sha: 331870c853075590de92e491a9aed4fa34ccb650
 verdict: approve
 ---
 
@@ -20,11 +20,12 @@ Automated review (#648) for PR #2502 on `feat/2500-localview-dataverse`. Heurist
 
 - `packages/ingestion/src/ingestion/localview/dataverse.py`
 - `packages/ingestion/tests/test_localview_dataverse.py`
+- `pull_requests/pr-2502-review.md`
 - `web_docs/docs/data-sources/citations.md`
 
 ## CI Status
 
-See the PR checks on `3bd989585b6e`.
+See the PR checks on `331870c85307`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
