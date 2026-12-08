@@ -89,12 +89,14 @@ export function sumReadings(parts: readonly AreaReading[]): AreaReading {
  * The fill of an area, or null when no meeting there has been read for positions (it then stays grey by meetings).
  * Teal or red ONLY where `publishable` AND at least POSITION_FLOOR meetings had a position, by the side that holds more
  * than half of those; or, with LEAN_FLOOR to POSITION_FLOOR - 1 such meetings, where ALL of them took the same side, drawn
- * light (`readingThin`, #2070); otherwise plum. Anything read but not publishable (below the floor, not validated, no summary) is plum: talked about it, no clear
- * position, and never a side.
+ * light (`readingThin`, #2070). Below the publish floor the same small-sample rule draws a side light (#2141); not validated or
+ * no summary is plum: talked about it, no clear position, and never a side.
  */
 export function readingFill(a: AreaReading | null | undefined): ReadingFill | null {
   if (!a || a.read <= 0) return null
-  if (!a.publishable) return 'neutral'
+  // #2141 (owner, 8 Dec 2026: "a lighter version of the color if sample size is small but color"): an area below the publish
+  // floor still shows its side, light, when every meeting that took a side took the same one. Not validated stays hatched.
+  if (!a.publishable) return a.publishReason === 'below_floor' ? smallSampleSide(a) : 'neutral'
   // A side needs its own evidence (#2016, 2026-12-05): at least POSITION_FLOOR meetings where the public took a position,
   // and more than half of those on that side. Alabama homelessness had 148 meetings read, 145 with no public position,
   // 2 for and 1 against: that is "talked about it", not "mostly for".
@@ -109,6 +111,15 @@ export function readingFill(a: AreaReading | null | undefined): ReadingFill | nu
   }
   if (a.for * 2 > positioned) return 'for'
   if (a.against * 2 > positioned) return 'against'
+  return 'neutral'
+}
+
+/** A small sample's side (#2141): the one side every meeting that took a side took, else no side. */
+function smallSampleSide(a: AreaReading): ReadingFill {
+  const positioned = a.for + a.against + a.split
+  if (positioned < LEAN_FLOOR) return 'neutral'
+  if (a.for === positioned) return 'for'
+  if (a.against === positioned) return 'against'
   return 'neutral'
 }
 
@@ -127,17 +138,19 @@ export function shownFill(a: AreaReading | null | undefined, neutral: TopicNeutr
 /** Meetings with a position an area needs before it shows a side in full colour: the same 5 as the publish floor (design 3.7). */
 export const POSITION_FLOOR = 5
 
-/** Meetings with a position an area needs before it shows a side at all, light below POSITION_FLOOR (#2070). */
-export const LEAN_FLOOR = 2
+/** Meetings with a position an area needs before it shows a side at all, light below POSITION_FLOOR (#2070; 1 since #2141). */
+export const LEAN_FLOOR = 1
 
-/** How far a thin side's colour is mixed toward white (#2070). */
-/** #2275 (owner): a thin side is drawn in full colour too; its meeting count is in the hover and the data table. */
-export const LEAN_TINT = 0
+/**
+ * How far a small sample's colour is mixed toward white (#2070). #2141 (owner, 8 Dec 2026) brings the lighter colour back
+ * (it was full colour since #2275): a side from fewer than POSITION_FLOOR meetings is drawn light, its count in the hover.
+ */
+export const LEAN_TINT = 0.55
 
 /** True where the area shows a side from fewer than POSITION_FLOOR meetings with a position: drawn light (#2070). */
 export function readingThin(a: AreaReading | null | undefined): boolean {
   const f = readingFill(a)
-  return (f === 'for' || f === 'against') && a!.for + a!.against + a!.split < POSITION_FLOOR
+  return (f === 'for' || f === 'against') && (!a!.publishable || a!.for + a!.against + a!.split < POSITION_FLOOR)
 }
 
 /** The colour of a fill (the shared `BOX_COLORS`), light where the side rests on few meetings. */
@@ -177,13 +190,15 @@ export const READING_WORDS = {
   against: 'Spoke against',
   for: 'Spoke for',
   neutral: 'Spoke, no side',
-  leanAgainst: `Leans against: ${LEAN_FLOOR}–${POSITION_FLOOR - 1} meetings took a side, all against`,
-  leanFor: `Leans for: ${LEAN_FLOOR}–${POSITION_FLOOR - 1} meetings took a side, all for`,
+  leanAgainst: `Lighter: ${LEAN_FLOOR}–${POSITION_FLOOR - 1} meetings took a side, all against`,
+  leanFor: `Lighter: ${LEAN_FLOOR}–${POSITION_FLOOR - 1} meetings took a side, all for`,
   unread: 'Came up, but the meetings have not been read for positions yet (darker = more meetings)',
   /** The same grey while "Exclude neutral" is ticked (#2042): it also holds the areas that were read but took no clear side. */
   unreadOrNoSide: 'Came up, but not read for positions yet, or no clear side (darker = more meetings)',
   /** #2470 (owner: "Explain gray - simply one word like unknown"): the grey of a state or county with no reading of its own. */
   unknown: 'Unknown',
+  /** #2141 (owner): a side from a small sample is drawn lighter. */
+  lighter: `Lighter: fewer than ${POSITION_FLOOR} meetings took a side`,
   notChecked: 'Not checked yet: no side is shown, because this side’s readings have not been validated',
   empty: 'We record meetings here; this didn’t come up',
   divergence: 'Highlighted: Significant divergence (Public vs. Officials, excluding neutral)',
@@ -237,7 +252,8 @@ export function topicReadingKey(opts: { notChecked?: boolean; divergence?: Topic
       { key: 'for', label: words.for, color: readingColor('for', false, rs) },
       rs,
     ),
-    // #2275 (owner): no light lean entries; a thin side is drawn in the full side colour and its count is in the hover.
+    // #2141 (owner, 8 Dec 2026): a side from a small sample is drawn lighter, and the key says so in one row.
+    { key: 'lighter', label: READING_WORDS.lighter, color: readingColor('against', true, rs) },
     // "Spoke, no side" is drawn only when neutral is counted (#2042): excluded, those areas are in the "came up" grey.
     ...((opts.neutral ?? DEFAULT_NEUTRAL) === 'include' ? [{ key: 'neutral', label: READING_WORDS.neutral, color: BOX_COLORS.neutral }] : []),
     ...(opts.notChecked ? [{ key: 'not-checked', label: READING_WORDS.notChecked, color: NOT_CHECKED.stripe, shape: 'hatch' as const }] : []),
@@ -263,6 +279,7 @@ export function countyReadingKey(opts: { divergence?: TopicNeutral | null; quest
       { key: 'for', label: words.for, color: readingColor('for', false, rs) },
       rs,
     ),
+    { key: 'lighter', label: READING_WORDS.lighter, color: readingColor('against', true, rs) },
     { key: 'unknown', label: READING_WORDS.unknown, color: BOX_COLORS.meetings },
     ...(opts.divergence
       ? [{ key: 'divergence', label: opts.divergence === 'include' ? READING_WORDS.divergenceIncl : READING_WORDS.divergence, color: DIVERGENCE_COLORS.stroke, shape: 'box' as const }]
@@ -417,6 +434,11 @@ export function readingLine(a: AreaReading | null | undefined, side: TopicSide):
   ].filter(Boolean)
   const head = `${meetingsOf(a.read)} read for the ${sideNoun(side)}’s position`
   const body = parts.length ? `: ${parts.join(' · ')}` : ''
-  const tail = a.publishable ? '' : '. Too few meetings read to say which way it leaned, so no side is shown.'
+  const lean = readingFill(a)
+  const tail = a.publishable
+    ? ''
+    : lean === 'for' || lean === 'against'
+      ? `. Only a few meetings read, so the colour is lighter.`
+      : '. Too few meetings read to say which way it leaned, so no side is shown.'
   return `${head}${body}${tail || '.'}`
 }

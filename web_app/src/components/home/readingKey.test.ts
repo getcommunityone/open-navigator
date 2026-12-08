@@ -22,8 +22,10 @@ describe('readingFill: the one colour rule (#2016)', () => {
     expect(readingFill(r({ split: 4 }))).toBe('neutral')
     expect(readingFill(r({ silent: 5 }))).toBe('neutral')
   })
-  it('never implies a side below the floor or when not validated', () => {
-    expect(readingFill(r({ for: 3, against: 0, publishable: false, publishReason: 'below_floor' }))).toBe('neutral')
+  it('below the floor shows a one-sided small sample light (#2141); never a side when not validated', () => {
+    expect(readingFill(r({ for: 3, against: 0, publishable: false, publishReason: 'below_floor' }))).toBe('for')
+    expect(readingThin(r({ for: 3, against: 0, publishable: false, publishReason: 'below_floor' }))).toBe(true)
+    expect(readingFill(r({ for: 2, against: 1, publishable: false, publishReason: 'below_floor' }))).toBe('neutral')
     expect(readingFill(r({ for: 3, publishable: false, publishReason: 'not_validated' }))).toBe('neutral')
   })
   it('is null (grey by meetings) with no meeting read', () => {
@@ -54,8 +56,9 @@ describe('thin sides: 2 to 4 meetings, all on one side, drawn light (#2070)', ()
     expect(readingFill(r({ against: 4 }))).toBe('against')
     expect(readingThin(r({ against: 4 }))).toBe(true)
   })
-  it('stays plum with one meeting, any opposition, or a split', () => {
-    expect(readingFill(r({ for: 1, silent: 40 }))).toBe('neutral')
+  it('one meeting shows its side light (#2141); any opposition or a split stays plum', () => {
+    expect(readingFill(r({ for: 1, silent: 40 }))).toBe('for')
+    expect(readingThin(r({ for: 1, silent: 40 }))).toBe(true)
     expect(readingFill(r({ for: 3, against: 1 }))).toBe('neutral')
     expect(readingFill(r({ against: 2, split: 1 }))).toBe('neutral')
     expect(readingThin(r({ for: 3, against: 1 }))).toBe(false)
@@ -64,17 +67,17 @@ describe('thin sides: 2 to 4 meetings, all on one side, drawn light (#2070)', ()
     expect(readingThin(r({ for: 5 }))).toBe(false)
     expect(readingThin(r({ for: 4, against: 1 }))).toBe(false)
   })
-  it('never shows a side when not publishable', () => {
-    expect(readingFill(r({ against: 3, publishable: false, publishReason: 'below_floor' }))).toBe('neutral')
-    expect(readingThin(r({ against: 3, publishable: false, publishReason: 'below_floor' }))).toBe(false)
+  it('below the floor: light where one-sided, no side where not validated or no reading', () => {
+    expect(readingFill(r({ against: 3, publishable: false, publishReason: 'below_floor' }))).toBe('against')
+    expect(readingFill(r({ against: 3, publishable: false, publishReason: 'not_validated' }))).toBe('neutral')
+    expect(readingThin(r({ against: 3, publishable: false, publishReason: 'not_validated' }))).toBe(false)
   })
-  it('a thin side is drawn in the full side colour, and the key has no light entries (#2275)', () => {
-    expect(readingColor('for', true)).toBe(BOX_COLORS.for)
-    expect(readingColor('against', true)).toBe(BOX_COLORS.against)
+  it('a small sample is drawn lighter, and each key says so in one row (#2141)', () => {
+    expect(readingColor('for', true)).not.toBe(BOX_COLORS.for)
+    expect(readingColor('against', true)).not.toBe(BOX_COLORS.against)
     expect(readingColor('neutral', true)).toBe(BOX_COLORS.neutral)
-    const keys = topicReadingKey().map((k) => k.key)
-    expect(keys).not.toContain('lean-for')
-    expect(keys).not.toContain('lean-against')
+    expect(topicReadingKey().filter((k) => k.key === 'lighter')).toHaveLength(1)
+    expect(countyReadingKey().filter((k) => k.key === 'lighter')).toHaveLength(1)
   })
 })
 
@@ -98,9 +101,9 @@ describe('one key for the national, state and county maps (#2016)', () => {
     const county = topicReadingKey({ notChecked: false, neutral: 'include' })
     expect(entries(state)).toEqual(entries(national))
     expect(entries(county)).toEqual(entries(national))
-    expect(entries(national).map((e) => e.key)).toEqual(['for', 'against', 'neutral', 'unknown', 'meetings', 'empty'])
+    expect(entries(national).map((e) => e.key)).toEqual(['for', 'against', 'lighter', 'neutral', 'unknown', 'meetings', 'empty'])
     // the owner's words (#2038), in the owner's order: against, for, no side, ... didn't come up
-    expect(entries(national).map((e) => e.label).filter((l) => l !== READING_WORDS.unread)).toEqual(['Spoke for', 'Spoke against', 'Spoke, no side', 'Unknown', 'We record meetings here; this didn’t come up'])
+    expect(entries(national).map((e) => e.label).filter((l) => l !== READING_WORDS.unread)).toEqual(['Spoke for', 'Spoke against', READING_WORDS.lighter, 'Spoke, no side', 'Unknown', 'We record meetings here; this didn’t come up'])
     const byKey = Object.fromEntries(national.map((i) => [i.key, i]))
     expect(byKey.for!.color).toBe(BOX_COLORS.for)
     expect(byKey.against!.color).toBe(BOX_COLORS.against)
@@ -126,10 +129,10 @@ describe('one key for the national, state and county maps (#2016)', () => {
     expect(DEFAULT_NEUTRAL).toBe('exclude')
     const ex = topicReadingKey({ notChecked: false })
     // #2275: no light lean entries
-    expect(ex.map((i) => i.key)).toEqual(['for', 'against', 'unknown', 'meetings', 'empty'])
+    expect(ex.map((i) => i.key)).toEqual(['for', 'against', 'lighter', 'unknown', 'meetings', 'empty'])
     expect(ex.find((i) => i.key === 'meetings')!.label).toBe(READING_WORDS.unreadOrNoSide)
     const inc = topicReadingKey({ notChecked: false, neutral: 'include' })
-    expect(inc.map((i) => i.key)).toEqual(['for', 'against', 'neutral', 'unknown', 'meetings', 'empty'])
+    expect(inc.map((i) => i.key)).toEqual(['for', 'against', 'lighter', 'neutral', 'unknown', 'meetings', 'empty'])
     expect(inc.find((i) => i.key === 'meetings')!.label).toBe(READING_WORDS.unread)
     // both greys stay: the ramp and the "didn't come up" colour
     expect(ex.map((i) => i.key)).toEqual(expect.arrayContaining(['meetings', 'empty']))
@@ -165,13 +168,13 @@ describe('one key for the national, state and county maps (#2016)', () => {
     expect(src('stance/StoryCountyMap.tsx')).toMatch(/\.\.\.countyReadingKey\(\{ divergence:.*question: positionReading\?\.question, restrict/)
     expect(src('home/HomeShapeMap.tsx')).toMatch(/countyReadingKey\(\{ divergence: p\.positionReading\.divergence, question: p\.positionReading\.question, restrict \}\)/)
   })
-  it('keys the county maps with For, Against and Unknown only (#2449, #2468)', () => {
+  it('keys the county maps with For, Against, Lighter and Unknown (#2449, #2468, #2141)', () => {
     const k = countyReadingKey({ question: null, restrict: false })
-    expect(k.map((i) => i.key)).toEqual(['for', 'against', 'unknown'])
+    expect(k.map((i) => i.key)).toEqual(['for', 'against', 'lighter', 'unknown'])
     expect(k.find((i) => i.key === 'unknown')!.color).toBe(NEITHER_COLOR)
     expect(k.find((i) => i.key === 'unknown')!.label).toBe('Unknown')
     expect(k.find((i) => i.key === 'for')!.color).toBe(readingColor('for', false, false))
-    expect(countyReadingKey({ divergence: 'exclude' }).map((i) => i.key)).toEqual(['for', 'against', 'unknown', 'divergence'])
+    expect(countyReadingKey({ divergence: 'exclude' }).map((i) => i.key)).toEqual(['for', 'against', 'lighter', 'unknown', 'divergence'])
     // restrict flips for/against colours, never the grey
     expect(countyReadingKey({ restrict: true }).find((i) => i.key === 'for')!.color).toBe(readingColor('for', false, true))
   })
@@ -192,8 +195,8 @@ describe('topicStanceForMap on a v4 reading', () => {
         { state_code: 'TX', lean_meetings: 0, publishable: false, publish_reason: 'no_reading' },
       ]),
     )!
-    // neutral is excluded by default (#2042): GA was read but has no clear side, so it has no fill (grey by meetings)
-    expect(out.map((s) => [s.state_code, s.readingFill])).toEqual([['AL', 'for'], ['GA', null]])
+    // #2141: GA is below the floor, but both meetings that took a side were for, so it shows "for", light
+    expect(out.map((s) => [s.state_code, s.readingFill, s.readingThin])).toEqual([['AL', 'for', false], ['GA', 'for', true]])
     expect(out[1]!.speakers_for).toBe(0)
     expect(out[1]!.readingNote).toMatch(/2 meetings read/)
     const inc = topicStanceForMap(
@@ -204,7 +207,7 @@ describe('topicStanceForMap on a v4 reading', () => {
       'public',
       { compare: 'all', neutral: 'include' },
     )!
-    expect(inc.map((s) => [s.state_code, s.readingFill])).toEqual([['AL', 'for'], ['GA', 'neutral']])
+    expect(inc.map((s) => [s.state_code, s.readingFill])).toEqual([['AL', 'for'], ['GA', 'for']])
   })
 })
 
