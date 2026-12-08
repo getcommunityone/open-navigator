@@ -89,3 +89,22 @@ If the newest download doesn't list the site, the status becomes **no longer lis
   [DC-4.2](https://github.com/getcommunityone/open-navigator/issues/250).
 
 </details>
+
+## The site card and the building outline (#2663)
+
+`GET /api/data-centers/site-points` returns, per site, what the record knows: `county`, `status_as_of`,
+`capacity_mw_planned`, `capacity_mw_operational`, `source_count`, `coordinate_precision` and `has_structure` (a row in
+`data_center_site_structure`). `source_count` and `coordinate_precision` come from the registry record and are null for
+Epoch sites. The API selects NULL for them until `data_center_site` is rebuilt with those columns.
+
+The card (`SiteCard.tsx`) shows a field only when it is known, never a blank or a zero: county, "planned as of 30 Oct
+2026", capacity ("120 MW planned"), "Reported by N sources" (linked to the source profile) and "Location is
+approximate" when `coordinate_precision` is `approximate`.
+
+`GET /api/data-centers/sites/{data_center_site_id}/structure` returns the matched USA Structures outline (GeoJSON
+`footprint`, `match_method`, `distance_m`, `square_feet`, `height_m`, `image_date`, `source_url`, `license`,
+`attribution`), or 404 when there is no match. "See it from above" draws it on the satellite view with one line: an
+operating site reads "The building at this point" or "Nearest large building, N m from the reported point". A planned,
+under-construction or cancelled site reads "The building on this spot today" or "Nearest large building today, N m
+away", because what stands there is not the data center. Credit: USA Structures, Oak Ridge National Laboratory and
+FEMA (CC BY 4.0).

@@ -24,14 +24,22 @@ export interface MapSite {
   city?: string | null
   address?: string | null
   sourceUrl?: string | null
+  /** The site card's details (#2663); each null/absent when the record doesn't say. */
+  county?: string | null
+  statusAsOf?: string | null
+  capacityMwPlanned?: number | null
+  capacityMwOperational?: number | null
+  sourceCount?: number | null
+  coordinatePrecision?: string | null
+  hasStructure?: boolean
 }
 
 /** The Data explorer's slate green (#2255): the maps share one palette. */
 export const SITE_INK = '#354F52'
 
 /** A `/api/data-centers/site-points` item as a map site (#2233). */
-export function toMapSite(p: { id: string; name: string; status: string; latitude: number; longitude: number; operator?: string | null; state_code?: string | null; source_name?: string | null; license?: string | null; city?: string | null; address?: string | null; source_url?: string | null }): MapSite {
-  return { id: p.id, name: p.name, status: p.status, latitude: p.latitude, longitude: p.longitude, operator: p.operator ?? null, stateCode: p.state_code ?? null, sourceName: p.source_name ?? null, license: p.license ?? null, city: p.city ?? null, address: p.address ?? null, sourceUrl: p.source_url ?? null }
+export function toMapSite(p: { id: string; name: string; status: string; latitude: number; longitude: number; operator?: string | null; state_code?: string | null; source_name?: string | null; license?: string | null; city?: string | null; address?: string | null; source_url?: string | null; county?: string | null; status_as_of?: string | null; capacity_mw_planned?: number | null; capacity_mw_operational?: number | null; source_count?: number | null; coordinate_precision?: string | null; has_structure?: boolean }): MapSite {
+  return { id: p.id, name: p.name, status: p.status, latitude: p.latitude, longitude: p.longitude, operator: p.operator ?? null, stateCode: p.state_code ?? null, sourceName: p.source_name ?? null, license: p.license ?? null, city: p.city ?? null, address: p.address ?? null, sourceUrl: p.source_url ?? null, county: p.county ?? null, statusAsOf: p.status_as_of ?? null, capacityMwPlanned: p.capacity_mw_planned ?? null, capacityMwOperational: p.capacity_mw_operational ?? null, sourceCount: p.source_count ?? null, coordinatePrecision: p.coordinate_precision ?? null, hasStructure: p.has_structure ?? false }
 }
 
 export const SITE_STYLE: Record<SiteStatus, { fill: string; stroke: string; shape: 'diamond' | 'diamond-outline'; words: string }> = {

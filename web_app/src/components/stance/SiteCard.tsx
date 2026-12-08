@@ -1,5 +1,6 @@
 import { lazy, Suspense, useState } from 'react'
 import { SITE_STYLE, type MapSite } from './siteMarkers'
+import { APPROXIMATE_LINE, capacityLines, countyLine, isApproximate, sourcesLine, statusLine } from './siteDetails'
 import { googleDirectionsUrl, googleSatelliteUrl } from './siteLinks'
 // #2599: the card's white background, border and shadow (qcard--card) live here; never rely on a quote card loading first.
 import './QuoteCard.css'
@@ -19,7 +20,7 @@ function FromAbove({ site }: { site: MapSite }) {
       </button>
       {open && (
         <Suspense fallback={<p className="stance-note">Loading the satellite view...</p>}>
-          <SiteSatellite lat={site.latitude} lng={site.longitude} name={site.name} />
+          <SiteSatellite lat={site.latitude} lng={site.longitude} name={site.name} siteId={site.id} status={site.status} hasStructure={!!site.hasStructure} />
         </Suspense>
       )}
       <div>
@@ -43,12 +44,27 @@ export default function SiteCard({ sites, onClose }: { sites: readonly MapSite[]
         <ul style={{ listStyle: 'none', margin: 0, padding: 0, maxHeight: 260, overflowY: 'auto' }}>
           {sites.map((s) => {
             const status = s.status && s.status in SITE_STYLE ? SITE_STYLE[s.status as keyof typeof SITE_STYLE].words : s.status
-            const line = [s.operator, status, s.city].filter(Boolean).join(' · ')
+            const county = countyLine(s.county)
+            const statusText = statusLine(s.status, s.statusAsOf)
+            const line = [s.operator, statusText ?? status, s.city, county].filter(Boolean).join(' · ')
+            const capacity = capacityLines(s.capacityMwPlanned, s.capacityMwOperational).join(' · ')
+            const reported = sourcesLine(s.sourceCount)
             return (
               <li key={s.id} data-site-row={s.id} style={{ margin: '0 0 8px' }}>
                 <strong>{s.name}</strong>
                 {line && <div>{line}</div>}
-                {s.sourceUrl && (
+                {capacity && <div data-site-capacity="">{capacity}</div>}
+                {isApproximate(s.coordinatePrecision) && <div data-site-approximate="">{APPROXIMATE_LINE}</div>}
+                {reported && (
+                  <div data-site-sources="">
+                    {s.sourceUrl ? (
+                      <a href={s.sourceUrl} target="_blank" rel="noopener noreferrer">{reported}</a>
+                    ) : (
+                      reported
+                    )}
+                  </div>
+                )}
+                {s.sourceUrl && !reported && (
                   <a href={s.sourceUrl} target="_blank" rel="noopener noreferrer">
                     {s.sourceName ? `Source: ${s.sourceName}` : 'Source'}
                   </a>
