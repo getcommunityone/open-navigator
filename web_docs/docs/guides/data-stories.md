@@ -92,6 +92,8 @@ Beyond counted speakers, both maps show an **AI reading** of each data center me
 
 **Changed 8 Dec 2026 ([#2454](https://github.com/getcommunityone/open-navigator/issues/2454)):** a drilled state's "Data center locations" layer, on the home map and the story map, stays on the state's county shapes like every other map: each site is a small diamond by status, and sites close together share a numbered circle. The street map with roads is gone from these maps.
 
+**Changed 8 Dec 2026 ([#2469](https://github.com/getcommunityone/open-navigator/issues/2469)):** when a story steps up a level because the place asked has too few meetings, a line above the headline says so at every width, for example "Tuscaloosa · 2 meetings, too few — showing Alabama". The count is the real count on record, and a link beside it goes up to the whole country. The headline and the line always name the same place, and the address keeps the place the reader chose.
+
 **Changed 8 Dec 2026 ([#2462](https://github.com/getcommunityone/open-navigator/issues/2462)):** in the story's "What's moving" list, "Watch the meeting" opens a YouTube recording in the page's video preview, at the quoted moment, like the other cards. A link to any other host stays an outside link, marked ↗.
 
 **Changed 8 Dec 2026 ([#2465](https://github.com/getcommunityone/open-navigator/issues/2465)):** the map caption always names teal first. On a question whose action is itself a restriction (clearing an encampment, camping rules), it reads "Teal = against, red = for: … (teal is always the side that protects residents)", so the colours no longer seem to switch between questions.
