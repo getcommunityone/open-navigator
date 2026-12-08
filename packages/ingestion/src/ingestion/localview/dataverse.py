@@ -31,7 +31,7 @@ import hashlib
 import re
 import tarfile
 from collections.abc import Iterable, Iterator
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -72,7 +72,7 @@ STATE_NAME = {
     "WY": "Wyoming", "PR": "Puerto Rico",
 }
 # Census place-name suffixes ("Aurora city", "Hempstead town") dropped for the display name.
-_PLACE_SUFFIX = re.compile(r"\s+(city|town|village|borough|township|CDP|municipality|city and borough)$", re.I)
+_PLACE_SUFFIX = re.compile(r"\s+(city|town|village|borough|township|CDP|municipality|city and borough)$", re.IGNORECASE)
 _DURATION = re.compile(r"^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?)?$")
 _TRANSCRIPT_NAME = re.compile(r"(?:^|/)([^/]+?)__([^/]+?)\.txt(\.gz)?$")
 
@@ -136,7 +136,7 @@ def meta_row(r: dict[str, Any], now: datetime | None = None) -> dict[str, Any] |
         "video_url": f"https://www.youtube.com/watch?v={vid}",
         "datasource": "localview",
         "datasource_id": vid,
-        "loaded_at": now or datetime.now(timezone.utc),
+        "loaded_at": now or datetime.now(UTC),
         "st_fips": st_fips,
         "place_govt": gov,
         "vid_title": title or None,
@@ -255,7 +255,7 @@ def load_meta(path: Path, engine: Engine | None, limit: int | None = None) -> tu
     """Insert the release's meetings (existing rows untouched). Returns (rows read, rows inserted)."""
     import pyarrow.parquet as pq
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     table = pq.read_table(path)
     rows = [m for r in table.to_pylist() if (m := meta_row(r, now))]
     if limit:
