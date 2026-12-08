@@ -298,8 +298,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
           <HomeStoryCardBody
             textKey="data-centers"
             head={<>
-            <StepUpScopeLine resolved={placeScope.resolved} onBroaden={applyPlace ? () => applyPlace(null, null) : undefined} />
-            <p className="font-mono-x home-story-eyebrow">Data story · {STORY.title.charAt(0) + STORY.title.slice(1).toLowerCase()}</p>
+            <StepUpScopeLine resolved={placeScope.resolved} />
             {/* While the record loads, the headline's place is held (invisible) so the question doesn't flash first. */}
             <h1 id="home-story-dc" className={`font-display home-story-headline${isLongTitle(dcTitle) ? ' is-long' : ''}`} aria-busy={pending || undefined} style={pending ? { visibility: 'hidden' } : undefined}>
               {/* The place in the title is the place control (#1206): "[America ▾] hates data centers." */}
@@ -325,7 +324,6 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
             </div>
             <HomeStoryDrill
               slotRef={setCardSlot}
-              hint={mapState && !mapOnly ? 'Hover or tap a county to hear what was said there.' : undefined}
             />
             </>}
             map={

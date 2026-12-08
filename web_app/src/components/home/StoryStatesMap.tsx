@@ -61,7 +61,7 @@ import { cardCountsLine, stateCountsLine } from './stateCountsLine'
 import { coverageCase, coverageCaseLine } from '../../utils/coverageCase'
 import { useStateCoverage } from '../../hooks/useStateCoverage'
 import { restrictsTopic } from '../../utils/propositionColor'
-import { DIVERGENCE_COLORS, NOT_CHECKED, questionCaption, readingColor, topicReadingKey } from './readingKey'
+import { DIVERGENCE_COLORS, NOT_CHECKED, readingColor, topicReadingKey } from './readingKey'
 import NotCheckedPattern from './NotCheckedPattern'
 import { stateHasRecord } from '../stance/positionPlaces'
 
@@ -892,7 +892,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   const title = insight.kind === 'none' ? `Meetings where ${subject} came up, by state` : insight.title
   // #2080: the question every colour is for or against, first.
   // #2247, #2264: say what the colour bands mean; a square is part of the state's shape, never one meeting.
-  const caption = showSites ? 'Data center sites from open inventories, by status' : questionCaption(positionReading?.question, restrict)
+  const caption = showSites ? 'Data center sites from open inventories, by status' : undefined
   const fullKey: LegendItem[] = positionReading ? topicReadingKey({ notChecked: positionReading.notChecked, divergence: positionReading.divergence, neutral: positionReading.neutral, question: positionReading.question, restrict }) : [
     ...(hasStance && split.length > 0 ? stanceMapKey.stances(words ? { ...LEGEND_LABEL, against: words.against, for: words.for, neutral: words.split } : byMeetings ? AI_LEGEND_LABEL : LEGEND_LABEL) : []),
     // #2275: no separate pink entry; those areas are drawn in the same red as Spoke against, and the note says why.

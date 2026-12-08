@@ -39,7 +39,7 @@ import { townName } from '../stance/countyPlaces'
 import { scopeMark } from './scopeMark'
 import { useSearchParams } from 'react-router-dom'
 import { featPath, stateMapTopologyQuery, type StateMarker, type StateQuote, type StateStance } from './StoryStatesMap'
-import { DIVERGENCE_COLORS, NOT_CHECKED, areaReading, divergentAreas, questionCaption, readingLine, countyReadingKey, type PlaceReadingFields } from './readingKey'
+import { DIVERGENCE_COLORS, NOT_CHECKED, areaReading, divergentAreas, readingLine, countyReadingKey, type PlaceReadingFields } from './readingKey'
 import { cardCountsLine, stateCountsLine } from './stateCountsLine'
 import NotCheckedPattern from './NotCheckedPattern'
 import { useFlyingFrame } from './useFlyingFrame'
@@ -50,7 +50,6 @@ import {
   calloutFor,
   countsSlotColours,
   countyFills,
-  leanLine,
   solidColour,
   threeColour,
   drilledMode,
@@ -425,7 +424,7 @@ export default function HomeShapeMap(p: Props) {
     const st = stanceBy.get(code)
     const against = Math.max(0, st?.speakers_against ?? 0)
     const forN = Math.max(0, st?.speakers_for ?? 0)
-    const c = calloutFor({
+    return calloutFor({
       name: stateName(code),
       sided: stateSided(st),
       against,
@@ -435,9 +434,6 @@ export default function HomeShapeMap(p: Props) {
       unit: 'meetings',
       line: st?.readingNote ?? ((meetings.get(code) ?? 0) > 0 ? `${plural(meetings.get(code) ?? 0, 'meeting', 'meetings')} where ${subject} came up.` : 'No meetings found.'),
     })
-    // #2431: the state's band in words, the same one its solid colour shows ("Georgia leaned against: 18 against, 4 for.").
-    const lean = stateSided(st) > 0 ? leanLine(stateName(code), against, forN) : null
-    return lean ? { ...c, line: lean } : c
   }
   const shown = hover ?? (mapState ? { kind: 'state' as const, id: mapState } : null)
   const callout = infoFor(shown)
@@ -499,7 +495,6 @@ export default function HomeShapeMap(p: Props) {
   const divergentStates = p.compare === 'divergence' ? new Set([...stanceBy].filter(([, s]) => s.readingDivergent).map(([c]) => c)) : new Set<string>()
   const divergentCounties = p.compare === 'divergence' ? divergentAreas(p.divergence, 'county') : new Map<string, never>()
   const title = mapState ? `Meetings where ${subject} came up · ${stateName(mapState)}` : `Meetings where ${subject} came up, by state`
-  const caption = questionCaption(p.positionReading?.question, restrict)
 
   // The notes under the map. Never "no public comments took a side" for a state the national map coloured.
   const stateNote =
@@ -541,7 +536,6 @@ export default function HomeShapeMap(p: Props) {
     <div className="map-fade-in" data-shape-map={mapState ?? 'national'} onMouseLeave={hideSoon} onMouseEnter={keepCard} onBlur={keyNav.stageProps.onBlur}>
       <ChartFrame
         title={title}
-        caption={caption}
         legend={legend}
         controls={
           <>
