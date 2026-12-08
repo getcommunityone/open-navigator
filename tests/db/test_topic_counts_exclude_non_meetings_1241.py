@@ -17,7 +17,14 @@ MODEL_SQL = REPO_ROOT / "dbt_project/models/intermediate/int_transcript_keyword_
 def _render_model() -> str:
     raw = MODEL_SQL.read_text(encoding="utf-8")
     raw = re.sub(r"\A\s*\{\{\s*config\([\s\S]*?\n\s*\)\s*\}\}", "", raw)
-    return jinja2.Environment().from_string(raw).render(ref=lambda name: f"tmp_{name}")
+    # The model is incremental since #2510; render its full (first-build) path.
+    return jinja2.Environment().from_string(raw).render(
+        ref=lambda name: f"tmp_{name}",
+        is_incremental=lambda: False,
+        var=lambda _name, default=None: default,
+        run_started_at="2026-12-08 00:00:00+00",
+        this="tmp_this",
+    )
 
 
 def _kept(seeded_db: str, rule_min_hits: int | None = None) -> set[str]:
@@ -37,6 +44,9 @@ def _kept(seeded_db: str, rule_min_hits: int | None = None) -> set[str]:
                 INSERT INTO tmp_civicsearch_topic VALUES
                     (100005, 'Guns', 'guns', 'curated', '["firearms", "gun control"]'::jsonb);
 
+                CREATE TEMP TABLE tmp_int_topic_keyword_hash (topic_id text, topic_keyword_hash text);
+                INSERT INTO tmp_int_topic_keyword_hash VALUES ('100005', 'h1');
+
                 CREATE TEMP TABLE tmp_curated_topic_link_rule (
                     query_id text,
                     min_phrase_hits integer
@@ -48,7 +58,8 @@ def _kept(seeded_db: str, rule_min_hits: int | None = None) -> set[str]:
                     state_code text,
                     jurisdiction_name text,
                     content_length integer,
-                    content_tsv tsvector
+                    content_tsv tsvector,
+                    created_at timestamp DEFAULT '2026-01-01'
                 );
                 INSERT INTO tmp_event_documents VALUES
                     ('v_meeting',   'transcript', 'AL', 'Calera',     500, to_tsvector('english', 'ordinance on firearms')),

@@ -1,0 +1,119 @@
+"""#2510: int_transcript_keyword_topic's incremental path and its sync post-hook."""
+from __future__ import annotations
+
+import itertools
+import re
+from pathlib import Path
+
+import jinja2
+import psycopg2
+import pytest
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+MODEL_SQL = REPO_ROOT / "dbt_project/models/intermediate/int_transcript_keyword_topic.sql"
+HOOK_SQL = REPO_ROOT / "dbt_project/macros/keyword_topic_sync.sql"
+RUN = "2026-12-08 05:00:00+00"
+CTX = dict(ref=lambda name: f"tmp_{name}", run_started_at=RUN, this="tmp_this")
+_batch = itertools.count()
+
+
+def _model(incremental: bool, full_run: bool = False) -> str:
+    raw = MODEL_SQL.read_text(encoding="utf-8")
+    raw = re.sub(r"\A\s*\{\{\s*config\([\s\S]*?\n\s*\)\s*\}\}", "", raw)
+    return jinja2.Environment().from_string(raw).render(
+        is_incremental=lambda: incremental,
+        var=lambda name, default=None: full_run if name == "full_run" else default,
+        **CTX,
+    )
+
+
+def _hook(full_run: bool = False) -> str:
+    raw = HOOK_SQL.read_text(encoding="utf-8")
+    body = re.search(r"\{%-?\s*macro keyword_topic_sync\(\)\s*-?%\}(.*?)\{%-?\s*endmacro\s*-?%\}", raw, re.S).group(1)
+    body = re.sub(r"\{#.*?#\}", "", body, flags=re.S)
+    return jinja2.Environment().from_string(body).render(
+        var=lambda name, default=None: full_run if name == "full_run" else default, **CTX
+    )
+
+
+SETUP = """
+CREATE TEMP TABLE tmp_civicsearch_topic (topic_id integer, name text, query_id text, source text, keyword_stats jsonb);
+INSERT INTO tmp_civicsearch_topic VALUES (100005, 'Guns', 'guns', 'curated', '["firearms", "gun control"]'::jsonb);
+CREATE TEMP TABLE tmp_curated_topic_link_rule (query_id text, min_phrase_hits integer);
+CREATE TEMP TABLE tmp_int_topic_keyword_hash (topic_id text, topic_keyword_hash text);
+INSERT INTO tmp_int_topic_keyword_hash VALUES ('100005', 'h1');
+CREATE TEMP TABLE tmp_stg_jev__video_meeting_kind (video_id text, meeting_kind text);
+CREATE TEMP TABLE tmp_event_documents (
+    video_id text, document_type text, state_code text, jurisdiction_name text, content_length integer,
+    content_tsv tsvector, created_at timestamp
+);
+INSERT INTO tmp_event_documents VALUES
+    ('v_old', 'transcript', 'AL', 'Calera',  500, to_tsvector('english', 'ordinance on firearms'), '2026-01-01'),
+    ('v_new', 'transcript', 'AL', 'Auburn',  500, to_tsvector('english', 'debate about firearms'), '2026-12-01'),
+    ('v_off', 'transcript', 'AL', 'Athens',  500, to_tsvector('english', 'roads and sewers'),       '2026-12-01');
+-- The table as an earlier run left it: v_old linked under hash h1, plus a link whose transcript has since left.
+CREATE TEMP TABLE tmp_this (
+    video_id text, topic_id text, topic_name text, state_code text, jurisdiction_name text, n_phrase_hits integer,
+    topic_keyword_hash text, doc_created_at timestamp, _scanned_at timestamptz
+);
+INSERT INTO tmp_this VALUES
+    ('v_old',  '100005', 'Guns', 'AL', 'Calera', 1, 'h1', '2026-01-01', '2026-12-01 00:00:00+00'),
+    ('v_gone', '100005', 'Guns', 'AL', 'Gone',   1, 'h1', '2026-01-01', '2026-12-01 00:00:00+00');
+"""
+
+
+def _merge_and_sync(cur, sql: str, full_run: bool = False) -> None:
+    """What dbt's delete+insert does with the model's rows, then the post-hook."""
+    b = f"batch_{next(_batch)}"
+    cur.execute(f"CREATE TEMP TABLE {b} AS {sql}")
+    cur.execute(f"DELETE FROM tmp_this t USING {b} x WHERE t.video_id = x.video_id AND t.topic_id = x.topic_id")
+    cur.execute(f"INSERT INTO tmp_this SELECT * FROM {b}")
+    cur.execute(_hook(full_run))
+
+
+def _rows(cur) -> set[tuple[str, str]]:
+    cur.execute("SELECT video_id, topic_keyword_hash FROM tmp_this")
+    return set(cur.fetchall())
+
+
+@pytest.mark.db
+def test_incremental_run_scans_only_new_transcripts_and_drops_departed_ones(seeded_db: str) -> None:
+    conn = psycopg2.connect(seeded_db)
+    try:
+        with conn.cursor() as cur:
+            cur.execute(SETUP)
+            cur.execute(_model(incremental=True))
+            assert {r[0] for r in cur.fetchall()} == {"v_new"}  # v_old was scanned before; v_off has no phrase
+            _merge_and_sync(cur, _model(incremental=True))
+            assert _rows(cur) == {("v_old", "h1"), ("v_new", "h1")}  # v_gone left event_documents
+    finally:
+        conn.close()
+
+
+@pytest.mark.db
+def test_changed_keywords_rescan_the_topic_everywhere_and_replace_its_old_links(seeded_db: str) -> None:
+    conn = psycopg2.connect(seeded_db)
+    try:
+        with conn.cursor() as cur:
+            cur.execute(SETUP)
+            cur.execute("UPDATE tmp_int_topic_keyword_hash SET topic_keyword_hash = 'h2'")
+            cur.execute(_model(incremental=True))
+            assert {r[0] for r in cur.fetchall()} == {"v_old", "v_new"}  # whole topic re-scanned
+            _merge_and_sync(cur, _model(incremental=True))
+            assert _rows(cur) == {("v_old", "h2"), ("v_new", "h2")}
+    finally:
+        conn.close()
+
+
+@pytest.mark.db
+def test_full_run_flag_rescans_everything_without_a_rebuild(seeded_db: str) -> None:
+    conn = psycopg2.connect(seeded_db)
+    try:
+        with conn.cursor() as cur:
+            cur.execute(SETUP)
+            cur.execute(_model(incremental=True, full_run=True))
+            assert {r[0] for r in cur.fetchall()} == {"v_old", "v_new"}
+            _merge_and_sync(cur, _model(incremental=True, full_run=True), full_run=True)
+            assert _rows(cur) == {("v_old", "h1"), ("v_new", "h1")}
+    finally:
+        conn.close()
