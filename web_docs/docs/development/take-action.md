@@ -75,6 +75,11 @@ in `web_app/src/utils/officialScripts.ts`, and the events are in `web_app/src/ut
   discussed, with brackets to fill in.
 - Only the official contact the source publishes is shown, never a personal address. A Call or Email button appears
   only when that contact is on record. With none on record, the section says so.
+- **Where the contacts come from** (owner, 2026-12-07, #2363): the public `contact_official` view serves current
+  officials' email and phone from OpenStates (state legislators and some mayors), the government's own directory pages,
+  or the curated override seed (with the page each email was copied from). A former official's contacts, and any
+  personal mailbox (a free-mail domain such as Gmail or Yahoo), are blank in public. The rule is in
+  `publish_public_serving.sql` (`projections['contact_official']`) and tested in `tests/test_api_official_contacts.py`.
 - The reader contacts the official from their own phone or mail app. The site never contacts anyone (AGENTS.md "Contact").
 
 ## Help listings: Call and Send to someone (#2367)
@@ -122,4 +127,3 @@ The steps are built by `utils/aiAssistant.ts`.
 
 ## Still to come under #2305
 
-- **Official contacts data:** #2363. The officials section shows contacts only where a phone or email is on record.

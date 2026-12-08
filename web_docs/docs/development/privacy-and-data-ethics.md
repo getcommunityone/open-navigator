@@ -14,7 +14,7 @@ This page gives the reasons.
 
 | Who | Examples | What we may hold and show |
 |---|---|---|
-| Public roles | elected officials, appointed board members, staff acting in their role | Name, office, official email and phone, official photo and biography, votes, statements at meetings, terms of office. Each item comes with its source |
+| Public roles | elected officials, appointed board members, staff acting in their role | Name, office, official email and phone, official photo and biography, votes, statements at meetings, terms of office. Each item comes with its source. Email and phone are served for current officials only, and never a personal mailbox such as a Gmail or Yahoo address (#2363) |
 | Organizations | companies, nonprofits, churches and schools as institutions, developers | Names, public filings (990s, registrations), mentions in meetings and decisions, grants |
 | Private residents | people who spoke at public comment, applicants named in a case | Only what the record says. Names are shortened to "First L." in served data. Nothing is added from elsewhere |
 | Our users | people who sign in | Their sign-in identity and what they choose to save. See "Our users' data" below |
