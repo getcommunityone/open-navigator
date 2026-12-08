@@ -23,7 +23,6 @@ import { dataCenterQuoteNote, type TopicPositions } from '../../utils/topicPosit
 import ChartFrame, { type LegendItem } from '../chart/ChartFrame'
 import MapSkeleton, { NATIONAL_MAP_ASPECT } from '../stance/MapSkeleton'
 import LayerSwitch from '../stance/LayerSwitch'
-import SiteLayerFrame from '../stance/SiteLayerFrame'
 import CameraLayerFrame from '../stance/CameraLayerFrame'
 import SiteMarks, { StateSiteBubbles } from '../stance/SiteMarks'
 import QuoteCard from '../stance/QuoteCard'
@@ -456,9 +455,8 @@ export default function HomeShapeMap(p: Props) {
   // A license plate reader topic's drilled state with its camera layer: the clustered camera map (#2229).
   if (mapState && p.cameraLayer && choice.layer === 'cameras')
     return <CameraLayerFrame stateCode={mapState} scopeLabel={stateName(mapState)} note={layerNote(choice, stateName(mapState))} controls={<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="cameras" />} />
-  // The drilled state with its locations layer is the street map, as before (the reader picked it).
-  if (mapState && showSites)
-    return <SiteLayerFrame sites={siteList} scopeLabel={stateName(mapState)} note={layerNote(choice, stateName(mapState))} controls={<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="sites" />} />
+  // #2454 (owner: "This should be simple county shapes like others not road background"): the drilled state's locations
+  // layer stays on the county shapes, with the site marks drawn on them (no street map).
 
   // --- Colours and key.
   const countyFill = (id: string): string => {
@@ -613,7 +611,8 @@ export default function HomeShapeMap(p: Props) {
               <path d={featPath(featOfCounty(shown.id)!)} fill="none" stroke="#1c1917" strokeWidth={2} vectorEffect="non-scaling-stroke" strokeLinejoin="round" pointerEvents="none" data-active-outline="" />
             )}
             {nationalPlain && <StateSiteBubbles bubbles={siteBubbles} unit={12} nameOf={stateName} onEnter={touch ? undefined : (c) => enter({ kind: 'state', id: c })} onPick={(c) => pick('state', c)} />}
-            {!nationalPlain && siteMarks.length > 0 && <SiteMarks marks={siteMarks} unit={5} near={5.2} />}
+            {/* #2454: on a drilled state the marks are sized in screen pixels (about 7 px), as on the story map. */}
+            {!nationalPlain && siteMarks.length > 0 && <SiteMarks marks={siteMarks} unit={mapState ? bunit * 7 : 5} near={mapState ? 3 : 5.2} />}
             {/* The towns with meetings, only where nothing at all could be coloured (#2402). */}
             {showTowns && (
               <g data-towns="">
