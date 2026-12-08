@@ -30,9 +30,11 @@ export function stateCountsLine(o: StateCounts): string {
 }
 
 /**
- * The line a hover card opens with: the state's line when it has meetings, nothing when none is counted. A card can show a
- * quote for a state the counts don't cover; it must never open with "no meetings found" above a meeting's own words.
+ * The one small line a hover card opens with (#2450, owner: "we are wasting value side bar space with meeting number"):
+ * "Alabama · 524 meetings". The full sentence (`stateCountsLine`) stays in the line under the map and the screens. Nothing
+ * when no meeting is counted: a card can show a quote for a state the counts don't cover, and must never open with "no
+ * meetings found" above a meeting's own words.
  */
 export function cardCountsLine(o: StateCounts): string | null {
-  return o.meetings > 0 ? stateCountsLine(o) : null
+  return o.meetings > 0 ? `${o.name} · ${plural(o.meetings, 'meeting', 'meetings')}` : null
 }

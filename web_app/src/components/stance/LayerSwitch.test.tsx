@@ -1,0 +1,17 @@
+import { describe, expect, it } from 'vitest'
+import { renderToStaticMarkup } from 'react-dom/server'
+import LayerSwitch from './LayerSwitch'
+
+const buttons = (html: string) => [...html.matchAll(/<button[^>]*>/g)].map((m) => m[0])
+
+describe('LayerSwitch (#2407)', () => {
+  it('shows Comments selected on the towns view (Comments with no sides yet)', () => {
+    const [comments, sites] = buttons(renderToStaticMarkup(<LayerSwitch layer="cities" onLayer={() => {}} />))
+    expect(comments).toContain('aria-pressed="true"')
+    expect(sites).toContain('aria-pressed="false"')
+  })
+  it('never disables Comments', () => {
+    const html = renderToStaticMarkup(<LayerSwitch layer="sites" onLayer={() => {}} />)
+    expect(html).not.toContain('disabled')
+  })
+})

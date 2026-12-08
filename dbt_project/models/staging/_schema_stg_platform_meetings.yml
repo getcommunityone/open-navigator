@@ -73,3 +73,23 @@ models:
           - accepted_values:
               arguments:
                 values: ['agenda', 'minutes']
+
+  - name: stg_jurisdiction_meeting_source_history
+    description: >
+      The dated history of each government's meeting sources (#1824): one row per
+      (jurisdiction_id, platform, url) with first_seen_at, last_ok_at, last_checked_at,
+      last_status and, when a portal moved, ended_at and end_reason. is_current = ended_at is null.
+    columns:
+      - name: meeting_source_id
+        description: "md5(jurisdiction_id | platform | url); the primary key."
+        data_tests:
+          - unique
+          - not_null
+      - name: jurisdiction_id
+        data_tests:
+          - not_null
+      - name: last_status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [ok, moved, blocked, empty, error]

@@ -13,7 +13,7 @@ const TREND_LEGEND = [
 export function ScorecardTrendLegend(): ReactElement {
   return (
     <div className="rounded-lg border border-slate-300/80 bg-white px-2.5 py-1.5 shadow-sm sm:px-3">
-      <p className="mb-1 text-[9px] font-semibold uppercase tracking-wide text-slate-500">How to read this page</p>
+      <p className="mb-1 text-[9px] font-semibold text-slate-500">How to read this page</p>
       <div>
         <p className="mb-0.5 text-[10px] font-semibold text-slate-600">This area’s trend column</p>
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[10px] leading-tight">

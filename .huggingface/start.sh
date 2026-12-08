@@ -48,6 +48,15 @@ if ! command -v serve &> /dev/null; then
     npm install -g serve
 fi
 
+# IP blocklist for nginx: turn the plain list (one IP/CIDR per line) into geo entries (#rate-limits).
+BLOCKLIST_SRC="${API_IP_BLOCKLIST_FILE:-/app/.huggingface/ip-blocklist.txt}"
+if [ -f "$BLOCKLIST_SRC" ]; then
+    sed -e 's/#.*//' -e 's/[[:space:]]//g' "$BLOCKLIST_SRC" | grep -v '^$' | sed 's/$/ 1;/' > /etc/nginx/ip-blocklist.conf
+else
+    : > /etc/nginx/ip-blocklist.conf
+fi
+echo "🚫 nginx blocklist: $(wc -l < /etc/nginx/ip-blocklist.conf) entries"
+
 # Test nginx configuration
 echo "🔧 Testing nginx configuration..."
 nginx -t

@@ -3,11 +3,16 @@ import { useQuery } from '@tanstack/react-query'
 import { fetchRecordedCoverage } from '../../api/sitesTimeline'
 import { useTopicOrganizations } from '../../hooks/useTopicOrganizations'
 import { useTopicUpcoming } from '../../hooks/useTopicUpcoming'
+import MeetingActions from '../actions/MeetingActions'
+import OfficialActions from '../actions/OfficialActions'
 import { allGovernmentsLabel, governmentsHref, governmentsLine, governmentsList, PHONE_GOVERNMENTS, nextStepsPlan, noMeetingsLine, OPEN_FIND_TOWN_EVENT, type NextStepsLoad } from '../../utils/nextSteps'
 import { noNonprofits, placeOf } from '../../utils/topicOrganizations'
 import { upcomingDate, upcomingKindLabel, upcomingPlace } from '../../utils/topicUpcoming'
 import './storyCharts.css'
 import './UpcomingPanel.css'
+import { track } from '../../lib/analytics'
+import AddToPhone from '../actions/AddToPhone'
+import AddToAssistant from '../actions/AddToAssistant'
 
 interface Props {
   topic: string
@@ -53,6 +58,9 @@ export default function NextStepsPanel({ topic, stateCode, city, scopeLabel, sub
     p.set('screen', id)
     return `${basePath}?${p.toString()}`
   }
+  // #2323: following a way in is engagement (select_content), with the topic and state; never who or what was clicked.
+  // The conversions are the actions themselves: MeetingActions fires add_* / share_* / send_text per item (#2353).
+  const acted = (kind: string) => () => track('select_content', { content_type: kind, topic, state_code: stateCode ?? undefined })
   const govLine = governmentsLine(plan.governments, coverageQ.data, scopeLabel)
   const govs = governmentsList(coverageQ.data)
   const meetings = upcomingQ.data?.items.slice(0, FIRST_MEETINGS) ?? []
@@ -71,11 +79,12 @@ export default function NextStepsPanel({ topic, stateCode, city, scopeLabel, sub
             {meetings.map((i) => (
               <li key={i.upcoming_id} className="np-item">
                 <p className="np-name">
-                  <a href={i.source_url} target="_blank" rel="noopener noreferrer">
+                  <a href={i.source_url} target="_blank" rel="noopener noreferrer" onClick={acted('meeting_source')}>
                     {upcomingDate(i.date)} · {i.title ?? i.body_name ?? 'Meeting'}
                   </a>
                 </p>
                 <p className="up-meta">{[upcomingKindLabel(i), upcomingPlace(i)].filter(Boolean).join(' · ')}</p>
+                <MeetingActions item={i} topic={topic} subject={subject} />
               </li>
             ))}
           </ul>
@@ -96,7 +105,7 @@ export default function NextStepsPanel({ topic, stateCode, city, scopeLabel, sub
           {govs.map((g, i) => (
             <li key={g.id} className="np-item" data-fit-extra={i >= PHONE_GOVERNMENTS ? '' : undefined}>
               <p className="np-name">
-                <Link to={g.href}>{g.name}</Link>
+                <Link to={g.href} onClick={acted('government')}>{g.name}</Link>
               </p>
               <p className="up-meta">
                 {g.meetings.toLocaleString('en-US')} {g.meetings === 1 ? 'meeting' : 'meetings'}
@@ -113,6 +122,14 @@ export default function NextStepsPanel({ topic, stateCode, city, scopeLabel, sub
       )}
       {plan.governments === 'unavailable' && <p className="sc-note">How many governments we record here could not be loaded right now.</p>}
 
+      {/* #2360: who decides here, with an official phone or email; a town scope only (state legislators depend on an address). */}
+      {stateCode && cityScope && (
+        <>
+          <p className="la-sub">Contact your officials</p>
+          <OfficialActions topic={topic} stateCode={stateCode} city={cityScope} subject={subject} />
+        </>
+      )}
+
       <p className="la-sub">Nonprofits</p>
       {plan.nonprofits === 'loading' && <p className="sc-note" role="status">Loading nonprofits…</p>}
       {plan.nonprofits === 'error' && <p className="sc-note">The nonprofits could not be loaded right now.</p>}
@@ -122,7 +139,7 @@ export default function NextStepsPanel({ topic, stateCode, city, scopeLabel, sub
           {orgs.map((o) => (
             <li key={o.master_org_id} className="np-item">
               <p className="np-name">
-                <Link to={`/organizations/${encodeURIComponent(o.master_org_id)}`}>{o.org_name}</Link>
+                <Link to={`/organizations/${encodeURIComponent(o.master_org_id)}`} onClick={acted('nonprofit')}>{o.org_name}</Link>
               </p>
               <p className="up-meta">{placeOf(o)}</p>
             </li>
@@ -139,6 +156,12 @@ export default function NextStepsPanel({ topic, stateCode, city, scopeLabel, sub
       <button type="button" className="lm-chip" onClick={() => window.dispatchEvent(new Event(OPEN_FIND_TOWN_EVENT))}>
         📍 Find your town
       </button>
+      {/* #2367: the site on the reader's home screen, where the browser allows it. */}
+      <div style={{ marginTop: 8 }}>
+        <AddToPhone />
+      </div>
+      {/* #2307: hidden until the hosted MCP address is set at build time. */}
+      <AddToAssistant />
     </div>
   )
 }

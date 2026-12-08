@@ -22,6 +22,17 @@ import { topicStanceForMap } from '../utils/topicStance'
  * the v4 state readings for the side that choice names, and divergence for the officials' validation. One hook so the topic
  * stories and the Data Center Story read the same readings the same way, and the label, the menu and the data move together.
  */
+/**
+ * #2421: which `?proposition=` the page reads. With the topic's question list known, only its own slugs count, and a slug
+ * from another topic is foreign (#2133). Where the list call failed (an API without `/default-proposition`), the reader's
+ * pick is still honoured: ignoring it left the Question menu stuck on the first question.
+ */
+export function askedProposition(url: string | undefined, topicSlugs: readonly string[] | undefined, listFailed: boolean): { asked: string | undefined; foreign: boolean } {
+  if (!url) return { asked: undefined, foreign: false }
+  if (topicSlugs) return topicSlugs.includes(url) ? { asked: url, foreign: false } : { asked: undefined, foreign: true }
+  return { asked: listFailed ? url : undefined, foreign: false }
+}
+
 export function useTopicReading({
   topicId,
   sp,
@@ -54,8 +65,7 @@ export function useTopicReading({
   // 422 or, with the previous answer kept, show the last topic's map under this topic's name (#2133, owner 2026-12-06:
   // "when I first change to traffic safety it still shows license plate readers"). It is ignored, and dropped from the URL.
   const topicSlugs = defaultQ.data?.propositions?.map((p) => p.slug)
-  const askedParam = urlProposition && topicSlugs?.includes(urlProposition) ? urlProposition : undefined
-  const foreignAsked = !!urlProposition && !!topicSlugs && !topicSlugs.includes(urlProposition)
+  const { asked: askedParam, foreign: foreignAsked } = askedProposition(urlProposition, topicSlugs, defaultQ.isError)
   useEffect(() => {
     if (!foreignAsked) return
     setSp(
@@ -128,6 +138,20 @@ export function useTopicReading({
     placeholderData: (prev, prevQuery) => (prevQuery?.queryKey[1] === topicId ? prev : undefined),
     enabled: topicId > 0 && sideSettled,
   })
+  // #2421: with no question list, the map's own list says whether a kept `?proposition=` belongs to this topic.
+  const mapSlugs = stanceQ.data?.propositions?.map((p) => p.slug)
+  const strayPick = defaultQ.isError && !!urlProposition && !!mapSlugs?.length && !mapSlugs.includes(urlProposition)
+  useEffect(() => {
+    if (!strayPick) return
+    setSp(
+      (prev) => {
+        const n = new URLSearchParams(prev)
+        n.delete('proposition')
+        return n
+      },
+      { replace: true },
+    )
+  }, [strayPick, setSp])
   const v4 = stanceQ.data?.reading === 'v4'
   const stance = useMemo(
     () => topicStanceForMap(stanceQ.data, side, { compare, divergence, neutral: choice.neutral }),
@@ -160,7 +184,7 @@ export function useTopicReading({
         ? 'Officials’ readings not checked yet'
         : null
   const compareControl: ReactNode = v4 ? (
-    <div className="inline-flex max-w-full flex-wrap items-center justify-end gap-x-4 gap-y-1">
+    <div className="topic-reading-controls inline-flex max-w-full flex-wrap items-center justify-end gap-x-4 gap-y-1">
       <QuestionMenu propositions={stanceQ.data?.propositions ?? []} value={stanceQ.data?.proposition} onChange={applyProposition} />
       <CompareMenu choice={choice} onChange={applyCompare} />
       {/* #2101: the API opened on p1 because no question here has both sides on the record yet. */}

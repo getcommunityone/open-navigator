@@ -1,0 +1,6 @@
+id: ocd-jurisdiction/country:us/state:ma/place:abington/government
+name: Town of Abington
+state: ma
+division_id: ocd-division/country:us/state:ma/place:abington
+classification: government
+website: http://www.abingtonma.gov

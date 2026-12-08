@@ -26,7 +26,7 @@ schema:
     name: event_document_id
     logicalType: integer
     physicalType: bigint
-    description: Surrogate document id (PK). Stable within a build only.
+    description: 'Document id (PK): a 60-bit hash of video_id, stable across builds (#1496). Rows built before #1496 keep their old id until the next full rebuild.'
     required: true
     unique: true
     primaryKey: true
@@ -69,12 +69,12 @@ schema:
     name: document_source
     logicalType: string
     physicalType: text
-    description: Provenance of the document body (e.g. transcript source 'youtube').
+    description: Provenance of the document body (e.g. transcript source 'youtube', 'granicus_vtt', 'openpublica').
   - id: video_id
     name: video_id
     logicalType: string
     physicalType: text
-    description: YouTube video id the transcript was derived from.
+    description: YouTube video id the transcript was derived from; '<platform>:<meeting_uid>' for platform captions (#536) and 'openpublica:<meeting_id>' for Open Publica transcripts (#2284).
   - id: content
     name: content
     logicalType: string

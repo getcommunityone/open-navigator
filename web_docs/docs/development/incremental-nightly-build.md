@@ -1,0 +1,159 @@
+---
+title: Incremental nightly build
+description: How the nightly dbt build processes only what changed, starting with event_documents, and the rules every incremental model follows.
+---
+
+# Incremental nightly build
+
+Issues [#2341](https://github.com/getcommunityone/open-navigator/issues/2341) (the whole nightly build) and
+[#1496](https://github.com/getcommunityone/open-navigator/issues/1496) (`event_documents`, the first model).
+
+## Why
+
+Every model in the nightly build was a full `table` rebuild, even when almost nothing changed. `event_documents`,
+the transcript corpus behind search, the topic links and the maps, took 66 minutes at 131,000 rows and 80 minutes at
+139,000. With Open Publica (#2284) it grows past 160,000 rows, heading for about 200,000. Its 66 downstream models
+were rebuilt in full behind it. While it ran it held locks that stalled the loaders: on December 7 the Open Publica
+download waited on it.
+
+The owner's rule (December 7, 2026): the nightly build uses change data capture and incremental updates.
+
+## The pattern
+
+Each incremental model is split in two:
+
+1. **Membership and metadata.** A cheap model says which rows belong and what their metadata is, without the
+   expensive columns (text, `to_tsvector`) or indexes. For `event_documents` that is the view
+   `int_event_documents__source`, and the table `int_event_documents__meta` (the same rows without the text),
+   built once per run.
+2. **The expensive model** is dbt `incremental` with a `unique_key` and `delete+insert`. On an incremental run it
+   reads only:
+   - rows whose key isn't in the target yet;
+   - rows whose change column is newer than the target's high-water mark. For transcripts the change column is
+     `created_at`, the time the transcript was fetched.
+
+A post-hook then keeps the target equal to what a full rebuild would produce, without touching the expensive
+columns:
+
+- **Removals:** rows whose key left the membership model (a junk-gated channel, a non-US meeting, a removed
+  transcript) are removed.
+- **Metadata:** columns that come from other models (the meeting link `event_id`, title, date, place) are updated
+  where they differ.
+- **Foreign keys:** when a parent table is rebuilt, dbt drops its old copy with `CASCADE`, which drops our foreign
+  key to it. The hook adds it back if it is missing.
+
+**LocalView fallback (#2507).** A transcript's title, date and place come from the golden event, then the YouTube
+catalog (`event_youtube_with_jurisdiction`), then LocalView's own record (`bronze.bronze_events_localview`). The LocalView
+v27 load (#2500) added about 166,000 meetings the YouTube catalog doesn't hold, and this is how they get a state and
+city. Because the sync hook refreshes metadata from `int_event_documents__meta`, older transcripts that were missing a
+place pick it up on the next run too.
+
+## events_text_search (#2512)
+
+`events_text_search` (the best transcript per video, linked to its meeting) was a 49-minute nightly rebuild and a 12 GB
+table. It is now incremental: `delete+insert` on `video_id`, reading only bronze transcripts whose
+`coalesce(last_updated, created_at)` is newer than the table's `source_updated_at`.
+
+The staging view under it trims every transcript's full text, so making it a plain view was tried and rejected: every
+read would scan about 12 GB of text. The incremental predicate is evaluated first, so the full-text checks only run on
+new and updated rows.
+
+`events_text_search_sync()` removes rows whose transcript is gone, now excluded or tombstoned, gated as junk, or
+changed without being re-inserted. It also re-links `event_id` through `int_event_video_keys`, because the event mart is
+renumbered on every build. `--vars '{full_run: true}'` reads every transcript again, with no table swap.
+
+**First switch-over:** the table built before #2512 has no `source_updated_at`. Add it and fill it from bronze once:
+
+```sql
+alter table gold.events_text_search add column if not exists source_updated_at timestamp;
+update gold.events_text_search e
+  set source_updated_at = coalesce(b.last_updated, b.created_at)
+  from bronze.bronze_event_youtube_transcript b
+  where trim(b.video_id) = e.video_id;
+```
+
+## Rules for every incremental model
+
+- **Stable keys.** No `ROW_NUMBER()` over the whole table as a key, because an incremental row would get a number
+  that clashes or shifts. `event_document_id` is now a 60-bit hash of `video_id`. Rows built before the change
+  keep their old number until the next full rebuild. That's harmless, because consumers only join on it within a
+  build.
+- **A change column at the source.** Every bronze table an incremental model reads has a timestamp set on insert
+  and on update by its loader. A table without one can't be read incrementally, and #2341 lists those tables.
+- **Volatile parents are re-linked every run.** `event.event_id` is renumbered on every build, so the hook
+  refreshes `event_id` each run. It touches only rows whose value changed.
+- **A full rebuild is the safety net:** weekly, after a change to the exclusion rules, or when a contract changes.
+  The owner runs it. The destructive-operation guard keeps agents from starting one.
+- **Same contract.** The served columns, keys and indexes don't change. `public` views stay the same shape.
+
+## What a night costs
+
+Measured December 7, 2026 against the local warehouse, while a GIN index build was competing for disk:
+
+- Evaluating the full membership (163,527 transcripts) took 6 minutes. That is now done once per run, into
+  `int_event_documents__meta`.
+- Of those, 28,125 were new since the last build. Only those would be read, converted to `to_tsvector` and
+  indexed. The other 135,000 are left alone.
+
+Measured end to end on the local warehouse, December 7, 2026:
+
+| Run | Rows added | Time |
+|---|---|---|
+| Full rebuild (`table`, before #1496) | all 163,527 | about 3 h (2 h 46 min before index builds finished) |
+| Incremental run 1: the backlog (13,600 YouTube transcripts missed by a stale `events_text_search`, plus new Open Publica transcripts) | 33,624 | 52 min, plus 3 min for `int_event_documents__meta` |
+| Incremental run 2: a normal night (what the Open Publica download added meanwhile) | 2,564 | 14 min, plus 2½ min for `int_event_documents__meta` |
+
+After run 2 the table held 199,700 rows, exactly the rows of `int_event_documents__meta`, with no duplicate
+`video_id`. The FK to `event` was in place, and every test passed, including
+`assert_event_documents_covers_captioned_transcripts`, which had warned about the 13,600 missing transcripts.
+
+Most of a quiet night's 14 minutes is fixed cost (the anti-join against the source view and the sync hook), not the
+new rows. That is the next thing to trim. The before-and-after nightly times are recorded on #2341.
+
+## The topic links (#2510)
+
+`int_transcript_keyword_topic` (which transcripts mention which topic) and `topic_transcript_link` (each link with a
+highlighted quote) are incremental too.
+
+- **What an incremental run scans:**
+  - transcripts whose `event_documents.created_at` is newer than the highest `doc_created_at` already scanned, against
+    every topic;
+  - every transcript, for any topic whose fingerprint in `int_topic_keyword_hash` changed. The fingerprint is an md5 of
+    the topic's phrases and its minimum phrase hits (`curated_topic_link_rule`), so editing one topic's keywords
+    re-scans only that topic.
+- **`keyword_topic_sync()`** then removes links a full rebuild wouldn't produce: the transcript left search or is a
+  non-public recording, the topic's fingerprint is old, or the transcript was re-fetched. It also refreshes the place.
+- **`topic_transcript_link`** cuts quotes only for links new to it, or re-scanned by the latest topic-matching run
+  (`_scanned_at`). `topic_link_sync()` removes links that left and refreshes place and hit counts. Build it after
+  `int_transcript_keyword_topic` in the same run.
+
+### The full-run flag
+
+`--vars '{full_run: true}'` makes these models (and `event_documents`) re-process every row through the incremental
+path. It uses inserts and deletes only, with no table swap, so readers are never locked out. dbt's own full-refresh flag
+still drops and rebuilds a model from scratch; the owner runs that one, since the destructive-operation guard keeps
+agents from starting it.
+
+### First switch-over
+
+The tables built before #2510 lack `topic_keyword_hash`, `doc_created_at` and `_scanned_at`. Add them and fill them
+from current data once, so the first incremental run doesn't treat every topic as changed:
+
+```sql
+alter table intermediate.int_transcript_keyword_topic
+  add column if not exists topic_keyword_hash text,
+  add column if not exists doc_created_at timestamp,
+  add column if not exists _scanned_at timestamptz;
+update intermediate.int_transcript_keyword_topic t
+  set topic_keyword_hash = h.topic_keyword_hash, doc_created_at = d.created_at, _scanned_at = now()
+  from intermediate.int_topic_keyword_hash h, gold.event_documents d
+  where h.topic_id = t.topic_id and d.video_id = t.video_id;
+```
+
+Build `int_topic_keyword_hash` first, with the same phrases the table was built with.
+
+## Next models
+
+1. The keyword links (`int_transcript_keyword_topic`, `int_transcript_keyword_cause`, `topic_transcript_link`),
+   keyed on new `video_id`s. A change to the curated topic seed rebuilds only these.
+2. The next largest models in the nightly selector, by measured time (#2341).

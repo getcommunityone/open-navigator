@@ -7,7 +7,7 @@
 .oc-step.is-empty::before { background: var(--paper-raised); border: 2px solid var(--ink-3); width: 8px; height: 8px; left: -7px; }
 .oc-step:last-child { border-left-color: transparent; }
 .oc-head { display: flex; align-items: baseline; gap: 10px; }
-.oc-label { font-family: var(--font-mono); font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--violet-ink); font-weight: 600; }
+.oc-label { font-family: var(--font-mono); font-size: 11.5px; letter-spacing: 0.01em; color: var(--violet-ink); font-weight: 600; }
 .oc-num { font-size: 24px; font-weight: 600; line-height: 1; color: var(--ink); font-variant-numeric: tabular-nums; }
 .oc-step.is-empty .oc-num { color: var(--ink-3); }
 .oc-line { margin: 4px 0 0; font-size: 13.5px; line-height: 1.4; color: var(--ink-2); }

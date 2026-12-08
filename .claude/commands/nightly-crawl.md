@@ -43,15 +43,21 @@ Stop and report if a **hard** check fails. A **soft** failure skips only the ste
 - **Soft (publish, step 5):** Neon resolves. The sync's own preflight exits 3 on a VPN/DNS failure; wait 2 minutes,
   retry once, then skip publishing and report.
 
-## 1. Agendas (Tuscaloosa, SuiteOne)
+## 1. Agendas (Tuscaloosa, CivicClerk)
+
+Tuscaloosa moved its meetings from SuiteOne to CivicClerk (#442, #2261). Its SuiteOne portal has redirected to the
+vendor's home page since at least November 15, 2026, so step 1 no longer reads it. The SuiteOne documents already
+collected (through June 16, 2026) stay in the warehouse and on the site; nothing here deletes them.
 
 ```bash
-.venv/bin/python -m scrapers.suiteone.scrape --portal-url https://tuscaloosaal.suiteonemedia.com \
-  --jurisdiction-id tuscaloosa_0177256 --state AL --homepage-url https://www.tuscaloosa.com
-.venv/bin/python -m scrapers.suiteone.doctext --jurisdiction-id tuscaloosa_0177256 --doc-types agenda,minutes
+.venv/bin/python -m scrapers.platforms.run --civicclerk-tenant tuscaloosaal --jurisdiction-id tuscaloosa_0177256 \
+  --state-code AL --since "$(date -d '-60 days' +%F)" --apply
+.venv/bin/python -m scrapers.platforms.doctext --platform civicclerk --min-interval 1
 ```
 
-Report the documents found and the texts extracted.
+The first command re-reads the last 60 days, so an agenda amended after it was first posted is picked up; meetings
+already landed and unchanged are skipped. Report the meetings found (and the newest meeting date) and the texts
+extracted. If CivicClerk answers 403 or 429, stop this step and report it; don't retry harder.
 
 ## 2. Data center sites (Epoch AI, CC BY 4.0)
 

@@ -107,6 +107,11 @@ RUNTIME_OWNED = frozenset(
         "stance_response",
         # the story's before and after question (#915), written the same way; it was left unclassified until #1775
         "stance_choice_response",
+        # claims of a person page and the edits a claimant makes (#2416: written by the running app)
+        "person_claim",
+        "person_profile_edit",
+        # a signed-in user's alerts for decisions near their places (#2416: written by the running app)
+        "proximity_alerts",
     }
 )
 
@@ -121,6 +126,9 @@ RUNTIME_OWNED = frozenset(
 DEDICATED_LOADER = frozenset(
     {
         "event_documents",
+        # the Databricks analysis queue (video_id + transcript text), staged by
+        # hosting/neon/stage_transcripts_to_analyze.py; never a site table (#2416)
+        "transcript_to_analyze",
     }
 )
 
@@ -156,6 +164,23 @@ NON_SERVING = frozenset(
         # Uncontested (consent) items (#932): ~41k rows, ~12 MB in gold. No endpoint reads
         # them yet; move to CIVIC_SERVING (after a size check) when #933 serves them.
         "event_uncontested_item",
+        # --- classified in #2416 (2026-12-07) ---
+        # PostGIS's own catalog views and table: the extension makes them on every database
+        "geography_columns",
+        "geometry_columns",
+        "spatial_ref_sys",
+        # full payroll history (~47 MB); the served latest year is jurisdiction_public_payroll_latest
+        "jurisdiction_public_payroll",
+        # all topic-nonprofit pairs (~69 MB); the API reads topic_organization_serving and topic_organization_count
+        "topic_organization",
+        # the API applies the student-event title rule inline (api/student_events.py), so the mart isn't read
+        "student_event_video",
+        # no API route reads these yet; move them when one does
+        "meeting_vote",
+        "organization_event",
+        "ballot_measure_data_center",
+        "data_center_community_action",
+        "data_center_community_action_source",
     }
 )
 
@@ -355,13 +380,166 @@ CIVIC_SERVING = frozenset(
     }
 )
 
+# Served objects copied only to Lakebase (production since 2026-12-07, #2390, #2416). Every one is read by an API
+# route, but together they are ~1.2 GB, more than Neon's whole 512 MB project, so the Neon targets skip them and
+# keep their budget. Lakebase has no such cap.
+LAKEBASE_SERVING = frozenset(
+    {
+        # meetings: headline per meeting (/api/meetings), OpenPublica meetings (#2199), video -> jurisdiction,
+        # the topic links behind the meeting-browse topic filter, and the viral-meeting signal
+        "meeting_headline",
+        "meeting_openpublica",
+        "meeting_video_jurisdiction",
+        "meeting_topic_link",
+        "viral_meeting_signal",
+        # topics: place pages, rankings, upcoming meetings, nonprofits, state legislation
+        "topic_place_meeting",
+        "topic_place_ranking",
+        "topic_upcoming",
+        "topic_organization_serving",
+        "topic_organization_count",
+        "topic_legislation_bill",
+        "topic_legislation_category",
+        # proposition readings (v4 topic readings, api/topic_readings.py) and their summaries
+        "proposition_meeting_reading",
+        "proposition_area_summary",
+        "proposition_place_summary",
+        # ballot measures and conferences tied to topics
+        "ballot_measure_result",
+        "ballot_measure_topic_link",
+        "conference",
+        "conference_topic_link",
+        # help and services: shelters and resources (#2285, #2397), 311 / boat registration links (#2379)
+        "homeless_resource",
+        "public_service_link",
+        # federal awards (/api/benchmark federal_opioid) and license-plate reader cameras (alpr routes)
+        "federal_award",
+        "alpr_camera",
+    }
+)
+
+
+def serving_set(target: str) -> frozenset:
+    """The served objects a target receives: Lakebase gets the Neon list plus LAKEBASE_SERVING."""
+    return CIVIC_SERVING | LAKEBASE_SERVING if target == "lakebase" else CIVIC_SERVING
+
+
+# Lakebase production (#2390, #2412): a publish login if one is set, else the API's own login.
+LAKEBASE_ENVS = ("LAKEBASE_PUBLISH_DATABASE_URL", "LAKEBASE_DATABASE_URL")
+TARGET_ENVS: Dict[str, Tuple[str, ...]] = {
+    "prod": ("NEON_DATABASE_URL",),
+    "dev": ("NEON_DATABASE_URL_DEV",),
+    "lakebase": LAKEBASE_ENVS,
+}
+NEON_TARGETS = frozenset({"prod", "dev"})
+
 
 def _target_url(target: str) -> Optional[str]:
-    if target == "prod":
-        return os.getenv("NEON_DATABASE_URL")
-    if target == "dev":
-        return os.getenv("NEON_DATABASE_URL_DEV")
-    raise ValueError(f"unknown target {target!r}")
+    if target not in TARGET_ENVS:
+        raise ValueError(f"unknown target {target!r}")
+    for env in TARGET_ENVS[target]:
+        value = (os.getenv(env) or "").strip().strip('"')
+        if value:
+            return value
+    return None
+
+
+# --- Shrink guard (#2412) -------------------------------------------------------
+#
+# A rebuild on thin bronze can turn a served table into a handful of rows (the
+# 2026-11-30 bronze drop; the 2026-12-05 Jev rebuild took a mart from 1,813 rows to
+# 14). Before swapping, compare the staged row count with what the target serves now
+# and refuse a large drop unless --allow-shrink is given.
+DEFAULT_MAX_SHRINK = 0.2
+SHRINK_MIN_ROWS = 100
+
+
+class ShrinkRefused(RuntimeError):
+    """The staged copy is much smaller than what the target serves now."""
+
+
+def shrink_problem(
+    old_rows: Optional[int], new_rows: int, max_shrink: float = DEFAULT_MAX_SHRINK, min_rows: int = SHRINK_MIN_ROWS
+) -> Optional[str]:
+    """Why a swap from ``old_rows`` to ``new_rows`` should be refused, or None when it's fine.
+
+    New tables (``old_rows`` None) and small ones (under ``min_rows``) always pass: a drop
+    there is noise, not a lost source.
+    """
+    if old_rows is None or old_rows < min_rows:
+        return None
+    if new_rows < old_rows * (1 - max_shrink):
+        drop = 1 - new_rows / old_rows
+        return f"{old_rows:,} -> {new_rows:,} rows ({drop:.0%} fewer; limit {max_shrink:.0%})"
+    return None
+
+
+def dbt_run_models(path: str) -> set:
+    """Names of the models that succeeded in a dbt ``run_results.json`` (``--from-dbt-run``)."""
+    import json
+
+    with open(path) as fh:
+        data = json.load(fh)
+    names = set()
+    for r in data.get("results") or []:
+        uid = r.get("unique_id") or ""
+        if uid.startswith("model.") and r.get("status") == "success":
+            names.add(uid.rsplit(".", 1)[-1])
+    return names
+
+
+# --- Keys and indexes kept through the swap (#2412) -----------------------------
+#
+# The staging table is created from column types only, and the old table is removed
+# with CASCADE, which also removes foreign keys in other tables that point at it. So
+# before the swap we read the target table's constraints and indexes, and after the
+# rename we re-create them in the same transaction. Foreign keys come back NOT VALID:
+# enforced for new rows without a full scan, so a stale one never blocks a publish.
+# A primary key the new rows break fails the swap, and the old table stays.
+
+def restore_statements(name: str, constraints: List[Tuple[str, str, str, str]], index_defs: List[str]) -> List[str]:
+    """DDL that re-creates ``public.<name>``'s keys and indexes after the swap.
+
+    ``constraints`` rows are (owner_table, constraint_name, contype, definition), where
+    owner_table is the table that carries it (``public."<name>"`` for its own, another
+    table for a foreign key pointing at it). Order: primary and unique keys, then plain
+    indexes, then foreign keys.
+    """
+    first, last = [], []
+    for owner, conname, contype, definition in constraints:
+        stmt = f'ALTER TABLE {owner} ADD CONSTRAINT "{conname}" {definition}'
+        if contype == "f":
+            if not definition.rstrip().upper().endswith("NOT VALID"):
+                stmt += " NOT VALID"
+            last.append(stmt)
+        elif contype in ("p", "u"):
+            first.append(stmt)
+    return first + list(index_defs) + last
+
+
+_CONSTRAINTS_SQL = """
+    SELECT c.conrelid::regclass::text, c.conname, c.contype, pg_get_constraintdef(c.oid)
+    FROM pg_constraint c
+    WHERE (c.conrelid = %(t)s::regclass AND c.contype IN ('p', 'u', 'f'))
+       OR (c.confrelid = %(t)s::regclass AND c.contype = 'f' AND c.conrelid <> %(t)s::regclass)
+    ORDER BY c.contype, c.conname
+"""
+_INDEXES_SQL = """
+    SELECT pg_get_indexdef(i.indexrelid)
+    FROM pg_index i
+    WHERE i.indrelid = %(t)s::regclass
+      AND NOT EXISTS (SELECT 1 FROM pg_constraint c WHERE c.conindid = i.indexrelid)
+    ORDER BY 1
+"""
+
+
+def _target_keys(cur, name: str) -> List[str]:
+    t = f'public."{name}"'
+    cur.execute(_CONSTRAINTS_SQL, {"t": t})
+    constraints = [tuple(r) for r in cur.fetchall()]
+    cur.execute(_INDEXES_SQL, {"t": t})
+    index_defs = [r[0] for r in cur.fetchall()]
+    return restore_statements(name, constraints, index_defs)
 
 
 def _same_database(url_a: str, url_b: str) -> bool:
@@ -426,7 +604,7 @@ def _is_dns_failure(exc: BaseException) -> bool:
     return any(h in str(exc).lower() for h in _DNS_FAILURE_HINTS)
 
 
-def _serving_objects(local_conn) -> List[str]:
+def _serving_objects(local_conn, target: str = "prod") -> List[str]:
     """Civic-serving local public relations to mirror, sorted.
 
     Returns only objects on the :data:`CIVIC_SERVING` allow-list. Under Neon's
@@ -453,6 +631,7 @@ def _serving_objects(local_conn) -> List[str]:
         r
         for r in present
         if r not in CIVIC_SERVING
+        and r not in LAKEBASE_SERVING
         and r not in RUNTIME_OWNED
         and r not in NON_SERVING
         and r not in DEDICATED_LOADER
@@ -465,7 +644,8 @@ def _serving_objects(local_conn) -> List[str]:
             ", ".join(unclassified),
         )
 
-    missing = sorted(CIVIC_SERVING - set(present))
+    serving = serving_set(target)
+    missing = sorted(serving - set(present))
     if missing:
         logger.warning(
             "⚠️  {} allow-listed object(s) absent from local public (not built?): {}",
@@ -473,7 +653,7 @@ def _serving_objects(local_conn) -> List[str]:
             ", ".join(missing),
         )
 
-    return [r for r in present if r in CIVIC_SERVING]
+    return [r for r in present if r in serving]
 
 
 def _column_defs(local_conn, name: str) -> List[Tuple[str, str]]:
@@ -497,8 +677,14 @@ def _column_defs(local_conn, name: str) -> List[Tuple[str, str]]:
         return [(r[0], r[1]) for r in cur.fetchall()]
 
 
-def _copy_one(local_conn, neon_conn, name: str) -> int:
-    """Mirror one local public object into the target as a table. Returns rows."""
+def _copy_one(
+    local_conn, neon_conn, name: str, max_shrink: float = DEFAULT_MAX_SHRINK, allow_shrink: bool = False
+) -> int:
+    """Mirror one local public object into the target as a table. Returns rows.
+
+    Raises ShrinkRefused (staging removed, target untouched) when the copy is much smaller
+    than what the target serves now, unless ``allow_shrink``.
+    """
     cols = _column_defs(local_conn, name)
     if not cols:
         logger.warning("⏭️  {} has no columns — skipping", name)
@@ -532,6 +718,17 @@ def _copy_one(local_conn, neon_conn, name: str) -> int:
             (name,),
         )
         existing = cur.fetchone()
+        keys: List[str] = []
+        if existing and existing[0] in ("r", "p"):
+            cur.execute(f'SELECT count(*) FROM public."{name}"')
+            problem = shrink_problem(cur.fetchone()[0], rows, max_shrink)
+            if problem and not allow_shrink:
+                neon_conn.rollback()  # the staging table was made in this transaction: it goes too
+                buf.close()
+                raise ShrinkRefused(f"{name}: {problem}; pass --allow-shrink if this is right")
+            if problem:
+                logger.warning("⚠️  {} shrinks {} (--allow-shrink)", name, problem)
+            keys = _target_keys(cur, name)
         if existing and existing[0] == "v":
             cur.execute(f'DROP VIEW IF EXISTS public."{name}" CASCADE')
         elif existing and existing[0] == "m":
@@ -539,6 +736,10 @@ def _copy_one(local_conn, neon_conn, name: str) -> int:
         elif existing:
             cur.execute(f'DROP TABLE IF EXISTS public."{name}" CASCADE')
         cur.execute(f'ALTER TABLE public."{load_tbl}" RENAME TO "{name}"')
+        for ddl in keys:
+            cur.execute(ddl)
+        if keys:
+            logger.debug("   🔑 {} — {} key/index statement(s) re-created", name, len(keys))
     neon_conn.commit()
     buf.close()
     for ddl in TARGET_INDEXES.get(name, []):
@@ -652,9 +853,29 @@ def main(argv: Optional[List[str]] = None) -> int:
     )
     parser.add_argument(
         "--target",
-        choices=["prod", "dev"],
+        choices=sorted(TARGET_ENVS),
         default="prod",
-        help="Neon target: prod=NEON_DATABASE_URL (default), dev=NEON_DATABASE_URL_DEV.",
+        help=(
+            "prod=NEON_DATABASE_URL (default), dev=NEON_DATABASE_URL_DEV, "
+            "lakebase=LAKEBASE_PUBLISH_DATABASE_URL or LAKEBASE_DATABASE_URL (production since 2026-12-07)."
+        ),
+    )
+    parser.add_argument(
+        "--from-dbt-run",
+        default=None,
+        metavar="RUN_RESULTS_JSON",
+        help="Publish only served objects whose model succeeded in this dbt run_results.json (daily mode).",
+    )
+    parser.add_argument(
+        "--max-shrink",
+        type=float,
+        default=DEFAULT_MAX_SHRINK,
+        help=f"Refuse a table that loses more than this share of its rows (default {DEFAULT_MAX_SHRINK}).",
+    )
+    parser.add_argument(
+        "--allow-shrink",
+        action="store_true",
+        help="Swap tables even when they shrink past --max-shrink.",
     )
     parser.add_argument(
         "--only",
@@ -717,25 +938,34 @@ def main(argv: Optional[List[str]] = None) -> int:
         objects = sorted(wanted - RUNTIME_OWNED)
         logger.info("🗂️  {} object(s) to copy (--only override)", len(objects))
     else:
-        objects = _serving_objects(local_conn)
+        objects = _serving_objects(local_conn, args.target)
         logger.info(
             "🗂️  {} civic-serving object(s) to copy "
             "(runtime + nonprofit/MDM money graph excluded)",
             len(objects),
         )
 
+    if args.from_dbt_run:
+        built = dbt_run_models(args.from_dbt_run)
+        objects = [o for o in objects if o in built]
+        logger.info("🧱 {} object(s) rebuilt in {} (--from-dbt-run)", len(objects), args.from_dbt_run)
+        if not objects:
+            logger.info("Nothing to publish.")
+            local_conn.close()
+            return 0
+
     incoming = {o: _local_object_bytes(local_conn, o) for o in objects}
     if args.dry_run:
         for o in objects:
             logger.info("   • {} (~{:.1f} MB)", o, incoming[o] / _MB)
-        logger.info("   total incoming ~{:.0f} MB (budget {:.0f} MB)", sum(incoming.values()) / _MB, args.max_mb)
+        budget = f"budget {args.max_mb:.0f} MB" if args.target in NEON_TARGETS else "no size budget"
+        logger.info("   total incoming ~{:.0f} MB ({})", sum(incoming.values()) / _MB, budget)
         local_conn.close()
         return 0
 
     neon_url = _target_url(args.target)
     if not neon_url:
-        env = "NEON_DATABASE_URL" if args.target == "prod" else "NEON_DATABASE_URL_DEV"
-        logger.error("❌ {} not set — cannot target Neon {}", env, args.target)
+        logger.error("❌ {} not set — cannot target {}", " or ".join(TARGET_ENVS[args.target]), args.target)
         local_conn.close()
         return 1
 
@@ -745,7 +975,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             "public onto itself would drop the local serving views. Point "
             "{} at a real remote Neon host.",
             urlparse(neon_url).hostname,
-            "NEON_DATABASE_URL" if args.target == "prod" else "NEON_DATABASE_URL_DEV",
+            " or ".join(TARGET_ENVS[args.target]),
         )
         local_conn.close()
         return 1
@@ -804,7 +1034,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         args.target, db_bytes / _MB, projection.final_bytes / _MB, projection.peak_bytes / _MB,
         args.max_mb, NEON_HARD_CAP_MB,
     )
-    problem = budget_problem(projection, args.max_mb)
+    problem = budget_problem(projection, args.max_mb) if args.target in NEON_TARGETS else None
     if problem:
         biggest = sorted(incoming.items(), key=lambda kv: kv[1], reverse=True)[:8]
         logger.error("🛑 Not copying: {}. Largest incoming objects:", problem)
@@ -815,19 +1045,22 @@ def main(argv: Optional[List[str]] = None) -> int:
         neon_conn.close()
         return 4  # distinct exit code: over the size budget
 
-    ok, failed = 0, 0
+    ok, failed, refused = 0, 0, 0
     t_run = time.perf_counter()
     try:
         for i, name in enumerate(objects, 1):
             logger.info("▶️  [{}/{}] {} — copying…", i, len(objects), name)
             t0 = time.perf_counter()
             try:
-                rows = _copy_one(local_conn, neon_conn, name)
+                rows = _copy_one(local_conn, neon_conn, name, args.max_shrink, args.allow_shrink)
                 logger.success(
                     "✅ [{}/{}] {} — {:,} rows in {:.1f}s",
                     i, len(objects), name, rows, time.perf_counter() - t0,
                 )
                 ok += 1
+            except ShrinkRefused as exc:
+                logger.error("🛑 [{}/{}] not swapped: {}", i, len(objects), exc)
+                refused += 1
             except Exception as exc:  # noqa: BLE001 — isolate per-object failure
                 # A VPN flap mid-run kills the live socket; every remaining object
                 # would fail the same way. Detect it, say so once, and abort the
@@ -855,9 +1088,12 @@ def main(argv: Optional[List[str]] = None) -> int:
         neon_conn.close()
 
     logger.info(
-        "📊 Copied {} ok, {} failed in {:.1f}s", ok, failed, time.perf_counter() - t_run
+        "📊 Copied {} ok, {} failed, {} refused (shrink) in {:.1f}s",
+        ok, failed, refused, time.perf_counter() - t_run,
     )
-    return 0 if failed == 0 else 1
+    if failed:
+        return 1
+    return 5 if refused else 0
 
 
 if __name__ == "__main__":

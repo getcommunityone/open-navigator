@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, type KeyboardEvent, type MouseEvent } from 'react'
 import { CLUSTER_FILL, SITE_STYLE, STATE_BUBBLE_FILL, clusterRadius, clusterSites, clusterTitle, siteTitle, stateBubbleTitle, type MapSite, type SiteStatus, type StateSiteBubble } from './siteMarkers'
 
 export interface SiteMark {
@@ -12,9 +12,33 @@ export interface SiteMark {
  * clusters: a filled circle, the count in white, a white border and a soft shadow); a site on its own keeps its status
  * diamond. `unit` is the map's grid step; `near` is how many steps apart two sites can be and still cluster.
  */
-export default function SiteMarks({ marks, unit, near }: { marks: readonly SiteMark[]; unit: number; near: number }) {
+export default function SiteMarks({ marks, unit, near, onPick, onHover }: { marks: readonly SiteMark[]; unit: number; near: number; onPick?: (sites: MapSite[]) => void; onHover?: (sites: MapSite[] | null) => void }) {
   const clusters = useMemo(() => clusterSites(marks, unit * near), [marks, unit, near])
   const shadowId = 'site-cluster-shadow'
+  // #2483: a mark opens its sites' card and the click stops there, so the county under it is never picked or drilled.
+  const handlers = (sites: MapSite[], label: string) => {
+    if (!onPick && !onHover) return {}
+    return {
+      tabIndex: 0,
+      role: 'button' as const,
+      'aria-label': label,
+      style: { cursor: 'pointer' },
+      onClick: (e: MouseEvent) => {
+        e.stopPropagation()
+        onPick?.(sites)
+      },
+      onKeyDown: (e: KeyboardEvent) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return
+        e.preventDefault()
+        e.stopPropagation()
+        onPick?.(sites)
+      },
+      onMouseEnter: () => onHover?.(sites),
+      onMouseLeave: () => onHover?.(null),
+      onFocus: () => onHover?.(sites),
+      onBlur: () => onHover?.(null),
+    }
+  }
   return (
     <g data-sites-layer="">
       <defs>
@@ -28,14 +52,14 @@ export default function SiteMarks({ marks, unit, near }: { marks: readonly SiteM
           const st = SITE_STYLE[site.status]
           const h = unit * 0.9
           return (
-            <path key={site.id} data-site={site.status} d={`M${x} ${y - h}L${x + h} ${y}L${x} ${y + h}L${x - h} ${y}Z`} fill={st.fill} stroke={st.stroke} strokeWidth={unit * 0.22} strokeLinejoin="round">
+            <path key={site.id} data-site={site.status} {...handlers([site], siteTitle(site))} d={`M${x} ${y - h}L${x + h} ${y}L${x} ${y + h}L${x - h} ${y}Z`} fill={st.fill} stroke={st.stroke} strokeWidth={unit * 0.22} strokeLinejoin="round">
               <title>{siteTitle(site)}</title>
             </path>
           )
         }
         const r = clusterRadius(c.members.length, unit)
         return (
-          <g key={c.members[0]!.site.id} data-site-cluster={c.members.length}>
+          <g key={c.members[0]!.site.id} data-site-cluster={c.members.length} {...handlers(c.members.map((m) => m.site), clusterTitle(c))}>
             <circle cx={c.x} cy={c.y} r={r} fill={CLUSTER_FILL} stroke="#ffffff" strokeWidth={unit * 0.35} filter={`url(#${shadowId})`}>
               <title>{clusterTitle(c)}</title>
             </circle>

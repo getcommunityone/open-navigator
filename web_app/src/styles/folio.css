@@ -63,6 +63,14 @@
 .folio [data-layer-switch] button {
   border-radius: 999px !important;
 }
+/* Map pins and numbered clusters are round, as on the Data explorer's maps (#2279); a square read as a sign, not a count. */
+.folio .map-pin-round,
+.folio .place-cluster-bubble > div,
+.folio .place-cluster-pin > span,
+/* #2445 (owner: "Bubble sizes should be circles not squares"): the bubble size key's swatches match the round bubbles. */
+.folio .stance-bubble-key-item > span {
+  border-radius: 9999px !important;
+}
 .folio code {
   font-family: var(--font-mono);
   font-size: 12px;
@@ -75,8 +83,7 @@
 .folio-eyebrow {
   font-family: var(--font-mono);
   font-size: var(--t-micro);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
   color: var(--ink-2);
   margin: 0;
 }
@@ -102,8 +109,7 @@
 .folio-kpi-label {
   font-family: var(--font-mono);
   font-size: var(--t-micro);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
   color: var(--ink-2);
 }
 .folio-kpi-num {
@@ -239,8 +245,7 @@
 }
 .folio-legend-title {
   font-family: var(--font-mono);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
 }
 .folio-swatch {
   display: inline-block;
@@ -258,8 +263,7 @@
   grid-column: 1 / -1;
   font-family: var(--font-mono);
   font-size: var(--t-micro);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
   color: var(--ink-2);
   border-bottom: 1px solid var(--rule);
   padding: 8px 0 4px;
@@ -353,7 +357,6 @@
   color: inherit;
   cursor: pointer;
   text-align: inherit;
-  text-transform: uppercase;
 }
 .folio-table td {
   padding: 4px;
@@ -543,8 +546,7 @@
   padding: 0 8px;
   color: var(--white);
   text-decoration: none;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
   white-space: nowrap;
   border-bottom: 2px solid transparent;
   transition: border-color var(--d-2) var(--ease-std);
@@ -584,8 +586,7 @@
 }
 .folio-band-name {
   display: none;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
   font-weight: 600;
 }
 .folio-band-progress {
@@ -1358,8 +1359,7 @@
   cursor: pointer;
   font-family: var(--font-mono);
   font-size: var(--t-micro);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
   color: var(--ink-2);
 }
 .folio-more > summary:hover {
@@ -1579,8 +1579,7 @@ html.folio-snap {
   border-radius: 0;
   color: var(--white);
   font: inherit;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
   cursor: pointer;
 }
 .folio .folio-band-top:hover {

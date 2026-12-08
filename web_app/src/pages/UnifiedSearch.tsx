@@ -1757,7 +1757,7 @@ function UnifiedSearchInner() {
                     <div className="px-4 py-2 bg-gray-50 flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <CalendarIcon className="h-4 w-4 text-gray-500" />
-                        <span className="text-xs font-semibold text-gray-700 uppercase">Meetings</span>
+                        <span className="text-xs font-semibold text-gray-700">Meetings</span>
                       </div>
                       <button
                         onClick={() => handleViewAllCategory('meetings')}
@@ -1788,7 +1788,7 @@ function UnifiedSearchInner() {
                     <div className="px-4 py-2 bg-gray-50 flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <ScaleIcon className="h-4 w-4 text-gray-500" />
-                        <span className="text-xs font-semibold text-gray-700 uppercase">Decisions</span>
+                        <span className="text-xs font-semibold text-gray-700">Decisions</span>
                       </div>
                       <button
                         onClick={() => handleViewAllCategory('decisions')}
@@ -1819,7 +1819,7 @@ function UnifiedSearchInner() {
                     <div className="px-4 py-2 bg-gray-50 flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <HeartIcon className="h-4 w-4 text-gray-500" />
-                        <span className="text-xs font-semibold text-gray-700 uppercase">Causes</span>
+                        <span className="text-xs font-semibold text-gray-700">Causes</span>
                       </div>
                       {previewResults.results.causes.length > 0 && (
                         <button
@@ -1852,7 +1852,7 @@ function UnifiedSearchInner() {
                     <div className="px-4 py-2 bg-gray-50 flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <UserIcon className="h-4 w-4 text-gray-500" />
-                        <span className="text-xs font-semibold text-gray-700 uppercase">Leaders</span>
+                        <span className="text-xs font-semibold text-gray-700">Leaders</span>
                       </div>
                       <button
                         onClick={() => handleViewAllCategory('leaders')}
@@ -1887,7 +1887,7 @@ function UnifiedSearchInner() {
                     <div className="px-4 py-2 bg-gray-50 flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <UserIcon className="h-4 w-4 text-gray-500" />
-                        <span className="text-xs font-semibold text-gray-700 uppercase">People</span>
+                        <span className="text-xs font-semibold text-gray-700">People</span>
                       </div>
                       <button
                         onClick={() => handleViewAllCategory('persons')}
@@ -1918,7 +1918,7 @@ function UnifiedSearchInner() {
                     <div className="px-4 py-2 bg-gray-50 flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <BuildingOfficeIcon className="h-4 w-4 text-gray-500" />
-                        <span className="text-xs font-semibold text-gray-700 uppercase">Organizations</span>
+                        <span className="text-xs font-semibold text-gray-700">Organizations</span>
                       </div>
                       {previewResults.results.organizations.length > 0 && (
                         <button
@@ -1973,7 +1973,7 @@ function UnifiedSearchInner() {
                     <div className="px-4 py-2 bg-gray-50 flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <DocumentTextIcon className="h-4 w-4 text-gray-500" />
-                        <span className="text-xs font-semibold text-gray-700 uppercase">Bills</span>
+                        <span className="text-xs font-semibold text-gray-700">Bills</span>
                       </div>
                       {previewResults.results.bills.length > 0 && (
                         <button
@@ -2006,7 +2006,7 @@ function UnifiedSearchInner() {
                     <div className="px-4 py-2 bg-gray-50 flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <ChatBubbleBottomCenterTextIcon className="h-4 w-4 text-gray-500" />
-                        <span className="text-xs font-semibold text-gray-700 uppercase">Topics</span>
+                        <span className="text-xs font-semibold text-gray-700">Topics</span>
                       </div>
                       {previewResults.results.topics.length > 0 && (
                         <button
@@ -2039,7 +2039,7 @@ function UnifiedSearchInner() {
                     <div className="px-4 py-2 bg-gray-50 flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <QuestionMarkCircleIcon className="h-4 w-4 text-gray-500" />
-                        <span className="text-xs font-semibold text-gray-700 uppercase">Questions</span>
+                        <span className="text-xs font-semibold text-gray-700">Questions</span>
                       </div>
                       <button
                         onClick={() => handleViewAllCategory('questions')}
@@ -2764,16 +2764,16 @@ function UnifiedSearchInner() {
                                   {/* Jurisdiction Info */}
                                   <div className="grid grid-cols-2 gap-4">
                                     <div>
-                                      <div className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-1">Type</div>
+                                      <div className="text-xs font-medium text-gray-500 mb-1">Type</div>
                                       <div className="text-sm text-gray-900">{item.type}</div>
                                     </div>
                                     <div>
-                                      <div className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-1">Name</div>
+                                      <div className="text-xs font-medium text-gray-500 mb-1">Name</div>
                                       <div className="text-sm text-gray-900">{item.name}</div>
                                     </div>
                                     {item.count !== undefined && (
                                       <div>
-                                        <div className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-1">Count</div>
+                                        <div className="text-xs font-medium text-gray-500 mb-1">Count</div>
                                         <div className="text-sm text-gray-900">{item.count.toLocaleString()}</div>
                                       </div>
                                     )}
@@ -2812,7 +2812,7 @@ function UnifiedSearchInner() {
 
                                   {/* What We'll Find */}
                                   <div className="pt-3 border-t border-gray-200">
-                                    <div className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">
+                                    <div className="text-xs font-medium text-gray-500 mb-2">
                                       What We'll Discover
                                     </div>
                                     <div className="grid grid-cols-2 gap-2 text-sm">
@@ -2859,7 +2859,7 @@ function UnifiedSearchInner() {
                       fabricated numbers. */}
                   {availableTabs.length > 0 && (
                     <aside className="hidden lg:block w-60 shrink-0 lg:sticky lg:top-20">
-                      <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2 px-3">
+                      <div className="text-xs font-semibold text-gray-500 mb-2 px-3">
                         Filter by type
                       </div>
                       <nav className="space-y-1" aria-label="Filter by result type">
@@ -2970,13 +2970,13 @@ function UnifiedSearchInner() {
                             <thead className="bg-gray-50">
                               <tr>
                                 <th className="px-4 py-3 w-12" />
-                                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Leader</th>
-                                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Organization</th>
-                                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Cause</th>
-                                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Total Revenue</th>
-                                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Assets</th>
-                                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Jurisdiction</th>
-                                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">File</th>
+                                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500">Leader</th>
+                                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500">Organization</th>
+                                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500">Cause</th>
+                                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500">Total Revenue</th>
+                                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500">Assets</th>
+                                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500">Jurisdiction</th>
+                                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500">File</th>
                               </tr>
                             </thead>
                             <tbody className="divide-y divide-gray-200">

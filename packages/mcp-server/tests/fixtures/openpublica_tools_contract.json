@@ -1,0 +1,130 @@
+{
+  "source": "tools/list from https://api.openpublica.com/mcp (OpenPublica 3.0.0), read 2026-12-07",
+  "tools": {
+    "search_meeting_content": {
+      "arguments": [
+        "query",
+        "government_id",
+        "government_ids",
+        "category_tag",
+        "topic",
+        "start_date",
+        "end_date",
+        "source",
+        "cursor",
+        "limit"
+      ],
+      "required": [
+        "query"
+      ]
+    },
+    "search_meetings_semantic": {
+      "arguments": [
+        "query",
+        "government_id",
+        "government_ids",
+        "start_date",
+        "end_date",
+        "category_tag",
+        "topic",
+        "match_type",
+        "min_score",
+        "limit"
+      ],
+      "required": [
+        "query"
+      ]
+    },
+    "list_recent_meetings": {
+      "arguments": [
+        "government_id",
+        "category_tag",
+        "topic",
+        "start_date",
+        "end_date",
+        "limit",
+        "page"
+      ],
+      "required": []
+    },
+    "get_meeting": {
+      "arguments": [
+        "meeting_id",
+        "include_transcript"
+      ],
+      "required": [
+        "meeting_id"
+      ]
+    },
+    "search_meeting_transcript": {
+      "arguments": [
+        "meeting_id",
+        "query"
+      ],
+      "required": [
+        "meeting_id",
+        "query"
+      ]
+    },
+    "find_local_governments": {
+      "arguments": [
+        "longitude",
+        "latitude",
+        "limit"
+      ],
+      "required": [
+        "latitude",
+        "longitude"
+      ]
+    },
+    "find_governments_by_name": {
+      "arguments": [
+        "query",
+        "limit"
+      ],
+      "required": [
+        "query"
+      ]
+    },
+    "find_governments_by_zip": {
+      "arguments": [
+        "postal_code",
+        "limit"
+      ],
+      "required": [
+        "postal_code"
+      ]
+    },
+    "get_government_info": {
+      "arguments": [
+        "government_id"
+      ],
+      "required": [
+        "government_id"
+      ]
+    },
+    "get_government_stats": {
+      "arguments": [
+        "government_id",
+        "days"
+      ],
+      "required": [
+        "government_id"
+      ]
+    },
+    "discover_meeting_vocabulary": {
+      "arguments": [
+        "government_id",
+        "government_ids",
+        "start_date",
+        "end_date",
+        "topic_limit"
+      ],
+      "required": []
+    },
+    "get_coverage_overview": {
+      "arguments": [],
+      "required": []
+    }
+  }
+}

@@ -405,12 +405,12 @@ export function StoryCard({ card: c, lens, saved, onToggleSave, onOpen }: StoryC
               {lens.label}
             </span>
             {lens.id === 'flags' && (
-              <span className="inline-flex items-center rounded-full bg-[#efe7ff] px-2.5 py-1 text-[10.5px] font-semibold uppercase tracking-wide text-[#5d46a5]">
+              <span className="inline-flex items-center rounded-full bg-[#efe7ff] px-2.5 py-1 text-[10.5px] font-semibold text-[#5d46a5]">
                 Human review
               </span>
             )}
             {c.badge && (
-              <span className="inline-flex items-center rounded-full bg-[#f5f5f4] px-2.5 py-1 text-[10.5px] font-semibold uppercase tracking-wide text-[#57534e]">
+              <span className="inline-flex items-center rounded-full bg-[#f5f5f4] px-2.5 py-1 text-[10.5px] font-semibold text-[#57534e]">
                 {c.badge}
               </span>
             )}
@@ -428,7 +428,7 @@ export function StoryCard({ card: c, lens, saved, onToggleSave, onOpen }: StoryC
         {/* Optional matched-passage excerpt (transcript snippet). Clamped so a
             long passage never blows out the tile height in the grid. */}
         {c.excerpt && c.excerptLabel && (
-          <p className="mb-1 truncate text-[11px] font-semibold uppercase tracking-wide text-[#5f6b66]">
+          <p className="mb-1 truncate text-[11px] font-semibold text-[#5f6b66]">
             Mentions · {c.excerptLabel}
           </p>
         )}
@@ -1214,7 +1214,7 @@ export default function StoryLenses({ locationLabel, stateCode, city, national, 
 
       {/* Time-window control (applies to every view) */}
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <span className="text-[11px] font-semibold uppercase tracking-wide text-[#9bb8b8]">When</span>
+        <span className="text-[11px] font-semibold text-[#9bb8b8]">When</span>
         <div className="inline-flex rounded-full border-[1.5px] border-[#d4e8e8] bg-white p-[3px]">
           {TIME_OPTIONS.map((opt) => {
             const on = activeDay === opt.d
@@ -1243,7 +1243,7 @@ export default function StoryLenses({ locationLabel, stateCode, city, national, 
               exists yet, so these are an honest, disabled "coming soon" affordance
               and never filter or fabricate data (CLAUDE.md: No Fabricated Data). */}
           <div className="flex items-center gap-3">
-            <span className="shrink-0 text-[10.5px] font-semibold uppercase tracking-wide text-[#9bb8b8]">Lens</span>
+            <span className="shrink-0 text-[10.5px] font-semibold text-[#9bb8b8]">Lens</span>
             <HScroll>
               {VALUE_FRAMES.map((p) => (
                 <span
@@ -1255,7 +1255,7 @@ export default function StoryLenses({ locationLabel, stateCode, city, national, 
                   {p.name}
                 </span>
               ))}
-              <span className="inline-flex shrink-0 items-center rounded-full bg-[#eef5f3] px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-[#1d6b5f]">
+              <span className="inline-flex shrink-0 items-center rounded-full bg-[#eef5f3] px-2 py-1 text-[10px] font-bold text-[#1d6b5f]">
                 soon
               </span>
               <span className="inline-flex shrink-0 cursor-not-allowed items-center gap-1 rounded-full border border-dashed border-[#e1ebe7] px-2.5 py-1.5 text-[12.5px] font-semibold text-[#bcd0cb]">
@@ -1266,7 +1266,7 @@ export default function StoryLenses({ locationLabel, stateCode, city, national, 
 
           {/* Signals — live; narrow the Close-to-Home feed to the chosen lenses */}
           <div className="mt-2.5 flex items-center gap-3 border-t border-[#e1ebe7] pt-2.5">
-            <span className="shrink-0 text-[10.5px] font-semibold uppercase tracking-wide text-[#9bb8b8]">Signal</span>
+            <span className="shrink-0 text-[10.5px] font-semibold text-[#9bb8b8]">Signal</span>
             <HScroll>
               {LENSES.map((l) => {
                 const on = signals.has(l.id)
@@ -1302,7 +1302,7 @@ export default function StoryLenses({ locationLabel, stateCode, city, national, 
                 navigate away to dedicated browse views rather than toggling the
                 Close-to-Home feed. */}
             <div className="flex shrink-0 items-center gap-2">
-              <span className="shrink-0 text-[10.5px] font-semibold uppercase tracking-wide text-[#9bb8b8]">Browse</span>
+              <span className="shrink-0 text-[10.5px] font-semibold text-[#9bb8b8]">Browse</span>
               <button
                 type="button"
                 onClick={() => (onBrowseTopics ? onBrowseTopics() : navigate('/search?types=topics'))}

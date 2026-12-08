@@ -14,7 +14,7 @@ export function DataSourcesTable({ rows, onPreview, onRefresh }: {
 }) {
   return (
     <table className="min-w-full text-sm">
-      <thead className="text-left text-xs uppercase text-slate-500">
+      <thead className="text-left text-xs text-slate-500">
         <tr><th className="px-3 py-2">Source</th><th className="px-3 py-2">Rows</th><th className="px-3 py-2">Last refreshed</th><th className="px-3 py-2" /></tr>
       </thead>
       <tbody className="divide-y divide-slate-100">

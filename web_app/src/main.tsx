@@ -11,6 +11,8 @@ import App from './App'
 import './index.css'
 import { installExtensionConsoleNoiseFilter } from './utils/filterExtensionConsoleNoise'
 import { installStaleDeployReload } from './utils/staleDeploy'
+import { track } from './lib/analytics'
+import { listenForInstallPrompt } from './lib/installPrompt'
 
 installExtensionConsoleNoiseFilter()
 // A tab open across a deploy asks for lazy chunks the deploy removed: reload once (#936).
@@ -25,6 +27,11 @@ const queryClient = new QueryClient({
     },
   },
 })
+
+// #2323: the reader added the site to their phone (the installable web app); a conversion in GA.
+window.addEventListener('appinstalled', () => track('add_to_home_screen'))
+// #2367: keep the install prompt for the "Add to your phone" button.
+listenForInstallPrompt()
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

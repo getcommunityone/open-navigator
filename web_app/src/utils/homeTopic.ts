@@ -6,6 +6,15 @@ export function askedStory(sp: URLSearchParams): string {
   return sp.get('topic') ?? sp.get('story') ?? ''
 }
 
+/**
+ * #2439: whether the home card shows a story other than data centers. `askedStory` is '' with no `?topic=`, which means
+ * the default story (data centers), so '' is not "another story": reading it as one idled the data-centers reading and
+ * left the national map grey.
+ */
+export function showsOtherStory(asked: string): boolean {
+  return asked !== '' && asked !== DEFAULT_STORY
+}
+
 /** The params with the story set: the default story carries no param, and the legacy `story` is dropped. */
 export function withStory(prev: URLSearchParams, slug: string): URLSearchParams {
   const n = new URLSearchParams(prev)

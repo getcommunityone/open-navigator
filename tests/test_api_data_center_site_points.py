@@ -62,7 +62,8 @@ def _row(**kw) -> dict[str, Any]:
     base = {
         "data_center_site_id": "s1", "site_name": "Delta Forge 2", "status": "planned", "latitude": 33.2,
         "longitude": -87.3, "operator": "Applied Digital", "state_code": "AL", "source_name": "Epoch AI",
-        "license": "CC BY 4.0",
+        "license": "CC BY 4.0", "city": "Brookwood", "address": None,
+        "source_url": "https://suedatacenters.org/data-centers/x",
     }
     base.update(kw)
     return base
@@ -77,6 +78,8 @@ def test_national_points_lean_and_sourced(monkeypatch) -> None:
     assert body["items"][0] == {
         "id": "s1", "name": "Delta Forge 2", "status": "planned", "latitude": 33.2, "longitude": -87.3,
         "operator": "Applied Digital", "state_code": "AL", "source_name": "Epoch AI", "license": "CC BY 4.0",
+        # The street map's pin popup (#2279): the place, the address when the source has one, and the source page.
+        "city": "Brookwood", "address": None, "source_url": "https://suedatacenters.org/data-centers/x",
     }
     sql, params = conn.calls[0]
     assert params == (None,)

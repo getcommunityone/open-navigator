@@ -231,7 +231,7 @@ export default function CensusDrilldownLocalView({
         <button
           type="button"
           onClick={() => setBasemap('streets')}
-          className={`px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide ${
+          className={`px-3 py-1.5 text-[11px] font-semibold ${
             basemap === 'streets' ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-50'
           }`}
         >
@@ -240,7 +240,7 @@ export default function CensusDrilldownLocalView({
         <button
           type="button"
           onClick={() => setBasemap('satellite')}
-          className={`border-l border-slate-200 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide ${
+          className={`border-l border-slate-200 px-3 py-1.5 text-[11px] font-semibold ${
             basemap === 'satellite' ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-50'
           }`}
         >
@@ -251,7 +251,7 @@ export default function CensusDrilldownLocalView({
       {/* Boundary overlay toggles — show county and/or ZIP outlines over the
           aerial/streets basemap. Each disabled until its geometry is available. */}
       <div className="absolute right-3 top-12 z-[400] flex flex-col gap-1 rounded-md border border-slate-300 bg-white/95 p-1.5 shadow-md">
-        <div className="px-1 text-[9px] font-semibold uppercase tracking-wide text-slate-400">Outlines</div>
+        <div className="px-1 text-[9px] font-semibold text-slate-400">Outlines</div>
         <label
           className={`flex items-center gap-1.5 rounded px-1.5 py-1 text-[11px] font-semibold ${
             countyOutline ? 'cursor-pointer text-slate-700 hover:bg-slate-50' : 'cursor-not-allowed text-slate-300'
@@ -299,7 +299,7 @@ export default function CensusDrilldownLocalView({
         </div>
       ) : null}
       {tileStatus === 'loading' ? (
-        <div className="pointer-events-none absolute bottom-3 left-3 z-[400] rounded bg-white/85 px-2 py-1 text-[10px] font-medium uppercase tracking-wide text-slate-600 shadow">
+        <div className="pointer-events-none absolute bottom-3 left-3 z-[400] rounded bg-white/85 px-2 py-1 text-[10px] font-medium text-slate-600 shadow">
           Loading tiles…
         </div>
       ) : null}

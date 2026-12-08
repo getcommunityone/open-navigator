@@ -46,11 +46,15 @@ our meeting. Each page then links to the other, and our meeting page shows the O
 **Transcripts.** All of them are downloaded (owner decision, 2026-12-07; #2186). We run our own analysis on them,
 and use Open Publica's summaries to grade and update ours. Running that analysis is paid, so it gets its own cost
 estimate and needs the owner's yes. Run `python -m ingestion.openpublica.load --transcripts [--limit-transcripts N]`.
-It fetches newest first and keeps only timed text with "Speaker N" labels; `speaker_names` and all metadata are dropped
-before anything is written. Output goes to two places:
+It fetches newest first. Bronze keeps every response whole (owner decision, 2026-12-07; #2295): `raw` holds it
+verbatim, and `speaker_names` and `metadata` (transcription model, diarization settings, source file) are also
+pulled into their own columns. The cache the API reads keeps only timed text with "Speaker N" labels.
+`--transcripts --backfill-raw` fetches the rest, then re-fetches transcripts stored before `raw` was kept, in one
+process at one request a second. Output goes to two places:
 
 - `bronze.bronze_openpublica_transcript`: one row per `meeting_id`, holding the plain text, segment count, last
-  timestamp and a status (`ok`, `empty`, `missing` or `skipped_host`).
+  timestamp and a status (`ok`, `empty`, `missing` or `skipped_host`), plus the whole response (`raw`, `speaker_names`,
+  `metadata`).
 - `data/cache/openpublica/transcripts/<meeting_id>.json.gz`: the timed segments, which the API serves.
 
 A reduced transcript is about 44 KB gzipped plus about 40 KB of text in Postgres, so all ~65k come to roughly 5.5 GB.
@@ -104,7 +108,10 @@ the transcript, to `claude-haiku-5-5` through the Message Batches API, with the 
 not in the source, names of private people, house numbers and children. House numbers are also stripped in code. Votes are kept only "as reported". An
 agenda-only summary becomes "on the agenda", never decisions. Results go to
 `bronze.bronze_openpublica_summary_rewrite` (PK `meeting_id`, `prompt_version`). Batches are tracked in
-`bronze.bronze_openpublica_rewrite_batch`. A cut-off or refused answer is stored with that status and no text.
+`bronze.bronze_openpublica_rewrite_batch`. A cut-off or refused answer is stored with that status and no text. The full
+run is several times the Batch API's 256 MB per-batch cap, so `submit` splits it into batches of about 200 MB (3
+for all 64,575 summaries) and records each batch's meeting ids; a meeting in a batch not yet collected is never sent
+again (#2286).
 
 Both runs are paid and need the owner's yes for each run (`AGENTS.md`, "GPU and paid compute"). Usage is logged
 through `llm.usage`, as stage `openpublica_jev_screen` or `openpublica_rewrite`.
@@ -117,6 +124,12 @@ through `llm.usage`, as stage `openpublica_jev_screen` or `openpublica_rewrite`.
     those three, Open Publica's summaries say they were built from the agenda.
   - The first question wording named the category and flagged 4 real meetings of other boards. The question now
     names the title.
+  - The title's date then caused the same problem (#2272): Open Publica's date is often a day late, and Jev read
+    the mismatch as "a different meeting". The full screen of the 1,464 video meetings ($1.18) flagged 236 under
+    0.5. The question now takes the date out of the title (`title_without_date`); dates are checked in dbt
+    instead (#2271). Re-screening the 229 flagged in that run cost $0.09: 201 now read as the right meeting, and
+    the 28 still flagged are mostly real problems (recordings with no meeting, an unintelligible transcript, a
+    Nashville committee filed under Nashua).
 - **Haiku rewrite:** 50 of 50 succeeded for $0.012 (Batch API), about 2,650 input and 440 output tokens each, or
   about $0.00024 a meeting. All 64,581 would be about $15.60 from the Anthropic credit.
   - The rewrites dropped residents' names.
@@ -124,6 +137,38 @@ through `llm.usage`, as stage `openpublica_jev_screen` or `openpublica_rewrite`.
   - The prompt now forbids every street number, but a re-check still found them in 3 of 6. So `collect` also strips
     every house number in code before storing, keeping the street name (`strip_house_numbers`). Over the 56 test
     rewrites, house numbers went from 8 to 0.
+
+## Meeting dates (#2271)
+
+Open Publica's date is often the day the recording was posted, not the day of the meeting. Where a transcript
+states its date at call to order (3,651 of 15,160 checked on 2026-12-06), Open Publica's date matched 89% of the
+time and was one day late 11% of the time. A caption can also mishear a date, though, so neither source wins by
+default. `meeting_openpublica.meeting_date` is Open Publica's date, corrected only on evidence, and each row says
+how sure we are (`meeting_date_confidence`) and where the date came from (`meeting_date_source`).
+
+**The evidence.** `macros/spoken_meeting_date.sql` reads the date the meeting states in its first 2,500 characters,
+only in a meeting context ("I call this meeting to order on…", "welcome to the … meeting for…"), in figures or in
+words ("November sixteenth, twenty twenty-six"). "Approve the minutes of September 21st" isn't read as the meeting's
+date. A weekday said with the date ("Monday, November 2nd") confirms it: it matched in 96% of the meetings where
+the two sources already agreed.
+
+| Confidence | When | Date used |
+|---|---|---|
+| high | Two sources agree on the day (the date said at call to order, our archive, Open Publica), or the said date is 1 to 3 days before Open Publica's and the weekday said with it confirms it | The agreed or said date |
+| medium | The said date is 1 to 3 days before Open Publica's and falls on that body's usual meeting weekday, or our archive's date is 1 to 3 days earlier and no date was said | The said date, or ours |
+| low | One source only, or a disagreement nothing settles | Open Publica's |
+
+The date only ever moves 1 to 3 days earlier, because a recording is posted after the meeting, never before.
+Open Publica's own date stays in `openpublica_meeting_date`.
+
+On the first build (2026-12-07, about 16,000 of 64,608 transcripts downloaded), 185 dates moved: 137 at high
+confidence, 45 at medium and 3 from our archive. Most rows are low only because their transcript isn't downloaded
+yet or doesn't state a date. The share rises as the download finishes and the model is rebuilt.
+
+**Our own dates.** `event_meeting.meeting_date` comes from the AI analysis. Against the date said at call to order,
+it matched exactly in 87.5% of 1,083 meetings. `gold.meeting_date_review` (not served) lists our meetings whose
+opening states a different date: 170 on the first build, 19 of them confirmed by the weekday said. Nothing changes
+`event_meeting` automatically; a person checks the list.
 
 ## Rules we keep
 
@@ -133,8 +178,9 @@ through `llm.usage`, as stage `openpublica_jev_screen` or `openpublica_rewrite`.
 - **Attribution.** Each meeting is cited by title and date, with a link to its Open Publica page (`openpublica_url`). A
   summary is labelled "AI summary by Open Publica — may contain errors; the official record is authoritative."
 - **Privacy** (AGENTS.md, "Privacy and data ethics").
-  - The transcripts' `speaker_names` map is dropped when a transcript is read, and is never stored or served. Speakers
-    appear as "Speaker N".
+  - The transcripts' `speaker_names` map is kept in bronze only (`bronze_openpublica_transcript.raw` and
+    `speaker_names`, #2295), so all of Open Publica's information is there. It is never served: the transcript cache
+    the API reads, and every served model, carry "Speaker N" only.
   - Summary and transcript text pass through serve-time name redaction (`api/privacy_redaction.py`, #1468). A private
     resident becomes "First L.", a home address becomes `[address]`, and at school boards private names are masked.
 - **Source forward.** Every served row keeps `meeting_id`, `openpublica_url`, and the government's own `source_url`.

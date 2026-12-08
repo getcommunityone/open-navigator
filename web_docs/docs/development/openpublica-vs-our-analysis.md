@@ -186,6 +186,16 @@ run.
 4. **Paid, needs the owner's yes:** run our own analysis on Open Publica's transcripts for places we don't record,
    graded against their summaries, as the owner decided on #2186. It needs its own cost estimate first.
 
+## Open Publica transcripts on the maps
+
+Since #2284, the Open Publica transcripts we've downloaded feed `event_documents`, the transcript corpus that the
+free keyword links read (`int_transcript_keyword_topic` → `topic_transcript_link` → the story maps' meeting counts and
+Browse counts). Each one is a row with `document_source = 'openpublica'` and `video_id = 'openpublica:<meeting_id>'`.
+Its link is the meeting's openpublica.com page, as Open Publica's terms ask. A meeting whose YouTube recording we
+already transcribe, or that the crosswalk marks as in our archive, is left out, so no meeting counts twice. No model
+reads these transcripts for sides or stances: that analysis is paid and waits for the owner's yes (see above). The
+transcript pull is still running; rebuild `event_documents` and its downstream models to pick up the rest.
+
 ## Rerunning
 
 The analysis is not materialized. Compile it with

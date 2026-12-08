@@ -45,6 +45,10 @@ This page documents all data sources, standards, and research contributions used
  <strong> Meeting agenda &amp; video platforms</strong><br/>
  <span style={{fontSize: '0.9em', color: '#666'}}>Granicus, CivicPlus / CivicClerk, Town Hall Streams</span>
  </a>
+ <a href="#health-care-access-tools-and-ai-connectors" className="card" style={{textDecoration: 'none', padding: '15px', borderLeft: '4px solid #D32F2F'}}>
+ <strong> Health care access tools &amp; AI connectors</strong><br/>
+ <span style={{fontSize: '0.9em', color: '#666'}}>Vital Care Finder, HealthEx, Flexpa, Turquoise Health, NPI Registry MCP servers</span>
+ </a>
  <a href="#government-data" className="card" style={{textDecoration: 'none', padding: '15px', borderLeft: '4px solid #4CAF50'}}>
  <strong> Government Data</strong><br/>
  <span style={{fontSize: '0.9em', color: '#666'}}>U.S. Census, IRS, Open States, LegiScan</span>
@@ -129,30 +133,43 @@ This page documents all data sources, standards, and research contributions used
 
 ### LocalView Dataset (Harvard Dataverse)
 
-**Organization:** Harvard University Mellon Urbanism Lab
-**What we use:** 1,000+ municipalities with meeting videos and automated transcripts for large-scale civic data analysis.
+**Creators:** Soubhik Barari, Tyler Simko and Mason Reece.
+**What we use:** local government meetings on YouTube (city and county councils, planning and zoning boards, school
+boards), with each meeting's place (`st_fips`), date, government type and YouTube auto-captions.
 
 - **Website:** https://www.localview.net/
 - **Dataverse:** https://dataverse.harvard.edu/dataset.xhtml?persistentId=doi:10.7910/DVN/NJTBEM
-- **GitHub:** https://mellonurbanism.harvard.edu/localview
-- **Coverage:** Thousands of U.S. jurisdictions with continuous data collection
-- **Data Included:**
- - Meeting videos (YouTube URLs)
- - Automated transcripts via speech-to-text
- - Metadata (meeting dates, agencies, agendas)
- - Quality tracking per jurisdiction
-- **License:** Research use (Harvard Dataverse)
-- **Research-grade:** Designed for large-scale quantitative analysis
+- **Version we load:** 27, released 7 December 2026. It has 308,637 meetings from 2008 to June 2026: a metadata file
+  (`meta_localview.parquet`) and three tar files of captions, one gzipped `<channel_id>__<id>.txt.gz` per meeting.
+  Meetings with no YouTube captions carry `<No transcript available>`.
+- **License:** CC0 1.0 (public domain dedication). We credit LocalView anyway.
+- **Loader:** `python -m ingestion.localview.dataverse --meta` (meetings into `bronze.bronze_events_localview`) and
+  `--transcripts` (captions streamed from Dataverse into `bronze.bronze_event_youtube_transcript` with
+  `transcript_source = 'localview'`; nothing is copied to disk; stops when C: is low). Issue
+  [#2500](https://github.com/getcommunityone/open-navigator/issues/2500). The older `ingestion.localview.events` reads the
+  pre-v27 yearly files, whose local copy was lost (#1620).
+- **Caveats (from the codebook):** places are the team's predictions, mostly accurate; some meetings are not regular
+  public meetings (filter by title or government type); captions are YouTube's automatic ones.
 
 **BibTeX:**
 ```bibtex
-@dataset{localview_2024,
- author = {{Harvard Mellon Urbanism Lab}},
- title = {LocalView: Municipal Meeting Videos and Transcripts},
- year = {2024},
+@article{barari_simko_2023_localview,
+ author = {Barari, Soubhik and Simko, Tyler},
+ title = {LocalView, a database of public meetings for the study of local politics and policy-making in the United States},
+ journal = {Scientific Data},
+ volume = {10},
+ number = {1},
+ pages = {135},
+ year = {2023}
+}
+@dataset{localview_dataverse,
+ author = {Barari, Soubhik and Simko, Tyler and Reece, Mason},
+ title = {LocalView Public Meetings Database},
+ year = {2023},
+ version = {27},
  publisher = {Harvard Dataverse},
  doi = {10.7910/DVN/NJTBEM},
- url = {https://www.localview.net/}
+ note = {CC0 1.0}
 }
 ```
 
@@ -682,6 +699,100 @@ These platforms present **multiple positions on the same issue side by side** â€
  note = {Reference use (Content-Signal: search=yes, ai-train=no, use=reference). Listed and linked with credit; not used for training. Groups are independently run and not affiliated with DeFlock.}
 }
 ```
+
+---
+
+## Health care access: public sources and AI care navigation
+
+Issue [#2294](https://github.com/getcommunityone/open-navigator/issues/2294) plans MCP help tools that point people
+to medical, dental and oral health, mental health and addiction care near where they live. This section lists the
+public sources those tools would read, and the AI care-navigation products we looked at for the design.
+
+**Status:** none of these sources is loaded or on the site yet, so nothing needs on-screen credit. Reviewed 7 Dec 2026.
+
+### Public sources for finding care (candidates)
+
+These are U.S. government sources, free to use. Each result the tools return will name its source and link back to it.
+
+- **NPPES NPI Registry** (CMS): https://npiregistry.cms.hhs.gov/ , API https://npiregistry.cms.hhs.gov/api-page .
+  Every licensed provider and organization with an NPI, searchable by place and specialty (taxonomy): dentists,
+  psychiatrists, counselors, clinics. Public domain. It does not say whether a provider takes new patients or which
+  insurance they accept, and the tools must say so.
+- **HRSA Find a Health Center**: https://findahealthcenter.hrsa.gov/ . Federally funded health centers. They offer
+  medical, dental and behavioral health care on a sliding fee scale, whether or not a patient has insurance. Public
+  domain.
+- **FindTreatment.gov** (SAMHSA): https://findtreatment.gov/ . State-licensed treatment for substance use and mental
+  health. Public domain.
+- **988 Suicide & Crisis Lifeline**: https://988lifeline.org/ . Call or text 988. Any answer about mental health or
+  addiction shows it.
+- **CMS Medicare Coverage Database**: https://www.cms.gov/medicare-coverage-database/ . National and Local Coverage
+  Determinations. For the planned "appeal a denial" letter (#2297), if the owner approves it. Public domain.
+
+```bibtex
+@misc{nppes_npi_registry,
+ author = {{Centers for Medicare \& Medicaid Services}},
+ title = {NPPES NPI Registry},
+ url = {https://npiregistry.cms.hhs.gov/},
+ note = {U.S. government work, public domain. Candidate source for the MCP find-help tool (#2294).}
+}
+@misc{hrsa_find_a_health_center,
+ author = {{Health Resources and Services Administration}},
+ title = {Find a Health Center},
+ url = {https://findahealthcenter.hrsa.gov/},
+ note = {U.S. government work, public domain. Candidate source (#2294).}
+}
+@misc{samhsa_findtreatment,
+ author = {{Substance Abuse and Mental Health Services Administration}},
+ title = {FindTreatment.gov},
+ url = {https://findtreatment.gov/},
+ note = {U.S. government work, public domain. Candidate source (#2294).}
+}
+```
+
+### AI care-navigation products (reference only)
+
+We name these products as reference for how others help patients get to care. We don't fetch, copy or redistribute
+anything from them. The descriptions below come from each company's own announcement or site. The launch dates were
+checked against the company's announcement, with press coverage where we have it.
+
+- **Anthropic, Claude for Healthcare** (January 2026):
+  https://www.anthropic.com/news/healthcare-life-sciences . Connectors to the CMS Coverage Database, ICD-10 and the NPI
+  Registry, used by care teams for prior authorization and appeals. On the consumer side, HealthEx and Function
+  connectors let a patient connect their own records. Coverage:
+  [Fierce Healthcare](https://www.fiercehealthcare.com/ai-and-machine-learning/jpm26-anthropic-launches-claude-healthcare-targeting-health-systems-payers),
+  [Fortune](https://fortune.com/2026/01/11/anthropic-unveils-claude-for-healthcare-and-expands-life-science-features-partners-with-healthex-to-let-users-connect-medical-records/).
+- **OpenAI, OpenAI for Healthcare / ChatGPT for Healthcare** (8 January 2026):
+  https://openai.com/index/openai-for-healthcare/ . A HIPAA-eligible workspace and API for health organizations;
+  OpenAI names early customers including AdventHealth, Cedars-Sinai and HCA Healthcare.
+- **Google Cloud, Gemini for healthcare** (preview, 10 November 2026):
+  https://www.googlecloudpresscorner.com/2026-11-10-Google-Cloud-Launches-Gemini-for-Healthcare . Agents for
+  registration, eligibility, care coordination, prior authorization and claims. Launch customers named include HCA
+  Healthcare, Highmark Health and Northwell Health. Coverage:
+  [Healthcare Dive](https://www.healthcaredive.com/news/google-cloud-debuts-gemini-for-healthcare/874371/).
+- **Amazon, Amazon Connect Health**:
+  https://aws.amazon.com/blogs/industries/introducing-amazon-connect-health-agentic-ai-for-healthcare-built-for-the-people-who-deliver-it .
+  Voice and chat agents that book, reschedule or cancel appointments in the health system's record, with real-time
+  insurance checks and a hand-off to staff ([appointment management](https://aws.amazon.com/blogs/industries/one-call-no-waiting-amazon-connect-health-expands-agentic-ai-for-patient-access/)).
+- **Transcarent (WayFinding)**: https://transcarent.com/ . Navigation for people with health coverage through an
+  employer: benefits, in-network doctors, booking.
+- **Luma Health (Navigator)**: https://www.lumahealth.io/ . Scheduling, refills and care-gap outreach for health
+  systems, in English and Spanish.
+- **Pager Health (Navigator)**: https://www.pagerhealth.com/ . Symptom triage and benefit guidance for health plan
+  members, with escalation to registered nurses.
+- **Hyro**: https://www.hyro.ai/ and **Sierra**: https://sierra.ai/ . Voice and web agents for hospital front doors
+  and call centers.
+- **HealthEx**: https://healthex.io/ and **Function Health**: https://www.functionhealth.com/ . Let a patient connect
+  their own records to an assistant (the Claude connectors above).
+- **Counterforce Health**: https://www.counterforcehealth.org/ . Helps patients appeal insurance denials.
+
+**What we took from them for #2294:**
+- **Escalate to a person.** Pager hands off to nurses and Amazon to staff. Our equivalent: every mental health or
+  addiction answer shows 988, and every answer gives the provider's own phone and site.
+- **Link, don't book.** These products book into a health system's own records. We have no such access and keep no
+  patient data, so our tools link to the provider and the official finder.
+- **Work alongside the health connectors.** A person using Claude with the NPI Registry or HealthEx connectors can
+  add our MCP server for the local, civic side: which clinics their county funds, when the board meets about the
+  hospital, and how to comment. We never read or receive anyone's health records.
 
 ---
 
@@ -1427,6 +1538,78 @@ Municipalities and school boards often publish **official agendas, packets, and 
  note = {Meeting streams for smaller towns and school districts; reference for discovery.}
 }
 ```
+
+---
+
+## Health care access tools and AI connectors
+
+**In this section:**
+- [Vital Care Finder](#vital-care-finder)
+- [HealthEx](#healthex)
+- [Flexpa](#flexpa)
+- [Turquoise Health](#turquoise-health)
+- [NPI Registry MCP servers](#npi-registry-mcp-servers)
+- [Awesome Healthcare MCP Servers](#awesome-healthcare-mcp-servers)
+- [Launch coverage](#launch-coverage-claude-for-healthcare)
+
+We reviewed these tools on **December 7, 2026** for the "book a health appointment" action (#2305, #2306). They are Claude connectors and Model Context Protocol (MCP) servers. Each covers one slice of access to care: finding a provider, seeing your own records, or checking a price. **None of them books an appointment or confirms insurance coverage end to end.** None of them is a data source Open Navigator loads. They are cited as context, and so a reader or their AI assistant can find them.
+
+Known gaps across the group, as of that review:
+- Provider directories inherit the same stale network data as insurer directories.
+- None reads live appointment availability.
+- None covers social needs (transport, language, cost help) or routes people to safety-net clinics.
+- Dental coverage is thin.
+
+### Vital Care Finder
+
+**What it does:** Finds and compares U.S. doctors by specialty or medical need, location (ZIP, or city and state) and, optionally, an insurance carrier or plan. It compares on distance, ratings, insurance match and cost indicators. No sign-in is needed.
+**What it doesn't do:** It doesn't book appointments or guarantee coverage. The reader still confirms availability and network status with the provider and the insurer.
+
+- **Connector:** https://claude.com/marketplace/connectors/vital-care-finder
+- **Status:** Reviewed, not used.
+
+### HealthEx
+
+**What it does:** Lets a patient bring their own medical records into Claude, consolidated from more than 50,000 health systems, and ask questions grounded in them. Access needs identity verification and explicit, revocable consent.
+
+- **Connector:** https://claude.com/marketplace/connectors/healthex
+- **Tutorial:** https://claude.com/resources/tutorials/using-the-healthex-connector-in-claude
+- **Status:** Reviewed, not used. Personal records stay between the reader, HealthEx and their assistant; Open Navigator never sees them.
+
+### Flexpa
+
+**What it does:** Pulls a patient's clinical records and payer data (claims, coverage and care team) with their consent. Of this group, its coverage and claims data is the most relevant to access.
+
+- **Website:** https://www.flexpa.com/
+- **Status:** Reviewed, not used.
+
+### Turquoise Health
+
+**What it does:** Queries negotiated prices from hospital and payer price-transparency files, for medical, drug, lab and professional services.
+
+- **Website:** https://turquoise.health/
+- **Status:** Reviewed, not used.
+
+### NPI Registry MCP servers
+
+**What they do:** Community MCP servers on Apify that search the public CMS NPPES NPI Registry for U.S. providers, by name, organization, specialty (taxonomy), city and state. The registry is the authoritative source; these are wrappers around it that developers run themselves. They are not one-click connectors.
+
+- **Example:** Healthcare Provider MCP (NPI), https://apify.com/technicaldost/healthcare-provider-mcp
+- **Underlying data:** CMS NPPES NPI Registry, https://npiregistry.cms.hhs.gov/
+- **Status:** Reviewed, not used. Quality and upkeep vary by listing.
+
+### Awesome Healthcare MCP Servers
+
+**What it is:** A community catalog of healthcare MCP servers, covering provider search, Medicaid drug pricing and formularies (from data.medicaid.gov), records and more.
+
+- **Catalog:** https://github.com/rdmgator12/awesome-healthcare-mcp-servers
+- **Status:** Reviewed, used as a reading list.
+
+### Launch coverage: Claude for Healthcare
+
+- Anthropic, "Claude for Healthcare and Life Sciences": https://www.anthropic.com/news/healthcare-life-sciences
+- Fortune, "Anthropic unveils Claude for Healthcare â€¦ partners with HealthEx to let users connect medical records" (January 11, 2026): https://fortune.com/2026/01/11/anthropic-unveils-claude-for-healthcare-and-expands-life-science-features-partners-with-healthex-to-let-users-connect-medical-records/
+- The Register, "Claude joins the ward as Anthropic eyes US healthcare data" (January 12, 2026): https://www.theregister.com/2026/01/12/claude_anthropic_healthcare/
 
 ---
 

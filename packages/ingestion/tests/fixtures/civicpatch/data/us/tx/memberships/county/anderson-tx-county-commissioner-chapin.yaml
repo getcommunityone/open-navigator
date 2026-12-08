@@ -1,0 +1,12 @@
+id: anderson-tx-county-commissioner-chapin
+person_id: ocd-person/3485680c-8c5a-53fd-9269-e432748867f4
+organization_id: ocd-organization/f04989eb-24f5-57f7-b20c-ef8c74c9ccf1
+post_id: anderson-tx-county/commissioner
+role: County Commissioner
+how_seated: elected
+end: '2029'
+sources:
+- url: https://results.texas-election.com/reports
+  note: 2024 General Election winner
+  retrieved: '2026-09-01'
+seat: Precinct 1

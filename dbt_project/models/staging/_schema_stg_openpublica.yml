@@ -73,3 +73,27 @@ models:
         description: "When the loader last upserted the row."
       - name: openpublica_url
         description: "The meeting's page on openpublica.com (the citation link)."
+
+  - name: stg_openpublica__transcript
+    description: "Open Publica transcripts with text (#2284), one row per meeting_id; feeds event_documents."
+    config:
+      materialized: view
+    columns:
+      - name: meeting_id
+        description: "Primary key; FK to stg_openpublica__meetings."
+        data_tests:
+          - not_null
+          - unique
+          - relationships:
+              to: ref('stg_openpublica__meetings')
+              field: meeting_id
+      - name: transcript_text
+        description: "Plain transcript text."
+        data_tests:
+          - not_null
+      - name: char_count
+        description: "Characters in the transcript."
+      - name: segment_count
+        description: "Timed segments in the cached file."
+      - name: fetched_at
+        description: "When the loader fetched it."

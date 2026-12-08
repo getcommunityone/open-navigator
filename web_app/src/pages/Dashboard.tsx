@@ -54,7 +54,7 @@ export default function Dashboard() {
         {/* Stats Grid */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
           <div className="bg-white rounded-lg shadow-sm p-6 border-l-4 border-primary-500">
-            <h3 className="text-sm font-medium text-gray-600 uppercase tracking-wide">Total Documents</h3>
+            <h3 className="text-sm font-medium text-gray-600">Total Documents</h3>
             <p className="mt-2 text-4xl font-bold text-primary-600">
               {data?.total_documents?.toLocaleString() || '0'}
             </p>
@@ -62,7 +62,7 @@ export default function Dashboard() {
           </div>
           
           <div className="bg-white rounded-lg shadow-sm p-6 border-l-4 border-amber-500">
-            <h3 className="text-sm font-medium text-gray-600 uppercase tracking-wide">Opportunities Found</h3>
+            <h3 className="text-sm font-medium text-gray-600">Opportunities Found</h3>
             <p className="mt-2 text-4xl font-bold text-amber-600">
               {data?.total_opportunities?.toLocaleString() || '0'}
             </p>
@@ -70,7 +70,7 @@ export default function Dashboard() {
           </div>
           
           <div className="bg-white rounded-lg shadow-sm p-6 border-l-4 border-emerald-500">
-            <h3 className="text-sm font-medium text-gray-600 uppercase tracking-wide">States Monitored</h3>
+            <h3 className="text-sm font-medium text-gray-600">States Monitored</h3>
             <p className="mt-2 text-4xl font-bold text-emerald-600">
               {data?.states_monitored || '0'}
             </p>
@@ -139,16 +139,16 @@ export default function Dashboard() {
             <table className="min-w-full divide-y divide-gray-200">
               <thead className="bg-gray-50">
                 <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500">
                     Location
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500">
                     Topic
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500">
                     Urgency
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500">
                     Date
                   </th>
                 </tr>

@@ -146,6 +146,23 @@ export function bubbleRadiusPx(
 }
 
 /**
+ * Radius in px of a bubble for a count (#2402): the Census bubble map's square-root scale, so the bubble's AREA follows the
+ * count. A count of 0 or none has no bubble (0); the largest count in the set gets `rMax`; any positive count is at least `rMin`.
+ */
+export function countBubbleRadiusPx(count: number | null | undefined, max: number, rMin = 4, rMax = 20): number {
+  if (count == null || !Number.isFinite(count) || count <= 0 || !(max > 0)) return 0
+  const t = Math.sqrt(Math.min(1, count / max))
+  return rMin + t * (rMax - rMin)
+}
+
+/** The counts a bubble size key shows, from the real largest count down: the largest, about a quarter of it, and 1 (deduplicated). */
+export function bubbleKeyCounts(max: number): number[] {
+  if (!(max > 0)) return []
+  const top = Math.round(max)
+  return [...new Set([top, Math.max(1, Math.round(top / 4)), 1])].sort((a, b) => b - a)
+}
+
+/**
  * Compact tick labels for census map bar axes (matches former Recharts XAxis tickFormatter).
  * When ``valueSpan`` is small (Gini, age, rent %), use decimals instead of rounding to 0 / ``k``.
  */

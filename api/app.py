@@ -22,7 +22,7 @@ from config import settings
 
 # Initialize FastAPI app
 app = FastAPI(
-    title="Open Navigator",
+    title="CommunityOne Navigator",
     description="AI-powered advocacy opportunity finder",
     version="2.0.0",
     docs_url="/api/docs",
@@ -714,6 +714,17 @@ app.include_router(data_center_sites_timeline_routes.router, prefix="/api")
 from api.routes import data_center_site_points as data_center_site_points_routes
 
 app.include_router(data_center_site_points_routes.router, prefix="/api")
+from api.routes import alpr_camera_points as alpr_camera_points_routes
+
+app.include_router(alpr_camera_points_routes.router, prefix="/api")
+# Help near a place: shelters, food, health centers (#2289, for the help agent #2294)
+from api.routes import homeless_resources as homeless_resources_routes
+
+app.include_router(homeless_resources_routes.router, prefix="/api")
+# How to use a public service (311, boat registration) where a person lives (#2357, help agent #2294)
+from api.routes import public_services as public_services_routes
+
+app.include_router(public_services_routes.router, prefix="/api")
 app.include_router(recorded_coverage_routes.router, prefix="/api")
 # Data-center job-application links (#248): public list + admin screen.
 from api.routes import application_links as application_links_routes
@@ -782,7 +793,7 @@ if static_dir.exists():
 @app.on_event("startup")
 async def startup_event():
     """Initialize system on startup."""
-    logger.info("Starting CommunityOne Open Navigator application...")
+    logger.info("Starting CommunityOne Navigator application...")
     
     # Initialize Delta Lake if not exists
     try:

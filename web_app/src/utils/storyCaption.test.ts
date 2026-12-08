@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { TopicCaptionFacts } from '../api/topics'
 import type { StoryScope } from './dataStory'
-import { CAPTION_COPY, DISAGREEMENT_MIN_MEETINGS, HATES_MIN_MEETINGS, STATE_GAP_MIN_MEETINGS, captionSubhead, captionText, pickCaption, storyStartLabel, type Caption } from './storyCaption'
+import { CAPTION_COPY, DISAGREEMENT_MIN_MEETINGS, HATES_MIN_MEETINGS, LEAST_MIN_STATES, STATE_GAP_MIN_MEETINGS, captionSubhead, captionText, pickCaption, storyStartLabel, type Caption } from './storyCaption'
 
 // Test stand-ins: shapes of the caption-facts response, not warehouse figures.
 const nat: StoryScope = { stateName: null, city: null }
@@ -120,9 +120,9 @@ describe('pickCaption (c) state gap', () => {
     const c = pickCaption('short-term-rentals', facts(), nat)
     // National scope: the nation is the subject, so the scope selector never reads the top state (#1935).
     expect(c.place).toBe('America')
-    expect(captionText(c, 'short-term rentals')).toBe('America took up short-term rentals in 1,000 meetings. Oregon had the most for its population.')
+    expect(captionText(c, 'short-term rentals')).toBe('America’s most talkative state on short-term rentals is Oregon.')
     expect(c.basis).toBe(
-      'Ranked by meetings per 100,000 residents: 6.7 in Oregon. Then Tennessee, 3.6. Rates use Census ACS population. Counted from local meeting recordings and transcripts on record; how many meetings are on record varies by state.',
+      'America took up short-term rentals in 1,000 meetings. Ranked by meetings per 100,000 residents: 6.7 in Oregon. Then Tennessee, 3.6. Rates use Census ACS population. Counted from local meeting recordings and transcripts on record; how many meetings are on record varies by state.',
     )
   })
 
@@ -133,8 +133,8 @@ describe('pickCaption (c) state gap', () => {
       { state_code: 'NC', state: 'North Carolina', meetings: 300, population: 10_000_000 }, // 3.0 per 100,000
     ]
     const c = pickCaption('animal-shelters', facts({ states, meetings: 7356 }), nat)
-    expect(captionText(c, 'animal shelters')).toBe('America talked about animal shelters in 7,356 meetings. Vermont had the most for its population.')
-    expect(c.basis).toMatch(/^Ranked by meetings per 100,000 residents: 9\.4 in Vermont\. Then North Carolina, 3\.0\. Rates use Census ACS population\. /)
+    expect(captionText(c, 'animal shelters')).toBe('America’s most talkative state on animal shelters is Vermont.')
+    expect(c.basis).toMatch(/^America talked about animal shelters in 7,356 meetings\. Ranked by meetings per 100,000 residents: 9\.4 in Vermont\. Then North Carolina, 3\.0\. Rates use Census ACS population\. /)
     expect(captionText(c, 'animal shelters')).not.toContain('California')
   })
 
@@ -148,7 +148,7 @@ describe('pickCaption (c) state gap', () => {
     const text = captionText(c, 'gun control')
     expect(text).not.toContain('Wyoming')
     expect(c.basis).not.toContain('Wyoming')
-    expect(text).toBe('America took up gun control in 1,000 meetings. North Carolina had the most for its population.')
+    expect(text).toBe('America’s most talkative state on gun control is North Carolina.')
   })
 
   it('national: a state with no population on record is left out, never given an estimate', () => {
@@ -162,7 +162,7 @@ describe('pickCaption (c) state gap', () => {
     // 3.0 vs 2.5 is a near tie (under 1.25x), and both clearly lead Tennessee.
     expect(captionText(c, 'gun control')).not.toContain('Texas')
     expect(c.basis).not.toContain('Texas')
-    expect(captionText(c, 'gun control')).toBe('America took up gun control in 1,000 meetings. North Carolina and Oregon led for their population.')
+    expect(captionText(c, 'gun control')).toBe('America’s most talkative states on gun control are North Carolina and Oregon.')
   })
 
   it('national: fewer than two states with a population leaves no state gap', () => {
@@ -179,7 +179,7 @@ describe('pickCaption (c) state gap', () => {
       { state_code: 'OR', state: 'Oregon', meetings: 228, population: 4_200_000 }, // 5.4
     ]
     expect(captionText(pickCaption('license-plate-readers', facts({ states }), nat), 'Flock and license plate readers')).toBe(
-      'America weighed Flock and license plate readers in 1,000 meetings. Oregon had the most for its population.',
+      'America’s most talkative state on Flock and license plate readers is Oregon.',
     )
   })
 
@@ -190,9 +190,9 @@ describe('pickCaption (c) state gap', () => {
       { state_code: 'SD', state: 'South Dakota', meetings: 239, population: 9_000_000 }, // 2.7
     ]
     const c = pickCaption('guns', facts({ states }), nat)
-    expect(captionText(c, 'gun control')).toBe('America took up gun control in 1,000 meetings. California and North Carolina led for their population.')
+    expect(captionText(c, 'gun control')).toBe('America’s most talkative states on gun control are California and North Carolina.')
     expect(c.place).toBe('America')
-    expect(c.basis).toMatch(/^Ranked by meetings per 100,000 residents: 6\.6 in California, 5\.9 in North Carolina\. Then South Dakota, 2\.7\. Rates use Census ACS population\. /)
+    expect(c.basis).toMatch(/^America took up gun control in 1,000 meetings\. Ranked by meetings per 100,000 residents: 6\.6 in California, 5\.9 in North Carolina\. Then South Dakota, 2\.7\. Rates use Census ACS population\. /)
   })
 
   it('national: a near tie that does not clearly lead the third state gives no state gap', () => {
@@ -211,20 +211,20 @@ describe('pickCaption (c) state gap', () => {
       { state_code: 'CA', state: 'California', meetings: 37, population: 10_000_000 },
     ]
     expect(captionText(pickCaption('water-fluoridation', facts({ states }), nat), 'water fluoridation')).toBe(
-      'America took up water fluoridation in 1,000 meetings. Michigan and Washington led for their population.',
+      'America’s most talkative states on water fluoridation are Michigan and Washington.',
     )
   })
 
   it('state: the top state by rate, and a ranked state, state the rank in plain words, no rate', () => {
     expect(captionText(pickCaption('short-term-rentals', facts({ meetings: 268 }, or), or), 'short-term rentals')).toBe(
-      'Oregon took up short-term rentals in 268 meetings, more than any other state for its population.',
+      'Oregon talks about short-term rentals more than any other state.',
     )
     expect(captionText(pickCaption('short-term-rentals', facts({ meetings: 250 }, { stateCode: 'TN', stateName: 'Tennessee', city: null }), { stateCode: 'TN', stateName: 'Tennessee', city: null }), 'short-term rentals')).toBe(
-      'Tennessee took up short-term rentals in 250 meetings, the 2nd most of any state for its population.',
+      'Tennessee talks about short-term rentals the second most of any state.',
     )
     const c = pickCaption('short-term-rentals', facts({ meetings: 317 }, nc), nc)
-    expect(captionText(c, 'short-term rentals')).toBe('North Carolina took up short-term rentals in 317 meetings, the 3rd most of any state for its population.')
-    expect(c.basis).toMatch(/^Ranked by meetings per 100,000 residents: 3\.2 in North Carolina\. Ahead: Oregon \(6\.7\), Tennessee \(3\.6\)\. Rates use Census ACS population\. /)
+    expect(captionText(c, 'short-term rentals')).toBe('North Carolina talks about short-term rentals the third most of any state.')
+    expect(c.basis).toMatch(/^North Carolina took up short-term rentals in 317 meetings\. Ranked by meetings per 100,000 residents: 3\.2 in North Carolina\. Ahead: Oregon \(6\.7\), Tennessee \(3\.6\)\. Rates use Census ACS population\. /)
   })
 
   it('state: the state with the most meetings is not named the top when its rate is lower', () => {
@@ -249,7 +249,7 @@ describe('pickCaption (c) state gap', () => {
       { name: 'Titusville', meetings: 9 },
     ]
     const c = pickCaption('short-term-rentals', facts({ meetings: 13, place: 'Orlando', places }, orl), orl)
-    expect(captionText(c, 'short-term rentals')).toBe('Orlando, Florida took up short-term rentals in 13 meetings, more than any other place in Florida.')
+    expect(captionText(c, 'short-term rentals')).toBe('Orlando, Florida talks about short-term rentals more than any other place in Florida.')
   })
 })
 
@@ -423,5 +423,133 @@ describe('the basis tells "read" from "where it came up" (#1705)', () => {
     const c = pickCaption('data-centers', facts({ ...read, meetings: 1828 }), nat)
     expect(c.basis).toContain('Of 1,828 meetings read nationwide, the public spoke')
     expect(c.basis).not.toContain('where it came up')
+  })
+})
+
+// #2464: conclusion-first titles: rising fastest, the most, the least. Test stand-ins, not warehouse figures.
+describe('conclusion headlines (#2464)', () => {
+  const oh: StoryScope = { stateCode: 'OH', stateName: 'Ohio', city: null }
+  const tx: StoryScope = { stateCode: 'TX', stateName: 'Texas', city: null }
+  // TX: 3.0% of recorded meetings this year, 1.25% last year (2.4 times). OH: 9.0% from 5.0% (up 80%). NC: flat.
+  const YEARS: Record<string, Partial<TopicCaptionFacts['states'][number]>> = {
+    TX: { meetings_this_year: 120, recorded_this_year: 4000, meetings_last_year: 40, recorded_last_year: 3200 },
+    OH: { meetings_this_year: 90, recorded_this_year: 1000, meetings_last_year: 50, recorded_last_year: 1000 },
+    NC: { meetings_this_year: 60, recorded_this_year: 2000, meetings_last_year: 60, recorded_last_year: 2000 },
+  }
+  const RISING_STATES = [
+    { state_code: 'TX', state: 'Texas', meetings: 400, population: 30_000_000, ...YEARS.TX },
+    { state_code: 'OH', state: 'Ohio', meetings: 300, population: 11_800_000, ...YEARS.OH },
+    { state_code: 'NC', state: 'North Carolina', meetings: 317, population: 10_000_000, ...YEARS.NC },
+    { state_code: 'OR', state: 'Oregon', meetings: 268, population: 4_000_000 },
+  ]
+  const yearFacts = (over: Partial<TopicCaptionFacts> = {}, scope: StoryScope = nat) =>
+    facts({ states: RISING_STATES, this_year: '2026', last_year: '2025', ...over }, scope)
+
+  it('national rising: the fastest-rising state, by share of recorded meetings, with a clear lead', () => {
+    const c = pickCaption('short-term-rentals', yearFacts(), nat)
+    expect(c.kind).toBe('state_rising')
+    expect(c.place).toBe('America')
+    expect(c.template[0]).toBe('In the last year ')
+    expect(c.template[1]).toEqual({ blank: 'place' })
+    expect(captionText(c, 'short-term rentals')).toBe('In the last year America’s fastest-rising state on short-term rentals is Texas: up 2.4 times on last year.')
+    expect(c.basis).toMatch(
+      /^Texas's meetings on short-term rentals were 3\.0% of its recorded meetings in 2026 so far \(120 of 4,000\), up from 1\.3% in 2025 \(40 of 3,200\)\. Next fastest: Ohio, up 80%\. Compared as a share/,
+    )
+  })
+
+  it('national rising: no clear lead over the next state falls through to the most per capita', () => {
+    const states = RISING_STATES.map((s) => (s.state_code === 'OH' ? { ...s, meetings_this_year: 125, recorded_this_year: 1000 } : s))
+    // OH now 2.5 times, TX 2.4: under RISING_MIN_LEAD apart.
+    expect(pickCaption('short-term-rentals', yearFacts({ states }), nat).kind).toBe('state_gap')
+  })
+
+  it('no trend without both years: a missing year, or a rise from too few meetings, says nothing about rising', () => {
+    const missing = RISING_STATES.map((s) => (s.state_code === 'TX' ? { ...s, meetings_last_year: null, recorded_last_year: null } : s))
+    expect(pickCaption('short-term-rentals', yearFacts({ states: missing }, tx), tx).kind).not.toBe('state_rising')
+    const thin = RISING_STATES.map((s) => (s.state_code === 'OH' ? { ...s, meetings_this_year: STATE_GAP_MIN_MEETINGS - 1 } : s))
+    expect(pickCaption('short-term-rentals', yearFacts({ states: thin }, oh), oh).kind).not.toBe('state_rising')
+    // An older server sends no year counts: today's titles.
+    expect(pickCaption('short-term-rentals', facts(), nat).kind).toBe('state_gap')
+  })
+
+  it('more recordings are not growth: a count that doubles with the recordings base is flat', () => {
+    const states = RISING_STATES.map((s) =>
+      s.state_code === 'OH' ? { ...s, meetings_this_year: 100, recorded_this_year: 2000, meetings_last_year: 50, recorded_last_year: 1000 } : s,
+    )
+    expect(pickCaption('short-term-rentals', yearFacts({ states, meetings: 300 }, oh), oh).kind).not.toBe('state_rising')
+  })
+
+  it('state rising: the state is talking about it more and more, with the rise', () => {
+    const c = pickCaption('short-term-rentals', yearFacts({ meetings: 300 }, oh), oh)
+    expect(c.kind).toBe('state_rising')
+    expect(c.place).toBe('Ohio')
+    expect(captionText(c, 'short-term rentals')).toBe('Ohio is talking about short-term rentals more and more: up 80% on last year.')
+    expect(c.basis).toMatch(/^Ohio's meetings on short-term rentals were 9\.0% of its recorded meetings in 2026 so far \(90 of 1,000\), up from 5\.0% in 2025 \(50 of 1,000\)\./)
+  })
+
+  it('a city never borrows its state rise', () => {
+    const col: StoryScope = { stateCode: 'OH', stateName: 'Ohio', city: 'Columbus' }
+    expect(pickCaption('short-term-rentals', yearFacts({ meetings: 4, place: 'Columbus', places: [{ name: 'Columbus', meetings: 4 }] }, col), col).kind).toBe('volume')
+  })
+
+  it('a strong lean outranks a rise', () => {
+    const c = pickCaption('data-centers', yearFacts({ lean_meetings: 1828, public_against_meetings: 283, public_against_states: 32 }), nat)
+    expect(c.kind).toBe('sentiment')
+  })
+
+  // 50 states, each with a population; Ohio has the lowest rate and enough meetings of its own.
+  const FIFTY = Array.from({ length: 50 }, (_, i) => ({
+    state_code: i === 0 ? 'OH' : `S${i}`,
+    state: i === 0 ? 'Ohio' : `State ${i}`,
+    meetings: i === 0 ? 60 : 100 + i,
+    population: 10_000_000,
+  }))
+
+  it('state least: talks about it less than any other state, only when every state is ranked', () => {
+    const c = pickCaption('pickleball', facts({ states: FIFTY, meetings: 60 }, oh), oh)
+    expect(c.kind).toBe('state_least')
+    expect(captionText(c, 'pickleball')).toBe('Ohio talks about pickleball less than any other state.')
+    expect(c.basis).toMatch(/^Ohio brought up pickleball in 60 meetings\. Ranked by meetings per 100,000 residents: 0\.6 in Ohio, the lowest of 50 states\. Next lowest: State 1, 1\.0\. Rates use Census ACS population\./)
+    // Fewer than LEAST_MIN_STATES listed: a missing state could be lower, so nothing is claimed.
+    expect(pickCaption('pickleball', facts({ states: FIFTY.slice(0, LEAST_MIN_STATES - 1), meetings: 60 }, oh), oh).kind).toBe('volume')
+    // A state without a population on record leaves the rank unknown.
+    const gap = FIFTY.map((s, i) => (i === 7 ? { ...s, population: null } : s))
+    expect(pickCaption('pickleball', facts({ states: gap, meetings: 60 }, oh), oh).kind).toBe('volume')
+  })
+
+  it('state most: conclusion first, the count in the basis', () => {
+    const c = pickCaption('short-term-rentals', facts({ meetings: 268 }, or), or)
+    expect(captionText(c, 'short-term rentals')).toBe('Oregon talks about short-term rentals more than any other state.')
+    expect(c.basis).toMatch(/^Oregon took up short-term rentals in 268 meetings\. Ranked by meetings per 100,000 residents: 6\.7 in Oregon\./)
+  })
+
+  it('no title says "population" or "per 100,000"; the basis keeps the rate and its source', () => {
+    const cases: [string, TopicCaptionFacts, StoryScope][] = [
+      ['short-term-rentals', facts(), nat],
+      ['guns', facts({ states: STATES.slice(0, 3).map((s) => ({ ...s, population: 10_000_000 })) }), nat],
+      ['short-term-rentals', facts({ meetings: 268 }, or), or],
+      ['short-term-rentals', facts({ meetings: 317 }, nc), nc],
+      ['short-term-rentals', yearFacts(), nat],
+      ['short-term-rentals', yearFacts({ meetings: 300 }, oh), oh],
+      ['pickleball', facts({ states: FIFTY, meetings: 60 }, oh), oh],
+      ['short-term-rentals', facts({ meetings: 13, place: 'Orlando', places: [{ name: 'Orlando', meetings: 13 }, { name: 'Titusville', meetings: 9 }] }, orl), orl],
+      ['short-term-rentals', facts({ meetings: 40 }, fl), fl],
+    ]
+    const kinds = new Set<string>()
+    for (const [k, f, s] of cases) {
+      const c = pickCaption(k, f, s)
+      kinds.add(c.kind)
+      const text = captionText(c, CAPTION_COPY[k]?.topic ?? k)
+      expect(text).not.toMatch(/population/i)
+      expect(text).not.toMatch(/per 100,000/)
+      if (c.kind === 'state_gap' && !s.city) expect(c.basis).toContain('Rates use Census ACS population.')
+    }
+    expect([...kinds].sort()).toEqual(['state_gap', 'state_least', 'state_rising', 'volume'])
+  })
+
+  it('captionSubhead covers the new kinds', () => {
+    const cap = (kind: Caption['kind']): Caption => ({ kind, template: [], place: 'x', basis: null, ai: false })
+    expect(captionSubhead(cap('state_rising'), 'pickleball', oh)).toBe('Where pickleball came up at local meetings in Ohio, in the words said there.')
+    expect(captionSubhead(cap('state_least'), 'pickleball', oh)).toBe('Where pickleball came up at local meetings in Ohio, in the words said there.')
   })
 })

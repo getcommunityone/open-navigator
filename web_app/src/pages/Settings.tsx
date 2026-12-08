@@ -500,7 +500,7 @@ export default function Settings() {
                     ADMIN_MEETING_KINDS,
                   )}
                   <div className="pt-2">
-                    <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-400 mb-2">
+                    <div className="flex items-center gap-2 text-xs font-semibold text-slate-400 mb-2">
                       <BuildingOffice2Icon className="h-4 w-4" />
                       Databricks
                     </div>

@@ -212,3 +212,14 @@ export function headerRowPills<T extends HotPill>(pills: readonly T[], lead: str
   const beyond = ordered.slice(ROW_LIMIT).find((p) => p.id === current)
   return beyond ? [...ranked.slice(0, ROW_LIMIT - 1), beyond] : ranked
 }
+
+/**
+ * The headline's topic menu (#2472): the header row's topics first, then every other live story by national meetings, so
+ * a story past the row's limit (water fluoridation) is still pickable. The chip bar keeps `headerRowPills`.
+ */
+export function menuTopicPills<T extends HotPill>(pills: readonly T[], lead: string, current?: string | null): T[] {
+  const row = headerRowPills(pills, lead, current)
+  const inRow = new Set(row.map((p) => p.id))
+  const rest = pinFirst(rankByMeetings(storyRow(pills)), lead).filter((p) => !inRow.has(p.id))
+  return [...row, ...rest]
+}
