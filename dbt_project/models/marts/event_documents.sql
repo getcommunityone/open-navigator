@@ -112,14 +112,25 @@ WITH src AS (
     SELECT *
     FROM {{ ref('int_event_documents__source') }} j
 {% if is_incremental() and not var('full_run', false) %}
-    -- New transcripts, and transcripts fetched again since the last build. Metadata-only changes and removals are
-    -- applied by the post-hooks, without touching the text.
+    -- Candidates: new transcripts, and transcripts fetched again since the last build. Metadata-only changes and
+    -- removals are applied by the post-hooks, without touching the text.
     WHERE j.video_id IN (
         SELECT m.video_id
         FROM {{ ref('int_event_documents__meta') }} m
         WHERE NOT EXISTS (SELECT 1 FROM {{ this }} t WHERE t.video_id = m.video_id)
            OR m.created_at::timestamp > (SELECT coalesce(max(created_at), '1900-01-01'::timestamp) FROM {{ this }})
     )
+    -- #2584: a candidate we already hold is rewritten only when its text changed. A re-fetch with the same text (the
+    -- Open Publica second pass re-stamps every transcript it re-reads) keeps its row and its created_at, so neither
+    -- this table nor the topic links redo it. md5 is computed for candidates only.
+      AND (
+            NOT EXISTS (SELECT 1 FROM {{ this }} t WHERE t.video_id = j.video_id)
+         OR EXISTS (
+                SELECT 1 FROM {{ this }} t
+                WHERE t.video_id = j.video_id
+                  AND md5(coalesce(t.content, '')) IS DISTINCT FROM md5(coalesce(j.raw_text, ''))
+            )
+      )
 {% endif %}
 )
 

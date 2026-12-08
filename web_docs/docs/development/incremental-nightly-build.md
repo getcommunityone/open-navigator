@@ -72,6 +72,11 @@ update gold.events_text_search e
   where trim(b.video_id) = e.video_id;
 ```
 
+**Unchanged re-fetches are skipped (#2584).** Fetch time only picks the candidates. A transcript we already hold is
+rewritten only when an md5 fingerprint of its text differs from the stored one. Open Publica's second pass re-stamps
+every transcript it re-reads; on 8 December 2026 that made 15,816 unchanged transcripts look new and cost 40+ minutes
+of rewriting and re-indexing. An unchanged row keeps its `created_at`, so the topic links don't re-scan it either.
+
 ## Rules for every incremental model
 
 - **Stable keys.** No `ROW_NUMBER()` over the whole table as a key, because an incremental row would get a number
