@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { TopicAreaReading, TopicStanceMap } from '../../api/topics'
 import { topicStanceForMap } from '../../utils/topicStance'
 import { areaReading } from './readingKey'
-import { acrossStateNote, areaMeasure, areaSlotColours, calloutFor, countyMeasures, fillStops, fitFrame, rankOf, rankStrip, stateSlotColours } from './shapeMeasure'
+import { acrossStateNote, areaMeasure, areaSlotColours, calloutFor, countyFills, countyMeasures, countySourceNote, sharedColourLine, fillStops, fitFrame, rankOf, rankStrip, stateSlotColours } from './shapeMeasure'
 
 // Counts as the API serves them: 6 meetings read, all 6 for the "against" side (the test's own rows, not served data).
 const stateMap = (over: Partial<TopicStanceMap['by_state'][number]> = {}): TopicStanceMap => ({
@@ -94,5 +94,29 @@ describe('fills, rank and callout', () => {
     expect(w / h).toBeCloseTo(983 / 618, 5)
     const [, , w2, h2] = fitFrame([0, 0, 900, 100], 983 / 618)
     expect(w2 / h2).toBeCloseTo(983 / 618, 5)
+  })
+})
+
+describe('counties are colour coded by state on Comments (#2431)', () => {
+  const st = topicStanceForMap(stateMap(), 'public', { compare: 'public', neutral: 'exclude' })![0]!
+  const stateColours = stateSlotColours({ st, meetings: 8, maxMeetings: 8, hasStance: true, byMeetings: true, restrict: false })
+
+  it('a county with its own reading takes it; every other county takes its state colour, none is blank', () => {
+    const counties = countyMeasures({ byCounty: [area('01001', { against_meetings: 0, for_meetings: 6 })], placesByCounty: new Map(), compare: 'public', officialsValidated: false, neutral: 'exclude' })
+    const own = new Map([...counties].flatMap(([id, m]) => { const c = areaSlotColours(m, false); return c ? [[id, c] as const] : [] }))
+    const fills = countyFills(['01001', '01003', '01005'], own, stateColours)
+    expect(fills.get('01001')).toMatchObject({ own: true })
+    expect(fills.get('01001')!.colours).not.toEqual(stateColours)
+    expect(fills.get('01003')).toEqual({ colours: stateColours, own: false })
+    expect(fills.get('01005')).toEqual({ colours: stateColours, own: false })
+    expect([...fills.values()].every((f) => f.colours.length > 0 && f.colours[0] !== '')).toBe(true)
+  })
+
+  it("says which counties carry their own reading and which show the state's", () => {
+    const fills = countyFills(['a', 'b', 'c'], new Map([['a', ['#f00']]]), ['#00f'])
+    expect(countySourceNote('Alabama', fills)).toBe("1 of 3 counties carry their own reading; the other 2 show Alabama's colour.")
+    expect(countySourceNote('Alabama', countyFills(['a', 'b'], new Map(), ['#00f']))).toBe("No county has a reading of its own yet, so every county shows Alabama's colour.")
+    expect(countySourceNote('Alabama', countyFills(['a'], new Map([['a', ['#f00']]]), ['#00f']))).toBeNull()
+    expect(sharedColourLine('Alabama')).toContain("Alabama's")
   })
 })

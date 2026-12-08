@@ -14,12 +14,11 @@ import '../../styles/story-actions.css'
 import type { TopicStoryDef } from '../../utils/topicStories'
 import MapDrillBar from '../stance/MapDrillBar'
 import { useMapDrill } from '../../hooks/useMapDrill'
-import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
-import StoryStatesMap, { type StateQuote } from './StoryStatesMap'
+import type { StateQuote } from './StoryStatesMap'
+import HomeStoryMap from './HomeStoryMap'
 import { stanceFromPublicLean } from '../../utils/mapQuote'
 import { useInsightYears } from '../chart/useInsightYears'
 import { useInsightHeatConcern } from '../chart/useInsightHeatConcern'
-import TopicCountyMap from '../stance/TopicCountyMap'
 import HomeStoryTitle, { type TopicControl, HomeStorySubhead } from './HomeStoryTitle'
 import { storyStartHref } from '../../utils/storyNav'
 import { track } from '../../lib/analytics'
@@ -113,43 +112,6 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
   const mapOnly = mapDrill.state != null && mapDrill.state !== scope.stateCode
   const mapToCountry = () => (scope.stateCode && !mapOnly ? onPlaceApply?.(null, null) : mapDrill.open(null))
 
-  const statesMap = (
-    <StoryStatesMap
-      siteLayer={def.slug === 'data-centers'}
-      cameraLayer={def.slug === 'license-plate-readers'}
-      revealFullGrid
-      phoneStateRow
-      onMapState={mapDrill.open}
-      onDrillStart={(code) => prefetchStoryScope(qc, def.slug, code, null, def.topicId)}
-      strongVerbNote={strongVerbNote(def.slug)}
-      insightExtras={{ years: natYears, ...natHeatConcern }}
-      byState={states.data?.states}
-      quotes={quotes}
-      highlight={scope.stateCode ?? null}
-      zoom={
-        scope.stateCode
-          ? {
-              stateCode: scope.stateCode,
-              pin: placeScope.pin,
-              note: asked.city && placeScope.pinKnown && !placeScope.pin ? `No map location on record for ${asked.city}.` : null,
-            }
-          : null
-      }
-      href={(code) => `/stories/${encodeURIComponent(def.slug)}?state=${encodeURIComponent(code)}&screen=overview`}
-      subject={topicNoun.toLowerCase()}
-      stance={stance && stance.length > 0 ? stance : undefined}
-      stanceLoading={stanceQ.isLoading}
-      // The count for the scope in effect, the one the card's paragraph prints (#1760).
-      officialsTotal={facts.data?.disagreement_meetings ?? null}
-      stanceUnit="meetings"
-      positions={positions}
-      positionReading={reading.positionReading}
-      compareControl={reading.compareControl}
-      readingNotes={reading.readingNotes}
-      cardSlot={cardSlot}
-    />
-  )
-
   return (
     <div className="home-story-card" data-scope-level={scope.city ? 'city' : scope.stateCode ? 'state' : 'national'}>
       {/* Keyed text only: the map keeps its boxes and recolours in place when the topic changes (#1416). */}
@@ -194,31 +156,62 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
       <div className="home-story-map">
         {states.isError ? (
           <p className="text-sm text-stone-500">The map could not be loaded right now.</p>
-        ) : mapState ? (
-          <>
-          <MapDrillBar stateCode={mapState} onCountry={mapToCountry} storyHref={mapOnly ? `/stories/${encodeURIComponent(def.slug)}?state=${encodeURIComponent(mapState)}&screen=overview` : null} />
-          <TopicCountyMap
-            topicId={def.topicId}
-            topicSlug={def.slug}
-            stateCode={mapState}
-            scopeCity={mapOnly ? null : (scope.city ?? null)}
-            scopeLabel={mapOnly ? (STATE_CODE_TO_NAME[mapState] ?? mapState) : label}
-            subject={topicNoun.toLowerCase()}
-            positions={positions}
-            cardSlot={cardSlot}
-            onPickState={(code) => (code ? mapDrill.open(code) : mapToCountry())}
-            chrome={false}
-            side={reading.side}
-            compare={reading.compare}
-            neutral={reading.choice.neutral}
-            compareControl={reading.compareControl}
-            readingNotes={reading.readingNotes}
-            proposition={reading.propositionParam}
-            fallback={statesMap}
-          />
-          </>
         ) : (
-          statesMap
+          // The country is the square map; a state is the shape map, flown into from the squares (#2431).
+          <HomeStoryMap
+            topicId={def.topicId}
+            mapState={mapState ?? null}
+            onMapState={(code) => (code ? mapDrill.open(code) : mapToCountry())}
+            bar={mapState ? <MapDrillBar stateCode={mapState} onCountry={mapToCountry} storyHref={mapOnly ? `/stories/${encodeURIComponent(def.slug)}?state=${encodeURIComponent(mapState)}&screen=overview` : null} /> : null}
+            squares={{
+              siteLayer: def.slug === 'data-centers',
+              cameraLayer: def.slug === 'license-plate-readers',
+              revealFullGrid: true,
+              phoneStateRow: true,
+              onDrillStart: (code) => prefetchStoryScope(qc, def.slug, code, null, def.topicId),
+              strongVerbNote: strongVerbNote(def.slug),
+              insightExtras: { years: natYears, ...natHeatConcern },
+              byState: states.data?.states,
+              quotes,
+              highlight: scope.stateCode ?? null,
+              href: (code) => `/stories/${encodeURIComponent(def.slug)}?state=${encodeURIComponent(code)}&screen=overview`,
+              subject: topicNoun.toLowerCase(),
+              stance: stance && stance.length > 0 ? stance : undefined,
+              stanceLoading: stanceQ.isLoading,
+              // The count for the scope in effect, the one the card's paragraph prints (#1760).
+              officialsTotal: facts.data?.disagreement_meetings ?? null,
+              stanceUnit: 'meetings',
+              positions,
+              positionReading: reading.positionReading,
+              compareControl: reading.compareControl,
+              readingNotes: reading.readingNotes,
+              cardSlot,
+            }}
+            shape={{
+              topicSlug: def.slug,
+              siteLayer: def.slug === 'data-centers',
+              cameraLayer: def.slug === 'license-plate-readers',
+              byState: states.data?.states,
+              quotes,
+              stance: stance && stance.length > 0 ? stance : undefined,
+              stanceLoading: stanceQ.isLoading,
+              subject: topicNoun.toLowerCase(),
+              positions,
+              positionReading: reading.positionReading,
+              side: reading.side,
+              compare: reading.compare,
+              neutral: reading.choice.neutral,
+              officialsValidated: reading.officialsValidated,
+              divergence: reading.divergence,
+              proposition: reading.propositionParam,
+              compareControl: reading.compareControl,
+              readingNotes: reading.readingNotes,
+              strongVerbNote: strongVerbNote(def.slug),
+              highlight: scope.stateCode ?? null,
+              cardSlot,
+              href: (code) => `/stories/${encodeURIComponent(def.slug)}?state=${encodeURIComponent(code)}&screen=overview`,
+            }}
+          />
         )}
       </div>
         }

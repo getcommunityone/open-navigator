@@ -8,12 +8,12 @@ import type { YoyResponse, YoyTopic } from '../../api/topicsYoy'
 import { stanceFromPublicLean } from '../../utils/mapQuote'
 import { changeLabel, relChange, topicDestination, yearBLabel } from '../../utils/topicsYoy'
 import { strongVerbNote } from '../../utils/storyCaption'
-import TopicCountyMap from '../stance/TopicCountyMap'
 import PlaceControl from '../stance/PlaceControl'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import MapDrillBar from '../stance/MapDrillBar'
 import { useMapDrill } from '../../hooks/useMapDrill'
-import StoryStatesMap, { type StateQuote } from './StoryStatesMap'
+import type { StateQuote } from './StoryStatesMap'
+import HomeStoryMap from './HomeStoryMap'
 import { HomeStoryDrill } from './HomeTopicStoryCard'
 import { TopicSelect, type TopicControl } from './HomeStoryTitle'
 import '../../styles/story-actions.css'
@@ -97,21 +97,6 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
   const mapState = mapDrill.state ?? stateCode ?? null
   const mapOnly = mapDrill.state != null && mapDrill.state !== stateCode
   const mapToCountry = () => (stateCode && !mapOnly ? onPlaceApply?.(null, null) : mapDrill.open(null))
-  const statesMap = (
-    <StoryStatesMap
-      revealFullGrid
-      onMapState={mapDrill.open}
-      strongVerbNote={strongVerbNote(topic.slug)}
-      byState={states.data?.states}
-      quotes={quotes}
-      highlight={stateCode ?? null}
-      zoom={stateCode ? { stateCode, pin: null, note: null } : null}
-      href={where}
-      subject={subject}
-      stanceUnit="meetings"
-      cardSlot={cardSlot}
-    />
-  )
   const topicWord = topicControl ? <TopicSelect word={topic.name} control={topicControl} /> : topic.name
   const placeBlank = onPlaceApply ? (
     <span className="home-place-nowrap">
@@ -163,23 +148,39 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
               Try again
             </button>
           </p>
-        ) : mapState ? (
-          <>
-          <MapDrillBar stateCode={mapState} onCountry={mapToCountry} storyHref={mapOnly ? where(mapState) : null} linkWords={`See ${STATE_CODE_TO_NAME[mapState] ?? mapState}’s meetings`} />
-          <TopicCountyMap
-            topicId={topic.topic_id}
-            stateCode={mapState}
-            scopeCity={mapOnly ? null : city}
-            scopeLabel={mapOnly ? (STATE_CODE_TO_NAME[mapState] ?? mapState) : place}
-            subject={subject}
-            cardSlot={cardSlot}
-            onPickState={(code) => (code ? mapDrill.open(code) : mapToCountry())}
-            chrome={false}
-            fallback={statesMap}
-          />
-          </>
         ) : (
-          statesMap
+          // The country is the square map; a state is the shape map, flown into from the squares (#2431).
+          <HomeStoryMap
+            topicId={topic.topic_id}
+            mapState={mapState}
+            onMapState={(code) => (code ? mapDrill.open(code) : mapToCountry())}
+            bar={mapState ? <MapDrillBar stateCode={mapState} onCountry={mapToCountry} storyHref={mapOnly ? where(mapState) : null} linkWords={`See ${STATE_CODE_TO_NAME[mapState] ?? mapState}’s meetings`} /> : null}
+            squares={{
+              revealFullGrid: true,
+              phoneStateRow: true,
+              strongVerbNote: strongVerbNote(topic.slug),
+              byState: states.data?.states,
+              quotes,
+              highlight: stateCode ?? null,
+              href: where,
+              subject,
+              stanceUnit: 'meetings',
+              cardSlot,
+            }}
+            shape={{
+              topicSlug: topic.slug,
+              byState: states.data?.states,
+              quotes,
+              subject,
+              side: 'public',
+              compare: 'all',
+              neutral: 'exclude',
+              officialsValidated: false,
+              highlight: stateCode ?? null,
+              cardSlot,
+              href: where,
+            }}
+          />
         )}
       </div>
         }

@@ -513,14 +513,17 @@ async function home1690() {
       if (!a || !a.closest('.home-story-card')) return 'outside'
       if (a.matches('[data-testid="small-state-toggle"]')) return 'toggle'
       if (a.closest('.home-story-start')) return 'start'
+      // #2431: the map's own "How to read this map · data table" disclosure follows the small-state control.
+      if (a.closest('.home-story-map details')) return 'table'
       if (a.closest('.home-story-map')) return 'map'
-      return 'head'
+      // The counts' "How we counted" disclosure sits between the map and Start (the document order checked above).
+      return a.closest('.home-story-headline') ? 'head' : 'basis'
     })
     if (hit === 'outside') break
     if (tabbed[tabbed.length - 1] !== hit) tabbed.push(hit)
   }
   await page.evaluate(() => document.getElementById('tab-probe-1763')?.remove())
-  const rank = { head: 0, map: 1, toggle: 2, start: 3 }
+  const rank = { head: 0, map: 1, toggle: 2, table: 2, basis: 3, start: 4 }
   ok1690(tabbed.includes('start') && tabbed.every((t, i) => i === 0 || rank[t] >= rank[tabbed[i - 1]]), `Tab goes headline controls, map, small-state control, Start, without going back (${tabbed.join(' > ')})`)
 
   // The sticky Start control has a solid backdrop the card's width: no card text shows beside or behind it.
@@ -589,7 +592,7 @@ async function home1690() {
   const isButton = await row.evaluateAll((els) => els.every((e) => e.tagName === 'BUTTON'))
   ok1690(isButton, 'the small-state controls are real <button>s')
 
-  // A tap on a small state's button opens its story, as a tap on a large state does. The story's path is the one the card's
+  // A tap on a small state's button drills the map, as a tap on a large state does. The story's path is the one the card's
   // own Start link goes to, so this still tests the tap if the home page's first story changes.
   const startPath = sticky?.startLink ? new URL(sticky.startLink, base).pathname : null
   ok1690(!!startPath, `the card's Start link has a path (${startPath})`)
@@ -600,10 +603,13 @@ async function home1690() {
     await page.waitForTimeout(400)
     const b = await btn.boundingBox()
     await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2)
+    // #2304/#2431: a tap drills the map on the home page (`?map_state=`), flying into the state's counties; its story is the bar's link.
     const at = (u) => new URL(u.toString())
-    await page.waitForURL((u) => at(u).pathname === startPath && at(u).searchParams.get('state') === code, { timeout: 8000 }).catch(() => {})
+    await page.waitForURL((u) => at(u).searchParams.get('map_state') === code, { timeout: 8000 }).catch(() => {})
     const u = new URL(page.url())
-    ok1690(u.pathname === startPath && u.searchParams.get('state') === code, `tap the ${code} button opens its story (${here(page)}, expected ${startPath}?state=${code})`)
+    ok1690(u.pathname === '/' && u.searchParams.get('map_state') === code, `tap the ${code} button drills the map into ${code} on the home page (${here(page)}, expected /?map_state=${code})`)
+    await page.waitForSelector(`.map-drill-bar[data-map-drill="${code}"]`, { timeout: 8000 }).catch(() => {})
+    ok1690((await page.locator(`.map-drill-bar[data-map-drill="${code}"]`).count()) === 1, `...and the Back bar names ${code}`)
   }
   await ctx.close()
 }

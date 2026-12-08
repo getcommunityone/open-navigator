@@ -219,6 +219,42 @@ export function countsSlotColours(c: StanceCounts, n = SLOTS): string[] | null {
   return bandSides(c, n).map((s) => (s ? BOX_COLORS[s] : BOX_COLORS.none))
 }
 
+/** One county's fill on the drilled state's Comments view, and whose reading it is. */
+export interface CountyFill {
+  colours: readonly string[]
+  /** True when the county's own readings reach the rule; false when it shows its state's national colour. */
+  own: boolean
+}
+
+/**
+ * #2431 (owner: "Counties should be color coded by state on comments"): every county of the drilled state has a fill on the
+ * states' own scale. A county whose readings reach the rule takes its own colours; any other takes its state's national
+ * colours, so the drilled map is never blank or white. Pure; the ids are the state's county feature ids.
+ */
+export function countyFills(ids: readonly string[], own: ReadonlyMap<string, readonly string[]>, state: readonly string[]): Map<string, CountyFill> {
+  const out = new Map<string, CountyFill>()
+  for (const id of ids) {
+    const c = own.get(id)
+    out.set(id, c ? { colours: c, own: true } : { colours: state, own: false })
+  }
+  return out
+}
+
+/**
+ * Which counties carry their own reading and which show the state's: "6 of 67 counties carry their own reading; the other 61
+ * show Alabama's colour." Null when there is nothing to say (no counties, or all of them carry their own).
+ */
+export function countySourceNote(stateName: string, fills: ReadonlyMap<string, CountyFill>): string | null {
+  const total = fills.size
+  const own = [...fills.values()].filter((f) => f.own).length
+  if (total === 0 || own === total) return null
+  if (own === 0) return `No county has a reading of its own yet, so every county shows ${stateName}'s colour.`
+  return `${fmt(own)} of ${fmt(total)} counties carry their own reading; the other ${fmt(total - own)} show ${stateName}'s colour.`
+}
+
+/** The callout's sentence for a county with no reading of its own, so the card says whose colour it shows. */
+export const sharedColourLine = (stateName: string): string => `No reading of its own here; the colour is ${stateName}'s.`
+
 /** A viewBox of exactly `aspect` (width over height) around a bounding box, grown by `pad` each side, never under `minW` wide. */
 export function fitFrame(b: [number, number, number, number], aspect: number, pad = 0.14, minW = 60): [number, number, number, number] {
   let w = Math.max(minW, (b[2] - b[0]) * (1 + pad * 2))
