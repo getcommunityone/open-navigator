@@ -8,6 +8,7 @@ import { fetchTopicDivergence, fetchTopicPlaces, type TopicCompare, type TopicNe
 import type { TopicPositions } from '../../utils/topicPositions'
 import StoryCountyMap from './StoryCountyMap'
 import MapSkeleton, { useStateAspect } from './MapSkeleton'
+import { keepSameMap } from '../../utils/keepSameMap'
 import { useInsightYears } from '../chart/useInsightYears'
 import { useInsightHeatConcern } from '../chart/useInsightHeatConcern'
 import type { MapPassage } from './StoryDotMap'
@@ -100,6 +101,8 @@ export default function TopicCountyMap({
   const places = useQuery({
     queryKey: ['topic-story', topicId, 'places', stateCode, side, proposition ?? ''],
     queryFn: () => fetchTopicPlaces(topicId, stateCode, { side, ...(proposition ? { proposition } : {}) }),
+    // #2721: a new question or side keeps this map on screen (dimmed below) until its colours arrive; no skeleton flash.
+    placeholderData: keepSameMap(topicId, stateCode),
     staleTime: 5 * 60_000,
     retry: 1,
   })
@@ -107,6 +110,7 @@ export default function TopicCountyMap({
     queryKey: ['topic-story', topicId, 'divergence', stateCode, neutral, proposition ?? ''],
     queryFn: () => fetchTopicDivergence(topicId, { state: stateCode, neutral, ...(proposition ? { proposition } : {}) }),
     enabled: compare === 'divergence',
+    placeholderData: keepSameMap(topicId, stateCode),
     staleTime: 5 * 60_000,
     retry: 1,
   })
@@ -153,7 +157,8 @@ export default function TopicCountyMap({
     staleTime: 5 * 60_000,
     retry: 1,
   })
-  if (places.isPending || (compare === 'divergence' && divergence.isPending) || (isDc && dcPositions.isPending)) return <MapSkeleton fit aspect={aspect} label={`Loading the map of ${scopeLabel}`} />
+  // #2721: a first switch to the divergence compare keeps the drawn map (dimmed) while it loads, rather than a skeleton.
+  if (places.isPending || (isDc && dcPositions.isPending)) return <MapSkeleton fit aspect={aspect} label={`Loading the map of ${scopeLabel}`} />
   // A failed place request is an error with a retry, never the outline with "not mapped yet" (#1971):
   // that note would be false when the places exist and the request only timed out.
   if (places.isError) return <MapSkeleton fit aspect={aspect} label={`Loading the map of ${scopeLabel}`} error onRetry={() => void places.refetch()} />
@@ -178,7 +183,10 @@ export default function TopicCountyMap({
   const readingShown = v4 && !speakerMode
   // The state-wide split when none of it could be placed on a town: the map then shows the towns and says the split.
   const unplacedSplit = isDc && !v4Coloured ? unplacedStateSplit(dcSpeakers ?? byPlace, stateSplitOf(dcPositions.data?.by_state, stateCode)) : null
+  // #2721: while a new reading loads over the kept one, the map dims a little instead of flashing.
+  const refreshing = places.isPlaceholderData || (compare === 'divergence' && (divergence.isPlaceholderData || divergence.isPending))
   return (
+    <div className="transition-opacity duration-200" style={{ opacity: refreshing ? 0.6 : 1 }} aria-busy={refreshing || undefined} data-map-refreshing={refreshing ? '' : undefined}>
     <StoryCountyMap
       stateCode={stateCode}
       scopeCity={scopeCity}
@@ -208,5 +216,6 @@ export default function TopicCountyMap({
       chrome={chrome}
       insightExtras={{ years, ...heatConcern }}
     />
+    </div>
   )
 }
