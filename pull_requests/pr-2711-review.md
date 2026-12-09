@@ -1,52 +1,17 @@
 ---
 pr: 2711
-branch: docs/2708-claims-need-proof
-title: "docs(agents): a claim we show must be provable, with its proof behind the i"
-author: jcbowyer
-reviewed_at: 2026-12-09
-reviewer: github-actions
-head_sha: da8f6ccda2b96611179fc326c219d0a7b71f79cb
+issue: 2708
 verdict: approve
 ---
 
-# PR Review: docs(agents): a claim we show must be provable, with its proof behind the i
+# PR #2711 review
 
-## Summary
+Reviewed against `.claude/review-rubric.md`.
 
-Automated review (#648) for PR #2711 on `docs/2708-claims-need-proof`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+- **Issue and branch:** `docs/2708-claims-need-proof`, `Closes #2708`. The issue has all four parts. A dated correction on the issue fixes a cross-reference.
+- **Scans:** text only. No secrets, data or personal data.
+- **Content:** the rule matches the owner's words (provable claims, proof behind the ⓘ, put in AGENTS.md). It links the existing ⓘ component (#2597) and the two cases that prompted it (#2676, #2707), and it agrees with `CLAUDE.md`'s shares rule.
+- **Gate:** this changes agent rules, so under `AGENTS.md` it waits for the owner's "merge" even though it is approved.
+- **Note:** the "Plain words" example above it ("the most of any state for its population") is a per-person rank. That's flagged to the owner in the PR body and not changed here.
 
-## Scope of Change
-
-- `AGENTS.md`
-
-## CI Status
-
-See the PR checks on `da8f6ccda2b9`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
-
-## Findings
-
-### 🔴 Blocking (Critical)
-
-None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+No blocking findings.
