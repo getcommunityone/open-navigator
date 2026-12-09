@@ -26,12 +26,14 @@ const rank = (x: TopicMeeting) =>
 
 /**
  * The county's best passage among its places' top ones, in the API's own "people" order (#1293): a meeting where the public
- * took a side, then a vote or a named person, then a passage in passing; newest first within each. Never one without a
+ * took a side, then a vote or a named person, then a passage in passing; within each, one that starts at the quote first, then newest. Never one without a
  * passage; null when there is none (the column then shows no card).
  */
 export function bestPassage(items: TopicMeeting[]): TopicMeeting | null {
   const real = items.filter((x) => (x.excerpt ?? '').trim().length > 0)
-  real.sort((a, b) => rank(a) - rank(b) || (b.date ?? '').localeCompare(a.date ?? '') || (a.video_id < b.video_id ? -1 : 1))
+  // Equally ranked: one with a start time first, so its video plays at the passage (#2727); then newest.
+  const untimed = (x: TopicMeeting) => (x.start_seconds == null ? 1 : 0)
+  real.sort((a, b) => rank(a) - rank(b) || untimed(a) - untimed(b) || (b.date ?? '').localeCompare(a.date ?? '') || (a.video_id < b.video_id ? -1 : 1))
   return real[0] ?? null
 }
 

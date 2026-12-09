@@ -365,7 +365,7 @@ _TOPIC_MEETINGS_WHERE = """
 
 _TOPIC_MEETINGS_SQL = f"""
     SELECT l.video_id, l.event_title, l.event_date, l.state_code, l.state, l.city,
-           l.jurisdiction_name, l.video_url, l.evidence_passage, l.n_keyword_hits,
+           l.jurisdiction_name, l.video_url, l.evidence_passage, l.n_keyword_hits, l.start_seconds,
            {HEADLINE_COLS}
     FROM topic_transcript_link l
     {headline_join("l.video_id")}
@@ -509,6 +509,7 @@ _SAID_ITEMS_TAIL = f"""
     {headline_join("said.video_id")}
     ORDER BY CASE WHEN $6::text = 'people' THEN said.said_rank ELSE 0 END,
              CASE WHEN $6::text = 'people' AND said.has_person THEN 0 ELSE 1 END,
+             CASE WHEN $6::text = 'people' AND said.start_seconds IS NOT NULL THEN 0 ELSE 1 END,
              said.event_date DESC NULLS LAST, said.n_keyword_hits DESC, said.video_id
     LIMIT $4 OFFSET $5
 """
@@ -664,6 +665,7 @@ def said_meeting(r: Any) -> "TopicMeeting":
         video_url=r["video_url"],
         excerpt=r["evidence_passage"],
         n_keyword_hits=r["n_keyword_hits"] or 0,
+        start_seconds=float(r["start_seconds"]) if r.get("start_seconds") is not None else None,
         speaker_display_name=name,
         speaker_role=role,
         public_stance=r.get("public_stance"),
@@ -921,7 +923,7 @@ async def _fetch_topic_state_counts(
 _TOPIC_NEWEST_PER_STATE_SQL = """
     SELECT DISTINCT ON (l.state_code)
            l.topic_transcript_link_id, l.video_id, l.event_title, l.event_date, l.state_code, l.state, l.city,
-           l.jurisdiction_name, l.video_url, l.evidence_passage, l.n_keyword_hits,
+           l.jurisdiction_name, l.video_url, l.evidence_passage, l.n_keyword_hits, l.start_seconds,
            CASE
                WHEN tml.public_lean IS NULL THEN NULL
                WHEN tml.public_lean = 'did_not_speak' THEN 'silent'
@@ -942,6 +944,7 @@ _TOPIC_NEWEST_PER_STATE_SQL = """
                  WHEN k.is_public_meeting THEN 1
                  ELSE 2
              END,
+             (l.start_seconds IS NULL),
              l.event_date DESC NULLS LAST, l.n_keyword_hits DESC, l.video_id
 """
 
@@ -950,13 +953,13 @@ _TOPIC_NEWEST_PER_STATE_SQL = """
 _TOPIC_NEWEST_PER_STATE_FALLBACK_SQL = """
     SELECT DISTINCT ON (l.state_code)
            l.topic_transcript_link_id, l.video_id, l.event_title, l.event_date, l.state_code, l.state, l.city,
-           l.jurisdiction_name, l.video_url, l.evidence_passage, l.n_keyword_hits,
+           l.jurisdiction_name, l.video_url, l.evidence_passage, l.n_keyword_hits, l.start_seconds,
            NULL::text AS public_stance
     FROM topic_transcript_link l
     WHERE l.topic_id = $1 AND l.state_code IS NOT NULL AND l.evidence_passage IS NOT NULL
       AND """ + not_student_event("l") + """
       AND ($2::text IS NULL OR l.state_code = $2::text)
-    ORDER BY l.state_code, l.event_date DESC NULLS LAST, l.n_keyword_hits DESC
+    ORDER BY l.state_code, (l.start_seconds IS NULL), l.event_date DESC NULLS LAST, l.n_keyword_hits DESC
 """
 
 
@@ -1002,7 +1005,7 @@ _TOPIC_QUOTES_PER_STATE_SQL = """
     WITH per_video AS (
         SELECT DISTINCT ON (l.state_code, l.video_id)
                l.topic_transcript_link_id, l.video_id, l.event_title, l.event_date, l.state_code, l.state, l.city,
-               l.jurisdiction_name, l.video_url, l.evidence_passage, l.n_keyword_hits,
+               l.jurisdiction_name, l.video_url, l.evidence_passage, l.n_keyword_hits, l.start_seconds,
                CASE
                    WHEN tml.public_lean IS NULL THEN NULL
                    WHEN tml.public_lean = 'did_not_speak' THEN 'silent'
@@ -1028,7 +1031,7 @@ _TOPIC_QUOTES_PER_STATE_SQL = """
         SELECT *,
                ROW_NUMBER() OVER (
                    PARTITION BY state_code, COALESCE(public_stance, '')
-                   ORDER BY tier, event_date DESC NULLS LAST, n_keyword_hits DESC, video_id
+                   ORDER BY tier, (start_seconds IS NULL), event_date DESC NULLS LAST, n_keyword_hits DESC, video_id
                ) AS stance_rn
         FROM per_video
     ),
@@ -1036,12 +1039,12 @@ _TOPIC_QUOTES_PER_STATE_SQL = """
         SELECT *,
                ROW_NUMBER() OVER (
                    PARTITION BY state_code
-                   ORDER BY tier, stance_rn, event_date DESC NULLS LAST, n_keyword_hits DESC, video_id
+                   ORDER BY tier, stance_rn, (start_seconds IS NULL), event_date DESC NULLS LAST, n_keyword_hits DESC, video_id
                ) AS state_rn
         FROM by_stance
     )
     SELECT topic_transcript_link_id, video_id, event_title, event_date, state_code, state, city,
-           jurisdiction_name, video_url, evidence_passage, n_keyword_hits, public_stance
+           jurisdiction_name, video_url, evidence_passage, n_keyword_hits, start_seconds, public_stance
     FROM ranked
     WHERE state_rn <= $3
     ORDER BY state_code, state_rn
@@ -1051,7 +1054,7 @@ _TOPIC_QUOTES_PER_STATE_FALLBACK_SQL = """
     WITH per_video AS (
         SELECT DISTINCT ON (l.state_code, l.video_id)
                l.topic_transcript_link_id, l.video_id, l.event_title, l.event_date, l.state_code, l.state, l.city,
-               l.jurisdiction_name, l.video_url, l.evidence_passage, l.n_keyword_hits,
+               l.jurisdiction_name, l.video_url, l.evidence_passage, l.n_keyword_hits, l.start_seconds,
                NULL::text AS public_stance
         FROM topic_transcript_link l
         WHERE l.topic_id = $1 AND l.state_code IS NOT NULL AND l.evidence_passage IS NOT NULL
@@ -1063,12 +1066,12 @@ _TOPIC_QUOTES_PER_STATE_FALLBACK_SQL = """
         SELECT *,
                ROW_NUMBER() OVER (
                    PARTITION BY state_code
-                   ORDER BY event_date DESC NULLS LAST, n_keyword_hits DESC, video_id
+                   ORDER BY (start_seconds IS NULL), event_date DESC NULLS LAST, n_keyword_hits DESC, video_id
                ) AS state_rn
         FROM per_video
     )
     SELECT topic_transcript_link_id, video_id, event_title, event_date, state_code, state, city,
-           jurisdiction_name, video_url, evidence_passage, n_keyword_hits, public_stance
+           jurisdiction_name, video_url, evidence_passage, n_keyword_hits, start_seconds, public_stance
     FROM ranked
     WHERE state_rn <= $3
     ORDER BY state_code, state_rn
