@@ -128,6 +128,19 @@ from `OPEN_NAVIGATOR_CONTACT_EMAIL`. This follows the Wikimedia User-Agent polic
 - `WIKIDATA_USER_AGENT_POOL` is no longer read: nothing rotates user agents.
 - Keep the request rate low (`WIKIDATA_THROTTLE_RATE_PER_SEC=1.0`). A 429 means slow down, not change identity.
 
+## Minnesota league directory (#2757)
+
+The May 2026 Minnesota league cache held League resource pages, not cities. `python -m scrapers.leagueofcities.lmc_mn`
+now reads the League of Minnesota Cities' public city directory (https://www.lmc.org/news-publications/publications/city-directory/):
+one search for all cities on `mylmc.lmc.org/cms/cities/citydirectory.aspx`, then each city's detail page, at least 2 seconds
+apart, as `open-navigator`. It reads the website, county and population by the page's field ids and writes
+`data/cache/leagueofcities/MN/cities.json` (the old file is kept as `cities.2026-05-14.json`); detail pages are cached in
+`MN/lmc_detail/`, so a re-run fetches only the search. `python -m ingestion.leagueofcities.directories --states MN` loads it
+(set `DATABASE_URL` to the warehouse: the loader does not read `.env`, prefers the Neon variables, and otherwise falls back to
+SQLite).
+
+Read 9 December 2026: 857 cities, 668 with a website.
+
 ## Read next
 
 - [Jurisdiction URL checks](./jurisdiction-url-checks.md)
