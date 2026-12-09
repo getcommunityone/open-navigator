@@ -389,9 +389,13 @@ export default function HomeShapeMap(p: Props) {
   // street zoom. "Back to <state>" returns to the county shapes; another state or layer closes it.
   const [street, setStreet] = useState<{ fit: MapSite[]; centre: string | null } | null>(null)
   const [outlineCount, setOutlineCount] = useState(0)
+  // #2831: counts pin clicks on the street map. Above 0, the site card opens straight into the building popup; each click
+  // is a new count, so clicking the same pin again after closing the popup opens it again.
+  const [streetPick, setStreetPick] = useState(0)
   useEffect(() => {
     setStreet(null)
     setOutlineCount(0)
+    setStreetPick(0)
   }, [mapState, showSites])
   const target: ViewBox = useMemo(() => {
     if (mapState && focusSite) return fitFrame([focusSite[0] - SITE_ZOOM_HALF, focusSite[1] - SITE_ZOOM_HALF, focusSite[0] + SITE_ZOOM_HALF, focusSite[1] + SITE_ZOOM_HALF], AR, 0, SITE_ZOOM_HALF * 2, rightInset)
@@ -550,7 +554,7 @@ export default function HomeShapeMap(p: Props) {
   )
   const siteCardNode = siteCard.sites && (
     <div className="map-hover-wrap" onMouseEnter={keepCard} onMouseLeave={hideSoon}>
-      <SiteCard sites={siteCard.sites} onClose={siteCard.close} aboveOpen={Boolean(street)} />
+      <SiteCard sites={siteCard.sites} onClose={siteCard.close} aboveOpen={streetPick > 0} openSeq={streetPick} />
     </div>
   )
   const cardShown = siteCardNode || quoteCardShown
@@ -816,6 +820,7 @@ export default function HomeShapeMap(p: Props) {
             {/* #2454: on a drilled state the marks are sized in screen pixels (about 7 px), as on the story map. */}
             {!nationalPlain && siteMarks.length > 0 && <SiteMarks onPick={(sites) => {
                   siteCard.pick(sites)
+                  setStreetPick(0) // #2831: a state-map click drills to the street; the popup waits for a pin there
                   // #2563: on a drilled state a site opens the street drill on its building; elsewhere the camera comes in.
                   if (mapState && sites.length > 0) {
                     setStreet({ fit: sites, centre: sites.length === 1 ? sites[0]!.id : null })
@@ -907,7 +912,10 @@ export default function HomeShapeMap(p: Props) {
           {street && mapState && (
             <div className="absolute inset-0 z-10 bg-white" data-street-drill="">
               <Suspense fallback={<p className="stance-note" role="status">Loading the street map…</p>}>
-                <SiteStreetMap sites={siteList} fitSites={street.fit} centreSiteId={street.centre} scopeLabel={stateName(mapState)} height="100%" onOutlineCount={setOutlineCount} onPickSite={(s) => siteCard.pick([s])} />
+                <SiteStreetMap sites={siteList} fitSites={street.fit} centreSiteId={street.centre} scopeLabel={stateName(mapState)} height="100%" onOutlineCount={setOutlineCount} onPickSite={(s) => {
+                  siteCard.pick([s])
+                  setStreetPick((n) => n + 1)
+                }} />
               </Suspense>
               <button
                 type="button"
@@ -916,6 +924,7 @@ export default function HomeShapeMap(p: Props) {
                 onClick={() => {
                   setStreet(null)
                   setOutlineCount(0)
+                  setStreetPick(0)
                   siteCard.close()
                 }}
               >
