@@ -64,25 +64,66 @@ documents as (
     order by d.video_id, d.content_length desc nulls last
 ),
 
+-- #2918: a transcript not in the YouTube catalog still gets its place: Open Publica's own match, then the jurisdiction
+-- with the same state, name and type, then the only jurisdiction with that state and name. In 41,766 Open Publica
+-- meetings where the crosswalk and the unique-name match both resolve, they agree in all of them.
+openpublica_place as (
+    select 'openpublica:' || o.meeting_id::text as video_id, max(o.jurisdiction_id::text) as jurisdiction_id
+    from {{ ref('meeting_openpublica') }} as o
+    where o.jurisdiction_id is not null
+    group by 1
+),
+
+-- A YouTube catalog id counts only when jurisdictions knows it (old ids such as municipality_0177256 fall through).
+known_place as (
+    select jurisdiction_id::text as jurisdiction_id from {{ ref('jurisdictions') }}
+),
+
+named_typed_place as (
+    select state_code::text as state_code, name::text as name, jurisdiction_type::text as jurisdiction_type,
+           min(jurisdiction_id::text) as jurisdiction_id
+    from {{ ref('jurisdictions') }}
+    group by 1, 2, 3
+    having count(*) = 1
+),
+
+named_place as (
+    select state_code::text as state_code, name::text as name, min(jurisdiction_id::text) as jurisdiction_id
+    from {{ ref('jurisdictions') }}
+    group by 1, 2
+    having count(*) = 1
+),
+
 meetings as (
     select
         d.video_id,
         d.meeting_date,
         d.state_code,
         coalesce(d.state, case when y.state_code = d.state_code then y.state end) as state,
-        case when y.state_code = d.state_code and y.jurisdiction_name = d.jurisdiction_name
-             then y.jurisdiction_id end                                         as jurisdiction_id,
+        coalesce(
+            case when y.state_code = d.state_code and y.jurisdiction_name = d.jurisdiction_name
+                 then yk.jurisdiction_id end,
+            op.jurisdiction_id, nt.jurisdiction_id, np.jurisdiction_id
+        )                                                                       as jurisdiction_id,
         d.jurisdiction_name,
         coalesce(d.jurisdiction_type, y.jurisdiction_type)                      as jurisdiction_type,
         coalesce(d.title, y.title)                                              as title
     from documents as d
     left join youtube as y on y.video_id = d.video_id
+    left join known_place as yk on yk.jurisdiction_id = y.jurisdiction_id
+    left join openpublica_place as op on op.video_id = d.video_id
+    left join named_typed_place as nt
+        on nt.state_code = d.state_code and nt.name = d.jurisdiction_name and nt.jurisdiction_type = d.jurisdiction_type
+    left join named_place as np on np.state_code = d.state_code and np.name = d.jurisdiction_name
+
 
     union all
 
-    select y.video_id, y.meeting_date, y.state_code, y.state, y.jurisdiction_id, y.jurisdiction_name,
+    select y.video_id, y.meeting_date, y.state_code, y.state, coalesce(yk2.jurisdiction_id, ynp.jurisdiction_id), y.jurisdiction_name,
            y.jurisdiction_type, y.title
     from youtube as y
+    left join known_place as yk2 on yk2.jurisdiction_id = y.jurisdiction_id
+    left join named_place as ynp on ynp.state_code = y.state_code and ynp.name = y.jurisdiction_name
     where not exists (select 1 from documents as d where d.video_id = y.video_id)
 )
 

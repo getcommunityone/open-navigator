@@ -93,10 +93,10 @@ describe('the state-wide split when no town can carry it (#2400)', () => {
     expect(unplacedStateSplit([place('01001')], null)).toBeNull()
   })
 
-  it('shows the towns, not an empty comments map, and says the split', () => {
+  it('shades the counties by meetings, not an empty comments map, and says the split', () => {
     const c = resolveLayer({ requested: null, hasSides: false, hasSites: true, unplacedSides: true })
-    expect(c).toEqual({ layer: 'cities', fellBack: true, unplaced: true })
-    expect(resolveLayer({ requested: 'comments', hasSides: false, hasSites: true, unplacedSides: true }).layer).toBe('cities')
+    expect(c).toEqual({ layer: 'comments', fellBack: false, unplaced: true })
+    expect(resolveLayer({ requested: 'comments', hasSides: false, hasSites: true, unplacedSides: true }).layer).toBe('comments')
     // The reader's locations layer is kept.
     expect(resolveLayer({ requested: 'sites', hasSides: false, hasSites: true, unplacedSides: true }).layer).toBe('sites')
     // Coloured towns win.
@@ -191,8 +191,8 @@ describe('TopicCountyMap on a drilled data-centers state (#2400)', () => {
   it('says the state-wide split on the home map (chrome off) when no town can carry it', () => {
     const html = render([place('01001'), place('01003')], national, false)
     expect(html).toContain('Across Alabama: 6 against, 9 for; not yet placed on towns.')
-    expect(html).toContain('data-layer-note="cities"')
-    // One layer at a time (#2233): the towns, not side colours.
+    expect(html).toContain('data-layer-note="comments"')
+    // One layer at a time (#2233): meetings shade, not side colours (#2916).
     expect(html).not.toContain(`fill="${BOX_COLORS.against}"`)
     expect(html).not.toContain(`fill="${BOX_COLORS.for}"`)
   })

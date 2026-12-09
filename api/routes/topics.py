@@ -21,7 +21,7 @@ from __future__ import annotations
 import functools
 import json
 import re
-from typing import Any, Dict, List, Literal, Optional
+from typing import Any, Dict, List, Literal, Mapping, Optional
 from urllib.parse import parse_qs, urlsplit
 
 import asyncpg
@@ -1344,6 +1344,10 @@ class TopicPlaceCount(BaseModel):
     jurisdiction_name: Optional[str] = None
     jurisdiction_type: Optional[str] = None
     geoid: Optional[str] = None
+    # #2916: the 5-digit geoid of the county this government lies in, so the map shades a county with its towns' meetings
+    # rolled up. A county government is its own county; a city or town comes from jurisdiction_county_crosswalk (point in
+    # polygon). Null for a school district or a place the crosswalk lacks: those stay unrolled, never guessed.
+    county_geoid: Optional[str] = None
     latitude: Optional[float] = None
     longitude: Optional[float] = None
     meetings: int
@@ -1661,6 +1665,34 @@ def _area_reading(r: Any, level: str) -> TopicAreaReading:
     )
 
 
+_COUNTY_OF_SQL = """
+    SELECT geoid, county_fips FROM jurisdiction_county_crosswalk
+    WHERE state_code = $1 AND county_fips IS NOT NULL
+"""
+
+
+async def fetch_county_of(conn: Any, state_code: str) -> Dict[str, str]:
+    """City/town geoid -> containing county geoid for one state (#2916). Empty when the crosswalk can't be read: the
+    places then keep no county here and the map places them by their coordinates."""
+    try:
+        return {str(r["geoid"]): str(r["county_fips"]) for r in await conn.fetch(_COUNTY_OF_SQL, state_code)}
+    except asyncpg.exceptions.PostgresError as e:
+        logger.warning("topic places: county crosswalk unavailable ({})", e)
+        return {}
+
+
+def county_geoid_of(jurisdiction_type: Optional[str], geoid: Optional[str], county_of: Optional[Mapping[str, str]]) -> Optional[str]:
+    """The county a government's meetings count toward (#2916). A county government counts once, under its own geoid;
+    a consolidated city-county has one jurisdiction row, so it is not counted twice. A school district has none."""
+    if not geoid:
+        return None
+    if jurisdiction_type == "county":
+        return str(geoid)
+    if jurisdiction_type in ("city", "town", "municipality"):
+        return (county_of or {}).get(str(geoid))
+    return None
+
+
 def shape_topic_places(
     topic_id: int,
     state_code: str,
@@ -1672,6 +1704,7 @@ def shape_topic_places(
     choice: Optional[readings.PropositionChoice] = None,
     place_gate: Optional[List[Any]] = None,
     area_gate: Optional[List[Any]] = None,
+    county_of: Optional[Mapping[str, str]] = None,
 ) -> TopicPlaces:
     """Per-government counts and the unplaced remainder. ``rows`` is None when the mart can't be read. For a v4 topic,
     ``place_gate`` / ``area_gate`` are the summary rows (None = summary not served: nothing is published)."""
@@ -1690,6 +1723,7 @@ def shape_topic_places(
             jurisdiction_name=r["jurisdiction_name"],
             jurisdiction_type=r["jurisdiction_type"],
             geoid=r["geoid"],
+            county_geoid=county_geoid_of(r["jurisdiction_type"], r["geoid"], county_of),
             latitude=float(r["latitude"]) if r["latitude"] is not None else None,
             longitude=float(r["longitude"]) if r["longitude"] is not None else None,
             meetings=int(r["meetings"] or 0),
@@ -1754,6 +1788,7 @@ async def topic_places(
         span.set_attribute("topics.side", side.value)
         place_gate: Optional[List[Any]] = None
         area_gate: Optional[List[Any]] = None
+        county_of: Dict[str, str] = {}
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
@@ -1771,6 +1806,7 @@ async def topic_places(
                     area_gate = await readings.fetch_gate(
                         conn, area_sql, topic_id, state_code, ["county", "state"], axes, choice.slug
                     )
+                county_of = await fetch_county_of(conn, state_code)
         except HTTPException:
             raise
         except Exception as exc:  # noqa: BLE001
@@ -1780,6 +1816,7 @@ async def topic_places(
         out = shape_topic_places(
             topic_id, state_code, total, rows,
             reading="v4" if choice else "v1", side=side, choice=choice, place_gate=place_gate, area_gate=area_gate,
+            county_of=county_of,
         )
         span.set_attribute("topics.reading", out.reading)
         span.set_attribute("topics.places", len(out.by_place))

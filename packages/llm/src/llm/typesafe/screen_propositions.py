@@ -31,6 +31,7 @@ public-comment cue, vote or decision). Every applicable episode gets the full qu
 Usage (paid: only on the owner's yes for that run; read usage before and after, AGENTS.md)::
 
     python -m llm.typesafe.screen_propositions --topic guns,pickleball --dry-run
+    python -m llm.typesafe.screen_propositions --source openpublica --state AL --topic all --dry-run  # #2933
     python -m llm.typesafe.screen_propositions --topic pickleball --limit 20 --max-usd 0.50
 """
 
@@ -57,6 +58,7 @@ from llm.typesafe.propositions import (
 )
 from llm.typesafe.screen_transcripts import CHARS_PER_TOKEN
 from llm.typesafe.topic_lean import keyword_pattern
+from llm.typesafe.transcript_source import DEFAULT_SOURCE, SOURCES
 from llm.usage.calls import llm_call_context
 
 STAGE = "jev_propositions"
@@ -89,6 +91,9 @@ MEETINGS_SQL = f"""
         ORDER BY t.video_id, e.published_at DESC NULLS LAST
     ) v ORDER BY published_at DESC NULLS LAST, video_id LIMIT %s
 """
+MEETINGS_BY_STATE_SQL = MEETINGS_SQL.replace(
+    "AND t.video_id IN (SELECT", "AND e.state_code = ANY(%s)\n          AND t.video_id IN (SELECT"
+)
 SKIPPED_SQL = f"""
     SELECT
       count(DISTINCT l.video_id) FILTER (WHERE c.is_junk IS TRUE) AS junk,
@@ -102,6 +107,18 @@ SKIPPED_SQL = f"""
     JOIN bronze.bronze_event_youtube e ON e.video_id = l.video_id
     LEFT JOIN bronze.bronze_youtube_channel_classification c ON c.channel_id = e.channel_id
     WHERE l.topic_id = %s AND NOT {READ_RULE}
+"""
+# Open Publica meetings (#2933): no channel to classify, so every linked meeting with a downloaded transcript is read.
+# Keyed ``openpublica:<meeting_id>`` as in topic_transcript_link. ``%s`` order: topic_id, states-or-null, limit.
+OPENPUBLICA_MEETINGS_SQL = """
+    SELECT video_id FROM (
+        SELECT ('openpublica:' || t.meeting_id) AS video_id, m.meeting_date
+        FROM bronze.bronze_openpublica_transcript t
+        JOIN public.meeting_openpublica m ON m.meeting_id = t.meeting_id
+        WHERE t.status = 'ok' AND t.transcript_text IS NOT NULL
+          AND ('openpublica:' || t.meeting_id) IN (SELECT video_id FROM public.topic_transcript_link WHERE topic_id = %s)
+          AND (%s::text[] IS NULL OR m.state_code = ANY(%s::text[]))
+    ) v ORDER BY meeting_date DESC NULLS LAST, video_id LIMIT %s
 """
 KEYWORDS_SQL = "SELECT keyword_stats FROM public.civicsearch_topic WHERE topic_id = %s"
 SCREENED_SQL = f"""
@@ -278,7 +295,7 @@ def rows_for_episode(
 
 
 def resolve_topics(arg: str) -> dict[str, tuple[Proposition, ...]]:
-    slugs = [s.strip() for s in arg.split(",") if s.strip()]
+    slugs = list(PROPOSITIONS) if arg.strip() == "all" else [s.strip() for s in arg.split(",") if s.strip()]
     unknown = [s for s in slugs if s not in PROPOSITIONS]
     if unknown or not slugs:
         raise SystemExit(
@@ -332,9 +349,20 @@ def _keywords(conn: Any, topic_id: int) -> list[str]:
     return [str(k) for k in (stats or [])]
 
 
-def _meetings(conn: Any, topic_id: int, limit: int) -> list[str]:
+def _meetings(
+    conn: Any, topic_id: int, limit: int, source: str = "youtube", states: Sequence[str] = ()
+) -> list[str]:
+    from llm.typesafe.transcript_source import check_source, state_list
+
+    wanted = state_list(states) or None
     with conn.cursor() as cur:
-        cur.execute(MEETINGS_SQL, [topic_id, limit])
+        if check_source(source) == "openpublica":
+            cur.execute(OPENPUBLICA_MEETINGS_SQL, [topic_id, wanted, wanted, limit])
+        elif wanted:
+            # --state on YouTube meetings (#2933): wrap the same selection, keep only the chosen states.
+            cur.execute(MEETINGS_BY_STATE_SQL, [wanted, topic_id, limit])
+        else:
+            cur.execute(MEETINGS_SQL, [topic_id, limit])
         ids = [r[0] for r in cur.fetchall()]
     conn.rollback()
     return ids
@@ -343,9 +371,11 @@ def _meetings(conn: Any, topic_id: int, limit: int) -> list[str]:
 SKIP_REASONS = ("junk", "no_channel", "undecided", "not_government")
 
 
-def _skipped(conn: Any, topic_id: int) -> dict[str, int]:
+def _skipped(conn: Any, topic_id: int, source: str = "youtube") -> dict[str, int]:
     """Topic videos left out, by reason: junk channel, no channel on record, channel undecided, channel not a
-    government's. Undecided is not counted as "not government"."""
+    government's. Undecided is not counted as "not government". Open Publica has no channels: nothing is left out."""
+    if source == "openpublica":
+        return {k: 0 for k in SKIP_REASONS}
     with conn.cursor() as cur:
         cur.execute(SKIPPED_SQL, [topic_id])
         row = cur.fetchone()
@@ -374,9 +404,13 @@ def load_meeting(conn: Any, video_id: str) -> tuple[list[Any], float | None] | N
     from llm.gemini.transcript_db import normalize_transcript_row
     from llm.typesafe.episodes import _video_seconds
     from llm.typesafe.topic_lean import _load_transcript
+    from llm.typesafe.transcript_source import is_openpublica_key, openpublica_seconds, row_segment_texts
 
     row = _load_transcript(conn, video_id)
     conn.rollback()
+    if is_openpublica_key(video_id):  # #2933: one text per meeting, cut at sentence ends; length from the mart
+        segments = row_segment_texts(row) if row else None
+        return (segments, openpublica_seconds(conn, video_id)) if segments else None
     yt = normalize_transcript_row(row) if row else None
     if not yt or not yt.get("segments"):
         return None
@@ -390,6 +424,8 @@ def build_plan(
     limit: int,
     loader: Callable[[Any, str], tuple[list[Any], float | None] | None] = load_meeting,
     decisions_loader: Callable[[Any, str], list[Any]] = load_decisions,
+    source: str = "youtube",
+    states: Sequence[str] = (),
 ) -> Plan:
     """Select meetings, read and split them, and list every request still to send. Read-only."""
     plan = Plan(topics={s: TopicStats(s) for s in topics})
@@ -397,8 +433,8 @@ def build_plan(
     video_topics: dict[str, list[str]] = {}
     for slug, props in topics.items():
         patterns[slug] = keyword_pattern(_keywords(conn, props[0].topic_id))
-        plan.topics[slug].skipped = _skipped(conn, props[0].topic_id)
-        for vid in _meetings(conn, props[0].topic_id, limit):
+        plan.topics[slug].skipped = _skipped(conn, props[0].topic_id, source)
+        for vid in _meetings(conn, props[0].topic_id, limit, source, states):
             video_topics.setdefault(vid, []).append(slug)
         logger.info(
             "{}: {} keyword(s), {} propositions", slug, bool(patterns[slug]), len(props)
@@ -553,7 +589,10 @@ def run(args: argparse.Namespace) -> int:
             conn.set_session(
                 readonly=True, autocommit=False
             )  # a dry run writes nothing, no DDL
-        plan = build_plan(conn, topics, limit=args.limit)
+        source = getattr(args, "source", "youtube")
+        states = [x for part in (getattr(args, "state", None) or []) for x in part.split(",")]
+        logger.info("Reading {} transcripts{}", source, f" for {','.join(states)}" if states else "")
+        plan = build_plan(conn, topics, limit=args.limit, source=source, states=states)
         print(format_plan(plan, rate))
         if args.show:
             previews = request_previews(plan, args.show)
@@ -610,9 +649,18 @@ def build_parser() -> argparse.ArgumentParser:
         description="Read meetings against the v4 propositions (Jev). Paid unless --dry-run."
     )
     p.add_argument(
-        "--topic", required=True, help="proposition topic slug(s), comma-separated"
+        "--topic", required=True, help="proposition topic slug(s), comma-separated, or all"
     )
     p.add_argument("--limit", type=int, default=100000, help="meetings per topic")
+    p.add_argument(
+        "--source",
+        choices=SOURCES,
+        default=DEFAULT_SOURCE,
+        help="Where transcripts come from: youtube (the default) or openpublica (keyed openpublica:<meeting_id>) (#2933)",
+    )
+    p.add_argument(
+        "--state", action="append", default=None, help="State code(s), repeatable or comma-separated (#2933)"
+    )
     p.add_argument(
         "--dry-run",
         action="store_true",

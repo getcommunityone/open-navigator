@@ -395,6 +395,8 @@ export interface TopicPlaceCount {
   jurisdiction_name: string | null
   jurisdiction_type: string | null
   geoid: string | null
+  /** #2916: the county this government lies in (a county is its own), so a county's meetings include its towns'. Null for a school district. */
+  county_geoid?: string | null
   latitude: number | null
   longitude: number | null
   meetings: number

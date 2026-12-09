@@ -1,30 +1,34 @@
 /**
- * One layer at a time on a topic map (#2233, owner 2026-12-06; AGENTS.md "UX: simple first"): comment colours where the
- * public took a side, else the topic's locations layer (data center sites, or license plate reader cameras, #2229), else
- * the cities and towns with meetings. Never more than one. The reader can switch between comments and the locations
- * layer with `?layer=`.
+ * One layer at a time on a topic map (#2233, owner 2026-12-06; AGENTS.md "UX: simple first"). Comments shade the regions
+ * (a state's counties, the states nationally): for and against colours where the public took a side, else one sequential
+ * shade by real meetings (#2916). Dots appear only on a locations layer (data center sites, cameras, shelters, job
+ * centers), which the reader picks with `?layer=`. Never more than one.
  */
-export type MapLayer = 'comments' | 'sites' | 'cameras' | 'cities' | 'shelters' | 'jobs'
+export type MapLayer = 'comments' | 'sites' | 'cameras' | 'shelters' | 'jobs'
 
-/** The layers a reader can pick on the switch (cities is only a fallback). */
+/** The layers a reader can pick on the switch. */
 export type PickableLayer = 'comments' | 'sites' | 'cameras' | 'shelters' | 'jobs'
 
-const LAYERS: readonly MapLayer[] = ['comments', 'sites', 'cameras', 'cities', 'shelters', 'jobs']
+const LAYERS: readonly MapLayer[] = ['comments', 'sites', 'cameras', 'shelters', 'jobs']
+
+/** #2916: an old `?layer=cities` link is a request for Comments now. */
+const LEGACY_CITIES = 'cities'
 
 export function parseLayer(sp: Pick<URLSearchParams, 'get'>): MapLayer | null {
   const v = sp.get('layer')
+  if (v === LEGACY_CITIES) return 'comments'
   return v && (LAYERS as readonly string[]).includes(v) ? (v as MapLayer) : null
 }
 
 export interface LayerChoice {
   layer: MapLayer
-  /** True when the map shows something other than comments because no comment took a side. */
+  /** True when the map shows a locations layer because no comment took a side (Comments never falls back to dots). */
   fellBack: boolean
   /** #2393: the reader asked for the locations layer and its locations are still loading; show a loading state, not comments. */
   pending?: boolean
   /** #2393: the reader asked for this locations layer but none could be drawn here (none mapped, or the request failed). */
   missing?: 'sites' | 'cameras'
-  /** #2400: the state's speakers took sides on the national map but none could be placed on a town: show the towns and say the split. */
+  /** #2400: the state's speakers took sides on the national map but none could be placed on a county: shade by meetings and say the split. */
   unplaced?: boolean
 }
 
@@ -56,11 +60,11 @@ export const SHELTER_PRIVACY_NOTE = 'Domestic violence shelters are left out to 
 export function resolveLayer(o: { requested: MapLayer | null; hasSides: boolean; hasSites: boolean; hasCameras?: boolean; sitesPending?: boolean; unplacedSides?: boolean }): LayerChoice {
   // #2675: `?layer=shelters` is the locations layer, drawn as `sites`.
   if (o.requested === 'shelters' || o.requested === 'jobs') return resolveLayer({ ...o, requested: 'sites' })
-  // #2400: sides the national map shows but no town can carry. Never an empty comments map: the towns with meetings, and a
-  // note with the state-wide split. A reader who asked for the locations layer still gets it.
-  if (!o.hasSides && o.unplacedSides && (o.requested == null || o.requested === 'comments' || o.requested === 'cities'))
-    return { layer: 'cities', fellBack: true, unplaced: true }
-  const plain: MapLayer = o.hasSites ? 'sites' : o.hasCameras ? 'cameras' : 'cities'
+  // #2400: sides the national map shows but no town can carry. Never an empty comments map: the counties shade by their
+  // meetings, with a note giving the state-wide split. A reader who asked for the locations layer still gets it.
+  if (!o.hasSides && o.unplacedSides && (o.requested == null || o.requested === 'comments'))
+    return { layer: 'comments', fellBack: false, unplaced: true }
+  const plain: MapLayer = o.hasSites ? 'sites' : o.hasCameras ? 'cameras' : 'comments'
   if (o.requested === 'sites' && o.hasSites) return { layer: 'sites', fellBack: false }
   // #2393: a drilled state keeps the reader's layer. While its locations load it waits for them instead of flashing
   // comments; if none can be drawn, it says so rather than switching silently.
@@ -70,25 +74,24 @@ export function resolveLayer(o: { requested: MapLayer | null; hasSides: boolean;
     return { ...rest, missing: 'sites' }
   }
   if (o.requested === 'cameras' && o.hasCameras) return { layer: 'cameras', fellBack: false }
-  if (o.requested === 'cities') return { layer: 'cities', fellBack: false }
   if (o.hasSides) return { layer: 'comments', fellBack: false }
   // #2407 (owner: "If am on comments and go from national to state it should stay on comments"): Comments, asked for or
-  // the default, never turns into a locations layer on its own. With no sides here it shows the towns with meetings.
-  if (o.requested == null || o.requested === 'comments') return { layer: 'cities', fellBack: true }
-  return { layer: plain, fellBack: true }
+  // the default, never turns into a locations layer on its own. With no sides here its regions shade by meetings (#2916).
+  if (o.requested == null || o.requested === 'comments') return { layer: 'comments', fellBack: false }
+  return { layer: plain, fellBack: plain !== 'comments' }
 }
 
 export function layerNote(c: LayerChoice, placeName?: string | null, split?: UnplacedSplit | null, kind: SiteKind = 'datacenters'): string | null {
   if (c.unplaced && split) return unplacedSplitNote(split, placeName)
   const what = kind === 'shelters' ? 'shelter' : kind === 'jobs' ? 'job center' : 'data center'
   if (c.missing === 'sites') {
-    const shows = c.layer === 'comments' ? 'comments' : c.layer === 'cameras' ? 'license plate reader cameras' : 'the cities and towns with meetings'
+    const shows = c.layer === 'cameras' ? 'license plate reader cameras' : 'meetings by county'
     return `No ${what} locations are mapped in ${placeName || 'this area'} yet, so the map shows ${shows}.`
   }
   if (!c.fellBack) return null
   if (c.layer === 'sites') return `No public comments took a side here yet, so the map shows ${what} locations.`
   if (c.layer === 'cameras') return 'No public comments took a side here yet, so the map shows license plate reader cameras.'
-  return 'No public comments took a side here yet, so the map shows the cities and towns with meetings.'
+  return null
 }
 
 export const LAYER_WORDS: Record<PickableLayer, string> = { comments: 'Comments', sites: 'Data center locations', cameras: 'Camera locations', shelters: 'Shelter locations', jobs: 'Job centers' }

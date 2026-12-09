@@ -369,13 +369,12 @@ CDP provides a standardized data model for civic meeting data that Open Navigato
  - Searchable text across multiple districts
  - Meeting dates and attendance
 - **Example:** [Tuscaloosa City Schools](https://schools.civicsearch.org/tuscaloosa-city-alabama)
-- **License:** Free public access for search; bulk/API access requires case-by-case approval
+- **License:** Free public access. Reading CivicSearch's API is allowed (owner decision, 2026-12-09, #2935): see Terms below.
 - **Use Case:** Education policy tracking, school board decision analysis, parent/community engagement
 
 **Access Tiers:**
 - **Public Search:** Free access via web interface
-- **Bulk Data/API:** Contact Datamuse for research or civic organization partnerships
-- **Commercial Use:** Licensing required for commercial applications
+- **API:** Allowed under Datamuse's published usage limits (below). Both portals: `https://www.civicsearch.org/api/` (cities) and `https://schools.civicsearch.org/api/` (school boards). Our reader is `packages/scrapers/src/scrapers/civicsearch/`.
 
 **Data Privacy:**
 - Public meeting transcripts are public record
@@ -390,10 +389,22 @@ School board meeting transcripts and agendas
 ```
 
 **Terms of Service:**
-- No **No automated scraping** - Use official API when available
-- Yes **Attribution required** - Link back to CivicSearch for data used
-- Yes **Public record data** - Meeting transcripts are generally public domain
-- Warning **Bulk access** - Requires partnership agreement for large-scale data extraction
+The owner ruled on 2026-12-09 (#2935) that CivicSearch's API may be used. Datamuse runs it, and its published usage
+limits (https://www.datamuse.com/api/, read 2026-12-09) say:
+
+> Until February 1, 2027, you can use this service without restriction and without an API key for up to 100,000
+> requests per day. [...] If you'd like to use this in a customer-facing application, or if you need a custom
+> vocabulary, or if you plan to make more than 100,000 requests per day, please describe your application (and a
+> traffic estimate) in a message to us. [...] If you use the API within a publicly available app, kindly acknowledge
+> the Datamuse API within your app's documentation.
+
+How we use it:
+- **Rate:** one request at a time, identified as `open-navigator`, far under 100,000 requests a day.
+- **What we keep:** each meeting's place, date, title and link to the government's own recording. Everything else
+  comes from that official recording.
+- **Credit:** link back to CivicSearch wherever a meeting found through it shows, and credit Datamuse in our docs (this page).
+- **Customer-facing use:** we describe our use to Datamuse, as their terms ask, through their feedback form (#2935).
+- **After 2027-02-01:** an API key is required. Get one before then and track it as a credential (#2909).
 
 **BibTeX:**
 ```bibtex
@@ -435,9 +446,9 @@ For bulk data access, API integration, or civic tech collaborations, reach out t
 | **Professional** | Contact for pricing | Unlimited + support | High-volume commercial applications |
 
 **Free Tier Details:**
-- Yes **100,000 requests per day** - Generous limit for most applications
-- Yes **Commercial use allowed** - Can use in commercial apps under daily limit
-- Yes **No API key required** - Simple HTTP GET requests
+- Yes **100,000 requests per day** - without restriction, until February 1, 2027 (datamuse.com/api, read 2026-12-09)
+- Yes **No API key required until 2027-02-01** - after that date a key is required
+- Warning **Customer-facing apps** - Datamuse asks for a message describing the application and its traffic (#2935)
 - Yes **Fast response times** - Optimized for real-time applications
 
 **Paid Tier (High-Volume):**
