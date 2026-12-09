@@ -8,7 +8,8 @@ with no change.
 Sources (checked readable 2026-12-09: no login, no bot check):
 
 - NY: NYS Locality Hierarchy with Websites, data.ny.gov ``55k6-h6qq`` (CSV, one row per city, town and village).
-- MN: State of Minnesota portal, city websites and township websites (HTML lists).
+- MN: State of Minnesota portal, city, township and county websites, special districts and local government
+  associations (HTML lists; associations are not governments and match no jurisdiction).
 - ND: State of North Dakota, city website list (HTML list).
 
 Fetching follows AGENTS.md "Scraping": identifies as ``open-navigator``, one request at a time, at least 2 seconds
@@ -54,6 +55,10 @@ SOURCES: tuple[Source, ...] = (
     Source("MN", "https://mn.gov/portal/som/government/local/cities/", "html", "mn_cities.html"),
     Source("MN", "https://mn.gov/portal/som/government/local/townships/", "html", "mn_townships.html"),
     Source("ND", "https://www.nd.gov/government/city-government/city-website-list", "html", "nd_cities.html"),
+    # #2751: the rest of the MN portal's local government pages (owner saved copies to the cache, 2026-12-09).
+    Source("MN", "https://mn.gov/portal/government/local/counties/", "html", "mn_counties.html"),
+    Source("MN", "https://mn.gov/portal/government/local/special/", "html", "mn_special.html"),
+    Source("MN", "https://mn.gov/portal/government/local/associations/", "html", "mn_associations.html"),
 )
 
 NY_TYPES = {"City": "City of", "Town": "Town of", "Village": "Village of"}
@@ -78,6 +83,8 @@ def ny_rows(text: str, page_url: str, fetched_at: datetime) -> list[dict]:
             "anchor_text": f"{prefix} {name}",
             "link_host": host_of(url),
             "fetched_at": fetched_at,
+            # #2747: GNIS id = our ansicode; the match uses it, since a NY town and village often share a name.
+            "source_gnis_id": (r.get("GNIS ID") or "").strip().lstrip("0") or None,
         }
     return list(out.values())
 
@@ -110,7 +117,7 @@ class PoliteGet:
 def source_rows(src: Source, text: str, fetched_at: datetime) -> list[dict]:
     if src.kind == "ny_csv":
         return ny_rows(text, src.url, fetched_at)
-    return page_rows(src.state, src.url, text, fetched_at)
+    return [{**r, "source_gnis_id": None} for r in page_rows(src.state, src.url, text, fetched_at)]
 
 
 def main(argv: list[str] | None = None) -> int:

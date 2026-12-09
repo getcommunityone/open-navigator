@@ -113,8 +113,8 @@ past a refusal with a browser identity or a headless browser.
 - `python -m scrapers.state_directories.ne_cities_pdf --file <pdf>` reads the Nebraska Secretary of State's
   "Cities and Villages" PDF (2019).
 - Saved copies are kept under `data/cache/state_directories/<ST>/saved/`.
-- The matcher now drops "Township" from link text ("Baldwin Township"). Before, Minnesota, New Jersey and Utah township
-  links never matched.
+- The matcher drops "Township" and "Charter Township" from link text ("Baldwin Township") and matches it to the
+  town (#2750).
 
 Loaded 9 December 2026: Michigan and South Dakota county pages, New Hampshire (226 towns), Nebraska (266 cities and
 villages), and Minnesota's city, county and township pages. Real governments with a URL, before → after:

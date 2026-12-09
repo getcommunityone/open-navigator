@@ -18,6 +18,7 @@ with links as (
         l.page_url,
         l.link_url,
         l.link_host,
+        nullif(ltrim(l.source_gnis_id, '0'), '') as source_gnis_id,
         trim(l.anchor_text) as anchor_text,
         lower(regexp_replace(regexp_replace(coalesce(l.anchor_text, ''), '[.'']', '', 'g'), '[^a-zA-Z0-9]+', ' ', 'g')) as cleaned
     from {{ source('bronze', 'bronze_state_directory_link') }} l
@@ -34,15 +35,15 @@ normalized as materialized (
         *,
         case
             when cleaned ~ '(^| )(county|parish)( |$)' then 'county'
-            -- #2555: "Baldwin Township" (Minnesota's township list) names a town, not a city
-            when cleaned ~ '^township of | township$' then 'town'
+            -- #2747: "Afton Township" / "Township of X" is a county subdivision, never the same-named city.
+            when cleaned ~ '^(charter )?township of | (charter )?township$' then 'township'
             when cleaned ~ '^(city|town|village) of | (city|town|village)$' then 'city'
         end as kind_hint,
         replace(
             regexp_replace(
                 regexp_replace(trim(cleaned),
                     '^(city|town|village|county|borough|township|municipality|parish) of ', ''),
-                ' (county|parish|borough|city|township|town|village|municipality)$', ''),
+                ' (county|parish|borough|city|town|village|municipality|charter township|township)$', ''),
             ' ', '') as name_key
     from links
 ),
@@ -58,13 +59,26 @@ jur as materialized (
             regexp_replace(
                 regexp_replace(lower(regexp_replace(regexp_replace(name, '[.'']', '', 'g'), '[^a-zA-Z0-9]+', ' ', 'g')),
                     '^(city|town|village|county|borough|township|municipality|parish) of ', ''),
-                ' (county|parish|borough|city|township|town|village|municipality)$', ''),
+                ' (county|parish|borough|city|town|village|municipality)$', ''),
             ' ', '') as name_key,
         (jurisdiction_type in ('municipality', 'county')) as preferred
     -- #2585: read int_jurisdictions, not the jurisdictions mart, because the mart now reads these matches
     -- through int_jurisdiction_websites. municipality = city, township = town.
     from {{ ref('int_jurisdictions') }}
     where jurisdiction_type in ('municipality', 'county', 'township')
+),
+
+-- #2747: a source that gives the place's GNIS id (= Census ANSI code; the NY locality list) matches on it exactly.
+-- A NY town and village often share a name ("Town of Ossining", "Village of Ossining"), which the name match below
+-- would send to the village.
+gnis_match as materialized (
+    select n.*, i.jurisdiction_id, i.state as state_name, true as preferred, 1::bigint as n_pref, 1::bigint as n_all
+    from normalized n
+    join {{ ref('int_jurisdictions') }} i
+      on i.state_code = n.state_code
+     and ltrim(i.ansicode, '0') = n.source_gnis_id
+     and i.jurisdiction_type in ('municipality', 'county', 'township')
+    where n.source_gnis_id is not null
 ),
 
 candidates as materialized (
@@ -77,7 +91,8 @@ candidates as materialized (
      and (n.kind_hint is null
           or (n.kind_hint = 'county' and j.jurisdiction_type = 'county')
           or (n.kind_hint = 'city' and j.jurisdiction_type in ('city', 'town'))
-          or (n.kind_hint = 'town' and j.jurisdiction_type = 'town'))
+          or (n.kind_hint = 'township' and j.jurisdiction_type = 'town'))
+    where n.source_gnis_id is null
 ),
 
 -- unambiguous: exactly one preferred candidate, or no preferred and exactly one candidate
@@ -92,6 +107,8 @@ ranked as materialized (
 unambiguous as materialized (
     select * from ranked
     where (n_pref = 1 and preferred) or (n_pref = 0 and n_all = 1)
+    union all
+    select * from gnis_match
 ),
 
 portal_hosts as (

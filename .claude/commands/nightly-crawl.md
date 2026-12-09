@@ -8,7 +8,7 @@ session started in WSL from the repo root, often driven from the owner's phone t
 (`claude remote-control --name "open-navigator WSL"`; see `web_docs/docs/development/nightly-crawl.md`). Argument:
 `$ARGUMENTS`.
 
-- `skip-youtube`: run everything except steps 3 and 3b.
+- `skip-youtube`: run everything except steps 3, 3b and 3e.
 - `publish-only`: run step 0, then steps 5 and 6.
 
 Follow `AGENTS.md` and `CLAUDE.md`. Rules for the whole run:
@@ -202,6 +202,24 @@ Read the end of its output:
 
 This step never stops the crawl.
 
+## 3e. Timed captions for newly quoted videos (#2742)
+
+Only when `vpn_guard` exits 0 and step 3 didn't stop on exit 5, and only while the local API answers on port 8001
+(the list comes from it). Skip it with `skip-youtube`. Run it in the background with a log.
+
+```bash
+.venv/bin/python -m scrapers.youtube.fetch_quoted_captions --from-api http://localhost:8001 \
+  --limit 200 --delay 6 --cookies youtube_cookies.txt
+```
+
+It fetches timed captions only for the YouTube videos the state map quotes whose quote has no start time yet, so a
+quote plays from where it was said instead of 0:00. Most nights that is a handful; 200 is the most it tries (about an
+hour). It never fetches the LocalView backlog: that is out of scope (owner, 2026-12-09). Exit 3 means YouTube blocked
+the run: stop, don't retry tonight, and report the block line (usually a stale cookie file). Report the line
+`N quoted YouTube videos have no timings; M still to fetch` and the final stats (fetched, no captions, blocked).
+
+This step never stops the crawl.
+
 ## 4. Rebuild
 
 ```bash
@@ -247,6 +265,17 @@ cd dbt_project && .venv_dbt/bin/dbt build --select stg_jev__transcript_propositi
 
 Report the row counts of `proposition_meeting_reading` and `proposition_place_summary`, and how many places are
 `publishable`.
+
+Then cut start times for the topic quotes whose transcript got timed captions in the last 36 hours (step 3e, step 3
+and Open Publica). It only fills empty `start_seconds` on `topic_transcript_link`; it never rebuilds the model:
+
+```bash
+cd dbt_project && .venv_dbt/bin/dbt run-operation recut_start_seconds --args '{dry_run: true}'
+cd dbt_project && .venv_dbt/bin/dbt run-operation recut_start_seconds
+```
+
+Report how many links got a start time. If it fails on a lock, report it and go on: the next night picks them up as
+long as the gap is under 36 hours (`--args '{since_hours: 72}'` catches up after a missed night).
 
 Then check freshness (see `web_docs/docs/development/data-freshness.md`):
 

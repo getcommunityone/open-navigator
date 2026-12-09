@@ -37,6 +37,8 @@ DDL = [
         fetched_at timestamptz not null,
         primary key (state_code, page_url, link_url)
     )""",
+    # #2747: the source's own GNIS id (= Census ANSI code) when it gives one, so the match needs no name.
+    f"alter table {TABLE} add column if not exists source_gnis_id text",
 ]
 
 
