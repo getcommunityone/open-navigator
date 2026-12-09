@@ -240,10 +240,10 @@ def test_plan_repack_fills_batches_and_empties_the_rest():
     assert [[p.jurisdiction_id for p in b] for _, b in again] == [[p.jurisdiction_id for p in b] for _, b in plan]
 
 
-def test_plan_repack_puts_places_left_out_of_an_answer_first():
+def test_plan_repack_puts_skipped_places_last_so_batches_ahead_stay():
     from ingestion.website_lookup.batches import Place
     from ingestion.website_lookup.store import plan_repack
 
     names = {i: Place(i, i.upper(), "town", "WI") for i in ("s_1", "a_2", "b_3")}
     plan = plan_repack([(9, ["a_2", "b_3"])], {"s_1", "a_2", "b_3"}, names, strays=["s_1", "x_answered"])
-    assert [p.jurisdiction_id for p in plan[0][1]] == ["s_1", "a_2", "b_3"]
+    assert [p.jurisdiction_id for p in plan[0][1]] == ["a_2", "b_3", "s_1"]

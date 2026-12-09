@@ -13,9 +13,12 @@ website in a background task. Nothing here fetches Google.
 
 from __future__ import annotations
 
+import threading
+import time
 from datetime import datetime
 from typing import Any, Literal
 
+import psycopg2
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from fastapi.concurrency import run_in_threadpool
 from ingestion.website_lookup import checking, store
@@ -114,8 +117,30 @@ def _sync(fn, *args: Any):
     return run_in_threadpool(run)
 
 
+# #2806: repack in the background, at most once a minute, so the summary never waits for it.
+REPACK_EVERY_SECONDS = 60.0
+_last_repack = 0.0
+_repack_lock = threading.Lock()
+
+
+def _repack_now() -> None:
+    global _last_repack
+    if not _repack_lock.acquire(blocking=False):
+        return
+    try:
+        if time.monotonic() - _last_repack < REPACK_EVERY_SECONDS:
+            return
+        _last_repack = time.monotonic()
+        with store.connect(DATABASE_URL) as conn:
+            store.ensure_tables(conn)
+            store.repack(conn)
+    except (psycopg2.Error, OSError) as exc:  # a failed repack must not break the page
+        logger.warning("website lookup repack failed: {}", exc)
+    finally:
+        _repack_lock.release()
+
+
 def _summary(conn) -> LookupSummary:
-    store.repack(conn)
     counts = store.batch_counts(conn)
     sc = store.status_counts(conn)
     return LookupSummary(
@@ -172,8 +197,10 @@ def _batch(conn, n: int) -> LookupBatch:
 
 
 @admin_router.get("/summary", response_model=LookupSummary)
-async def website_lookup_summary():
+async def website_lookup_summary(background: BackgroundTasks):
     with tracer.start_as_current_span("admin.website_lookup.summary"):
+        if DATABASE_URL:
+            background.add_task(_repack_now)
         return await _sync(_summary)
 
 

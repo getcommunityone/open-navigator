@@ -43,7 +43,7 @@ def _fake_store(monkeypatch, stored):
         lambda c, ids: [Place("a_1", "Alpha", "city", "AL"), Place("b_2", "Beta", "town", "VT")],
     )
     monkeypatch.setattr(store, "covered_ids", lambda c, ids: {"b_2"})
-    monkeypatch.setattr(store, "repack", lambda c: 0)
+    monkeypatch.setattr(store, "repack", lambda c: stored.append(("repack",)) or 0)
     monkeypatch.setattr(
         store,
         "batch_answers",
