@@ -6,7 +6,7 @@ import { topicStanceForMap } from '../../utils/topicStance'
 import { bandSides } from '../../utils/boxSplit'
 import { areaReading, readingColor, type AreaReading } from './readingKey'
 import { BOX_COLORS, MEETING_GREYS } from './storyColors'
-import { leanBand, leanLine, solidColour, acrossStateNote, areaMeasure, areaSlotColours, calloutFor, countyFills, countyMeasures, countySourceNote, fillStops, fitFrame, rankOf, rankStrip, stateSlotColours, NEITHER_COLOR, COUNTY_LIGHT, MEETINGS_RAMP, meetingsShade, meetingsKey, countyShade, countySolid, threeColour, stateLean, leanColour, drilledMode, drilledCountyFill, COUNTY_LOADING, keepsCountyShading, sideRows, SIDE_ROW_COLORS, sidedKpiFor } from './shapeMeasure'
+import { leanBand, leanLine, solidColour, acrossStateNote, areaMeasure, areaSlotColours, calloutFor, countyFills, countyMeasures, countySourceNote, fillStops, fitFrame, rankOf, rankStrip, stateSlotColours, NEITHER_COLOR, COUNTY_LIGHT, MEETINGS_RAMP, meetingsShade, meetingsKey, MEETINGS_NONE, countyShade, countySolid, threeColour, stateLean, leanColour, drilledMode, drilledCountyFill, COUNTY_LOADING, keepsCountyShading, sideRows, SIDE_ROW_COLORS, sidedKpiFor } from './shapeMeasure'
 
 // Counts as the API serves them: 6 meetings read, all 6 for the "against" side (the test's own rows, not served data).
 const stateMap = (over: Partial<TopicStanceMap['by_state'][number]> = {}): TopicStanceMap => ({
@@ -378,9 +378,9 @@ describe('sidedKpiFor: the third KPI follows Compare (#2906)', () => {
 
 describe('counties and states shade by real meetings (#2916)', () => {
   it('leaves a region with no meetings plain, and runs light to dark with its count', () => {
-    expect(meetingsShade(0, 40)).toBe(COUNTY_LIGHT)
-    expect(meetingsShade(null, 40)).toBe(COUNTY_LIGHT)
-    expect(meetingsShade(5, 0)).toBe(COUNTY_LIGHT)
+    expect(meetingsShade(0, 40)).toBe(MEETINGS_NONE)
+    expect(meetingsShade(null, 40)).toBe(MEETINGS_NONE)
+    expect(meetingsShade(5, 0)).toBe(MEETINGS_NONE)
     expect(meetingsShade(1, 100)).toBe(MEETINGS_RAMP[0])
     expect(meetingsShade(100, 100)).toBe(MEETINGS_RAMP[MEETINGS_RAMP.length - 1])
     const steps = [1, 5, 20, 50, 100].map((n) => MEETINGS_RAMP.indexOf(meetingsShade(n, 100)))
@@ -392,6 +392,6 @@ describe('counties and states shade by real meetings (#2916)', () => {
     expect(ramp.shape).toBe('ramp')
     expect(ramp.ramp).toBe(MEETINGS_RAMP)
     expect(ramp.label).toBe('Meetings on license plate readers: 1 to 12')
-    expect(none.color).toBe(COUNTY_LIGHT)
+    expect(none.color).toBe(MEETINGS_NONE)
   })
 })

@@ -496,9 +496,12 @@ export const SIDE_ROW_COLORS = { against: readingColor('against'), for: readingC
  */
 export const MEETINGS_RAMP: readonly string[] = HOUSE_THEME.ramp.slice(1)
 
+/** #2916: a region with no meetings on the meetings shading: a light grey, so the white county borders still show. */
+export const MEETINGS_NONE = '#e5e7eb'
+
 /** The ramp step for `n` meetings among regions whose busiest has `max` (a square-root scale, so one big city doesn't wash out the rest). */
 export function meetingsShade(n: number | null | undefined, max: number): string {
-  if (!n || n <= 0 || max <= 0) return COUNTY_LIGHT
+  if (!n || n <= 0 || max <= 0) return MEETINGS_NONE
   const steps = MEETINGS_RAMP.length
   const k = Math.min(steps - 1, Math.floor(Math.sqrt(Math.min(1, n / max)) * steps))
   return MEETINGS_RAMP[k]!
@@ -508,6 +511,6 @@ export function meetingsShade(n: number | null | undefined, max: number): string
 export function meetingsKey(subject: string, max: number): LegendItem[] {
   return [
     { key: 'meetings-ramp', label: `Meetings on ${subject}: 1 to ${fmt(max)}`, color: MEETINGS_RAMP[MEETINGS_RAMP.length - 1], shape: 'ramp', ramp: MEETINGS_RAMP },
-    { key: 'meetings-none', label: 'No meetings found', color: COUNTY_LIGHT, shape: 'box' },
+    { key: 'meetings-none', label: 'No meetings found', color: MEETINGS_NONE, shape: 'box' },
   ]
 }
