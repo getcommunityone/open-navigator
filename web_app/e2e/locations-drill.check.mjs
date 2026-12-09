@@ -131,12 +131,14 @@ async function fresh(path) {
   one.zoom >= 15 && one.names > 0 ? pass(`click a single site: street zoom ${one.zoom} with its name`) : fail(`click a single site: zoom ${one.zoom}, ${one.names} names shown`)
   await shot(page, 'locations-drill-4-site')
   // #2813: a pin on the street map opens the site card (not a popup).
+  const pin = await page.locator('[data-street-drill] .site-diamond-icon').first().boundingBox()
+  pin && pin.width >= 32 && pin.height >= 32 ? pass(`street-drill pins are ${Math.round(pin.width)} px to hit`) : fail(`street-drill pin hit area ${pin && Math.round(pin.width)} px`)
   await page.locator('[data-street-drill] .site-diamond-icon').first().click({ force: true })
   const card = await page.waitForSelector('[data-site-above]', { timeout: WAIT_MS }).then(() => true, () => false)
   const popup = await page.locator('[data-street-drill] .leaflet-popup').count()
   card && popup === 0 ? pass('click a pin on the street map: the site card opens, no popup') : fail(`click a pin: card ${card}, popups ${popup}`)
   // #2815: "See the building" opens the large popup; it switches to the street map and closes on Esc.
-  if (!(await page.locator('[data-site-building-dialog]').count())) await page.locator('[data-site-above] button').first().click()
+  // #2831: the popup opens by itself for any site, matched building or not, and the pins are big enough to hit.
   const dlg = await page.waitForSelector('[data-site-building-dialog]', { timeout: WAIT_MS }).then(() => true, () => false)
   if (dlg) {
     await page.locator('[data-building-view="street"]').click()
