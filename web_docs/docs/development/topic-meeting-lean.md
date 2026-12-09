@@ -63,6 +63,25 @@ The definitions are in `packages/llm/src/llm/typesafe/topic_lean.py` (`TOPICS`).
   topic's questions have their own version hash; a run skips meetings already screened at the current version, so it
   can be stopped and resumed. Rewording a topic's questions starts a new version.
 
+## Open Publica transcripts (#2933)
+
+`screen_transcripts` (the screen, `--cohort`, and `--topic` leans) and `screen_propositions` take
+`--source {youtube,openpublica}`. `youtube` is the default and unchanged.
+
+- **Table and key.** `openpublica` reads `bronze.bronze_openpublica_transcript` (`status = 'ok'`, `transcript_text`)
+  joined to `public.meeting_openpublica` for state, date and length. Every row is keyed
+  `video_id = 'openpublica:' || meeting_id`, the key `event_documents` and `topic_transcript_link` already use, so the
+  topic link picks the meetings and the readings land in the same store tables with the same question versions.
+- **Chunking.** Open Publica keeps one text per meeting (no timed segments). It is cut at sentence ends and then
+  chunked, keyword-chunk-selected and capped exactly as YouTube captions are. Item episodes for the proposition
+  screen have no timings, so the coverage checks read "unknown", not "failed".
+- **State.** `--state AL` filters on `meeting_openpublica.state_code`; `screen_propositions` now takes `--state` for
+  both sources, and `--topic all` for every registered proposition topic.
+- **Dry run.** `--dry-run` prints meetings, chunks, input tokens and dollars and writes nothing. The Open Publica dry
+  run runs no DDL. Read the numbers, then ask the owner before the paid run (AGENTS.md, "GPU and paid compute").
+- **Not here.** Rows reach the site once `topic_meeting_lean` and `proposition_meeting_reading` accept Open Publica
+  keys (#2929). Recorded votes (`openpublica_meeting_vote`) are not used for officials' sides.
+
 ## The questions
 
 Four topics share the labels:

@@ -27,6 +27,7 @@ Usage (paid: run only on the owner's go-ahead for that run; read usage before an
 
     python -m llm.typesafe.screen_transcripts --topic pickleball --limit 20 --dry-run
     python -m llm.typesafe.screen_transcripts --topic all --limit 100000 --dry-run
+    python -m llm.typesafe.screen_transcripts --source openpublica --state AL --topic all --limit 100000 --dry-run  # #2933
     python -m llm.typesafe.screen_transcripts --topic pickleball --limit 20
     python -m llm.typesafe.screen_transcripts --topic guns --limit 100000 --max-input-tokens 200000000
 """
@@ -523,9 +524,40 @@ def screen_topic_transcript(
     )
 
 
-def select_sql(topic: TopicDef, *, rescreen: bool, states: Sequence[str] = ()) -> tuple[str, list[Any]]:
+def select_sql(
+    topic: TopicDef, *, rescreen: bool, states: Sequence[str] = (), source: str = "youtube"
+) -> tuple[str, list[Any]]:
     """The topic's linked, captioned meetings, newest first. Those already screened at the topic's current question
-    version are left out unless ``rescreen``. The caller appends the LIMIT parameter."""
+    version are left out unless ``rescreen``. The caller appends the LIMIT parameter.
+
+    ``source="openpublica"`` (#2933) selects Open Publica meetings (``bronze_openpublica_transcript`` joined to
+    ``public.meeting_openpublica``), keyed ``openpublica:<meeting_id>`` as in ``topic_transcript_link``."""
+    from llm.typesafe.transcript_source import check_source
+
+    if check_source(source) == "openpublica":
+        where = [
+            "t.status = 'ok'",
+            "t.transcript_text IS NOT NULL",
+            "('openpublica:' || t.meeting_id) IN (SELECT video_id FROM public.topic_transcript_link WHERE topic_id = %s)",
+        ]
+        params: list[Any] = [topic.topic_id]
+        state_list = [s.strip().upper() for s in states if s and s.strip()]
+        if state_list:
+            where.append("m.state_code = ANY(%s)")
+            params.append(state_list)
+        if not rescreen:
+            where.append(
+                f"NOT EXISTS (SELECT 1 FROM {TABLE} s WHERE s.video_id = ('openpublica:' || t.meeting_id) "
+                "AND s.topic_id = %s AND s.question_version = %s)"
+            )
+            params.extend([topic.topic_id, question_version(topic)])
+        sql = f"""
+            SELECT ('openpublica:' || t.meeting_id) AS video_id, m.meeting_date AS published_at
+            FROM bronze.bronze_openpublica_transcript t
+            JOIN public.meeting_openpublica m ON m.meeting_id = t.meeting_id
+            WHERE {" AND ".join(where)}
+        """
+        return f"SELECT video_id FROM ({sql}) v ORDER BY published_at DESC NULLS LAST, video_id LIMIT %s", params
     where = [
         "t.has_transcript IS TRUE",
         "t.video_id IN (SELECT video_id FROM public.topic_transcript_link WHERE topic_id = %s)",
@@ -563,6 +595,10 @@ TRANSCRIPT_SQL = """
 def _load_transcript(conn: Any, video_id: str) -> dict[str, Any] | None:
     from psycopg2.extras import RealDictCursor
 
+    from llm.typesafe.transcript_source import is_openpublica_key, load_openpublica_row
+
+    if is_openpublica_key(video_id):  # #2933: the key says which table
+        return load_openpublica_row(conn, video_id)
     with conn.cursor(cursor_factory=RealDictCursor) as cur:
         cur.execute(TRANSCRIPT_SQL, [video_id])
         row = cur.fetchone()
@@ -625,6 +661,7 @@ def run_topic(args: argparse.Namespace, *, topic: TopicDef | None = None) -> dic
     topic = topic or TOPICS[args.topic]
     version = question_version(topic)
     neighbors = int(getattr(args, "neighbor_chunks", 0) or 0)
+    source = getattr(args, "source", "youtube")
     database_url = _database_url(args.database_url)
     states = [s for part in (args.state or []) for s in part.split(",")]
     conn = psycopg2.connect(database_url)
@@ -635,13 +672,15 @@ def run_topic(args: argparse.Namespace, *, topic: TopicDef | None = None) -> dic
                 cur.execute("SELECT to_regclass(%s) IS NOT NULL", [TABLE])
                 table_exists = cur.fetchone()[0]
             conn.rollback()
-            sql, params = select_sql(topic, rescreen=args.rescreen or not table_exists, states=states)
+            sql, params = select_sql(
+                topic, rescreen=args.rescreen or not table_exists, states=states, source=source
+            )
         else:
             with conn.cursor() as cur:
                 cur.execute(CREATE_SQL)
                 cur.execute(ALTER_SQL)
             conn.commit()
-            sql, params = select_sql(topic, rescreen=args.rescreen, states=states)
+            sql, params = select_sql(topic, rescreen=args.rescreen, states=states, source=source)
         keywords = topic_keywords(conn, topic)
         with conn.cursor() as cur:
             cur.execute(sql, [*params, args.limit])
@@ -658,6 +697,7 @@ def run_topic(args: argparse.Namespace, *, topic: TopicDef | None = None) -> dic
     }
     if args.dry_run:
         est = 0
+        sent_chunks = 0
         conn = psycopg2.connect(database_url)
         try:
             for vid in video_ids:
@@ -665,15 +705,18 @@ def run_topic(args: argparse.Namespace, *, topic: TopicDef | None = None) -> dic
                 chunks = chunk_segments(_segment_texts(row), args.chunk_chars) if row else []
                 picked, _ = pick_keyword_chunks(chunks, pattern, args.max_chunks, neighbors=neighbors)
                 est += sum(len(chunks[i]) for i in picked) // CHARS_PER_TOKEN
+                sent_chunks += len(picked)
         finally:
             conn.close()
         rate = model_price("jev-", "interactive", load_prices())
         cost = f"${est * rate['input_usd_per_1m'] / 1_000_000:,.4f}" if rate else "no price on file"
         logger.success(
-            "{} dry run: {:,} meeting(s) to read, ~{:,} input tokens, about {} at Jev's listed price. Nothing sent.",
-            topic.slug, len(video_ids), est, cost,
+            "{} dry run: {:,} meeting(s) to read, {:,} chunk(s), ~{:,} input tokens, about {} at Jev's listed price. "
+            "Nothing sent.",
+            topic.slug, len(video_ids), sent_chunks, est, cost,
         )
         summary["estimated_input_tokens"] = est
+        summary["estimated_chunks"] = sent_chunks
         return summary
 
     budget = int(getattr(args, "max_input_tokens", 0) or 0)

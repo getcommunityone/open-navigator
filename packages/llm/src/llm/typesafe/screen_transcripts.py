@@ -28,6 +28,7 @@ Usage::
     python -m llm.typesafe.screen_transcripts --state AL --limit 50
     python -m llm.typesafe.screen_transcripts --jurisdiction-id tuscaloosa_0177256
     python -m llm.typesafe.screen_transcripts --topic pickleball --limit 20 --dry-run   # #1126, see topic_lean
+    python -m llm.typesafe.screen_transcripts --source openpublica --state AL --topic all --dry-run  # #2933
 """
 
 from __future__ import annotations
@@ -43,6 +44,7 @@ from typing import Any, Iterable, Sequence
 from loguru import logger
 
 from llm.typesafe.client import JevClient, JevError, JevResponse, choice, noul
+from llm.typesafe.transcript_source import DEFAULT_SOURCE, SOURCES
 from llm.usage.calls import llm_call_context
 
 TABLE = "bronze.bronze_transcript_screen_jev"
@@ -613,12 +615,25 @@ def select_sql(
     analyzed_only: bool = False,
     cohorts: Iterable[str] = (),
     video_ids: Sequence[str] | None = None,
+    source: str = "youtube",
 ) -> tuple[str, list[Any]]:
     """Captioned videos to screen, newest first. Already screened with the current
     questions are left out unless ``rescreen``.
 
     ``analyzed_only`` keeps videos Gemini has already analyzed
-    (``policy_analysis_at``) — use this to build a calibrate sample."""
+    (``policy_analysis_at``) — use this to build a calibrate sample.
+
+    ``source="openpublica"`` (#2933) reads ``bronze_openpublica_transcript`` instead, keyed
+    ``openpublica:<meeting_id>``; ``analyzed_only`` is a YouTube-only filter."""
+    from llm.typesafe import transcript_source as ts
+
+    if ts.check_source(source) == "openpublica":
+        if analyzed_only:
+            raise ValueError("--analyzed-only reads YouTube analysis; it can't be used with --source openpublica")
+        return _openpublica_select_sql(
+            states=states, jurisdiction_id=jurisdiction_id, rescreen=rescreen,
+            cohorts=cohorts, video_ids=video_ids,
+        )
     where = ["t.has_transcript IS TRUE"]
     params: list[Any] = []
     state_list = [s.strip().upper() for s in states if s and s.strip()]
@@ -657,6 +672,48 @@ def select_sql(
         f"SELECT * FROM ({sql}) v ORDER BY published_at DESC NULLS LAST LIMIT %s",
         params,
     )
+
+
+def _openpublica_select_sql(
+    *,
+    states: Iterable[str],
+    jurisdiction_id: str,
+    rescreen: bool,
+    cohorts: Iterable[str] = (),
+    video_ids: Sequence[str] | None = None,
+) -> tuple[str, list[Any]]:
+    """The Open Publica twin of :func:`select_sql` (#2933): same columns the screen reads, key ``openpublica:<id>``."""
+    where = ["t.status = 'ok'", "t.transcript_text IS NOT NULL"]
+    params: list[Any] = []
+    state_list = [s.strip().upper() for s in states if s and s.strip()]
+    if state_list:
+        where.append("m.state_code = ANY(%s)")
+        params.append(state_list)
+    if jurisdiction_id:
+        where.append("m.jurisdiction_id = %s")
+        params.append(jurisdiction_id)
+    if video_ids is not None:
+        where.append("('openpublica:' || t.meeting_id) = ANY(%s)")
+        params.append(list(video_ids))
+    cohort_list = [c for c in cohorts if c]
+    if cohort_list:
+        where.append(
+            "(" + " OR ".join(COHORTS[c].replace("t.video_id", "('openpublica:' || t.meeting_id)") for c in cohort_list) + ")"
+        )
+    if not rescreen:
+        where.append(
+            f"NOT EXISTS (SELECT 1 FROM {TABLE} s WHERE s.video_id = ('openpublica:' || t.meeting_id) "
+            "AND s.question_version = %s)"
+        )
+        params.append(QUESTION_VERSION)
+    sql = f"""
+        SELECT ('openpublica:' || t.meeting_id) AS video_id, t.transcript_text AS raw_text,
+               m.meeting_date AS published_at
+        FROM bronze.bronze_openpublica_transcript t
+        JOIN public.meeting_openpublica m ON m.meeting_id = t.meeting_id
+        WHERE {" AND ".join(where)}
+    """
+    return f"SELECT * FROM ({sql}) v ORDER BY published_at DESC NULLS LAST, video_id LIMIT %s", params
 
 
 def jev_skip_video_ids(database_url: str, min_decisions_p: float) -> set[str]:
@@ -805,7 +862,11 @@ def calibrate_threshold_table(
 
 def _segment_texts(row: dict[str, Any]) -> list[str]:
     from llm.gemini.transcript_db import normalize_transcript_row
+    from llm.typesafe.transcript_source import row_segment_texts
 
+    open_publica = row_segment_texts(row)  # #2933: Open Publica keeps one text, cut at sentence ends
+    if open_publica is not None:
+        return open_publica
     yt = normalize_transcript_row(row)
     return [s["text"] for s in yt["segments"]] if yt else []
 
@@ -920,22 +981,32 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
 
     database_url = _database_url(args.database_url)
     states = [s for part in (args.state or []) for s in part.split(",")]
-    sql, params = select_sql(
+    select_kwargs: dict[str, Any] = dict(
         states=states,
         jurisdiction_id=args.jurisdiction_id,
         rescreen=args.rescreen,
         analyzed_only=bool(getattr(args, "analyzed_only", False)),
         cohorts=[c for part in (getattr(args, "cohort", None) or []) for c in part.split(",")],
         video_ids=read_video_ids_file(args.video_ids_file) if getattr(args, "video_ids_file", "") else None,
+        source=getattr(args, "source", "youtube"),
     )
+    sql, params = select_sql(**select_kwargs)
 
     conn = psycopg2.connect(database_url)
     try:
-        with conn.cursor() as cur:
-            cur.execute(CREATE_SQL)
-            cur.execute(ALTER_TOPIC_COLUMNS_SQL)
-            cur.execute(MIGRATE_PK_SQL)
-        conn.commit()
+        if args.dry_run and getattr(args, "source", "youtube") == "openpublica":
+            # A dry run writes nothing (#1201): no DDL on the live table. With no table yet, nothing is screened.
+            with conn.cursor() as cur:
+                cur.execute("SELECT to_regclass(%s) IS NOT NULL", [TABLE])
+                if not cur.fetchone()[0]:
+                    sql, params = select_sql(**{**select_kwargs, "rescreen": True})
+            conn.rollback()
+        else:
+            with conn.cursor() as cur:
+                cur.execute(CREATE_SQL)
+                cur.execute(ALTER_TOPIC_COLUMNS_SQL)
+                cur.execute(MIGRATE_PK_SQL)
+            conn.commit()
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             cur.execute(sql, [*params, args.limit])
             rows = cur.fetchall()
@@ -961,6 +1032,10 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
             )
             for r in rows
         )
+        sent_chunks = sum(
+            len(pick_chunks(chunk_segments(_segment_texts(r), args.chunk_chars), args.max_chunks)) for r in rows
+        )
+        summary["estimated_chunks"] = sent_chunks
         rate = model_price("jev-", "interactive", load_prices())
         cost = (
             f"${est * rate['input_usd_per_1m'] / 1_000_000:,.4f}"
@@ -968,7 +1043,8 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
             else "no price on file"
         )
         logger.success(
-            "Dry run: ~{:,} input tokens, about {} at Jev's listed price. Nothing sent.",
+            "Dry run: {:,} chunk(s), ~{:,} input tokens, about {} at Jev's listed price. Nothing sent.",
+            sent_chunks,
             est,
             cost,
         )
@@ -1034,6 +1110,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="State code(s), repeatable or comma-separated",
     )
     p.add_argument("--jurisdiction-id", default="")
+    p.add_argument(
+        "--source",
+        choices=SOURCES,
+        default=DEFAULT_SOURCE,
+        help="Where transcripts come from: youtube (bronze_event_youtube_transcript, the default) or openpublica "
+        "(bronze_openpublica_transcript, keyed openpublica:<meeting_id>) (#2933)",
+    )
     p.add_argument(
         "--video-ids-file",
         default="",

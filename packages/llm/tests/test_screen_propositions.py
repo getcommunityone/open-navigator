@@ -131,7 +131,7 @@ def test_plan_counts_and_privacy_applied_before_requests():
 def test_dry_run_sends_nothing_and_writes_nothing(monkeypatch, capsys):
     db = DB(table_exists=False)
     monkeypatch.setattr("psycopg2.connect", lambda url: db, raising=False)
-    monkeypatch.setattr(sp, "build_plan", lambda conn, topics, limit: plan_for(conn))
+    monkeypatch.setattr(sp, "build_plan", lambda conn, topics, limit, **_: plan_for(conn))
     monkeypatch.setattr(sp, "jev_rate", lambda: 0.042)
     monkeypatch.setattr("llm.typesafe.screen_transcripts._database_url", lambda u: "x")
     db.set_session = lambda **k: None
@@ -172,7 +172,7 @@ def test_paid_run_needs_max_usd_and_refuses_over_estimate(monkeypatch):
     db.close = lambda: None
     monkeypatch.setattr("psycopg2.connect", lambda url: db, raising=False)
     monkeypatch.setattr("llm.typesafe.screen_transcripts._database_url", lambda u: "x")
-    monkeypatch.setattr(sp, "build_plan", lambda conn, topics, limit: plan_for(db))
+    monkeypatch.setattr(sp, "build_plan", lambda conn, topics, limit, **_: plan_for(db))
     monkeypatch.setattr(
         sp, "JevClient", lambda **k: pytest.fail("client built over budget")
     )
