@@ -168,15 +168,22 @@ jurisdictions have a primary website and which source supplied it. Its denominat
   `int_jurisdiction_websites`, the mart and the `dq_*` rollups, then re-runs the export, so the page no longer goes weeks
   stale.
 
-Measured 2026-12-09 on the local warehouse, real governments with a primary website:
+Measured 2026-12-09 on the local warehouse, real governments with a primary website. The first column is from the
+#2759 change; the second is after the Wikipedia, league-directory and Texas sources (#2758, #2757, #2789, #2824) and
+the export refresh (#2844):
 
-| Type | Governments | With a website |
-|---|---|---|
-| County | 3,145 | 3,072 |
-| Municipality (cities, villages, boroughs) | 19,467 | 12,137 |
-| Township (towns and townships) | 16,203 | 1,735 |
-| School district | 10,872 | 9,946 |
-| State | 52 | 52 |
+| Type | Governments | #2759 | 9 Dec, evening |
+|---|---|---|---|
+| County | 3,145 | 3,072 | 3,098 (98.5%) |
+| Municipality (cities, villages, boroughs) | 19,467 | 12,137 | 15,400 (79.1%) |
+| Township (towns and townships) | 16,203 | 1,735 | 6,628 (40.9%) |
+| School district | 10,872 | 9,946 | 9,946 (91.5%) |
+| State | 52 | 52 | 52 |
+
+The "Primary URL by source" card counts `wikipedia` and `owner_lookup` since #2844 (`primary_from_wikipedia`,
+`primary_from_owner_lookup` in the `dq_jurisdiction_mapping_summary*` rollups). On 9 December Wikipedia was the primary
+source for 2,861 municipalities and 4,079 townships. The page's JSON is gitignored and local: it is current only after
+the export runs.
 
 Before this change the page counted every census place: municipalities read 12,709 of 32,333 and townships were absent.
 
