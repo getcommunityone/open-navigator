@@ -80,6 +80,16 @@ function pushQuote(out: Map<string, StateQuote[]>, code: string, q: StateQuote) 
  *   state's real passages, verbatim, with where and when it was said;
  * - the headline topic picker switches the story the card shows.
  */
+
+/** #2916: a topic name inside a sentence, lower case except brand names ("Flock and license plate readers" keeps Flock). */
+const PROPER_WORDS = new Set(['Flock'])
+export function subjectWords(name: string): string {
+  return name
+    .split(' ')
+    .map((w) => (PROPER_WORDS.has(w) ? w : w.toLowerCase()))
+    .join(' ')
+}
+
 export default function HomeDataStories({ stateCode, city = null, onPlaceApply }: Props) {
   const stateName = stateCode ? (STATE_CODE_TO_NAME[stateCode] ?? stateCode) : null
   // The place asked (the URL keeps it) and the place the story speaks for (#1285): a city with fewer than 5 meetings steps
@@ -212,7 +222,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
       }
     : undefined
   // The topic word in the headline opens the scoped topic picker.
-  const topicWord = topicDef ? (CAPTION_COPY[story]?.topic ?? topicDef.subject.toLowerCase()) : candidate ? candidate.name : dcTopic
+  const topicWord = topicDef ? (CAPTION_COPY[story]?.topic ?? subjectWords(topicDef.subject)) : candidate ? candidate.name : dcTopic
   const topicControl = { value: story, options: storyTopicOptions(menuPills, story, topicWord, ROW_LIMIT), onPick: selectStory }
   // National: every state's own count, and each state's passages to quote (#1230): real public meetings only, meetings
   // where the public mostly opposed first, then newest first (the API's map-quote pick).
@@ -303,7 +313,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
   // card (#2518), so each shows once; the strip under the story is the phone's.
   const factsProps = {
     topic: story,
-    subject: topicDef ? (CAPTION_COPY[story]?.topic ?? topicDef.subject.toLowerCase()) : dcTopic,
+    subject: topicDef ? (CAPTION_COPY[story]?.topic ?? subjectWords(topicDef.subject)) : dcTopic,
     stateCode: stateCode ?? null,
     city: topicDef ? null : asked.city,
     label: topicDef ? (stateName ?? 'National') : storyScopeLabel(asked),

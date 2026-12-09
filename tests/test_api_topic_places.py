@@ -57,6 +57,7 @@ class _Conn:
         self.total, self.rows, self.error = total, rows, error
         self.yoy_missing, self.lean_missing = yoy_missing, lean_missing
         self.calls: list[str] = []
+        self.crosswalk: list[dict[str, Any]] = []
 
     async def fetchval(self, sql: str, *params: Any):
         self.calls.append(sql)
@@ -69,6 +70,8 @@ class _Conn:
 
     async def fetch(self, sql: str, *params: Any):
         self.calls.append(sql)
+        if "jurisdiction_county_crosswalk" in sql:
+            return self.crosswalk
         if "SELECT DISTINCT proposition_slug" in sql:
             return []  # no v4 readings: the v1 path
         if "topic_place_meeting" in sql:
@@ -339,3 +342,24 @@ def test_warehouse_place_sums_never_exceed_the_state_totals():
     assert rows
     for r in rows:
         assert 0 <= r["placed"] <= r["total"], dict(r)
+
+
+def test_towns_roll_up_to_their_county_from_the_crosswalk(get):
+    """#2916: a city or town carries its county's geoid (crosswalk), a county its own; a school district, and a place the
+    crosswalk lacks, carry none. Real counts are never moved: the map sums each county's places."""
+    rows = [
+        _row("c1", "city", 9, geoid="0177256", lat=33.2, lon=-87.5),
+        _row("k1", "county", 2, geoid="01125"),
+        _row("s1", "school_district", 4, geoid="0103360", lat=33.2, lon=-87.5),
+        _row("c3", "city", 1, geoid="0100001", lat=30.5, lon=-87.9),
+    ]
+    conn = _Conn(16, rows)
+    conn.crosswalk = [{"geoid": "0177256", "county_fips": "01125"}]
+    by = {p["jurisdiction_id"]: p for p in get(conn, 100002, {"state": "AL"}).json()["by_place"]}
+    assert by["c1"]["county_geoid"] == "01125" and by["k1"]["county_geoid"] == "01125"
+    assert by["s1"]["county_geoid"] is None and by["c3"]["county_geoid"] is None
+    rolled: dict[str, int] = {}
+    for p in by.values():
+        if p["county_geoid"]:
+            rolled[p["county_geoid"]] = rolled.get(p["county_geoid"], 0) + p["meetings"]
+    assert rolled == {"01125": 11}

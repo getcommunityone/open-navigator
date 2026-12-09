@@ -5,8 +5,8 @@ import LayerSwitch from './LayerSwitch'
 const buttons = (html: string) => [...html.matchAll(/<button[^>]*>/g)].map((m) => m[0])
 
 describe('LayerSwitch (#2407)', () => {
-  it('shows Comments selected on the towns view (Comments with no sides yet)', () => {
-    const [comments, sites] = buttons(renderToStaticMarkup(<LayerSwitch layer="cities" onLayer={() => {}} />))
+  it('shows Comments selected with no sides yet (counties shaded by meetings)', () => {
+    const [comments, sites] = buttons(renderToStaticMarkup(<LayerSwitch layer="comments" onLayer={() => {}} />))
     expect(comments).toContain('aria-pressed="true"')
     expect(sites).toContain('aria-pressed="false"')
   })

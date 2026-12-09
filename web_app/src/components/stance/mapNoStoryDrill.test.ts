@@ -13,14 +13,11 @@ const dataStory = read('../../pages/DataStory.tsx')
 const statesMaps = (src: string) => [...src.matchAll(/<StoryStatesMap\b[\s\S]*?\/>/g)].map((m) => m[0])
 
 describe('no story map click opens or narrows a story (#2332)', () => {
-  it("a town ring's click opens its county's place list, never onTown", () => {
-    const ring = county.match(/const open = \(\) => \(([^\n]*)\)\n/)
-    expect(ring).not.toBeNull()
-    expect(ring![1]).not.toMatch(/onTown\(/)
-    // #2450: the ring also narrows the county's meeting pager to that town; it still never calls onTown.
-    expect(ring![1]).toMatch(/clickCounty\(g\.county(, g\.place\.jurisdiction_id)?\)/)
-    expect(county).toMatch(/'Show the places in its county'/)
+  it('the state map draws no town rings or dots at all (#2916): a county click opens its place list', () => {
+    expect(county).not.toMatch(/stance-map-place/)
+    expect(county).not.toMatch(/Show the places in its county/)
     expect(county).not.toMatch(/Narrow the story to it/)
+    expect(county).toMatch(/onClick=\{\(\) => clickCounty\(f\.id\)\}/)
   })
 
   it('onTown is still offered only from the place list buttons', () => {

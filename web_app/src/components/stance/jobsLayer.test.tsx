@@ -21,7 +21,7 @@ describe('Job centers layer (#2709)', () => {
     expect(ownLayer('jobs', 'shelters')).toBeNull()
     expect(ownLayer('jobs', null)).toBeNull()
     expect(resolveLayer({ requested: 'jobs', hasSides: true, hasSites: true })).toEqual({ layer: 'sites', fellBack: false })
-    expect(layerNote(resolveLayer({ requested: 'jobs', hasSides: true, hasSites: false }), 'Idaho', null, 'jobs')).toBe('No job center locations are mapped in Idaho yet, so the map shows comments.')
+    expect(layerNote(resolveLayer({ requested: 'jobs', hasSides: true, hasSites: false }), 'Idaho', null, 'jobs')).toBe('No job center locations are mapped in Idaho yet, so the map shows meetings by county.')
     expect(LAYER_WORDS.jobs).toBe('Job centers')
   })
 
