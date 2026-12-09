@@ -1,0 +1,70 @@
+import type { MapSite } from './siteMarkers'
+
+/**
+ * What a data center site's record knows, as plain lines for its card (#2663). A field the record doesn't hold (null,
+ * blank, zero) yields no line at all: never a blank, a zero or a stand-in.
+ */
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+/** "2026-10-30" -> "30 Oct 2026"; null for anything that isn't an ISO date. */
+export function formatSiteDate(iso: string | null | undefined): string | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso ?? '')
+  if (!m) return null
+  const mon = Number(m[2])
+  if (mon < 1 || mon > 12) return null
+  return `${Number(m[3])} ${MONTHS[mon - 1]} ${m[1]}`
+}
+
+const WORDS: Record<string, string> = { operating: 'operating', under_construction: 'under construction', planned: 'planned', cancelled: 'cancelled' }
+
+/** "planned as of 30 Oct 2026"; just "planned" when the record has no date; null with no status. */
+export function statusLine(status: string | null | undefined, asOf: string | null | undefined): string | null {
+  if (!status) return null
+  const words = WORDS[status] ?? status
+  const d = formatSiteDate(asOf)
+  return d ? `${words} as of ${d}` : words
+}
+
+const mw = (n: number | null | undefined) => (typeof n === 'number' && Number.isFinite(n) && n > 0 ? `${Number(n.toFixed(1)).toLocaleString('en-US')} MW` : null)
+
+/** Capacity lines, only the ones the record gives: "120 MW planned", "40 MW operating". */
+export function capacityLines(planned: number | null | undefined, operational: number | null | undefined): string[] {
+  const p = mw(planned)
+  const o = mw(operational)
+  return [o ? `${o} operating` : null, p ? `${p} planned` : null].filter((x): x is string => !!x)
+}
+
+export function sourcesLine(count: number | null | undefined): string | null {
+  if (typeof count !== 'number' || !Number.isInteger(count) || count < 1) return null
+  return `Reported by ${count} ${count === 1 ? 'source' : 'sources'}`
+}
+
+export function isApproximate(precision: string | null | undefined): boolean {
+  return (precision ?? '').trim().toLowerCase() === 'approximate'
+}
+
+export const APPROXIMATE_LINE = 'Location is approximate'
+
+/** County as the record gives it, with "County" added when the registry gave the bare name. */
+export function countyLine(county: string | null | undefined): string | null {
+  const c = (county ?? '').trim()
+  if (!c) return null
+  return /\b(county|parish|borough|census area|municipality)$/i.test(c) ? c : `${c} County`
+}
+
+/**
+ * One line under the outline, saying how the building was matched. An operating site's outline is the building at the
+ * point; for a planned, under-construction or cancelled site the building is whatever stands there today, so the line
+ * never calls it the data center.
+ */
+export function outlineLine(status: string | null | undefined, method: string, distanceM: number | null | undefined): string {
+  const built = status === 'operating'
+  const far = typeof distanceM === 'number' && Number.isFinite(distanceM) ? Math.round(distanceM) : null
+  if (method === 'contains_point') return built ? 'The building at this point' : 'The building on this spot today'
+  if (far == null) return built ? 'Nearest large building to the reported point' : 'Nearest large building today'
+  return built ? `Nearest large building, ${far} m from the reported point` : `Nearest large building today, ${far} m away`
+}
+
+export const OUTLINE_CREDIT = 'Outline: USA Structures, Oak Ridge National Laboratory and FEMA (CC BY 4.0)'
+
+export type SiteFacts = Pick<MapSite, 'county' | 'statusAsOf' | 'capacityMwPlanned' | 'capacityMwOperational' | 'sourceCount' | 'coordinatePrecision'>

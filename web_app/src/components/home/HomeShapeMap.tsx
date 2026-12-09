@@ -13,6 +13,7 @@ import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import { HOUSE_THEME } from '../../utils/houseTheme'
 import { restrictsTopic } from '../../utils/propositionColor'
 import MeetingCountTitle from './MeetingCountTitle'
+import DrilledMeetingKpis, { countyKpiCount } from './DrilledMeetingKpis'
 import { calloutQuestion } from './calloutQuestion'
 import type { ColourWords } from '../../utils/allQuestionsWords'
 import { sumStances, speakersOf } from '../../utils/boxSplit'
@@ -100,6 +101,12 @@ export function warmStateMap(qc: QueryClient, o: { topicId: number; side: TopicS
 }
 /** #2593: how long the pointer rests on a county before its passage is asked for. */
 const COUNTY_PASSAGE_DEBOUNCE_MS = 150
+/** #2665: the county numbers beside the state's total: they add up, or the gap is said (meetings with no county on record). */
+export function countySumNote(state: string, total: number, sum: number): string {
+  if (sum === total) return `The county numbers add up to ${state}'s ${total.toLocaleString('en-US')} meetings.`
+  if (sum < total) return `${(total - sum).toLocaleString('en-US')} of ${state}'s ${total.toLocaleString('en-US')} meetings have no county on record (a state body, or a place we could not place), so the counties add up to ${sum.toLocaleString('en-US')}.`
+  return `The counties add up to ${sum.toLocaleString('en-US')}, more than ${state}'s ${total.toLocaleString('en-US')}.`
+}
 const countyName = (n: string) => (/county|parish|borough|city/i.test(n) ? n : `${n} County`)
 
 interface Props {
@@ -561,7 +568,17 @@ export default function HomeShapeMap(p: Props) {
   // state's on the national shapes, else the nation's (the states' sum). No count: today's words.
   const titleState = mapState ?? (hover?.kind === 'state' ? hover.id : null)
   const titleCount = titleState ? meetings.get(titleState) ?? null : byState ? (byState ?? []).reduce((a, s) => a + Math.max(0, s.meetings), 0) : null
-  const title = <MeetingCountTitle count={titleCount} subject={subject} place={titleState ? stateName(titleState) : null} />
+  // #2665: a drilled state's title is two numbers, the state's meetings and the hovered (else the page's own) county's.
+  const kpiCounty = hover?.kind === 'county' ? hover.id : mine?.county ?? null
+  const countySum = [...countyMeetings.values()].reduce((a, n) => a + n, 0)
+  const title = mapState ? (
+    <DrilledMeetingKpis
+      subject={subject}
+      kpis={{ stateName: stateName(mapState), stateCount: meetings.get(mapState) ?? null, countyName: kpiCounty ? countyLabel(kpiCounty) : null, countyCount: countyKpiCount(placesReady, kpiCounty, countyMeetings) }}
+    />
+  ) : (
+    <MeetingCountTitle count={titleCount} subject={subject} place={titleState ? stateName(titleState) : null} />
+  )
 
   // The notes under the map. Never "no public comments took a side" for a state the national map coloured.
   const stateNote =
@@ -872,7 +889,7 @@ export default function HomeShapeMap(p: Props) {
       {cardSlotPortal(slot, cardShown)}
       {/* #2518: the hover hint is not drawn (the card and the key say it); a touch screen keeps its one tap line. */}
       {touch && (
-        <p className="mt-1 text-xs leading-snug text-stone-600" aria-live="off">
+        <p className="mt-1 text-sm leading-snug text-stone-700" aria-live="off">
           {mapState ? 'Tap a county to see its numbers.' : 'Tap a state to fly into its counties.'}
         </p>
       )}
@@ -897,6 +914,11 @@ export default function HomeShapeMap(p: Props) {
               <li key={it.key}>{it.label}</li>
             ))}
           </ul>
+        )}
+        {mapState && placesReady && meetings.get(mapState) != null && (
+          <p className="mt-1 text-xs text-stone-700" data-county-sum-note="">
+            {countySumNote(stateName(mapState), meetings.get(mapState) ?? 0, countySum)}
+          </p>
         )}
         {p.readingNotes}
         {p.strongVerbNote ? <p className="mt-1 text-xs text-stone-500" data-testid="strong-verb-note">{p.strongVerbNote}</p> : null}

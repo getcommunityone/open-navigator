@@ -41,6 +41,13 @@ import { STORIES, storyScopeLabel, type StoryScope, type StoryTitlePart } from '
 import { belowStanceMinimum, evidenceFacts, recordedEvidence, stanceSide, voteMajoritySide, voteSide, voteSideClause } from './stanceEvidence'
 import { GENERIC_POSITIONS, hasTopicPositions, positionVerdict, topicPositions, type PositionCounts, type TopicPositions } from './topicPositions'
 
+/**
+ * Switches for caption rules (#2676). `rising` is off until topic tagging covers every transcript (#2620): the tagger
+ * never scanned 2025 OpenPublica or any LocalView transcripts, so last year's shares are too low and every rise is
+ * inflated ("Texas: up 10.5 times"). Turn it back on once a full re-tag shows even tagging across sources and years.
+ */
+export const captionFlags = { rising: false }
+
 // --- thresholds (story-captions.md says why) -----------------------------------------------------------------------
 
 /** (a) Confident public-against meetings (AI reading) before "[Place] hates [topic]." leads, by scope level. */
@@ -618,8 +625,8 @@ function pickLegacy(copy: CaptionCopy, topicKey: string, facts: TopicCaptionFact
   const wider = widerFn ? widerFn() : stanceVerb ? widerSentiment(copy, facts, label, level, scope.stateName ?? null) : null
   if (wider) return wider
 
-  // (r) Where the topic is rising (#2464), compared as a share of recorded meetings.
-  const rising = stateRising(copy, facts, scope)
+  // (r) Where the topic is rising (#2464), compared as a share of recorded meetings. Off until #2620 (#2676).
+  const rising = captionFlags.rising ? stateRising(copy, facts, scope) : null
   if (rising) return rising
 
   // (c) The most (or, for a state, the least) per capita.

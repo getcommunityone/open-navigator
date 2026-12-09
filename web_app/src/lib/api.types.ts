@@ -4898,8 +4898,21 @@ export interface components {
         SitePoint: {
             /** Address */
             address?: string | null;
+            /** Capacity Mw Operational */
+            capacity_mw_operational?: number | null;
+            /** Capacity Mw Planned */
+            capacity_mw_planned?: number | null;
             /** City */
             city?: string | null;
+            /** Coordinate Precision */
+            coordinate_precision?: string | null;
+            /** County */
+            county?: string | null;
+            /**
+             * Has Structure
+             * @default false
+             */
+            has_structure: boolean;
             /** Id */
             id: string;
             /** Latitude */
@@ -4912,6 +4925,8 @@ export interface components {
             name: string;
             /** Operator */
             operator?: string | null;
+            /** Source Count */
+            source_count?: number | null;
             /** Source Name */
             source_name?: string | null;
             /** Source Url */
@@ -4920,6 +4935,8 @@ export interface components {
             state_code?: string | null;
             /** Status */
             status: string;
+            /** Status As Of */
+            status_as_of?: string | null;
         };
         /** SitePoints */
         SitePoints: {
