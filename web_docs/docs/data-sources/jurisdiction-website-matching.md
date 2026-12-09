@@ -244,6 +244,29 @@ mailing address. The pages name no person. Phone, email and address land in `bro
 no served model reads them yet. Minnesota cities with a website went from 563 to 691 of 855 (with the Wikipedia source,
 #2758).
 
+## Wisconsin towns and New York cities and villages (#2789)
+
+Two associations publish public member lists with websites:
+
+- **Wisconsin Towns Association** (https://www.wisctowns.com/resources/town-websites/): one table of 886 towns, county
+  and website. `python -m ingestion.leagueofcities.wisctowns` reads it in one request.
+- **NY Conference of Mayors** (https://www.nycom.org/about/city-village-directory): 577 cities and villages; each detail
+  page gives the website and the office's mailing address, phone and fax (the pages name no person).
+  `python -m ingestion.leagueofcities.nycom` reads them 2 seconds apart and caches them in `NY/nycom_detail/`.
+
+Both write league `cities.json` files with each row's Census GEOID, resolved exactly: a Wisconsin town by name and
+county (the county's 5-digit GEOID starts the town's 10-digit one, because Adams, Wilson and other names repeat across
+counties); a New York city or village by name and type (lsad 25 or 47). Names compare without spaces or punctuation,
+with Mount and Saint as Mt and St. A name that fits two places, or none, keeps no GEOID. `ingestion.leagueofcities.directories`
+keeps a GEOID the file gives (`jurisdiction_match_method = 'source_geoid'`) and `census_geoid` now holds 10 characters.
+The Wisconsin list gives a few towns their county's home page (`co.pierce.wi.us`); those URLs are dropped unless the
+path names the town (`dunncountywi.gov/townofgrant`).
+
+Read 9 December 2026: Wisconsin 886 rows, 875 with a website after that check, 883 with a GEOID; New York 577 rows, 574
+with a website, 576 with a GEOID (the Village of Ateres, incorporated after the Census list, has none). Active
+governments with a website: Wisconsin towns 833 to 969 of 1,243, New York villages 519 to 523 of 533 (New York cities
+were already 62 of 62). Three Wisconsin villages (377 to 374) lost a URL that belongs to the town of the same name.
+
 ## Read next
 
 - [Jurisdiction URL checks](./jurisdiction-url-checks.md)
