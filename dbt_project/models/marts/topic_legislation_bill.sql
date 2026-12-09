@@ -4,6 +4,9 @@
     indexes=[
       {'columns': ['topic_id', 'state_code'], 'type': 'btree'},
       {'columns': ['state_code', 'last_action_date'], 'type': 'btree'}
+    ],
+    pre_hook=[
+      "{{ assert_parent_covers(ref('topic_legislation_category'), 'topic_id', ref('curated_topics'), 'topic_id', 'dbt run --selector topic_legislation') }}"
     ]
   )
 }}
@@ -12,7 +15,9 @@
     Mart: topic_legislation_bill (#1274) — OpenStates state bills about each curated topic, with a
     category from that topic's vocabulary. Grain: one row per (topic_id, bill_id).
     PK (topic_id, bill_id); FK topic_id -> civicsearch_topic; FK bill_id -> bills.bill_uid;
-    FK (topic_id, category) -> topic_legislation_category.
+    FK (topic_id, category) -> topic_legislation_category. A pre-hook (#2693) stops the build in milliseconds when
+    that table lacks a curated topic (a stale build after the seed changed); rebuild both with
+    `dbt run --selector topic_legislation`.
 
     Every topic in the curated_topics seed is covered with no code change: its keywords column is the match list.
     Rule and hand check: web_docs/docs/development/topic-legislation-map.md.

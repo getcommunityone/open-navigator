@@ -81,6 +81,18 @@ direction not stated. The map opens on 2025–2026: 87 bills in 31 states, colou
 chamber in 5 (KY, LA, MA, NY, TN), pending in 14 and failed in 11. *(The build of 2026-11-27; every `dbt build` refreshes
 it, and the chart always reads the live table.)*
 
+### Rebuilding after the topic list changes (#2693)
+
+`topic_legislation_bill` has a foreign key to `topic_legislation_category`, and both come from the `curated_topics`
+seed. When the seed gains topics, rebuild the two together:
+
+```bash
+./scripts/dbt.sh run --selector topic_legislation
+```
+
+Rebuilt alone, the bill mart used to run for 71 minutes and then fail on the foreign key. A pre-hook
+(`assert_parent_covers`) now checks first and stops it in under a second, naming the missing topics and this command.
+
 ## The map
 
 - **Colour = the furthest any of the state's bills got**, in the period and direction selected: enacted (darkest
