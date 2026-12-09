@@ -72,5 +72,10 @@ LocalView transcripts have text but no timings, so a quote from one plays from 0
   #2550 backfill SQL, reading `events_text_search`.
 - **Measured (2026-12-09):** quotes with a start time among the seven active topics, three per state: 82.3% (878 of
   1,067) before, 92.5% (987 of 1,067) after. The rest are Open Publica meetings (#2733) and videos without captions.
+- **Nightly (#2742):** step 3e of the nightly crawl runs the module with `--from-api http://localhost:8001 --limit 200`,
+  so videos newly quoted on the map get timings the night they appear. After the rebuild, the dbt operation
+  `recut_start_seconds` fills empty `start_seconds` for links whose transcript got segments in the last 36 hours
+  (`dbt run-operation recut_start_seconds --args '{dry_run: true}'` to count first). First run, 2026-12-09, 48 hours:
+  647 of 676 links got a start time (150,226 to 150,873 of 762,431).
 - **Backlog:** 246,302 LocalView transcripts have no segments. At about 4 a minute that is 43 days of continuous
-  fetching; at 1,000 a night (about 4 hours) it is 246 nights. Fetch the quoted videos first, then newest first.
+  fetching; at 1,000 a night (about 4 hours) it is 246 nights. Only the quoted videos are fetched; the rest of the backlog is out of scope (owner, 2026-12-09, #2742).
