@@ -149,7 +149,7 @@ list names each government's website, `python -m ingestion.state_directories.alt
 |---|---|---|---|---|
 | NY | NYS Locality Hierarchy with Websites, data.ny.gov `55k6-h6qq` | CSV | 1,343 | 1,315 (on GNIS id, #2747) |
 | MN | State of Minnesota portal, city websites | HTML | 450 | 409 |
-| MN | State of Minnesota portal, township websites | HTML | 102 | 65 (after #2747) |
+| MN | State of Minnesota portal, township websites | HTML | 102 | 68 (after #2747) |
 | ND | State of North Dakota, city website list | HTML | 150 | 130 |
 
 With the re-crawl (#2736), state directory websites rose from 2,221 to 3,868 jurisdictions. New York towns went from
