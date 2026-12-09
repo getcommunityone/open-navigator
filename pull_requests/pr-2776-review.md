@@ -5,7 +5,7 @@ title: "feat(scrapers): Minnesota city office contacts from the LMC directory (#
 author: jcbowyer
 reviewed_at: 2026-12-09
 reviewer: github-actions
-head_sha: 09fba2759d26c89839f9880075577cbfea4a0162
+head_sha: a6a857d752df95982cbace0b1fd655e284e348ad
 verdict: approve
 ---
 
@@ -20,11 +20,12 @@ Automated review (#648) for PR #2776 on `feat/2774-mn-city-office-contacts`. Heu
 
 - `packages/scrapers/src/scrapers/leagueofcities/lmc_mn.py`
 - `packages/scrapers/tests/test_lmc_mn_2757.py`
+- `pull_requests/pr-2776-review.md`
 - `web_docs/docs/data-sources/jurisdiction-website-matching.md`
 
 ## CI Status
 
-See the PR checks on `09fba2759d26`.
+See the PR checks on `a6a857d752df`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
