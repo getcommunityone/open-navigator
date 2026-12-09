@@ -107,6 +107,13 @@ When you design or change anything a person sees, simplicity and usability come 
   it rather than explain it in the key.
 - **Plain words.** Say a rank as a rank ("the most of any state for its population"). Put the method, such as a rate
   per 100,000, in a note.
+- **Prove every claim, and put the proof behind the ⓘ (owner, #2708).** A headline, rank, comparison or trend we show
+  must follow from our own data, measured the way `CLAUDE.md` requires (places and years compare on the share of
+  recorded meetings, never on raw counts or per-person rates that rank our coverage).
+  - The ⓘ next to the claim (`HowCalculated`, #2597) holds the proof: the numbers, the measure, the source, and what
+    our coverage leaves out.
+  - If we can't prove it yet (thin coverage, untagged sources, a measure that ranks our recording rather than the
+    place), don't say it. Show the plain count or a description, and keep the rule off until we can (#2676, #2707).
 - **The home numbers card stays (owner, #2630).** On desktop, the home page's left column always shows the numbers card
   with its KPI rows (Coming up, Votes, State bills, Ballot measures, News, Data center sites), on the national map, a
   drilled state, the page's own place, and while a state or county is hovered.
