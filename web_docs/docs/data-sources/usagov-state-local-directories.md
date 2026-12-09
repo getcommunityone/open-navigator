@@ -147,15 +147,21 @@ list names each government's website, `python -m ingestion.state_directories.alt
 
 | State | Source | Format | Links | Matched to a jurisdiction (2026-12-09) |
 |---|---|---|---|---|
-| NY | NYS Locality Hierarchy with Websites, data.ny.gov `55k6-h6qq` | CSV | 1,343 | 1,315 (on GNIS id, #2747) |
+| NY | NYS Locality Hierarchy with Websites, data.ny.gov `55k6-h6qq` | CSV | 1,343 | 1,227 (on GNIS id, #2747) |
 | MN | State of Minnesota portal, city websites | HTML | 450 | 409 |
 | MN | State of Minnesota portal, township websites | HTML | 102 | 68 (after #2747) |
+| MN | State of Minnesota portal, county websites (#2751) | HTML | 97 | 87 (every MN county already had a website) |
+| MN | State of Minnesota portal, special districts (#2751) | HTML | 24 | 0 (watershed and conservation districts are not in `jurisdictions`) |
+| MN | State of Minnesota portal, local government associations (#2751) | HTML | 23 | 0 (not governments) |
 | ND | State of North Dakota, city website list | HTML | 150 | 130 |
 
 With the re-crawl (#2736), state directory websites rose from 2,221 to 3,868 jurisdictions. New York towns went from
 201 to 558 of 928 with a website. Not yet usable: Illinois Comptroller's unit list (8,515 units, townships included)
 has official email domains but no website column; PA, OH, MI, WI, IN, KS and SD have no readable statewide list with
 websites (association directories are behind logins or scripts).
+
+The MN portal pages for counties, special districts and associations (#2751) were saved by the owner and read from
+the cache. The portal's township page lists 102 of Minnesota's 1,776 townships; it can't close that gap.
 
 **Matching on GNIS id, and townships (#2747).** The NY list carries each place's GNIS id, which is our `ansicode`, so
 its rows match exactly (column `source_gnis_id` on the link table). The name match used to send "Town of Ossining" to
