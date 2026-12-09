@@ -30,8 +30,8 @@ export function pinIcon(fill: string, ring = '#ffffff', size = 12): L.DivIcon {
 }
 
 /** A round numbered bubble, sized by its count, as on the Data explorer's place map. */
-export function clusterIcon(count: number, fill: string): L.DivIcon {
-  const size = count < 10 ? 32 : count < 100 ? 38 : count < 1000 ? 44 : 50
+export function clusterIcon(count: number, fill: string, minSize = 32): L.DivIcon {
+  const size = Math.max(minSize, count < 10 ? 32 : count < 100 ? 38 : count < 1000 ? 44 : 50)
   return L.divIcon({
     className: 'map-pin-round',
     html:
