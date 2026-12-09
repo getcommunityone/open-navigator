@@ -171,12 +171,35 @@ class Fetcher:
             return resp
         if retry.status_code in BLOCK_STATUSES:
             self.direct_hosts.discard(host)
+            logger.warning("{}: 403 over the VPN and {} from the home line; stopping (AGENTS.md)", host, retry.status_code)
         else:
             logger.info(
                 "{}: 403 over the VPN, {} from the home line; using the home line for this host",
                 host,
                 retry.status_code,
             )
+        return retry
+
+    async def _home_line_once(self, url: str, why: str) -> httpx.Response | None:
+        """One home-line request for a host the VPN can't reach (dropped connection, bot check). None when not allowed
+        (already tried, a Google/YouTube/Gemini host, no home line) or when it fails too."""
+        from scrapers.net.direct import is_excluded_host
+
+        host = host_of(url)
+        if host in self._direct_tried or is_excluded_host(url) or self._direct() is None:
+            return None
+        self._direct_tried.add(host)
+        self.direct_hosts.add(host)
+        try:
+            retry = await self._get(url)
+        except httpx.HTTPError:
+            self.direct_hosts.discard(host)
+            return None
+        if retry.status_code in BLOCK_STATUSES or is_bot_check(retry.text):
+            self.direct_hosts.discard(host)
+            logger.warning("{}: {} over the VPN, blocked from the home line too; stopping", host, why)
+            return retry
+        logger.info("{}: {} over the VPN, {} from the home line; using the home line for this host", host, why, retry.status_code)
         return retry
 
     async def _robots_for(self, url: str) -> RobotFileParser | None:
@@ -186,7 +209,14 @@ class Fetcher:
             return self._robots[key]
         rp: RobotFileParser | None = None
         try:
-            resp = await self._get(f"{key}/robots.txt")
+            try:
+                resp = await self._get(f"{key}/robots.txt")
+            except httpx.TransportError as exc:
+                # #2555: a dropped connection over the VPN gets one try from the home line.
+                retry = await self._home_line_once(f"{key}/robots.txt", type(exc).__name__)
+                if retry is None:
+                    raise
+                resp = retry
             resp = await self._retry_off_vpn(f"{key}/robots.txt", resp)
             if resp.status_code in BLOCK_STATUSES:
                 self.blocked[host_of(url)] = f"robots.txt {resp.status_code}"
@@ -214,6 +244,11 @@ class Fetcher:
                 return "robots", None
             try:
                 resp = await self._get(url)
+            except httpx.TransportError as exc:
+                retry = await self._home_line_once(url, type(exc).__name__)
+                if retry is None:
+                    return "error", f"{type(exc).__name__}"
+                resp = retry
             except httpx.HTTPError as exc:
                 return "error", f"{type(exc).__name__}"
             resp = await self._retry_off_vpn(url, resp)
@@ -227,6 +262,12 @@ class Fetcher:
                 return "skip", ctype or "no content-type"
             if len(resp.content) > MAX_BYTES:
                 return "skip", "too large"
+            if is_bot_check(resp.text) and host not in self.direct_hosts:
+                # Owner rule (2026-12-08): a bot check over the VPN gets one plain request from the home line. A bot
+                # check there too means stop; never a headless browser or solving the challenge (AGENTS.md).
+                retry = await self._home_line_once(url, "bot check")
+                if retry is not None and retry.status_code == 200 and not is_bot_check(retry.text):
+                    resp = retry
             if is_bot_check(resp.text):
                 self.blocked[host] = "bot-check"
                 return "blocked", "bot-check"
