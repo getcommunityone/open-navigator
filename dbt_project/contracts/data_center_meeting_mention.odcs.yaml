@@ -26,7 +26,7 @@ schema:
     name: data_center_meeting_mention_id
     logicalType: string
     physicalType: text
-    description: 'Primary key: md5(video_id | passage_index).'
+    description: 'Primary key: md5(video_id | passage_index) for YouTube rows; md5(''openpublica|'' || meeting_id | passage_index) for Open Publica rows (the source is in the hash; YouTube ids are unchanged because other marts join on them).'
     required: true
     unique: true
     primaryKey: true
@@ -42,17 +42,41 @@ schema:
       mustBe: 0
       dimension: completeness
       severity: error
+  - id: source
+    name: source
+    logicalType: string
+    physicalType: text
+    description: '#2904: where the transcript is from: ''youtube'' (a recording we captioned) or ''openpublica'' (an Open Publica meeting not already read as a YouTube recording; one that is counts once, as the YouTube row).'
+    required: true
+    quality:
+    - type: library
+      metric: invalidValues
+      arguments:
+        validValues:
+        - youtube
+        - openpublica
+      mustBe: 0
+      dimension: conformity
+      severity: error
+  - id: meeting_id
+    name: meeting_id
+    logicalType: string
+    physicalType: text
+    description: Open Publica meeting id (FK meeting_openpublica); null for YouTube rows.
+    relationships:
+    - type: foreignKey
+      to: meeting_openpublica.odcs.yaml#/schema/meeting_openpublica/properties/meeting_id
   - id: video_id
     name: video_id
     logicalType: string
     physicalType: text
-    description: YouTube video id of the meeting recording (the transcript's key).
+    description: 'The meeting key every reader joins on: the YouTube video id, or ''openpublica:'' || meeting_id for Open Publica rows (never null; #2904).'
     required: true
   - id: video_url
     name: video_url
     logicalType: string
     physicalType: text
-    description: Link to the recording.
+    description: 'Link to the recording (Open Publica rows: the meeting video, else its Open Publica page).'
     required: true
   - id: meeting_title
     name: meeting_title

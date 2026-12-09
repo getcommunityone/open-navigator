@@ -221,7 +221,9 @@ def build_vote_queries(
     where = position_where(scope, params)
     base = (
         "FROM data_center_decision d "
-        "JOIN data_center_meeting_position p ON p.event_meeting_id = d.event_meeting_id "
+        # #2904: Open Publica rows have no event_meeting_id (null on both sides), so the video_id meeting key joins them.
+        "JOIN data_center_meeting_position p ON p.event_meeting_id IS NOT DISTINCT FROM d.event_meeting_id "
+        "AND p.video_id IS NOT DISTINCT FROM d.video_id "
         f"WHERE d.votes_for IS NOT NULL AND d.votes_against IS NOT NULL AND d.{col} > 0 AND {where}"
     )
     totals_sql = f"SELECT count(*)::int AS decisions, coalesce(sum(d.{col}), 0)::int AS votes {base}"
@@ -471,7 +473,10 @@ def build_disagreement_queries(scope: JobClaimScope, limit: int, offset: int) ->
     page_sql = (
         "SELECT l.video_id, l.jurisdiction_name, l.state_code, l.meeting_date, l.public_lean, l.official_lean, "
         "l.dc_outcome AS outcome, "
-        "CASE WHEN l.video_id IS NOT NULL THEN 'https://www.youtube.com/watch?v=' || l.video_id END AS video_url "
+        # #2904: an Open Publica meeting (video_id 'openpublica:<id>') links to the recording its mention rows carry.
+        "CASE WHEN l.video_id LIKE 'openpublica:%' THEN (SELECT m.video_url FROM data_center_meeting_mention m "
+        "WHERE m.video_id = l.video_id AND m.video_url IS NOT NULL LIMIT 1) "
+        "WHEN l.video_id IS NOT NULL THEN 'https://www.youtube.com/watch?v=' || l.video_id END AS video_url "
         f"FROM data_center_meeting_lean l WHERE {where_sql} "
         "ORDER BY l.meeting_date DESC NULLS LAST, l.video_id "
         f"LIMIT ${len(page_params) - 1} OFFSET ${len(page_params)}"

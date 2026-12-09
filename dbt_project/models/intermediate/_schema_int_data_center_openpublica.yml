@@ -1,0 +1,83 @@
+version: 2
+
+# #2904: Open Publica transcripts and votes on data centers, read like the YouTube ones.
+models:
+  - name: int_data_center_openpublica__passage
+    description: >
+      Open Publica transcript passages that say "data center" (3-minute cue windows, or 2,500-character windows when
+      the transcript has no timing). Grain: one row per (meeting_id, passage_index). A meeting that is also a YouTube
+      recording read in int_data_center_transcript__passage is left out, so it counts once.
+    columns:
+      - name: meeting_id
+        description: "Open Publica meeting id (FK meeting_openpublica)."
+        data_type: text
+        tests:
+          - not_null
+      - name: passage_index
+        description: "floor(start / 180) for timed transcripts; the 2,500-character window number otherwise."
+        data_type: int
+        tests:
+          - not_null
+      - name: start_seconds
+        description: "Seconds into the recording of the first cue in the passage that says a data center word; null when untimed."
+        data_type: numeric
+      - name: passage_text
+        description: "The transcript's own words for the passage."
+        data_type: text
+        tests:
+          - not_null
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [meeting_id, passage_index]
+
+  - name: int_data_center_openpublica__vote
+    description: >
+      Open Publica recorded votes on a data center item: the vote's own words say a data center word, or a public
+      comment that does is linked to it. Grain: one row per openpublica_meeting_vote_id. A meeting that is also a
+      YouTube recording we read is left out.
+    columns:
+      - name: openpublica_meeting_vote_id
+        description: "Primary key; FK openpublica_meeting_vote."
+        data_type: text
+        tests:
+          - unique
+          - not_null
+      - name: meeting_id
+        description: "Open Publica meeting id (FK meeting_openpublica)."
+        data_type: text
+        tests:
+          - not_null
+      - name: meeting_key
+        description: "'openpublica:' || meeting_id, the video_id the data center marts use."
+        data_type: text
+        tests:
+          - not_null
+
+unit_tests:
+  - name: dc_op_passage_dedup_and_windows
+    model: int_data_center_openpublica__passage
+    given:
+      - input: ref('int_data_center_transcript__passage')
+        format: csv
+        fixture: dc_op_yt_passage_fixture
+      - input: ref('meeting_openpublica')
+        format: csv
+        fixture: dc_op_meeting_fixture
+      - input: ref('stg_openpublica__transcript')
+        format: sql
+        rows: |
+          select 'op-yt'::text as meeting_id, 'We discuss a data center.'::text as transcript_text,
+                 '[{"start": 5, "text": "We discuss a data center."}]'::jsonb as segments
+          union all
+          select 'op-only', 'Residents oppose the data center. Nothing else.',
+                 null::jsonb
+          union all
+          select 'op-timed', 'Hello council. The hyperscale campus is proposed. Next item. No match here.',
+                 '[{"start": 10, "text": "Hello council."}, {"start": 200, "text": "The hyperscale campus is proposed."}, {"start": 205, "text": "Next item."}, {"start": 400, "text": "No match here."}]'::jsonb
+          union all
+          select 'op-none', 'Parking only.', null::jsonb
+    expect:
+      rows:
+        - {meeting_id: op-only, passage_index: 0, start_seconds: null}
+        - {meeting_id: op-timed, passage_index: 1, start_seconds: 200}
