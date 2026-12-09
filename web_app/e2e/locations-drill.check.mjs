@@ -8,7 +8,8 @@
 //   3. /?state=AL&city=Tuscaloosa -> Data center locations -> National: the national map draws its state circles.
 //   4. (#2563) /?state=TX&layer=sites -> click the biggest numbered circle: the street map opens on those sites; zoom
 //      to street level and the sites' names show; "Back to Texas" returns to the county shapes. Then click a single
-//      site: the street map opens on it at street zoom with its name beside the pin.
+//      site: the street map opens on it at street zoom with its name beside the pin. A pin opens the site card (#2813)
+//      and its building popup, which switches to the street map and closes on Esc (#2815).
 // Runs at 1440x900. Exits 1 on a failure.
 //
 //   node e2e/locations-drill.check.mjs [--base http://localhost:5173] [--shots <dir>]
@@ -134,6 +135,17 @@ async function fresh(path) {
   const card = await page.waitForSelector('[data-site-above]', { timeout: WAIT_MS }).then(() => true, () => false)
   const popup = await page.locator('[data-street-drill] .leaflet-popup').count()
   card && popup === 0 ? pass('click a pin on the street map: the site card opens, no popup') : fail(`click a pin: card ${card}, popups ${popup}`)
+  // #2815: "See the building" opens the large popup; it switches to the street map and closes on Esc.
+  if (!(await page.locator('[data-site-building-dialog]').count())) await page.locator('[data-site-above] button').first().click()
+  const dlg = await page.waitForSelector('[data-site-building-dialog]', { timeout: WAIT_MS }).then(() => true, () => false)
+  if (dlg) {
+    await page.locator('[data-building-view="street"]').click()
+    const street = await page.locator('[data-building-view="street"][aria-pressed="true"]').count()
+    await shot(page, 'locations-drill-5-building')
+    await page.keyboard.press('Escape')
+    const gone = await page.waitForSelector('[data-site-building-dialog]', { state: 'detached', timeout: 5000 }).then(() => true, () => false)
+    street && gone ? pass('the building popup opens, switches to the street map and closes on Esc') : fail(`building popup: street ${street}, closed ${gone}`)
+  } else fail('the building popup did not open')
   await page.context().close()
 }
 
