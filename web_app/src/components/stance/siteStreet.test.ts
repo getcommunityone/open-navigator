@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FOCUS_ZOOM, LABEL_ZOOM, OUTLINE_CAP, OUTLINE_ZOOM, diamondPinHtml, labelsShown, outlineStyle, outlinesShown, outlinesToFetch } from './siteStreet'
+import { OUTLINE_FILL, OUTLINE_STROKE, FOCUS_ZOOM, LABEL_ZOOM, OUTLINE_CAP, OUTLINE_ZOOM, diamondPinHtml, labelsShown, outlineStyle, outlinesShown, outlinesToFetch } from './siteStreet'
 import { SITE_INK, SITE_STYLE, type MapSite } from './siteMarkers'
 
 const site = (id: string, lon: number, lat: number, status = 'operating', hasStructure = true): MapSite =>
@@ -50,8 +50,11 @@ describe('which building outlines to fetch (#2563)', () => {
 })
 
 describe('street drill marks (#2563)', () => {
-  it('outlines use the site ink', () => {
-    expect(outlineStyle()).toMatchObject({ color: SITE_INK, fillColor: SITE_INK })
+  it('outlines are amber, not the site ink that blends into the base map, and never teal (#2813)', () => {
+    expect(outlineStyle()).toMatchObject({ color: OUTLINE_STROKE, fillColor: OUTLINE_FILL })
+    expect(OUTLINE_STROKE).not.toBe(SITE_INK)
+    expect(OUTLINE_FILL).not.toBe(SITE_INK)
+    expect(outlineStyle().fillOpacity).toBeGreaterThanOrEqual(0.4)
   })
   it('pins are the county map diamonds, coloured by status', () => {
     for (const status of ['operating', 'under_construction', 'planned'] as const) {

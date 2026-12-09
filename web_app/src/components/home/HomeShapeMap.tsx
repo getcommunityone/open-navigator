@@ -41,9 +41,9 @@ import { useMapCardSlot } from '../stance/MapCardSlot'
 import { splitCountyKey } from '../stance/countyMapKey'
 import { layerNote, ownLayer, parseLayer, resolveLayer, type PickableLayer } from '../stance/mapLayer'
 import { mergePositionPlaces, stateHasRecord } from '../stance/positionPlaces'
-import { SITE_INK, STATE_BUBBLE_KEY, drawableSites, featCentre, siteCredit, siteKey, stateSiteBubbles, type MapSite } from '../stance/siteMarkers'
+import { STATE_BUBBLE_KEY, drawableSites, featCentre, siteCredit, siteKey, stateSiteBubbles, type MapSite } from '../stance/siteMarkers'
 import { OUTLINE_CREDIT } from '../stance/siteDetails'
-import { OUTLINE_KEY_LABEL } from '../stance/siteStreet'
+import { OUTLINE_KEY_LABEL, OUTLINE_STROKE } from '../stance/siteStreet'
 
 // #2563: the street drill loads Leaflet only when a reader opens it, so the home page's first load stays light.
 const SiteStreetMap = lazy(() => import('../stance/SiteStreetMap'))
@@ -550,7 +550,7 @@ export default function HomeShapeMap(p: Props) {
   )
   const siteCardNode = siteCard.sites && (
     <div className="map-hover-wrap" onMouseEnter={keepCard} onMouseLeave={hideSoon}>
-      <SiteCard sites={siteCard.sites} onClose={siteCard.close} />
+      <SiteCard sites={siteCard.sites} onClose={siteCard.close} aboveOpen={Boolean(street)} />
     </div>
   )
   const cardShown = siteCardNode || quoteCardShown
@@ -578,7 +578,7 @@ export default function HomeShapeMap(p: Props) {
   const focusKey: LegendItem[] = mine && !showSites ? [{ key: 'focus', label: `${p.scopeCity}’s county`, color: '#0f172a', shape: 'box' }] : []
   const { key: baseLegend, reading: readingKey } = nationalPlain ? { key: siteBubbles.length ? [STATE_BUBBLE_KEY] : [], reading: [] as LegendItem[] } : showSites ? { key: siteKey(siteMarks.map((m) => m.site)), reading: [] as LegendItem[] } : splitCountyKey([...focusKey, ...fullKey], anySide)
   // #2563: on the street drill the key gains the building outline once one is drawn (never before: no colour without data).
-  const legend: LegendItem[] = street && outlineCount > 0 ? [...baseLegend, { key: 'site-outline', label: OUTLINE_KEY_LABEL, color: SITE_INK, shape: 'box' }] : baseLegend
+  const legend: LegendItem[] = street && outlineCount > 0 ? [...baseLegend, { key: 'site-outline', label: OUTLINE_KEY_LABEL, color: OUTLINE_STROKE, shape: 'box' }] : baseLegend
 
   const divergentStates = p.compare === 'divergence' ? new Set([...stanceBy].filter(([, s]) => s.readingDivergent).map(([c]) => c)) : new Set<string>()
   const divergentCounties = p.compare === 'divergence' ? divergentAreas(p.divergence, 'county') : new Map<string, never>()
@@ -907,7 +907,7 @@ export default function HomeShapeMap(p: Props) {
           {street && mapState && (
             <div className="absolute inset-0 z-10 bg-white" data-street-drill="">
               <Suspense fallback={<p className="stance-note" role="status">Loading the street map…</p>}>
-                <SiteStreetMap sites={siteList} fitSites={street.fit} centreSiteId={street.centre} scopeLabel={stateName(mapState)} height="100%" onOutlineCount={setOutlineCount} />
+                <SiteStreetMap sites={siteList} fitSites={street.fit} centreSiteId={street.centre} scopeLabel={stateName(mapState)} height="100%" onOutlineCount={setOutlineCount} onPickSite={(s) => siteCard.pick([s])} />
               </Suspense>
               <button
                 type="button"

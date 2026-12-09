@@ -8,8 +8,8 @@ import './QuoteCard.css'
 const SiteSatellite = lazy(() => import('./SiteSatellite'))
 
 /** #2641: for one site with coordinates, a satellite map opened on request and two plain Google Maps links. */
-function FromAbove({ site }: { site: MapSite }) {
-  const [open, setOpen] = useState(false)
+function FromAbove({ site, initiallyOpen = false }: { site: MapSite; initiallyOpen?: boolean }) {
+  const [open, setOpen] = useState(initiallyOpen)
   const sat = googleSatelliteUrl(site.latitude, site.longitude)
   const dir = googleDirectionsUrl(site.latitude, site.longitude)
   if (!sat || !dir || site.latitude == null || site.longitude == null) return null
@@ -76,7 +76,8 @@ function ShelterRow({ s }: { s: MapSite }) {
  * The card a data center site mark opens (#2483): each site's name, operator, status, city and a link to its source,
  * leaving out any field the inventory doesn't hold. It sits in the map's existing card slot.
  */
-export default function SiteCard({ sites, onClose }: { sites: readonly MapSite[]; onClose?: () => void }) {
+/** `aboveOpen` (#2813): a single site with a matched building opens with its view from above, outline drawn. */
+export default function SiteCard({ sites, onClose, aboveOpen = false }: { sites: readonly MapSite[]; onClose?: () => void; aboveOpen?: boolean }) {
   if (sites.length === 0) return null
   const jobs = sites.every((s) => s.status === 'job_center')
   const shelters = jobs || sites.every((s) => s.status === 'shelter')
@@ -114,7 +115,7 @@ export default function SiteCard({ sites, onClose }: { sites: readonly MapSite[]
                     {s.sourceName ? `Source: ${s.sourceName}` : 'Source'}
                   </a>
                 )}
-                {sites.length === 1 && <FromAbove site={s} />}
+                {sites.length === 1 && <FromAbove key={s.id} site={s} initiallyOpen={aboveOpen && !!s.hasStructure} />}
               </li>
             )
           })}

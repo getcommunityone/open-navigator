@@ -26,12 +26,15 @@ import { FOCUS_ZOOM, diamondPinHtml, labelsShown, outlineStyle, outlinesShown, o
 
 const diamondIcon = (status: string) => L.divIcon({ className: 'site-diamond-icon', html: diamondPinHtml(status), iconSize: [14, 14], iconAnchor: [7, 7], popupAnchor: [0, -8], tooltipAnchor: [8, 0] })
 
-function Sites({ sites, focusSiteId, onOpenSite }: { sites: ReturnType<typeof drawableSites>; focusSiteId: string | null; onOpenSite?: (id: string | null) => void }) {
+function Sites({ sites, focusSiteId, onOpenSite, onPickSite }: { sites: ReturnType<typeof drawableSites>; focusSiteId: string | null; onOpenSite?: (id: string | null) => void; onPickSite?: (site: MapSite) => void }) {
   const map = useMap()
   const groupRef = useRef<L.MarkerClusterGroup | null>(null)
   const markersRef = useRef<Map<string, L.Marker>>(new Map())
   const openRef = useRef(onOpenSite)
   openRef.current = onOpenSite
+  const pickRef = useRef(onPickSite)
+  pickRef.current = onPickSite
+  const picks = Boolean(onPickSite)
 
   useEffect(() => {
     const group = L.markerClusterGroup({
@@ -45,12 +48,17 @@ function Sites({ sites, focusSiteId, onOpenSite }: { sites: ReturnType<typeof dr
       const m = L.marker([s.latitude, s.longitude], { icon: diamondIcon(s.status), title: s.name })
       // The name beside the pin; the wrapper's `site-labels-on` class shows it only when zoomed in (LABEL_ZOOM).
       m.bindTooltip(s.name, { permanent: true, direction: 'right', className: 'site-name-label', interactive: false })
-      m.bindPopup(
-        () => sitePopupHtml({ name: s.name, operator: s.operator, status: s.status, city: s.city ?? null, address: s.address ?? null, stateCode: s.stateCode ?? null, sourceName: s.sourceName, sourceUrl: s.sourceUrl ?? null }),
-        MAP_POPUP_OPTIONS,
-      )
-      m.on('popupopen', () => openRef.current?.(s.id))
-      m.on('popupclose', () => openRef.current?.(null))
+      if (picks) {
+        // #2813: the page shows the site card instead (capacity, sources, the view from above); no popup as well.
+        m.on('click', () => pickRef.current?.(s))
+      } else {
+        m.bindPopup(
+          () => sitePopupHtml({ name: s.name, operator: s.operator, status: s.status, city: s.city ?? null, address: s.address ?? null, stateCode: s.stateCode ?? null, sourceName: s.sourceName, sourceUrl: s.sourceUrl ?? null }),
+          MAP_POPUP_OPTIONS,
+        )
+        m.on('popupopen', () => openRef.current?.(s.id))
+        m.on('popupclose', () => openRef.current?.(null))
+      }
       markers.set(s.id, m)
     }
     map.addLayer(group)
@@ -59,11 +67,11 @@ function Sites({ sites, focusSiteId, onOpenSite }: { sites: ReturnType<typeof dr
     markersRef.current = markers
     return () => {
       // A rebuild isn't the reader closing a site: drop the handlers before the popup closes with its layer.
-      for (const m of markers.values()) m.off('popupclose').off('popupopen')
+      for (const m of markers.values()) m.off('popupclose').off('popupopen').off('click')
       map.removeLayer(group)
       groupRef.current = null
     }
-  }, [map, sites])
+  }, [map, sites, picks])
 
   // A linked site (`?site=`): zoom to it at street level and open its popup.
   useEffect(() => {
@@ -93,8 +101,10 @@ function ZoomWatch({ onZoom }: { onZoom: (z: number) => void }) {
 }
 
 /** The matched building outlines for the sites in view, at street zoom (#2563). */
-function Outlines({ sites, onCount }: { sites: ReturnType<typeof drawableSites>; onCount?: (n: number) => void }) {
+function Outlines({ sites, onCount, onPickSite }: { sites: ReturnType<typeof drawableSites>; onCount?: (n: number) => void; onPickSite?: (site: MapSite) => void }) {
   const map = useMap()
+  const pickRef = useRef(onPickSite)
+  pickRef.current = onPickSite
   const qc = useQueryClient()
   const layer = useRef<L.LayerGroup>(L.layerGroup())
   const drawn = useRef<Map<string, L.GeoJSON>>(new Map())
@@ -118,7 +128,8 @@ function Outlines({ sites, onCount }: { sites: ReturnType<typeof drawableSites>;
             const site = byId.get(id)
             if (!site || drawn.current.has(id) || !st?.footprint) return
             const g = L.geoJSON(st.footprint as never, { style: outlineStyle(), interactive: true })
-            g.bindPopup(() => sitePopupHtml({ name: site.name, operator: site.operator, status: site.status, city: site.city ?? null, address: site.address ?? null, stateCode: site.stateCode ?? null, sourceName: site.sourceName, sourceUrl: site.sourceUrl ?? null }), MAP_POPUP_OPTIONS)
+            if (pickRef.current) g.on('click', () => pickRef.current?.(site))
+            else g.bindPopup(() => sitePopupHtml({ name: site.name, operator: site.operator, status: site.status, city: site.city ?? null, address: site.address ?? null, stateCode: site.stateCode ?? null, sourceName: site.sourceName, sourceUrl: site.sourceUrl ?? null }), MAP_POPUP_OPTIONS)
             g.addTo(group)
             drawn.current.set(id, g)
             onCount?.(drawn.current.size)
@@ -144,6 +155,7 @@ export default function SiteStreetMap({
   fitSites,
   centreSiteId = null,
   onOutlineCount,
+  onPickSite,
   height = 'min(70vh, 560px)',
 }: {
   sites: readonly MapSite[]
@@ -155,6 +167,8 @@ export default function SiteStreetMap({
   /** #2563: open centred on this site at street zoom, without opening its popup (its name and outline show). */
   centreSiteId?: string | null
   onOutlineCount?: (n: number) => void
+  /** #2813: a pin or building click hands the site to the page (its site card) instead of opening a popup. */
+  onPickSite?: (site: MapSite) => void
   height?: string
 }) {
   const drawn = useMemo(() => drawableSites(sites), [sites])
@@ -191,8 +205,8 @@ export default function SiteStreetMap({
             way the reader can zoom back out to the state (slack). */}
         <FitAndFloor bounds={centre ? toBounds([centre.latitude, centre.longitude, centre.latitude, centre.longitude]) : bounds} maxZoom={centre ? FOCUS_ZOOM : fitSites?.length ? 16 : 12} slack={fitSites?.length || centre ? 8 : 1} />
         <ZoomWatch onZoom={setZoom} />
-        <Sites sites={drawn} focusSiteId={focusSiteId} onOpenSite={onOpenSite} />
-        <Outlines sites={drawn} onCount={onOutlineCount} />
+        <Sites sites={drawn} focusSiteId={focusSiteId} onOpenSite={onOpenSite} onPickSite={onPickSite} />
+        <Outlines sites={drawn} onCount={onOutlineCount} onPickSite={onPickSite} />
       </MapContainer>
     </div>
   )
