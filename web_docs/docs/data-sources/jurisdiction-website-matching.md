@@ -15,6 +15,7 @@ description: How official website URLs attach to cities, towns, counties and sch
 - Wikidata;
 - each state's own local-government directory, reached from USA.gov (`state_directory`, #2585);
 - the English Wikipedia infobox (`wikipedia`, #2758);
+- the owner's Google lookup, only answers reviewed official (`owner_lookup`, #2770; see [Google website lookup](./google-website-lookup.md)), ranked after every other source;
 - the curated override seed.
 
 It attaches each URL to one row of `int_jurisdictions`. The `jurisdictions` mart then serves the best URL per jurisdiction as `website_url`.
