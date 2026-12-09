@@ -889,7 +889,7 @@ export default function HomeShapeMap(p: Props) {
       {cardSlotPortal(slot, cardShown)}
       {/* #2518: the hover hint is not drawn (the card and the key say it); a touch screen keeps its one tap line. */}
       {touch && (
-        <p className="mt-1 text-xs leading-snug text-stone-600" aria-live="off">
+        <p className="mt-1 text-sm leading-snug text-stone-700" aria-live="off">
           {mapState ? 'Tap a county to see its numbers.' : 'Tap a state to fly into its counties.'}
         </p>
       )}

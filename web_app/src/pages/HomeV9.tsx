@@ -122,7 +122,9 @@ html { scroll-behavior: smooth; }
 .v9 .home-story-map .chart-frame-title { text-wrap: balance; }
 .v9 .home-story-start { text-wrap: balance; }
 .v9 .home-outcomes-h { font-size: 14px; }
-.v9 .home-outcome-eyebrow { font-size: 13px; }
+/* #2679: the tiles' eyebrow and line at 14px, like the rest of the hero column. */
+.v9 .home-outcome-eyebrow { font-size: 14px; }
+.v9 .home-outcome-line { font-size: 14px; }
 /* #2635: the map's colour key at a readable size (ChartFrame draws it at 11px). */
 .v9 .home-story-map .chart-frame-legend { font-size: 14px; line-height: 1.35; }
 /* The state's county map (#1307) fits the first screen like the national map: capped by height, centred. */
