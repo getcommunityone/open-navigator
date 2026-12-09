@@ -21,6 +21,10 @@ Downstream: LLM context, QA dashboards, ``export_jurisdiction_mapping_quality_js
 Latest matching ``public.jurisdiction_acs`` row (by ``acs_vintage_year``) adds ``acs_population_tier`` (B01003 size class)
 and ``acs_income_level`` (B19013 bucket) for county / municipality / school_district GEOIDs.
 
+``township`` rows (towns and townships) are included since #2759. ``is_government`` marks real governments
+(``funcstat`` A/B/C; the quality page counts only these by default). ``has_state_directory_source`` flags the
+state-directory website source (#2585).
+
 ``has_youtube_channel`` / ``youtube_channel_url`` come from golden verified rows in
 ``intermediate.int_events_channels`` (county / municipality only; migration 071).
 */
@@ -68,7 +72,7 @@ WITH base AS (
     FROM {{ ref('int_jurisdictions') }} j
     LEFT JOIN {{ ref('int_jurisdiction_websites') }} s
         ON s.jurisdiction_id = j.jurisdiction_id
-    WHERE j.jurisdiction_type IN ('county', 'municipality', 'school_district', 'state')
+    WHERE j.jurisdiction_type IN ('county', 'municipality', 'township', 'school_district', 'state')
 ),
 
 flags AS (
@@ -79,6 +83,7 @@ flags AS (
         BOOL_OR(website_source = 'nces_directory') AS has_nces_row,
         BOOL_OR(website_source = 'gsa') AS has_gsa_row,
         BOOL_OR(website_source = 'league') AS has_league_row,
+        BOOL_OR(website_source = 'state_directory') AS has_state_directory_row,
         BOOL_OR(website_source = 'wikidata') AS has_wikidata_row,
         BOOL_OR(website_source = 'override') AS has_override_row,
         COUNT(*) FILTER (WHERE website_url IS NOT NULL AND BTRIM(website_url) <> '') AS n_url_rows
@@ -123,6 +128,7 @@ picked AS (
         j.jurisdiction_type,
         j.geoid,
         j.lsad,
+        j.funcstat,
         p.primary_website_url,
         p.primary_website_source,
         p.primary_website_record_key,
@@ -132,6 +138,7 @@ picked AS (
         COALESCE(f.has_nces_row, FALSE) AS has_nces_directory_source,
         COALESCE(f.has_gsa_row, FALSE) AS has_gsa_source,
         COALESCE(f.has_league_row, FALSE) AS has_league_source,
+        COALESCE(f.has_state_directory_row, FALSE) AS has_state_directory_source,
         COALESCE(f.has_wikidata_row, FALSE) AS has_wikidata_source,
         COALESCE(f.has_override_row, FALSE) AS has_override_source,
         COALESCE(f.n_url_rows, 0)::BIGINT AS n_website_candidate_rows,
@@ -140,7 +147,7 @@ picked AS (
     FROM {{ ref('int_jurisdictions') }} j
     LEFT JOIN flags f ON f.jurisdiction_id = j.jurisdiction_id
     LEFT JOIN primary_pick p ON p.jurisdiction_id = j.jurisdiction_id
-    WHERE j.jurisdiction_type IN ('county', 'municipality', 'school_district', 'state')
+    WHERE j.jurisdiction_type IN ('county', 'municipality', 'township', 'school_district', 'state')
 ),
 
 {% if int_events_channels_jurisdiction_exists() %}
@@ -242,6 +249,13 @@ SELECT
     picked.state_code,
     picked.jurisdiction_type,
     picked.geoid,
+    /* Real government (#2759): Census functional status active (A/B/C) for counties, cities and towns,
+       E for school districts, and every state. Census-designated places (S) have no government. */
+    CASE
+        WHEN picked.jurisdiction_type = 'state' THEN TRUE
+        WHEN picked.jurisdiction_type = 'school_district' THEN COALESCE(picked.funcstat = 'E', FALSE)
+        ELSE COALESCE(picked.funcstat IN ('A', 'B', 'C'), FALSE)
+    END AS is_government,
     picked.primary_website_url,
     picked.primary_website_source,
     picked.primary_website_record_key,
@@ -252,6 +266,7 @@ SELECT
     picked.has_nces_directory_source,
     picked.has_gsa_source,
     picked.has_league_source,
+    picked.has_state_directory_source,
     picked.has_wikidata_source,
     picked.has_override_source,
     picked.n_website_candidate_rows,

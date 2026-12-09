@@ -112,6 +112,7 @@ type SummaryRow = {
   primary_from_nces_directory?: number
   primary_from_gsa?: number
   primary_from_league?: number
+  primary_from_state_directory?: number
   primary_from_wikidata?: number
   primary_from_override?: number
   with_youtube_channel?: number
@@ -136,6 +137,7 @@ type MunicipalityPlaceSummaryRow = {
   primary_from_nces_directory?: number
   primary_from_gsa?: number
   primary_from_league?: number
+  primary_from_state_directory?: number
   primary_from_wikidata?: number
   primary_from_override?: number
   with_youtube_channel?: number
@@ -321,6 +323,7 @@ export type QualityPayload = {
           primary_from_nces_directory?: number
           primary_from_gsa?: number
           primary_from_league?: number
+          primary_from_state_directory?: number
           primary_from_wikidata?: number
           primary_from_override?: number
         }[]
@@ -334,6 +337,7 @@ export type QualityPayload = {
           primary_from_nces_directory?: number
           primary_from_gsa?: number
           primary_from_league?: number
+          primary_from_state_directory?: number
           primary_from_wikidata?: number
           primary_from_override?: number
         }[]
@@ -444,19 +448,19 @@ const ENTITY_META: Record<
     label: 'Cities',
     icon: '🏙',
     accentVar: '--jmq-amber',
-    sourceKeys: ['uscm', 'league', 'gsa', 'wikidata', 'override'],
+    sourceKeys: ['uscm', 'league', 'state_directory', 'gsa', 'wikidata', 'override'],
   },
   towns: {
-    label: 'Towns & Villages',
+    label: 'Towns & Townships',
     icon: '🏘',
     accentVar: '--jmq-red',
-    sourceKeys: ['gsa', 'wikidata', 'override'],
+    sourceKeys: ['gsa', 'league', 'state_directory', 'wikidata', 'override'],
   },
   counties: {
     label: 'Counties',
     icon: '🗺',
     accentVar: '--jmq-teal',
-    sourceKeys: ['naco', 'gsa', 'wikidata', 'override'],
+    sourceKeys: ['naco', 'gsa', 'state_directory', 'wikidata', 'override'],
   },
   schools: {
     label: 'School Districts',
@@ -559,6 +563,7 @@ function aggregateMuniPrimaryFrom(
     primary_from_nces_directory: 0,
     primary_from_gsa: 0,
     primary_from_league: 0,
+    primary_from_state_directory: 0,
     primary_from_wikidata: 0,
     primary_from_override: 0,
   }
@@ -570,6 +575,7 @@ function aggregateMuniPrimaryFrom(
     sums.primary_from_nces_directory += Number(r.primary_from_nces_directory ?? 0)
     sums.primary_from_gsa += Number(r.primary_from_gsa ?? 0)
     sums.primary_from_league += Number(r.primary_from_league ?? 0)
+    sums.primary_from_state_directory += Number(r.primary_from_state_directory ?? 0)
     sums.primary_from_wikidata += Number(r.primary_from_wikidata ?? 0)
     sums.primary_from_override += Number(r.primary_from_override ?? 0)
   }
@@ -617,6 +623,8 @@ function metricsFromRollupRow(row: StateRollupRow): {
     row.pct_with_primary_website != null ? Number(row.pct_with_primary_website) : total > 0 ? (100 * withUrl) / total : 0
   return { total, withUrl, pct, syntaxErr: 0, touch: null }
 }
+
+const TOWN_MUNICIPALITY_KINDS = ['incorporated_other', 'unknown', 'census_designated_place']
 
 function entityMetrics(
   entity: EntityKey,
@@ -668,9 +676,14 @@ function entityMetrics(
       touch: row,
     }
   }
-  const agg = aggregateMuniKinds(muniRows, ['incorporated_other', 'unknown', 'census_designated_place'])
-  const syntaxErr = Math.max(0, agg.withUrl - agg.syntaxOk)
-  return { total: agg.total, withUrl: agg.withUrl, pct: agg.pct, syntaxErr, touch: null }
+  // Towns slice: non-city municipalities (villages, boroughs, towns) plus townships; governments only.
+  const agg = aggregateMuniKinds(muniRows, TOWN_MUNICIPALITY_KINDS)
+  const township = summaryByType.find((x) => x.jurisdiction_type === 'township')
+  const total = agg.total + Number(township?.total_jurisdictions ?? 0)
+  const withUrl = agg.withUrl + Number(township?.with_primary_website ?? 0)
+  const syntaxOk = agg.syntaxOk + Number(township?.with_primary_url_syntax_ok ?? 0)
+  const pct = total > 0 ? (100 * withUrl) / total : 0
+  return { total, withUrl, pct, syntaxErr: Math.max(0, withUrl - syntaxOk), touch: null }
 }
 
 function youtubeEntityMetrics(
@@ -702,7 +715,7 @@ function youtubeEntityMetrics(
   let total = 0
   let withChannel = 0
   for (const r of muniRows ?? []) {
-    if (!['incorporated_other', 'unknown', 'census_designated_place'].includes(r.municipality_place_kind)) continue
+    if (!TOWN_MUNICIPALITY_KINDS.includes(r.municipality_place_kind)) continue
     total += Number(r.total_jurisdictions)
     withChannel += Number(r.with_youtube_channel ?? 0)
   }
@@ -737,6 +750,7 @@ const PRIMARY_SOURCE_DEFS: {
     | 'primary_from_nces_directory'
     | 'primary_from_gsa'
     | 'primary_from_league'
+    | 'primary_from_state_directory'
     | 'primary_from_wikidata'
     | 'primary_from_override'
   >
@@ -748,6 +762,7 @@ const PRIMARY_SOURCE_DEFS: {
   { sourceKey: 'nces_directory', field: 'primary_from_nces_directory', label: 'NCES', fill: '#117a72' },
   { sourceKey: 'gsa', field: 'primary_from_gsa', label: 'GSA', fill: '#9a6700' },
   { sourceKey: 'league', field: 'primary_from_league', label: 'League', fill: '#8250df' },
+  { sourceKey: 'state_directory', field: 'primary_from_state_directory', label: 'State directory', fill: '#bf3989' },
   { sourceKey: 'wikidata', field: 'primary_from_wikidata', label: 'Wikidata', fill: '#990055' },
   { sourceKey: 'override', field: 'primary_from_override', label: 'Override', fill: '#116329' },
 ]
@@ -988,6 +1003,7 @@ type EntityAcsBucketRow = {
   primary_from_nces_directory?: number
   primary_from_gsa?: number
   primary_from_league?: number
+  primary_from_state_directory?: number
   primary_from_wikidata?: number
   primary_from_override?: number
 }
@@ -2203,8 +2219,25 @@ export default function EntityQualityDashboard({
     if (filteredRollupRow) return null
     if (entity === 'state') return summaryByType.find((x) => x.jurisdiction_type === 'state') ?? null
     if (entity === 'cities') return muniRows?.find((x) => x.municipality_place_kind === 'incorporated_city') ?? null
-    if (entity === 'towns')
-      return aggregateMuniPrimaryFrom(muniRows, ['incorporated_other', 'unknown', 'census_designated_place'])
+    if (entity === 'towns') {
+      const munis = aggregateMuniPrimaryFrom(muniRows, TOWN_MUNICIPALITY_KINDS)
+      const township = summaryByType.find((x) => x.jurisdiction_type === 'township')
+      if (!munis || !township) return munis ?? township ?? null
+      const sum = (f: (typeof PRIMARY_SOURCE_DEFS)[number]['field']) => Number(munis[f] ?? 0) + Number(township[f] ?? 0)
+      return {
+        ...munis,
+        total_jurisdictions: Number(munis.total_jurisdictions) + Number(township.total_jurisdictions),
+        with_primary_website: Number(munis.with_primary_website) + Number(township.with_primary_website),
+        primary_from_naco: sum('primary_from_naco'),
+        primary_from_uscm: sum('primary_from_uscm'),
+        primary_from_nces_directory: sum('primary_from_nces_directory'),
+        primary_from_gsa: sum('primary_from_gsa'),
+        primary_from_league: sum('primary_from_league'),
+        primary_from_state_directory: sum('primary_from_state_directory'),
+        primary_from_wikidata: sum('primary_from_wikidata'),
+        primary_from_override: sum('primary_from_override'),
+      }
+    }
     if (entity === 'counties') return summaryByType.find((x) => x.jurisdiction_type === 'county') ?? null
     if (entity === 'schools') return summaryByType.find((x) => x.jurisdiction_type === 'school_district') ?? null
     return null
@@ -2283,7 +2316,7 @@ export default function EntityQualityDashboard({
     const fromLeague = Number(sourceRateRow?.primary_from_league ?? 0)
     const fromUscm = Number(sourceRateRow?.primary_from_uscm ?? 0)
     if (entity === 'towns')
-      return `${fmt(miss)} incorporated towns/CDPs/unknown-LSAD rows still lack a primary URL (${(100 - pct).toFixed(1)}% gap). GSA and Wikidata (P856) cover part of the long tail; gaps are usually no official website in any source.`
+      return `${fmt(withUrl)} of ${fmt(total)} town and township governments have a primary URL (${pct.toFixed(1)}%); ${fmt(miss)} still lack one. State directories supply ${fmt(Number(sourceRateRow?.primary_from_state_directory ?? 0))} of them, GSA and Wikidata (P856) cover part of the rest; gaps are usually no official website in any source.`
     if (entity === 'cities')
       return `Incorporated cities sit near ${pct.toFixed(1)}% coverage (${fmt(withUrl)} of ${fmt(total)}). Primaries come from GSA (${fmt(fromGsa)}), Wikidata official sites (${fmt(fromWikidata)}), League (${fmt(fromLeague)}), and USCM (${fmt(fromUscm)}). ${fmt(miss)} cities still have no URL — often no Wikidata P856 and no directory match (Wikipedia articles are not used).`
     if (entity === 'counties')
@@ -2461,6 +2494,9 @@ export default function EntityQualityDashboard({
         </div>
       ) : null}
 
+      <p className="mb-2 text-xs text-[var(--jmq-text-muted)]" data-testid="jmq-governments-only-note">
+        Counts governments only. Census-designated places have no government, so they are left out of every total.
+      </p>
       <div className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
         {(Object.keys(ENTITY_META) as EntityKey[]).map((ek) => {
           const m = ek === 'state' ? stateGovMetrics(stateQualityRows) : entityMetrics(ek, summaryByType, muniRows)
@@ -2974,7 +3010,7 @@ export default function EntityQualityDashboard({
             {entity === 'cities'
               ? 'Incorporated cities only — each city’s ACS population size.'
               : entity === 'towns'
-                ? 'Towns, villages, and CDPs only.'
+                ? 'Towns, villages, and townships only.'
                 : entity === 'counties'
                   ? 'Counties only.'
                   : 'School districts only.'}{' '}
@@ -3005,7 +3041,7 @@ export default function EntityQualityDashboard({
             {entity === 'cities'
               ? 'Incorporated cities only.'
               : entity === 'towns'
-                ? 'Towns, villages, and CDPs only.'
+                ? 'Towns, villages, and townships only.'
                 : entity === 'counties'
                   ? 'Counties only.'
                   : 'School districts only.'}{' '}
