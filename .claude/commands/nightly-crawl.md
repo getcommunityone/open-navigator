@@ -244,19 +244,6 @@ If either fails, **stop before step 5 (Publish to Neon)** until you rebuild `int
 `trending_term`, and `trending_term_evidence` together in order (`sync_public_to_neon` includes both tables in
 `CIVIC_SERVING` and has no `--exclude` flag, so leaving them out requires an explicit `--only` list without them).
 
-Then rebuild the website matching quality page (#2759). It selects its models by name, so it rebuilds nothing else, and
-nothing published reads it: if it fails, report the failing node and go on to publish.
-
-```bash
-cd dbt_project && .venv_dbt/bin/dbt build --select int_jurisdiction_websites jurisdiction_mapping_analysis \
-  jurisdiction_mapping_analysis_sources dq_jurisdiction_mapping_summary dq_jurisdiction_mapping_summary_municipality_places \
-  dq_jurisdiction_mapping_summary_by_acs_population_tier dq_jurisdiction_mapping_summary_by_acs_income_level
-.venv/bin/python -m ingestion.jurisdictions.mapping.export_quality_json
-```
-
-Report the governments with a website for `township` and `municipality` from
-`gold.jurisdiction_mapping_analysis WHERE is_government`.
-
 Then rebuild the list of places the news names (#1784). It selects its five models by name, so it rebuilds nothing
 else, and nothing published reads them: if it fails, report the failing node and go on to publish.
 
