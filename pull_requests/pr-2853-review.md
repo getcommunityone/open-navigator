@@ -1,57 +1,20 @@
 ---
 pr: 2853
-branch: feat/2847-request-response-categories
-title: "feat(admin): data-request response categories: referred elsewhere and bounced"
-author: jcbowyer
-reviewed_at: 2026-12-09
-reviewer: github-actions
-head_sha: 54037c4e430c4afaae09ad09e8af575c2a4d5e27
+issue: 2847
 verdict: approve
 ---
 
-# PR Review: feat(admin): data-request response categories: referred elsewhere and bounced
+# PR #2853 review
 
-## Summary
+Reviewed against `.claude/review-rubric.md`.
 
-Automated review (#648) for PR #2853 on `feat/2847-request-response-categories`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+- **Issue and branch:** `feat/2847-request-response-categories`, `Closes #2847`. The issue has all four parts.
+- **Scans:** no secrets, no fabricated data, no personal data (the docs name no person), no data changes. The two labels are new GitHub labels; nothing is deleted.
+- **Correctness:**
+  - `_STATUS_PRECEDENCE` puts `referred` above `replied` (a referral is a finished answer) and below `granted` and `declined`. `bounced` sits below `sent`, so a request that bounced on one address but went through on another reads `sent`, which matches #2568. Each case has a test.
+  - `Status`, `DataRequestStatus`, `STATUS_LABEL` and `api.types.ts` all list the same nine values. `STATUS_LABEL` is a `Record<DataRequestStatus, string>`, so tsc would fail on a missing label.
+  - Nothing sends anything; the route still only reads GitHub (AGENTS.md "Contact").
+- **Verification:** `pytest tests/test_api_data_requests.py` (6 passed), `ruff check` clean, `tsc --noEmit` clean. CI: Frontend Build, Documentation Build, Backend Tests and API Types all pass on 54037c4e4.
+- **Docs:** `web_docs/docs/development/data-requests.md` gains the "Response categories" table and the bounce rule, in the same PR.
 
-## Scope of Change
-
-- `api/routes/data_requests.py`
-- `tests/test_api_data_requests.py`
-- `web_app/src/api/dataRequests.ts`
-- `web_app/src/lib/api.types.ts`
-- `web_app/src/pages/DataRequestsAdminPage.tsx`
-- `web_docs/docs/development/data-requests.md`
-
-## CI Status
-
-See the PR checks on `54037c4e430c`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
-
-## Findings
-
-### 🔴 Blocking (Critical)
-
-None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+No blocking findings.
