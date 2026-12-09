@@ -1021,6 +1021,54 @@ state_directory_rows AS (
     LEFT JOIN {{ ref('int_jurisdictions') }} j ON j.jurisdiction_id = d.jurisdiction_id
 ),
 
+-- #2758: the website in each place's English Wikipedia infobox, matched on its GNIS id (exact, no names).
+-- Many townships' sites are named only there, not in Wikidata (P856). Active governments only, and not:
+-- social or archive links; a URL Wikipedia gives to 3+ places (a shared county or portal page); a town's or
+-- township's URL that is its county's own infobox URL.
+wikipedia_candidates AS (
+    SELECT
+        j.jurisdiction_id, j.jurisdiction_type, j.name, j.state_code, j.state, w.website_url,
+        LOWER(REGEXP_REPLACE(REGEXP_REPLACE(w.website_url, '^https?://(www\.)?', '', 'i'), '/+$', '')) AS url_norm
+    FROM (
+        SELECT DISTINCT ON (gnis_id, website_url) gnis_id, website_url
+        FROM {{ source('bronze', 'bronze_wikipedia_jurisdiction_website') }}
+        WHERE website_url ~* '^https?://[^/]+\.[^/]+'
+          AND website_url !~* '^https?://([^/]*\.)?(facebook\.com|web\.archive\.org)(/|$)'
+        ORDER BY gnis_id, website_url, article_title
+    ) w
+    JOIN {{ ref('int_jurisdictions') }} j
+        ON NULLIF(LTRIM(j.ansicode, '0'), '') = w.gnis_id
+       AND j.jurisdiction_type IN ('municipality', 'township', 'county')
+       AND j.funcstat IN ('A', 'B', 'C', 'G')
+),
+
+wikipedia_rows AS (
+    SELECT
+        'wikipedia|' || c.jurisdiction_id || '|' || md5(c.website_url)    AS website_record_key,
+        'wikipedia'                                                      AS website_source,
+        NULLIF(LOWER(TRIM((regexp_match(regexp_replace(c.website_url, '^https?://', '', 'i'), '^([^/?#]+)'))[1])), '')
+                                                                         AS domain_name,
+        c.website_url,
+        CAST(NULL AS VARCHAR)                                            AS domain_type,
+        c.jurisdiction_type                                              AS jurisdiction_category,
+        c.name                                                           AS organization_name,
+        CAST(NULL AS VARCHAR)                                            AS agency,
+        CAST(NULL AS VARCHAR)                                            AS city,
+        c.state_code,
+        c.state,
+        c.jurisdiction_id,
+        CURRENT_TIMESTAMP                                                AS ingestion_date,
+        CURRENT_TIMESTAMP                                                AS transformed_at
+    FROM wikipedia_candidates c
+    WHERE c.url_norm NOT IN (
+            SELECT url_norm FROM wikipedia_candidates GROUP BY url_norm HAVING COUNT(*) >= 3
+        )
+      AND (
+            c.jurisdiction_type = 'county'
+            OR c.url_norm NOT IN (SELECT url_norm FROM wikipedia_candidates WHERE jurisdiction_type = 'county')
+        )
+),
+
 combined AS (
     SELECT * FROM gsa_rows
     UNION ALL
@@ -1043,6 +1091,8 @@ combined AS (
     SELECT * FROM override_rows
     UNION ALL
     SELECT * FROM state_directory_rows
+    UNION ALL
+    SELECT * FROM wikipedia_rows
 ),
 
 -- #2577: a URL that still lands on a census-designated place (funcstat S, no government) moves to

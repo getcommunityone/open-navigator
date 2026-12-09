@@ -14,6 +14,7 @@ description: How official website URLs attach to cities, towns, counties and sch
 - NACo;
 - Wikidata;
 - each state's own local-government directory, reached from USA.gov (`state_directory`, #2585);
+- the English Wikipedia infobox (`wikipedia`, #2758);
 - the curated override seed.
 
 It attaches each URL to one row of `int_jurisdictions`. The `jurisdictions` mart then serves the best URL per jurisdiction as `website_url`.
@@ -127,6 +128,42 @@ from `OPEN_NAVIGATOR_CONTACT_EMAIL`. This follows the Wikimedia User-Agent polic
   ignored with a warning and the default is used.
 - `WIKIDATA_USER_AGENT_POOL` is no longer read: nothing rotates user agents.
 - Keep the request rate low (`WIKIDATA_THROTTLE_RATE_PER_SEC=1.0`). A 429 means slow down, not change identity.
+
+## Wikipedia infoboxes (#2758)
+
+Many townships' and small towns' sites are named only in their Wikipedia article's infobox (`| website = ...`), not
+in Wikidata's P856. `python -m ingestion.wikipedia.infobox_websites` reads them:
+
+1. Each active city, town, township and county's GNIS id (`int_jurisdictions.ansicode`) goes to the Wikidata query
+   service (P590), which returns its English Wikipedia article. The match is exact; no names are compared.
+2. The Wikipedia API returns the articles' wikitext, 50 at a time, and the infobox `website` value is parsed
+   (`{{URL|...}}`, `[http://... label]`, a bare URL or domain). `{{Official URL}}` with no argument reads Wikidata,
+   which these places lack, so it gives nothing.
+3. Rows go to `bronze.bronze_wikipedia_jurisdiction_website` (PK `gnis_id, article_title`); an article with no
+   website is stored with `website_url` null. The run goes one state at a time and skips places already read
+   (`--refresh` re-reads them). It is polite to Wikimedia: `open-navigator` with a contact, one request at a time at
+   least 1 second apart, `maxlag=5`, back-off on 429, 5xx and dropped connections.
+
+`int_jurisdiction_websites` adds them as `website_source = 'wikipedia'`, ranked last, and drops: social and archive
+links (Facebook, web.archive.org); a URL Wikipedia gives to three or more places (a county or portal page copied
+onto each township); and a town's or township's URL that is its county's own infobox URL. Source: Wikipedia,
+CC BY-SA 4.0.
+
+Read 9 December 2026: 38,388 articles, 23,772 with a website; 23,619 rows after the checks. Active governments with
+a website, before and after (with the Minnesota league directory, #2757):
+
+| Class | Places | Before | After |
+|---|---:|---:|---:|
+| Township | 14,062 | 358 (2.5%) | 3,370 (24.0%) |
+| City | 10,213 | 7,480 (73.2%) | 8,731 (85.5%) |
+| Town | 7,863 | 3,631 (46.2%) | 5,965 (75.9%) |
+| Village | 3,709 | 1,887 (50.9%) | 2,665 (71.9%) |
+| County | 3,063 | 2,993 (97.7%) | 3,014 (98.4%) |
+| Borough | 1,233 | 683 (55.4%) | 1,013 (82.2%) |
+| Charter township | 118 | 5 (4.2%) | 116 (98.3%) |
+
+Townships still missing most: Iowa (0 of 1,598), North Dakota (3 of 1,306), Kansas (8 of 1,232), South Dakota (1 of
+899), Minnesota (353 of 1,776), Illinois (197 of 1,426). Their Wikipedia articles mostly have no website.
 
 ## Read next
 
