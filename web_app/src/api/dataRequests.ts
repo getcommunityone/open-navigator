@@ -8,6 +8,8 @@ export type DataRequestStatus =
   | 'replied'
   | 'granted'
   | 'declined'
+  | 'referred'
+  | 'bounced'
   | 'no_contact'
   | 'unknown'
 

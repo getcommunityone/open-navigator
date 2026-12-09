@@ -33,15 +33,27 @@ CACHE_SECONDS = 600
 DEFAULT_REPO = "getcommunityone/open-navigator"
 
 Status = Literal[
-    "drafted", "sent", "replied", "granted", "declined", "no_contact", "unknown"
+    "drafted",
+    "sent",
+    "replied",
+    "granted",
+    "declined",
+    "referred",
+    "bounced",
+    "no_contact",
+    "unknown",
 ]
 
-# Highest precedence first (#2579 Contract).
+# Highest precedence first (#2579 Contract; response categories #2847). "referred" = the
+# publisher pointed us to another source; "bounced" = the address failed and nothing else got
+# through, so a request that bounced on one address but went through on another stays "sent".
 _STATUS_PRECEDENCE: list[tuple[str, Status]] = [
     ("request: granted", "granted"),
     ("request: declined", "declined"),
+    ("request: referred", "referred"),
     ("request: replied", "replied"),
     ("request: sent", "sent"),
+    ("request: bounced", "bounced"),
     ("request: no contact", "no_contact"),
     ("request: drafted", "drafted"),
 ]
