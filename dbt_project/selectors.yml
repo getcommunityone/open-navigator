@@ -135,3 +135,20 @@ selectors:
               value: event_documents
             - method: fqn
               value: jurisdiction_state_aggregate
+
+  # ---------------------------------------------------------------------------
+  # topic_legislation (#2693) — state bills per curated topic and the category
+  # vocabulary they reference by FK. Build them together: after the
+  # curated_topics seed changes, a bill-only rebuild fails on the stale
+  # category table (its pre-hook stops it in milliseconds and names this).
+  #   ./scripts/dbt.sh run --selector topic_legislation
+  # ---------------------------------------------------------------------------
+  - name: topic_legislation
+    description: >
+      topic_legislation_category and topic_legislation_bill, built together (#2693).
+    definition:
+      union:
+        - method: fqn
+          value: topic_legislation_category
+        - method: fqn
+          value: topic_legislation_bill
