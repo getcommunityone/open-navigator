@@ -152,7 +152,7 @@ models:
           - not_null
           - accepted_values:
               arguments:
-                values: ['gsa', 'uscm', 'league', 'nces_directory', 'naco', 'wikidata', 'override']
+                values: ['gsa', 'uscm', 'league', 'nces_directory', 'naco', 'wikidata', 'override', 'state_directory']
       - name: domain_name
         description: "Lowercase hostname when derivable from URL; for GSA rows the .gov domain"
       - name: website_url

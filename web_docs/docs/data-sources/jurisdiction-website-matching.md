@@ -13,6 +13,7 @@ description: How official website URLs attach to cities, towns, counties and sch
 - the NCES school directory;
 - NACo;
 - Wikidata;
+- each state's own local-government directory, reached from USA.gov (`state_directory`, #2585);
 - the curated override seed.
 
 It attaches each URL to one row of `int_jurisdictions`. The `jurisdictions` mart then serves the best URL per jurisdiction as `website_url`.
@@ -60,6 +61,50 @@ Measured on 8 December 2026, in a dry run against the local warehouse:
 | All states | 16,157 | 0 | 982 |
 
 The towns still missing a URL in New England are mostly not in GSA's `.gov` list: they use `.ma.us`, `.org` or `.com` hosts. Those come from the state directory crawl (#2538, #2555) and the URL checker (#2537).
+
+## State directories (#2585)
+
+USA.gov's [local governments](https://www.usa.gov/local-governments) page points to each state's own list of its
+counties, cities and towns (for Massachusetts, [mass.gov's city and town websites](https://www.mass.gov/lists/massachusetts-city-and-town-websites)).
+The crawler (`python -m scrapers.state_directories.crawl`) reads those lists and `python -m ingestion.state_directories.links`
+loads their off-site links into `bronze.bronze_state_directory_link`. `int_state_directory_jurisdiction_url` keeps a link
+when its text names exactly one county, city or town in that state, and `int_jurisdiction_websites` serves it as
+`website_source = 'state_directory'`. It ranks after the state municipal league and before the US Conference of Mayors.
+
+- The crawler identifies with the shared honest User-Agent (#2701). mass.gov refused the older string that had no
+  contact, and reads the full list of 351 cities and towns with the new one.
+- Illinois, Michigan, New Hampshire, South Dakota, Tennessee and Mississippi still answer 403 over the VPN and from the
+  home line, so the crawler stops there (AGENTS.md, "Scraping").
+
+Measured on 8 December 2026 against the local warehouse, after this change and #2587:
+
+| Kind (real governments only) | Count | With a URL | Share |
+|---|---|---|---|
+| Cities | 19,467 | 11,950 | 61.4% |
+| Towns | 16,203 | 1,128 | 7.0% |
+| Counties | 3,145 | 3,071 | 97.6% |
+
+Counted over every row, including census places with no government, cities moved from 12,759 to 12,507 URLs: about
+250 URLs moved from a same-name census place to its town (Abington and Lexington, MA). Towns moved from 0 to 1,131.
+
+| State | Active towns | With a URL |
+|---|---|---|
+| MA | 293 | 291 |
+| CT | 169 | 98 |
+| NH | 221 | 128 |
+| ME | 459 | 93 |
+| VT | 237 | 54 |
+| RI | 31 | 24 |
+| NY | 933 | 201 |
+| NJ | 241 | 85 |
+| PA | 1,546 | 24 |
+
+### Wikidata until its download is fixed
+
+The Wikidata leg reads `int_wikidata__jurisdictions_enriched`. Its bronze table hasn't been loaded, because the
+downloader's queries are broken (#2728): the city query returns every item in a state with no FIPS code, and the county
+query returns nothing. Until it is fixed and loaded, `int_jurisdiction_websites` carries forward its last Wikidata rows
+(12,620) instead of dropping them.
 
 ## Fetching Wikidata (#2701)
 

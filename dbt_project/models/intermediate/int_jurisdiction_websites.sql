@@ -4,6 +4,17 @@
     tags=['intermediate', 'jurisdictions', 'websites']
   )
 }}
+{#- #2585: the Wikidata leg reads int_wikidata__jurisdictions_enriched. Until its bronze enrichment table has been
+    loaded (ingestion.wikidata.download -> enrichment), that model can't be built, so the leg reads an empty,
+    typed stand-in, and the combine step carries forward the last good Wikidata rows from this table, so a rebuild
+    never drops them (12,620 city websites on 2026-12-08). -#}
+{%- set wikidata_rel = load_relation(ref('int_wikidata__jurisdictions_enriched')) if execute else none -%}
+{%- if wikidata_rel is not none or not execute -%}
+  {%- set wikidata_enriched = ref('int_wikidata__jurisdictions_enriched') -%}
+{%- else -%}
+  {%- set wikidata_enriched = "(select null::text as geoid, null::text as state_code, null::text as official_website, null::text as wikidata_id, null::text as jurisdiction_name, null::timestamptz as wikidata_fetched_at, null::timestamptz as source_ingested_at, null::text as jurisdiction_type where false)" -%}
+{%- endif %}
+{%- set carry_wikidata = execute and wikidata_rel is none and load_relation(this) is not none %}
 
 -- Relation in Postgres: intermediate.int_jurisdiction_websites (see dbt intermediate +schema).
 -- Performance (ops): ``ANALYZE`` bronze sources after bulk loads; run ``EXPLAIN (ANALYZE, BUFFERS)``
@@ -738,46 +749,42 @@ gsa_rows AS (
 ),
 
 wikidata_municipality_base AS (
+    -- #2585: Wikidata websites come from the dbt enrichment path (ingestion.wikidata.download -> enrichment ->
+    -- stg_wikidata__enrichment -> int_wikidata__jurisdictions_enriched), not the retired *_wikidata bronze tables.
     SELECT
         TRIM(w.geoid)                                     AS geoid,
-        UPPER(TRIM(w.usps))                               AS state_code,
+        UPPER(TRIM(w.state_code))                         AS state_code,
         TRIM(w.official_website)                          AS raw_website,
         NULLIF(TRIM(w.wikidata_id), '')                   AS wikidata_id,
-        TRIM(w.name)                                      AS place_name,
-        COALESCE(
-            w.official_website_updated_at,
-            w.wikidata_last_updated,
-            w.wikidata_fetched_at
-        )                                                 AS ingestion_ts,
+        TRIM(w.jurisdiction_name)                         AS place_name,
+        COALESCE(w.wikidata_fetched_at, w.source_ingested_at) AS ingestion_ts,
         j.jurisdiction_id
-    FROM {{ source('bronze', 'bronze_jurisdictions_municipalities_wikidata') }} w
+    FROM {{ wikidata_enriched }} w
     LEFT JOIN {{ ref('int_jurisdictions') }} j
         ON j.jurisdiction_type = 'municipality'
-       AND j.state_code = UPPER(TRIM(w.usps))
+       AND j.state_code = UPPER(TRIM(w.state_code))
        AND j.geoid = TRIM(w.geoid)
-    WHERE w.official_website IS NOT NULL
+    WHERE w.jurisdiction_type = 'city'
+      AND w.official_website IS NOT NULL
       AND BTRIM(w.official_website) <> ''
 ),
 
 wikidata_county_base AS (
     SELECT
         TRIM(w.geoid)                                     AS geoid,
-        UPPER(TRIM(w.usps))                               AS state_code,
+        UPPER(TRIM(w.state_code))                         AS state_code,
         TRIM(w.official_website)                          AS raw_website,
         NULLIF(TRIM(w.wikidata_id), '')                   AS wikidata_id,
-        TRIM(w.name)                                      AS county_name,
-        COALESCE(
-            w.official_website_updated_at,
-            w.wikidata_last_updated,
-            w.wikidata_fetched_at
-        )                                                 AS ingestion_ts,
+        TRIM(w.jurisdiction_name)                         AS county_name,
+        COALESCE(w.wikidata_fetched_at, w.source_ingested_at) AS ingestion_ts,
         j.jurisdiction_id
-    FROM {{ source('bronze', 'bronze_jurisdictions_counties_wikidata') }} w
+    FROM {{ wikidata_enriched }} w
     LEFT JOIN {{ ref('int_jurisdictions') }} j
         ON j.jurisdiction_type = 'county'
-       AND j.state_code = UPPER(TRIM(w.usps))
+       AND j.state_code = UPPER(TRIM(w.state_code))
        AND j.geoid = TRIM(w.geoid)
-    WHERE w.official_website IS NOT NULL
+    WHERE w.jurisdiction_type = 'county'
+      AND w.official_website IS NOT NULL
       AND BTRIM(w.official_website) <> ''
 ),
 
@@ -985,6 +992,35 @@ override_rows AS (
     LEFT JOIN state_ref s2 ON s2.state_code = fmap.state_code
 ),
 
+-- #2585: links from each state's own local-government directory (USA.gov -> state list, #2537/#2538)
+-- whose anchor names exactly one county, city or town (int_state_directory_jurisdiction_url).
+state_directory_rows AS (
+    SELECT
+        'state_directory|' || d.jurisdiction_id || '|' || md5(d.url)       AS website_record_key,
+        'state_directory'                                                AS website_source,
+        NULLIF(LOWER(TRIM((regexp_match(regexp_replace(d.url, '^https?://', '', 'i'), '^([^/?#]+)'))[1])), '')
+                                                                         AS domain_name,
+        d.url                                                            AS website_url,
+        CAST(NULL AS VARCHAR)                                            AS domain_type,
+        COALESCE(j.jurisdiction_type, 'municipality')                    AS jurisdiction_category,
+        COALESCE(j.name, d.anchor_text)                                  AS organization_name,
+        CAST(NULL AS VARCHAR)                                            AS agency,
+        CAST(NULL AS VARCHAR)                                            AS city,
+        d.state_code,
+        d.state,
+        d.jurisdiction_id,
+        CURRENT_TIMESTAMP                                                AS ingestion_date,
+        CURRENT_TIMESTAMP                                                AS transformed_at
+    FROM (
+        -- one row per jurisdiction and URL (the same link can appear on several directory pages)
+        SELECT DISTINCT ON (jurisdiction_id, url) jurisdiction_id, url, anchor_text, state_code, state
+        FROM {{ ref('int_state_directory_jurisdiction_url') }}
+        WHERE url ~* '^https?://'
+        ORDER BY jurisdiction_id, url, page_url
+    ) d
+    LEFT JOIN {{ ref('int_jurisdictions') }} j ON j.jurisdiction_id = d.jurisdiction_id
+),
+
 combined AS (
     SELECT * FROM gsa_rows
     UNION ALL
@@ -996,9 +1032,17 @@ combined AS (
     UNION ALL
     SELECT * FROM naco_rows
     UNION ALL
+{%- if carry_wikidata %}
+    SELECT website_record_key, website_source, domain_name, website_url, domain_type, jurisdiction_category,
+           organization_name, agency, city, state_code, state, jurisdiction_id, ingestion_date, transformed_at
+    FROM {{ this }} WHERE website_source = 'wikidata'
+{%- else %}
     SELECT * FROM wikidata_rows
+{%- endif %}
     UNION ALL
     SELECT * FROM override_rows
+    UNION ALL
+    SELECT * FROM state_directory_rows
 ),
 
 -- #2577: a URL that still lands on a census-designated place (funcstat S, no government) moves to
