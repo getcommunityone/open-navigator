@@ -323,9 +323,11 @@ seeds:
       dbt run-operation repair_youtube_channel_attribution (dry run, then --args '{dry_run: false}').
     columns:
       - name: channel_id
-        description: "YouTube channel id (UC...)."
+        description: "YouTube channel id (UC...). Required on a channel-wide row; may be empty on a per-video row when bronze holds no channel id for the video (#2761)."
         tests:
-          - not_null
+          - not_null:
+              config:
+                where: "video_id is null"
       - name: video_id
         description: "YouTube video id; empty for the channel-wide default row."
       - name: jurisdiction_id

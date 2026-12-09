@@ -51,9 +51,26 @@ Midwest), the intermediate model also keeps `county_jurisdiction_id`, so a page 
   relationships test, not a database foreign key, because a foreign key from the table to itself breaks dbt's table
   swap.
 
+## Videos moved off communities (#2761)
+
+On 2026-12-09, 5,361 videos filed on places with no government were re-filed through the reviewed override seed
+(`youtube_channel_attribution_override`, issue 2761) and the `repair_youtube_channel_attribution` run-operation:
+
+- **Whole channel** when the channel belongs to one government and all its videos sat on the community (Granby, Milford,
+  New Milford, Nantucket, Acushnet, Belmont, Tuckahoe → the Village of Tuckahoe, Manassas → the City of Manassas).
+- **Per video** on shared channels, by the one town the title names: Dover-Sherborn TV (Dover 181, Sherborn 342),
+  Frontier Community Access TV (Deerfield, Conway, Whately, Sunderland), Capital Community Media (Salem, Marion
+  County). A title naming both towns, none, or no title at all is served with no place (769 videos), because we
+  can't show which town it belongs to.
+- **Stays:** Nashville and the other merged city-counties (their city record is the government's home, rule 4);
+  Amelia, OH (the village's own meetings before it dissolved in 2020).
+- **Held for the owner's review:** Bridgeport, MI (school board or township?), Arlington, MA's high-school channel,
+  Helena Valley, MT, the DC Council channel, and Access Government (Sullivan County, NY). About 380 videos.
+
+Per-video rows may have an empty `channel_id` when bronze holds none for the video.
+
 ## Not yet
 
-- Moving the videos already filed on communities: [#2761](https://github.com/getcommunityone/open-navigator/issues/2761).
 - Community pages that say "Arlington is part of Arlington County" and show its meetings:
   [#2762](https://github.com/getcommunityone/open-navigator/issues/2762).
 - Counties with no government (Virginia's independent cities, abolished Massachusetts and Connecticut counties):
