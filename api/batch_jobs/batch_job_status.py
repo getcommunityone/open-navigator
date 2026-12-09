@@ -259,6 +259,9 @@ def fetch_batch_plan_jurisdictions(
     channel was found as a link on their own website
     (``youtube_channel_selection_method = 'website_scrape'`` on the scraped tables),
     so a newly found channel gets its first crawl.
+
+    Places with no government of their own (census-designated places and other Census
+    FUNCSTAT S/F/I/N rows) are never planned: the town or county that governs them is (#2753).
     """
     from core_lib.jurisdictions.jurisdiction_id import (
         _PREFIXED_USPS_GEOID_RE,
@@ -315,6 +318,10 @@ def fetch_batch_plan_jurisdictions(
                     WHERE j.state_code = ANY(%s)
                       AND j.jurisdiction_id IS NOT NULL
                       AND BTRIM(j.jurisdiction_id) <> ''
+                      -- #2753: skip places with no government of their own (Census FUNCSTAT
+                      -- S statistical, F fictitious, I/N inactive): their meetings belong to
+                      -- the town or county that governs them (jurisdictions.governing_jurisdiction_id).
+                      AND COALESCE(j.funcstat, '') NOT IN ('S', 'F', 'I', 'N')
                 ),
                 with_videos AS (
                     SELECT j.jurisdiction_id FROM j JOIN yt ON yt.jurisdiction_id = j.jurisdiction_id

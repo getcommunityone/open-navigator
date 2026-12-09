@@ -1,0 +1,62 @@
+---
+title: Communities and the government that runs them
+description: How each Census community with no government of its own is linked to the town, township or county that governs it, and why the crawler skips communities (#2753).
+---
+
+# Communities and the government that runs them
+
+Decision of 2026-12-09, issue [#2753](https://github.com/getcommunityone/open-navigator/issues/2753).
+
+## The problem
+
+About 12,800 of our places are Census communities: census-designated places (Census FUNCSTAT `S`), the
+"balance" of a consolidated city (`F`, such as the Nashville balance), and inactive places (`I`, `N`). They have no
+government of their own. Arlington, Virginia is one: Arlington County governs it. Dover, Massachusetts is the
+village inside the Town of Dover.
+
+`jurisdictions.is_government` already marked them false (#2577), but the crawler planned them and videos were filed
+on them. On 2026-12-09, 38 such places held videos, some of them for the wrong town (Dover's include Sherborn
+selectmen meetings; the Tuckahoe, NY community's are very likely the Village of Tuckahoe).
+
+## The rule
+
+`intermediate.int_jurisdiction_governing_body` gives each place with no government a governing body, and
+`jurisdictions.governing_jurisdiction_id` / `governing_basis` serve it:
+
+1. **Town or township first.** If an active town or township (Census county subdivision, FUNCSTAT A/B/C) holds at
+   least half of the community's area, it governs (`governing_basis = 'town_or_township'`). That covers New
+   England, New York, New Jersey, Pennsylvania and the Midwest township states.
+2. **Otherwise the county** that holds most of its area (`'county'`). Arlington, VA → Arlington County; the
+   Nashville balance → Davidson County; Marion, OR → Marion County.
+3. **A county subdivision with no government** goes to its county: the first five digits of its 10-digit GEOID.
+4. **Neither exists** (Alaska's unorganized borough, DC): both columns are null.
+
+Areas come from the Census 1:500k cartographic boundaries in `staging.stg_census_boundary` (layers `place`,
+`cousub`, `county`), loaded by `python -m ingestion.census.boundaries`. The county-subdivision layer was added for
+this rule.
+
+Result on 2026-12-09: 4,473 places go to a town or township, 28,382 to a county (most of them statistical county
+subdivisions in states without town governments).
+
+Why a town before the county: in states with town governments, the town board runs the community's local
+business (zoning, roads, meetings), and the county does less. Where a township shares the job with the county (the
+Midwest), the intermediate model also keeps `county_jurisdiction_id`, so a page can name both.
+
+## What changes
+
+- **Crawler:** `fetch_batch_plan_jurisdictions` (the plan behind
+  `youtube_run_priority_states_last_n.sh`) skips places with FUNCSTAT S, F, I or N. Their governing town or county
+  is crawled instead.
+- **Served data:** `public.jurisdictions` has the two new columns. The governing id is checked by a dbt
+  relationships test, not a database foreign key, because a foreign key from the table to itself breaks dbt's table
+  swap.
+
+## Not yet
+
+- Moving the videos already filed on communities: [#2761](https://github.com/getcommunityone/open-navigator/issues/2761).
+- Community pages that say "Arlington is part of Arlington County" and show its meetings:
+  [#2762](https://github.com/getcommunityone/open-navigator/issues/2762).
+- Counties with no government (Virginia's independent cities, abolished Massachusetts and Connecticut counties):
+  [#2763](https://github.com/getcommunityone/open-navigator/issues/2763).
+- Free hosted websites for communities, and for governments with no website:
+  [#2754](https://github.com/getcommunityone/open-navigator/issues/2754).

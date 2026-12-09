@@ -1,12 +1,12 @@
-"""Land Census cartographic boundary polygons (state, county, place) in bronze, for PostGIS joins (#2229).
+"""Land Census cartographic boundary polygons (state, county, place, cousub) in bronze, for PostGIS joins (#2229).
 
-    python -m ingestion.census.boundaries                      # 2025, all three layers, from data/cache
+    python -m ingestion.census.boundaries                      # 2025, all four layers, from data/cache
     python -m ingestion.census.boundaries --layer county       # one layer
     python -m ingestion.census.boundaries --vintage 2023 --dry-run
 
 Source: U.S. Census Bureau cartographic boundary files, 1:500k (``cb_<year>_us_<layer>_500k``), public domain.
 They are read from ``data/cache/census/shapefiles/<year>/`` (``scrapers.census.download_census_shapefiles``
-downloads them). Each polygon lands as PostGIS geometry with its GEOID, name and state, upserted on
+downloads them; ``--types cousubs`` for county subdivisions). Each polygon lands as PostGIS geometry with its GEOID, name and state, upserted on
 (layer, vintage, geoid), so a re-run of the same files changes nothing. dbt does the spatial joins (for example
 ``alpr_camera``, which places each license plate reader camera in its county and city).
 
@@ -28,7 +28,7 @@ from loguru import logger
 
 CACHE_ROOT = Path("data/cache/census/shapefiles")
 TABLE = "bronze.bronze_census_boundary"
-LAYERS = ("state", "county", "place")
+LAYERS = ("state", "county", "place", "cousub")  # cousub: towns and townships (#2753)
 
 
 def shapefile_path(cache_root: Path, vintage: int, layer: str) -> Path:
@@ -113,7 +113,7 @@ def main(argv: list[str] | None = None) -> int:
     load_dotenv()
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--vintage", type=int, default=2025)
-    parser.add_argument("--layer", choices=LAYERS, action="append", help="Repeatable; default all three.")
+    parser.add_argument("--layer", choices=LAYERS, action="append", help="Repeatable; default all four.")
     parser.add_argument("--cache-root", type=Path, default=CACHE_ROOT)
     parser.add_argument("--dry-run", action="store_true", help="Read the files, write nothing.")
     parser.add_argument("--dsn", default="", help="Postgres URL (default: the local warehouse). Neon is never read.")
