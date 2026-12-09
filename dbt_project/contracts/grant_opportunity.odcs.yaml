@@ -91,7 +91,22 @@ schema:
     name: is_open
     logicalType: boolean
     physicalType: boolean
-    description: True when close_date is null or has not yet passed (as of build).
+    description: True when the latest --open refresh returned the row as open (forecasted|posted) and close_date is null or not passed. Rows no longer returned are kept with false.
+  - id: eligibility_codes
+    name: eligibility_codes
+    logicalType: array
+    physicalType: text[]
+    description: 'Grants.gov eligibility codes the opportunity matched (labels: seed grants_gov_eligibility; 12 = 501(c)(3) nonprofits, 13 = other nonprofits). Empty array when none, null if never tagged.'
+  - id: funding_category_codes
+    name: funding_category_codes
+    logicalType: array
+    physicalType: text[]
+    description: 'Funding-category codes matched (labels: seed grants_gov_funding_category; ELT = Education/Employment-Training, BC = Business and Commerce).'
+  - id: fetched_at
+    name: fetched_at
+    logicalType: timestamp
+    physicalType: timestamp with time zone
+    description: Timestamp of the --open refresh that last returned this opportunity as open.
   - id: external_url
     name: external_url
     logicalType: string

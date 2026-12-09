@@ -685,6 +685,11 @@ outputPorts:
   contractId: open-navigator-public-recorded_meeting_year
   type: table
   description: 'One row per (state_code, jurisdiction_id, jurisdiction_name, meeting_year): distinct meeting videos in event_youtube_with_jurisdiction that have a usable transcript.'
+- name: meeting_body_type
+  version: 1.0.0
+  contractId: open-navigator-public-meeting_body_type
+  type: table
+  description: The body that held each recorded meeting (#2821), in one fixed list, so a place's meetings and search can be filtered by it.
 - name: topic_meeting_year
   version: 1.0.0
   contractId: open-navigator-public-topic_meeting_year

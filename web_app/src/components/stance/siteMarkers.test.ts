@@ -19,10 +19,10 @@ describe('data center site markers (#2212)', () => {
     expect(drawableSites(sites).map((x) => x.id)).toEqual(['a', 'b', 'c', 'd'])
   })
 
-  it('keys each status drawn, with its count, operating first', () => {
+  it('keys each status drawn, with its count, operating first (marks from #2845)', () => {
     expect(siteKey(drawableSites(sites)).map((i) => [i.key, i.label, i.shape])).toEqual([
       ['site-operating', 'Data center site, operating (1)', 'diamond'],
-      ['site-under_construction', 'Data center site, under construction (1)', 'diamond'],
+      ['site-construction', 'Data center site, under construction (1)', 'triangle'],
       ['site-planned', 'Data center site, planned (2)', 'diamond-outline'],
     ])
     expect(siteKey([])).toEqual([])
@@ -124,5 +124,19 @@ describe('shelter markers (#2675)', () => {
   it('credits the source’s own attribution', () => {
     expect(siteCredit(list)).toBe('Shelters: Listing from HSD.')
     expect(siteTitle(list[0]!)).toBe('Site · shelter')
+  })
+})
+
+describe('the national state circles look like the drilled cluster circles (#2801)', () => {
+  it('share the cluster fill, and the key swatch uses it', async () => {
+    const m = await import('./siteMarkers')
+    expect(m.STATE_BUBBLE_FILL).toBe(m.CLUSTER_FILL)
+    for (const k of [m.STATE_BUBBLE_KEY, m.SHELTER_STATE_BUBBLE_KEY, m.JOB_STATE_BUBBLE_KEY]) expect(k.color).toBe(m.CLUSTER_FILL)
+  })
+  it('are never the teal the map colour rule keeps for "for"', async () => {
+    const { STATE_BUBBLE_FILL } = await import('./siteMarkers')
+    const { BOX_COLORS } = await import('../home/storyColors')
+    const teals = ['#2a9d8f', String((BOX_COLORS as Record<string, string>).for ?? '').toLowerCase()]
+    expect(teals).not.toContain(STATE_BUBBLE_FILL.toLowerCase())
   })
 })

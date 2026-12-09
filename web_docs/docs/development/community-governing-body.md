@@ -35,7 +35,11 @@ selectmen meetings; the Tuckahoe, NY community's are very likely the Village of 
    body, and its meetings stay on it. The county, and any place that would have gone to the county, points to it
    (`governing_basis = 'consolidated_city'`). That covers Nashville, Louisville, Indianapolis, Augusta, Athens,
    Butte and Greeley County, KS.
-5. **Neither exists** (Alaska's unorganized borough, DC): both columns are null.
+5. **Governments Census doesn't mark active** (#2763): every state, and the District of Columbia, whose
+   county-equivalent is FUNCSTAT `F` and whose place is `N`. States count as governments by type; DC is a reviewed row
+   in the seed `jurisdiction_government_override`, shown as "Washington, DC (District of Columbia)". Washington's place
+   record points to it.
+6. **Neither exists** (Alaska's unorganized borough): both columns are null.
 
 ### Plain names
 
@@ -77,8 +81,13 @@ On 2026-12-09, 5,361 videos filed on places with no government were re-filed thr
   can't show which town it belongs to.
 - **Stays:** Nashville and the other merged city-counties (their city record is the government's home, rule 4);
   Amelia, OH (the village's own meetings before it dissolved in 2020).
-- **Held for the owner's review:** Bridgeport, MI (school board or township?), Arlington, MA's high-school channel,
-  Helena Valley, MT, the DC Council channel, and Access Government (Sullivan County, NY). About 380 videos.
+- **Owner decisions, 2026-12-09:** Arlington, MA's high-school channel → the Arlington school district (162 videos);
+  the City of Helena channel filed on Helena Valley, MT → the City of Helena (28).
+- **Owner decisions, 2026-12-09 (continued):** Bridgeport, MI's citizen channel, by title: school board meetings → the
+  Bridgeport-Spaulding school district (70), Township Board and DDA meetings → Bridgeport Charter Township (74), and the
+  channel default → the township. The Access Government archive's Callicoon videos, by title: Town of Callicoon (17),
+  Town of Delaware (1), Sullivan County Legislature (2); Callicoon hamlet itself lies in the Town of Delaware. The DC
+  channel → `district_of_columbia_11001` (7).
 
 Per-video rows may have an empty `channel_id` when bronze holds none for the video.
 
@@ -86,7 +95,7 @@ Per-video rows may have an empty `channel_id` when bronze holds none for the vid
 
 - Community pages that say "Arlington is part of Arlington County" and show its meetings:
   [#2762](https://github.com/getcommunityone/open-navigator/issues/2762).
-- Counties with no government (Virginia's independent cities, abolished Massachusetts and Connecticut counties):
-  [#2763](https://github.com/getcommunityone/open-navigator/issues/2763).
+- The rest of counties with no government (Virginia's independent cities, abolished Massachusetts and Connecticut
+  counties): [#2763](https://github.com/getcommunityone/open-navigator/issues/2763). DC and the states are done.
 - Free hosted websites for communities, and for governments with no website:
   [#2754](https://github.com/getcommunityone/open-navigator/issues/2754).

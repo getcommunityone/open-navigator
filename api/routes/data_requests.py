@@ -1,7 +1,9 @@
-"""Admin list of our data requests to publishers (#2579).
+"""Admin list of our data requests to publishers (#2579), API access requests and tech grants (#2869).
 
 Each request is a GitHub issue labelled ``data-request`` in the public repo, with one
 ``request: *`` status label. The owner sends every request; nothing here sends anything.
+Optional table rows (Type, Requested, Granted, Expected reply, Renewal, Value) carry the
+kind and dates; a row that is missing or unreadable gives ``None``, never a guess.
 
     GET /api/data-requests
 """
@@ -33,18 +35,41 @@ CACHE_SECONDS = 600
 DEFAULT_REPO = "getcommunityone/open-navigator"
 
 Status = Literal[
-    "drafted", "sent", "replied", "granted", "declined", "no_contact", "unknown"
+    "drafted",
+    "sent",
+    "replied",
+    "granted",
+    "declined",
+    "referred",
+    "bounced",
+    "no_contact",
+    "unknown",
 ]
 
-# Highest precedence first (#2579 Contract).
+# Highest precedence first (#2579 Contract; response categories #2847). "referred" = the
+# publisher pointed us to another source; "bounced" = the address failed and nothing else got
+# through, so a request that bounced on one address but went through on another stays "sent".
 _STATUS_PRECEDENCE: list[tuple[str, Status]] = [
     ("request: granted", "granted"),
     ("request: declined", "declined"),
+    ("request: referred", "referred"),
     ("request: replied", "replied"),
     ("request: sent", "sent"),
+    ("request: bounced", "bounced"),
     ("request: no contact", "no_contact"),
     ("request: drafted", "drafted"),
 ]
+
+Kind = Literal["data", "api", "grant"]
+
+_KIND_WORDS: list[tuple[str, Kind]] = [
+    ("grant", "grant"),
+    ("api", "api"),
+    ("data", "data"),
+]
+
+_DATE_RE = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b")
+_ISSUE_REF_RE = re.compile(r"#(\d+)")
 
 _LINK_RE = re.compile(r"\[([^\]]*)\]\(([^)\s]+)[^)]*\)")
 
@@ -61,6 +86,13 @@ class DataRequest(BaseModel):
     status: Status
     state: Literal["open", "closed"]
     updated_at: str
+    kind: Kind = "data"
+    requested_on: str | None = None
+    granted_on: str | None = None
+    expected_on: str | None = None
+    renews_on: str | None = None
+    value: str | None = None
+    related: list[int] = []
 
 
 class DataRequestsResponse(BaseModel):
@@ -91,6 +123,28 @@ def parse_request_table(body: str | None) -> dict[str, str]:
         if name:
             rows[name] = cells[1]
     return rows
+
+
+def parse_date(cell: str | None) -> str | None:
+    """The first real ``YYYY-MM-DD`` date in a cell, as an ISO string; anything else is ``None``."""
+    if not cell:
+        return None
+    m = _DATE_RE.search(cell)
+    if not m:
+        return None
+    try:
+        return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3))).date().isoformat()
+    except ValueError:
+        return None
+
+
+def kind_of(type_cell: str | None, title: str) -> Kind:
+    """The table's Type row wins; otherwise a ``(tech-grant)`` title is a grant, else a data request."""
+    text = (type_cell or "").lower()
+    for word, kind in _KIND_WORDS:
+        if word in text:
+            return kind
+    return "grant" if "(tech-grant)" in title.lower() else "data"
 
 
 def _first_link(cell: str | None) -> tuple[str | None, str | None]:
@@ -125,6 +179,13 @@ def parse_issue(issue: dict[str, Any]) -> DataRequest:
         status=status_from_labels(labels),
         state="closed" if issue.get("state") == "closed" else "open",
         updated_at=issue.get("updated_at") or "",
+        kind=kind_of(rows.get("type"), issue.get("title") or ""),
+        requested_on=parse_date(rows.get("requested")),
+        granted_on=parse_date(rows.get("granted")),
+        expected_on=parse_date(rows.get("expected reply")),
+        renews_on=parse_date(rows.get("renewal")),
+        value=(rows.get("value") or "").strip() or None,
+        related=[int(n) for n in _ISSUE_REF_RE.findall(rows.get("related") or "")],
     )
 
 

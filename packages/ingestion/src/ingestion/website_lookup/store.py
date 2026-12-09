@@ -125,9 +125,22 @@ def connect(dsn: str | None = None):
         conn.close()
 
 
+_TABLES_READY: set[str] = set()
+
+
 def ensure_tables(conn) -> None:
+    """Create the tables once per process and database (#2806).
+
+    The DDL's ALTER TABLE takes an exclusive table lock even when nothing changes, so running it on every API
+    request queued each request behind any running repack.
+    """
+    key = conn.dsn if hasattr(conn, "dsn") else ""
+    if key in _TABLES_READY:
+        return
     with conn.cursor() as cur:
         cur.execute(DDL)
+    conn.commit()
+    _TABLES_READY.add(key)
 
 
 def build_batches(conn) -> int:
@@ -204,7 +217,12 @@ def submit(conn, batch_no: int, text: str) -> int:
     batch = get_batch(conn, batch_no)
     if batch is None:
         raise ValueError(f"no batch {batch_no}")
-    answers = parse_submission(text, list(batch[1]))
+    # Any place in any batch is accepted: to-do batches are repacked as other sources fill places (#2794),
+    # so a paste can carry ids from the batch as it was when the owner opened it.
+    with conn.cursor() as cur:
+        cur.execute("SELECT DISTINCT unnest(jurisdiction_ids) FROM bronze.bronze_website_lookup_batch")
+        known = [r[0] for r in cur.fetchall()]
+    answers = parse_submission(text, known)
     with conn.cursor() as cur:
         cur.execute(
             "INSERT INTO bronze.bronze_website_lookup_paste (batch_no, raw_text) VALUES (%s, %s)",
@@ -313,6 +331,141 @@ def batch_places(conn, ids: list[str]) -> list[Place]:
         )
         by_id = {r[0]: Place(r[0], r[1], r[2], r[3]) for r in cur.fetchall()}
     return [by_id[i] for i in ids if i in by_id]
+
+
+# A place is covered when the warehouse already serves a website for it and it has no lookup answer yet
+# (a place filled from the lookup itself keeps showing its answer). #2794.
+COVERED_SQL = """
+    SELECT j.jurisdiction_id FROM public.jurisdictions j
+    WHERE j.jurisdiction_id = ANY(%s) AND j.website_url IS NOT NULL
+      AND NOT EXISTS (SELECT 1 FROM bronze.bronze_website_lookup_answer a WHERE a.jurisdiction_id = j.jurisdiction_id)
+"""
+
+
+def covered_ids(conn, ids: list[str]) -> set[str]:
+    """The batch's places that already have a website and no lookup answer."""
+    with conn.cursor() as cur:
+        cur.execute(COVERED_SQL, (list(ids),))
+        return {r[0] for r in cur.fetchall()}
+
+
+def remaining_places(places: list[Place], covered: set[str]) -> list[Place]:
+    """Places still to look up, in batch order."""
+    return [p for p in places if p.jurisdiction_id not in covered]
+
+
+def mark_covered(conn) -> int:
+    """To-do batches whose every place is now covered become status 'covered'. Returns how many changed."""
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            UPDATE bronze.bronze_website_lookup_batch b SET status = 'covered'
+            WHERE b.status = 'todo'
+              AND NOT EXISTS (
+                SELECT 1 FROM unnest(b.jurisdiction_ids) AS u(id)
+                LEFT JOIN public.jurisdictions j ON j.jurisdiction_id = u.id
+                WHERE j.website_url IS NULL
+                   OR EXISTS (SELECT 1 FROM bronze.bronze_website_lookup_answer a WHERE a.jurisdiction_id = u.id)
+              )
+            """
+        )
+        n = cur.rowcount
+    conn.commit()
+    if n:
+        logger.info("{} lookup batches now fully covered by other sources", n)
+    return n
+
+
+NEEDS_LOOKUP_SQL = """
+    SELECT u.id FROM unnest(%s::text[]) AS u(id)
+    JOIN public.jurisdictions j ON j.jurisdiction_id = u.id
+    WHERE j.website_url IS NULL
+      AND NOT EXISTS (SELECT 1 FROM bronze.bronze_website_lookup_answer a WHERE a.jurisdiction_id = u.id)
+"""
+
+
+def plan_repack(
+    batches: list[tuple[int, list[str]]],
+    needs: set[str],
+    names: dict[str, Place],
+    strays: list[str] | None = None,
+) -> list[tuple[int, list[Place]]]:
+    """New contents for to-do batches: the places still needing a lookup, in their old order, packed full.
+
+    ``strays`` are places from submitted batches that the answer left out; they go last, so the batches ahead
+    are not reshuffled (#2806). Batch numbers are reused in order; numbers left over get no places. Pure.
+    """
+    todo_ids = [i for _, ids in batches for i in ids]
+    last = [i for i in (strays or []) if i not in set(todo_ids)]
+    order = [i for i in todo_ids + last if i in needs and i in names]
+    packed = make_batches([names[i] for i in order])
+    nos = [n for n, _ in batches]
+    out = []
+    for k, n in enumerate(nos):
+        out.append((n, packed[k] if k < len(packed) else []))
+    extra = packed[len(nos):]
+    last = max(nos) if nos else 0
+    out += [(last + 1 + k, b) for k, b in enumerate(extra)]
+    return out
+
+
+def repack(conn) -> int:
+    """Repack to-do batches (no paste yet) so each Google link is full again (#2794).
+
+    Places that got a website from another source, or already have an answer, drop out. A batch left
+    with nothing becomes status 'covered'. Deterministic, so running it twice changes nothing.
+    Returns the number of batches changed.
+    """
+    with conn.cursor() as cur:
+        # One repack at a time (#2806): the page polls the summary, and overlapping repacks block each other.
+        cur.execute("SELECT pg_try_advisory_xact_lock(hashtext('website_lookup_repack'))")
+        if not cur.fetchone()[0]:
+            conn.rollback()
+            return 0
+        cur.execute(
+            "SELECT batch_no, jurisdiction_ids FROM bronze.bronze_website_lookup_batch b "
+            "WHERE status = 'todo' AND NOT EXISTS ("
+            "  SELECT 1 FROM bronze.bronze_website_lookup_paste p WHERE p.batch_no = b.batch_no) "
+            "ORDER BY batch_no"
+        )
+        batches = [(r[0], list(r[1])) for r in cur.fetchall()]
+        # Places in submitted batches that the pasted answer left out get asked again.
+        cur.execute(
+            "SELECT u.id FROM bronze.bronze_website_lookup_batch b, unnest(b.jurisdiction_ids) "
+            "WITH ORDINALITY AS u(id, pos) WHERE b.status = 'done' ORDER BY b.batch_no, u.pos"
+        )
+        strays = [r[0] for r in cur.fetchall()]
+        all_ids = strays + [i for _, ids in batches for i in ids]
+        if not all_ids:
+            return 0
+        cur.execute(NEEDS_LOOKUP_SQL, (all_ids,))
+        needs = {r[0] for r in cur.fetchall()}
+    names = {p.jurisdiction_id: p for p in batch_places(conn, sorted(needs))}
+    old = dict(batches)
+    changed = 0
+    with conn.cursor() as cur:
+        for n, places in plan_repack(batches, needs, names, strays):
+            ids = [p.jurisdiction_id for p in places]
+            if n in old and old[n] == ids:
+                continue
+            url = google_url(build_prompt(places)) if places else ""
+            if n in old:
+                cur.execute(
+                    "UPDATE bronze.bronze_website_lookup_batch SET jurisdiction_ids = %s, google_url = %s, "
+                    "status = %s WHERE batch_no = %s",
+                    (ids, url, "todo" if ids else "covered", n),
+                )
+            else:
+                cur.execute(
+                    "INSERT INTO bronze.bronze_website_lookup_batch (batch_no, jurisdiction_ids, google_url) "
+                    "VALUES (%s, %s, %s)",
+                    (n, ids, url),
+                )
+            changed += 1
+    conn.commit()
+    if changed:
+        logger.info("Repacked {} lookup batches", changed)
+    return changed
 
 
 def next_batch_no(conn) -> int | None:

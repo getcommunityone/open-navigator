@@ -5,22 +5,25 @@ import { googleDirectionsUrl, googleSatelliteUrl } from './siteLinks'
 // #2599: the card's white background, border and shadow (qcard--card) live here; never rely on a quote card loading first.
 import './QuoteCard.css'
 
-const SiteSatellite = lazy(() => import('./SiteSatellite'))
+const SiteBuildingDialog = lazy(() => import('./SiteBuildingDialog'))
 
-/** #2641: for one site with coordinates, a satellite map opened on request and two plain Google Maps links. */
-function FromAbove({ site }: { site: MapSite }) {
-  const [open, setOpen] = useState(false)
+/**
+ * #2641, #2815: for one site with coordinates, a button that opens its building in a large popup (satellite and street
+ * views framed on the matched outline, with the building's facts), and two plain Google Maps links.
+ */
+function FromAbove({ site, initiallyOpen = false }: { site: MapSite; initiallyOpen?: boolean }) {
+  const [open, setOpen] = useState(initiallyOpen)
   const sat = googleSatelliteUrl(site.latitude, site.longitude)
   const dir = googleDirectionsUrl(site.latitude, site.longitude)
   if (!sat || !dir || site.latitude == null || site.longitude == null) return null
   return (
     <div data-site-above="" style={{ marginTop: 6 }}>
-      <button type="button" className="folio-link-btn" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        {open ? 'Hide the view from above' : 'See it from above'}
+      <button type="button" className="folio-link-btn" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        {site.hasStructure ? 'See the building' : 'See it from above'}
       </button>
       {open && (
-        <Suspense fallback={<p className="stance-note">Loading the satellite view...</p>}>
-          <SiteSatellite lat={site.latitude} lng={site.longitude} name={site.name} siteId={site.id} status={site.status} hasStructure={!!site.hasStructure} />
+        <Suspense fallback={<p className="stance-note" role="status">Loading the map…</p>}>
+          <SiteBuildingDialog site={site} onClose={() => setOpen(false)} />
         </Suspense>
       )}
       <div>
@@ -76,7 +79,8 @@ function ShelterRow({ s }: { s: MapSite }) {
  * The card a data center site mark opens (#2483): each site's name, operator, status, city and a link to its source,
  * leaving out any field the inventory doesn't hold. It sits in the map's existing card slot.
  */
-export default function SiteCard({ sites, onClose }: { sites: readonly MapSite[]; onClose?: () => void }) {
+/** `aboveOpen` (#2813, #2815, #2831): a single site opens straight into its building popup, matched building or not. */
+export default function SiteCard({ sites, onClose, aboveOpen = false, openSeq = 0 }: { sites: readonly MapSite[]; onClose?: () => void; aboveOpen?: boolean; openSeq?: number }) {
   if (sites.length === 0) return null
   const jobs = sites.every((s) => s.status === 'job_center')
   const shelters = jobs || sites.every((s) => s.status === 'shelter')
@@ -114,7 +118,7 @@ export default function SiteCard({ sites, onClose }: { sites: readonly MapSite[]
                     {s.sourceName ? `Source: ${s.sourceName}` : 'Source'}
                   </a>
                 )}
-                {sites.length === 1 && <FromAbove site={s} />}
+                {sites.length === 1 && <FromAbove key={`${s.id}-${openSeq}`} site={s} initiallyOpen={aboveOpen} />}
               </li>
             )
           })}

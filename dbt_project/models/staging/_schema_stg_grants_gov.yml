@@ -64,8 +64,18 @@ models:
         description: "First Assistance Listing Number (formerly CFDA); full list in raw."
         data_type: varchar(32)
 
+      - name: eligibility_codes
+        description: "Grants.gov eligibility codes the opportunity matched (one Search2 sweep per code); empty array when none; null for rows never refreshed with --open --tag-codes. Labels: seed grants_gov_eligibility."
+        data_type: text[]
+      - name: funding_category_codes
+        description: "Funding-category codes matched (seed grants_gov_funding_category); same null/empty rules as eligibility_codes."
+        data_type: text[]
+      - name: fetched_at
+        description: "Timestamp of the --open refresh run that last returned this opportunity as open."
+        data_type: timestamp with time zone
+
       - name: is_open
-        description: "True when close_date is null or has not yet passed (as of build)."
+        description: "True when the latest --open refresh returned the row as open (fetched_at = newest fetched_at, status forecasted|posted) and close_date is null or not passed."
         data_type: boolean
 
       - name: data_source

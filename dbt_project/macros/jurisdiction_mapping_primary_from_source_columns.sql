@@ -6,5 +6,7 @@
     COUNT(*) FILTER (WHERE has_primary_website AND primary_website_source = 'league')::BIGINT AS primary_from_league,
     COUNT(*) FILTER (WHERE has_primary_website AND primary_website_source = 'state_directory')::BIGINT AS primary_from_state_directory,
     COUNT(*) FILTER (WHERE has_primary_website AND primary_website_source = 'wikidata')::BIGINT AS primary_from_wikidata,
+    COUNT(*) FILTER (WHERE has_primary_website AND primary_website_source = 'wikipedia')::BIGINT AS primary_from_wikipedia,
+    COUNT(*) FILTER (WHERE has_primary_website AND primary_website_source = 'owner_lookup')::BIGINT AS primary_from_owner_lookup,
     COUNT(*) FILTER (WHERE has_primary_website AND primary_website_source = 'override')::BIGINT AS primary_from_override
 {% endmacro %}

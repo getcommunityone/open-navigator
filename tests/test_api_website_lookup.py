@@ -7,6 +7,7 @@ from contextlib import contextmanager
 
 import httpx
 from ingestion.website_lookup import store
+from ingestion.website_lookup.batches import Place
 
 import api.routes.website_lookup as wl
 from api.auth import require_admin
@@ -36,7 +37,13 @@ def _fake_store(monkeypatch, stored):
     monkeypatch.setattr(store, "next_todo", lambda c, after=0: 3)
     batch = (2, ["a_1", "b_2"], "https://www.google.com/search?udm=50&q=x", "done", None)
     monkeypatch.setattr(store, "get_batch", lambda c, n: batch if n == 2 else None)
-    monkeypatch.setattr(store, "batch_places", lambda c, ids: [])
+    monkeypatch.setattr(
+        store,
+        "batch_places",
+        lambda c, ids: [Place("a_1", "Alpha", "city", "AL"), Place("b_2", "Beta", "town", "VT")],
+    )
+    monkeypatch.setattr(store, "covered_ids", lambda c, ids: {"b_2"})
+    monkeypatch.setattr(store, "repack", lambda c: stored.append(("repack",)) or 0)
     monkeypatch.setattr(
         store,
         "batch_answers",
@@ -65,6 +72,9 @@ def test_summary_batch_submit_skip_recheck(monkeypatch):
 
         b = _call("GET", "/api/admin/website-lookup/batches/2").json()
         assert b["batch_no"] == 2 and b["checking"] is True
+        # #2794: b_2 already has a website, so it is left out of the prompt and the Google link.
+        assert b["covered_ids"] == ["b_2"] and b["place_lines"] == ["a_1,Alpha, AL"]
+        assert "a_1" in b["google_url"] and "b_2" not in b["google_url"]
         assert b["answers"][0]["check_status"] == "pending"
         assert b["answers"][0]["review_verdict"] == "official" and b["answers"][0]["reviewed_by"] == "claude"
         assert _call("GET", "/api/admin/website-lookup/batches/9").status_code == 404

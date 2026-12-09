@@ -11,7 +11,7 @@ export interface LegendItem {
   color?: string
   /** `square` (default), `dot`, `ring` (a town on record), `box` (an outlined square, for a mark drawn as one),
    *  `hatch` (proposed), `ramp` (darker = more), `line`, `diamond` / `diamond-outline` (a data center site, #2212). */
-  shape?: 'square' | 'dot' | 'ring' | 'box' | 'hatch' | 'ramp' | 'line' | 'diamond' | 'diamond-outline'
+  shape?: 'square' | 'dot' | 'ring' | 'box' | 'hatch' | 'ramp' | 'line' | 'diamond' | 'diamond-outline' | 'triangle'
   /** A class that colours the swatch (for marks coloured by a stylesheet class, e.g. `stance-swatch stance-dot--against`). */
   className?: string
   /** The ramp's colours, light to dark (shape `ramp`). */
@@ -73,6 +73,13 @@ export function Swatch({ item }: { item: LegendItem }) {
       const fill = item.shape === 'diamond' ? { background: color } : { border: `2px solid ${color}`, boxSizing: 'border-box' as const, background: '#ffffff' }
       return <span aria-hidden="true" style={{ ...base, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}><span style={{ width: d, height: d, transform: 'rotate(45deg)', ...fill }} /></span>
     }
+    case 'triangle':
+      // #2845: a data center site under construction.
+      return (
+        <span aria-hidden="true" style={{ ...base, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+          <span style={{ width: SW, height: SW * 0.88, background: color, clipPath: 'polygon(50% 0, 100% 100%, 0 100%)' }} />
+        </span>
+      )
     case 'line':
       return <span aria-hidden="true" style={{ ...base, height: 0, width: 14, borderTop: `2px solid ${color}`, alignSelf: 'center' }} />
     case 'ramp': {

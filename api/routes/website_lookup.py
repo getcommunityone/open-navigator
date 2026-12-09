@@ -13,13 +13,16 @@ website in a background task. Nothing here fetches Google.
 
 from __future__ import annotations
 
+import threading
+import time
 from datetime import datetime
 from typing import Any, Literal
 
+import psycopg2
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from fastapi.concurrency import run_in_threadpool
 from ingestion.website_lookup import checking, store
-from ingestion.website_lookup.batches import place_line
+from ingestion.website_lookup.batches import build_prompt, google_url, place_line
 from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel, Field
@@ -42,6 +45,7 @@ class LookupSummary(BaseModel):
     done: int
     skipped: int
     todo: int
+    covered: int = 0
     next_batch_no: int | None = None
     status_counts: dict[str, int] = Field(default_factory=dict)
     verified: int = 0
@@ -70,6 +74,7 @@ class LookupBatch(BaseModel):
     submitted_at: datetime | None = None
     google_url: str
     place_lines: list[str]
+    covered_ids: list[str] = Field(default_factory=list)
     answers: list[LookupAnswer]
     checking: bool
     status_counts: dict[str, int] = Field(default_factory=dict)
@@ -112,6 +117,29 @@ def _sync(fn, *args: Any):
     return run_in_threadpool(run)
 
 
+# #2806: repack in the background, at most once a minute, so the summary never waits for it.
+REPACK_EVERY_SECONDS = 60.0
+_last_repack = 0.0
+_repack_lock = threading.Lock()
+
+
+def _repack_now() -> None:
+    global _last_repack
+    if not _repack_lock.acquire(blocking=False):
+        return
+    try:
+        if time.monotonic() - _last_repack < REPACK_EVERY_SECONDS:
+            return
+        _last_repack = time.monotonic()
+        with store.connect(DATABASE_URL) as conn:
+            store.ensure_tables(conn)
+            store.repack(conn)
+    except (psycopg2.Error, OSError) as exc:  # a failed repack must not break the page
+        logger.warning("website lookup repack failed: {}", exc)
+    finally:
+        _repack_lock.release()
+
+
 def _summary(conn) -> LookupSummary:
     counts = store.batch_counts(conn)
     sc = store.status_counts(conn)
@@ -120,6 +148,7 @@ def _summary(conn) -> LookupSummary:
         done=counts.get("done", 0),
         skipped=counts.get("skipped", 0),
         todo=counts.get("todo", 0),
+        covered=counts.get("covered", 0),
         next_batch_no=store.next_todo(conn),
         status_counts=sc,
         verified=sc.get("verified", 0),
@@ -131,7 +160,11 @@ def _batch(conn, n: int) -> LookupBatch:
     b = store.get_batch(conn, n)
     if b is None:
         raise HTTPException(status_code=404, detail=f"No batch {n}")
-    _, ids, url, status, submitted = b
+    _, ids, _stored_url, status, submitted = b
+    # #2794: leave out places another source has covered since the batch was cut.
+    covered = store.covered_ids(conn, list(ids))
+    remaining = store.remaining_places(store.batch_places(conn, list(ids)), covered)
+    url = google_url(build_prompt(remaining)) if remaining else ""
     answers = [
         LookupAnswer(
             jurisdiction_id=a[0],
@@ -155,7 +188,8 @@ def _batch(conn, n: int) -> LookupBatch:
         status=status,
         submitted_at=submitted,
         google_url=url,
-        place_lines=[place_line(p) for p in store.batch_places(conn, list(ids))],
+        place_lines=[place_line(p) for p in remaining],
+        covered_ids=sorted(covered),
         answers=answers,
         checking=checking.is_running(n) or any(a.check_status == "pending" for a in answers),
         status_counts=store.status_counts_for_answers(answers),
@@ -163,8 +197,10 @@ def _batch(conn, n: int) -> LookupBatch:
 
 
 @admin_router.get("/summary", response_model=LookupSummary)
-async def website_lookup_summary():
+async def website_lookup_summary(background: BackgroundTasks):
     with tracer.start_as_current_span("admin.website_lookup.summary"):
+        if DATABASE_URL:
+            background.add_task(_repack_now)
         return await _sync(_summary)
 
 

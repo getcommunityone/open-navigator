@@ -111,6 +111,8 @@ _SUMMARY_PRIMARY_FROM_COLS = """
                        primary_from_league,
                        primary_from_state_directory,
                        primary_from_wikidata,
+                       primary_from_wikipedia,
+                       primary_from_owner_lookup,
                        primary_from_override"""
 
 _SUMMARY_YOUTUBE_COLS = """
@@ -744,6 +746,8 @@ def main() -> int:
                                COUNT(*) FILTER (WHERE COALESCE(has_primary_website, FALSE) AND primary_website_source = 'league')::bigint AS primary_from_league,
                                COUNT(*) FILTER (WHERE COALESCE(has_primary_website, FALSE) AND primary_website_source = 'state_directory')::bigint AS primary_from_state_directory,
                                COUNT(*) FILTER (WHERE COALESCE(has_primary_website, FALSE) AND primary_website_source = 'wikidata')::bigint AS primary_from_wikidata,
+                               COUNT(*) FILTER (WHERE COALESCE(has_primary_website, FALSE) AND primary_website_source = 'wikipedia')::bigint AS primary_from_wikipedia,
+                               COUNT(*) FILTER (WHERE COALESCE(has_primary_website, FALSE) AND primary_website_source = 'owner_lookup')::bigint AS primary_from_owner_lookup,
                                COUNT(*) FILTER (WHERE COALESCE(has_primary_website, FALSE) AND primary_website_source = 'override')::bigint AS primary_from_override
                         FROM public.jurisdiction_mapping_analysis
                         WHERE ({where_clause}) AND {tier_col} IS NOT NULL
@@ -791,6 +795,8 @@ def main() -> int:
             "state_directory": "State government directory of local governments (state_directory)",
             "league": "State municipal league city directories (League of Cities cache)",
             "wikidata": "Wikidata P856 official website from bronze_jurisdictions_{municipalities,counties}_wikidata",
+            "wikipedia": "English Wikipedia infobox website, matched on the GNIS id (#2758)",
+            "owner_lookup": "Owner-run, checked website lookup (#2766)",
             "override": "Curated seed jurisdiction_website_url_overrides",
         },
         "entity_state_rollup": entity_state_rollup,

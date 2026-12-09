@@ -393,7 +393,11 @@ def parse_city_file(
         geoid: str | None = None
         match_method: str | None = None
         league_website = _league_website(c.get("website"))
-        if idx is not None and _should_attempt_jurisdiction_match(muni):
+        source_geoid = _str(c.get("census_geoid"), 20)
+        if source_geoid:
+            # The reader resolved the Census GEOID exactly (name + county or type, #2789); don't re-match by name.
+            geoid, match_method = source_geoid, "source_geoid"
+        elif idx is not None and _should_attempt_jurisdiction_match(muni):
             jid, geoid, match_method = idx.match(
                 match_usps,
                 muni,
@@ -482,7 +486,8 @@ class LeagueDirectoryRow(RawRow):
     alternate_names: list[Any] = Field(default_factory=list)
     municipality_state_usps: str | None = Field(default=None, max_length=2)
     raw_row: list[Any] = Field(default_factory=list)
-    census_geoid: str | None = Field(default=None, max_length=7)
+    # 7 = Census place; 10 = county subdivision (a town or township, #2789)
+    census_geoid: str | None = Field(default=None, max_length=10)
     jurisdiction_id: str | None = None
     jurisdiction_match_method: str | None = None
 
@@ -515,7 +520,7 @@ _CREATE_TABLE_SQL = text(
         alternate_names              JSONB         NOT NULL DEFAULT '[]'::jsonb,
         municipality_state_usps      VARCHAR(2),
         raw_row                      JSONB         NOT NULL DEFAULT '[]'::jsonb,
-        census_geoid                 VARCHAR(7),
+        census_geoid                 VARCHAR(10),
         jurisdiction_id              TEXT,
         jurisdiction_match_method    TEXT,
         ingestion_date               TIMESTAMPTZ   NOT NULL DEFAULT NOW()
@@ -524,6 +529,8 @@ _CREATE_TABLE_SQL = text(
 )
 
 _CREATE_INDEXES_SQL = (
+    # widen tables created before #2789 (a town's GEOID has 10 digits); keeps every row
+    text(f"ALTER TABLE {BRONZE_TABLE} ALTER COLUMN census_geoid TYPE VARCHAR(10)"),
     text(
         f"CREATE INDEX IF NOT EXISTS idx_bjmleague_state "
         f"ON {BRONZE_TABLE} (state_code)"

@@ -14,6 +14,7 @@
 {%- else -%}
   {%- set wikidata_enriched = "(select null::text as geoid, null::text as state_code, null::text as official_website, null::text as wikidata_id, null::text as jurisdiction_name, null::timestamptz as wikidata_fetched_at, null::timestamptz as source_ingested_at, null::text as jurisdiction_type where false)" -%}
 {%- endif %}
+{%- set lookup_rel = load_relation(source('bronze', 'bronze_website_lookup_answer')) if execute else none -%}
 {%- set carry_wikidata = execute and wikidata_rel is none and load_relation(this) is not none %}
 
 -- Relation in Postgres: intermediate.int_jurisdiction_websites (see dbt intermediate +schema).
@@ -1069,6 +1070,87 @@ wikipedia_rows AS (
         )
 ),
 
+-- #2770: the owner's Google lookup answers (#2766) that passed the checks and were reviewed official
+-- (#2778: Claude's review, or the owner's, which wins). Latest answer per place only; ranked last.
+owner_lookup_rows AS (
+{%- if lookup_rel is not none %}
+    SELECT
+        'owner_lookup|' || a.jurisdiction_id || '|' || md5(a.url)          AS website_record_key,
+        'owner_lookup'                                                   AS website_source,
+        NULLIF(LOWER(TRIM((regexp_match(regexp_replace(a.url, '^https?://', '', 'i'), '^([^/?#]+)'))[1])), '')
+                                                                         AS domain_name,
+        a.url                                                            AS website_url,
+        CAST(NULL AS VARCHAR)                                            AS domain_type,
+        j.jurisdiction_type                                              AS jurisdiction_category,
+        j.name                                                           AS organization_name,
+        CAST(NULL AS VARCHAR)                                            AS agency,
+        CAST(NULL AS VARCHAR)                                            AS city,
+        j.state_code,
+        j.state,
+        a.jurisdiction_id,
+        CURRENT_TIMESTAMP                                                AS ingestion_date,
+        CURRENT_TIMESTAMP                                                AS transformed_at
+    FROM (
+        SELECT jurisdiction_id, RTRIM(COALESCE(final_url, website_url), '/') AS url, review_verdict
+        FROM (
+            SELECT DISTINCT ON (jurisdiction_id) jurisdiction_id, website_url, final_url, review_verdict
+            FROM {{ source('bronze', 'bronze_website_lookup_answer') }}
+            ORDER BY jurisdiction_id, answer_id DESC
+        ) latest
+    ) a
+    JOIN {{ ref('int_jurisdictions') }} j ON j.jurisdiction_id = a.jurisdiction_id
+    WHERE a.review_verdict = 'official'
+      AND a.url ~* '^https?://[^/]+\.[^/]+'
+{%- else %}
+    SELECT
+        CAST(NULL AS TEXT) AS website_record_key, CAST(NULL AS TEXT) AS website_source,
+        CAST(NULL AS TEXT) AS domain_name, CAST(NULL AS TEXT) AS website_url, CAST(NULL AS VARCHAR) AS domain_type,
+        CAST(NULL AS TEXT) AS jurisdiction_category, CAST(NULL AS TEXT) AS organization_name,
+        CAST(NULL AS VARCHAR) AS agency, CAST(NULL AS VARCHAR) AS city, CAST(NULL AS TEXT) AS state_code,
+        CAST(NULL AS TEXT) AS state, CAST(NULL AS TEXT) AS jurisdiction_id,
+        CURRENT_TIMESTAMP AS ingestion_date, CURRENT_TIMESTAMP AS transformed_at
+    WHERE FALSE
+{%- endif %}
+),
+
+-- #2824: Texas Municipal League directory city websites (bronze_tml_city, #2520), matched to the one active Texas
+-- Census place whose name equals the TML name without its "City/Town/Village of" prefix (letters and digits only).
+-- Ambiguous or unmatched names are left out. Ranked with the other league directories.
+tml_city_candidates AS (
+    SELECT
+        c.tml_city_id, c.website_url, j.jurisdiction_id, j.jurisdiction_type, j.name, j.state_code, j.state,
+        COUNT(*) OVER (PARTITION BY c.tml_city_id) AS n_matches
+    FROM {{ source('bronze', 'bronze_tml_city') }} c
+    JOIN {{ ref('int_jurisdictions') }} j
+        ON j.state_code = 'TX'
+       AND j.jurisdiction_type = 'municipality'
+       AND j.funcstat IN ('A', 'B', 'C', 'G')
+       AND LOWER(REGEXP_REPLACE(j.name, '[^a-zA-Z0-9]', '', 'g'))
+           = LOWER(REGEXP_REPLACE(REGEXP_REPLACE(c.name, '^(city|town|village) of (the )?', '', 'i'), '[^a-zA-Z0-9]', '', 'g'))
+    WHERE c.website_url ~* '^https?://[^/]+\.[^/]+'
+),
+
+tml_city_rows AS (
+    SELECT
+        'tml|' || t.tml_city_id                                          AS website_record_key,
+        'league'                                                         AS website_source,
+        NULLIF(LOWER(TRIM((regexp_match(regexp_replace(t.website_url, '^https?://', '', 'i'), '^([^/?#]+)'))[1])), '')
+                                                                         AS domain_name,
+        TRIM(t.website_url)                                              AS website_url,
+        CAST(NULL AS VARCHAR)                                            AS domain_type,
+        t.jurisdiction_type                                              AS jurisdiction_category,
+        t.name                                                           AS organization_name,
+        CAST(NULL AS VARCHAR)                                            AS agency,
+        CAST(NULL AS VARCHAR)                                            AS city,
+        t.state_code,
+        t.state,
+        t.jurisdiction_id,
+        CURRENT_TIMESTAMP                                                AS ingestion_date,
+        CURRENT_TIMESTAMP                                                AS transformed_at
+    FROM tml_city_candidates t
+    WHERE t.n_matches = 1
+),
+
 combined AS (
     SELECT * FROM gsa_rows
     UNION ALL
@@ -1093,6 +1175,10 @@ combined AS (
     SELECT * FROM state_directory_rows
     UNION ALL
     SELECT * FROM wikipedia_rows
+    UNION ALL
+    SELECT * FROM tml_city_rows
+    UNION ALL
+    SELECT * FROM owner_lookup_rows
 ),
 
 -- #2577: a URL that still lands on a census-designated place (funcstat S, no government) moves to

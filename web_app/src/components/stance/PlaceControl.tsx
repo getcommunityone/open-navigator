@@ -39,8 +39,8 @@ function suggestionText(loc: LocationData): string {
 }
 
 /**
- * "Your place": a dialog with one search box (city, county or ZIP), one-click "the United States" / "All of [state]",
- * and a state list. It reads the same geocoder helpers as the home page's location search (utils/resolvePlace) but
+ * "Your place": a dialog with one search box (city, county or ZIP), then one column of choices: "the United States",
+ * the state list (one way to pick a whole state, #2820) and "Use my location". It reads the same geocoder helpers as the home page's location search (utils/resolvePlace) but
  * never touches the saved site-wide location; the page's `?state=&city=` stays the authority via `onApply`.
  */
 export default function PlaceControl({ stateCode, city, open, onOpenChange, onApply, variant = 'button', display, themeClassName }: Props) {
@@ -62,7 +62,6 @@ export default function PlaceControl({ stateCode, city, open, onOpenChange, onAp
   const [notice, setNotice] = useState<string | null>(null)
   const [locating, setLocating] = useState(false)
 
-  const stateName = stateCode ? STATE_CODE_TO_NAME[stateCode] : undefined
   const close = useCallback(() => onOpenChange(false), [onOpenChange])
 
   // Focus goes into the dialog on open and back to the blank on close.
@@ -273,38 +272,16 @@ export default function PlaceControl({ stateCode, city, open, onOpenChange, onAp
           {status === 'idle' && notice}
         </p>
 
-        <div className="stance-dialog-quick">
-          <button type="button" className="folio-btn" onClick={() => choose(null)}>
-            {blank ? 'The United States' : 'National only'}
-          </button>
-          {stateCode && (
-            <button type="button" className="folio-btn" onClick={() => choose(stateCode)}>
-              All of {stateName ?? stateCode}
-            </button>
-          )}
-          {typeof navigator !== 'undefined' && 'geolocation' in navigator && (
-            <button type="button" className="folio-btn" disabled={locating} onClick={useMyLocation}>
-              {locating ? 'Locating...' : 'Use my location'}
-            </button>
-          )}
-        </div>
-
-        <label className="folio-field" htmlFor={`${uid}-state`}>
-          Or pick a state
-        </label>
-        <select
-          id={`${uid}-state`}
-          className="folio-select stance-dialog-input"
-          value={stateCode && !city ? stateCode : ''}
-          onChange={(e) => e.target.value && choose(e.target.value)}
-        >
-          <option value="">{stateCode && city ? `${stateName ?? stateCode} (city chosen)` : 'Choose a state'}</option>
-          {STATE_CODES.map((c) => (
-            <option key={c} value={c}>
-              {STATE_CODE_TO_NAME[c] ?? c}
-            </option>
-          ))}
-        </select>
+        <PlaceChoices
+          stateCode={stateCode}
+          city={city}
+          blank={blank}
+          selectId={`${uid}-state`}
+          canLocate={typeof navigator !== 'undefined' && 'geolocation' in navigator}
+          locating={locating}
+          onChoose={choose}
+          onUseMyLocation={useMyLocation}
+        />
       </div>
     </div>
   )
@@ -339,5 +316,51 @@ export default function PlaceControl({ stateCode, city, open, onOpenChange, onAp
       )}
       {dialog && createPortal(dialog, host)}
     </Wrapper>
+  )
+}
+
+type ChoicesProps = {
+  stateCode: string | undefined
+  city: string | null | undefined
+  blank: boolean
+  selectId: string
+  canLocate: boolean
+  locating: boolean
+  onChoose: (stateCode: string | null) => void
+  onUseMyLocation: () => void
+}
+
+/**
+ * The dialog's choices under the search box (#2820): "the United States", the state list, and "Use my location", in
+ * one column. The state list is the only way to pick a whole state; with a city chosen, its state's entry reads
+ * "All of [state]", so one pick widens to the state.
+ */
+export function PlaceChoices({ stateCode, city, blank, selectId, canLocate, locating, onChoose, onUseMyLocation }: ChoicesProps) {
+  const stateName = stateCode ? STATE_CODE_TO_NAME[stateCode] ?? stateCode : undefined
+  return (
+    <div className="stance-dialog-quick">
+      <button type="button" className="folio-btn" onClick={() => onChoose(null)}>
+        {blank ? 'The United States' : 'National only'}
+      </button>
+      <select
+        id={selectId}
+        aria-label="State"
+        className="folio-select stance-dialog-input"
+        value={stateCode && !city ? stateCode : ''}
+        onChange={(e) => e.target.value && onChoose(e.target.value)}
+      >
+        <option value="">Pick a state</option>
+        {STATE_CODES.map((c) => (
+          <option key={c} value={c}>
+            {c === stateCode && city ? `All of ${stateName}` : STATE_CODE_TO_NAME[c] ?? c}
+          </option>
+        ))}
+      </select>
+      {canLocate && (
+        <button type="button" className="folio-btn" disabled={locating} onClick={onUseMyLocation}>
+          {locating ? 'Locating...' : 'Use my location'}
+        </button>
+      )}
+    </div>
   )
 }

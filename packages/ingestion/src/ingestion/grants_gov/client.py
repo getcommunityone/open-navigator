@@ -38,9 +38,11 @@ The Search2 ``oppHits`` shape (the fields this client reads):
 from __future__ import annotations
 
 import time
-from typing import Any, Iterator
+from collections.abc import Iterator
+from typing import Any
 
 import httpx
+from core_lib.http import honest_user_agent
 from loguru import logger
 
 API_BASE = "https://api.grants.gov/v1/api"
@@ -53,6 +55,13 @@ DEFAULT_STATUSES = "forecasted|posted"
 # Page size for search2. The API caps a single response; 100 is the documented
 # safe maximum and what the legacy script used.
 PAGE_SIZE = 100
+
+# Minimum pause between two requests (AGENTS.md, Scraping: slow, one at a time).
+MIN_SLEEP = 1.0
+
+
+class GrantsGovBlocked(RuntimeError):
+    """Grants.gov answered 403 or 429: stop, never retry harder (AGENTS.md, Scraping)."""
 
 
 class GrantsGovClient:
@@ -67,11 +76,51 @@ class GrantsGovClient:
         """
         self.base_url = STAGING_BASE if use_staging else API_BASE
         self.timeout = timeout
+        self._last_request = 0.0
         self._headers = {
             "Content-Type": "application/json",
             "Accept": "application/json",
-            "User-Agent": "open-navigator/1.0 (civic data platform)",
+            "User-Agent": honest_user_agent(),
         }
+
+    def _throttle(self) -> None:
+        """Keep at least MIN_SLEEP seconds between two requests."""
+        wait = MIN_SLEEP - (time.monotonic() - self._last_request)
+        if wait > 0:
+            time.sleep(wait)
+        self._last_request = time.monotonic()
+
+    def _post(self, url: str, payload: dict[str, Any]) -> httpx.Response:
+        """POST once; on a dropped connection retry once after a slow pause.
+
+        403/429 are never retried (see ``_check``); only transport errors are.
+        """
+        for attempt in (1, 2):
+            self._throttle()
+            try:
+                with httpx.Client(
+                    timeout=self.timeout, follow_redirects=True
+                ) as client:
+                    return client.post(url, json=payload, headers=self._headers)
+            except httpx.TransportError as exc:
+                if attempt == 2:
+                    raise
+                logger.warning("Connection dropped ({}); one retry in 10 s", exc)
+                time.sleep(10)
+        raise RuntimeError("unreachable")
+
+    @staticmethod
+    def _check(resp: httpx.Response, url: str) -> None:
+        """Raise GrantsGovBlocked on 403/429 (no retry); raise on other errors."""
+        if resp.status_code in (403, 429):
+            logger.error(
+                "HTTP {} from {}: stopping, not retrying", resp.status_code, url
+            )
+            raise GrantsGovBlocked(f"HTTP {resp.status_code} from {url}")
+        if resp.status_code >= 400:
+            preview = resp.text[:400].replace("\n", " ")
+            logger.error("HTTP {} from {} — {}", resp.status_code, url, preview)
+            resp.raise_for_status()
 
     def search_opportunities(
         self,
@@ -118,13 +167,9 @@ class GrantsGovClient:
 
         url = f"{self.base_url}/search2"
         logger.info("POST {} {}", url, payload)
-        with httpx.Client(timeout=self.timeout, follow_redirects=True) as client:
-            resp = client.post(url, json=payload, headers=self._headers)
+        resp = self._post(url, payload)
 
-        if resp.status_code >= 400:
-            preview = resp.text[:400].replace("\n", " ")
-            logger.error("HTTP {} from {} — {}", resp.status_code, url, preview)
-            resp.raise_for_status()
+        self._check(resp, url)
 
         data = resp.json()
         if data.get("errorcode") != 0:
@@ -142,7 +187,8 @@ class GrantsGovClient:
         agencies: str | None = None,
         opp_statuses: str = DEFAULT_STATUSES,
         max_results: int | None = None,
-        sleep: float = 0.5,
+        sleep: float = MIN_SLEEP,
+        eligibilities: str | None = None,
     ) -> Iterator[dict[str, Any]]:
         """Yield opportunity hits across all Search2 pages.
 
@@ -168,6 +214,7 @@ class GrantsGovClient:
                 funding_categories=funding_categories,
                 agencies=agencies,
                 opp_statuses=opp_statuses,
+                eligibilities=eligibilities,
                 rows=rows,
                 start_record=start,
             )
@@ -189,8 +236,8 @@ class GrantsGovClient:
             start += len(hits)
             if start >= hit_count:
                 return
-            if sleep:
-                time.sleep(sleep)
+            if sleep > MIN_SLEEP:
+                time.sleep(sleep - MIN_SLEEP)
 
     def fetch_opportunity(self, opportunity_id: str | int) -> dict[str, Any]:
         """Fetch detail for one opportunity via ``fetchOpportunity``.
@@ -203,13 +250,9 @@ class GrantsGovClient:
         """
         url = f"{self.base_url}/fetchOpportunity"
         payload = {"opportunityId": int(opportunity_id)}
-        with httpx.Client(timeout=self.timeout, follow_redirects=True) as client:
-            resp = client.post(url, json=payload, headers=self._headers)
+        resp = self._post(url, payload)
 
-        if resp.status_code >= 400:
-            preview = resp.text[:400].replace("\n", " ")
-            logger.error("HTTP {} from {} — {}", resp.status_code, url, preview)
-            resp.raise_for_status()
+        self._check(resp, url)
 
         data = resp.json()
         if data.get("errorcode") != 0:

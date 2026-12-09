@@ -3290,10 +3290,29 @@ export interface components {
         DataRequest: {
             /** Draft Url */
             draft_url?: string | null;
+            /** Expected On */
+            expected_on?: string | null;
+            /** Granted On */
+            granted_on?: string | null;
+            /**
+             * Kind
+             * @default data
+             * @enum {string}
+             */
+            kind: "data" | "api" | "grant";
             /** Number */
             number: number;
             /** Organization */
             organization?: string | null;
+            /**
+             * Related
+             * @default []
+             */
+            related: number[];
+            /** Renews On */
+            renews_on?: string | null;
+            /** Requested On */
+            requested_on?: string | null;
             /** Send To */
             send_to?: string | null;
             /** Source */
@@ -3309,13 +3328,15 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "drafted" | "sent" | "replied" | "granted" | "declined" | "no_contact" | "unknown";
+            status: "drafted" | "sent" | "replied" | "granted" | "declined" | "referred" | "bounced" | "no_contact" | "unknown";
             /** Title */
             title: string;
             /** Updated At */
             updated_at: string;
             /** Url */
             url: string;
+            /** Value */
+            value?: string | null;
         };
         /** DataRequestsResponse */
         DataRequestsResponse: {
@@ -4510,6 +4531,8 @@ export interface components {
             batch_no: number;
             /** Checking */
             checking: boolean;
+            /** Covered Ids */
+            covered_ids?: string[];
             /** Google Url */
             google_url: string;
             /** Place Lines */
@@ -4527,6 +4550,11 @@ export interface components {
         };
         /** LookupSummary */
         LookupSummary: {
+            /**
+             * Covered
+             * @default 0
+             */
+            covered: number;
             /** Done */
             done: number;
             /** Next Batch No */

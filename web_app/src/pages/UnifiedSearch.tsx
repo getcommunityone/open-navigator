@@ -3,6 +3,9 @@ import { Link, useNavigate, useSearchParams, useLocation } from 'react-router-do
 import { useQuery, keepPreviousData } from '@tanstack/react-query'
 import api from '../lib/api'
 import { fetchTopics, type TopicSummary } from '../api/topics'
+import { fetchMeetingBodies } from '../api/meetings'
+import { BodyFilterView } from '../components/BodyFilter'
+import { sanitizeBody, meetingsScopeLabel } from '../lib/bodyFilter'
 import { fetchPolicyQuestions, type PolicyQuestionSummary } from '../api/policyQuestions'
 import { withSpan } from '../instrumentation'
 import {
@@ -550,6 +553,18 @@ function UnifiedSearchInner() {
     j.type === 'City' || j.type === 'city' || j.type === 'Place' || j.type === 'place'
   )?.name || searchParams.get('city') || ''
 
+  // Governing-body filter (#2823): ?body= is the source of truth. It only applies with a state
+  // and a city, and only when it is one of that place's bodies.
+  const { data: bodiesData } = useQuery({
+    queryKey: ['meeting-bodies', selectedState, selectedCity],
+    queryFn: () => fetchMeetingBodies(selectedState, selectedCity),
+    enabled: !!selectedState && !!selectedCity,
+    staleTime: 5 * 60 * 1000,
+  })
+  const placeBodies = selectedState && selectedCity ? bodiesData?.bodies : undefined
+  const selectedBody = selectedState ? sanitizeBody(searchParams.get('body') || '', selectedCity, placeBodies) : ''
+  const selectedBodyLabel = placeBodies?.find((b) => b.body_type === selectedBody)?.body_type_label || ''
+
   // Result types count as "active" once the user narrows away from the full set.
   const typesNarrowed = selectedTypes.length !== RESULT_TYPES.length
   // Badge count on the Filters button — how many advanced filters are engaged.
@@ -748,6 +763,7 @@ function UnifiedSearchInner() {
     if (selectedQuestionId) params.question_id = selectedQuestionId
     if (selectedDocType) params.document_type = selectedDocType
     if (includeFullText) params.full_text = 'true'
+    if (selectedBody) params.body_type = selectedBody
     return params
   }
 
@@ -757,7 +773,7 @@ function UnifiedSearchInner() {
   // cached counts; only a changed query/filter set refetches. limit=1 keeps the
   // per-type fetch minimal — we only consume `type_totals`, not the rows.
   const { data: tabCountsData, isLoading: isCountsLoading } = useQuery<SearchResponse>({
-    queryKey: ['search-tab-counts', activeQuery, [...selectedTypes].sort().join(','), selectedState, selectedCity, sortBy, nteeCategory, orgTypesKey, selectedTopicId, selectedCauseId, selectedQuestionId, selectedDocType, selectedEin, includeFullText],
+    queryKey: ['search-tab-counts', activeQuery, [...selectedTypes].sort().join(','), selectedState, selectedCity, sortBy, nteeCategory, orgTypesKey, selectedTopicId, selectedCauseId, selectedQuestionId, selectedDocType, selectedEin, includeFullText, selectedBody],
     queryFn: async () => {
       if (!searchEnabled) return null
       const params: Record<string, unknown> = { ...buildSearchParams(), types: selectedTypes.join(','), limit: 1, page: 1 }
@@ -804,7 +820,7 @@ function UnifiedSearchInner() {
   // Active-tab results — fetches ONLY the active tab's type, so `page`/`limit`
   // paginate within that single type instead of across a mixed result set.
   const { data: searchResults, isLoading: isSearching, error } = useQuery<SearchResponse>({
-    queryKey: ['unified-search', activeQuery, effectiveTab, selectedState, selectedCity, currentPage, sortBy, nteeCategory, orgTypesKey, selectedTopicId, selectedCauseId, selectedQuestionId, selectedDocType, selectedEin, includeFullText],
+    queryKey: ['unified-search', activeQuery, effectiveTab, selectedState, selectedCity, currentPage, sortBy, nteeCategory, orgTypesKey, selectedTopicId, selectedCauseId, selectedQuestionId, selectedDocType, selectedEin, includeFullText, selectedBody],
     queryFn: async () => {
       if (!effectiveTab) return null
       const params: Record<string, unknown> = { ...buildSearchParams(), types: effectiveTab, limit: 20, page: currentPage }
@@ -870,6 +886,43 @@ function UnifiedSearchInner() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchResults])
 
+  // Changing the state or city clears ?body=; a body that isn't in the place's list is dropped too.
+  const placeKey = `${selectedState}|${selectedCity}`
+  const prevPlaceKey = useRef(placeKey)
+  useEffect(() => {
+    const placeChanged = prevPlaceKey.current !== placeKey
+    prevPlaceKey.current = placeKey
+    const raw = searchParams.get('body') || ''
+    if (!raw) return
+    if (placeChanged || sanitizeBody(raw, selectedState ? selectedCity : '', placeBodies) !== raw) {
+      setSearchParams(
+        (prev) => {
+          const p = new URLSearchParams(prev)
+          p.delete('body')
+          p.delete('page')
+          return p
+        },
+        { replace: true },
+      )
+      if (placeChanged) setCurrentPage(1)
+    }
+  }, [placeKey, placeBodies, searchParams, selectedState, selectedCity, setSearchParams])
+
+  /** Choose a body: writes ?body=, back to page 1. */
+  const changeBody = (next: string) => {
+    setCurrentPage(1)
+    setSearchParams(
+      (prev) => {
+        const p = new URLSearchParams(prev)
+        if (next) p.set('body', next)
+        else p.delete('body')
+        p.delete('page')
+        return p
+      },
+      { replace: true },
+    )
+  }
+
   /** The results-header sort (#1009): reorders the current results in place. It keeps the tab and the rest of the
    *  URL, and writes `?sort=` so the order survives refresh and back. */
   const changeSort = (next: string) => {
@@ -910,6 +963,7 @@ function UnifiedSearchInner() {
       if (selectedTopicId) params.topic_id = selectedTopicId
       if (selectedCauseId) params.cause_id = selectedCauseId
       if (selectedQuestionId) params.question_id = selectedQuestionId
+      if (selectedBody) params.body = selectedBody
       if (includeFullText) params.full_text = 'true'
       setSearchParams(params)
     }
@@ -932,6 +986,7 @@ function UnifiedSearchInner() {
     if (selectedTopicId) params.topic_id = selectedTopicId
     if (selectedCauseId) params.cause_id = selectedCauseId
     if (selectedQuestionId) params.question_id = selectedQuestionId
+    if (selectedBody) params.body = selectedBody
     if (includeFullText) params.full_text = 'true'
     if (effectiveTab) params.tab = effectiveTab
     if (newPage > 1) params.page = newPage.toString()
@@ -971,6 +1026,7 @@ function UnifiedSearchInner() {
     if (selectedTopicId) params.topic_id = selectedTopicId
     if (selectedCauseId) params.cause_id = selectedCauseId
     if (selectedQuestionId) params.question_id = selectedQuestionId
+    if (selectedBody) params.body = selectedBody
     if (includeFullText) params.full_text = 'true'
     setSearchParams(params)
   }
@@ -997,6 +1053,7 @@ function UnifiedSearchInner() {
     if (selectedTopicId) params.topic_id = selectedTopicId
     if (selectedCauseId) params.cause_id = selectedCauseId
     if (selectedQuestionId) params.question_id = selectedQuestionId
+    if (selectedBody) params.body = selectedBody
     setSearchParams(params)
   }
 
@@ -1625,6 +1682,9 @@ function UnifiedSearchInner() {
               {getTypeIcon(resultType)}
               {resultType.charAt(0).toUpperCase() + resultType.slice(1)}
             </span>
+            {typeof result.metadata?.body_type_label === 'string' && result.metadata.body_type_label && (
+              <span className="text-xs text-gray-500">{result.metadata.body_type_label}</span>
+            )}
             {/* Muted amber pill: this meeting hasn't been AI-analyzed yet but is
                 shown because its transcript is available. Mirrors the existing
                 rounded-full px-2 py-1 text-xs badge style used across results. */}
@@ -2109,7 +2169,7 @@ function UnifiedSearchInner() {
           </div>
 
           {/* Active Filters Display */}
-          {(selectedState || selectedCity || sortBy !== 'relevance' || nteeCategory || orgTypesKey || selectedTopicId || selectedQuestionId || jurisdictionDetails.length > 0 || includeFullText) && (
+          {(selectedState || selectedCity || selectedBody || sortBy !== 'relevance' || nteeCategory || orgTypesKey || selectedTopicId || selectedQuestionId || jurisdictionDetails.length > 0 || includeFullText) && (
             <div className="mt-3 flex items-center gap-2 flex-wrap">
               <span className="text-sm text-gray-600">Active filters:</span>
               {selectedState && (
@@ -2139,6 +2199,14 @@ function UnifiedSearchInner() {
                     }}
                     className="hover:bg-blue-200 rounded-full p-0.5"
                   >
+                    <XMarkIcon className="h-3 w-3" />
+                  </button>
+                </span>
+              )}
+              {selectedBody && (
+                <span className="inline-flex items-center gap-1 px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-sm">
+                  {`Body: ${selectedBodyLabel || selectedBody}`}
+                  <button onClick={() => changeBody('')} className="hover:bg-blue-200 rounded-full p-0.5">
                     <XMarkIcon className="h-3 w-3" />
                   </button>
                 </span>
@@ -2375,6 +2443,15 @@ function UnifiedSearchInner() {
                     <option value="WI" className="text-gray-900">Wisconsin</option>
                   </select>
                 </div>
+
+                {/* Body filter: appears once a state and city are chosen (#2823) */}
+                <BodyFilterView
+                  state={selectedState}
+                  city={selectedCity}
+                  bodies={placeBodies}
+                  value={selectedBody}
+                  onChange={changeBody}
+                />
 
                 {/* Sort By */}
                 <div>
@@ -2705,7 +2782,9 @@ function UnifiedSearchInner() {
                       Showing {searchResults.pagination.offset + 1}–
                       {Math.min(searchResults.pagination.offset + searchResults.pagination.limit, searchResults.total_results)}
                       {' '}of {searchResults.total_results.toLocaleString()}{' '}
-                      {tabLabel(effectiveTab, RESULT_TABS.find((t) => t.key === effectiveTab)?.label ?? effectiveTab).toLowerCase()}
+                      {effectiveTab === 'meetings' && selectedBodyLabel
+                        ? meetingsScopeLabel('Meetings', selectedBodyLabel)
+                        : tabLabel(effectiveTab, RESULT_TABS.find((t) => t.key === effectiveTab)?.label ?? effectiveTab).toLowerCase()}
                       {selectedState && ` · State: ${selectedState}`}
                       {selectedCity && ` · City: ${selectedCity}`}
                     </p>

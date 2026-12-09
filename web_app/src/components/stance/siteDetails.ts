@@ -65,6 +65,21 @@ export function outlineLine(status: string | null | undefined, method: string, d
   return built ? `Nearest large building, ${far} m from the reported point` : `Nearest large building today, ${far} m away`
 }
 
+/**
+ * #2815: the matched building's size, from USA Structures, as plain lines. Rounded ("About"), because the outline is
+ * traced from imagery; a value that's missing, zero or not a number gives no line.
+ */
+export function buildingFactLines(squareFeet: number | null | undefined, heightM: number | null | undefined): string[] {
+  const ok = (n: number | null | undefined): n is number => typeof n === 'number' && Number.isFinite(n) && n > 0
+  const out: string[] = []
+  if (ok(squareFeet)) {
+    const step = squareFeet >= 100_000 ? 1000 : 100
+    out.push(`About ${(Math.round(squareFeet / step) * step).toLocaleString('en-US')} sq ft`)
+  }
+  if (ok(heightM)) out.push(`About ${Math.round(heightM)} m (${Math.round(heightM * 3.28084)} ft) tall`)
+  return out
+}
+
 export const OUTLINE_CREDIT = 'Outline: USA Structures, Oak Ridge National Laboratory and FEMA (CC BY 4.0)'
 
 export type SiteFacts = Pick<MapSite, 'county' | 'statusAsOf' | 'capacityMwPlanned' | 'capacityMwOperational' | 'sourceCount' | 'coordinatePrecision'>

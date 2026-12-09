@@ -1,0 +1,19 @@
+version: 2
+
+seeds:
+  - name: grants_gov_eligibility
+    config:
+      column_types:
+        code: text
+        label: text
+    description: >
+      Grants.gov Search2 eligibility codes and labels (#2834), from the live
+      `eligibilities` facet. Public US government data. Refresh with
+      `python -m ingestion.grants_gov.bronze --open --tag-codes --seeds-dir dbt_project/seeds`.
+    columns:
+      - name: code
+        description: "Eligibility code as text (leading zeros kept). Primary key."
+        tests: [unique, not_null]
+      - name: label
+        description: "Human label from the facet."
+        tests: [not_null]

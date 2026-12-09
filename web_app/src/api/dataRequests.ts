@@ -1,4 +1,4 @@
-/** Admin data-request tracker client (#2579). */
+/** Admin data-request tracker client (#2579; kinds and dates #2869). */
 import api from '../lib/api'
 import { withSpan } from '../instrumentation'
 
@@ -8,8 +8,12 @@ export type DataRequestStatus =
   | 'replied'
   | 'granted'
   | 'declined'
+  | 'referred'
+  | 'bounced'
   | 'no_contact'
   | 'unknown'
+
+export type DataRequestKind = 'data' | 'api' | 'grant'
 
 export interface DataRequest {
   number: number
@@ -23,6 +27,13 @@ export interface DataRequest {
   status: DataRequestStatus
   state: 'open' | 'closed'
   updated_at: string
+  kind: DataRequestKind
+  requested_on: string | null
+  granted_on: string | null
+  expected_on: string | null
+  renews_on: string | null
+  value: string | null
+  related: number[]
 }
 
 export interface DataRequestsResponse {

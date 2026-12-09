@@ -13,15 +13,15 @@ from ingestion.website_lookup.batches import (
 )
 from ingestion.website_lookup.store import (
     can_overwrite_review,
-    parse_review_lines,
     normalise_website,
     parse_paste,
+    parse_review_lines,
     parse_submission,
 )
 from ingestion.website_lookup.verify import (
+    core_name,
     extract_excerpt,
     extract_title,
-    core_name,
     host_of,
     is_denied,
     name_in_text,
@@ -210,3 +210,40 @@ def test_excerpt_skips_head_and_escaped_markup():
 
     page = "<head><style>body{x:1}" + "a" * 50 + "</style></head><body>0 &lt;div class=\"x\"&gt; Hola Lares</body>"
     assert extract_excerpt(page) == "0 Hola Lares"
+
+
+def test_remaining_places_drops_covered_and_keeps_order():
+    from ingestion.website_lookup.batches import Place
+    from ingestion.website_lookup.store import remaining_places
+
+    places = [Place("a_1", "A", "city", "PR"), Place("b_2", "B", "town", "VT"), Place("c_3", "C", "county", "LA")]
+    assert [p.jurisdiction_id for p in remaining_places(places, {"b_2"})] == ["a_1", "c_3"]
+    assert remaining_places(places, {"a_1", "b_2", "c_3"}) == []
+
+
+def test_plan_repack_fills_batches_and_empties_the_rest():
+    from ingestion.website_lookup.batches import Place
+    from ingestion.website_lookup.store import plan_repack
+
+    names = {f"p_{i}": Place(f"p_{i}", f"Place {i}", "town", "WI") for i in range(60)}
+    # three batches of 20; only every third place still needs a lookup (20 places)
+    batches = [(5, [f"p_{i}" for i in range(20)]), (6, [f"p_{i}" for i in range(20, 40)]),
+               (7, [f"p_{i}" for i in range(40, 60)])]
+    needs = {f"p_{i}" for i in range(0, 60, 3)}
+    plan = plan_repack(batches, needs, names)
+    assert [n for n, _ in plan] == [5, 6, 7]
+    kept = [p.jurisdiction_id for _, b in plan for p in b]
+    assert kept == sorted(needs, key=lambda x: int(x.split("_")[1]))  # old order kept
+    assert len(plan[0][1]) > 7 and plan[-1][1] == []  # first batch is full again, the last is emptied
+    # running it again on its own output changes nothing
+    again = plan_repack([(n, [p.jurisdiction_id for p in b]) for n, b in plan], needs, names)
+    assert [[p.jurisdiction_id for p in b] for _, b in again] == [[p.jurisdiction_id for p in b] for _, b in plan]
+
+
+def test_plan_repack_puts_skipped_places_last_so_batches_ahead_stay():
+    from ingestion.website_lookup.batches import Place
+    from ingestion.website_lookup.store import plan_repack
+
+    names = {i: Place(i, i.upper(), "town", "WI") for i in ("s_1", "a_2", "b_3")}
+    plan = plan_repack([(9, ["a_2", "b_3"])], {"s_1", "a_2", "b_3"}, names, strays=["s_1", "x_answered"])
+    assert [p.jurisdiction_id for p in plan[0][1]] == ["a_2", "b_3", "s_1"]

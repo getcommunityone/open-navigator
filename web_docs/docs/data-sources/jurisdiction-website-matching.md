@@ -15,6 +15,7 @@ description: How official website URLs attach to cities, towns, counties and sch
 - Wikidata;
 - each state's own local-government directory, reached from USA.gov (`state_directory`, #2585);
 - the English Wikipedia infobox (`wikipedia`, #2758);
+- the owner's Google lookup, only answers reviewed official (`owner_lookup`, #2770; see [Google website lookup](./google-website-lookup.md)), ranked after every other source;
 - the curated override seed.
 
 It attaches each URL to one row of `int_jurisdictions`. The `jurisdictions` mart then serves the best URL per jurisdiction as `website_url`.
@@ -167,15 +168,22 @@ jurisdictions have a primary website and which source supplied it. Its denominat
   `int_jurisdiction_websites`, the mart and the `dq_*` rollups, then re-runs the export, so the page no longer goes weeks
   stale.
 
-Measured 2026-12-09 on the local warehouse, real governments with a primary website:
+Measured 2026-12-09 on the local warehouse, real governments with a primary website. The first column is from the
+#2759 change; the second is after the Wikipedia, league-directory and Texas sources (#2758, #2757, #2789, #2824) and
+the export refresh (#2844):
 
-| Type | Governments | With a website |
-|---|---|---|
-| County | 3,145 | 3,072 |
-| Municipality (cities, villages, boroughs) | 19,467 | 12,137 |
-| Township (towns and townships) | 16,203 | 1,735 |
-| School district | 10,872 | 9,946 |
-| State | 52 | 52 |
+| Type | Governments | #2759 | 9 Dec, evening |
+|---|---|---|---|
+| County | 3,145 | 3,072 | 3,098 (98.5%) |
+| Municipality (cities, villages, boroughs) | 19,467 | 12,137 | 15,400 (79.1%) |
+| Township (towns and townships) | 16,203 | 1,735 | 6,628 (40.9%) |
+| School district | 10,872 | 9,946 | 9,946 (91.5%) |
+| State | 52 | 52 | 52 |
+
+The "Primary URL by source" card counts `wikipedia` and `owner_lookup` since #2844 (`primary_from_wikipedia`,
+`primary_from_owner_lookup` in the `dq_jurisdiction_mapping_summary*` rollups). On 9 December Wikipedia was the primary
+source for 2,861 municipalities and 4,079 townships. The page's JSON is gitignored and local: it is current only after
+the export runs.
 
 Before this change the page counted every census place: municipalities read 12,709 of 32,333 and townships were absent.
 
@@ -242,6 +250,38 @@ Read 9 December 2026: 857 cities, 668 with a website, 852 with an office phone, 
 mailing address. The pages name no person. Phone, email and address land in `bronze.bronze_jurisdictions_municipalities_league`;
 no served model reads them yet. Minnesota cities with a website went from 563 to 691 of 855 (with the Wikipedia source,
 #2758).
+
+## Wisconsin towns and New York cities and villages (#2789)
+
+Two associations publish public member lists with websites:
+
+- **Wisconsin Towns Association** (https://www.wisctowns.com/resources/town-websites/): one table of 886 towns, county
+  and website. `python -m ingestion.leagueofcities.wisctowns` reads it in one request.
+- **NY Conference of Mayors** (https://www.nycom.org/about/city-village-directory): 577 cities and villages; each detail
+  page gives the website and the office's mailing address, phone and fax (the pages name no person).
+  `python -m ingestion.leagueofcities.nycom` reads them 2 seconds apart and caches them in `NY/nycom_detail/`.
+
+Both write league `cities.json` files with each row's Census GEOID, resolved exactly: a Wisconsin town by name and
+county (the county's 5-digit GEOID starts the town's 10-digit one, because Adams, Wilson and other names repeat across
+counties); a New York city or village by name and type (lsad 25 or 47). Names compare without spaces or punctuation,
+with Mount and Saint as Mt and St. A name that fits two places, or none, keeps no GEOID. `ingestion.leagueofcities.directories`
+keeps a GEOID the file gives (`jurisdiction_match_method = 'source_geoid'`) and `census_geoid` now holds 10 characters.
+The Wisconsin list gives a few towns their county's home page (`co.pierce.wi.us`); those URLs are dropped unless the
+path names the town (`dunncountywi.gov/townofgrant`).
+
+Read 9 December 2026: Wisconsin 886 rows, 875 with a website after that check, 883 with a GEOID; New York 577 rows, 574
+with a website, 576 with a GEOID (the Village of Ateres, incorporated after the Census list, has none). Active
+governments with a website: Wisconsin towns 833 to 969 of 1,243, New York villages 519 to 523 of 533 (New York cities
+were already 62 of 62). Three Wisconsin villages (377 to 374) lost a URL that belongs to the town of the same name.
+
+## Texas league city websites (#2824)
+
+`bronze.bronze_tml_city` (the Texas Municipal League directory, #2520, loaded in full under #2809) gives 997 Texas city
+websites. `int_jurisdiction_websites` adds them as `website_source = 'league'` (`website_record_key = 'tml|' ||
+tml_city_id`), matched to the one active Texas Census place whose name equals the TML name without its "City/Town/
+Village of" prefix, comparing letters and digits only. On 9 December 2026, 984 matched one place; 5 matched two and 8
+matched none, and those are left out. Active Texas governments with a website: cities 871 to 881 of 970, towns 170
+to 176 of 232, villages 18 to 20 of 22 (most cities already had one from another source).
 
 ## Read next
 

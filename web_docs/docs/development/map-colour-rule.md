@@ -113,3 +113,17 @@ counties, shaded by the topic's county reading; the title is the meeting-count s
 the numbers card rows sit in the text column. A topic with no county reading served draws its counties in the one grey
 ("Unknown", see above), never invented shades. A card that has no reading at all (a candidate topic) passes none, and its
 counties are grey too. Only data centers (sites) and plate readers (cameras) have a locations layer.
+
+## Locations layers draw no teal (#2801, 2026-12-09)
+
+A locations layer (data center sites, shelters, job centers) is not a reading, so it never uses the reading colours. A count of
+places, whether a state's circle on the national map or a cluster of nearby places on a state's map, is one solid slate
+circle (`CLUSTER_FILL`, `#354F52`) with a white ring, a shadow and the number in white. The national circles used to be
+teal (`#2A9D8F`), which read as "for" (owner, 2026-12-09).
+
+## Site marks differ by shape, not only colour (#2845, 9 Dec 2026)
+
+Data center sites keep the slate site ink, and their status is told by shape: a square for an operating site with a
+matched building, a diamond for one without, a triangle for under construction, an outline diamond for planned. A reader
+who can't tell the two slate greens apart still reads every status. Still no teal or red on a locations layer.
+

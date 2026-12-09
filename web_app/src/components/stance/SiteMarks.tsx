@@ -1,5 +1,5 @@
 import { useMemo, type KeyboardEvent, type MouseEvent } from 'react'
-import { CLUSTER_FILL, pointsBox, type SiteBox, SITE_STYLE, STATE_BUBBLE_FILL, clusterRadius, clusterSites, clusterTitle, siteTitle, stateBubbleTitle, type MapSite, type SiteStatus, type StateSiteBubble } from './siteMarkers'
+import { CLUSTER_FILL, MARK_STYLE, markPath, siteMark, pointsBox, type SiteBox, STATE_BUBBLE_FILL, clusterRadius, clusterSites, clusterTitle, siteTitle, stateBubbleTitle, type MapSite, type SiteStatus, type StateSiteBubble } from './siteMarkers'
 
 export interface SiteMark {
   site: MapSite & { status: SiteStatus }
@@ -51,10 +51,11 @@ export default function SiteMarks({ marks, unit, near, onPick, onHover, onCluste
       {clusters.map((c) => {
         if (c.members.length === 1) {
           const { site, x, y } = c.members[0]!
-          const st = SITE_STYLE[site.status]
+          const mark = siteMark(site)
+          const st = MARK_STYLE[mark]
           const h = unit * 0.9
           return (
-            <path key={site.id} data-site={site.status} {...handlers([site], siteTitle(site))} d={`M${x} ${y - h}L${x + h} ${y}L${x} ${y + h}L${x - h} ${y}Z`} fill={st.fill} stroke={st.stroke} strokeWidth={unit * 0.22} strokeLinejoin="round">
+            <path key={site.id} data-site={site.status} data-site-mark={mark} {...handlers([site], siteTitle(site))} d={markPath(st.shape, x, y, h)} fill={st.fill} stroke={st.stroke} strokeWidth={unit * 0.22} strokeLinejoin="round">
               <title>{siteTitle(site)}</title>
             </path>
           )
@@ -76,7 +77,7 @@ export default function SiteMarks({ marks, unit, near, onPick, onHover, onCluste
 }
 
 /**
- * The national sites map (#2253): one teal circle per state, sized by its count with the count in white, like the Data
+ * The national sites map (#2253): one circle per state, drawn like a drilled map's cluster circle (#2801), sized by its count with the count in white, like the Data
  * explorer's Bubbles view. `onEnter` / `onPick` take the state code, so hover and click act as on the state's shape.
  */
 export function StateSiteBubbles({
@@ -92,11 +93,17 @@ export function StateSiteBubbles({
   onEnter?: (code: string) => void
   onPick?: (code: string) => void
 }) {
+  const shadowId = 'site-state-bubble-shadow'
   return (
     <g data-sites-layer="" data-sites-by-state="">
+      <defs>
+        <filter id={shadowId} x="-50%" y="-50%" width="200%" height="200%">
+          <feDropShadow dx="0" dy={unit * 0.15} stdDeviation={unit * 0.25} floodColor="#000000" floodOpacity="0.35" />
+        </filter>
+      </defs>
       {bubbles.map((b) => (
         <g key={b.code} data-site-state={b.code} data-site-count={b.n} style={{ cursor: onPick ? 'pointer' : undefined }} onMouseEnter={onEnter ? () => onEnter(b.code) : undefined} onClick={onPick ? () => onPick(b.code) : undefined}>
-          <circle cx={b.x} cy={b.y} r={b.r} fill={STATE_BUBBLE_FILL} fillOpacity={0.9} stroke="#ffffff" strokeWidth={unit * 0.18}>
+          <circle cx={b.x} cy={b.y} r={b.r} fill={STATE_BUBBLE_FILL} stroke="#ffffff" strokeWidth={unit * 0.35} filter={`url(#${shadowId})`}>
             <title>{stateBubbleTitle(nameOf(b.code), b)}</title>
           </circle>
           <text x={b.x} y={b.y} textAnchor="middle" dominantBaseline="central" fill="#ffffff" pointerEvents="none" style={{ fontSize: Math.min(b.r * 0.95, unit * 2.2), fontWeight: 700, fontFamily: "'Source Sans 3', system-ui, sans-serif" }}>

@@ -308,7 +308,9 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
     label: topicDef ? (stateName ?? 'National') : storyScopeLabel(asked),
     dataCenterStory: !topicDef,
   }
-  const factsColumn = <HomeOutcomesScroller {...factsProps} column />
+  // #2857: every topic uses the compact KPI rows on a wide screen, as data centers does (#2712), so the hover card below them
+  // stays in the first screen. The tall card grid pushed the playing video out of sight.
+  const factsColumn = <HomeKpiRows {...factsProps} />
 
   return (
     <section id="data-stories" aria-label="Data stories" className="home-stories" style={{ scrollMarginTop: 'calc(var(--site-header-h, 104px) - 32px)' }}>

@@ -25,7 +25,7 @@ models:
       - name: governing_jurisdiction_id
         description: >
           The town, township or county that governs it. Null only where neither exists (Alaska's
-          unorganized borough, DC).
+          unorganized borough).
         tests:
           - relationships:
               arguments:
