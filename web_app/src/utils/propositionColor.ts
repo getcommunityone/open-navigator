@@ -89,24 +89,27 @@ interface ColourSided {
   proposition?: string | null
   public_for_meetings?: number | null
   public_against_meetings?: number | null
+  public_against_states?: number | null
   official_for_meetings?: number | null
   official_against_meetings?: number | null
-  wider?: ReadonlyArray<{ public_for_meetings?: number | null; public_against_meetings?: number | null }> | null
+  wider?: ReadonlyArray<{ public_for_meetings?: number | null; public_against_meetings?: number | null; public_against_states?: number | null }> | null
 }
 
 /**
  * The facts with `for` / `against` meaning the topic's own sides (#2839). Only an All questions answer for a topic whose
  * teal side is the topic's `against` side changes: its public and official for / against counts (and the wider scopes')
- * swap. Any other answer (one question, the v1 reading, a topic not in the table) is returned as it is.
+ * swap. `public_against_states` counts the red side's states and has no teal twin, so it is dropped (null): the basis
+ * then says "nationwide" rather than a state count for the wrong side. Any other answer (one question, the v1 reading, a topic not in the table) is returned as it is.
  */
 export function topicSidesFromColour<F extends ColourSided>(topicKey: string, facts: F): F
 export function topicSidesFromColour<F extends ColourSided>(topicKey: string, facts: F | null | undefined): F | null | undefined
 export function topicSidesFromColour<F extends ColourSided>(topicKey: string, facts: F | null | undefined): F | null | undefined {
   if (!facts || facts.proposition !== ALL_QUESTIONS || ALL_QUESTIONS_TEAL_SIDE[topicKey] !== 'against') return facts
-  const swap = <T extends { public_for_meetings?: number | null; public_against_meetings?: number | null }>(x: T): T => ({
+  const swap = <T extends { public_for_meetings?: number | null; public_against_meetings?: number | null; public_against_states?: number | null }>(x: T): T => ({
     ...x,
     public_for_meetings: x.public_against_meetings,
     public_against_meetings: x.public_for_meetings,
+    ...('public_against_states' in x ? { public_against_states: null } : {}),
   })
   return {
     ...swap(facts),

@@ -56,6 +56,7 @@ describe('All questions headline uses the topic\'s own sides (#2839)', () => {
   it('swaps official and wider counts too, and leaves other answers as they are', () => {
     const f = facts(colour, {
       proposition: ALL_QUESTIONS,
+      public_against_states: 5,
       official_for_meetings: 18,
       official_against_meetings: 104,
       wider: [{ level: 'national', state_code: null, state: null, lean_meetings: 10, public_against_meetings: 1, public_against_states: 1, public_for_meetings: 9, disagreement_meetings: 0 }],
@@ -64,6 +65,9 @@ describe('All questions headline uses the topic\'s own sides (#2839)', () => {
     expect([s.public_for_meetings, s.public_against_meetings]).toEqual([7, 64])
     expect([s.official_for_meetings, s.official_against_meetings]).toEqual([104, 18])
     expect([s.wider![0].public_for_meetings, s.wider![0].public_against_meetings]).toEqual([1, 9])
+    // The red side's state count has no teal twin, so it is dropped rather than credited to the wrong side.
+    expect(s.public_against_states).toBeNull()
+    expect(s.wider![0].public_against_states).toBeNull()
     expect(topicSidesFromColour('data-centers', f)).toBe(f)
     expect(topicSidesFromColour('flock', { ...f, proposition: 'license-plate-readers.p2-limits' }).public_for_meetings).toBe(64)
   })
