@@ -45,8 +45,11 @@ import { GENERIC_POSITIONS, hasTopicPositions, positionVerdict, topicPositions, 
  * Switches for caption rules (#2676). `rising` is off until topic tagging covers every transcript (#2620): the tagger
  * never scanned 2025 OpenPublica or any LocalView transcripts, so last year's shares are too low and every rise is
  * inflated ("Texas: up 10.5 times"). Turn it back on once a full re-tag shows even tagging across sources and years.
+ * `gap` (#2707) is off for the same reason and one more: "the most talkative state" ranked meetings per 100,000
+ * residents, which ranks our coverage (we hold 7,600 South Dakota meetings) rather than the state. Places compare only
+ * on the share of recorded meetings (CLAUDE.md), and shares aren't comparable until #2620.
  */
-export const captionFlags = { rising: false }
+export const captionFlags = { rising: false, gap: false }
 
 // --- thresholds (story-captions.md says why) -----------------------------------------------------------------------
 
@@ -484,7 +487,8 @@ function pickFromReading(topicKey: string, facts: TopicCaptionFacts | null | und
     kind: 'question',
     template: copy.question,
     place: national ? 'the United States' : label,
-    basis: null,
+    // #2713: even the question gets an ⓘ, saying why there is no answer yet.
+    basis: `Not enough recorded meetings ${where} discuss ${copy.topic} yet to say more. ${VOLUME_FLOOR}`,
     ai: false,
   }
   if (!copy.facts || !facts || !factsMatchScope(facts, scope)) return question
@@ -629,8 +633,8 @@ function pickLegacy(copy: CaptionCopy, topicKey: string, facts: TopicCaptionFact
   const rising = captionFlags.rising ? stateRising(copy, facts, scope) : null
   if (rising) return rising
 
-  // (c) The most (or, for a state, the least) per capita.
-  const gap = stateGap(copy, facts, scope)
+  // (c) The most (or, for a state, the least) per capita. Off until places compare on shares (#2707, #2620).
+  const gap = captionFlags.gap ? stateGap(copy, facts, scope) : null
   if (gap) return gap
 
   // (d) Plain volume.
@@ -640,7 +644,7 @@ function pickLegacy(copy: CaptionCopy, topicKey: string, facts: TopicCaptionFact
       kind: 'volume',
       template: [P, ` ${copy.verb} `, T, ` in ${meetingsWord(m)}.`],
       place,
-      basis: `Counted from local meeting recordings and transcripts ${where} that mention the topic.`,
+      basis: volumeBasis(copy, facts, scope, where, m),
       ai: false,
     }
   }
@@ -892,6 +896,39 @@ function widerSentiment(
     }
   }
   return null
+}
+
+/** #2713: a topic count only grows as more transcripts are searched, so a count is a floor, never a ceiling. */
+export const VOLUME_FLOOR =
+  'This is a floor: some transcript collections have not been searched for topics yet, so the true number can only be higher.'
+/** The fewest meetings on record, and on the topic, before a share is shown (CLAUDE.md trend floors). */
+export const SHARE_MIN_RECORDED = 20
+export const SHARE_MIN_TOPIC = 3
+
+/**
+ * The ⓘ behind a volume headline (#2713): how meetings were counted, this year's topic meetings out of all meetings on
+ * record with the share (nation or state only, and only past the CLAUDE.md floors; a city's figures would be its
+ * state's), and that the count is a floor. Every number comes from the caption facts.
+ */
+function volumeBasis(copy: CaptionCopy, facts: TopicCaptionFacts, scope: StoryScope, where: string, m: number): string {
+  const parts = [`${meetingsWord(m)} ${where} where ${copy.topic} came up, counted from local meeting recordings and transcripts that name it.`]
+  if (!scope.city) {
+    const rows = (facts.states ?? []).filter((s) => !scope.stateCode || s.state_code === scope.stateCode)
+    let topic = 0
+    let recorded = 0
+    for (const s of rows) {
+      if (s.meetings_this_year == null || s.recorded_this_year == null) continue
+      topic += s.meetings_this_year
+      recorded += s.recorded_this_year
+    }
+    const year = facts.this_year
+    if (year && recorded >= SHARE_MIN_RECORDED && topic >= SHARE_MIN_TOPIC) {
+      const pct = ((100 * topic) / recorded).toLocaleString('en-US', { maximumFractionDigits: 1 })
+      parts.push(`In ${year} so far: ${fmt(topic)} of the ${fmt(recorded)} meetings on record ${where} (${pct}%).`)
+    }
+  }
+  parts.push(VOLUME_FLOOR)
+  return parts.join(' ')
 }
 
 const COVERAGE = 'Counted from local meeting recordings and transcripts on record; how many meetings are on record varies by state.'

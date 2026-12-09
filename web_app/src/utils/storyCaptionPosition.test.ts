@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { TopicCaptionFacts } from '../api/topics'
 import type { StoryScope } from './dataStory'
-import { captionSubhead, captionText, pickCaption, positionsMajorityClause, strongVerbNote, withTopicBlank } from './storyCaption'
+import { captionSubhead, captionText, pickCaption, positionsMajorityClause, strongVerbNote, withTopicBlank, captionFlags } from './storyCaption'
 import { questionPositions, topicPositions } from './topicPositions'
 
 // Test stand-ins: shapes of the caption-facts response (#1200), not warehouse figures.
@@ -37,6 +37,11 @@ function facts(lean: { against: number; for: number; split: number; silent: numb
   }
 }
 const text = (slug: string, f: TopicCaptionFacts, s: StoryScope, topic: string) => captionText(pickCaption(slug, f, s), topic)
+
+
+// #2707: the state-gap rule is off on the site; these fall-through tests run with it on.
+beforeEach(() => { captionFlags.gap = true })
+afterEach(() => { captionFlags.gap = false })
 
 describe('pickCaption (p) position, in the topic words (#1200)', () => {
   it('a state majority states the side in the topic words with the count', () => {

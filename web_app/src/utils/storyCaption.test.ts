@@ -48,6 +48,11 @@ function facts(over: Partial<TopicCaptionFacts> = {}, scope: StoryScope = nat): 
 
 const ZERO = /\b0 /
 
+
+// #2707: the state-gap rule is off on the site; the tests below exercise it switched on.
+beforeEach(() => { captionFlags.gap = true })
+afterEach(() => { captionFlags.gap = false })
+
 describe('pickCaption (a) hates', () => {
   it('nationally: confident public-against meetings at volume, plus the counted speakers', () => {
     const c = pickCaption(
@@ -270,7 +275,10 @@ describe('pickCaption (d) volume and (e) question', () => {
   it('never uses facts for another scope than the one shown', () => {
     const c = pickCaption('data-centers', facts({ public_against_meetings: 37 }, ga), fl)
     expect(c.kind).toBe('question')
-    expect(c.basis).toBeNull()
+    // #2713: the question has an ⓘ, but it carries no number and nothing from the other scope.
+    expect(c.basis).toMatch(/^Not enough recorded meetings in Florida/)
+    expect(c.basis).not.toMatch(/\d/)
+    expect(c.basis).not.toContain('Georgia')
   })
 
   it('missing optional data falls through instead of reading as zero', () => {
@@ -574,5 +582,42 @@ describe('conclusion headlines (#2464)', () => {
 describe('rising headlines are off by default (#2676)', () => {
   it('the switch starts off', () => {
     expect(captionFlags.rising).toBe(false)
+  })
+})
+
+describe('state-gap headlines are off by default (#2707)', () => {
+  it('ships with the flag off and falls back to the volume headline', () => {
+    captionFlags.gap = false
+    const c = pickCaption('data-centers', facts({ speakers: null, disagreement_meetings: null, public_against_meetings: null }), nat)
+    expect(c.kind).not.toBe('state_gap')
+    expect(c.kind).not.toBe('state_least')
+    expect(c.kind).toBe('volume')
+  })
+})
+
+describe('every headline has an ⓘ with its details (#2713)', () => {
+  beforeEach(() => { captionFlags.gap = false }) // as shipped (#2707)
+  const withYear = (states: TopicCaptionFacts['states']) => facts({ speakers: null, disagreement_meetings: null, public_against_meetings: null, states, this_year: '2026' })
+
+  it('the volume ⓘ gives the count, this year out of the meetings on record, and that it is a floor', () => {
+    const c = pickCaption('data-centers', withYear([
+      { state_code: 'OH', state: 'Ohio', meetings: 120, population: 11_800_000, meetings_this_year: 30, recorded_this_year: 400 },
+      { state_code: 'TX', state: 'Texas', meetings: 80, population: 30_000_000, meetings_this_year: 10, recorded_this_year: 100 },
+    ]), nat)
+    expect(c.kind).toBe('volume')
+    expect(c.basis).toContain('In 2026 so far: 40 of the 500 meetings on record nationwide (8%).')
+    expect(c.basis).toContain('This is a floor')
+  })
+
+  it('leaves the share out below the floors, and for a city (its figures would be the state\'s)', () => {
+    const thin = pickCaption('data-centers', withYear([{ state_code: 'OH', state: 'Ohio', meetings: 120, population: 11_800_000, meetings_this_year: 2, recorded_this_year: 15 }]), nat)
+    expect(thin.basis).not.toContain('so far')
+    expect(thin.basis).toContain('This is a floor')
+  })
+
+  it('the question ⓘ is never empty', () => {
+    const c = pickCaption('data-centers', facts({ meetings: 0, speakers: null, disagreement_meetings: null, public_against_meetings: null, states: [] }), nat)
+    expect(c.kind).toBe('question')
+    expect(c.basis).toBeTruthy()
   })
 })
