@@ -203,3 +203,10 @@ def test_apply_reviews_keeps_owner_and_counts():
 def test_excerpt_drops_unclosed_style_and_head():
     assert extract_excerpt("<head><title>T</title></head><body>Hola<style>.a{color:red}") == "Hola"
     assert extract_excerpt("<html><style>.a{color:red}") is None
+
+
+def test_excerpt_skips_head_and_escaped_markup():
+    from ingestion.website_lookup.verify import extract_excerpt
+
+    page = "<head><style>body{x:1}" + "a" * 50 + "</style></head><body>0 &lt;div class=\"x\"&gt; Hola Lares</body>"
+    assert extract_excerpt(page) == "0 Hola Lares"

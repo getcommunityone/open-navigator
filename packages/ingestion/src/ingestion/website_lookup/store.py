@@ -15,8 +15,8 @@ from ingestion.website_lookup.batches import (
     SELECT_MISSING_SQL,
     Place,
     build_prompt,
-    google_url,
     fix_mojibake,
+    google_url,
     make_batches,
 )
 

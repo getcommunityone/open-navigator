@@ -84,14 +84,26 @@ def extract_title(page: str) -> str | None:
     return t[:TITLE_MAX] or None
 
 
-def extract_excerpt(page: str) -> str | None:
-    """Crude visible text: script/style/nav blocks and tags dropped, whitespace collapsed."""
-    body = DROP_BLOCKS_RE.sub(" ", page or "")
+def _visible_text(fragment: str) -> str:
+    body = DROP_BLOCKS_RE.sub(" ", fragment)
     # A script or style cut off by the size cap has no closing tag: drop it to the end.
     body = re.sub(r"<(script|style)\b.*", " ", body, flags=re.IGNORECASE | re.DOTALL)
     body = re.sub(r"<title[^>]*>.*?</title>", " ", body, flags=re.IGNORECASE | re.DOTALL)
-    text = " ".join(html.unescape(TAG_RE.sub(" ", body)).split())
-    return text[:EXCERPT_MAX] or None
+    # Unescape, then strip tags again: some builders put escaped markup (&lt;div ...&gt;) in the page.
+    return " ".join(TAG_RE.sub(" ", html.unescape(TAG_RE.sub(" ", body))).split())
+
+
+def extract_excerpt(page: str) -> str | None:
+    """Crude visible text, from <body> and from the whole page; keep whichever has less CSS/JS noise."""
+    page = page or ""
+    start = re.search(r"<body\b", page, flags=re.IGNORECASE)
+    candidates = [_visible_text(page)]
+    if start:
+        candidates.append(_visible_text(page[start.start():]))
+    candidates = [c[:EXCERPT_MAX] for c in candidates if c]
+    if not candidates:
+        return None
+    return min(candidates, key=lambda c: (c.count("{") + c.count("}") + c.count(";")) / max(len(c), 1))
 
 
 def host_of(url: str) -> str:
