@@ -61,6 +61,19 @@ The workbook is read with the standard library (no new dependency) and upserted 
 | Libraries | 1,668 | 1,336 |
 | Parks and recreation | 1,451 | 637 |
 
+## On the site: the Special Districts filter (#2873)
+
+`public.special_districts` is published for the Places page (`/jurisdictions`):
+
+- Choosing the **Special Districts** level (URL `levels=special_district`) lists districts with the places, tracked
+  districts first. A **What the district does** picker appears (URL `function=<Census code>`, e.g. `function=24`
+  for fire), and the scope line under the result count names the chosen function.
+- Each district tile shows its function and county, and links its own website. Districts have no page of their own
+  until they join `jurisdictions` (#2880).
+- API: `GET /api/search?types=jurisdictions&jurisdiction_levels=special_district&district_function=24`, and
+  `GET /api/search/special-district-functions?state=CO` for the picker (code, name, districts, tracked, all
+  counted from `public.special_districts`).
+
 ## What comes next
 
 The [special districts epic](https://github.com/getcommunityone/open-navigator/issues/2870) uses this table to add

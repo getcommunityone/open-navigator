@@ -440,10 +440,15 @@ async def search_jurisdictions_pg(
     jurisdiction_levels: Optional[List[str]] = None,
     geoid: Optional[str] = None,
     limit: int = 10,
-    offset: int = 0
+    offset: int = 0,
+    district_functions: Optional[List[str]] = None,
 ) -> List[SearchResult]:
     """
     Search jurisdictions using PostgreSQL full-text search
+
+    Special districts (#2873) live in public.special_districts, not jurisdictions, until #2880. They are read
+    when the 'special_district' level is selected or a district function filter is given (district_functions =
+    Census function codes such as '24' fire, '52' libraries); a function filter returns districts only.
     
     Args:
         query: Search text (jurisdiction name)
@@ -473,6 +478,16 @@ async def search_jurisdictions_pg(
             'state': 'state'
         }
         
+        # #2873: which tables to read. Special districts live in public.special_districts (until #2880).
+        functions = [f.strip() for f in (district_functions or []) if f and f.strip()]
+        levels = set(jurisdiction_levels or [])
+        include_districts = bool(functions) or 'special_district' in levels
+        include_places = not functions and (not levels or bool(levels - {'special_district'}))
+        if geoid and geoid.strip():
+            include_districts = False  # a GEOID names a Census place; districts have none
+        if not include_places and not include_districts:
+            return []
+
         # Build SQL query
         where_clauses = []
         params = []
@@ -489,26 +504,30 @@ async def search_jurisdictions_pg(
             param_idx += 1
         
         # State filter
+        state_param_idx = city_param_idx = None
         if state:
             where_clauses.append(f"state_code = ${param_idx}")
             params.append(state.upper())
+            state_param_idx = param_idx
             param_idx += 1
         
         # City filter
         if city:
             where_clauses.append(f"LOWER(display_name) LIKE LOWER(${param_idx})")
             params.append(f"%{city}%")
+            city_param_idx = param_idx
             param_idx += 1
 
         # Exact GEOID filter (homepage Browse places deep links).
-        if geoid and geoid.strip():
+        if geoid and geoid.strip() and include_places:
             where_clauses.append(f"geoid = ${param_idx}")
             params.append(geoid.strip())
             param_idx += 1
         
         # Jurisdiction level filter
-        if jurisdiction_levels:
-            db_types = [level_mapping.get(level) for level in jurisdiction_levels if level_mapping.get(level)]
+        if jurisdiction_levels and include_places:
+            db_types = [level_mapping.get(level) for level in jurisdiction_levels
+                        if level_mapping.get(level) and level != 'special_district']
             if db_types:
                 placeholders = ','.join([f"${param_idx + i}" for i in range(len(db_types))])
                 # Filter on the canonical jurisdiction_type column (the mart exposes
@@ -519,61 +538,99 @@ async def search_jurisdictions_pg(
         
         # Build final WHERE clause
         where_sql = " AND ".join(where_clauses) if where_clauses else "TRUE"
-        
-        # Select clause and order by
+
+        # #2873: special districts come from their own table, with the same text, state and city filters.
+
+        d_where = []
+        if has_query:
+            d_where.append(
+                f"to_tsvector('english', name || ' ' || COALESCE(district_function, '') || ' ' || "
+                f"COALESCE(county_name, '')) @@ plainto_tsquery('english', ${score_param_idx})"
+            )
+        if state:
+            d_where.append(f"state_code = ${state_param_idx}")
+        if city:
+            d_where.append(f"LOWER(mailing_city) LIKE LOWER(${city_param_idx})")
+        if functions:
+            d_where.append(f"district_function_code = ANY(${param_idx}::text[])")
+            params.append(functions)
+            param_idx += 1
+        d_where_sql = " AND ".join(d_where) if d_where else "TRUE"
+
         if has_query:
             select_score = f"ts_rank(to_tsvector('english', COALESCE(search_text, display_name)), plainto_tsquery('english', ${score_param_idx})) as score"
-            order_by = f"score DESC, display_name ASC"
+            d_score = (
+                f"ts_rank(to_tsvector('english', name || ' ' || COALESCE(district_function, '') || ' ' || "
+                f"COALESCE(county_name, '')), plainto_tsquery('english', ${score_param_idx})) as score"
+            )
         else:
             select_score = "1.0 as score"
-            order_by = "display_name ASC"
-        
-        # Build complete query
+            d_score = "1.0 as score"
+
+        branches = []
+        if include_places:
+            branches.append(f"""
+                SELECT display_name as name, jurisdiction_type as type, state_code, state_name as state,
+                       county_name as county, geoid, population, latitude, longitude, website_url,
+                       jurisdiction_id, NULL::text as district_function_code, NULL::text as district_function,
+                       NULL::boolean as is_tracked, 0 as tracked_rank, {select_score}
+                FROM jurisdictions
+                WHERE {where_sql}""")
+        if include_districts:
+            # Tracked districts (#2874) first among equal scores.
+            branches.append(f"""
+                SELECT name, 'special_district' as type, state_code, state_name as state,
+                       county_name as county, NULL::text as geoid, NULL::bigint as population,
+                       NULL::double precision as latitude, NULL::double precision as longitude, website_url,
+                       jurisdiction_id, district_function_code, district_function,
+                       is_tracked, CASE WHEN is_tracked THEN 0 ELSE 1 END as tracked_rank, {d_score}
+                FROM special_districts
+                WHERE {d_where_sql}""")
+        if not branches:
+            return []
+
         sql = f"""
-            SELECT 
-                display_name as name,
-                jurisdiction_type as type,
-                state_code,
-                state_name as state,
-                county_name as county,
-                geoid,
-                population,
-                latitude,
-                longitude,
-                website_url,
-                {select_score}
-            FROM jurisdictions
-            WHERE {where_sql}
-            ORDER BY {order_by}
+            SELECT * FROM ({" UNION ALL ".join(branches)}) r
+            ORDER BY score DESC, tracked_rank, name ASC
             LIMIT ${param_idx}
             OFFSET ${param_idx + 1}
         """
-        
+
         # Add limit and offset
         params.append(limit)
         params.append(offset)
-        
+
         async with pool.acquire() as conn:
             rows = await conn.fetch(sql, *params)
             
             results = []
             for row in rows:
                 jurisdiction_label = row['type'].replace('_', ' ').title()
-                
+                is_district = row['type'] == 'special_district'
+                if is_district and row['district_function']:
+                    jurisdiction_label = f"Special District · {row['district_function']}"
+
                 results.append(SearchResult(
                     result_type='jurisdiction',
                     title=row['name'],
                     subtitle=f"{jurisdiction_label}",
                     description=f"{jurisdiction_label} in {row['state']}" + (f" • Pop: {row['population']:,}" if row['population'] else ""),
-                    url=f"/jurisdictions/{row['geoid']}" if row['geoid'] else f"/jurisdictions/{row['name']}",
+                    # A district has no page yet (#2880): link its own website, or nothing.
+                    url=(row['website_url'] if is_district
+                         else f"/jurisdictions/{row['geoid']}" if row['geoid'] else f"/jurisdictions/{row['name']}"),
                     score=float(row.get('score', 1.0)) if query else 1.0,
                     metadata={
                         'state': row['state'],
                         'state_code': row['state_code'],
                         'geoid': row['geoid'],
+                        'jurisdiction_id': row['jurisdiction_id'],
                         'type': row['type'],
                         'county': row['county'],
-                        'population': row['population']
+                        'population': row['population'],
+                        'website': row['website_url'],
+                        'district_function_code': row['district_function_code'],
+                        'district_function': row['district_function'],
+                        'is_tracked': row['is_tracked'],
                     }
                 ))
             
