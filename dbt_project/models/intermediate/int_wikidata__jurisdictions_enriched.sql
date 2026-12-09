@@ -99,8 +99,9 @@ counties_applied as (
        and s.geoid in (
             e.fips_code,
             e.fips_alt,
-            lpad(coalesce(e.fips_code, ''), 5, '0'),
-            lpad(coalesce(e.fips_alt, ''), 5, '0')
+            -- #2728: pad only short codes; lpad truncates anything longer than 5.
+            case when length(e.fips_code) < 5 then lpad(e.fips_code, 5, '0') end,
+            case when length(e.fips_alt) < 5 then lpad(e.fips_alt, 5, '0') end
        )
 ),
 
@@ -137,8 +138,13 @@ municipalities_applied as (
     left join muni_enrichment e
         on s.state_code = e.state_code
        and (
-            -- 7-digit place GEOID == 2-digit state FIPS || 5-digit place FIPS.
-            s.geoid = left(s.geoid, 2) || lpad(coalesce(e.fips_code, ''), 5, '0')
+            -- 7-digit place GEOID. #2728: Wikidata now gives the full state+place code (Compton 0615044);
+            -- lpad(..., 5) truncated it to 06150 and matched the wrong place, so a 7-digit code compares whole
+            -- and only a short (place-only) code gets the state prefix.
+            s.geoid = case
+                when length(e.fips_code) = 7 then e.fips_code
+                when length(e.fips_code) between 1 and 5 then left(s.geoid, 2) || lpad(e.fips_code, 5, '0')
+            end
             -- GNIS match (Census ansicode == Wikidata P590).
          or s.ansicode = e.gnis_id
        )
@@ -241,4 +247,14 @@ final as (
     from school_districts_applied
 )
 
-select * from final
+-- #2728: Wikidata sometimes has two items for one place (Skagway, Lutak) or a GNIS id that also fits a
+-- neighbour (Red Rock). Keep one row per place: the item whose label matches the Census name, then one
+-- with a website, then the oldest item.
+select distinct on (jurisdiction_type, geoid) *
+from final
+order by
+    jurisdiction_type,
+    geoid,
+    (lower(jurisdiction_name) like lower(coalesce(wikidata_label, '')) || '%') desc,
+    (official_website is not null) desc,
+    nullif(regexp_replace(coalesce(wikidata_id, ''), '\D', '', 'g'), '')::bigint nulls last

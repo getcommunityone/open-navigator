@@ -152,15 +152,13 @@ def _county_type_values_clause(state_code: str) -> str:
 
 def county_bulk_by_state_sparql(state_code: str, limit_rows: int = 600) -> str:
     sc = STATE_MAP[state_code]["q_code"]
-    ctype = _county_type_values_clause(state_code)
     lim = max(50, min(2000, int(limit_rows)))
     return f"""
     SELECT DISTINCT ?item ?fips ?fipsAlt ?gnis WHERE {{
-      VALUES ?countyType {{ {ctype} }}
-      ?item wdt:P31 ?countyType .
-      ?item wdt:P17 wd:Q30 .
+      # #2728: a county is anything in the state with a FIPS 6-4 county code. Wikidata now types counties as
+      # state-specific classes ("county of Mississippi"), so a direct P31 wd:Q47168 match returned nothing.
+      ?item wdt:P882 ?fips .
       ?item wdt:P131 wd:{sc} .
-      OPTIONAL {{ ?item wdt:P882 ?fips . }}
       OPTIONAL {{ ?item wdt:P3006 ?fipsAlt . }}
       OPTIONAL {{ ?item wdt:P590 ?gnis . }}
     }}
@@ -173,8 +171,10 @@ def municipality_bulk_by_state_sparql(state_code: str, limit_rows: int = 8000) -
     lim = max(200, min(12000, int(limit_rows)))
     return f"""
     SELECT DISTINCT ?item ?fips ?gnis WHERE {{
+      # #2728: require the FIPS 55-1 place code; without it the query returned every item in the state
+      # (hotels, churches) up to the LIMIT, none of which dbt can join.
+      ?item wdt:P774 ?fips .
       ?item wdt:P131+ wd:{sc} .
-      OPTIONAL {{ ?item wdt:P774 ?fips . }}
       OPTIONAL {{ ?item wdt:P590 ?gnis . }}
     }}
     LIMIT {lim}
