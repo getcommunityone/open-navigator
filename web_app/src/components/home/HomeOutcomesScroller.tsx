@@ -47,6 +47,9 @@ function useShowLocations() {
     )
 }
 
+/** #2633: a card whose source was never built for the topic says so; it never prints 0, which would read as a fact. */
+export const NOT_TRACKED = 'Not tracked for this topic yet.'
+
 /**
  * The home page's strip from the story to what happens next (#1302): Coming up first (where a reader can still act), then
  * meetings on record, what local bodies did (#1314), the state bills still open, then statewide ballot measures, news and (for
@@ -54,8 +57,6 @@ function useShowLocations() {
  * the story at the same place (?state=&city= read from the home page, never changed here). Below the hero map, above
  * Browse topics; a sideways scroll on a phone.
  */
-const NOT_AVAILABLE = 'Not available for this topic yet.'
-
 function useHomeKpiCards({ topic, subject, stateCode, city, label, dataCenterStory, hideMeetingsCount = null }: Props) {
   const upcoming = useTopicUpcoming(topic, stateCode, city)
   const facts = useQuery({
@@ -95,6 +96,10 @@ function useHomeKpiCards({ topic, subject, stateCode, city, label, dataCenterSto
   const u = upcoming.data
   // The topic isn't in topic_upcoming at all: say so, never a 0 that claims we checked (#2659).
   const upcomingOff = !upcoming.isPending && !upcoming.isError && u?.available === false
+  // #2633: each outcomes step reports `available: false` when the topic has no row in its mart (never built for it).
+  const billsStep = outcomes.data?.steps.bills
+  const billsOff = billsStep ? !billsStep.available : upcomingOff
+  const actedOff = !outcomes.isPending && !outcomes.isError && acted?.available === false
   const meetings = facts.data?.meetings ?? null
   const bills = u?.pending_bills.total ?? null
   const scope = { stateCode, city: dataCenterStory ? city : null }
@@ -109,7 +114,7 @@ function useHomeKpiCards({ topic, subject, stateCode, city, label, dataCenterSto
         : upcoming.isError
           ? 'Could not be loaded right now. Try again below.'
           : upcomingOff
-            ? NOT_AVAILABLE
+            ? NOT_TRACKED
             : upcomingCardLine(u, label),
       screen: 'upcoming',
       lead: true,
@@ -133,7 +138,9 @@ function useHomeKpiCards({ topic, subject, stateCode, city, label, dataCenterSto
       value: outcomes.isPending || outcomes.isError || !acted?.available ? null : acted.count,
       line: outcomes.isPending
         ? 'Loading…'
-        : outcomes.isError || !acted?.available
+        : actedOff
+          ? NOT_TRACKED
+          : outcomes.isError || !acted?.available
           ? 'Could not be loaded right now. Try again below.'
           : acted.count === 0
             ? 'No recorded votes or delays yet.'
@@ -143,13 +150,13 @@ function useHomeKpiCards({ topic, subject, stateCode, city, label, dataCenterSto
     {
       key: 'bills',
       eyebrow: 'State bills',
-      value: upcoming.isPending || upcoming.isError || upcomingOff ? null : (bills ?? 0),
+      value: upcoming.isPending || upcoming.isError || billsOff ? null : (bills ?? 0),
       line: upcoming.isPending
         ? 'Loading…'
         : upcoming.isError
           ? 'Could not be loaded right now. Try again below.'
-          : upcomingOff
-            ? NOT_AVAILABLE
+          : billsOff
+            ? NOT_TRACKED
             : (bills ?? 0) === 0
             ? `No open state bill${stateCode ? ` in ${u?.state ?? stateCode}` : ''} yet.`
             : `Still open in the legislature${stateCode ? ` (${u?.state ?? stateCode})` : ''}.`,

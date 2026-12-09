@@ -49,6 +49,12 @@ class _Conn:
             return self.answers.get("upcoming", [{"n": 0}])
         if sql is to._PENDING_SQL:
             return self.answers.get("pending", [])
+        if sql is to._COVER_LEAN_SQL:
+            return self.answers.get("cover_lean", [{"covered": True}])
+        if sql is to._COVER_BILLS_SQL:
+            return self.answers.get("cover_bills", [{"covered": True}])
+        if sql is to._COVER_UPCOMING_SQL:
+            return self.answers.get("cover_upcoming", [{"covered": True}])
         return []
 
 
@@ -118,7 +124,7 @@ def test_chain_counts_and_examples(monkeypatch) -> None:
     assert s["linked_bills"]["by_method"] == {"transcript": 3, "decision": 1}
     assert s["next"] == {"available": True, "count": 5, "examples": [], "upcoming": 1, "pending_bills": 4}
     # Every query got the same scope.
-    assert all(a[:2] == ("water-fluoridation", "GA") for _, a in conn.calls)
+    assert all(a[:2] == ("water-fluoridation", "GA") for _, a in conn.calls if len(a) > 1)  # coverage checks take the topic alone
 
 
 def test_public_lean_is_counted_by_the_caption_facts_definition(monkeypatch) -> None:
@@ -182,6 +188,24 @@ def test_unpublished_relation_is_unavailable(monkeypatch) -> None:
     assert s["linked_bills"]["available"] is False and s["linked_bills"]["count"] == 0
     assert s["next"]["available"] is False
     assert s["meetings"]["available"] is True
+
+
+def test_a_topic_no_mart_covers_is_not_available_not_zero(monkeypatch) -> None:
+    """#2633: jobs-and-workforce has no lean, bill or upcoming rows: every step says unavailable, never a 0."""
+    conn = _Conn({"meetings": [{"n": 34026}], "cover_lean": [{"covered": False}], "cover_bills": [{"covered": False}], "cover_upcoming": [{"covered": False}]})
+    steps = _get(monkeypatch, conn, "/api/topics/jobs-and-workforce/outcomes").json()["steps"]
+    for name in ("public", "actions", "bills", "linked_bills", "next"):
+        assert steps[name]["available"] is False, name
+        assert steps[name]["count"] == 0, name
+    assert steps["meetings"]["available"] is True and steps["meetings"]["count"] == 34026
+
+
+def test_a_covered_topic_with_a_true_zero_stays_available(monkeypatch) -> None:
+    """#2633: the mart has the topic (elsewhere); this place has none: available, count 0."""
+    steps = _get(monkeypatch, _Conn(), "/api/topics/fluoride/outcomes", {"state": "AL"}).json()["steps"]
+    for name in ("public", "actions", "bills", "linked_bills", "next"):
+        assert steps[name]["available"] is True, name
+        assert steps[name]["count"] == 0, name
 
 
 def test_bad_inputs(monkeypatch) -> None:
