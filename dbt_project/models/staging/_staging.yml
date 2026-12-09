@@ -1614,6 +1614,15 @@ sources:
         columns:
           - name: meeting_id
             description: "Primary key; FK to bronze_openpublica_meeting."
+      - name: bronze_openpublica_comment_jev
+        description: |
+          Jev readings of Open Publica public comments (#2779): one row per openpublica_meeting_comment_id with the
+          speaker's side (Choice, asked only where the wording rules left it unclear) and vote_p, a JSON map of
+          candidate openpublica_meeting_vote_id -> probability the comment is about that item. Written by
+          `python -m llm.typesafe.screen_openpublica_comments` (paid; the table is created on its first run).
+        columns:
+          - name: openpublica_meeting_comment_id
+            description: "Primary key; FK to gold.openpublica_meeting_comment."
       - name: bronze_grants_gov_opportunity
         description: |
           Grants.gov federal grant opportunities — one row per prospective
