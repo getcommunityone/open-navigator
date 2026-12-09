@@ -50,13 +50,14 @@ events as (
 -- event_meeting parent (satisfies the enforced FK; analysis-cache -> bronze
 -- promotion can leave orphan child extractions without a meeting-level row).
 meeting_keys as (
-    select event_meeting_id from {{ ref('event_meeting') }}
+    -- Through the video, not the bronze id (#2691): bronze ids get renumbered.
+    select analysis_source_id, event_meeting_id from {{ ref('int_event_meeting_key') }}
 )
 
 select
     md5(s.source_event_id_leg_id)               as event_bill_id,
     s.source_event_id_leg_id                    as extraction_key,
-    s.source_event_id                           as analysis_id,
+    mk.event_meeting_id                           as analysis_id,
     a.legacy_event_id,
     e.c1_event_id,
 
@@ -77,6 +78,6 @@ select
     s.extracted_at
 
 from src s
-join meeting_keys mk on mk.event_meeting_id = s.source_event_id
+join meeting_keys mk on mk.analysis_source_id = s.source_event_id
 left join analysis a on a.analysis_id = s.source_event_id
 left join events   e on e.legacy_id   = a.legacy_event_id

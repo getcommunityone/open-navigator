@@ -62,4 +62,6 @@ select
     u.extracted_at::timestamp                           as extracted_at
 from {{ ref('bronze_uncontested_items_from_ai') }} as u
 inner join preferred as p on p.analysis_id = u.source_event_id
-inner join meetings as m on m.event_meeting_id = u.source_event_id
+-- Through the video, not the bronze id (#2691): bronze ids get renumbered.
+inner join {{ ref('int_event_meeting_key') }} as k on k.analysis_source_id = u.source_event_id
+inner join meetings as m on m.event_meeting_id = k.event_meeting_id

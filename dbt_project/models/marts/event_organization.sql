@@ -67,8 +67,8 @@ select
     s.financial_interest,
 
     -- first/last seen event resolution (aggregated grain)
-    case when fa.is_gated then null else s.first_seen_event_id end as first_seen_analysis_id,
-    case when la.is_gated then null else s.last_seen_event_id end  as last_seen_analysis_id,
+    fk.event_meeting_id                         as first_seen_analysis_id,
+    lk.event_meeting_id                         as last_seen_analysis_id,
     fe.c1_event_id                              as first_c1_event_id,
     le.c1_event_id                              as last_c1_event_id,
 
@@ -76,6 +76,10 @@ select
     s.extracted_at
 
 from src s
+-- first/last seen point at event_meeting through the video, not the bronze id (#2691).
+-- A gated video has no event_meeting row, so it maps to null as before.
+left join {{ ref('int_event_meeting_key') }} fk on fk.analysis_source_id = s.first_seen_event_id
+left join {{ ref('int_event_meeting_key') }} lk on lk.analysis_source_id = s.last_seen_event_id
 left join analysis fa on fa.analysis_id = s.first_seen_event_id
 left join events   fe on fe.legacy_id   = fa.legacy_event_id and not fa.is_gated
 left join analysis la on la.analysis_id = s.last_seen_event_id

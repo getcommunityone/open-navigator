@@ -1,0 +1,32 @@
+version: 2
+
+models:
+  - name: int_event_meeting_key
+    description: >
+      Maps a bronze analysis id (bronze_events_analysis_ai.id) to the served meeting
+      (event_meeting.event_meeting_id) through its video. One row per bronze analysis
+      whose video has a meeting. Bronze ids get renumbered on reload, so every child
+      event_* mart takes its analysis_id from here (#2691).
+    config:
+      tags: ['intermediate', 'event-extraction', 'ai']
+    columns:
+      - name: analysis_source_id
+        description: Primary key. bronze.bronze_events_analysis_ai.id.
+        data_type: integer
+        data_tests:
+          - unique
+          - not_null
+      - name: video_id
+        description: YouTube video id shared by the analysis and the meeting.
+        data_type: text
+        data_tests:
+          - not_null
+      - name: event_meeting_id
+        description: FK to event_meeting.event_meeting_id. The newest row when a video has two.
+        data_type: integer
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('event_meeting')
+                field: event_meeting_id

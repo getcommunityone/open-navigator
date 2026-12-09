@@ -73,14 +73,15 @@ events as (
 -- gap). Inner-join to the parent so we never emit a child whose parent is absent,
 -- which both satisfies the enforced FK and pins build order after event_meeting.
 meeting_keys as (
-    select event_meeting_id from {{ ref('event_meeting') }}
+    -- Through the video, not the bronze id (#2691): bronze ids get renumbered.
+    select analysis_source_id, event_meeting_id from {{ ref('int_event_meeting_key') }}
 )
 
 select
     -- keys
     md5(dd.source_event_id_decision_id)         as event_decision_id,
     dd.source_event_id_decision_id              as extraction_key,
-    dd.source_event_id                          as analysis_id,
+    mk.event_meeting_id                          as analysis_id,
     a.legacy_event_id,
     e.c1_event_id,
 
@@ -134,7 +135,7 @@ select
         coalesce(dd.primary_theme, ''))          as search_tsv
 
 from decisions dd
-join meeting_keys mk on mk.event_meeting_id = dd.source_event_id
+join meeting_keys mk on mk.analysis_source_id = dd.source_event_id
 -- Prefer one analysis per video (#519); drop decisions from non-preferred models.
 join analysis a on a.analysis_id = dd.source_event_id
 left join events   e on e.legacy_id   = a.legacy_event_id

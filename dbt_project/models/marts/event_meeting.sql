@@ -21,8 +21,11 @@ TARGET : public.event_meeting — NON-partitioned (single-column PK so children 
          FK into it). Created by `bootstrap_event_meeting`; APPEND only.
 
 Unlike the partitioned children, event_meeting is a plain table keyed on
-event_meeting_id (= the analysis id). Keep the parent DDL in bootstrap_event_meeting
-in sync with this SELECT.
+event_meeting_id. Keep the parent DDL in bootstrap_event_meeting in sync with this SELECT.
+
+event_meeting_id is NOT the bronze analysis id (#2691). Rows before 2026-12-08 carry the
+analysis id of an earlier bronze load; newer rows get max(id)+n. One row per video from then
+on. To go from a bronze analysis id to a meeting, use int_event_meeting_key.
 */
 
 with src_raw as (
@@ -55,8 +58,9 @@ events as (
     from {{ source('civic_core', 'civic_event') }}
 )
 
+, candidates as (
 select
-    s.source_event_id                           as event_meeting_id,
+    s.source_event_id,
     a.legacy_event_id,
     e.c1_event_id,
 
@@ -99,3 +103,55 @@ left join events   e on e.legacy_id   = a.legacy_event_id
 -- `python -m ingestion.youtube.purge_gated_meetings --apply`.
 left join {{ ref('int_youtube_gated_video') }} gv on gv.video_id = s.video_id
 where gv.video_id is null
+),
+
+-- Stable meeting ids (#2691). Bronze analysis ids get renumbered when the analysis table
+-- is reloaded, and an old id can come back on another video, so the bronze id is not a
+-- safe key for an append-only table that ~30 tables reference. A video keeps the id it
+-- was first given; a video new to this table gets the next id after the current maximum.
+-- Children find their meeting through int_event_meeting_key (bronze id -> video -> id).
+-- A re-analysis of a video already here adds no second row (its children attach to the
+-- existing one).
+fresh as (
+    select
+        c.*,
+        row_number() over (
+            partition by c.video_id order by c.extracted_at desc, c.source_event_id desc
+        ) as _vrn
+    from candidates c
+    {% if is_incremental() %}
+    where c.video_id is null
+       or not exists (select 1 from {{ this }} t where t.video_id = c.video_id)
+    {% endif %}
+)
+
+select
+    {% if is_incremental() %}
+    (
+        (select coalesce(max(t.event_meeting_id), 0) from {{ this }} t)
+        + row_number() over (order by f.extracted_at, f.source_event_id)
+    )::integer                                  as event_meeting_id,
+    {% else %}
+    f.source_event_id                           as event_meeting_id,
+    {% endif %}
+    f.legacy_event_id,
+    f.c1_event_id,
+    f.state_code,
+    f.state,
+    f.jurisdiction_name,
+    f.jurisdiction_type,
+    f.city,
+    f.meeting_id,
+    f.body_name,
+    f.meeting_date,
+    f.event_date,
+    f.jurisdiction,
+    f.meeting_summary,
+    f.agenda_summary,
+    f.session_info,
+    f.video_id,
+    f.source_ai_model,
+    f.extracted_at
+from fresh f
+where f.video_id is null or f._vrn = 1
+
