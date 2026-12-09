@@ -1,6 +1,7 @@
 /**
  * /admin/website-lookup — work through Google AI Mode batches for governments missing a website (#2766).
- * The owner opens the Google link, pastes the answer here; each website is checked and its status shown.
+ * The page reads in the order you work (#2797): 1. the batch's places and the Google link, 2. paste the answer,
+ * 3. each website's check and review. The same loop runs from a Claude chat (MCP, #2798); see the guide.
  */
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -12,6 +13,10 @@ import {
   skipLookupBatch,
   submitLookupBatch,
 } from '../api/websiteLookup'
+import { docsUrl } from '../utils/docsLinks'
+import { placeLabel } from '../utils/websiteLookup'
+
+const GUIDE_URL = docsUrl('/data-sources/google-website-lookup')
 
 const SUMMARY_KEY = ['admin', 'website-lookup', 'summary'] as const
 const BATCH_KEY = ['admin', 'website-lookup', 'batch'] as const
@@ -112,10 +117,20 @@ export default function WebsiteLookupAdminPage() {
   return (
     <div className="flex h-full min-h-0 flex-col gap-3 overflow-hidden rounded-lg border border-slate-300/80 bg-white p-3 shadow-sm sm:p-4">
       <div className="shrink-0 space-y-2">
-        <h2 className="text-base font-semibold text-slate-900">Website lookup</h2>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-base font-semibold text-slate-900">Website lookup</h2>
+          <a
+            href={GUIDE_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-xs font-medium text-teal-800 hover:underline"
+          >
+            How this works ↗
+          </a>
+        </div>
         <p className="text-xs text-slate-600">
-          Open the batch in Google AI Mode, paste its answer below, and each website is checked
-          (it answers, is not shared or a directory, and names the place).
+          Three steps per batch: open the places in Google AI Mode, paste its answer, then read each website's check.
+          Prefer a chat? The guide shows how to run the same steps from Claude.
         </p>
         {s && (
           <div>
@@ -186,52 +201,80 @@ export default function WebsiteLookupAdminPage() {
 
       {b && batchNo != null && (
         <div className="min-h-0 flex-1 space-y-3 overflow-auto">
-          <div className="flex flex-wrap items-center gap-2">
-            {b.google_url ? (
-              <a
-                href={b.google_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="rounded bg-teal-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-teal-800"
-              >
-                Open in Google
-              </a>
-            ) : (
-              <span className="rounded bg-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600">
-                Nothing left to look up
+          <section aria-labelledby="lookup-step-1" className="space-y-2">
+            <h3 id="lookup-step-1" className="text-sm font-semibold text-slate-900">
+              1. Look up these places
+            </h3>
+            <div className="flex flex-wrap items-center gap-2">
+              {b.google_url ? (
+                <a
+                  href={b.google_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded bg-teal-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-teal-800"
+                >
+                  Open in Google
+                </a>
+              ) : (
+                <span className="rounded bg-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600">
+                  Nothing left to look up
+                </span>
+              )}
+              <span className="text-[11px] text-slate-600">
+                {b.place_lines.length} places
+                {b.covered_ids.length > 0 &&
+                  ` · ${b.covered_ids.length} left out because they already have a website`}
               </span>
+            </div>
+            {b.place_lines.length > 0 && (
+              <ul className="grid grid-cols-1 gap-x-4 text-xs text-slate-700 sm:grid-cols-2 lg:grid-cols-3">
+                {b.place_lines.map((line) => (
+                  <li key={line} className="truncate" title={line}>
+                    {placeLabel(line)}
+                  </li>
+                ))}
+              </ul>
             )}
-            <span className="text-[11px] text-slate-600">
-              {b.place_lines.length} places to look up
-              {b.covered_ids.length > 0 &&
-                ` · ${b.covered_ids.length} left out because they already have a website`}
-            </span>
-          </div>
-          <textarea
-            className="h-40 w-full rounded border border-slate-300 p-2 font-mono text-xs"
-            placeholder="Paste Google's answer here (id,website lines)"
-            value={paste}
-            onChange={(e) => setPaste(e.target.value)}
-          />
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              className="rounded bg-teal-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-teal-800 disabled:opacity-50"
-              disabled={!paste.trim() || submit.isPending}
-              onClick={() => submit.mutate(batchNo)}
-            >
-              {b.status === 'done' ? 'Re-submit' : 'Submit'}
-            </button>
-            <button type="button" className={btn} disabled={skip.isPending} onClick={() => skip.mutate(batchNo)}>
-              Skip
-            </button>
-            <button type="button" className={btn} disabled={recheck.isPending} onClick={() => recheck.mutate(batchNo)}>
-              Re-check unreachable
-            </button>
-          </div>
+          </section>
 
+          <section aria-labelledby="lookup-step-2" className="space-y-2">
+            <h3 id="lookup-step-2" className="text-sm font-semibold text-slate-900">
+              2. Paste Google&apos;s answer
+            </h3>
+            <textarea
+              className="h-32 w-full rounded border border-slate-300 p-2 font-mono text-xs"
+              placeholder="Copy Google's whole answer and paste it here (id,website lines)"
+              value={paste}
+              onChange={(e) => setPaste(e.target.value)}
+            />
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                className="rounded bg-teal-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-teal-800 disabled:opacity-50"
+                disabled={!paste.trim() || submit.isPending}
+                onClick={() => submit.mutate(batchNo)}
+              >
+                {b.status === 'done' ? 'Re-submit' : 'Submit'}
+              </button>
+              <button type="button" className={btn} disabled={skip.isPending} onClick={() => skip.mutate(batchNo)}>
+                Skip this batch
+              </button>
+            </div>
+          </section>
+
+          <section aria-labelledby="lookup-step-3" className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 id="lookup-step-3" className="text-sm font-semibold text-slate-900">
+                3. Check each website
+              </h3>
+              {b.answers.length > 0 && (
+                <button type="button" className={btn} disabled={recheck.isPending} onClick={() => recheck.mutate(batchNo)}>
+                  Re-check unreachable
+                </button>
+              )}
+            </div>
           {b.answers.length === 0 ? (
-            <p className="text-sm text-slate-600">No answers submitted for this batch yet.</p>
+            <p className="text-xs text-slate-600">Results show here after you submit Google&apos;s answer.</p>
           ) : (
             <>
               <p className="text-[11px] text-slate-600">
@@ -313,6 +356,7 @@ export default function WebsiteLookupAdminPage() {
               </table>
             </>
           )}
+          </section>
         </div>
       )}
     </div>
