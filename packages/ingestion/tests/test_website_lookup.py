@@ -210,3 +210,12 @@ def test_excerpt_skips_head_and_escaped_markup():
 
     page = "<head><style>body{x:1}" + "a" * 50 + "</style></head><body>0 &lt;div class=\"x\"&gt; Hola Lares</body>"
     assert extract_excerpt(page) == "0 Hola Lares"
+
+
+def test_remaining_places_drops_covered_and_keeps_order():
+    from ingestion.website_lookup.batches import Place
+    from ingestion.website_lookup.store import remaining_places
+
+    places = [Place("a_1", "A", "city", "PR"), Place("b_2", "B", "town", "VT"), Place("c_3", "C", "county", "LA")]
+    assert [p.jurisdiction_id for p in remaining_places(places, {"b_2"})] == ["a_1", "c_3"]
+    assert remaining_places(places, {"a_1", "b_2", "c_3"}) == []
