@@ -23,9 +23,10 @@ The list is ordered newest action first: coalesce(final_action_date, introduced_
 DESC NULLS LAST, then identifier. ``url`` is the site's bill page (/bill/{bill_uid})
 for a state bill or resolution and the source's own page otherwise.
 """
+
 from __future__ import annotations
 
-from typing import Any, List, Literal, Optional
+from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, Query
 from loguru import logger
@@ -39,17 +40,42 @@ tracer = trace.get_tracer(__name__)
 
 ItemType = Literal["bill", "resolution", "ordinance", "ballot_measure"]
 ItemSubtype = Literal[
-    "bill", "proposed_bill", "constitutional_amendment", "simple", "joint", "concurrent",
-    "resolution", "ordinance", "ordinance_amendment", "rezoning", "initiative",
-    "legislative_referendum", "popular_referendum", "other",
+    "bill",
+    "proposed_bill",
+    "constitutional_amendment",
+    "simple",
+    "joint",
+    "concurrent",
+    "resolution",
+    "ordinance",
+    "ordinance_amendment",
+    "rezoning",
+    "initiative",
+    "legislative_referendum",
+    "popular_referendum",
+    "other",
 ]
 ItemStatus = Literal[
-    "introduced", "pending", "passed", "enacted", "failed", "vetoed", "qualified",
-    "approved_by_voters", "rejected_by_voters",
+    "introduced",
+    "pending",
+    "passed",
+    "enacted",
+    "failed",
+    "vetoed",
+    "qualified",
+    "approved_by_voters",
+    "rejected_by_voters",
 ]
 BodyKind = Literal[
-    "council", "county_commission", "school_board", "planning_zoning", "committee",
-    "board_of_health", "parks_recreation", "housing_authority", "other_board",
+    "council",
+    "county_commission",
+    "school_board",
+    "planning_zoning",
+    "committee",
+    "board_of_health",
+    "parks_recreation",
+    "housing_authority",
+    "other_board",
 ]
 
 TYPE_LABELS = {
@@ -78,29 +104,32 @@ def subtype_label(item_type: str, item_subtype: str) -> str:
         ("ballot_measure", "popular_referendum"): "Popular referendum",
         ("ballot_measure", "other"): "Other ballot measure",
     }
-    return labels.get((item_type, item_subtype), item_subtype.replace("_", " ").capitalize())
+    return labels.get(
+        (item_type, item_subtype), item_subtype.replace("_", " ").capitalize()
+    )
 
 
 class LegislationItem(BaseModel):
     """One legislative item card — real data only; nulls are honest."""
+
     legislative_item_id: str
     item_type: str
     item_subtype: str
     level: str
-    identifier: Optional[str] = None
-    title: Optional[str] = None
-    status: Optional[str] = None
-    introduced_date: Optional[str] = None
-    final_action_date: Optional[str] = None
-    jurisdiction_name: Optional[str] = None
-    state_code: Optional[str] = None
-    state: Optional[str] = None
-    source_url: Optional[str] = None
-    url: Optional[str] = None
+    identifier: str | None = None
+    title: str | None = None
+    status: str | None = None
+    introduced_date: str | None = None
+    final_action_date: str | None = None
+    jurisdiction_name: str | None = None
+    state_code: str | None = None
+    state: str | None = None
+    source_url: str | None = None
+    url: str | None = None
 
 
 class LegislationListResponse(BaseModel):
-    items: List[LegislationItem]
+    items: list[LegislationItem]
     total: int
 
 
@@ -114,11 +143,11 @@ class TypeFacet(BaseModel):
     item_type: str
     label: str
     count: int
-    subtypes: List[SubtypeFacet]
+    subtypes: list[SubtypeFacet]
 
 
 class LegislationFacetsResponse(BaseModel):
-    types: List[TypeFacet]
+    types: list[TypeFacet]
 
 
 # Joined only when a filter or the card needs them.
@@ -129,17 +158,17 @@ _ACTION_DATE = "COALESCE(li.final_action_date, li.introduced_date)"
 
 
 def _scope(
-    status: Optional[str],
-    state_code: Optional[str],
-    jurisdiction_id: Optional[str],
-    city: Optional[str],
-    body: Optional[str],
-    q: Optional[str],
-) -> tuple[List[str], List[Any], List[str]]:
+    status: str | None,
+    state_code: str | None,
+    jurisdiction_id: str | None,
+    city: str | None,
+    body: str | None,
+    q: str | None,
+) -> tuple[list[str], list[Any], list[str]]:
     """The scope predicates shared by the list and the facets: (clauses, params, joins)."""
-    clauses: List[str] = []
-    params: List[Any] = []
-    joins: List[str] = []
+    clauses: list[str] = []
+    params: list[Any] = []
+    joins: list[str] = []
 
     def add(sql: str, value: Any) -> None:
         params.append(value)
@@ -161,21 +190,24 @@ def _scope(
         clauses.append("li.level = 'local'")
         add("ll.body_type = $#", body)
     if q and q.strip():
-        add("to_tsvector('english', COALESCE(li.title, '')) @@ plainto_tsquery('english', $#)", q.strip())
+        add(
+            "to_tsvector('english', COALESCE(li.title, '')) @@ plainto_tsquery('english', $#)",
+            q.strip(),
+        )
     return clauses, params, joins
 
 
-def _where(clauses: List[str]) -> str:
+def _where(clauses: list[str]) -> str:
     return " AND ".join(clauses) if clauses else "TRUE"
 
 
-def _iso(value: Any) -> Optional[str]:
+def _iso(value: Any) -> str | None:
     if value is None:
         return None
     return value.isoformat() if hasattr(value, "isoformat") else str(value)
 
 
-def _item_url(row: Any) -> Optional[str]:
+def _item_url(row: Any) -> str | None:
     if row["bill_uid"]:
         return f"/bill/{row['bill_uid']}"
     return row["source_url"]
@@ -183,12 +215,20 @@ def _item_url(row: Any) -> Optional[str]:
 
 @router.get("/facets", response_model=LegislationFacetsResponse)
 async def legislation_facets(
-    status: Optional[ItemStatus] = Query(None, description="Keep only items with this status."),
-    state: Optional[str] = Query(None, description="2-letter code or full state name (normalized)."),
-    city: Optional[str] = Query(None, description="Local items whose jurisdiction name matches (ILIKE)."),
-    jurisdiction_id: Optional[str] = Query(None, description="Exact jurisdiction id."),
-    body: Optional[BodyKind] = Query(None, description="Local items passed by this body type."),
-    q: Optional[str] = Query(None, description="Title full-text filter."),
+    status: ItemStatus | None = Query(
+        None, description="Keep only items with this status."
+    ),
+    state: str | None = Query(
+        None, description="2-letter code or full state name (normalized)."
+    ),
+    city: str | None = Query(
+        None, description="Local items whose jurisdiction name matches (ILIKE)."
+    ),
+    jurisdiction_id: str | None = Query(None, description="Exact jurisdiction id."),
+    body: BodyKind | None = Query(
+        None, description="Local items passed by this body type."
+    ),
+    q: str | None = Query(None, description="Title full-text filter."),
 ) -> LegislationFacetsResponse:
     """
     The types, and the subtypes within each, present in this scope, most items first.
@@ -201,7 +241,7 @@ async def legislation_facets(
     sql = f"""
         SELECT li.item_type, li.item_subtype, COUNT(*)::int AS n
         FROM legislative_item li
-        {' '.join(joins)}
+        {" ".join(joins)}
         WHERE {_where(clauses)}
         GROUP BY li.item_type, li.item_subtype
     """
@@ -215,9 +255,11 @@ async def legislation_facets(
         except Exception as e:  # noqa: BLE001 — surface a clean 500
             span.record_exception(e)
             logger.error("Legislation facets query failed: {}", e)
-            raise HTTPException(status_code=500, detail="Failed to load legislation facets")
+            raise HTTPException(
+                status_code=500, detail="Failed to load legislation facets"
+            )
 
-    by_type: dict[str, List[SubtypeFacet]] = {}
+    by_type: dict[str, list[SubtypeFacet]] = {}
     for r in rows:
         by_type.setdefault(r["item_type"], []).append(
             SubtypeFacet(
@@ -232,7 +274,9 @@ async def legislation_facets(
         types.append(
             TypeFacet(
                 item_type=item_type,
-                label=TYPE_LABELS.get(item_type, item_type.replace("_", " ").capitalize()),
+                label=TYPE_LABELS.get(
+                    item_type, item_type.replace("_", " ").capitalize()
+                ),
                 count=sum(s.count for s in subs),
                 subtypes=subs,
             )
@@ -243,14 +287,22 @@ async def legislation_facets(
 
 @router.get("", response_model=LegislationListResponse)
 async def list_legislation(
-    type: Optional[ItemType] = Query(None, description="Item type."),
-    subtype: Optional[ItemSubtype] = Query(None, description="Item subtype."),
-    status: Optional[ItemStatus] = Query(None, description="Keep only items with this status."),
-    state: Optional[str] = Query(None, description="2-letter code or full state name (normalized)."),
-    city: Optional[str] = Query(None, description="Local items whose jurisdiction name matches (ILIKE)."),
-    jurisdiction_id: Optional[str] = Query(None, description="Exact jurisdiction id."),
-    body: Optional[BodyKind] = Query(None, description="Local items passed by this body type."),
-    q: Optional[str] = Query(None, description="Title full-text filter."),
+    type: ItemType | None = Query(None, description="Item type."),
+    subtype: ItemSubtype | None = Query(None, description="Item subtype."),
+    status: ItemStatus | None = Query(
+        None, description="Keep only items with this status."
+    ),
+    state: str | None = Query(
+        None, description="2-letter code or full state name (normalized)."
+    ),
+    city: str | None = Query(
+        None, description="Local items whose jurisdiction name matches (ILIKE)."
+    ),
+    jurisdiction_id: str | None = Query(None, description="Exact jurisdiction id."),
+    body: BodyKind | None = Query(
+        None, description="Local items passed by this body type."
+    ),
+    q: str | None = Query(None, description="Title full-text filter."),
     limit: int = Query(24, ge=1, le=100, description="Page size (1..100)."),
     offset: int = Query(0, ge=0, description="Pagination offset."),
 ) -> LegislationListResponse:
@@ -264,7 +316,9 @@ async def list_legislation(
         params.append(subtype)
         clauses.append(f"li.item_subtype = ${len(params)}")
     where = _where(clauses)
-    count_sql = f"SELECT COUNT(*) FROM legislative_item li {' '.join(joins)} WHERE {where}"
+    count_sql = (
+        f"SELECT COUNT(*) FROM legislative_item li {' '.join(joins)} WHERE {where}"
+    )
     n = len(params)
     # Page first, then attach the name: the page is at most 100 rows.
     list_sql = f"""
@@ -275,7 +329,7 @@ async def list_legislation(
                    li.state, li.source_url, li.bill_uid, li.jurisdiction_id, li.local_legislation_id,
                    {_ACTION_DATE} AS action_date
             FROM legislative_item li
-            {' '.join(joins)}
+            {" ".join(joins)}
             WHERE {where}
             ORDER BY {_ACTION_DATE} DESC NULLS LAST, li.identifier, li.legislative_item_id
             LIMIT ${n + 1} OFFSET ${n + 2}

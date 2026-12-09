@@ -58,7 +58,9 @@ class _Pool:
 
 @pytest.fixture
 def get(monkeypatch):
-    def _get(conn: _Conn, path: str, params: dict[str, Any] | None = None) -> httpx.Response:
+    def _get(
+        conn: _Conn, path: str, params: dict[str, Any] | None = None
+    ) -> httpx.Response:
         async def pool():
             return _Pool(conn)
 
@@ -67,7 +69,9 @@ def get(monkeypatch):
         app.include_router(legislation.router, prefix="/api")
 
         async def go():
-            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
+            async with httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=app), base_url="http://t"
+            ) as c:
                 return await c.get(path, params=params)
 
         return asyncio.run(go())
@@ -77,11 +81,20 @@ def get(monkeypatch):
 
 def _item(**kw) -> dict[str, Any]:
     base = dict(
-        legislative_item_id="a1", item_type="bill", item_subtype="bill", level="state",
-        identifier="HB 2012", title="Dental therapy", status="passed",
-        introduced_date=date(2026, 2, 1), final_action_date=date(2026, 5, 2),
-        jurisdiction_name="Alabama", state_code="AL", state="Alabama",
-        source_url="https://example.test/hb2012", bill_uid="487ef513d1fe883f363eadd5bf2d238c",
+        legislative_item_id="a1",
+        item_type="bill",
+        item_subtype="bill",
+        level="state",
+        identifier="HB 2012",
+        title="Dental therapy",
+        status="passed",
+        introduced_date=date(2026, 2, 1),
+        final_action_date=date(2026, 5, 2),
+        jurisdiction_name="Alabama",
+        state_code="AL",
+        state="Alabama",
+        source_url="https://example.test/hb2012",
+        bill_uid="487ef513d1fe883f363eadd5bf2d238c",
     )
     base.update(kw)
     return base
@@ -90,17 +103,29 @@ def _item(**kw) -> dict[str, Any]:
 def test_list_shapes_cards_and_urls(get) -> None:
     rows = [
         _item(),
-        _item(legislative_item_id="b2", item_type="ordinance", item_subtype="rezoning", level="local",
-              identifier="Ord 5", bill_uid=None, jurisdiction_name="Tuscaloosa",
-              source_url="https://city.test/ord5"),
+        _item(
+            legislative_item_id="b2",
+            item_type="ordinance",
+            item_subtype="rezoning",
+            level="local",
+            identifier="Ord 5",
+            bill_uid=None,
+            jurisdiction_name="Tuscaloosa",
+            source_url="https://city.test/ord5",
+        ),
     ]
     r = get(_Conn(rows=rows, total=2), "/api/legislation")
     assert r.status_code == 200
     body = r.json()
     assert body["total"] == 2
     first, second = body["items"]
-    assert first["url"] == "/bill/487ef513d1fe883f363eadd5bf2d238c"  # state bill: the site page
-    assert first["introduced_date"] == "2026-02-01" and first["final_action_date"] == "2026-05-02"
+    assert (
+        first["url"] == "/bill/487ef513d1fe883f363eadd5bf2d238c"
+    )  # state bill: the site page
+    assert (
+        first["introduced_date"] == "2026-02-01"
+        and first["final_action_date"] == "2026-05-02"
+    )
     assert second["url"] == "https://city.test/ord5"  # local: the source
     assert second["jurisdiction_name"] == "Tuscaloosa"
 
@@ -109,7 +134,10 @@ def test_list_order_paging_and_defaults(get) -> None:
     conn = _Conn()
     get(conn, "/api/legislation", {"limit": 10, "offset": 20})
     sql, params = conn.calls[1]
-    assert "COALESCE(li.final_action_date, li.introduced_date) DESC NULLS LAST, li.identifier" in sql
+    assert (
+        "COALESCE(li.final_action_date, li.introduced_date) DESC NULLS LAST, li.identifier"
+        in sql
+    )
     assert params[-2:] == (10, 20)
     assert get(_Conn(), "/api/legislation", {"limit": 101}).status_code == 422
     conn2 = _Conn()
@@ -119,20 +147,40 @@ def test_list_order_paging_and_defaults(get) -> None:
 
 @pytest.mark.parametrize(
     "params",
-    [{"type": "law"}, {"subtype": "memo"}, {"status": "maybe"}, {"body": "wizard_council"}],
+    [
+        {"type": "law"},
+        {"subtype": "memo"},
+        {"status": "maybe"},
+        {"body": "wizard_council"},
+    ],
 )
 def test_invalid_enum_values_are_422(get, params) -> None:
     assert get(_Conn(), "/api/legislation", params).status_code == 422
-    assert get(_Conn(), "/api/legislation/facets", {k: v for k, v in params.items() if k in ("status", "body")}
-               or {"status": "maybe"}).status_code == 422
+    assert (
+        get(
+            _Conn(),
+            "/api/legislation/facets",
+            {k: v for k, v in params.items() if k in ("status", "body")}
+            or {"status": "maybe"},
+        ).status_code
+        == 422
+    )
 
 
 def test_filters_reach_sql(get) -> None:
     conn = _Conn()
-    get(conn, "/api/legislation", {
-        "type": "resolution", "subtype": "joint", "status": "passed", "state": "Alabama",
-        "jurisdiction_id": "0177256", "q": "dental",
-    })
+    get(
+        conn,
+        "/api/legislation",
+        {
+            "type": "resolution",
+            "subtype": "joint",
+            "status": "passed",
+            "state": "Alabama",
+            "jurisdiction_id": "0177256",
+            "q": "dental",
+        },
+    )
     count_sql, params = conn.calls[0]
     assert "AL" in params and "passed" in params and "0177256" in params
     assert "resolution" in params and "joint" in params and "dental" in params
@@ -192,20 +240,34 @@ def test_facet_counts_use_the_same_scope_as_list_totals(get) -> None:
     Both queries are built from one scope helper, so the facet's WHERE is the list's WHERE minus the
     type/subtype predicates, with the same params in the same positions (live-checked against the DB too).
     """
-    scope = {"status": "passed", "state": "AL", "city": "Tuscaloosa", "body": "council", "q": "zoning"}
+    scope = {
+        "status": "passed",
+        "state": "AL",
+        "city": "Tuscaloosa",
+        "body": "council",
+        "q": "zoning",
+    }
     fconn = _Conn()
     get(fconn, "/api/legislation/facets", scope)
     lconn = _Conn()
-    get(lconn, "/api/legislation", {**scope, "type": "ordinance", "subtype": "rezoning"})
+    get(
+        lconn, "/api/legislation", {**scope, "type": "ordinance", "subtype": "rezoning"}
+    )
 
     f_sql, f_params = fconn.calls[0]
     l_sql, l_params = lconn.calls[0]
     f_where = _norm(f_sql).split(" WHERE ", 1)[1].split(" GROUP BY ", 1)[0]
     l_where = _norm(l_sql).split(" WHERE ", 1)[1]
-    assert l_where == f"{f_where} AND li.item_type = ${len(f_params) + 1} AND li.item_subtype = ${len(f_params) + 2}"
+    assert (
+        l_where
+        == f"{f_where} AND li.item_type = ${len(f_params) + 1} AND li.item_subtype = ${len(f_params) + 2}"
+    )
     assert l_params == (*f_params, "ordinance", "rezoning")
     # same FROM / joins
-    assert _norm(f_sql).split(" WHERE ")[0].split(" FROM ")[1] == _norm(l_sql).split(" WHERE ")[0].split(" FROM ")[1]
+    assert (
+        _norm(f_sql).split(" WHERE ")[0].split(" FROM ")[1]
+        == _norm(l_sql).split(" WHERE ")[0].split(" FROM ")[1]
+    )
 
 
 def test_routes_are_in_both_apps() -> None:
