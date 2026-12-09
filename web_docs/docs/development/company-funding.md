@@ -13,7 +13,7 @@ could link companies to leaders (campaign contributions and lobbying). None of t
 
 ## What is linked: company → foundation → grantee
 
-Companies mostly give to nonprofits through a foundation, which files its own IRS return. We already load 990
+Companies mostly give to nonprofits through a foundation, which files its own IRS return. We load 990
 Schedule I grant lines into the `grant` mart (grantor EIN → grantee, cash amount, purpose, tax year, filing URL).
 What was missing was the step from a company to its foundation.
 
@@ -62,15 +62,25 @@ Totals are SQL sums of the amounts on the 990s. Some caveats:
 - A grant to a donor-advised fund (for example Oracle Health Foundation's 2023 transfer to National Philanthropic
   Trust) is shown as the 990 reports it. Where the money went after that is not in the 990.
 
-### Why the big names are missing
+### Why the big names are still missing from `company_foundation`
 
-The `grant` mart is built from **990 Schedule I** (public charities). Private foundations file a **990-PF**, and
-990-PF grant lists aren't loaded. So most corporate foundations can't be linked yet, even ones that clearly
-exist (Google's, Motorola Solutions', Expedia's and others). We searched the grant mart by name for the tracked companies,
-and the only grantors found were the three above. Smith & Wesson, Axon, Motorola Solutions and the other
-topic companies from the `topic_companies` seed also have no `master_org_id` in `topic_company`, so they couldn't be
-linked even with a 990-PF source. Loading 990-PF Part XV grants (from the same GivingTuesday 990 data lake) is the
-next step that would add them.
+The `grant` mart now has two kinds of line, told apart by `filing_form` (#1074):
+
+| `filing_form` | Source | Years | Notes |
+|---|---|---|---|
+| `990` | Schedule I Part II of a public charity (GivingTuesday `ScheduleIPart2Grants`) | as loaded | recipient EIN is often present |
+| `990-PF` | Part XV grants paid by a private foundation (GivingTuesday datamart `990PFPart14Grants3A`, snapshot 2026-10-30) | tax years 2023, 2024 and 2025 (2025 is still being filed) | no recipient EIN, so the grantee is carried by name, city and state; the recipient's foundation status lands in `irc_section` |
+
+The 990-PF lines are loaded by `python -m ingestion.givingtuesday.load --datamart pf_grants` into
+`bronze.bronze_990pf_grants` (every source column kept as text), and replaced by tax year on a re-run. The loader takes
+the three most recent tax years with at least 100,000 grant lines. `stg_grants_gt990pf__grants` types the columns and the
+`grant` mart unions it with the Schedule I staging model. A foundation's lines only reach `grant` when its EIN resolves to
+an `mdm_organization_nonprofit` record (`grantor_master_org_id` is NOT NULL).
+
+What is still not done: linking the corporate foundations (Google, Microsoft, Motorola Solutions, Expedia and others) to
+their companies in `company_foundation`. Each link needs a public page that ties the foundation to the company, and
+several tracked companies (Smith & Wesson, Axon, Motorola Solutions and other `topic_companies`) have no `master_org_id`
+in `topic_company`. That is a follow-up; the 990-PF grants are now in the mart for it to build on.
 
 ### Serving
 

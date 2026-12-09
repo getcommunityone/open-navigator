@@ -199,7 +199,7 @@ outputPorts:
   version: 1.0.0
   contractId: open-navigator-public-grant
   type: table
-  description: 'One row per GivingTuesday 990 Schedule I Part II grant line (nonprofit grantmaking: grantor org -> grantee, cash amount, purpose).'
+  description: 'One row per GivingTuesday grant line (grantor org -> grantee, cash amount, purpose): 990 Schedule I Part II lines of public charities (filing_form ''990'') and 990-PF Part XV grants paid by private foundations (filing_form ''990-PF'', three most recent tax years, no recipient EIN).'
 - name: grant_opportunity
   version: 1.0.0
   contractId: open-navigator-public-grant_opportunity
