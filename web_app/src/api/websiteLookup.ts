@@ -21,6 +21,11 @@ export interface LookupAnswer {
   check_status: string
   check_detail: string | null
   http_status: number | null
+  answer_id: number | null
+  review_verdict: string | null
+  review_reason: string | null
+  reviewed_by: string | null
+  reviewed_at: string | null
 }
 
 export interface LookupBatch {
@@ -55,4 +60,8 @@ export async function skipLookupBatch(n: number): Promise<void> {
 
 export async function recheckLookupBatch(n: number): Promise<void> {
   await api.post(`${BASE}/batches/${n}/recheck`)
+}
+
+export async function reviewLookupAnswer(answerId: number, verdict: 'official' | 'not_official'): Promise<void> {
+  await api.post(`${BASE}/answers/${answerId}/review`, { verdict })
 }

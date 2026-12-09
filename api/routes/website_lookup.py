@@ -8,12 +8,13 @@ website in a background task. Nothing here fetches Google.
     POST /api/admin/website-lookup/batches/{n}/submit
     POST /api/admin/website-lookup/batches/{n}/skip
     POST /api/admin/website-lookup/batches/{n}/recheck
+    POST /api/admin/website-lookup/answers/{answer_id}/review
 """
 
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from fastapi.concurrency import run_in_threadpool
@@ -55,6 +56,11 @@ class LookupAnswer(BaseModel):
     check_status: str
     check_detail: str | None = None
     http_status: int | None = None
+    answer_id: int | None = None
+    review_verdict: str | None = None
+    review_reason: str | None = None
+    reviewed_by: str | None = None
+    reviewed_at: datetime | None = None
 
 
 class LookupBatch(BaseModel):
@@ -76,6 +82,16 @@ class SubmitIn(BaseModel):
 class SubmitOut(BaseModel):
     batch_no: int
     answers_stored: int
+
+
+class ReviewIn(BaseModel):
+    verdict: Literal["official", "not_official"]
+
+
+class ReviewOut(BaseModel):
+    answer_id: int
+    review_verdict: str
+    reviewed_by: str
 
 
 class ActionOut(BaseModel):
@@ -125,6 +141,11 @@ def _batch(conn, n: int) -> LookupBatch:
             check_status=a[4],
             check_detail=a[5],
             http_status=a[6],
+            answer_id=a[7],
+            review_verdict=a[8],
+            review_reason=a[9],
+            reviewed_by=a[10],
+            reviewed_at=a[11],
         )
         for a in store.batch_answers(conn, n)
     ]
@@ -188,3 +209,15 @@ async def website_lookup_recheck(n: int, background: BackgroundTasks):
             raise HTTPException(status_code=404, detail=f"No batch {n}")
         background.add_task(checking.run_checks_guarded, n, ("unreachable",), DATABASE_URL)
         return ActionOut(batch_no=n, status="rechecking")
+
+
+@admin_router.post("/answers/{answer_id}/review", response_model=ReviewOut)
+async def website_lookup_review(
+    answer_id: int, body: ReviewIn, user: User = Depends(require_admin)
+):
+    """The owner's verdict on one answer; it wins over Claude's."""
+    with tracer.start_as_current_span("admin.website_lookup.review"):
+        if not await _sync(store.owner_review, answer_id, body.verdict):
+            raise HTTPException(status_code=404, detail=f"No answer {answer_id}")
+        logger.info("website lookup answer {} reviewed {} by {}", answer_id, body.verdict, user.email)
+        return ReviewOut(answer_id=answer_id, review_verdict=body.verdict, reviewed_by="owner")

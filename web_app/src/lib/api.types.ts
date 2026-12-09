@@ -124,6 +124,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/website-lookup/answers/{answer_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Website Lookup Review
+         * @description The owner's verdict on one answer; it wins over Claude's.
+         */
+        post: operations["website_lookup_review_api_admin_website_lookup_answers__answer_id__review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/website-lookup/batches/{n}": {
         parameters: {
             query?: never;
@@ -4457,6 +4477,8 @@ export interface components {
         };
         /** LookupAnswer */
         LookupAnswer: {
+            /** Answer Id */
+            answer_id?: number | null;
             /** Check Detail */
             check_detail?: string | null;
             /** Check Status */
@@ -4467,6 +4489,14 @@ export interface components {
             jurisdiction_id: string;
             /** Name */
             name?: string | null;
+            /** Review Reason */
+            review_reason?: string | null;
+            /** Review Verdict */
+            review_verdict?: string | null;
+            /** Reviewed At */
+            reviewed_at?: string | null;
+            /** Reviewed By */
+            reviewed_by?: string | null;
             /** State Code */
             state_code?: string | null;
             /** Website Url */
@@ -5136,6 +5166,23 @@ export interface components {
             reason_id: string;
             /** Stage */
             stage: string;
+        };
+        /** ReviewIn */
+        ReviewIn: {
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "official" | "not_official";
+        };
+        /** ReviewOut */
+        ReviewOut: {
+            /** Answer Id */
+            answer_id: number;
+            /** Review Verdict */
+            review_verdict: string;
+            /** Reviewed By */
+            reviewed_by: string;
         };
         /** ShelterPoint */
         ShelterPoint: {
@@ -6279,6 +6326,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MeetingKindReviewsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    website_lookup_review_api_admin_website_lookup_answers__answer_id__review_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                answer_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewOut"];
                 };
             };
             /** @description Validation Error */

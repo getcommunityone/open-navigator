@@ -8,6 +8,7 @@ import {
   fetchLookupBatch,
   fetchLookupSummary,
   recheckLookupBatch,
+  reviewLookupAnswer,
   skipLookupBatch,
   submitLookupBatch,
 } from '../api/websiteLookup'
@@ -19,6 +20,12 @@ function errorText(err: unknown): string {
   const e = err as { message?: string; response?: { data?: { detail?: unknown } } } | undefined
   const detail = e?.response?.data?.detail
   return typeof detail === 'string' ? detail : (e?.message ?? 'Something went wrong.')
+}
+
+function verdictCls(verdict: string): string {
+  if (verdict === 'official') return 'bg-emerald-100 text-emerald-900'
+  if (verdict === 'not_official') return 'bg-rose-100 text-rose-900'
+  return 'bg-amber-100 text-amber-900'
 }
 
 function statusCls(status: string): string {
@@ -78,6 +85,12 @@ export default function WebsiteLookupAdminPage() {
       setMessage('Re-checking unreachable websites…')
       setTimeout(refresh, 800)
     },
+    onError: (err) => setMessage(errorText(err)),
+  })
+
+  const review = useMutation({
+    mutationFn: (v: { id: number; verdict: 'official' | 'not_official' }) => reviewLookupAnswer(v.id, v.verdict),
+    onSuccess: refresh,
     onError: (err) => setMessage(errorText(err)),
   })
 
@@ -222,6 +235,7 @@ export default function WebsiteLookupAdminPage() {
                     <th className="border-b border-slate-300 px-2 py-1.5 font-semibold">Place</th>
                     <th className="border-b border-slate-300 px-2 py-1.5 font-semibold">Website</th>
                     <th className="border-b border-slate-300 px-2 py-1.5 font-semibold">Check</th>
+                    <th className="border-b border-slate-300 px-2 py-1.5 font-semibold">Review</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -246,6 +260,41 @@ export default function WebsiteLookupAdminPage() {
                           {a.check_status === 'pending' ? 'checking…' : a.check_status}
                         </span>
                         {a.check_detail && <span className="ml-1 text-[10px] text-slate-500">{a.check_detail}</span>}
+                      </td>
+                      <td className="px-2 py-1.5">
+                        {a.review_verdict && (
+                          <div>
+                            <span className={`rounded px-1.5 py-0.5 font-mono text-[10px] ${verdictCls(a.review_verdict)}`}>
+                              {a.review_verdict}
+                            </span>
+                            <span className="ml-1 text-[10px] text-slate-500">
+                              {a.reviewed_by ? `by ${a.reviewed_by}` : ''}
+                            </span>
+                            {a.review_reason && a.review_reason !== a.reviewed_by && (
+                              <div className="max-w-xs text-[10px] text-slate-600">{a.review_reason}</div>
+                            )}
+                          </div>
+                        )}
+                        {a.check_status === 'verified' && a.answer_id != null && (
+                          <div className="mt-1 flex gap-1">
+                            <button
+                              type="button"
+                              className={btn}
+                              disabled={review.isPending}
+                              onClick={() => review.mutate({ id: a.answer_id as number, verdict: 'official' })}
+                            >
+                              Official
+                            </button>
+                            <button
+                              type="button"
+                              className={btn}
+                              disabled={review.isPending}
+                              onClick={() => review.mutate({ id: a.answer_id as number, verdict: 'not_official' })}
+                            >
+                              Not official
+                            </button>
+                          </div>
+                        )}
                       </td>
                     </tr>
                   ))}

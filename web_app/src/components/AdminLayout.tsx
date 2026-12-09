@@ -1,4 +1,4 @@
-import { Navigate, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import {
   ADMIN_APPLICATION_LINKS,
@@ -21,12 +21,12 @@ function tabCls({ isActive }: { isActive: boolean }) {
 
 export default function AdminLayout() {
   const { pathname } = useLocation()
-  const { user, isLoading } = useAuth()
+  const { user, isLoading, login } = useAuth()
 
-  // Admin-only area: wait for auth to resolve, then bounce non-admins home so
-  // the route can't be reached by typing the URL even though the menu link is
-  // hidden. This is a UX gate, not a security boundary — the underlying
-  // lighthouse/batch-job data endpoints are not yet auth-protected.
+  // Admin-only area: wait for auth to resolve. Someone not signed in gets the sign-in choices, and sign-in
+  // returns them to the admin page they asked for (#2778); a signed-in non-admin is told and linked home.
+  // This is a UX gate, not a security boundary — the underlying lighthouse/batch-job data endpoints are not
+  // yet auth-protected.
   if (isLoading) {
     return (
       <div className="flex min-h-[calc(100dvh-4.25rem)] flex-1 items-center justify-center page-bg text-sm text-slate-600">
@@ -34,8 +34,44 @@ export default function AdminLayout() {
       </div>
     )
   }
-  if (!user?.is_admin) {
-    return <Navigate to="/" replace />
+  if (!user) {
+    return (
+      <div className="flex min-h-[calc(100dvh-4.25rem)] flex-1 items-center justify-center page-bg px-4">
+        <div className="w-full max-w-sm rounded-lg border border-slate-200 bg-white p-6 text-center shadow-sm">
+          <h1 className="text-lg font-semibold text-slate-900">Sign in to open the admin area</h1>
+          <p className="mt-1 text-sm text-slate-600">You'll come back to this page after signing in.</p>
+          <div className="mt-4 flex flex-col gap-2">
+            {[
+              ['google', 'Google'],
+              ['facebook', 'Facebook'],
+              ['github', 'GitHub'],
+            ].map(([provider, label]) => (
+              <button
+                key={provider}
+                type="button"
+                onClick={() => login(provider, window.location.href)}
+                className="rounded-md border border-slate-300 px-4 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50"
+              >
+                Continue with {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    )
+  }
+  if (!user.is_admin) {
+    return (
+      <div className="flex min-h-[calc(100dvh-4.25rem)] flex-1 items-center justify-center page-bg px-4 text-center">
+        <div>
+          <h1 className="text-lg font-semibold text-slate-900">This area is for site admins</h1>
+          <p className="mt-1 text-sm text-slate-600">You're signed in, but your account isn't an admin account.</p>
+          <Link to="/" className="mt-3 inline-block text-sm font-medium text-blue-700 hover:underline">
+            Go to the home page
+          </Link>
+        </div>
+      </div>
+    )
   }
   const onLighthouseReport =
     pathname === ADMIN_LIGHTHOUSE_REPORT || pathname.startsWith(`${ADMIN_LIGHTHOUSE_REPORT}/`)

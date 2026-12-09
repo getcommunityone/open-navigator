@@ -51,3 +51,22 @@ place per submission, with `check_status`, `http_status`, `final_url`). A later 
 
 Code: `packages/ingestion/src/ingestion/website_lookup/`, API: `api/routes/website_lookup.py`
 (`/api/admin/website-lookup`, admin only). Tracked in #2766.
+
+## Review
+
+A check can't tell an official site from a tourism, campaign or news site that names the place, so each
+`verified` answer is reviewed (#2778). The owner collects the answers from Google; Claude reviews them in a Claude Code
+session, with no API calls; the owner can overrule on the page.
+
+- The check stores the final URL, the page title (200 characters) and a visible-text excerpt (about 600 characters).
+- `python -m ingestion.website_lookup.cli --review-queue [--limit N]` prints JSONL (stdout only) of the latest answer
+  per place that passed the checks and has no review: `jurisdiction_id`, `name`, `state_code`, `jurisdiction_type`,
+  `website_url`, `final_url`, `page_title`, `page_excerpt`.
+- `python -m ingestion.website_lookup.cli --apply-review FILE` reads JSONL `{jurisdiction_id, verdict, reason}` with
+  `verdict` one of `official`, `not_official`, `unsure`, and records it on the place's latest answer
+  (`review_verdict`, `review_reason`, `reviewed_by = 'claude'`, `reviewed_at`). A row the owner reviewed is never
+  overwritten. It prints the counts applied, skipped for the owner, without an answer, and invalid lines.
+- On `/admin/website-lookup` the Review column shows the verdict, reason and who reviewed, with **Official** and
+  **Not official** buttons on rows that passed the checks. The owner's click sets `reviewed_by = 'owner'` and wins over
+  Claude's verdict (`POST /api/admin/website-lookup/answers/{answer_id}/review`).
+- Only `review_verdict = 'official'` feeds the website match (#2770); `verified` alone no longer does.
