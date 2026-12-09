@@ -21,9 +21,7 @@ models:
           - unique
           - not_null
       - name: channel_id
-        description: "YouTube channel id (UC...)."
-        tests:
-          - not_null
+        description: "YouTube channel id (UC...). NULL for a per-video override of a video bronze holds no channel id for (#2761)."
       - name: jurisdiction_id
         description: "Reviewed int_jurisdictions id; NULL when the video names no government."
         tests:
