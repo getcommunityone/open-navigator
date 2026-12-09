@@ -15,6 +15,16 @@ Filters are all query-time (no new dbt models):
 - question_id -> EXISTS over public.meeting_question_link
 - state       -> normalize_state_input() -> mb.state_code
 - city / q    -> ILIKE over the display columns
+- body_type   -> the governing body that held the meeting (#2822): joins the served
+                 public.meeting_body_type view on video_id for every leg of the list
+                 (meeting_browse, recent_transcribed_meeting, and Open Publica, whose
+                 transcripts are keyed 'openpublica:' || meeting_id). Each card carries
+                 nullable body_type / body_type_label from the same LEFT JOIN, so a
+                 meeting without a body row still shows.
+
+GET /api/meetings/bodies lists the body types that held meetings in a place (state,
+optional city / jurisdiction_id) with counts, read from public.meeting_body_type. It
+is registered before the /meetings/{event_meeting_id} catch-all (see api/main.py).
 
 Recent, not-yet-analyzed meetings (#509): with sort=recent and no content filter
 (topic_id / theme / question_id), the page also includes rows from
@@ -36,7 +46,7 @@ NULL on a malformed value) and rendered ISO in Python.
 """
 from __future__ import annotations
 
-from typing import Any, List, Optional
+from typing import Any, List, Literal, Optional
 
 import asyncpg
 from fastapi import APIRouter, HTTPException, Query
@@ -52,6 +62,12 @@ from api.privacy_redaction import DECISION_JSON_FIELDS, TEXT_FIELDS, redact_resp
 router = APIRouter(prefix="/meetings", tags=["meetings"])
 
 tracer = trace.get_tracer(__name__)
+
+
+BodyType = Literal[
+    "council", "county_commission", "school_board", "planning_zoning", "committee",
+    "board_of_health", "parks_recreation", "housing_authority", "other_board",
+]
 
 
 class MeetingCard(HeadlineFields):
@@ -86,6 +102,24 @@ class MeetingCard(HeadlineFields):
     source: Optional[str] = None
     openpublica_meeting_id: Optional[str] = None
     openpublica_url: Optional[str] = None
+    # Governing body that held the meeting (public.meeting_body_type, #2822); null
+    # when the body is not known.
+    body_type: Optional[str] = None
+    body_type_label: Optional[str] = None
+
+
+class BodyCount(BaseModel):
+    """One body type that held meetings in a place, with its meeting count."""
+    body_type: str
+    body_type_label: str
+    meetings: int
+
+
+class MeetingBodiesResponse(BaseModel):
+    """The bodies that held meetings in a place, most meetings first."""
+    bodies: List[BodyCount]
+    meetings_with_body: int
+    meetings_total: int
 
 
 class MeetingListPagination(BaseModel):
@@ -147,6 +181,7 @@ def _build_filters(
     state_code: Optional[str],
     city: Optional[str],
     q: Optional[str],
+    body_type: Optional[str] = None,
 ) -> tuple[str, List[Any]]:
     """
     Build the WHERE predicate + ordered params over ``meeting_browse mb``.
@@ -209,6 +244,14 @@ def _build_filters(
         params.append(f"%{q.strip()}%")
         idx += 1
 
+    if body_type:
+        clauses.append(
+            f"EXISTS (SELECT 1 FROM meeting_body_type bt0 "
+            f"WHERE bt0.video_id = mb.video_id AND bt0.body_type = ${idx})"
+        )
+        params.append(body_type)
+        idx += 1
+
     where_sql = " AND ".join(clauses) if clauses else "TRUE"
     return where_sql, params
 
@@ -251,6 +294,7 @@ def _scope_filters(
 def _recent_union_sql(
     state_code: Optional[str], city: Optional[str], q: Optional[str],
     include_openpublica: bool = False,
+    body_type: Optional[str] = None,
 ) -> tuple[str, str, List[Any]]:
     """
     (count_sql, list_sql, params) for sort=recent with no content filter: analyzed
@@ -261,6 +305,12 @@ def _recent_union_sql(
     """
     mb_clauses, params = _scope_filters("mb", state_code, city, q)
     r_clauses, _ = _scope_filters("r", state_code, city, q)
+    body_idx = len(params) + 1
+    body_clause = f"bt.body_type = ${body_idx}"
+    if body_type:
+        params.append(body_type)
+        mb_clauses.append(body_clause)
+        r_clauses.append(body_clause)
     mb_where = " AND ".join(
         mb_clauses + [f"({_MEETING_DATE_SORT} IS NULL OR {_MEETING_DATE_SORT} <= current_date)"]
     )
@@ -280,8 +330,11 @@ def _recent_union_sql(
             NULL::text AS evidence_label,
             NULL::numeric AS evidence_start_seconds,
             NULL::text AS op_meeting_id,
-            NULL::text AS op_url
+            NULL::text AS op_url,
+            bt.body_type,
+            bt.body_type_label
         FROM meeting_browse mb
+        LEFT JOIN meeting_body_type bt ON bt.video_id = mb.video_id
         WHERE {mb_where}
         UNION ALL
         SELECT
@@ -301,14 +354,19 @@ def _recent_union_sql(
             r.evidence_label,
             r.evidence_start_seconds,
             NULL::text AS op_meeting_id,
-            NULL::text AS op_url
+            NULL::text AS op_url,
+            bt.body_type,
+            bt.body_type_label
         FROM recent_transcribed_meeting r
+        LEFT JOIN meeting_body_type bt ON bt.video_id = r.video_id
         WHERE {r_where}
     """
     if include_openpublica:
         # Open Publica meetings for our places (#2191): never one we analysed or
         # already list as transcribed (same recording), never a future date.
         o_clauses, _ = _scope_filters("o", state_code, city, q)
+        if body_type:
+            o_clauses.append(body_clause)
         o_where = " AND ".join(
             o_clauses
             + [
@@ -338,8 +396,16 @@ def _recent_union_sql(
             NULL::text AS evidence_label,
             NULL::numeric AS evidence_start_seconds,
             o.meeting_id AS op_meeting_id,
-            o.openpublica_url AS op_url
+            o.openpublica_url AS op_url,
+            bt.body_type,
+            bt.body_type_label
         FROM (SELECT m.*, m.title AS meeting_title, m.jurisdiction_name AS city FROM meeting_openpublica m) o
+        LEFT JOIN LATERAL (
+            SELECT b.body_type, b.body_type_label FROM meeting_body_type b
+            WHERE b.video_id = 'openpublica:' || o.meeting_id OR b.video_id = o.video_id
+            ORDER BY (b.video_id = o.video_id)
+            LIMIT 1
+        ) bt ON TRUE
         WHERE {o_where}
     """
     count_sql = f"SELECT COUNT(*) FROM ({union}) cards"
@@ -368,6 +434,15 @@ def _iso_date(value: Any) -> Optional[str]:
     if hasattr(value, "isoformat"):
         return value.isoformat()
     return str(value)
+
+
+def _body_fields(row: Any) -> dict[str, Any]:
+    """body_type / body_type_label kwargs; None when the row has no body row."""
+    keys = set(row.keys())
+    return {
+        "body_type": row["body_type"] if "body_type" in keys else None,
+        "body_type_label": row["body_type_label"] if "body_type_label" in keys else None,
+    }
 
 
 def _build_card(row: Any) -> MeetingCard:
@@ -404,6 +479,7 @@ def _build_card(row: Any) -> MeetingCard:
             source="openpublica" if op_id else None,
             openpublica_meeting_id=op_id,
             openpublica_url=row["op_url"] if op_id else None,
+            **_body_fields(row),
             **headline_fields(row),
         )
     decision_count = int(row["decision_count"] or 0)
@@ -420,7 +496,68 @@ def _build_card(row: Any) -> MeetingCard:
         has_decisions=decision_count > 0,
         video_id=row["video_id"],
         analyzed=True,
+        **_body_fields(row),
         **headline_fields(row),
+    )
+
+
+@router.get("/bodies", response_model=MeetingBodiesResponse)
+async def list_meeting_bodies(
+    state: str = Query(..., description="2-letter code or full state name (normalized)."),
+    city: Optional[str] = Query(
+        None, description="City name (ILIKE on jurisdiction_name, as GET /api/meetings).",
+    ),
+    jurisdiction_id: Optional[str] = Query(None, description="Exact jurisdiction id."),
+) -> MeetingBodiesResponse:
+    """
+    The body types that held recorded meetings in a place, most meetings first.
+
+    Read from public.meeting_body_type. ``meetings_total`` is every meeting row for
+    the place; ``meetings_with_body`` those with a known body type. Empty ``bodies``
+    when the place has none.
+    """
+    state_code = normalize_state_input(state)
+    clauses: List[str] = ["state_code = $1"]
+    params: List[Any] = [state_code]
+    if city and city.strip():
+        params.append(f"%{city.strip()}%")
+        clauses.append(f"jurisdiction_name ILIKE ${len(params)}")
+    if jurisdiction_id and jurisdiction_id.strip():
+        params.append(jurisdiction_id.strip())
+        clauses.append(f"jurisdiction_id = ${len(params)}")
+    sql = f"""
+        SELECT body_type, body_type_label, COUNT(*)::int AS meetings
+        FROM meeting_body_type
+        WHERE {" AND ".join(clauses)}
+        GROUP BY body_type, body_type_label
+        ORDER BY meetings DESC, body_type_label
+    """
+    with tracer.start_as_current_span("meetings-bodies") as span:
+        span.set_attribute("meetings.state_code", state_code or "")
+        span.set_attribute("meetings.city", city or "")
+        span.set_attribute("meetings.jurisdiction_id", jurisdiction_id or "")
+        try:
+            pool = await get_db_pool()
+            async with pool.acquire() as conn:
+                with tracer.start_as_current_span("meetings-bodies.query"):
+                    rows = await conn.fetch(sql, *params)
+        except Exception as e:  # noqa: BLE001 — surface a clean 500
+            span.record_exception(e)
+            logger.error("Meeting bodies query failed: {}", e)
+            raise HTTPException(status_code=500, detail="Failed to load meeting bodies")
+    bodies = [
+        BodyCount(
+            body_type=r["body_type"],
+            body_type_label=r["body_type_label"],
+            meetings=int(r["meetings"]),
+        )
+        for r in rows
+        if r["body_type"]
+    ]
+    return MeetingBodiesResponse(
+        bodies=bodies,
+        meetings_with_body=sum(b.meetings for b in bodies),
+        meetings_total=sum(int(r["meetings"]) for r in rows),
     )
 
 
@@ -446,6 +583,10 @@ async def list_meetings(
     ),
     q: Optional[str] = Query(
         None, description="Free-text filter (ILIKE) over meeting title / jurisdiction.",
+    ),
+    body_type: Optional[BodyType] = Query(
+        None, description="Governing body type that held the meeting "
+                          "(public.meeting_body_type), e.g. planning_zoning.",
     ),
     sort: str = Query(
         "recent",
@@ -486,11 +627,12 @@ async def list_meetings(
         span.set_attribute("meetings.topic_id", topic_id or 0)
         span.set_attribute("meetings.theme", theme or "")
         span.set_attribute("meetings.question_id", question_id or "")
+        span.set_attribute("meetings.body_type", body_type or "")
         span.set_attribute("meetings.limit", limit)
         span.set_attribute("meetings.offset", offset)
 
         where_sql, params = _build_filters(
-            topic_id, theme, question_id, state_code, city, q
+            topic_id, theme, question_id, state_code, city, q, body_type
         )
         # Recent, unfiltered-by-content pages also carry not-yet-analyzed meetings.
         include_unanalyzed = (
@@ -508,7 +650,7 @@ async def list_meetings(
                     rows = None
                     if include_unanalyzed:
                         u_count, u_list, u_params = _recent_union_sql(
-                            state_code, city, q, include_openpublica
+                            state_code, city, q, include_openpublica, body_type
                         )
                         try:
                             total = int(await conn.fetchval(u_count, *u_params) or 0)
@@ -536,8 +678,10 @@ async def list_meetings(
                         limit_idx = len(params) + 1
                         offset_idx = len(params) + 2
                         list_sql = f"""
-                            SELECT {_CARD_COLS}, {HEADLINE_COLS}
+                            SELECT {_CARD_COLS}, bt.body_type, bt.body_type_label,
+                                   {HEADLINE_COLS}
                             FROM meeting_browse mb
+                            LEFT JOIN meeting_body_type bt ON bt.video_id = mb.video_id
                             {headline_join("mb.video_id")}
                             WHERE {where_sql}
                             ORDER BY {_ORDER_BY[sort_key]}, mb.event_meeting_id DESC
