@@ -99,6 +99,37 @@ Counted over every row, including census places with no government, cities moved
 | NJ | 241 | 85 |
 | PA | 1,546 | 24 |
 
+### Pages the owner saved (#2555)
+
+When a state host refuses us, the owner can open its public page in their own browser and save it. We never get
+past a refusal with a browser identity or a headless browser.
+
+- `python -m scrapers.state_directories.import_saved --state ST --url <original address> --file <saved.html>` files
+  a saved page in the crawl cache, so `python -m ingestion.state_directories.links` loads it like a crawled page. It
+  refuses a saved bot-check page.
+- `python -m scrapers.state_directories.nh_officials_pdf --file <pdf>` reads New Hampshire's "Municipal Officials"
+  PDF (https://mm.nh.gov/files/uploads/dot/remote-docs/nh-officials-directory.pdf). It pairs each town with the website
+  link at the same height and reads no officials' names or emails.
+- `python -m scrapers.state_directories.ne_cities_pdf --file <pdf>` reads the Nebraska Secretary of State's
+  "Cities and Villages" PDF (2019).
+- Saved copies are kept under `data/cache/state_directories/<ST>/saved/`.
+- The matcher drops "Township" and "Charter Township" from link text ("Baldwin Township") and matches it to the
+  town (#2750).
+
+Loaded 9 December 2026: Michigan and South Dakota county pages, New Hampshire (226 towns), Nebraska (266 cities and
+villages), and Minnesota's city, county and township pages. Real governments with a URL, before → after:
+
+| State | Kind | Before | After |
+|---|---|---|---|
+| NH | towns | 128 of 221 | 211 of 221 |
+| MN | towns | 13 of 1,776 | 75 of 1,776 |
+| NJ | towns | 85 of 241 | 187 of 241 |
+| NE | cities | — | 398 of 528 |
+
+Nationally: cities 12,137 of 19,467 (62.3%), towns 1,735 of 16,203 (10.7%), counties 3,072 of 3,145 (97.7%).
+Tennessee's MTAS list (https://www.mtas.tennessee.edu/cities_websites) answers 404 to us and Connecticut's portal
+doesn't connect; both wait for a saved copy. Mississippi publishes no list of municipal websites.
+
 ### Wikidata (#2728)
 
 `python -m ingestion.wikidata.download --all-us-states --types county,city --force` then
@@ -116,6 +147,36 @@ Counted over every row, including census places with no government, cities moved
 Loaded 9 December 2026: 52,534 place items (12,847 with a website) and 3,777 county items (3,102). The website model
 now has 13,365 Wikidata rows, against 12,620 carried forward before. Real governments with a URL: cities 12,028 of
 19,467 (61.8%), towns 1,127 of 16,203 (7.0%), counties 3,072 of 3,145 (97.7%).
+
+## Website matching quality page (#2759)
+
+The Data Explorer page `/data-explorer/jurisdiction-quality` (the "Jurisdiction mapping quality" page) reports how many
+jurisdictions have a primary website and which source supplied it. Its denominator is **real governments only**.
+
+- `gold.jurisdiction_mapping_analysis` (one row per jurisdiction) carries `is_government`: Census `funcstat` A, B or C for
+  counties, cities and towns, `E` for school districts, and every state. Census-designated places are false and are left
+  out of every total on the page and in `dq_jurisdiction_mapping_summary*`.
+- Towns and townships (`jurisdiction_type = township`) are in the mart and form the **Towns & Townships** tile, together
+  with villages and boroughs. `GET /api/jurisdiction-mapping/unmapped?entity=township` lists townships alone.
+- `has_state_directory_source` flags the state-directory source, and the page's "Primary URL by source" card credits it as
+  "State directory".
+- The page reads `web_app/public/data/jurisdiction_mapping_quality.json`, written by
+  `python -m ingestion.jurisdictions.mapping.export_quality_json` (it reads the `dq_*` marts from `gold` when `public`
+  does not serve them). The nightly crawl (`.claude/commands/nightly-crawl.md`, step 4) rebuilds
+  `int_jurisdiction_websites`, the mart and the `dq_*` rollups, then re-runs the export, so the page no longer goes weeks
+  stale.
+
+Measured 2026-12-09 on the local warehouse, real governments with a primary website:
+
+| Type | Governments | With a website |
+|---|---|---|
+| County | 3,145 | 3,072 |
+| Municipality (cities, villages, boroughs) | 19,467 | 12,137 |
+| Township (towns and townships) | 16,203 | 1,735 |
+| School district | 10,872 | 9,946 |
+| State | 52 | 52 |
+
+Before this change the page counted every census place: municipalities read 12,709 of 32,333 and townships were absent.
 
 ## Fetching Wikidata (#2701)
 

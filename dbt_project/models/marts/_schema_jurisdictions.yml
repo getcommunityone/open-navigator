@@ -88,6 +88,27 @@ models:
         data_type: boolean
         constraints:
           - type: not_null
+      - name: governing_jurisdiction_id
+        description: >
+          For a place with no government (is_government false), the town, township or county that
+          governs it: the active town or township holding at least half its area, else the active
+          county holding most of it (#2753, int_jurisdiction_governing_body). Null for governments
+          and where no governing body exists (Alaska's unorganized borough, DC). References
+          jurisdictions.jurisdiction_id; checked by a relationships test rather than a database
+          constraint, because a foreign key from the table to itself breaks dbt's table swap.
+        data_type: text
+        tests:
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: governing_basis
+        description: "How governing_jurisdiction_id was chosen: town_or_township or county. Null when it is null."
+        data_type: text
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['town_or_township', 'county']
       - name: search_text
         description: "FTS blob: name + state + state_code + type (+ county for counties). Backs the API to_tsvector match/rank."
         data_type: text

@@ -15,6 +15,7 @@ UNMAPPED_ROW_SELECT = """
            COALESCE(has_nces_directory_source, FALSE) AS has_nces_directory_source,
            COALESCE(has_gsa_source, FALSE) AS has_gsa_source,
            COALESCE(has_league_source, FALSE) AS has_league_source,
+           COALESCE(has_state_directory_source, FALSE) AS has_state_directory_source,
            COALESCE(has_wikidata_source, FALSE) AS has_wikidata_source,
            COALESCE(has_override_source, FALSE) AS has_override_source,
            acs_population_tier::text AS acs_population_tier,
@@ -35,18 +36,31 @@ MISSING_YOUTUBE_ROW_SELECT = """
            acs_income_level::text AS acs_income_level
 """
 
+# Website coverage counts real governments only (#2759): ``is_government`` leaves out census-designated places,
+# which have no government to find a website for (a few CDPs are real governments and stay in). School districts and states are governments by definition.
+_TOWN_MUNICIPALITIES = "jurisdiction_type = 'municipality' AND municipality_place_kind IN ('incorporated_other', 'unknown', 'census_designated_place')"
+
 ENTITY_SLICE_WHERE: dict[str, str] = {
     "state": "jurisdiction_type = 'state'",
     "cities": (
-        "jurisdiction_type = 'municipality' AND municipality_place_kind = 'incorporated_city'"
+        "is_government AND jurisdiction_type = 'municipality' "
+        "AND municipality_place_kind = 'incorporated_city'"
     ),
-    "towns": (
-        "jurisdiction_type = 'municipality' AND municipality_place_kind IN ("
-        "'incorporated_other', 'unknown', 'census_designated_place'"
-        ")"
-    ),
-    "counties": "jurisdiction_type = 'county'",
-    "schools": "jurisdiction_type = 'school_district'",
+    # Towns, villages, boroughs and townships (the Census "county subdivision" governments).
+    "towns": f"is_government AND (({_TOWN_MUNICIPALITIES}) OR jurisdiction_type = 'township')",
+    # Townships alone, a subset of ``towns`` for the unmapped list.
+    "township": "is_government AND jurisdiction_type = 'township'",
+    "counties": "is_government AND jurisdiction_type = 'county'",
+    "schools": "is_government AND jurisdiction_type = 'school_district'",
+}
+
+# Entity slices the page draws as tiles (``township`` is only a drill-down subset of ``towns``).
+PAGE_ENTITY_SLICES: tuple[str, ...] = ("cities", "towns", "counties", "schools")
+
+# YouTube channels are only collected for counties and municipalities, so townships stay out of that coverage.
+YOUTUBE_ENTITY_SLICE_WHERE: dict[str, str] = {
+    **ENTITY_SLICE_WHERE,
+    "towns": f"is_government AND ({_TOWN_MUNICIPALITIES})",
 }
 
 VALID_ENTITIES = frozenset(ENTITY_SLICE_WHERE.keys())
@@ -119,11 +133,11 @@ def build_missing_youtube_where_psycopg(
     acs_income_level: str | None = None,
 ) -> tuple[str, list[object]]:
     """WHERE fragment for jurisdictions without a golden YouTube channel URL."""
-    if entity not in ENTITY_SLICE_WHERE:
+    if entity not in YOUTUBE_ENTITY_SLICE_WHERE:
         raise ValueError(f"entity must be one of {sorted(VALID_ENTITIES)}")
     parts = [
         "NOT COALESCE(has_youtube_channel, FALSE)",
-        f"({ENTITY_SLICE_WHERE[entity]})",
+        f"({YOUTUBE_ENTITY_SLICE_WHERE[entity]})",
     ]
     params: list[object] = []
     if state_code:
@@ -147,11 +161,11 @@ def build_missing_youtube_where_asyncpg(
     param_start: int = 1,
 ) -> tuple[str, list[object], int]:
     """WHERE fragment for missing YouTube channel rows (asyncpg $n placeholders)."""
-    if entity not in ENTITY_SLICE_WHERE:
+    if entity not in YOUTUBE_ENTITY_SLICE_WHERE:
         raise ValueError(f"entity must be one of {sorted(VALID_ENTITIES)}")
     parts = [
         "NOT COALESCE(has_youtube_channel, FALSE)",
-        f"({ENTITY_SLICE_WHERE[entity]})",
+        f"({YOUTUBE_ENTITY_SLICE_WHERE[entity]})",
     ]
     params: list[object] = []
     n = param_start

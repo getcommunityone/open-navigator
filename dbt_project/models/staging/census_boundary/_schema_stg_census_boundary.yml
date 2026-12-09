@@ -3,21 +3,22 @@ version: 2
 models:
   - name: stg_census_boundary
     description: >
-      Census cartographic boundary polygons (1:500k) for states, counties and places, newest vintage per
+      Census cartographic boundary polygons (1:500k) for states, counties, places and county subdivisions
+      (towns, townships, census county divisions; #2753), newest vintage per
       layer, as PostGIS MultiPolygon (SRID 4326). One row per (layer, geoid). For spatial joins
       (alpr_camera, #2229); not served.
     columns:
       - name: layer
-        description: "state, county or place."
+        description: "state, county, place or cousub (county subdivision)."
         tests:
           - not_null
           - accepted_values:
               arguments:
-                values: ['state', 'county', 'place']
+                values: ['state', 'county', 'place', 'cousub']
       - name: vintage
         description: "Census vintage year of the file (integer)."
       - name: geoid
-        description: "Census GEOID: 2 digits (state), 5 (county) or 7 (place). Matches jurisdictions.geoid."
+        description: "Census GEOID: 2 digits (state), 5 (county), 7 (place) or 10 (cousub). Matches jurisdictions.geoid."
         tests:
           - not_null
       - name: name

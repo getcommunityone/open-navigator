@@ -58,6 +58,11 @@ schema:
     name: geoid
     logicalType: string
     physicalType: varchar
+  - id: is_government
+    name: is_government
+    logicalType: boolean
+    physicalType: boolean
+    description: True for a real government (Census funcstat A/B/C; E for school districts; every state). False for census-designated places and other non-governments. The quality page counts only these (#2759).
   - id: primary_website_url
     name: primary_website_url
     logicalType: string
@@ -98,6 +103,11 @@ schema:
     name: has_league_source
     logicalType: boolean
     physicalType: boolean
+  - id: has_state_directory_source
+    name: has_state_directory_source
+    logicalType: boolean
+    physicalType: boolean
+    description: True when a state-directory website row exists for the jurisdiction (#2585).
   - id: has_wikidata_source
     name: has_wikidata_source
     logicalType: boolean

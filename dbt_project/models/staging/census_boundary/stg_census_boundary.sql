@@ -7,7 +7,7 @@
     ],
 ) }}
 /*
-    Staging: Census cartographic boundary polygons (state, county, place), newest vintage per layer (#2229).
+    Staging: Census cartographic boundary polygons (state, county, place, cousub), newest vintage per layer (#2229, #2753).
     Source: U.S. Census Bureau cb_<year>_us_<layer>_500k, public domain, loaded by
     `python -m ingestion.census.boundaries`. Grain: one row per (layer, geoid). Geometry is
     PostGIS MultiPolygon, SRID 4326. For spatial joins only; not served.
