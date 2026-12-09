@@ -5,7 +5,7 @@ title: "feat(dbt): Open Publica meetings with Jev readings feed topic_meeting_le
 author: jcbowyer
 reviewed_at: 2026-12-09
 reviewer: github-actions
-head_sha: c4d1a7880f1848fc7f0406f819718c6168bfedc2
+head_sha: dea782db00ff0754fbdd593c816a606194242d50
 verdict: approve
 ---
 
@@ -27,12 +27,14 @@ Automated review (#648) for PR #2942 on `feat/2929-openpublica-topic-readings`. 
 - `dbt_project/models/marts/_schema_topic_meeting_lean.yml`
 - `dbt_project/models/marts/proposition_meeting_reading.sql`
 - `dbt_project/models/marts/topic_meeting_lean.sql`
+- `pull_requests/pr-2942-review.md`
+- `tests/db/test_topic_meeting_lean_non_meeting_1305.py`
 - `tests/test_api_topic_readings_openpublica_url.py`
 - `web_docs/docs/development/topic-meeting-lean.md`
 
 ## CI Status
 
-See the PR checks on `c4d1a7880f18`.
+See the PR checks on `dea782db00ff`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
