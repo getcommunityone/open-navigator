@@ -33,6 +33,15 @@ counties as (
     where jurisdiction_category = 'county'
 ),
 
+-- #2874: the latest full-time staff count each district reported to the Census employment survey (ASPEP total,
+-- function code 000). ASPEP samples districts outside census years, so a null means "not surveyed", not "no staff".
+staff as (
+    select distinct on (unit_id) unit_id, full_time_employees, survey_year
+    from {{ ref('stg_aspep__employment') }}
+    where function_code = '000'
+    order by unit_id, survey_year desc
+),
+
 -- The state comes from the Census state FIPS code; some rows have no mailing state.
 states as (
     select geoid as fips_state, max(state_code) as state_code, max(name) as state_name
@@ -54,8 +63,18 @@ select
     coalesce(c.name, initcap(d.county_area_name))::varchar             as county_name,
     initcap(d.city)::varchar                                           as mailing_city,
     d.website_url::varchar                                             as website_url,
+    -- #2874 "the ones that matter": a district we track for meetings, decisions and boards has its own website (the
+    -- way to find them) and a function residents deal with. Left out: cemeteries, mortgage credit, industrial
+    -- development, miscellaneous commercial, parking, corrections and reclamation. Decision page:
+    -- web_docs/docs/development/special-districts-tracking.md.
+    (d.website_url is not null
+        and coalesce(d.function_code, '') not in ('02', '03', '04', '05', '41', '42', '60', '86'))::boolean
+                                                                       as is_tracked,
+    st.full_time_employees::integer                                    as full_time_employees,
+    st.survey_year::integer                                            as employees_survey_year,
     d.source_year::integer                                             as source_year,
     d.source_updated_at::timestamp                                     as source_updated_at
 from districts d
 left join counties c on c.geoid = d.county_fips
 left join states s on s.fips_state = d.fips_state
+left join staff st on st.unit_id = d.census_gov_id
