@@ -138,7 +138,7 @@ api_ready AS (
 
         -- Display fields
         j.name,
-        j.name AS display_name,
+        COALESCE(dn.display_name, j.name)::varchar AS display_name,  -- #2777 reviewed plain names
 
         -- API-facing type (matches level_mapping in search_postgres.py).
         -- search_jurisdictions_pg both filters its WHERE clause on and SELECTs
@@ -177,7 +177,8 @@ api_ready AS (
         -- #2577: a real government (Census FUNCSTAT A active, B/C consolidated). Census-designated
         -- places and statistical county subdivisions (S) have no government and no website, so
         -- website coverage counts only rows where this is true.
-        COALESCE(j.funcstat IN ('A', 'B', 'C'), FALSE) AS is_government,
+        -- #2777: a merged city-county's balance place (Nashville, Louisville) is the government's home.
+        COALESCE(j.funcstat IN ('A', 'B', 'C'), FALSE) OR ch.jurisdiction_id IS NOT NULL AS is_government,
 
         -- #2753: for a place with no government, the town, township or county that governs it
         -- (int_jurisdiction_governing_body). Null for governments, and where the governing body
@@ -188,6 +189,7 @@ api_ready AS (
         -- Search blob: name + state + type (+ county when present)
         TRIM(
             CONCAT_WS(' ',
+                dn.display_name,
                 j.name,
                 j.state,
                 j.state_code,
@@ -203,6 +205,12 @@ api_ready AS (
     LEFT JOIN best_website w ON j.jurisdiction_id = w.jurisdiction_id
     LEFT JOIN {{ ref('int_jurisdiction_governing_body') }} gb ON gb.jurisdiction_id = j.jurisdiction_id
     LEFT JOIN quality_filtered gq ON gq.jurisdiction_id = gb.governing_jurisdiction_id
+    LEFT JOIN {{ ref('jurisdiction_display_name_override') }} dn ON dn.jurisdiction_id = j.jurisdiction_id
+    LEFT JOIN (
+        SELECT DISTINCT governing_jurisdiction_id AS jurisdiction_id
+        FROM {{ ref('int_jurisdiction_governing_body') }}
+        WHERE governing_basis = 'consolidated_city'
+    ) ch ON ch.jurisdiction_id = j.jurisdiction_id
     LEFT JOIN acs a ON j.geoid = a.geoid
 )
 
