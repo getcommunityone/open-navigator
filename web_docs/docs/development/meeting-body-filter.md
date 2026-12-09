@@ -54,9 +54,20 @@ To change a mapping, edit the seed and its copy in `dbt_project/tests/fixtures/`
 
 ## Coverage
 
-On the local warehouse, 2026-12-09, before the title rules: 283,034 of 362,533 recorded meetings (78%) had a body from
-LocalView, Open Publica or our analysed meetings. The PR for #2821 records the count after the title and catalog
-fallbacks.
+On the local warehouse, 2026-12-09: **328,590 of 341,886 recorded meetings (96.1%) have a body type.**
+
+| Source | Meetings |
+|---|---|
+| LocalView | 209,859 |
+| Meeting title | 76,816 |
+| Open Publica | 39,699 |
+| Our analysed meetings | 1,973 |
+| YouTube catalog | 243 |
+| None (body type null) | 13,296 |
+
+By type: council 182,871; planning and zoning 44,916; other board or commission 35,620; committee 24,273; county
+commission or board 21,912; school board 13,495; parks and recreation 4,168; board of health 1,054; housing authority 281.
+A random 25 of the title-based types were all right on a hand check.
 
 ## Not here
 

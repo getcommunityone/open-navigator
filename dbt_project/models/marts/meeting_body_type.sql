@@ -94,6 +94,7 @@ resolved as (
         m.state,
         m.meeting_date,
         case
+            when b.raw_type is null then null
             when b.raw_type <> 'governing_board' then b.raw_type
             when m.jurisdiction_type ilike '%county%' then 'county_commission'
             when m.jurisdiction_type ilike '%school%' then 'school_board'

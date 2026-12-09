@@ -103,7 +103,7 @@ unit_tests:
   - name: meeting_body_type_governing_board_follows_the_government
     description: >
       "Board of Supervisors" is the county commission in a county and the council in a township; "Board of Trustees"
-      is the school board in a school district.
+      is the school board in a school district. A county meeting no source names keeps a null type.
     model: meeting_body_type
     given:
       - input: ref('int_recorded_meeting')
@@ -111,6 +111,7 @@ unit_tests:
           - {video_id: c1, meeting_date: '2026-02-01', state_code: CA, state: California, jurisdiction_id: null, jurisdiction_name: Orange County, jurisdiction_type: county, title: Meeting}
           - {video_id: t1, meeting_date: '2026-02-02', state_code: PA, state: Pennsylvania, jurisdiction_id: null, jurisdiction_name: Upper Merion, jurisdiction_type: township, title: Meeting}
           - {video_id: s1, meeting_date: '2026-02-03', state_code: TX, state: Texas, jurisdiction_id: null, jurisdiction_name: Austin ISD, jurisdiction_type: school_district, title: Meeting}
+          - {video_id: c2, meeting_date: '2026-02-04', state_code: CA, state: California, jurisdiction_id: null, jurisdiction_name: Orange County, jurisdiction_type: county, title: Regular Meeting}
       - input: ref('int_meeting_body__name')
         rows:
           - {video_id: c1, body_source: localview, source_rank: 1, body_name: BOARD OF SUPERVISORS}
@@ -130,3 +131,4 @@ unit_tests:
         - {video_id: c1, body_type: county_commission, body_source: localview}
         - {video_id: t1, body_type: council, body_source: localview}
         - {video_id: s1, body_type: school_board, body_source: openpublica}
+        - {video_id: c2, body_type: null, body_source: null}
