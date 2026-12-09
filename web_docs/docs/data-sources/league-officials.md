@@ -1,6 +1,6 @@
 ---
 title: League directories of city officials
-description: City officials and staff read from state municipal league directories, starting with Texas: how they reach the site and what is kept.
+description: "City officials and staff read from state municipal league directories, starting with Texas: how they reach the site and what is kept."
 ---
 
 # League directories of city officials
