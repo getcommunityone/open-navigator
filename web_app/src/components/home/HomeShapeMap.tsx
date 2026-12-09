@@ -1,5 +1,5 @@
 import { calloutPlacement, calloutKpis } from './calloutPlacement'
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
 import { HOME_CARD_PHONE_QUERY } from './HomeStoryCardBody'
@@ -41,7 +41,12 @@ import { useMapCardSlot } from '../stance/MapCardSlot'
 import { splitCountyKey } from '../stance/countyMapKey'
 import { layerNote, ownLayer, parseLayer, resolveLayer, type PickableLayer } from '../stance/mapLayer'
 import { mergePositionPlaces, stateHasRecord } from '../stance/positionPlaces'
-import { STATE_BUBBLE_KEY, drawableSites, featCentre, siteCredit, siteKey, stateSiteBubbles } from '../stance/siteMarkers'
+import { SITE_INK, STATE_BUBBLE_KEY, drawableSites, featCentre, siteCredit, siteKey, stateSiteBubbles, type MapSite } from '../stance/siteMarkers'
+import { OUTLINE_CREDIT } from '../stance/siteDetails'
+import { OUTLINE_KEY_LABEL } from '../stance/siteStreet'
+
+// #2563: the street drill loads Leaflet only when a reader opens it, so the home page's first load stays light.
+const SiteStreetMap = lazy(() => import('../stance/SiteStreetMap'))
 import { townName } from '../stance/countyPlaces'
 import { scopeMark } from './scopeMark'
 import { useSearchParams } from 'react-router-dom'
@@ -379,6 +384,15 @@ export default function HomeShapeMap(p: Props) {
   // #2594: a site clicked on the drilled state's locations layer brings the camera in on it; another state or layer lets go.
   const [focusSite, setFocusSite] = useState<[number, number] | null>(null)
   useEffect(() => setFocusSite(null), [mapState, showSites])
+  // #2563: a cluster or a site clicked on the drilled state's locations layer opens the street drill over the county map:
+  // framed on the clicked sites (a single site on its building), names beside the pins, matched building outlines at
+  // street zoom. "Back to <state>" returns to the county shapes; another state or layer closes it.
+  const [street, setStreet] = useState<{ fit: MapSite[]; centre: string | null } | null>(null)
+  const [outlineCount, setOutlineCount] = useState(0)
+  useEffect(() => {
+    setStreet(null)
+    setOutlineCount(0)
+  }, [mapState, showSites])
   const target: ViewBox = useMemo(() => {
     if (mapState && focusSite) return fitFrame([focusSite[0] - SITE_ZOOM_HALF, focusSite[1] - SITE_ZOOM_HALF, focusSite[0] + SITE_ZOOM_HALF, focusSite[1] + SITE_ZOOM_HALF], AR, 0, SITE_ZOOM_HALF * 2, rightInset)
     const f = mapState ? featByCode.get(mapState) : null
@@ -562,7 +576,9 @@ export default function HomeShapeMap(p: Props) {
     : countyReadingKey({ restrict })
   const anySide = Boolean(p.positionReading) || (stance ?? []).some((s) => speakersOf(s) > 0)
   const focusKey: LegendItem[] = mine && !showSites ? [{ key: 'focus', label: `${p.scopeCity}’s county`, color: '#0f172a', shape: 'box' }] : []
-  const { key: legend, reading: readingKey } = nationalPlain ? { key: siteBubbles.length ? [STATE_BUBBLE_KEY] : [], reading: [] as LegendItem[] } : showSites ? { key: siteKey(siteMarks.map((m) => m.site)), reading: [] as LegendItem[] } : splitCountyKey([...focusKey, ...fullKey], anySide)
+  const { key: baseLegend, reading: readingKey } = nationalPlain ? { key: siteBubbles.length ? [STATE_BUBBLE_KEY] : [], reading: [] as LegendItem[] } : showSites ? { key: siteKey(siteMarks.map((m) => m.site)), reading: [] as LegendItem[] } : splitCountyKey([...focusKey, ...fullKey], anySide)
+  // #2563: on the street drill the key gains the building outline once one is drawn (never before: no colour without data).
+  const legend: LegendItem[] = street && outlineCount > 0 ? [...baseLegend, { key: 'site-outline', label: OUTLINE_KEY_LABEL, color: SITE_INK, shape: 'box' }] : baseLegend
 
   const divergentStates = p.compare === 'divergence' ? new Set([...stanceBy].filter(([, s]) => s.readingDivergent).map(([c]) => c)) : new Set<string>()
   const divergentCounties = p.compare === 'divergence' ? divergentAreas(p.divergence, 'county') : new Map<string, never>()
@@ -800,10 +816,15 @@ export default function HomeShapeMap(p: Props) {
             {/* #2454: on a drilled state the marks are sized in screen pixels (about 7 px), as on the story map. */}
             {!nationalPlain && siteMarks.length > 0 && <SiteMarks onPick={(sites) => {
                   siteCard.pick(sites)
+                  // #2563: on a drilled state a site opens the street drill on its building; elsewhere the camera comes in.
+                  if (mapState && sites.length > 0) {
+                    setStreet({ fit: sites, centre: sites.length === 1 ? sites[0]!.id : null })
+                    return
+                  }
                   const s0 = sites[0]
                   const pt = mapState && s0 && s0.longitude != null && s0.latitude != null ? albersPoint(s0.longitude, s0.latitude) : null
                   if (pt) setFocusSite(pt)
-                }} onHover={touch ? undefined : siteCard.hover} marks={siteMarks} unit={mapState ? bunit * 7 : 5} near={mapState ? 3 : 5.2} />}
+                }} onCluster={mapState ? (members) => setStreet({ fit: members, centre: null }) : undefined} onHover={touch ? undefined : siteCard.hover} marks={siteMarks} unit={mapState ? bunit * 7 : 5} near={mapState ? 3 : 5.2} />}
             {/* The towns with meetings, only where nothing at all could be coloured (#2402). */}
             {showTowns && (
               <g data-towns="">
@@ -883,6 +904,25 @@ export default function HomeShapeMap(p: Props) {
               </g>
             )}
           </svg>
+          {street && mapState && (
+            <div className="absolute inset-0 z-10 bg-white" data-street-drill="">
+              <Suspense fallback={<p className="stance-note" role="status">Loading the street map…</p>}>
+                <SiteStreetMap sites={siteList} fitSites={street.fit} centreSiteId={street.centre} scopeLabel={stateName(mapState)} height="100%" onOutlineCount={setOutlineCount} />
+              </Suspense>
+              <button
+                type="button"
+                className="folio-link-btn absolute right-2 top-2 z-[1000] rounded bg-white px-2 py-0.5 text-sm shadow"
+                data-street-back=""
+                onClick={() => {
+                  setStreet(null)
+                  setOutlineCount(0)
+                  siteCard.close()
+                }}
+              >
+                ← Back to {stateName(mapState)}
+              </button>
+            </div>
+          )}
           {!phone && !calloutInColumn && calloutNode}
         </div>
       </ChartFrame>
@@ -910,6 +950,7 @@ export default function HomeShapeMap(p: Props) {
       )}
       {missingSites && <p className="stance-note" data-layer-note="sites">{missingSites}</p>}
       {siteMarks.length > 0 && <p className="stance-note" data-site-credit="">{siteCredit(siteMarks.map((m) => m.site))}</p>}
+      {street && outlineCount > 0 && <p className="stance-note" data-outline-credit="">{OUTLINE_CREDIT}</p>}
       <details className="mt-1 text-xs text-stone-700">
         <summary className="cursor-pointer text-stone-600">How to read this map · data table</summary>
         {readingKey.length > 0 && (

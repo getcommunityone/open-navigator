@@ -6,6 +6,9 @@
 //   1. /  -> Data center locations -> click Texas: sites are drawn and the key lists them.
 //   2. then "United States map": the national map draws its state circles and their key again.
 //   3. /?state=AL&city=Tuscaloosa -> Data center locations -> National: the national map draws its state circles.
+//   4. (#2563) /?state=TX&layer=sites -> click the biggest numbered circle: the street map opens on those sites; zoom
+//      to street level and the sites' names show; "Back to Texas" returns to the county shapes. Then click a single
+//      site: the street map opens on it at street zoom with its name beside the pin.
 // Runs at 1440x900. Exits 1 on a failure.
 //
 //   node e2e/locations-drill.check.mjs [--base http://localhost:5173] [--shots <dir>]
@@ -92,6 +95,40 @@ async function fresh(path) {
   const nat = await keyShows(page, CIRCLES_KEY)
   await shot(page, 'locations-drill-3-national')
   nat.ok ? pass(`press National: the national map draws its state circles (after ${nat.ms} ms)`) : fail(`press National from a state with Locations on: key was "${nat.last}"`)
+  await page.context().close()
+}
+
+// 4: the street drill (#2563).
+{
+  const page = await fresh('/?state=TX&layer=sites')
+  await page.waitForSelector('g[data-site-cluster]', { timeout: 90000 })
+  const sizes = await page.$$eval('g[data-site-cluster]', (gs) => gs.map((g) => +g.getAttribute('data-site-cluster')))
+  await page.locator(`g[data-site-cluster="${Math.max(...sizes)}"]`).first().click({ force: true })
+  const opened = await page.waitForSelector('[data-site-street-map]', { timeout: WAIT_MS }).then(() => true, () => false)
+  opened ? pass('click a numbered circle in Texas: the street map opens') : fail('click a numbered circle in Texas: no street map')
+  if (opened) {
+    for (let i = 0; i < 10; i++) {
+      const z = +(await page.getAttribute('[data-site-street-map]', 'data-zoom'))
+      if (z >= 14) break
+      await page.locator('.leaflet-control-zoom-in').click()
+      await page.waitForTimeout(700)
+    }
+    const labelsOn = await page.evaluate(() => document.querySelector('[data-site-street-map]')?.classList.contains('site-labels-on'))
+    labelsOn ? pass('zoomed to street level: site names switch on') : fail('zoomed to street level: names stay off')
+    await shot(page, 'locations-drill-4-street')
+    await page.locator('[data-street-back]').click()
+    const back = await page.waitForSelector('[data-site-street-map]', { state: 'detached', timeout: WAIT_MS }).then(() => true, () => false)
+    back ? pass('"Back to Texas": the county shapes return') : fail('"Back to Texas": the street map stayed')
+  }
+  await page.locator('[data-shape-map="TX"] svg path[data-site]').first().click({ force: true })
+  await page.waitForSelector('[data-site-street-map]', { timeout: WAIT_MS }).catch(() => {})
+  await page.waitForTimeout(2000)
+  const one = await page.evaluate(() => ({
+    zoom: +(document.querySelector('[data-site-street-map]')?.getAttribute('data-zoom') ?? 0),
+    names: [...document.querySelectorAll('.leaflet-tooltip.site-name-label')].filter((e) => getComputedStyle(e).display !== 'none').length,
+  }))
+  one.zoom >= 15 && one.names > 0 ? pass(`click a single site: street zoom ${one.zoom} with its name`) : fail(`click a single site: zoom ${one.zoom}, ${one.names} names shown`)
+  await shot(page, 'locations-drill-4-site')
   await page.context().close()
 }
 

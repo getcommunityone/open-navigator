@@ -107,6 +107,8 @@ Laboratory's [USA Structures](https://www.arcgis.com/home/item.html?id=0ec8512ad
 - **Why no data center class:** USA Structures files data centers under Industrial ("High Technology" or "Light") or
   Commercial. So the match uses the site's position, not the building's class.
 - **Where it shows:** the satellite view of a single site draws the outline (#2663, below).
+  The home map's street drill (#2563) also draws it, for operating sites only, at zoom 15 and closer, fetched per site
+  for the sites in view (at most 40 new per view). See [Data stories](../guides/data-stories.md).
 
 ## The site card and the building outline (#2663)
 
