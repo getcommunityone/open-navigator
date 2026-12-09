@@ -34,6 +34,33 @@ models:
         tests:
           - not_null
 
+  - name: stg_grants_gt990pf__grants
+    description: >
+      Staging view over bronze.bronze_990pf_grants (GivingTuesday 990-PF Part XV
+      grants paid by private foundations, three most recent tax years). One row
+      per grant line; same shape as stg_grants_gt990__schedule_i plus grantee_state
+      (full name). tax_year is integer, cash_grant_amount numeric. Form 990-PF has no
+      recipient EIN, so grantee_ein is null. Feeds the `grant` mart (filing_form '990-PF').
+    columns:
+      - name: grantor_ein
+        description: "9-digit EIN of the private foundation."
+        tests:
+          - not_null
+      - name: grantee_name
+        description: "Recipient name (both source name lines joined)."
+        tests:
+          - not_null
+      - name: tax_year
+        description: "Filing tax year (integer)."
+        tests:
+          - not_null
+      - name: grantee_state_code
+        description: "Recipient 2-letter state code (null for foreign or blank)."
+      - name: grantee_state
+        description: "Recipient full state name, from grantee_state_code."
+      - name: cash_grant_amount
+        description: "Amount paid in USD (numeric)."
+
   - name: stg_grants_gt990__schedule_i
     description: >
       Staging view over bronze.bronze_grants_gt990_schedule_i (GivingTuesday

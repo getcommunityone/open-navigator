@@ -12,6 +12,10 @@ that feed the nonprofit lineage:
     schedule_i  ->  bronze.bronze_grants_gt990_schedule_i
                     (ScheduleIPart2Grants: grantmaking — grantor org -> grantee
                     org, cash amount, purpose; feeds the `grant` mart)
+    pf_grants   ->  bronze.bronze_990pf_grants
+                    (990PFPart14Grants3A: private-foundation grants paid, the three
+                    most recent tax years; replaced by tax year, not appended.
+                    Not part of ``--datamart all``; feeds the `grant` mart, #1074)
 
 The financials/missions datamarts hold one row per filing (i.e. multiple tax
 years per EIN); their bronze tables preserve that grain with
@@ -766,6 +770,141 @@ class Form990ScheduleIPipeline(DataSourcePipeline[Form990ScheduleIRow]):
 
 
 # --------------------------------------------------------------------------- #
+# 990-PF grants datamart (990PFPart14Grants3A) -- private-foundation grants paid
+# --------------------------------------------------------------------------- #
+# Part XV line 3a ("grants and contributions paid during the year") of Form 990-PF.
+# The bronze table keeps EVERY source column verbatim as text (lower-cased header)
+# plus the source file and load time; typing happens in dbt staging
+# (stg_grants_gt990pf__grants). Column meanings (from the file's sample rows):
+#   FILEREIN/FILERNAME1/2   grantor (the foundation)       TAXYEAR  filing tax year
+#   SIGOCPYAMOUN            amount paid                     SIGOCPYPOGOC  purpose
+#   SIGOCPYRBNBN1/2         recipient name (2 lines)        SIGOCPYRFAAL1/2 address
+#   SIGOCPYRFACI/RFAPC/RFAPO recipient city / postal code / state
+#   SIGOCPYRFSTA            recipient foundation status     SIGOCPYRPNAM recipient person
+#   SIGOCPYRRELA            relationship to a manager       URL      source 990 XML
+_PF_SRC_COLS = [
+    "FILEREIN", "FILERNAME1", "FILERNAME2", "FileSha256", "SIGOCAFFRFACO",
+    "SIGOCPYAMOUN", "SIGOCPYPOGOC", "SIGOCPYRBNBN1", "SIGOCPYRBNBN2",
+    "SIGOCPYRFAAL1", "SIGOCPYRFAAL2", "SIGOCPYRFACI", "SIGOCPYRFAPC",
+    "SIGOCPYRFAPO", "SIGOCPYRFSTA", "SIGOCPYRPNAM", "SIGOCPYRRELA",
+    "TAXPERBEGIN", "TAXPEREND", "TAXYEAR", "URL",
+]
+_PF_COLS = [c.lower() for c in _PF_SRC_COLS]
+# A tax year needs at least this many grant lines to count as "meaningful volume"
+# (the newest filing year is only partly filed when a datamart snapshot is cut).
+_PF_MIN_YEAR_ROWS = 100_000
+_PF_N_YEARS = 3
+_PF_TABLE = "bronze.bronze_990pf_grants"
+
+
+class Form990PFGrantRow(RawRow):
+    """One 990-PF Part XV grant line; every source column kept as text."""
+
+    filerein: str | None = None
+    filername1: str | None = None
+    filername2: str | None = None
+    filesha256: str | None = None
+    sigocaffrfaco: str | None = None
+    sigocpyamoun: str | None = None
+    sigocpypogoc: str | None = None
+    sigocpyrbnbn1: str | None = None
+    sigocpyrbnbn2: str | None = None
+    sigocpyrfaal1: str | None = None
+    sigocpyrfaal2: str | None = None
+    sigocpyrfaci: str | None = None
+    sigocpyrfapc: str | None = None
+    sigocpyrfapo: str | None = None
+    sigocpyrfsta: str | None = None
+    sigocpyrpnam: str | None = None
+    sigocpyrrela: str | None = None
+    taxperbegin: str | None = None
+    taxperend: str | None = None
+    taxyear: int
+    url: str | None = None
+    source_file: str | None = None
+
+
+_PF_DDL = text(
+    "CREATE TABLE IF NOT EXISTS bronze.bronze_990pf_grants (\n"
+    "        id BIGSERIAL PRIMARY KEY,\n        "
+    + ",\n        ".join(f"{c} {'INTEGER NOT NULL' if c == 'taxyear' else 'TEXT'}" for c in _PF_COLS)
+    + ",\n        source_file TEXT,\n        loaded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP\n    )"
+)
+_PF_INDEXES = (
+    text("CREATE INDEX IF NOT EXISTS idx_bronze_990pf_grants_taxyear ON bronze.bronze_990pf_grants(taxyear)"),
+    text("CREATE INDEX IF NOT EXISTS idx_bronze_990pf_grants_filerein ON bronze.bronze_990pf_grants(filerein, taxyear)"),
+)
+_PF_INSERT = text(
+    f"INSERT INTO {_PF_TABLE} ({', '.join(_PF_COLS)}, source_file) "
+    f"VALUES ({', '.join(':' + c for c in _PF_COLS)}, :source_file)"
+)
+# Replace-by-tax-year: a re-run clears only the years it is about to reload.
+_PF_REPLACE_YEARS = text(f"DELETE FROM {_PF_TABLE} WHERE taxyear = ANY(:y)")
+
+
+def pick_pf_years(year_counts: dict[int, int], *, n: int = _PF_N_YEARS, min_rows: int = _PF_MIN_YEAR_ROWS) -> list[int]:
+    """The ``n`` most recent tax years that have at least ``min_rows`` grant lines."""
+    eligible = sorted((y for y, c in year_counts.items() if c >= min_rows), reverse=True)
+    return sorted(eligible[:n])
+
+
+def scan_pf_years(path: Path) -> dict[int, int]:
+    """Grant-line count per TAXYEAR (reads only that column)."""
+    counts: dict[int, int] = {}
+    for chunk in pd.read_csv(path, dtype=str, usecols=["TAXYEAR"], chunksize=_CHUNK_ROWS):
+        for y, c in chunk["TAXYEAR"].map(_safe_int).dropna().astype(int).value_counts().items():
+            counts[int(y)] = counts.get(int(y), 0) + int(c)
+    return counts
+
+
+def map_pf_row(row: dict, *, source_file: str) -> dict | None:
+    """Map one CSV record to a bronze row (values kept verbatim, blanks -> None).
+
+    Returns None when the row has no usable TAXYEAR (cannot be replaced by year).
+    """
+    taxyear = _safe_int(row.get("TAXYEAR"))
+    if taxyear is None:
+        return None
+    out: dict = {c.lower(): _safe_str(row.get(c)) for c in _PF_SRC_COLS}
+    out["taxyear"] = taxyear
+    out["filerein"] = _ein(row.get("FILEREIN"))
+    out["source_file"] = source_file
+    return out
+
+
+class Form990PFGrantsPipeline(DataSourcePipeline[Form990PFGrantRow]):
+    source = "givingtuesday_990pf_grants"
+    batch_size = 25_000
+    row_schema = Form990PFGrantRow
+
+    def __init__(self, *, path: Path | None = None, limit: int | None = None, years: list[int] | None = None):
+        self._path = path
+        self._limit = limit
+        self._years = set(years or [])
+
+    async def extract(self, ctx: PipelineContext) -> AsyncIterator[dict]:
+        path = self._path or _latest_cached("990PFPart14Grants3A")
+        emitted = 0
+        for chunk in _read_chunks(path, _PF_SRC_COLS):
+            for row in chunk.to_dict("records"):
+                if self._limit is not None and emitted >= self._limit:
+                    return
+                mapped = map_pf_row(row, source_file=path.name)
+                if mapped is None or (self._years and mapped["taxyear"] not in self._years):
+                    continue
+                yield {
+                    "source": self.source,
+                    "source_version": path.stem,
+                    "natural_key": f"{mapped['filerein']}|{mapped['taxyear']}|{emitted}",
+                    **mapped,
+                }
+                emitted += 1
+
+    async def load_batch(self, session: AsyncSession, rows: list[Form990PFGrantRow], ctx: PipelineContext) -> None:
+        await session.execute(_PF_INSERT, [r.model_dump(exclude=_BASE_FIELDS) for r in rows])
+
+
+# --------------------------------------------------------------------------- #
 # orchestration
 # --------------------------------------------------------------------------- #
 # Person-level child tables (officers, schedule_j) are append-only INSERTs with
@@ -781,6 +920,8 @@ _DATAMARTS = {
                    "bronze.bronze_organizations_990_schedule_j", "ScheduleJPart2Officers"),
     "schedule_i": (Form990ScheduleIPipeline, _SI_DDL, _SI_INDEXES,
                    "bronze.bronze_grants_gt990_schedule_i", "ScheduleIPart2Grants"),
+    "pf_grants": (Form990PFGrantsPipeline, _PF_DDL, _PF_INDEXES,
+                  _PF_TABLE, "990PFPart14Grants3A"),
 }
 
 
@@ -801,7 +942,8 @@ async def _table_count(table: str) -> int:
 
 
 async def _load_one(
-    name: str, *, file: Path | None, limit: int | None, truncate: bool, allow_partial: bool = False
+    name: str, *, file: Path | None, limit: int | None, truncate: bool, allow_partial: bool = False,
+    pf_years: list[int] | None = None,
 ) -> None:
     from loguru import logger
 
@@ -818,10 +960,25 @@ async def _load_one(
         )
 
     await _prepare_target(ddl, indexes, table, truncate)
-    run = await pipeline_cls(path=path, limit=limit).run()
+    pipeline_kwargs: dict = {}
+    expected_override: int | None = None
+    if name == "pf_grants":
+        # Year-scoped, idempotent load: pick the recent years, replace exactly those
+        # years in bronze (clear by tax year, then insert), leave other years alone.
+        year_counts = scan_pf_years(path)
+        years = list(pf_years) if pf_years else pick_pf_years(year_counts)
+        if not years:
+            raise SystemExit(f"{path.name}: no tax year has >= {_PF_MIN_YEAR_ROWS:,} rows: {year_counts}")
+        logger.info(f"pf_grants: tax years {years}; source rows per year {dict(sorted(year_counts.items()))}")
+        if limit is None:
+            async with async_session() as session:
+                await session.execute(_PF_REPLACE_YEARS, {"y": years})
+        pipeline_kwargs["years"] = years
+        expected_override = sum(year_counts.get(y, 0) for y in years)
+    run = await pipeline_cls(path=path, limit=limit, **pipeline_kwargs).run()
 
     # --- completeness validation: source rows vs. what we actually read/loaded.
-    expected = _count_source_rows(path)
+    expected = expected_override if expected_override is not None else _count_source_rows(path)
     db_rows = await _table_count(table)
     completeness = (run.extracted / expected) if expected else 0.0
 
@@ -862,6 +1019,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--limit", type=int, help="Limit rows (for testing)")
     parser.add_argument("--truncate", action="store_true", help="TRUNCATE table before loading")
     parser.add_argument(
+        "--years", type=lambda v: [int(x) for x in v.split(",")],
+        help="pf_grants only: comma-separated tax years to load (default: 3 most recent with volume)",
+    )
+    parser.add_argument(
         "--allow-partial", action="store_true",
         help="Permit a --limit (partial) load into the real table; otherwise refused",
     )
@@ -869,11 +1030,11 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 async def _run(args: argparse.Namespace) -> None:
-    names = list(_DATAMARTS) if args.datamart == "all" else [args.datamart]
+    names = [n for n in _DATAMARTS if n != "pf_grants"] if args.datamart == "all" else [args.datamart]
     for name in names:
         await _load_one(
             name, file=args.file, limit=args.limit, truncate=args.truncate,
-            allow_partial=args.allow_partial,
+            allow_partial=args.allow_partial, pf_years=args.years,
         )
 
 

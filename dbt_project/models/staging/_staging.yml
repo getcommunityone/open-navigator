@@ -910,6 +910,14 @@ sources:
           schema.org Event JSON-LD object per scrape batch (raw_event jsonb). Landed by
           python -m ingestion.conferences.cocalliance; staging reads the latest scrape_batch_id only.
 
+      - name: bronze_990pf_grants
+        description: >
+          GivingTuesday 990-PF Part XV grants paid by private foundations
+          (990PFPart14Grants3A datamart), three most recent tax years, one row per
+          grant line, every source column kept as text. Replaced by taxyear (not
+          appended) by ingestion.givingtuesday.load --datamart pf_grants (#1074).
+          Feeds stg_grants_gt990pf__grants -> the `grant` mart.
+
       - name: bronze_grants_gt990_schedule_i
         description: >
           GivingTuesday 990 Schedule I Part II datamart (ScheduleIPart2Grants):

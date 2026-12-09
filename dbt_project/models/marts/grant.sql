@@ -24,9 +24,13 @@
 }}
 
 /*
-    Mart: public.grant — one row per Schedule I Part II grant line (nonprofit
-    grantmaking: grantor org -> grantee, cash amount, purpose). Sourced from
-    stg_grants_gt990__schedule_i.
+    Mart: public.grant — one row per grant line (grantor org -> grantee, cash
+    amount, purpose), from two filings told apart by filing_form: '990' = Schedule
+    I Part II of a public charity (stg_grants_gt990__schedule_i) and '990-PF' =
+    Part XV grants paid by a private foundation (stg_grants_gt990pf__grants, three
+    most recent tax years, #1074). The 990-PF lists no recipient EIN, so those
+    rows carry the grantee by name/city/state only; the hash grain is unchanged
+    (the source_url differs per filing, so the two forms cannot collide).
 
     Grantor resolution: the filer EIN is joined to mdm_organization_nonprofit
     (the EIN-keyed MDM satellite) to pick up master_org_id, then to
@@ -76,8 +80,27 @@ grants_raw as (
         grantee_name, grantee_ein, grantee_city,
         grantee_state_code, grantee_zip, irc_section,
         cash_grant_amount, noncash_assistance_amount,
-        valuation_method, noncash_description, purpose, source_url
-    from {{ ref('stg_grants_gt990__schedule_i') }}
+        valuation_method, noncash_description, purpose, source_url,
+        filing_form
+    from (
+        select
+            grantor_ein, grantor_name, tax_year,
+            grantee_name, grantee_ein, grantee_city,
+            grantee_state_code, grantee_zip, irc_section,
+            cash_grant_amount, noncash_assistance_amount,
+            valuation_method, noncash_description, purpose, source_url,
+            '990'::text as filing_form
+        from {{ ref('stg_grants_gt990__schedule_i') }}
+        union all
+        select
+            grantor_ein, grantor_name, tax_year,
+            grantee_name, grantee_ein, grantee_city,
+            grantee_state_code, grantee_zip, irc_section,
+            cash_grant_amount, noncash_assistance_amount,
+            valuation_method, noncash_description, purpose, source_url,
+            '990-PF'::text as filing_form
+        from {{ ref('stg_grants_gt990pf__grants') }}
+    ) u
 ),
 
 -- Drop ONLY fully-identical duplicate grant lines. Two rows share a grant_id
@@ -153,5 +176,6 @@ select
     cast(purpose as text)                           as purpose,
     cast(tax_year as integer)                       as tax_year,
     cast(source_url as text)                        as source_url,
+    cast(filing_form as text)                       as filing_form,
     current_timestamp                               as dbt_loaded_at
 from resolved
