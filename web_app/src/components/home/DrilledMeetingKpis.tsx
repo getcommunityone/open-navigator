@@ -28,14 +28,15 @@ export function countyKpiCount(ready: boolean, countyId: string | null, byCounty
 
 export default function DrilledMeetingKpis({ kpis, subject }: { kpis: DrilledKpis; subject: string }) {
   return (
-    <span className="flex flex-wrap items-end gap-x-8 gap-y-1" data-drilled-kpis="" title={drilledKpiWords(kpis, subject)}>
-      <span className="inline-flex flex-col" data-kpi="state">
+    // #2706: one row always, so a long county name never pushes the map down; its label shortens instead.
+    <span className="flex flex-nowrap items-end gap-x-8" data-drilled-kpis="" title={drilledKpiWords(kpis, subject)}>
+      <span className="inline-flex shrink-0 flex-col" data-kpi="state">
         <span className="text-3xl font-bold leading-none text-stone-900" data-kpi-value="">{fmt(kpis.stateCount)}</span>
         <span className="mt-1 text-sm font-normal text-stone-700" data-kpi-label="">meetings in {kpis.stateName}</span>
       </span>
-      <span className="inline-flex flex-col" data-kpi="county">
+      <span className="inline-flex min-w-0 flex-col" data-kpi="county">
         <span className="text-3xl font-bold leading-none text-stone-900" data-kpi-value="">{fmt(kpis.countyCount)}</span>
-        <span className="mt-1 text-sm font-normal text-stone-700" data-kpi-label="">{kpis.countyName ? `in ${kpis.countyName}` : 'in a county: point at one'}</span>
+        <span className="mt-1 min-w-0 truncate text-sm font-normal text-stone-700" data-kpi-label="">{kpis.countyName ? `in ${kpis.countyName}` : 'in a county: point at one'}</span>
       </span>
     </span>
   )
