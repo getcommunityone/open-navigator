@@ -5,7 +5,7 @@ title: "feat(jobs): American Job Centers on the jobs and workforce map"
 author: jcbowyer
 reviewed_at: 2026-12-09
 reviewer: github-actions
-head_sha: a565ed04dc69625c008b75133d6a5697fa131e91
+head_sha: 16122403c5690165ecbd6f1f14c431266867bc51
 verdict: approve
 ---
 
@@ -36,6 +36,7 @@ Automated review (#648) for PR #2722 on `feat/2709-job-centers-map`. Heuristic r
 - `packages/ingestion/tests/test_careeronestop_job_resources.py`
 - `packages/ingestion/tests/test_geocode_job_resources.py`
 - `packages/ingestion/tests/test_geocode_nominatim.py`
+- `pull_requests/pr-2722-review.md`
 - `tests/test_api_job_resource_points.py`
 - `web_app/src/api/jobResources.ts`
 - `web_app/src/components/home/StoryStatesMap.tsx`
@@ -57,7 +58,7 @@ Automated review (#648) for PR #2722 on `feat/2709-job-centers-map`. Heuristic r
 
 ## CI Status
 
-See the PR checks on `a565ed04dc69`.
+See the PR checks on `16122403c569`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
