@@ -38,6 +38,7 @@ from pydantic import BaseModel, Field
 
 from api.privacy_redaction import TEXT_FIELDS, redact_response
 from api.student_events import not_student_event
+from api.topic_readings import youtube_watch_url
 from api.routes.search_postgres import get_db_pool
 from api.routes.topic_caption_facts import PUBLIC_STANCE_SQL
 from api.routes.topic_policy import _iso, _state_code, _state_name, _topic_key
@@ -415,7 +416,7 @@ def _reading_example(e: Any, label: str | None = None) -> Example:
         date=_iso(e["meeting_date"]),
         state_code=e["state_code"],
         jurisdiction_name=e["jurisdiction_name"],
-        url=e["video_url"] or (f"https://www.youtube.com/watch?v={e['video_id']}" if e["video_id"] else None),
+        url=e["video_url"] or youtube_watch_url(e["video_id"]),
         detail=label or STANCE.get(e["label"] or "", LEAN.get(e["label"] or "", e["label"])),
     )
 

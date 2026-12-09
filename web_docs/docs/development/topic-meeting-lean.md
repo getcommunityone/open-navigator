@@ -162,6 +162,18 @@ question version (the version with the latest `screened_at`, `stg_jev__transcrip
 `discussed_no_action` / `discussion_only` and `no_item` give `none`. For guns, `for` means for gun control, so a map
 should label it that way.
 
+### Open Publica meetings ([#2929](https://github.com/getcommunityone/open-navigator/issues/2929))
+
+Open Publica meetings are rows too (the same way [#2904](https://github.com/getcommunityone/open-navigator/issues/2904)
+brought them into the data center marts). `topic_meeting_lean` and `proposition_meeting_reading` carry a `source` column
+(`youtube` or `openpublica`). For an Open Publica meeting, `video_id` is `'openpublica:' || meeting_id`, the same key
+`event_documents`, `topic_transcript_link` and the Jev stores use, and its place, date and title come from
+`meeting_openpublica` (including its `jurisdiction_id`, so the foreign key holds). A meeting that is also a YouTube
+recording linked to the same topic counts once, as the YouTube row. Open Publica holds official government meetings
+only, so it has no meeting kind and the non-meeting gate does not apply to it. The Jev reading itself is the same
+classifier on the same transcript text. Topic shares keep their denominator, `recorded_meeting_year`, which already
+counts Open Publica ([#2596](https://github.com/getcommunityone/open-navigator/issues/2596)).
+
 ## The code that wrote the stored readings (#1201, #1239)
 
 Every row in `bronze.bronze_transcript_topic_lean_jev` was written on 26 Nov 2026 by the `topic_lean.py` now on

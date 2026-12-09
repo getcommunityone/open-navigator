@@ -35,6 +35,7 @@ from opentelemetry import trace
 from pydantic import BaseModel, Field
 
 from api.student_events import not_student_event
+from api.topic_readings import youtube_watch_url
 from api.routes.search_postgres import (
     STATE_NAME_TO_CODE,
     get_db_pool,
@@ -424,7 +425,7 @@ def shape_milestones(slug: str, rows: list[dict[str, Any]], bills: list[dict[str
                 place=r["jurisdiction_name"],
                 state_code=r["state_code"],
                 title=r["title"],
-                url=r["video_url"] or (f"https://www.youtube.com/watch?v={r['video_id']}" if r["video_id"] else None),
+                url=r["video_url"] or youtube_watch_url(r["video_id"]),
                 video_id=r["video_id"],
                 source="ai_reading",
             )

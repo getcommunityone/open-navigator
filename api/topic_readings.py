@@ -130,6 +130,16 @@ def all_questions_side_stance(side: TopicSide, rows: Iterable[tuple[str, str, st
     return side_stance(side, pub, cou)
 
 
+_YOUTUBE_ID = re.compile(r"[A-Za-z0-9_-]+")
+
+
+def youtube_watch_url(video_id: Optional[str]) -> Optional[str]:
+    """The YouTube page for a YouTube video id (letters, digits, - and _); None for anything else, so an Open Publica meeting key
+    ('openpublica:' || meeting_id) never becomes a broken YouTube link (#2929). Those rows carry their own recording
+    in ``video_url``."""
+    return f"https://www.youtube.com/watch?v={video_id}" if video_id and _YOUTUBE_ID.fullmatch(video_id) else None
+
+
 class TopicSide(str, Enum):
     """Whose position the map shows."""
 

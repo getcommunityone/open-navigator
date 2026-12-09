@@ -79,6 +79,15 @@ models:
       - name: jurisdiction_id
         description: "The government the recording is attached to (jurisdictions). Null when it has none."
         data_type: text
+      - name: source
+        description: "Where the meeting's recording and place come from: youtube (video_id is the YouTube id) or openpublica (video_id is 'openpublica:' || meeting_id, place, date and title from meeting_openpublica, #2929). A meeting on both counts once, as youtube."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - not_null
+          - accepted_values:
+              values: [youtube, openpublica]
       - name: jurisdiction_name
         description: "The government's name."
         data_type: text
@@ -127,3 +136,47 @@ models:
         data_type: timestamptz
         constraints:
           - type: not_null
+
+unit_tests:
+  # #2929: an Open Publica meeting's reading is a row with its place and date from meeting_openpublica; a meeting on
+  # both YouTube and Open Publica counts once (as YouTube).
+  - name: proposition_reading_openpublica_place_and_dedup
+    model: proposition_meeting_reading
+    given:
+      - input: ref('stg_jev__transcript_proposition')
+        format: sql
+        rows: |
+          select v.video_id::text, 1::integer as episode_no, 'guns.p1'::text as proposition_slug, 7::integer as topic_id,
+                 'public_presence'::text as axis, 'for_only'::text as label, '{"for_only": 0.9}'::jsonb as probabilities,
+                 0.9::numeric as label_p, 'sides_heard'::text as regime, true as coverage_ok, null::text as decision_id,
+                 'v4'::text as question_version, 'm'::text as model, '2026-01-01 00:00:00+00'::timestamptz as screened_at,
+                 true as is_current_question_version
+          from (values ('ytvid000001'), ('openpublica:m-only'), ('openpublica:m-both')) as v(video_id)
+      - input: ref('topic_transcript_link')
+        format: sql
+        rows: |
+          select 7 as topic_id, 'ytvid000001' as video_id, 'AL' as state_code, 'Alabama' as state,
+                 'Tuscaloosa' as jurisdiction_name, '2026-05-01'::date as event_date
+          union all select 7, 'openpublica:m-only', 'AL', 'Alabama', 'Stale Name', '2026-06-01'::date
+          union all select 7, 'openpublica:m-both', 'AL', 'Alabama', 'Tuscaloosa', '2026-05-01'::date
+      - input: ref('meeting_openpublica')
+        format: sql
+        rows: |
+          select 'm-only'::text as meeting_id, null::text as video_id, 'jur-mobile'::text as jurisdiction_id,
+                 'Mobile'::text as jurisdiction_name, 'AL'::text as state_code, 'Alabama'::text as state_name,
+                 '2026-06-02'::date as meeting_date
+          union all select 'm-both', 'ytvid000001', 'jur-tusc', 'Tuscaloosa', 'AL', 'Alabama', '2026-05-01'::date
+      - input: ref('event_youtube_with_jurisdiction')
+        format: sql
+        rows: |
+          select 'ytvid000001'::text as video_id, 'jur-tusc'::text as jurisdiction_id
+      - input: ref('jurisdictions')
+        format: sql
+        rows: |
+          select 'jur-tusc'::text as jurisdiction_id union all select 'jur-mobile'
+    expect:
+      rows:
+        - {video_id: ytvid000001, source: youtube, jurisdiction_id: jur-tusc, jurisdiction_name: Tuscaloosa,
+           meeting_date: 2026-05-01, state_code: AL, state: Alabama}
+        - {video_id: "openpublica:m-only", source: openpublica, jurisdiction_id: jur-mobile, jurisdiction_name: Mobile,
+           meeting_date: 2026-06-02, state_code: AL, state: Alabama}
