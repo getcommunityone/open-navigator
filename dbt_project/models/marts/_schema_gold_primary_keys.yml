@@ -96,6 +96,9 @@ models:
     data_type: text
   - name: geoid
     data_type: varchar
+  - name: is_government
+    data_type: boolean
+    description: True for a real government (Census funcstat A/B/C; E for school districts; every state). False for census-designated places and other non-governments. The quality page counts only these (#2759).
   - name: primary_website_url
     data_type: text
   - name: primary_website_source
@@ -116,6 +119,9 @@ models:
     data_type: boolean
   - name: has_league_source
     data_type: boolean
+  - name: has_state_directory_source
+    data_type: boolean
+    description: True when a state-directory website row exists for the jurisdiction (#2585).
   - name: has_wikidata_source
     data_type: boolean
   - name: has_override_source

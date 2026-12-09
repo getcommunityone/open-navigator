@@ -230,6 +230,17 @@ def test_batch_plan_sql_has_no_stray_percent_signs():
     assert "cohort" in sig
 
 
+def test_batch_plan_skips_places_with_no_government():
+    """Census-designated places (FUNCSTAT S) and other places with no government are not
+    crawled; their governing town or county is (#2753)."""
+    import inspect
+
+    from api.batch_jobs import batch_job_status as b
+
+    src = inspect.getsource(b.fetch_batch_plan_jurisdictions)
+    assert "COALESCE(j.funcstat, '') NOT IN ('S', 'F', 'I', 'N')" in src
+
+
 class _FakeCursor:
     def __init__(self, rows, seen):
         self._rows, self._seen = rows, seen

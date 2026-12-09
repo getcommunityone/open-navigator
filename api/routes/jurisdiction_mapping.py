@@ -39,6 +39,7 @@ class UnmappedJurisdictionRow(BaseModel):
     has_nces_directory_source: bool = False
     has_gsa_source: bool = False
     has_league_source: bool = False
+    has_state_directory_source: bool = False
     has_wikidata_source: bool = False
     has_override_source: bool = False
     acs_population_tier: Optional[str] = None
@@ -71,6 +72,7 @@ def _row_to_model(row: Any) -> UnmappedJurisdictionRow:
         has_nces_directory_source=bool(d.get("has_nces_directory_source")),
         has_gsa_source=bool(d.get("has_gsa_source")),
         has_league_source=bool(d.get("has_league_source")),
+        has_state_directory_source=bool(d.get("has_state_directory_source")),
         has_wikidata_source=bool(d.get("has_wikidata_source")),
         has_override_source=bool(d.get("has_override_source")),
         acs_population_tier=d.get("acs_population_tier"),
@@ -82,7 +84,7 @@ def _row_to_model(row: Any) -> UnmappedJurisdictionRow:
 async def list_unmapped_jurisdictions(
     entity: str = Query(
         ...,
-        description="Dashboard slice: state, cities, towns, counties, or schools",
+        description="Dashboard slice: state, cities, towns, township, counties, or schools (real governments only)",
     ),
     state_code: Optional[str] = Query(
         None,
@@ -238,7 +240,7 @@ async def list_missing_youtube_channels(
             status_code=400,
             detail=f"entity must be one of: {', '.join(sorted(VALID_ENTITIES))}",
         )
-    if entity_key in {"state", "schools"}:
+    if entity_key in {"state", "schools", "township"}:
         raise HTTPException(
             status_code=400,
             detail="YouTube channel coverage applies to counties and municipalities only (cities, towns, counties).",
@@ -462,7 +464,7 @@ async def youtube_channel_coverage(
             status_code=400,
             detail=f"entity must be one of: {', '.join(sorted(VALID_ENTITIES))}",
         )
-    if entity_key in {"state", "schools"}:
+    if entity_key in {"state", "schools", "township"}:
         raise HTTPException(
             status_code=400,
             detail="YouTube channel coverage applies to counties and municipalities only.",
@@ -523,7 +525,7 @@ async def youtube_state_rollup(
             status_code=400,
             detail=f"entity must be one of: {', '.join(sorted(VALID_ENTITIES))}",
         )
-    if entity_key in {"state", "schools"}:
+    if entity_key in {"state", "schools", "township"}:
         raise HTTPException(
             status_code=400,
             detail="YouTube state rollup applies to counties and municipalities only.",

@@ -1,0 +1,44 @@
+version: 2
+
+models:
+  - name: int_jurisdiction_governing_body
+    description: >
+      Which government governs each place that has none of its own (#2753). One row per
+      jurisdiction whose Census FUNCSTAT is not A/B/C: census-designated places, consolidated-city
+      balances, inactive places, and county subdivisions with no government. A place goes to the
+      active town or township holding at least half its area, else to the active county holding
+      most of it; a county subdivision goes to its county. Built from Census 1:500k boundaries
+      (stg_census_boundary). Feeds jurisdictions.governing_jurisdiction_id. Rule:
+      web_docs/docs/development/community-governing-body.md.
+    columns:
+      - name: jurisdiction_id
+        description: "The place with no government. Primary key; FK to int_jurisdictions."
+        tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('int_jurisdictions')
+                field: jurisdiction_id
+      - name: governing_jurisdiction_id
+        description: >
+          The town, township or county that governs it. Null only where neither exists (Alaska's
+          unorganized borough, DC).
+        tests:
+          - relationships:
+              arguments:
+                to: ref('int_jurisdictions')
+                field: jurisdiction_id
+      - name: governing_basis
+        description: "town_or_township or county; null when governing_jurisdiction_id is null."
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['town_or_township', 'county']
+      - name: county_jurisdiction_id
+        description: "The active county holding most of its area, whichever body governs. Null where there is none."
+        tests:
+          - relationships:
+              arguments:
+                to: ref('int_jurisdictions')
+                field: jurisdiction_id
