@@ -1,4 +1,5 @@
 -- depends_on: {{ ref('stg_openpublica__transcript') }}
+-- depends_on: {{ ref('events_text_search') }}
 {#
   GIN index rationale (declared in `indexes`, #938): gold carries TWO FTS GIN indexes on the body.
   * event_documents_content_tsv_idx is on the STORED content_tsv column. gold is
@@ -120,6 +121,14 @@ WITH src AS (
         FROM {{ ref('int_event_documents__meta') }} m
         WHERE NOT EXISTS (SELECT 1 FROM {{ this }} t WHERE t.video_id = m.video_id)
            OR m.created_at::timestamp > (SELECT coalesce(max(created_at), '1900-01-01'::timestamp) FROM {{ this }})
+        -- #2726: a transcript that gained timed segments since its row was built (captions fetched for a quoted video):
+        -- the row is read again so start_seconds can be cut. Small by nature: only rows whose segments just appeared.
+        OR m.video_id IN (
+            SELECT e.video_id
+            FROM {{ ref('events_text_search') }} e
+            JOIN {{ this }} t ON t.video_id = e.video_id
+            WHERE e.segments IS NOT NULL AND t.segments IS NULL
+        )
 {%- set segments_batch = var('openpublica_segments_batch', 0) | int %}
 {%- if segments_batch > 0 %}
         -- #2725: Open Publica rows built before their segments were carried hold none. Off by default (a rewrite of
@@ -145,7 +154,7 @@ WITH src AS (
                 SELECT 1 FROM {{ this }} t
                 WHERE t.video_id = j.video_id
                   AND (md5(coalesce(t.content, '')) IS DISTINCT FROM md5(coalesce(j.raw_text, ''))
-                       OR (t.segments IS NULL AND j.segments IS NOT NULL AND j.video_id LIKE 'openpublica:%'))
+                       OR (t.segments IS NULL AND j.segments IS NOT NULL))
             )
       )
 {% endif %}
