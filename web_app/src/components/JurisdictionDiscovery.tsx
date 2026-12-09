@@ -19,6 +19,8 @@ interface JurisdictionDiscoveryProps {
     jurisdiction_id?: string
     name: string
     state: string
+    /** Short line under the name, e.g. a special district's function and county (#2873). */
+    kind?: string
     website?: string
     youtube_channels?: string[]
     facebook?: string
@@ -182,6 +184,7 @@ export default function JurisdictionDiscovery({ jurisdiction }: JurisdictionDisc
                 {jurisdiction.name}, {jurisdiction.state}
               </h3>
             </div>
+            {jurisdiction.kind && <p className="mt-0.5 text-sm text-gray-600">{jurisdiction.kind}</p>}
             
             {/* Summary Stats */}
             <div className="mt-2 flex flex-wrap gap-3 text-sm text-gray-600">

@@ -365,6 +365,11 @@ outputPorts:
   contractId: open-navigator-public-alpr_camera
   type: table
   description: One row per license plate reader (ALPR) camera mapped by DeFlock on OpenStreetMap (ODbL; credit "© OpenStreetMap contributors · DeFlock"), inside a U.S. county or county equivalent, with the state, county and city it stands in (Census 1:500k boundaries) and our jurisdiction ids for them.
+- name: special_districts
+  version: 1.0.0
+  contractId: open-navigator-public-special_districts
+  type: table
+  description: One row per active special district in the Census 2022 Government Units list (fire, water, sewer, housing, libraries, parks, transit, hospital, soil and water conservation and others), with its Census function, state, the county of its mailing address and its website when the Census lists one that is its own.
 - name: homeless_resource
   version: 1.0.0
   contractId: open-navigator-public-homeless_resource

@@ -96,6 +96,7 @@ On a drilled map a third number follows Compare (#2906). It counts the meetings 
 or split, as the caption counts them), from the same state or county reading as the card's Public and Officials rows. Its label
 names the side, for example "where voting officials took a side · Alabama". Public and All use the public's reading. With no
 reading it shows "—" and "officials’ side not read yet", never a 0.
+Like the county label it stays on one line, and on a county it names the county alone ("· Halifax County"), so moving over the map never grows the row or moves the map (#2917).
 
 ## Decision (8 Dec 2026, #2719): a drilled state is the home page's place
 
