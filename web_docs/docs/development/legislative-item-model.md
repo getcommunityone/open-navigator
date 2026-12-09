@@ -1,0 +1,119 @@
+---
+title: One legislative item model
+description: How bills, resolutions, ordinances and ballot measures share one table, keep their own details, and get one status list (#2829).
+---
+
+# One legislative item model
+
+Issue: [#2829](https://github.com/getcommunityone/open-navigator/issues/2829). Epic: [CORE #235](https://github.com/getcommunityone/open-navigator/issues/235).
+Decided by the owner on 2026-12-09.
+
+## The question
+
+A person should be able to pick "legislation" and narrow it by type and subtype: a joint resolution in the state
+legislature, an ordinance their city council passed, an initiative on the ballot. These four kinds differ in how
+binding they are, how they move (readings, signature, an election) and who brings them. Before this decision they
+lived apart, and some not at all:
+
+| Kind | Where it was (2026-12-09, local warehouse) | Rows |
+|---|---|---|
+| State bills and resolutions | `bills` (OpenStates), typed by `classification` | 1.26M bills, 260,347 resolutions (simple 188,956, joint 42,985, concurrent 28,406), 18,484 proposed bills, 1,726 constitutional amendments |
+| State ballot measures | `ballot_measure_result`, typed by `measure_type` | 5,906 (legislative referendum 3,390, initiative 2,196, popular referendum 200) |
+| Local ordinances and resolutions, from our meeting analysis | `event_bill` (`leg_type`, `official_number`) | 5,788 resolutions, 3,867 ordinances, most numbered |
+| Local ordinances and resolutions, from Open Publica | vote items in `openpublica_meeting_vote` (#2772) | 15,892 items name an ordinance (5,995 with a number), 21,268 name a resolution |
+| Ordinances with text and amendments | `ordinances`, `ordinance_amendments` (#237, #256) | never filled: the loader was not built |
+
+## The decision
+
+**One shared table for what every kind has, and a detail table per kind for what only it has.** This is the
+subtype pattern: no wide table full of empty columns, and no JSON bag of attributes that nothing checks.
+
+### `legislative_item` (shared)
+
+One row per legislative item per government per source. Columns:
+
+- `legislative_item_id` (PK), `item_type`, `item_subtype`, `level` (`state` or `local`);
+- `jurisdiction_id` (FK to `jurisdictions`), `state_code`, `state`;
+- `identifier`, `title`, `summary`;
+- `status`, `status_raw` (the source's own words);
+- `introduced_date`, `final_action_date`, `effective_date`;
+- `source`, `source_url`;
+- exactly one detail key, matching `item_type`: `bill_uid` (FK to `bills`), `local_legislation_id` (FK to
+  `local_legislation`) or `ballot_measure_result_id` (FK to `ballot_measure_result`). A CHECK constraint holds the
+  match, so a ballot measure can't point at a bill.
+
+**Types and subtypes.**
+
+| `item_type` | `item_subtype` | Level |
+|---|---|---|
+| `bill` | `bill`, `proposed_bill`, `constitutional_amendment` | state |
+| `resolution` | `simple`, `joint`, `concurrent` (state); `resolution` (local) | state, local |
+| `ordinance` | `ordinance`, `ordinance_amendment`, `rezoning` | local |
+| `ballot_measure` | `legislative_referendum`, `initiative`, `popular_referendum`, `other` | state |
+
+Appointments, nominations, proclamations and memorials in OpenStates, and motions, contracts and "articles" in
+`event_bill`, are not legislation and are left out.
+
+### Detail tables (one per kind)
+
+- `bills`: state session, chamber, actions. Already built.
+- `ballot_measure_result`: election date, yes share, passed. Already built.
+- `local_legislation` (new): ordinances and resolutions passed by a city, county or other local body. One row per item
+  per government, keyed by the government and the normalized number. Carries the body that passed it (from
+  `meeting_body_type`, #2821), codification and full text when a source has them.
+- `local_legislation_action` (new): one row per time a local item came up at a meeting: introduced, first or second
+  reading, adopted, failed, postponed, referred, with the tally. Linked to the meeting, so a reader can watch the debate
+  (#239).
+
+`local_legislation` replaces `ordinances` and `ordinance_amendments` from #237. Those were never filled and nothing
+reads them, so folding them in costs nothing. An amendment becomes an `ordinance_amendment` item that points at the
+item it amends.
+
+### One status list, checked per type
+
+| `status` | Means | Allowed for |
+|---|---|---|
+| `introduced` | filed or first read | bill, resolution, ordinance |
+| `pending` | in committee or awaiting a later reading | bill, resolution, ordinance |
+| `passed` | the body voted yes | bill, resolution, ordinance |
+| `enacted` | signed or in effect | bill, ordinance |
+| `failed` | voted down, withdrawn or died | bill, resolution, ordinance |
+| `vetoed` | the executive vetoed it | bill, ordinance |
+| `qualified` | certified for the ballot | ballot_measure |
+| `approved_by_voters` | passed at the election | ballot_measure |
+| `rejected_by_voters` | failed at the election | ballot_measure |
+
+A CHECK constraint rejects any other pairing (no vetoed resolution, no enacted ballot measure).
+
+**`passed` means only that the body voted yes.** That settles #237's worry that "adopted" means final in some cities
+and awaiting signature in others: adopted is `passed`, and `enacted` needs a source that says signed or in effect.
+When a source's words don't map without guessing, `status` stays null and `status_raw` keeps them.
+
+### Where each local item comes from
+
+- Open Publica vote items: a numbered ordinance or resolution in the item becomes an item, and the vote item becomes an
+  action. Open Publica's summaries are AI-written, so each row keeps its meeting and summary link.
+- `event_bill`: our own meeting analysis, with `leg_type` and `official_number`.
+- The same number in the same government from both sources is one item, with both meetings as actions.
+- Unnumbered mentions ("an ordinance amending chapter 5") aren't items: there's nothing to tell two of them apart. Each
+  build reports how many were left out.
+
+## API and site
+
+- `GET /api/legislation?type=&subtype=&status=&state=&city=&body=` lists items.
+- `GET /api/legislation/facets` takes the same parameters and returns the types and subtypes present in that scope, with
+  counts.
+- Search: the "Bills" tab becomes "Legislation", with a **Type** dropdown and a **Subtype** dropdown that depends on
+  it. Both list only what exists in the chosen place, and the subtype resets when the type or place changes. URL
+  parameters: `type`, `subtype`. A place page gets the same list.
+
+## Order of work
+
+1. This page (#2829).
+2. `meeting_body_type` (#2821), so local items can name the body that passed them.
+3. `local_legislation` and `local_legislation_action` from Open Publica and `event_bill` (#2827).
+4. `legislative_item`, its status map and checks.
+5. `/api/legislation` and `/api/legislation/facets`.
+6. The Legislation tab and the place list.
+
+Steps 4 to 6 get their own issues when they start.
