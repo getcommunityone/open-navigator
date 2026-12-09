@@ -40,6 +40,7 @@ All three are free dbt models. None is served yet: nothing in `public` reads the
 | `gold.openpublica_meeting_vote` | one row per Key Outcomes bullet that records an action | PK `openpublica_meeting_vote_id`; FK `meeting_id` → `meeting_openpublica` |
 | `intermediate.int_openpublica_comment__speaker` | one row per kept public-comment bullet, speaker in full (private) | openpublica_meeting_comment_id |
 | `bronze.bronze_openpublica_comment_speaker` | private name map: one row per comment whose speaker is a person (#2785) | PK `openpublica_meeting_comment_id` |
+| `intermediate.int_openpublica_comment__vote_candidate` | possible (comment, vote) pairs in the same meeting, for Jev to confirm (#2780) | comment id, vote id |
 | `gold.openpublica_meeting_comment` | one row per public-comment bullet naming a speaker or topic | PK `openpublica_meeting_comment_id`; FK `meeting_id`, `openpublica_meeting_vote_id` |
 
 ## Rules
@@ -71,6 +72,12 @@ All three are free dbt models. None is served yet: nothing in `public` reads the
   - **Concerns only:** concerns or questions.
   - **Unclear:** anything else, which waits for a Jev reading (`side_method` is null).
 - **Vote link:** a comment links to the vote on the same item key in the same meeting.
+- **Vote candidates (#2780):** most comments name the item in words, not by number. A comment and a vote in the
+  same meeting are a candidate pair when they share a distinctive word: 5+ letters, not a number, not a generic
+  meeting word such as "approved", "budget" or "ordinance". A comment gets at most 5 candidates.
+  - On 2026-12-09 this gave 25,134 pairs over 20,762 comments.
+  - Word overlap alone was right about 80% of the time on a 25-row check. Place names and common nouns pick the
+    wrong item, so a candidate is only a question for Jev (#2779) and is never shown as a link by itself.
 - **Stored text:** `comment_text` and `outcome_text` keep Open Publica's wording, which can hold names and home
   addresses. They stay in gold for checking and are never served as is.
 

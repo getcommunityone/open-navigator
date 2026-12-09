@@ -56,6 +56,33 @@ models:
       - name: comment_text
         data_type: text
 
+  - name: int_openpublica_comment__vote_candidate
+    description: >
+      #2780: possible (public comment, vote) pairs in the same Open Publica meeting, for Jev to confirm (#2779). A pair
+      shares at least one distinctive word (5+ letters, not a generic meeting word such as "approved", "budget" or
+      "ordinance") between the comment and the vote's item label. Up to 5 candidates per comment, most shared words
+      first. A comment that names a vote's item number is linked exactly in openpublica_meeting_comment and gets no
+      candidates. Word overlap alone was about 80% right on a 25-row check (2026-12-09), so a candidate is never
+      shown as a link until Jev confirms it.
+    columns:
+      - name: openpublica_meeting_comment_id
+        data_type: text
+        tests: [not_null]
+      - name: openpublica_meeting_vote_id
+        data_type: text
+        tests: [not_null]
+      - name: meeting_id
+        data_type: text
+      - name: item_label
+        data_type: text
+      - name: shared_words
+        data_type: integer
+      - name: candidate_rank
+        data_type: integer
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [openpublica_meeting_comment_id, openpublica_meeting_vote_id]
+
 unit_tests:
   - name: op_bullet_splits_sections_and_labels
     description: >
@@ -100,3 +127,25 @@ unit_tests:
         - {comment_index: 4, speaker_name: null, speaker_role: 'Councilmember Piedmont Smith and Rosenbarger', is_official: true, is_person: false}
         - {comment_index: 7, speaker_name: 'Ana Luisa Carrillo Tapia', speaker_role: 'Killeen resident; LULAC representative', is_official: false, is_person: true}
         - {comment_index: 9, speaker_name: null, speaker_role: null, is_official: false, is_person: false}
+
+  - name: op_vote_candidates_share_distinctive_words_in_same_meeting
+    description: >
+      A comment and a vote in the same meeting that share distinctive words are a candidate; generic words
+      ("budget", "approved") don't count; another meeting's vote never matches; a comment naming a vote's item
+      number gets no candidates (it is linked exactly).
+    model: int_openpublica_comment__vote_candidate
+    given:
+      - input: ref('int_openpublica_comment__speaker')
+        rows:
+          - {openpublica_meeting_comment_id: c1, meeting_id: m1, comment_text: 'Opposed the Flock Safety camera renewal, citing privacy.'}
+          - {openpublica_meeting_comment_id: c2, meeting_id: m1, comment_text: 'Requested postponement of the sanitation fee increase (Ordinance 2026-41) and the Flock renewal.'}
+          - {openpublica_meeting_comment_id: c3, meeting_id: m2, comment_text: 'Supported the Flock Safety renewal.'}
+          - {openpublica_meeting_comment_id: c4, meeting_id: m1, comment_text: 'Talked about the budget being approved late.'}
+      - input: ref('openpublica_meeting_vote')
+        rows:
+          - {openpublica_meeting_vote_id: v1, meeting_id: m1, item_label: 'Flock Safety contract renewal', item_key: null}
+          - {openpublica_meeting_vote_id: v2, meeting_id: m1, item_label: 'Budget Approved', item_key: null}
+          - {openpublica_meeting_vote_id: v3, meeting_id: m1, item_label: 'Sanitation Fee Ordinance', item_key: '2026-41'}
+    expect:
+      rows:
+        - {openpublica_meeting_comment_id: c1, openpublica_meeting_vote_id: v1, shared_words: 3, candidate_rank: 1}
