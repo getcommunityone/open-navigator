@@ -3290,10 +3290,29 @@ export interface components {
         DataRequest: {
             /** Draft Url */
             draft_url?: string | null;
+            /** Expected On */
+            expected_on?: string | null;
+            /** Granted On */
+            granted_on?: string | null;
+            /**
+             * Kind
+             * @default data
+             * @enum {string}
+             */
+            kind: "data" | "api" | "grant";
             /** Number */
             number: number;
             /** Organization */
             organization?: string | null;
+            /**
+             * Related
+             * @default []
+             */
+            related: number[];
+            /** Renews On */
+            renews_on?: string | null;
+            /** Requested On */
+            requested_on?: string | null;
             /** Send To */
             send_to?: string | null;
             /** Source */
@@ -3316,6 +3335,8 @@ export interface components {
             updated_at: string;
             /** Url */
             url: string;
+            /** Value */
+            value?: string | null;
         };
         /** DataRequestsResponse */
         DataRequestsResponse: {
