@@ -10,7 +10,7 @@ import { FitAndFloor, MAP_LIMITS, US_BOUNDS, clusterIcon, guardWhileOffMap, toBo
 import { boxOf, sitePopupHtml } from './clusterMapMath'
 import { CLUSTER_FILL, drawableSites, type MapSite } from './siteMarkers'
 import { fetchDataCenterSiteStructure, type DataCenterSiteStructure } from '../../api/dataCenters'
-import { CLUSTER_MIN, FOCUS_ZOOM, PIN_HIT, PIN_SIZE, diamondPinHtml, labelsShown, outlineStyle, outlinesShown, outlinesToFetch } from './siteStreet'
+import { CLUSTER_MIN, FOCUS_ZOOM, PIN_HIT, PIN_SIZE, sitePinHtml, labelsShown, outlineStyle, outlinesShown, outlinesToFetch } from './siteStreet'
 
 /**
  * Data center sites on a street map (#2279), drilled in place like the Data explorer's place map: numbered round bubbles
@@ -24,8 +24,8 @@ import { CLUSTER_MIN, FOCUS_ZOOM, PIN_HIT, PIN_SIZE, diamondPinHtml, labelsShown
  * the sites the reader clicked; the rest of the state's sites stay on the map around them.
  */
 
-const diamondIcon = (status: string) =>
-  L.divIcon({ className: 'site-diamond-icon', html: diamondPinHtml(status), iconSize: [PIN_HIT, PIN_HIT], iconAnchor: [PIN_HIT / 2, PIN_HIT / 2], popupAnchor: [0, -PIN_SIZE / 2], tooltipAnchor: [PIN_SIZE / 2, 0] })
+const siteIcon = (site: Pick<MapSite, 'status' | 'hasStructure'>) =>
+  L.divIcon({ className: 'site-diamond-icon', html: sitePinHtml(site), iconSize: [PIN_HIT, PIN_HIT], iconAnchor: [PIN_HIT / 2, PIN_HIT / 2], popupAnchor: [0, -PIN_SIZE / 2], tooltipAnchor: [PIN_SIZE / 2, 0] })
 
 function Sites({ sites, focusSiteId, onOpenSite, onPickSite }: { sites: ReturnType<typeof drawableSites>; focusSiteId: string | null; onOpenSite?: (id: string | null) => void; onPickSite?: (site: MapSite) => void }) {
   const map = useMap()
@@ -46,7 +46,7 @@ function Sites({ sites, focusSiteId, onOpenSite, onPickSite }: { sites: ReturnTy
     guardWhileOffMap(group)
     const markers = new Map<string, L.Marker>()
     for (const s of sites) {
-      const m = L.marker([s.latitude, s.longitude], { icon: diamondIcon(s.status), title: s.name })
+      const m = L.marker([s.latitude, s.longitude], { icon: siteIcon(s), title: s.name })
       // The name beside the pin; the wrapper's `site-labels-on` class shows it only when zoomed in (LABEL_ZOOM).
       m.bindTooltip(s.name, { permanent: true, direction: 'right', className: 'site-name-label', interactive: false })
       if (picks) {
