@@ -79,8 +79,11 @@ On 2026-12-09, 5,361 videos filed on places with no government were re-filed thr
   Amelia, OH (the village's own meetings before it dissolved in 2020).
 - **Owner decisions, 2026-12-09:** Arlington, MA's high-school channel → the Arlington school district (162 videos);
   the City of Helena channel filed on Helena Valley, MT → the City of Helena (28).
-- **Still held for the owner's review:** Bridgeport, MI (school board or township?), the DC Council channel, and
-  Access Government (Sullivan County, NY).
+- **Owner decisions, 2026-12-09 (continued):** Bridgeport, MI's citizen channel, by title: school board meetings → the
+  Bridgeport-Spaulding school district (70), Township Board and DDA meetings → Bridgeport Charter Township (74), and the
+  channel default → the township. The Access Government archive's Callicoon videos, by title: Town of Callicoon (17),
+  Town of Delaware (1), Sullivan County Legislature (2); Callicoon hamlet itself lies in the Town of Delaware. The DC
+  channel → `district_of_columbia_11001` (7).
 
 Per-video rows may have an empty `channel_id` when bronze holds none for the video.
 
