@@ -527,6 +527,36 @@ seeds:
           - accepted_values:
               values: ['asc', 'desc']
 
+  - name: jurisdiction_display_name_override
+    description: >
+      Reviewed plain display name for a jurisdiction whose Census name readers wouldn't search for, such as a
+      merged city-county's "balance" place (#2777): "Nashville (Metro Nashville and Davidson County)" in place of
+      "Nashville-Davidson metropolitan government (balance)". Read by jurisdictions (display_name and search_text).
+    config:
+      column_types:
+        jurisdiction_id: text
+        display_name: text
+        issue: integer
+        evidence: text
+    columns:
+      - name: jurisdiction_id
+        description: "Primary key; FK to int_jurisdictions."
+        tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('int_jurisdictions')
+                field: jurisdiction_id
+      - name: display_name
+        description: "The name shown and searched."
+        tests:
+          - not_null
+      - name: issue
+        description: "GitHub issue that reviewed the row."
+      - name: evidence
+        description: "Why the name is right (the government's own name and when it merged)."
+
   - name: jurisdiction_website_url_overrides
     description: >
       Manual canonical website per jurisdiction_id when bronze/GSA/NACo rows are missing or wrong.

@@ -26,17 +26,30 @@ selectmen meetings; the Tuckahoe, NY community's are very likely the Village of 
 1. **Town or township first.** If an active town or township (Census county subdivision, FUNCSTAT A/B/C) holds at
    least half of the community's area, it governs (`governing_basis = 'town_or_township'`). That covers New
    England, New York, New Jersey, Pennsylvania and the Midwest township states.
-2. **Otherwise the county** that holds most of its area (`'county'`). Arlington, VA → Arlington County; the
-   Nashville balance → Davidson County; Marion, OR → Marion County.
+2. **Otherwise the county** that holds most of its area (`'county'`). Arlington, VA → Arlington County;
+   Marion, OR → Marion County.
 3. **A county subdivision with no government** goes to its county: the first five digits of its 10-digit GEOID.
-4. **Neither exists** (Alaska's unorganized borough, DC): both columns are null.
+4. **Merged city-counties live on the city record** (#2777, owner 2026-12-09: "people looking for Metro Nashville"
+   don't look for Davidson County). Census splits a merged government into a consolidated county (FUNCSTAT `C`) and a
+   "balance" place (`F`). The balance place is the government's home: `is_government` is true, it has no governing
+   body, and its meetings stay on it. The county, and any place that would have gone to the county, points to it
+   (`governing_basis = 'consolidated_city'`). That covers Nashville, Louisville, Indianapolis, Augusta, Athens,
+   Butte and Greeley County, KS.
+5. **Neither exists** (Alaska's unorganized borough, DC): both columns are null.
+
+### Plain names
+
+A Census name that readers wouldn't search for gets a reviewed plain name in the seed
+`jurisdiction_display_name_override`, used as `display_name` and added to `search_text`: "Nashville (Metro Nashville
+and Davidson County)" in place of "Nashville-Davidson metropolitan government (balance)", and "Honolulu (City and
+County)" in place of "Honolulu County".
 
 Areas come from the Census 1:500k cartographic boundaries in `staging.stg_census_boundary` (layers `place`,
 `cousub`, `county`), loaded by `python -m ingestion.census.boundaries`. The county-subdivision layer was added for
 this rule.
 
-Result on 2026-12-09: 4,473 places go to a town or township, 28,382 to a county (most of them statistical county
-subdivisions in states without town governments).
+Result on 2026-12-09: 4,473 places go to a town or township, 28,313 to a county (most of them statistical county
+subdivisions in states without town governments), and 69 to a merged city-county's city record.
 
 Why a town before the county: in states with town governments, the town board runs the community's local
 business (zoning, roads, meetings), and the county does less. Where a township shares the job with the county (the

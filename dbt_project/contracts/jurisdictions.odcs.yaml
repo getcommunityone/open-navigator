@@ -66,7 +66,7 @@ schema:
     name: display_name
     logicalType: string
     physicalType: varchar
-    description: Display name used by the API for search + UI (currently = name).
+    description: 'Display name used by the API for search + UI: name, or a reviewed plain name from the jurisdiction_display_name_override seed (#2777, e.g. Nashville (Metro Nashville and Davidson County)).'
     required: true
   - id: jurisdiction_type
     name: jurisdiction_type
@@ -124,7 +124,7 @@ schema:
     name: is_government
     logicalType: boolean
     physicalType: boolean
-    description: True when the Census FUNCSTAT is A (active government) or B/C (consolidated). False for census-designated places and statistical county subdivisions (FUNCSTAT S and others), which have no government and so no website. Website coverage counts only rows where this is true (#2577).
+    description: True when the Census FUNCSTAT is A (active government) or B/C (consolidated). False for census-designated places and statistical county subdivisions (FUNCSTAT S and others), which have no government and so no website. Website coverage counts only rows where this is true (#2577). Also true for a merged city-county's balance place (Nashville, Louisville, Indianapolis), the record people search for that government (#2777).
     required: true
   - id: governing_jurisdiction_id
     name: governing_jurisdiction_id
@@ -138,7 +138,7 @@ schema:
     name: governing_basis
     logicalType: string
     physicalType: text
-    description: 'How governing_jurisdiction_id was chosen: town_or_township or county. Null when it is null.'
+    description: 'How governing_jurisdiction_id was chosen: town_or_township, county, or consolidated_city (a merged city-county county pointing to its city record, #2777). Null when it is null.'
     quality:
     - type: library
       metric: invalidValues
@@ -146,6 +146,7 @@ schema:
         validValues:
         - town_or_township
         - county
+        - consolidated_city
       mustBe: 0
       dimension: conformity
       severity: error
