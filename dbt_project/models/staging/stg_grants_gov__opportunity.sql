@@ -54,6 +54,11 @@ renamed as (
         -- Classification
         nullif(trim(aln), '')                    as aln,
 
+        -- Tagging (#2834): Search2 hits carry neither, so the loader sweeps per code
+        eligibility_codes                        as eligibility_codes,
+        funding_category_codes                   as funding_category_codes,
+        fetched_at                               as fetched_at,
+
         -- Provenance
         data_source                              as data_source,
         raw                                      as raw,
@@ -79,8 +84,19 @@ final as (
         opp_status,
         doc_type,
         aln,
-        -- Derived: is the opportunity still open for application as of today?
-        (close_date is null or close_date >= current_date) as is_open,
+        eligibility_codes,
+        funding_category_codes,
+        fetched_at,
+        -- Derived: open = returned as open (forecasted|posted) by the latest
+        -- `--open` refresh (fetched_at equals the table's newest fetched_at), and
+        -- its close_date has not passed. Rows the latest refresh no longer returns
+        -- are kept but is_open is false; rows never refreshed (fetched_at null) too.
+        (
+            fetched_at is not null
+            and fetched_at = (select max(fetched_at) from renamed)
+            and opp_status in ('forecasted', 'posted')
+            and (close_date is null or close_date >= current_date)
+        ) as is_open,
         data_source,
         raw,
         source_ingested_at,

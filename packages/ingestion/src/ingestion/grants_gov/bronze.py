@@ -35,17 +35,18 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import csv
 import json
 import sys
-from datetime import date, datetime
+from datetime import UTC, date, datetime
+from pathlib import Path
 from typing import Any
-
-from loguru import logger
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from core_lib.db import async_session
 from core_lib.logging import setup_logging
+from loguru import logger
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from .client import DATA_SOURCE, DEFAULT_STATUSES, GrantsGovClient
 
@@ -93,16 +94,34 @@ _CREATE_INDEXES_SQL = (
 
 _TRUNCATE_SQL = text("TRUNCATE TABLE bronze.bronze_grants_gov_opportunity")
 
+# Tagging columns (#2834). Additive only: this mode never drops or deletes rows.
+_ALTER_SQL = (
+    text(
+        "ALTER TABLE bronze.bronze_grants_gov_opportunity "
+        "ADD COLUMN IF NOT EXISTS eligibility_codes TEXT[]"
+    ),
+    text(
+        "ALTER TABLE bronze.bronze_grants_gov_opportunity "
+        "ADD COLUMN IF NOT EXISTS funding_category_codes TEXT[]"
+    ),
+    text(
+        "ALTER TABLE bronze.bronze_grants_gov_opportunity "
+        "ADD COLUMN IF NOT EXISTS fetched_at TIMESTAMPTZ"
+    ),
+)
+
 _INSERT_SQL = text(
     """
     INSERT INTO bronze.bronze_grants_gov_opportunity (
         opportunity_id, opportunity_number, title,
         agency_code, agency_name, open_date, close_date,
-        opp_status, doc_type, aln, data_source, raw
+        opp_status, doc_type, aln, data_source, raw,
+        eligibility_codes, funding_category_codes, fetched_at
     ) VALUES (
         :opportunity_id, :opportunity_number, :title,
         :agency_code, :agency_name, :open_date, :close_date,
-        :opp_status, :doc_type, :aln, :data_source, CAST(:raw AS JSONB)
+        :opp_status, :doc_type, :aln, :data_source, CAST(:raw AS JSONB),
+        :eligibility_codes, :funding_category_codes, :fetched_at
     )
     ON CONFLICT (opportunity_id) DO UPDATE SET
         opportunity_number = EXCLUDED.opportunity_number,
@@ -116,8 +135,12 @@ _INSERT_SQL = text(
         aln                = EXCLUDED.aln,
         data_source        = EXCLUDED.data_source,
         raw                = EXCLUDED.raw,
+        eligibility_codes  = COALESCE(EXCLUDED.eligibility_codes, {t}.eligibility_codes),
+        funding_category_codes =
+            COALESCE(EXCLUDED.funding_category_codes, {t}.funding_category_codes),
+        fetched_at         = COALESCE(EXCLUDED.fetched_at, {t}.fetched_at),
         ingestion_date     = NOW()
-    """
+    """.replace("{t}", TABLE)
 )
 
 
@@ -145,7 +168,7 @@ def parse_grants_date(val: Any) -> date | None:
             continue
     # ISO timestamp fallback (e.g. "2024-10-15T00:00:00Z").
     try:
-        return datetime.fromisoformat(s.replace("Z", "+00:00")).date()
+        return datetime.fromisoformat(s).date()
     except ValueError:
         logger.debug("Unparseable Grants.gov date: {!r}", val)
         return None
@@ -191,7 +214,104 @@ def to_record(hit: dict[str, Any]) -> dict[str, Any]:
         "aln": _first_aln(hit),
         "data_source": DATA_SOURCE,
         "raw": json.dumps(hit),
+        "eligibility_codes": None,
+        "funding_category_codes": None,
+        "fetched_at": None,
     }
+
+
+# --- eligibility / funding-category tagging (#2834) ---------------------------
+
+
+def facet_codes(data: dict[str, Any], key: str) -> list[dict[str, str]]:
+    """Return ``[{value, label}]`` from a Search2 facet list (``eligibilities`` etc.)."""
+    out = []
+    for f in (data.get("data") or {}).get(key) or []:
+        value = _safe_str(f.get("value"))
+        if value:
+            out.append({"value": value, "label": _safe_str(f.get("label")) or value})
+    return out
+
+
+def merge_tags(
+    hits: list[dict[str, Any]],
+    elig_ids: dict[str, set[str]],
+    cat_ids: dict[str, set[str]],
+    fetched_at: datetime,
+) -> list[dict[str, Any]]:
+    """Build bronze records, tagging each id with every code whose query returned it.
+
+    ``elig_ids`` / ``cat_ids`` map code -> set of opportunity ids. Codes are sorted
+    so the arrays are stable; an id in no query gets an empty array (not NULL), so
+    a refreshed row never keeps a stale tag.
+    """
+    elig_by_id: dict[str, set[str]] = {}
+    cat_by_id: dict[str, set[str]] = {}
+    for code, ids in elig_ids.items():
+        for i in ids:
+            elig_by_id.setdefault(i, set()).add(code)
+    for code, ids in cat_ids.items():
+        for i in ids:
+            cat_by_id.setdefault(i, set()).add(code)
+    records: dict[str, dict[str, Any]] = {}
+    for hit in hits:
+        rec = to_record(hit)
+        oid = rec["opportunity_id"]
+        if not oid:
+            continue
+        rec["eligibility_codes"] = sorted(elig_by_id.get(oid, set()))
+        rec["funding_category_codes"] = sorted(cat_by_id.get(oid, set()))
+        rec["fetched_at"] = fetched_at
+        records[oid] = rec
+    return list(records.values())
+
+
+def _write_seed(path: Path, rows: list[dict[str, str]]) -> None:
+    with path.open("w", newline="", encoding="utf-8") as fh:
+        w = csv.writer(fh, lineterminator="\n")
+        w.writerow(["code", "label"])
+        for r in sorted(rows, key=lambda r: r["value"]):
+            w.writerow([r["value"], r["label"]])
+    logger.success("Wrote {:,} rows to {}", len(rows), path)
+
+
+def collect_open_tagged(
+    client: GrantsGovClient, seeds_dir: Path | None
+) -> list[dict[str, Any]]:
+    """Fetch all open opportunities, then one filtered sweep per facet code."""
+    facets = client.search_opportunities(rows=1)
+    elig = facet_codes(facets, "eligibilities")
+    cats = facet_codes(facets, "fundingCategories")
+    logger.info(
+        "Facets: {} eligibility codes, {} funding categories", len(elig), len(cats)
+    )
+    if seeds_dir:
+        _write_seed(seeds_dir / "grants_gov_eligibility.csv", elig)
+        _write_seed(seeds_dir / "grants_gov_funding_category.csv", cats)
+    fetched_at = datetime.now(UTC)
+    hits = list(client.iter_opportunities(opp_statuses=DEFAULT_STATUSES))
+    logger.info("Open opportunities: {:,}", len(hits))
+    elig_ids: dict[str, set[str]] = {}
+    for f in elig:
+        ids = {
+            str(h["id"])
+            for h in client.iter_opportunities(
+                opp_statuses=DEFAULT_STATUSES, eligibilities=f["value"]
+            )
+        }
+        elig_ids[f["value"]] = ids
+        logger.info("eligibility {} ({}): {:,}", f["value"], f["label"], len(ids))
+    cat_ids: dict[str, set[str]] = {}
+    for f in cats:
+        ids = {
+            str(h["id"])
+            for h in client.iter_opportunities(
+                opp_statuses=DEFAULT_STATUSES, funding_categories=f["value"]
+            )
+        }
+        cat_ids[f["value"]] = ids
+        logger.info("category {} ({}): {:,}", f["value"], f["label"], len(ids))
+    return merge_tags(hits, elig_ids, cat_ids, fetched_at)
 
 
 # --- DB ----------------------------------------------------------------------
@@ -200,6 +320,8 @@ def to_record(hit: dict[str, Any]) -> dict[str, Any]:
 async def _prepare_target(session: AsyncSession, truncate: bool) -> None:
     await session.execute(_CREATE_SCHEMA_SQL)
     await session.execute(_CREATE_TABLE_SQL)
+    for alter in _ALTER_SQL:
+        await session.execute(alter)
     for idx in _CREATE_INDEXES_SQL:
         await session.execute(idx)
     if truncate:
@@ -301,6 +423,23 @@ def build_parser() -> argparse.ArgumentParser:
         help="Create the empty bronze table (schema only) and exit",
     )
     parser.add_argument(
+        "--open",
+        action="store_true",
+        help="Refresh all open (forecasted|posted) opportunities; stamps this run's fetched_at",
+    )
+    parser.add_argument(
+        "--tag-codes",
+        action="store_true",
+        help="With --open: one filtered sweep per eligibility / funding-category code",
+    )
+    parser.add_argument(
+        "--seeds-dir",
+        type=Path,
+        default=None,
+        help="With --tag-codes: write grants_gov_eligibility.csv and "
+        "grants_gov_funding_category.csv (code,label) into this directory",
+    )
+    parser.add_argument(
         "--staging", action="store_true", help="Use the Grants.gov staging API"
     )
     return parser
@@ -316,6 +455,13 @@ async def _run(args: argparse.Namespace) -> int:
         return 0
 
     client = GrantsGovClient(use_staging=args.staging)
+    if args.open and args.tag_codes:
+        record_list = collect_open_tagged(client, args.seeds_dir)
+        if args.dry_run:
+            logger.warning("DRY RUN: {:,} records, no DB writes", len(record_list))
+            return 0
+        await load_to_postgres(record_list, truncate=False)
+        return 0
     hits = list(
         client.iter_opportunities(
             keyword=args.keyword,

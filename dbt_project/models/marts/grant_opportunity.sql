@@ -7,9 +7,15 @@
       {'columns': ["agency_code"], 'type': 'btree'}
     ],
     unique_key='opportunity_id',
-    incremental_strategy='delete+insert'
+    incremental_strategy='delete+insert',
+    on_schema_change='append_new_columns',
+    pre_hook="alter table if exists {{ this }} add column if not exists eligibility_codes text[], add column if not exists funding_category_codes text[], add column if not exists fetched_at timestamptz",
+    post_hook="update {{ this }} set is_open = false where is_open and opportunity_id not in (select cast(opportunity_id as text) from {{ ref('stg_grants_gov__opportunity') }} where is_open)"
   )
 }}
+{#- #2834: the new columns are added in place by the pre_hook (dbt-postgres can't append array columns: it emits a bare
+    ARRAY type). Every run re-inserts all rows (no is_incremental filter), so they fill without a full refresh. The post_hook marks
+    rows from earlier loads that this load didn't return as open as closed (kept, never deleted). -#}
 
 /*
     Mart: public.grant_opportunity — one row per Grants.gov federal funding
@@ -47,6 +53,9 @@ select
     cast(doc_type as text)              as doc_type,
     cast(aln as text)                   as aln,
     is_open,
+    eligibility_codes,
+    funding_category_codes,
+    fetched_at,
     'https://www.grants.gov/search-results-detail/' || opportunity_id
                                         as external_url,
     current_timestamp                   as dbt_loaded_at
