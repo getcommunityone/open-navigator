@@ -91,6 +91,7 @@ websites_ranked AS (
                     WHEN 'state_directory' THEN 6
                     WHEN 'uscm'            THEN 7
                     WHEN 'wikidata'        THEN 8
+                    WHEN 'wikipedia'       THEN 9
                     ELSE 99
                 END,
                 website_url
