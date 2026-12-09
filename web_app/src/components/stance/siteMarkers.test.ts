@@ -19,10 +19,10 @@ describe('data center site markers (#2212)', () => {
     expect(drawableSites(sites).map((x) => x.id)).toEqual(['a', 'b', 'c', 'd'])
   })
 
-  it('keys each status drawn, with its count, operating first', () => {
+  it('keys each status drawn, with its count, operating first (marks from #2845)', () => {
     expect(siteKey(drawableSites(sites)).map((i) => [i.key, i.label, i.shape])).toEqual([
       ['site-operating', 'Data center site, operating (1)', 'diamond'],
-      ['site-under_construction', 'Data center site, under construction (1)', 'diamond'],
+      ['site-construction', 'Data center site, under construction (1)', 'triangle'],
       ['site-planned', 'Data center site, planned (2)', 'diamond-outline'],
     ])
     expect(siteKey([])).toEqual([])

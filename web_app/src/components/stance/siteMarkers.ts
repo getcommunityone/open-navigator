@@ -91,6 +91,56 @@ export const SITE_STYLE: Record<SiteStatus, { fill: string; stroke: string; shap
 
 const ORDER: DataCenterStatus[] = ['operating', 'under_construction', 'planned']
 
+/**
+ * #2845: the mark each site is drawn with, so shape (not only colour) says what it is. An operating site whose building
+ * we matched (USA Structures, `hasStructure`) is a square, a building; an operating site without one is a diamond; a
+ * site under construction is a triangle, like a roadwork sign; a planned site is an outline diamond. Only operating sites
+ * get the square, because the building on a planned or under-construction site's spot isn't the data center yet.
+ */
+export type SiteMark = 'building' | 'operating' | 'construction' | 'planned' | 'shelter' | 'job_center'
+export type MarkShape = 'square' | 'diamond' | 'triangle' | 'diamond-outline'
+
+export const MARK_STYLE: Record<SiteMark, { fill: string; stroke: string; shape: MarkShape; words: string }> = {
+  building: { fill: SITE_INK, stroke: '#ffffff', shape: 'square', words: 'operating, building mapped' },
+  operating: { fill: SITE_INK, stroke: '#ffffff', shape: 'diamond', words: 'operating' },
+  construction: { fill: '#52796F', stroke: '#ffffff', shape: 'triangle', words: 'under construction' },
+  planned: { fill: '#ffffff', stroke: SITE_INK, shape: 'diamond-outline', words: 'planned' },
+  shelter: { fill: SHELTER_INK, stroke: '#ffffff', shape: 'diamond', words: 'shelter' },
+  job_center: { fill: JOB_INK, stroke: '#ffffff', shape: 'diamond', words: 'job center' },
+}
+
+export function siteMark(s: Pick<MapSite, 'status' | 'hasStructure'>): SiteMark {
+  switch (s.status) {
+    case 'operating':
+      return s.hasStructure ? 'building' : 'operating'
+    case 'under_construction':
+      return 'construction'
+    case 'planned':
+      return 'planned'
+    case 'shelter':
+      return 'shelter'
+    case 'job_center':
+      return 'job_center'
+    default:
+      return 'operating'
+  }
+}
+
+/** The SVG path of a mark centred on (x, y), `h` from the centre to a corner (the diamond's half-diagonal). */
+export function markPath(shape: MarkShape, x: number, y: number, h: number): string {
+  if (shape === 'square') {
+    const a = h * 0.78
+    return `M${x - a} ${y - a}H${x + a}V${y + a}H${x - a}Z`
+  }
+  if (shape === 'triangle') {
+    const r = h * 1.1
+    return `M${x} ${y - r}L${x + r * 0.95} ${y + r * 0.7}H${x - r * 0.95}Z`
+  }
+  return `M${x} ${y - h}L${x + h} ${y}L${x} ${y + h}L${x - h} ${y}Z`
+}
+
+const MARK_ORDER: SiteMark[] = ['building', 'operating', 'construction', 'planned']
+
 const isDrawn = (status: string | null): status is SiteStatus => status != null && status in SITE_STYLE
 
 export function drawableSites(sites: readonly MapSite[]): (MapSite & { status: SiteStatus; latitude: number; longitude: number })[] {
@@ -103,11 +153,12 @@ export function siteKey(sites: readonly MapSite[]): LegendItem[] {
   if (jobs > 0) return [{ key: 'site-job-center', label: `American Job Center (${jobs.toLocaleString('en-US')})`, color: JOB_INK, shape: 'diamond' }]
   const shelters = sites.filter((s) => s.status === 'shelter').length
   if (shelters > 0) return [{ key: 'site-shelter', label: `Shelter (${shelters.toLocaleString('en-US')})`, color: SHELTER_INK, shape: 'diamond' }]
-  return ORDER.flatMap((st) => {
-    const n = sites.filter((s) => s.status === st).length
+  // #2845: one row per mark drawn, in the marks' own shapes; a mark with no sites gets no row.
+  return MARK_ORDER.flatMap((mk) => {
+    const n = sites.filter((s) => isDrawn(s.status) && siteMark(s) === mk).length
     if (n === 0) return []
-    const style = SITE_STYLE[st]
-    return [{ key: `site-${st}`, label: `Data center site, ${style.words} (${n})`, color: style.shape === 'diamond-outline' ? style.stroke : style.fill, shape: style.shape }]
+    const style = MARK_STYLE[mk]
+    return [{ key: `site-${mk}`, label: `Data center site, ${style.words} (${n})`, color: style.shape === 'diamond-outline' ? style.stroke : style.fill, shape: style.shape }]
   })
 }
 
@@ -130,7 +181,7 @@ export function siteCredit(sites: readonly MapSite[]): string | null {
 export function siteTitle(s: MapSite): string {
   if (s.status === 'job_center') return [s.name, s.city, 'job center'].filter(Boolean).join(' · ')
   if (s.status === 'shelter') return [s.name, s.city, 'shelter'].filter(Boolean).join(' · ')
-  const words = isDrawn(s.status) ? SITE_STYLE[s.status].words : (s.status ?? 'status unknown')
+  const words = isDrawn(s.status) ? MARK_STYLE[siteMark(s)].words : (s.status ?? 'status unknown')
   return [s.name, s.operator, `${words} data center site`].filter(Boolean).join(' · ')
 }
 

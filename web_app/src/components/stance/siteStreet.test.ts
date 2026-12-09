@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { OUTLINE_FILL, OUTLINE_STROKE, FOCUS_ZOOM, LABEL_ZOOM, OUTLINE_CAP, OUTLINE_ZOOM, diamondPinHtml, labelsShown, outlineStyle, outlinesShown, outlinesToFetch } from './siteStreet'
-import { SITE_INK, SITE_STYLE, type MapSite } from './siteMarkers'
+import { CLUSTER_MIN, PIN_HIT, PIN_SIZE, OUTLINE_FILL, OUTLINE_STROKE, FOCUS_ZOOM, LABEL_ZOOM, OUTLINE_CAP, OUTLINE_ZOOM, sitePinHtml, labelsShown, outlineStyle, outlinesShown, outlinesToFetch } from './siteStreet'
+import { MARK_STYLE, SITE_INK, markPath, type MapSite } from './siteMarkers'
 
 const site = (id: string, lon: number, lat: number, status = 'operating', hasStructure = true): MapSite =>
   ({ id, name: id, status, latitude: lat, longitude: lon, operator: null, stateCode: 'TX', sourceName: null, license: null, hasStructure }) as MapSite
@@ -56,11 +56,31 @@ describe('street drill marks (#2563)', () => {
     expect(OUTLINE_FILL).not.toBe(SITE_INK)
     expect(outlineStyle().fillOpacity).toBeGreaterThanOrEqual(0.4)
   })
-  it('pins are the county map diamonds, coloured by status', () => {
-    for (const status of ['operating', 'under_construction', 'planned'] as const) {
-      const html = diamondPinHtml(status)
-      expect(html).toContain('rotate(45deg)')
-      expect(html).toContain(`background:${SITE_STYLE[status].fill}`)
+  it('pins carry the same mark, shape and colours as the state map and the key (#2845)', () => {
+    const cases = [
+      [{ status: 'operating', hasStructure: true }, 'building'],
+      [{ status: 'operating', hasStructure: false }, 'operating'],
+      [{ status: 'under_construction', hasStructure: true }, 'construction'],
+      [{ status: 'planned', hasStructure: false }, 'planned'],
+    ] as const
+    for (const [site, mark] of cases) {
+      const html = sitePinHtml(site)
+      const st = MARK_STYLE[mark]
+      expect(html).toContain(`data-pin-mark="${mark}"`)
+      expect(html).toContain(`fill="${st.fill}"`)
+      expect(html).toContain(`d="${markPath(st.shape, PIN_SIZE / 2, PIN_SIZE / 2, PIN_SIZE / 2 - 2.5)}"`)
     }
+  })
+})
+
+describe('street drill pins are big enough to see and hit (#2831)', () => {
+  it('a 24 px diamond in a hit area of at least 32 px; numbered circles at least 36 px', () => {
+    expect(PIN_SIZE).toBeGreaterThanOrEqual(24)
+    expect(PIN_HIT).toBeGreaterThanOrEqual(32)
+    expect(PIN_HIT).toBeGreaterThan(PIN_SIZE)
+    expect(CLUSTER_MIN).toBeGreaterThanOrEqual(36)
+    const html = sitePinHtml({ status: 'operating', hasStructure: false })
+    expect(html).toContain(`width:${PIN_HIT}px;height:${PIN_HIT}px`)
+    expect(html).toContain(`<svg width="${PIN_SIZE}" height="${PIN_SIZE}"`)
   })
 })

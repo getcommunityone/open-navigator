@@ -1,5 +1,5 @@
 import { useMemo, type KeyboardEvent, type MouseEvent } from 'react'
-import { CLUSTER_FILL, pointsBox, type SiteBox, SITE_STYLE, STATE_BUBBLE_FILL, clusterRadius, clusterSites, clusterTitle, siteTitle, stateBubbleTitle, type MapSite, type SiteStatus, type StateSiteBubble } from './siteMarkers'
+import { CLUSTER_FILL, MARK_STYLE, markPath, siteMark, pointsBox, type SiteBox, STATE_BUBBLE_FILL, clusterRadius, clusterSites, clusterTitle, siteTitle, stateBubbleTitle, type MapSite, type SiteStatus, type StateSiteBubble } from './siteMarkers'
 
 export interface SiteMark {
   site: MapSite & { status: SiteStatus }
@@ -51,10 +51,11 @@ export default function SiteMarks({ marks, unit, near, onPick, onHover, onCluste
       {clusters.map((c) => {
         if (c.members.length === 1) {
           const { site, x, y } = c.members[0]!
-          const st = SITE_STYLE[site.status]
+          const mark = siteMark(site)
+          const st = MARK_STYLE[mark]
           const h = unit * 0.9
           return (
-            <path key={site.id} data-site={site.status} {...handlers([site], siteTitle(site))} d={`M${x} ${y - h}L${x + h} ${y}L${x} ${y + h}L${x - h} ${y}Z`} fill={st.fill} stroke={st.stroke} strokeWidth={unit * 0.22} strokeLinejoin="round">
+            <path key={site.id} data-site={site.status} data-site-mark={mark} {...handlers([site], siteTitle(site))} d={markPath(st.shape, x, y, h)} fill={st.fill} stroke={st.stroke} strokeWidth={unit * 0.22} strokeLinejoin="round">
               <title>{siteTitle(site)}</title>
             </path>
           )

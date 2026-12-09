@@ -168,15 +168,22 @@ jurisdictions have a primary website and which source supplied it. Its denominat
   `int_jurisdiction_websites`, the mart and the `dq_*` rollups, then re-runs the export, so the page no longer goes weeks
   stale.
 
-Measured 2026-12-09 on the local warehouse, real governments with a primary website:
+Measured 2026-12-09 on the local warehouse, real governments with a primary website. The first column is from the
+#2759 change; the second is after the Wikipedia, league-directory and Texas sources (#2758, #2757, #2789, #2824) and
+the export refresh (#2844):
 
-| Type | Governments | With a website |
-|---|---|---|
-| County | 3,145 | 3,072 |
-| Municipality (cities, villages, boroughs) | 19,467 | 12,137 |
-| Township (towns and townships) | 16,203 | 1,735 |
-| School district | 10,872 | 9,946 |
-| State | 52 | 52 |
+| Type | Governments | #2759 | 9 Dec, evening |
+|---|---|---|---|
+| County | 3,145 | 3,072 | 3,098 (98.5%) |
+| Municipality (cities, villages, boroughs) | 19,467 | 12,137 | 15,400 (79.1%) |
+| Township (towns and townships) | 16,203 | 1,735 | 6,628 (40.9%) |
+| School district | 10,872 | 9,946 | 9,946 (91.5%) |
+| State | 52 | 52 | 52 |
+
+The "Primary URL by source" card counts `wikipedia` and `owner_lookup` since #2844 (`primary_from_wikipedia`,
+`primary_from_owner_lookup` in the `dq_jurisdiction_mapping_summary*` rollups). On 9 December Wikipedia was the primary
+source for 2,861 municipalities and 4,079 townships. The page's JSON is gitignored and local: it is current only after
+the export runs.
 
 Before this change the page counted every census place: municipalities read 12,709 of 32,333 and townships were absent.
 
@@ -266,6 +273,15 @@ Read 9 December 2026: Wisconsin 886 rows, 875 with a website after that check, 8
 with a website, 576 with a GEOID (the Village of Ateres, incorporated after the Census list, has none). Active
 governments with a website: Wisconsin towns 833 to 969 of 1,243, New York villages 519 to 523 of 533 (New York cities
 were already 62 of 62). Three Wisconsin villages (377 to 374) lost a URL that belongs to the town of the same name.
+
+## Texas league city websites (#2824)
+
+`bronze.bronze_tml_city` (the Texas Municipal League directory, #2520, loaded in full under #2809) gives 997 Texas city
+websites. `int_jurisdiction_websites` adds them as `website_source = 'league'` (`website_record_key = 'tml|' ||
+tml_city_id`), matched to the one active Texas Census place whose name equals the TML name without its "City/Town/
+Village of" prefix, comparing letters and digits only. On 9 December 2026, 984 matched one place; 5 matched two and 8
+matched none, and those are left out. Active Texas governments with a website: cities 871 to 881 of 970, towns 170
+to 176 of 232, villages 18 to 20 of 22 (most cities already had one from another source).
 
 ## Read next
 

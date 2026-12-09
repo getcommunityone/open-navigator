@@ -107,6 +107,17 @@
   text-decoration: none;
   display: inline-block;
 }
+/* #2832: the title's ⓘ rides in its last word's no-wrap span; its panel still wraps. On the topic's last word it sits
+   above the unseen select, so it takes its own click. */
+.home-place-nowrap .how-calculated,
+.home-topic-last .how-calculated {
+  white-space: normal;
+  text-decoration: none;
+}
+.home-topic-blank .how-calculated {
+  position: relative;
+  z-index: 1;
+}
 .home-topic-select {
   position: absolute;
   inset: 0;

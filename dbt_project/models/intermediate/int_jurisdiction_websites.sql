@@ -1113,6 +1113,44 @@ owner_lookup_rows AS (
 {%- endif %}
 ),
 
+-- #2824: Texas Municipal League directory city websites (bronze_tml_city, #2520), matched to the one active Texas
+-- Census place whose name equals the TML name without its "City/Town/Village of" prefix (letters and digits only).
+-- Ambiguous or unmatched names are left out. Ranked with the other league directories.
+tml_city_candidates AS (
+    SELECT
+        c.tml_city_id, c.website_url, j.jurisdiction_id, j.jurisdiction_type, j.name, j.state_code, j.state,
+        COUNT(*) OVER (PARTITION BY c.tml_city_id) AS n_matches
+    FROM {{ source('bronze', 'bronze_tml_city') }} c
+    JOIN {{ ref('int_jurisdictions') }} j
+        ON j.state_code = 'TX'
+       AND j.jurisdiction_type = 'municipality'
+       AND j.funcstat IN ('A', 'B', 'C', 'G')
+       AND LOWER(REGEXP_REPLACE(j.name, '[^a-zA-Z0-9]', '', 'g'))
+           = LOWER(REGEXP_REPLACE(REGEXP_REPLACE(c.name, '^(city|town|village) of (the )?', '', 'i'), '[^a-zA-Z0-9]', '', 'g'))
+    WHERE c.website_url ~* '^https?://[^/]+\.[^/]+'
+),
+
+tml_city_rows AS (
+    SELECT
+        'tml|' || t.tml_city_id                                          AS website_record_key,
+        'league'                                                         AS website_source,
+        NULLIF(LOWER(TRIM((regexp_match(regexp_replace(t.website_url, '^https?://', '', 'i'), '^([^/?#]+)'))[1])), '')
+                                                                         AS domain_name,
+        TRIM(t.website_url)                                              AS website_url,
+        CAST(NULL AS VARCHAR)                                            AS domain_type,
+        t.jurisdiction_type                                              AS jurisdiction_category,
+        t.name                                                           AS organization_name,
+        CAST(NULL AS VARCHAR)                                            AS agency,
+        CAST(NULL AS VARCHAR)                                            AS city,
+        t.state_code,
+        t.state,
+        t.jurisdiction_id,
+        CURRENT_TIMESTAMP                                                AS ingestion_date,
+        CURRENT_TIMESTAMP                                                AS transformed_at
+    FROM tml_city_candidates t
+    WHERE t.n_matches = 1
+),
+
 combined AS (
     SELECT * FROM gsa_rows
     UNION ALL
@@ -1137,6 +1175,8 @@ combined AS (
     SELECT * FROM state_directory_rows
     UNION ALL
     SELECT * FROM wikipedia_rows
+    UNION ALL
+    SELECT * FROM tml_city_rows
     UNION ALL
     SELECT * FROM owner_lookup_rows
 ),
