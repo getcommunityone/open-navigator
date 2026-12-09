@@ -129,3 +129,53 @@ models:
         tests:
           - accepted_values:
               values: ['named_in_passage', 'nearby_site']
+
+unit_tests:
+  # #2904: both sources in one table; Open Publica rows are keyed apart from YouTube (source in the hash), carry the
+  # meeting_id, and use 'openpublica:' || meeting_id as video_id. YouTube ids keep their original hash.
+  - name: dc_mention_youtube_and_openpublica_keys
+    model: data_center_meeting_mention
+    given:
+      - input: ref('int_data_center_transcript__passage')
+        format: csv
+        fixture: dc_mention_yt_passage_fixture
+      - input: ref('int_data_center_openpublica__passage')
+        format: sql
+        rows: |
+          select 'op-only'::text as meeting_id, 0::int as passage_index, 30::numeric as start_seconds,
+                 'Residents spoke against the proposed data center on Elm Street.'::text as passage_text
+      - input: ref('event_youtube_with_jurisdiction')
+        format: sql
+        rows: |
+          select 'ytvid1'::text as video_id, 'https://www.youtube.com/watch?v=ytvid1'::text as video_url,
+                 'Council meeting'::text as title, '2026-05-01'::date as event_date,
+                 null::text as jurisdiction_id, 'Tuscaloosa'::text as jurisdiction_name, 'AL'::text as state_code
+      - input: ref('meeting_openpublica')
+        format: sql
+        rows: |
+          select 'op-only'::text as meeting_id, null::text as video_url,
+                 'https://www.openpublica.com/meetings/op-only'::text as openpublica_url,
+                 'Planning Board'::text as title, '2026-06-02'::date as meeting_date,
+                 null::text as jurisdiction_id, 'Mobile'::text as jurisdiction_name, 'AL'::text as state_code
+      - input: ref('data_center_site')
+        format: sql
+        rows: |
+          select null::text as data_center_site_id, null::text as site_name, null::text as state_code,
+                 null::text as owner, null::text as project, null::text as source where false
+      - input: ref('int_data_center_site__jurisdiction')
+        format: sql
+        rows: |
+          select null::text as jurisdiction_id, null::text as data_center_site_id where false
+      - input: ref('jurisdictions')
+        format: sql
+        rows: |
+          select null::text as jurisdiction_id, null::text as name where false
+    expect:
+      rows:
+        - {data_center_meeting_mention_id: 7b972bb373bcee27e1e2d2dc61575945, source: youtube, meeting_id: null,
+           video_id: ytvid1, video_url: "https://www.youtube.com/watch?v=ytvid1", meeting_title: Council meeting,
+           state_code: AL, state: Alabama, passage_index: 0}
+        - {data_center_meeting_mention_id: 72b6b757e7c66687cdc5ee8823900294, source: openpublica, meeting_id: op-only,
+           video_id: "openpublica:op-only", video_url: "https://www.openpublica.com/meetings/op-only",
+           meeting_title: Planning Board, state_code: AL, state: Alabama, passage_index: 0}
+

@@ -234,6 +234,33 @@ Owner, 2026-12-07: the map should drill down like the Data explorer map, on the 
   `applyPlace` in `DataStories`, `DataStory` and `TopicStory`.
 - When the story already speaks for the state, there is no bar and no story link: the reader is already in that story.
 
+## Open Publica as a second source (#2904)
+
+The data center marts read two sources, not one. `data_center_meeting_mention` holds YouTube transcripts
+(`source = 'youtube'`) and Open Publica transcripts (`source = 'openpublica'`, from
+`bronze.bronze_openpublica_transcript`, with place, date and title from `meeting_openpublica`). Open Publica rows
+carry `meeting_id`, and their `video_id` is `'openpublica:' || meeting_id`, so every reader that counts distinct
+`video_id` (the home card's Meetings, the county map, the lean joins) counts them without a change. The key of an Open
+Publica passage is `md5('openpublica|' || meeting_id || '|' || passage_index)`; YouTube keys keep their old hash.
+
+**A meeting on both counts once.** An Open Publica meeting whose `video_id` is a YouTube recording we already read
+(`int_data_center_transcript__passage`) is left out of the Open Publica rows, so it shows as its YouTube reading.
+
+**Votes.** `data_center_decision` and `data_center_meeting_position` also hold Open Publica rows (`event_meeting_id`
+null): a recorded vote counts when its own wording says a data center word, or a public comment that does is linked to
+it (`int_data_center_openpublica__vote`). The Votes tile sums the tallies that record both a yes and a no count.
+
+**Public comments.** An Open Publica meeting has no Jev screen, so `data_center_meeting_lean` reads its sided public
+comments (`openpublica_meeting_comment`: the side comes from the wording rule or Jev, #2779) that say a data center
+word, officials left out (`is_official`). `public_lean` is the side with more comments (`mixed` on a tie) and
+`public_lean_p` is that side's share, so the same 0.7 rule as Jev's applies. `reading_source` says which reading a row
+is (`jev` or `openpublica_comments`); a meeting Jev screened keeps Jev's. A meeting with no sided comment has no
+reading rather than a "silent" one. Speaker names are never in these marts; where the position mart counts people,
+they are the "First L." names Open Publica's comments are served with.
+
+**Shares.** `recorded_meeting_year` already counts Open Publica transcripts (#2596), so a data center share of
+recorded meetings has them in the numerator and the denominator alike.
+
 ## Limits
 
 - It is a classifier's reading of a transcript. A meeting can be misread; the hover line says "AI reading" and the

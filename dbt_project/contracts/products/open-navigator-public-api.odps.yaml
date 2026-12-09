@@ -634,7 +634,7 @@ outputPorts:
   version: 1.0.0
   contractId: open-navigator-public-data_center_meeting_lean
   type: table
-  description: 'One row per data center meeting video in a US state (in data_center_meeting_mention; #1772 leaves out recordings with no state, so the nation''s counts are the states'' sum) with a Jev screen under the current question version.'
+  description: 'One row per data center meeting in a US state (video_id is the meeting key: a YouTube id, or ''openpublica:'' || meeting_id, #2904; in data_center_meeting_mention; #1772 leaves out recordings with no state, so the nation''s counts are the states'' sum) with a Jev screen under the current question version.'
 - name: topic_meeting_lean
   version: 1.0.0
   contractId: open-navigator-public-topic_meeting_lean

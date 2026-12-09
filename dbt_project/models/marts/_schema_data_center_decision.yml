@@ -109,3 +109,48 @@ models:
           - relationships:
               to: ref('meeting_openpublica')
               field: meeting_id
+
+unit_tests:
+  # #2904: Open Publica votes become decision rows, keyed by the vote id, with no event_meeting_id.
+  - name: dc_decision_openpublica_votes
+    model: data_center_decision
+    given:
+      - input: ref('int_preferred_event_analysis')
+        format: sql
+        rows: |
+          select null::integer as analysis_id where false
+      - input: ref('event_meeting')
+        format: sql
+        rows: |
+          select null::integer as event_meeting_id, null::text as video_id, null::text as meeting_date,
+                 null::text as event_date, null::text as jurisdiction_name, null::text as state_code,
+                 null::text as state, null::timestamp as extracted_at where false
+      - input: ref('event_decision')
+        format: sql
+        rows: |
+          select null::text as event_decision_id, null::integer as analysis_id, null::text as decision_id,
+                 null::text as headline, null::text as decision_statement, null::text as outcome,
+                 null::jsonb as vote_tally, null::timestamp as extracted_at where false
+      - input: ref('event_uncontested_item')
+        format: sql
+        rows: |
+          select null::text as event_uncontested_item_id, null::integer as event_meeting_id, null::text as item_id,
+                 null::text as headline, null::text as outcome, null::text as vote where false
+      - input: ref('int_data_center_openpublica__vote')
+        format: sql
+        rows: |
+          select 'v1'::text as openpublica_meeting_vote_id, 'm1'::text as meeting_id, 'openpublica:m1'::text as meeting_key,
+                 'Data center rezoning'::text as item_label, 'approved'::text as outcome, 5::integer as votes_for,
+                 2::integer as votes_against, '2026-06-01'::date as meeting_date, 'Mobile'::text as jurisdiction_name,
+                 'AL'::text as state_code, 'https://www.openpublica.com/meetings/m1'::text as video_url
+          union all
+          select 'v2', 'm1', 'openpublica:m1', 'Data center moratorium', 'approved', 4, 0, '2026-06-01'::date, 'Mobile', 'AL',
+                 'https://www.openpublica.com/meetings/m1'
+    expect:
+      rows:
+        - {data_center_decision_id: v1, event_meeting_id: null, contested: true, votes_for: 5, votes_against: 2,
+           vote_side: for, video_id: "openpublica:m1", source: openpublica, meeting_id: m1, state_code: AL, state: Alabama}
+        - {data_center_decision_id: v2, event_meeting_id: null, contested: false, votes_for: 4, votes_against: 0,
+           vote_side: against, video_id: "openpublica:m1", source: openpublica, meeting_id: m1, state_code: AL,
+           state: Alabama}
+

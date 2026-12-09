@@ -141,3 +141,61 @@ models:
         tests:
           - accepted_values:
               values: ['jev', 'openpublica_comments']
+
+unit_tests:
+  # #2904: an Open Publica meeting is read from its sided public comments on a data center: officials are not the
+  # public, a comment with no data center words doesn't count, a tie is mixed, and a meeting Jev screened keeps Jev's.
+  - name: dc_lean_openpublica_comments_keep_jev
+    model: data_center_meeting_lean
+    given:
+      - input: ref('stg_jev__transcript_screen')
+        format: sql
+        rows: |
+          select 'ytvid1'::text as video_id, true as is_current_question_version,
+                 'mostly_supported'::text as dc_public_lean, 0.9::numeric as dc_public_lean_p,
+                 'mostly_supportive'::text as dc_official_lean, 0.9::numeric as dc_official_lean_p,
+                 'approved'::text as dc_outcome, 0.9::numeric as dc_outcome_p, 0.9::numeric as dc_project_approved_p,
+                 'v1'::text as question_version, '2026-01-01 00:00:00+00'::timestamptz as screened_at
+      - input: ref('data_center_meeting_mention')
+        format: sql
+        rows: |
+          select 'youtube'::text as source, 'ytvid1'::text as video_id, 'AL'::text as state_code,
+                 null::text as jurisdiction_id, 'Tuscaloosa'::text as jurisdiction_name,
+                 '2026-05-01'::date as meeting_date, 0::int as passage_index
+          union all
+          select 'openpublica', 'openpublica:m-against', 'AL', null, 'Mobile', '2026-06-01'::date, 0
+          union all
+          select 'openpublica', 'openpublica:m-official-only', 'AL', null, 'Mobile', '2026-06-02'::date, 0
+          union all
+          select 'openpublica', 'openpublica:m-tie', 'AL', null, 'Mobile', '2026-06-03'::date, 0
+      - input: ref('meeting_openpublica')
+        format: sql
+        rows: |
+          select 'm-against'::text as meeting_id, null::text as video_id, '2026-06-01 00:00:00+00'::timestamptz as ingested_at
+          union all select 'm-official-only', null, '2026-06-02 00:00:00+00'::timestamptz
+          union all select 'm-tie', null, '2026-06-03 00:00:00+00'::timestamptz
+          union all select 'm-on-youtube', 'ytvid1', '2026-06-04 00:00:00+00'::timestamptz
+      - input: ref('openpublica_meeting_vote')
+        format: sql
+        rows: |
+          select null::text as openpublica_meeting_vote_id, null::text as outcome_text where false
+      - input: ref('openpublica_meeting_comment')
+        format: sql
+        rows: |
+          select 'm-against'::text as meeting_id, 'against'::text as side, false as is_official,
+                 'Ana T. opposed the data center.'::text as comment_text, null::text as openpublica_meeting_vote_id
+          union all select 'm-against', 'against', false, 'Bo C. said no to the data centers.', null
+          union all select 'm-against', 'for', false, 'Cy D. supported the data center.', null
+          union all select 'm-against', 'for', false, 'Di E. supported the parking lot.', null
+          union all select 'm-official-only', 'against', true, 'Councilmember opposed the data center.', null
+          union all select 'm-tie', 'against', false, 'Ed F. opposed the data center.', null
+          union all select 'm-tie', 'for', false, 'Flo G. supported the data center.', null
+          union all select 'm-on-youtube', 'against', false, 'Gus H. opposed the data center.', null
+    expect:
+      rows:
+        - {video_id: ytvid1, public_lean: mostly_supported, reading_source: jev, public_against: false}
+        - {video_id: "openpublica:m-against", public_lean: mostly_opposed, reading_source: openpublica_comments,
+           public_against: false}
+        - {video_id: "openpublica:m-tie", public_lean: mixed, reading_source: openpublica_comments,
+           public_against: false}
+
