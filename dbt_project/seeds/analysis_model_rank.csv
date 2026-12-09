@@ -1,0 +1,5 @@
+ai_model,model_rank
+gemini-2.5-flash,1
+claude-haiku-5-5,2
+gemini-2.5-flash-lite,3
+deepseek-flash,4

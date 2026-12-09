@@ -4,9 +4,12 @@
     incremental_strategy='append',
     full_refresh=false,
     on_schema_change='ignore',
-    tags=['marts', 'event-extraction', 'ai']
+    tags=['marts', 'event-extraction', 'ai'],
+    post_hook=["{{ trim_to_best_model() }}"]
   )
 }}
+-- depends_on: {{ ref('analysis_model_rank') }}
+-- #2699: the post_hook keeps one model per meeting, the best-ranked (seed analysis_model_rank).
 
 /*
 public.event_place — places the AI extracted/geocoded from analyzed events.

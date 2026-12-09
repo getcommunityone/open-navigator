@@ -11,20 +11,37 @@ serving tables keep **one** decision set per meeting ([#519](https://github.com/
 
 ## Rule
 
-`int_preferred_event_analysis` picks one analysis id per `event_id`:
+The ranking is the owner's, in the seed `dbt_project/seeds/analysis_model_rank.csv`
+([#2699](https://github.com/getcommunityone/open-navigator/issues/2699), 2026-12-08). It replaced the
+Gemini > Gemma > other pattern of #519:
 
-1. **Gemini-family** models (`ai_model` contains `gemini`) win over
-2. **Gemma** (`ai_model` contains `gemma`), which wins over
-3. any other model.
+| Rank | Model |
+|---|---|
+| 1 | gemini-2.5-flash |
+| 2 | claude-haiku-5-5 |
+| 3 | gemini-2.5-flash-lite |
+| 4 | deepseek-flash |
 
-Ties break by newest `created_at`, then highest analysis `id`.
+A model not in the seed ranks after all of these. Ties break by newest `created_at`, then highest analysis `id`.
+To change the order, edit the seed and rebuild the event marts.
 
-`event_meeting` and `event_decision` only join that preferred analysis, so a
-Gemma import for a video that already has Gemini does not add a second meeting
-or a second decision set on the site.
+## How it is applied
 
-## Rebuild note
+- **Bronze keeps every model's analysis.** Nothing is deleted from `bronze_events_analysis_ai`.
+- **`int_preferred_event_analysis`** picks one analysis per meeting by the seed. The child marts (`event_decision`,
+  `event_person`, `event_place`, `event_topic`, `event_bill`, `event_financial_item`) admit only that analysis.
+  Since #2691 a child finds its meeting through the video, so a better analysis that arrives after the meeting was
+  first built is admitted too.
+- **Each child mart trims itself after every build** (post_hook `trim_to_best_model`). Per meeting it keeps the
+  rows of the best-ranked model it holds and removes the lower-ranked rows. A meeting is never emptied: a model's
+  rows go only when a better model's rows for that meeting are present.
+- **`event_meeting` refreshes its summary** (post_hook `refresh_meeting_to_best_model`) when the preferred
+  analysis comes from a better-ranked model than the one the row was built from. The meeting keeps its id and
+  `extracted_at`.
 
-`event_meeting` / `event_decision` are append-only. After deploying this rule,
-rebuild (or prune non-preferred `analysis_id` rows) so older dual loads leave
-`public`. New increments only insert the preferred analysis.
+## Known gap
+
+A child mart only receives rows newer than its incremental watermark. If a better analysis is older than the
+watermark (loaded before the mart's last build), its rows never arrive, so the meeting keeps the lower model's child
+rows while its summary may already come from the better one. Re-extracting that analysis (a newer `extracted_at`)
+brings its rows in.

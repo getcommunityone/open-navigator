@@ -15,7 +15,8 @@ sets for the same meeting.
 
 Selection rule (documented in
 web_docs/docs/development/analysis-model-preference.md):
-  1. Prefer Gemini-family models over Gemma over anything else
+  1. The owner's model ranking in seed analysis_model_rank (#2699; it replaced the
+     Gemini > Gemma > other pattern of #519). Unlisted models rank last.
   2. Tie-break: newest created_at, then highest analysis id
 */
 
@@ -33,15 +34,12 @@ from (
         row_number() over (
             partition by event_id
             order by
-                case
-                    when lower(coalesce(ai_model, '')) like '%gemini%' then 1
-                    when lower(coalesce(ai_model, '')) like '%gemma%' then 2
-                    else 3
-                end,
+                -- Owner's ranking, seed analysis_model_rank (#2699); unlisted models last.
+                {{ analysis_model_rank_of('b.ai_model') }},
                 created_at desc nulls last,
                 id desc
         ) as _rn
-    from {{ source('bronze', 'bronze_events_analysis_ai') }}
+    from {{ source('bronze', 'bronze_events_analysis_ai') }} b
     where structured_analysis is not null
       and {{ is_publishable_governance_analysis('structured_analysis') }}
 ) ranked

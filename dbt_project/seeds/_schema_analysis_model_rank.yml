@@ -1,0 +1,19 @@
+version: 2
+
+seeds:
+  - name: analysis_model_rank
+    config:
+      column_types:
+        ai_model: text
+        model_rank: integer
+    description: >
+      Owner's ranking of the AI models that analyze meetings (#2699, 2026-12-08), 1 = best. When a meeting has
+      analyses from several models, the site shows only the best-ranked one. A model not listed ranks after every
+      listed model; ties go to the newest analysis. Edit the order here, then rebuild the event marts.
+    columns:
+      - name: ai_model
+        description: "Model id as stored in bronze_events_analysis_ai.ai_model and source_ai_model."
+        tests: [unique, not_null]
+      - name: model_rank
+        description: "1 is the best model."
+        tests: [unique, not_null]
