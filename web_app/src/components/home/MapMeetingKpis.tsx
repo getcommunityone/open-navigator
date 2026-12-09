@@ -15,6 +15,8 @@ export interface MapKpi {
 export interface MapKpis {
   first: MapKpi
   second: MapKpi
+  /** #2712: drilled only: the meetings that took a side for the area the card reads (the state, or the hovered county). */
+  sided?: { value: string; label: string } | null
   /** The whole pair as one sentence, for the title attribute and screen readers. */
   words: string
 }
@@ -28,9 +30,9 @@ export function nationalKpis(total: number | null, hoverName: string | null, hov
 }
 
 /** Drilled: the state's meetings, and the hovered (else the page's own) county's. */
-export function drilledKpis(k: { stateName: string; stateCount: number | null; countyName: string | null; countyCount: number | null }): MapKpis {
+export function drilledKpis(k: { stateName: string; stateCount: number | null; countyName: string | null; countyCount: number | null; sided?: { value: string; label: string } | null }): MapKpis {
   const second: MapKpi = { count: k.countyCount, label: k.countyName ? `in ${k.countyName}` : 'in a county: point at one' }
-  return { first: { count: k.stateCount, label: `meetings in ${k.stateName}` }, second, words: `${fmt(k.stateCount)} meetings in ${k.stateName}, ${fmt(k.countyCount)} in ${k.countyName ?? 'the hovered county'}` }
+  return { first: { count: k.stateCount, label: `meetings in ${k.stateName}` }, second, sided: k.sided ?? null, words: `${fmt(k.stateCount)} meetings in ${k.stateName}, ${fmt(k.countyCount)} in ${k.countyName ?? 'the hovered county'}` }
 }
 
 /** The county's count: the sum of its placed meetings once the places are in (0 when none), "—" before. */
@@ -51,6 +53,12 @@ export default function MapMeetingKpis({ kpis, subject }: { kpis: MapKpis; subje
         <span className="text-3xl font-bold leading-none text-stone-900" data-kpi-value="">{fmt(kpis.second.count)}</span>
         <span className="mt-1 min-w-0 truncate text-sm font-normal text-stone-700" data-kpi-label="">{kpis.second.label}</span>
       </span>
+      {kpis.sided && (
+        <span className="inline-flex flex-col" data-kpi="sided">
+          <span className="text-3xl font-bold leading-none text-stone-900" data-kpi-value="">{kpis.sided.value}</span>
+          <span className="mt-1 text-sm font-normal text-stone-700" data-kpi-label="">{kpis.sided.label}</span>
+        </span>
+      )}
     </span>
   )
 }
