@@ -100,7 +100,12 @@ export default function SiteBuildingDialog({ site, onClose }: { site: MapSite; o
               <p className="stance-note">{OUTLINE_CREDIT}</p>
             </div>
           )}
-          {!site.hasStructure && <p className="stance-note">No building outline matched this site; the dot is its reported point.</p>}
+          {!site.hasStructure && (
+            <div data-building-none="">
+              <h3>The building</h3>
+              <p>We couldn't match a building to this site, so the map shows the point the source reported. Use the satellite view to look around it.</p>
+            </div>
+          )}
           {reported ? (
             <p>{site.sourceUrl ? <a href={site.sourceUrl} target="_blank" rel="noopener noreferrer">{reported}</a> : reported}</p>
           ) : site.sourceUrl ? (
