@@ -34,13 +34,15 @@ normalized as materialized (
         *,
         case
             when cleaned ~ '(^| )(county|parish)( |$)' then 'county'
+            -- #2555: "Baldwin Township" (Minnesota's township list) names a town, not a city
+            when cleaned ~ '^township of | township$' then 'town'
             when cleaned ~ '^(city|town|village) of | (city|town|village)$' then 'city'
         end as kind_hint,
         replace(
             regexp_replace(
                 regexp_replace(trim(cleaned),
                     '^(city|town|village|county|borough|township|municipality|parish) of ', ''),
-                ' (county|parish|borough|city|town|village|municipality)$', ''),
+                ' (county|parish|borough|city|township|town|village|municipality)$', ''),
             ' ', '') as name_key
     from links
 ),
@@ -56,7 +58,7 @@ jur as materialized (
             regexp_replace(
                 regexp_replace(lower(regexp_replace(regexp_replace(name, '[.'']', '', 'g'), '[^a-zA-Z0-9]+', ' ', 'g')),
                     '^(city|town|village|county|borough|township|municipality|parish) of ', ''),
-                ' (county|parish|borough|city|town|village|municipality)$', ''),
+                ' (county|parish|borough|city|township|town|village|municipality)$', ''),
             ' ', '') as name_key,
         (jurisdiction_type in ('municipality', 'county')) as preferred
     -- #2585: read int_jurisdictions, not the jurisdictions mart, because the mart now reads these matches
@@ -74,7 +76,8 @@ candidates as materialized (
      and length(n.name_key) >= 3
      and (n.kind_hint is null
           or (n.kind_hint = 'county' and j.jurisdiction_type = 'county')
-          or (n.kind_hint = 'city' and j.jurisdiction_type in ('city', 'town')))
+          or (n.kind_hint = 'city' and j.jurisdiction_type in ('city', 'town'))
+          or (n.kind_hint = 'town' and j.jurisdiction_type = 'town'))
 ),
 
 -- unambiguous: exactly one preferred candidate, or no preferred and exactly one candidate
