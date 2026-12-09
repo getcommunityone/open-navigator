@@ -105,8 +105,15 @@ When you design or change anything a person sees, simplicity and usability come 
   choice carries from the national map into a state (#2407). Never more than one of those three.
 - **No colour without data.** If a colour or layer carries little or no data (for example, no public comments), drop
   it rather than explain it in the key.
-- **Plain words.** Say a rank as a rank ("the most of any state for its population"). Put the method, such as a rate
-  per 100,000, in a note.
+- **Plain words up front, the technical description behind the ⓘ (owner, #2708).** Say what we found in the plainest
+  words we can, the way a neighbour would ("[State] talks about [topic] more than any other state"). The measure (for
+  example the share of recorded meetings), the numbers, the source and what our coverage leaves out go behind the ⓘ
+  next to it (`HowCalculated`, #2597), never in the headline.
+- **Prove every claim (owner, #2708).** A headline, rank, comparison or trend we show must follow from our own data,
+  measured the way `CLAUDE.md` requires: places and years compare on the share of recorded meetings, never on raw
+  counts or per-person rates, which rank our coverage. Every claim has an ⓘ with its proof. If we can't prove it yet
+  (thin coverage, untagged sources, a measure that ranks our recording rather than the place), don't say it: show the
+  plain count, and keep the rule off until we can (#2676, #2707).
 - **The home numbers card stays (owner, #2630).** On desktop, the home page's left column always shows the numbers card
   with its KPI rows (Coming up, Votes, State bills, Ballot measures, News, Data center sites), on the national map, a
   drilled state, the page's own place, and while a state or county is hovered.
