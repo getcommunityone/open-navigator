@@ -1157,6 +1157,18 @@ export function withTopicBlank(template: StoryTitlePart[], topic: string): Story
   return typeof head === 'string' ? ['On ', T, `: ${head}`, ...rest] : ['On ', T, ': ', ...template]
 }
 
+/**
+ * #2740 (owner: every meeting count on one KPI strip): a plain-volume headline without its count, for a page whose KPI strip
+ * already shows it ("Alabama talked about data centers in 89 meetings." → "Alabama talked about data centers."). The number
+ * stays on the strip and behind the headline's i. Any other caption is returned unchanged.
+ */
+export function withoutHeadlineCount(caption: Caption): Caption {
+  if (caption.kind !== 'volume') return caption
+  const last = caption.template[caption.template.length - 1]
+  if (typeof last !== 'string' || !/ in [\d,]+ meetings?\.$/.test(last)) return caption
+  return { ...caption, template: [...caption.template.slice(0, -1), last.replace(/ in [\d,]+ meetings?\.$/, '.')] }
+}
+
 export function captionText(caption: Caption, topic: string): string {
   return caption.template.map((p) => (typeof p === 'string' ? p : p.blank === 'place' ? caption.place : topic)).join('')
 }

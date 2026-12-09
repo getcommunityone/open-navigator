@@ -10,7 +10,7 @@ import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import { fetchTopicCaptionFacts, fetchTopicStates } from '../../api/topics'
 import { useTopicReading } from '../../hooks/useTopicReading'
 import { DEFAULT_SIDE } from './readingKey'
-import { CAPTION_COPY, captionSubhead, captionText, isLongTitle, pickCaption, storyStartLabel, strongVerbNote } from '../../utils/storyCaption'
+import { CAPTION_COPY, captionSubhead, captionText, isLongTitle, pickCaption, storyStartLabel, strongVerbNote, withoutHeadlineCount } from '../../utils/storyCaption'
 import '../../styles/story-actions.css'
 import { askedStory as askedStoryOf, showsOtherStory, withStory } from '../../utils/homeTopic'
 import { storyTopicOptions } from '../../utils/storyNav'
@@ -110,14 +110,19 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
   const phone = useMediaQuery(HOME_CARD_PHONE_QUERY)
   const heroLine = phone ? placeScope.resolved.heroLine : null
   const titleSaysCount = !phone && placeScope.resolved.heroLine != null
-  const dcSubhead0 = titleSaysCount ? null : (heroLine ?? placeScope.resolved.reason) ?? captionSubhead(dcCaption, 'data-centers', scope)
+  // #2740: a plain-volume headline gives the count ("Alabama talked about data centers in 89 meetings."). On a wide screen the
+  // KPI strip above the map says it, so the headline drops it; on a phone the headline keeps it and the line under Start
+  // ("Alabama had 89 meetings on data centers.") is not said again.
+  const phoneHeadlineSaysCount = phone && dcCaption.kind === 'volume' && placeScope.resolved.heroLine != null
+  const dcCaptionShown = phone ? dcCaption : withoutHeadlineCount(dcCaption)
+  const dcSubhead0 = titleSaysCount || phoneHeadlineSaysCount ? null : (heroLine ?? placeScope.resolved.reason) ?? captionSubhead(dcCaption, 'data-centers', scope)
   const dcTopic = CAPTION_COPY['data-centers']!.topic
   // #2493: when the paragraph already gives the shown scope's meeting count ("so this shows Alabama (89 meetings)"), the grey line is not said again.
   const subheadSaysCount = (sub: string | null, basis: string | null): boolean => {
     const counts = splitBasis(basis).lead.match(/\d[\d,]*(?= meetings?)/g)
     return Boolean(sub && counts && counts.length > 0 && counts.every((n) => sub.includes(`${n} meeting`)))
   }
-  const dcTitle = captionText(dcCaption, dcTopic)
+  const dcTitle = captionText(dcCaptionShown, dcTopic)
   // Which story the card shows (#1025): Data centers by default; Browse topics switches it, carried as ?story= so a
   // refresh, a deep link or Back keeps it (CLAUDE.md, scope via the URL).
   // How the topic pills are ordered (#1498): URL so refresh / deep-link keep the user's sort.
@@ -324,14 +329,14 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
             {/* While the record loads, the headline's place is held (invisible) so the question doesn't flash first. */}
             <h1 id="home-story-dc" className={`font-display home-story-headline${isLongTitle(dcTitle) ? ' is-long' : ''}`} aria-busy={pending || undefined} style={pending ? { visibility: 'hidden' } : undefined}>
               {/* The place in the title is the place control (#1206): "[America ▾] hates data centers." */}
-              <HomeStoryTitle caption={dcCaption} topic={dcTopic} scope={scope} onPlaceApply={applyPlace} topicControl={topicControl} />
+              <HomeStoryTitle caption={dcCaptionShown} topic={dcTopic} scope={scope} onPlaceApply={applyPlace} topicControl={topicControl} />
             </h1>
             </>}
             rest={<>
             {/* The subhead speaks only for the caption's scope (#1134): never a national claim on a place's page. */}
             {!pending && <HomeStorySubhead caption={dcCaption} topic={dcTopic} scope={scope} onPlaceApply={applyPlace} subhead={dcSubhead} />}
             {/* One sentence shows; the rest of the counts and the recordings line wait behind "How we counted". */}
-            <BasisLine text={dcCaption.basis} className="home-story-basis" hideLead={!scope.stateCode || titleSaysCount || subheadSaysCount(dcSubhead, dcCaption.basis)}>
+            <BasisLine text={dcCaption.basis} className="home-story-basis" hideLead={!scope.stateCode || titleSaysCount || phoneHeadlineSaysCount || subheadSaysCount(dcSubhead, dcCaption.basis)}>
               {!pending && <CoverageLine scope={scope} className="home-story-coverage" />}
             </BasisLine>
             {/* Next steps first (#1176): Start, Next story and the drill-down hint sit in the first screen. */}
