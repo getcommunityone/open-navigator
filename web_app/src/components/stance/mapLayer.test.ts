@@ -6,14 +6,14 @@ describe('one map layer at a time (#2233)', () => {
     expect(resolveLayer({ requested: null, hasSides: true, hasSites: true })).toEqual({ layer: 'comments', fellBack: false })
   })
 
-  it('stays on Comments with no sides: the towns with meetings, never locations on its own (#2407)', () => {
-    expect(resolveLayer({ requested: null, hasSides: false, hasSites: true })).toEqual({ layer: 'cities', fellBack: true })
-    expect(resolveLayer({ requested: null, hasSides: false, hasSites: false })).toEqual({ layer: 'cities', fellBack: true })
+  it('stays on Comments with no sides: counties shaded by meetings, never dots or locations on its own (#2407, #2916)', () => {
+    expect(resolveLayer({ requested: null, hasSides: false, hasSites: true })).toEqual({ layer: 'comments', fellBack: false })
+    expect(resolveLayer({ requested: null, hasSides: false, hasSites: false })).toEqual({ layer: 'comments', fellBack: false })
   })
 
   it('honours the reader’s choice where it can be drawn', () => {
     expect(resolveLayer({ requested: 'sites', hasSides: true, hasSites: true })).toEqual({ layer: 'sites', fellBack: false })
-    expect(resolveLayer({ requested: 'comments', hasSides: false, hasSites: true })).toEqual({ layer: 'cities', fellBack: true })
+    expect(resolveLayer({ requested: 'comments', hasSides: false, hasSites: true })).toEqual({ layer: 'comments', fellBack: false })
     // #2393: no longer silent; the map says the locations are missing.
     expect(resolveLayer({ requested: 'sites', hasSides: true, hasSites: false })).toEqual({ layer: 'comments', fellBack: false, missing: 'sites' })
   })
@@ -27,12 +27,12 @@ describe('one map layer at a time (#2233)', () => {
 
   it('says in one line why the map fell back', () => {
     expect(layerNote({ layer: 'sites', fellBack: true })).toBe('No public comments took a side here yet, so the map shows data center locations.')
-    expect(layerNote({ layer: 'cities', fellBack: true })).toBe('No public comments took a side here yet, so the map shows the cities and towns with meetings.')
+    expect(layerNote({ layer: 'comments', fellBack: true })).toBeNull()
     expect(layerNote({ layer: 'comments', fellBack: false })).toBeNull()
   })
 
   it('camera topics (#2229) switch to camera locations, and stay on Comments unless the reader picks them (#2407)', () => {
-    expect(resolveLayer({ requested: null, hasSides: false, hasSites: false, hasCameras: true })).toEqual({ layer: 'cities', fellBack: true })
+    expect(resolveLayer({ requested: null, hasSides: false, hasSites: false, hasCameras: true })).toEqual({ layer: 'comments', fellBack: false })
     expect(resolveLayer({ requested: 'cameras', hasSides: true, hasSites: false, hasCameras: true })).toEqual({ layer: 'cameras', fellBack: false })
     expect(resolveLayer({ requested: 'cameras', hasSides: true, hasSites: true })).toEqual({ layer: 'comments', fellBack: false })
     expect(parseLayer(new URLSearchParams('layer=cameras'))).toBe('cameras')
@@ -47,12 +47,12 @@ describe('a drilled state keeps the locations layer (#2393)', () => {
   it('says so when none can be drawn, and shows comments only then', () => {
     const c = resolveLayer({ requested: 'sites', hasSides: true, hasSites: false, sitesPending: false })
     expect(c).toEqual({ layer: 'comments', fellBack: false, missing: 'sites' })
-    expect(layerNote(c, 'Washington')).toBe('No data center locations are mapped in Washington yet, so the map shows comments.')
+    expect(layerNote(c, 'Washington')).toBe('No data center locations are mapped in Washington yet, so the map shows meetings by county.')
   })
-  it('names cities when no comment took a side either', () => {
+  it('shades counties by meetings when no comment took a side either', () => {
     const c = resolveLayer({ requested: 'sites', hasSides: false, hasSites: false })
-    expect(c.layer).toBe('cities')
-    expect(layerNote(c, 'Idaho')).toBe('No data center locations are mapped in Idaho yet, so the map shows the cities and towns with meetings.')
+    expect(c.layer).toBe('comments')
+    expect(layerNote(c, 'Idaho')).toBe('No data center locations are mapped in Idaho yet, so the map shows meetings by county.')
   })
   it('draws the locations once they are there', () => {
     expect(resolveLayer({ requested: 'sites', hasSides: true, hasSites: true, sitesPending: false })).toEqual({ layer: 'sites', fellBack: false })
@@ -64,7 +64,7 @@ describe('ownLayer: a topic keeps only its own locations layer (#2405)', () => {
   it('drops ?layer=sites on a topic without data center locations', () => {
     expect(ownLayer('sites', null)).toBeNull()
     const c = resolveLayer({ requested: ownLayer('sites', null), hasSides: false, hasSites: false })
-    expect(c.layer).toBe('cities')
+    expect(c.layer).toBe('comments')
     expect(c.missing).toBeUndefined()
     expect(layerNote(c, 'Washington') ?? '').not.toMatch(/data center/i)
   })
@@ -76,7 +76,8 @@ describe('ownLayer: a topic keeps only its own locations layer (#2405)', () => {
     expect(ownLayer('sites', 'sites')).toBe('sites')
     expect(ownLayer('cameras', 'cameras')).toBe('cameras')
     expect(ownLayer('comments', null)).toBe('comments')
-    expect(ownLayer('cities', null)).toBe('cities')
+    // #2916: an old ?layer=cities link is Comments now; there is no cities layer.
+    expect(parseLayer(new URLSearchParams('layer=cities'))).toBe('comments')
   })
   it('still reports missing data center locations on the data-centers topic (#2393)', () => {
     expect(resolveLayer({ requested: ownLayer('sites', 'sites'), hasSides: true, hasSites: false }).missing).toBe('sites')
@@ -84,10 +85,10 @@ describe('ownLayer: a topic keeps only its own locations layer (#2405)', () => {
 })
 
 describe('a drill keeps the Comments layer (#2407)', () => {
-  it('a state with no sides keeps Comments, in the towns view with its note', () => {
+  it('a state with no sides keeps Comments, its counties shaded by meetings (no dots, no note)', () => {
     const c = resolveLayer({ requested: 'comments', hasSides: false, hasSites: true })
-    expect(c.layer).toBe('cities')
-    expect(layerNote(c)).toBe('No public comments took a side here yet, so the map shows the cities and towns with meetings.')
+    expect(c).toEqual({ layer: 'comments', fellBack: false })
+    expect(layerNote(c)).toBeNull()
   })
   it('a picked locations layer still carries into the state (#2393)', () => {
     expect(resolveLayer({ requested: 'sites', hasSides: false, hasSites: true })).toEqual({ layer: 'sites', fellBack: false })
@@ -111,7 +112,7 @@ describe('the shelter locations layer (#2675)', () => {
     expect(resolveLayer({ requested: 'shelters', hasSides: true, hasSites: true })).toEqual({ layer: 'sites', fellBack: false })
     const none = resolveLayer({ requested: 'shelters', hasSides: true, hasSites: false })
     expect(none).toEqual({ layer: 'comments', fellBack: false, missing: 'sites' })
-    expect(layerNote(none, 'Idaho', null, 'shelters')).toBe('No shelter locations are mapped in Idaho yet, so the map shows comments.')
+    expect(layerNote(none, 'Idaho', null, 'shelters')).toBe('No shelter locations are mapped in Idaho yet, so the map shows meetings by county.')
     expect(resolveLayer({ requested: 'shelters', hasSides: true, hasSites: false, sitesPending: true })).toEqual({ layer: 'sites', fellBack: false, pending: true })
   })
   it('keeps shelter points on the homelessness topic only', () => {

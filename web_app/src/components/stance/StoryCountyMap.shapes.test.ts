@@ -15,21 +15,19 @@ describe('the state map draws shapes and bubbles, not a dot grid (#2402)', () =>
     expect(county).toMatch(/data-neighbours=""/)
     expect(county).toMatch(/grid\.feats\.map\(\(f\) =>[\s\S]*?<path/)
   })
-  it('draws every town as the same dot, never sized by its meetings, with no size key (#2548)', () => {
-    expect(county).toMatch(/TOWN_DOT_PX/)
-    expect(county).not.toMatch(/countBubbleRadiusPx/)
-    expect(county).not.toMatch(/Bubble size = meetings/)
-    expect(county).not.toMatch(/data-bubble-counts/)
+  it('draws no town dots: counties shade by their meetings instead (#2916)', () => {
+    expect(county).not.toMatch(/TOWN_DOT_PX|stance-map-place|BUBBLE_FILL/)
+    expect(county).not.toMatch(/shown === 'cities'/)
+    expect(county).toMatch(/meetingsShade\(n, max\)/)
   })
 })
 
 const home = readFileSync(new URL('../home/HomeShapeMap.tsx', import.meta.url), 'utf8')
 
-describe('the home drilled map draws towns as equal dots (#2548)', () => {
-  it('never sizes a town by its meetings and has no size key', () => {
-    expect(home).toMatch(/r: TOWN_DOT_PX/)
-    expect(home).not.toMatch(/countBubbleRadiusPx/)
-    expect(home).not.toMatch(/Bubble size = meetings/)
-    expect(home).not.toMatch(/data-bubble-counts/)
+describe('the home drilled map shades counties, never dots (#2916)', () => {
+  it('has no town dots or cities note, and fills counties by meetings when no side is drawn', () => {
+    expect(home).not.toMatch(/TOWN_DOT_PX|BUBBLE_FILL|data-towns|data-layer-note="cities"/)
+    expect(home).toMatch(/meetingsShade\(countyMeetings\.get\(id\), maxCountyMeetings\)/)
+    expect(home).toMatch(/meetingsKey\(/)
   })
 })

@@ -6,7 +6,7 @@ import { topicStanceForMap } from '../../utils/topicStance'
 import { bandSides } from '../../utils/boxSplit'
 import { areaReading, readingColor, type AreaReading } from './readingKey'
 import { BOX_COLORS, MEETING_GREYS } from './storyColors'
-import { leanBand, leanLine, solidColour, acrossStateNote, areaMeasure, areaSlotColours, calloutFor, countyFills, countyMeasures, countySourceNote, fillStops, fitFrame, rankOf, rankStrip, stateSlotColours, NEITHER_COLOR, COUNTY_LIGHT, countyShade, countySolid, threeColour, stateLean, leanColour, drilledMode, drilledCountyFill, COUNTY_LOADING, keepsCountyShading, sideRows, SIDE_ROW_COLORS, sidedKpiFor } from './shapeMeasure'
+import { leanBand, leanLine, solidColour, acrossStateNote, areaMeasure, areaSlotColours, calloutFor, countyFills, countyMeasures, countySourceNote, fillStops, fitFrame, rankOf, rankStrip, stateSlotColours, NEITHER_COLOR, COUNTY_LIGHT, MEETINGS_RAMP, meetingsShade, meetingsKey, countyShade, countySolid, threeColour, stateLean, leanColour, drilledMode, drilledCountyFill, COUNTY_LOADING, keepsCountyShading, sideRows, SIDE_ROW_COLORS, sidedKpiFor } from './shapeMeasure'
 
 // Counts as the API serves them: 6 meetings read, all 6 for the "against" side (the test's own rows, not served data).
 const stateMap = (over: Partial<TopicStanceMap['by_state'][number]> = {}): TopicStanceMap => ({
@@ -237,13 +237,13 @@ describe('a county is for, against, one grey, or light (#2449)', () => {
 
 describe('Voting officials stay on shaded counties (#2449)', () => {
   const base = { ready: true, countiesHaveSides: false, nationalSide: false }
-  it('never falls to town bubbles, or to the one-shape state, when no county has a side', () => {
+  it('never falls to town dots, or to the one-shape state, when no county has a side', () => {
     expect(drilledMode({ ...base, compare: 'officials' })).toBe('counties')
     expect(drilledMode({ ...base, nationalSide: true, compare: 'officials' })).toBe('counties')
     expect(keepsCountyShading('officials')).toBe(true)
   })
   it('the other compares keep their old fallbacks, and loading waits', () => {
-    expect(drilledMode({ ...base, compare: 'public' })).toBe('cities')
+    expect(drilledMode({ ...base, compare: 'public' })).toBe('meetings')
     expect(drilledMode({ ...base, nationalSide: true, compare: 'public' })).toBe('state')
     expect(drilledMode({ ...base, countiesHaveSides: true, compare: 'public' })).toBe('counties')
     expect(drilledMode({ ...base, ready: false, compare: 'officials' })).toBe('loading')
@@ -373,5 +373,25 @@ describe('sidedKpiFor: the third KPI follows Compare (#2906)', () => {
       value: '—',
       label: 'public’s side not read yet · Tuscaloosa County',
     })
+  })
+})
+
+describe('counties and states shade by real meetings (#2916)', () => {
+  it('leaves a region with no meetings plain, and runs light to dark with its count', () => {
+    expect(meetingsShade(0, 40)).toBe(COUNTY_LIGHT)
+    expect(meetingsShade(null, 40)).toBe(COUNTY_LIGHT)
+    expect(meetingsShade(5, 0)).toBe(COUNTY_LIGHT)
+    expect(meetingsShade(1, 100)).toBe(MEETINGS_RAMP[0])
+    expect(meetingsShade(100, 100)).toBe(MEETINGS_RAMP[MEETINGS_RAMP.length - 1])
+    const steps = [1, 5, 20, 50, 100].map((n) => MEETINGS_RAMP.indexOf(meetingsShade(n, 100)))
+    expect(steps).toEqual([...steps].sort((a, b) => a - b))
+    expect(new Set(steps).size).toBeGreaterThan(2)
+  })
+  it('the key names the ramp with the real top count, from the same constant, and the plain base', () => {
+    const [ramp, none] = meetingsKey('license plate readers', 12)
+    expect(ramp.shape).toBe('ramp')
+    expect(ramp.ramp).toBe(MEETINGS_RAMP)
+    expect(ramp.label).toBe('Meetings on license plate readers: 1 to 12')
+    expect(none.color).toBe(COUNTY_LIGHT)
   })
 })

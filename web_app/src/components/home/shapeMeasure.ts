@@ -8,6 +8,8 @@ import { bandSides, speakersOf, type Stance, type StanceCounts } from '../../uti
 import type { TopicAreaReading, TopicCompare, TopicNeutral, TopicSide } from '../../api/topics'
 import { BOX_COLORS, OFFICIAL_COLORS, leanFill, officialBands } from './storyColors'
 import type { StateStance } from './StoryStatesMap'
+import { HOUSE_THEME } from '../../utils/houseTheme'
+import type { LegendItem } from '../chart/ChartFrame'
 import {
   NOT_CHECKED,
   areaReading,
@@ -47,7 +49,7 @@ export function countyShade(side: Stance | null | undefined, _meetings: number, 
 }
 
 /** What a drilled state shows, from what its places returned. Officials never fall to town bubbles: counties stay shaded. */
-export type DrilledMode = 'loading' | 'counties' | 'state' | 'cities'
+export type DrilledMode = 'loading' | 'counties' | 'state' | 'meetings'
 /** The fill of a drilled state's counties while their readings load (#2533): a light slate that shows the white outlines and
  * is not the grey of "Unknown", so nothing reads as an answer before one has arrived. */
 export const COUNTY_LOADING = '#e2e8f0'
@@ -58,7 +60,8 @@ export const drilledCountyFill = (mode: DrilledMode, colour: string | undefined)
 export function drilledMode(o: { ready: boolean; countiesHaveSides: boolean; nationalSide: boolean; compare: TopicCompare }): DrilledMode {
   if (!o.ready) return 'loading'
   if (o.countiesHaveSides || o.compare === 'officials') return 'counties'
-  return o.nationalSide ? 'state' : 'cities'
+  // #2916: nothing coloured at all: the counties shade by their meetings, never town dots.
+  return o.nationalSide ? 'state' : 'meetings'
 }
 
 /** Whether a state map keeps its Comments layer when no county has a side yet (Voting officials: shaded counties, not towns). */
@@ -485,3 +488,26 @@ export function sidedKpiFor(o: {
 
 /** The swatch colours of the callout's side rows: the map's own against and for colours. */
 export const SIDE_ROW_COLORS = { against: readingColor('against'), for: readingColor('for') } as const
+
+/**
+ * #2916 (owner, 9 Dec 2026: "it should be using the shaded regions for meetings"): where no public comment took a side, a
+ * topic's Comments map shades each region by its real meetings on one sequential scale, light to dark. A region with no
+ * meetings stays the plain light base; no region is ever shaded by an invented number.
+ */
+export const MEETINGS_RAMP: readonly string[] = HOUSE_THEME.ramp.slice(1)
+
+/** The ramp step for `n` meetings among regions whose busiest has `max` (a square-root scale, so one big city doesn't wash out the rest). */
+export function meetingsShade(n: number | null | undefined, max: number): string {
+  if (!n || n <= 0 || max <= 0) return COUNTY_LIGHT
+  const steps = MEETINGS_RAMP.length
+  const k = Math.min(steps - 1, Math.floor(Math.sqrt(Math.min(1, n / max)) * steps))
+  return MEETINGS_RAMP[k]!
+}
+
+/** The key for the meetings shading: the ramp itself, named with the real range, and the plain base for none. */
+export function meetingsKey(subject: string, max: number): LegendItem[] {
+  return [
+    { key: 'meetings-ramp', label: `Meetings on ${subject}: 1 to ${fmt(max)}`, color: MEETINGS_RAMP[MEETINGS_RAMP.length - 1], shape: 'ramp', ramp: MEETINGS_RAMP },
+    { key: 'meetings-none', label: 'No meetings found', color: COUNTY_LIGHT, shape: 'box' },
+  ]
+}

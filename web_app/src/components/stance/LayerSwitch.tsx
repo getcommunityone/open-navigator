@@ -7,7 +7,7 @@ const SELECTED = '#354F52'
 /**
  * "Comments | Data center locations" (#2233, #2245): the one switch on a data-centers map, a pill toggle with an icon on
  * each side and the selected side filled slate green. Comments stays open where no public comment took a side: it then
- * shows the towns with meetings and says so (#2407), rather than handing the reader a layer they didn't pick.
+ * shades the counties by their meetings (#2407, #2916), rather than handing the reader a layer they didn't pick.
  */
 export default function LayerSwitch({ layer, onLayer, locations = 'sites' }: { layer: MapLayer; onLayer: (l: PickableLayer) => void; /** The topic's locations layer: data center sites, or license plate reader cameras (#2229). */ locations?: 'sites' | 'cameras' | 'shelters' | 'jobs' }) {
   const options = [
@@ -22,9 +22,8 @@ export default function LayerSwitch({ layer, onLayer, locations = 'sites' }: { l
       style={{ display: 'inline-flex', alignItems: 'stretch', maxWidth: '100%', boxSizing: 'border-box', padding: 3, gap: 2, borderRadius: 9999, background: '#eef1f5', border: '1px solid #c9d1dc' }}
     >
       {options.map(({ id, Icon }) => {
-        // #2407: the towns view is Comments with no sides yet, so Comments stays the selected option.
         // #2675: the shelters option is selected while the map draws its locations (internally layer `sites`).
-        const on = layer === id || (id === 'comments' && layer === 'cities') || ((id === 'shelters' || id === 'jobs') && layer === 'sites')
+        const on = layer === id || ((id === 'shelters' || id === 'jobs') && layer === 'sites')
         return (
           <button
             key={id}

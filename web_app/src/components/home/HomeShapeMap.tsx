@@ -17,10 +17,7 @@ import MapMeetingKpis, { countyKpiCount, drilledKpis, nationalKpis } from './Map
 import { calloutQuestion } from './calloutQuestion'
 import type { ColourWords } from '../../utils/allQuestionsWords'
 import { sumStances, speakersOf } from '../../utils/boxSplit'
-import { TOWN_DOT_PX } from '../../utils/censusMapTransforms'
-import { placeTownLabels } from '../stance/townLabels'
 import { MAP_MIN_LABEL_PX, labelUnits } from '../../utils/mapFit'
-import { nudgeBubbles } from '../../utils/bubbleNudge'
 import { excerptAroundMark } from '../../lib/highlight'
 import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion'
 import { useMapKeyboard } from '../../hooks/useMapKeyboard'
@@ -47,7 +44,7 @@ import { OUTLINE_KEY_LABEL, OUTLINE_STROKE } from '../stance/siteStreet'
 
 // #2563: the street drill loads Leaflet only when a reader opens it, so the home page's first load stays light.
 const SiteStreetMap = lazy(() => import('../stance/SiteStreetMap'))
-import { townName } from '../stance/countyPlaces'
+import { rollUpCounties } from '../stance/countyRollup'
 import { scopeMark } from './scopeMark'
 import { useSearchParams } from 'react-router-dom'
 import { featPath, stateMapTopologyQuery, type StateMarker, type StateQuote, type StateStance } from './StoryStatesMap'
@@ -80,6 +77,8 @@ import {
   type AreaMeasure,
   COUNTY_LOADING,
   drilledCountyFill,
+  meetingsKey,
+  meetingsShade,
 } from './shapeMeasure'
 import type { PlaceCount } from '../stance/StoryCountyMap'
 
@@ -88,7 +87,6 @@ const AR = COUNTRY_FRAME[2] / COUNTRY_FRAME[3]
 const CALLOUT_OVER_MAP_PX = 224 + 8 + 8
 /** #2594: half the width (map units) of the frame a clicked site is zoomed to. */
 const SITE_ZOOM_HALF = 12
-const BUBBLE_FILL = 'rgba(15, 118, 110, 0.62)'
 const fmt = (n: number) => n.toLocaleString('en-US')
 const plural = (n: number, one: string, many: string) => `${fmt(n)} ${n === 1 ? one : many}`
 const FIPS_OF_CODE: Record<string, string> = Object.fromEntries(Object.entries(STATE_FIPS_TO_CODE).map(([f, c]) => [c, f]))
@@ -206,7 +204,6 @@ export default function HomeShapeMap(p: Props) {
     window.addEventListener('resize', onResize)
     return () => window.removeEventListener('resize', onResize)
   }, [])
-  const [ringHover, setRingHover] = useState<string | null>(null)
   const [hover, setHover] = useState<Hover | null>(null)
   const siteCard = useSiteCard()
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -297,26 +294,10 @@ export default function HomeShapeMap(p: Props) {
     return v4 || !isDc ? rows : mergePositionPlaces(rows, dcPositions.data?.by_place)
   }, [places.data, dcPositions.data, v4, isDc])
   const placed = useMemo(() => {
-    const ids = new Set(countyFeats.map((f) => f.id))
-    const byCounty = new Map<string, PlaceCount[]>()
-    const rings: { x: number; y: number; place: PlaceCount; county: string }[] = []
-    for (const pl of placeRows) {
-      let county: string | null = null
-      let pt: [number, number] | null = null
-      if (pl.jurisdiction_type === 'county' && pl.geoid && ids.has(pl.geoid)) county = pl.geoid
-      else if (pl.latitude != null && pl.longitude != null) {
-        pt = albersPoint(pl.longitude, pl.latitude)
-        county = pt ? featAt(pt[0], pt[1], countyFeats)?.id ?? null : null
-      }
-      if (!county) continue
-      byCounty.set(county, [...(byCounty.get(county) ?? []), pl])
-      if (pt) rings.push({ x: pt[0], y: pt[1], place: pl, county })
-    }
+    const { byCounty, rings } = rollUpCounties(placeRows, new Set(countyFeats.map((f) => f.id)), albersPoint, (x, y) => featAt(x, y, countyFeats)?.id ?? null)
     return { byCounty, rings }
   }, [placeRows, countyFeats])
   const mine = useMemo(() => (mapState ? scopeMark(p.scopeCity, placed.byCounty, placed.rings) : null), [mapState, p.scopeCity, placed])
-  // #2468: the chosen town's own label gives way to its county's name, so the two never print on top of each other.
-  const scopeTownId = mine?.town ? placed.rings.find((g) => g.x === mine.town!.x && g.y === mine.town!.y)?.place.jurisdiction_id : undefined
   const measures = useMemo<Map<string, AreaMeasure>>(
     () =>
       v4
@@ -366,12 +347,14 @@ export default function HomeShapeMap(p: Props) {
   // #2449: Voting officials stay on shaded counties; they never fall to town bubbles.
   const mode = drilledMode({ ready: placesReady, countiesHaveSides, nationalSide, compare: p.compare })
   const hasSides = mode === 'counties' || mode === 'state'
+  const nationalSides = (stance ?? []).some((s) => stateSided(s) > 0 || (s.public_against_meetings ?? 0) > 0)
   // Every county of the drilled state is drawn (own reading or its state's colour) once the places have answered.
   const countyLevel = Boolean(mapState) && mode !== 'loading'
   const siteList = useMemo(() => (p.siteLayer ? (sitePoints.data ?? []).filter((s) => !mapState || s.stateCode === mapState) : []), [p.siteLayer, sitePoints.data, mapState])
-  const choice = resolveLayer({ requested: requestedLayer, hasSides: mapState ? hasSides || mode === 'loading' : (stance ?? []).some((s) => stateSided(s) > 0 || (s.public_against_meetings ?? 0) > 0), hasSites: (sitePoints.data?.length ?? 0) > 0, hasCameras: Boolean(p.cameraLayer) })
+  const choice = resolveLayer({ requested: requestedLayer, hasSides: mapState ? hasSides || mode === 'loading' : nationalSides, hasSites: (sitePoints.data?.length ?? 0) > 0, hasCameras: Boolean(p.cameraLayer) })
   const showSites = choice.layer === 'sites'
-  const showTowns = Boolean(mapState) && mode === 'cities' && !showSites
+  // #2916: no sides anywhere: the regions (states, or a state's counties) shade by their meetings.
+  const meetingsView = !showSites && (mapState ? mode === 'meetings' : !nationalSides && hasStance)
 
   // #2518/#2544: on a wide screen the numbers card sits in the text column under Start on the page's own place; else over the
   // map's right edge (on a phone it follows the key under the map).
@@ -477,7 +460,7 @@ export default function HomeShapeMap(p: Props) {
         line: countyLine(h.id) ?? ((countyMeetings.get(h.id) ?? 0) > 0 ? `${plural(countyMeetings.get(h.id) ?? 0, 'meeting', 'meetings')} where ${subject} came up.` : null),
       })
       // #2468: the card says a grey county has no reading of its own.
-      return own === false && !blank ? { ...c, line: [c.line, 'No reading of its own here: grey, Unknown.'].filter(Boolean).join(' ') } : own ? { ...c, line: c.line ?? 'Coloured by its own reading.' } : c
+      return own === false && !blank && mode !== 'meetings' ? { ...c, line: [c.line, 'No reading of its own here: grey, Unknown.'].filter(Boolean).join(' ') } : own ? { ...c, line: c.line ?? 'Coloured by its own reading.' } : c
     }
     const code = h?.id ?? mapState
     if (!code) return null
@@ -585,7 +568,8 @@ export default function HomeShapeMap(p: Props) {
 
   // --- Colours and key.
   // #2533: while the drilled state's readings load, its counties are drawn in the light base, never the state's colour.
-  const countyFill = (id: string): string => drilledCountyFill(mode, fills.get(id)?.colour)
+  const maxCountyMeetings = Math.max(0, ...countyMeetings.values())
+  const countyFill = (id: string): string => (mode === 'meetings' ? meetingsShade(countyMeetings.get(id), maxCountyMeetings) : drilledCountyFill(mode, fills.get(id)?.colour))
   const nationalPlain = showSites && !mapState
   const siteMarks = showSites ? siteList.flatMap((site) => { const pt = albersPoint(site.longitude, site.latitude); return pt ? [{ site, x: pt[0], y: pt[1] }] : [] }) : []
   const siteBubbles = nationalPlain ? stateSiteBubbles(siteMarks.map((m) => m.site), (c) => { const f = featByCode.get(c); return f ? featCentre(f) : null }, 12) : []
@@ -594,7 +578,7 @@ export default function HomeShapeMap(p: Props) {
     : countyReadingKey({ restrict })
   const anySide = Boolean(p.positionReading) || (stance ?? []).some((s) => speakersOf(s) > 0)
   const focusKey: LegendItem[] = mine && !showSites ? [{ key: 'focus', label: `${p.scopeCity}’s county`, color: '#0f172a', shape: 'box' }] : []
-  const { key: baseLegend, reading: readingKey } = nationalPlain ? { key: siteBubbles.length ? [STATE_BUBBLE_KEY] : [], reading: [] as LegendItem[] } : showSites ? { key: siteKey(siteMarks.map((m) => m.site)), reading: [] as LegendItem[] } : splitCountyKey([...focusKey, ...fullKey], anySide)
+  const { key: baseLegend, reading: readingKey } = meetingsView ? { key: [...focusKey, ...meetingsKey(subject, mapState ? maxCountyMeetings : maxMeetings)], reading: [] as LegendItem[] } : nationalPlain ? { key: siteBubbles.length ? [STATE_BUBBLE_KEY] : [], reading: [] as LegendItem[] } : showSites ? { key: siteKey(siteMarks.map((m) => m.site)), reading: [] as LegendItem[] } : splitCountyKey([...focusKey, ...fullKey], anySide)
   // #2563: on the street drill the key gains the building outline once one is drawn (never before: no colour without data).
   const legend: LegendItem[] = street && outlineCount > 0 ? [...baseLegend, { key: 'site-outline', label: OUTLINE_KEY_LABEL, color: OUTLINE_STROKE, shape: 'box' }] : baseLegend
 
@@ -620,33 +604,12 @@ export default function HomeShapeMap(p: Props) {
     mapState && mode === 'state'
       ? acrossStateNote(stateName(mapState), { line: places.data?.state_area ? readingLine(areaReading(places.data.state_area), p.side) : drilledSt?.readingNote ?? null, against: Math.max(0, drilledSt?.speakers_against ?? 0), for: Math.max(0, drilledSt?.speakers_for ?? 0) })
       : null
-  const sourceNote = mapState && mode !== 'loading' && !showSites ? countySourceNote(stateName(mapState), fills) : null
-  const citiesNote = showTowns ? layerNote({ layer: 'cities', fellBack: true }) : null
+  const sourceNote = mapState && mode !== 'loading' && mode !== 'meetings' && !showSites ? countySourceNote(stateName(mapState), fills) : null
   const missingSites = choice.missing === 'sites' ? layerNote(choice, mapState ? stateName(mapState) : null) : null
 
   const frameW = target[2]
   const bunit = frameW / Math.max(240, drawnW || 640)
-  // #2411: the town bubbles, pulled apart a few pixels where a cluster (Birmingham and Hoover, Seattle) would hide the smaller
-  // ones. Sizes are the real counts'; only places move, and a bubble that moved far keeps a leader line to its true place.
-  const bubbles = (() => {
-    if (!showTowns) return []
-    const moved = nudgeBubbles(
-      placed.rings.map((g) => ({ id: g.place.jurisdiction_id, x: g.x, y: g.y, r: TOWN_DOT_PX })),
-      { scale: bunit },
-    )
-    const byId = new Map(moved.map((m) => [m.id, m]))
-    return [...placed.rings]
-      .sort((a, b) => (b.place.meetings || 0) - (a.place.meetings || 0) || (a.place.jurisdiction_id < b.place.jurisdiction_id ? -1 : 1))
-      .map((g) => ({ ...g, at: byId.get(g.place.jurisdiction_id)! }))
-  })()
-  // Town names (#2436), placed clear of one another and of the bubbles, from the nudged places.
   const labelSize = labelUnits(bunit * 12, frameW, drawnW, Math.max(12, MAP_MIN_LABEL_PX))
-  const townLabels = showTowns
-    ? placeTownLabels(
-        bubbles.map((g) => ({ id: g.place.jurisdiction_id, x: g.at.x, y: g.at.y, r: g.at.r * bunit + bunit * 1.2, text: townName(g.place), meetings: g.place.meetings || 0 })),
-        { size: labelSize, frame: [target[0], target[1], target[0] + target[2], target[1] + target[3]] },
-      )
-    : []
   // #2658: a drilled state's neighbours are context, drawn faint enough that their tint can't be read as the key's
   // "Lighter" swatch (0.3 drew Mississippi and Georgia in the same pink). They keep their colours (#2449).
   const NEIGHBOUR_OPACITY = 0.16
@@ -769,7 +732,7 @@ export default function HomeShapeMap(p: Props) {
                 if (!code) return null
                 // #2449: around a drilled state the neighbours use the three colours only (no plum, no meeting greys).
                 const national = stateFill.get(code) ?? COUNTY_LIGHT
-                const fill = nationalPlain ? '#f8fafc' : showSites ? HOUSE_THEME.neutral : mapState && code !== mapState ? threeColour(national, restrict) : mapState && !countiesOn ? COUNTY_LOADING : national
+                const fill = meetingsView && !mapState ? meetingsShade(meetings.get(code), maxMeetings) : meetingsView && code !== mapState ? COUNTY_LIGHT : nationalPlain ? '#f8fafc' : showSites ? HOUSE_THEME.neutral : mapState && code !== mapState ? threeColour(national, restrict) : mapState && !countiesOn ? COUNTY_LOADING : national
                 return (
                   <path
                     key={f.id}
@@ -844,61 +807,6 @@ export default function HomeShapeMap(p: Props) {
                   const pt = mapState && s0 && s0.longitude != null && s0.latitude != null ? albersPoint(s0.longitude, s0.latitude) : null
                   if (pt) setFocusSite(pt)
                 }} onCluster={mapState ? (members) => setStreet({ fit: members, centre: null }) : undefined} onHover={touch ? undefined : siteCard.hover} marks={siteMarks} unit={mapState ? bunit * 7 : 5} near={mapState ? 3 : 5.2} />}
-            {/* The towns with meetings, only where nothing at all could be coloured (#2402). */}
-            {showTowns && (
-              <g data-towns="">
-                {/* A thin line from a bubble that moved far back to the town's true place (#2411). */}
-                <g pointerEvents="none" data-leaders="">
-                  {bubbles.filter((g) => g.at.leader).map((g) => (
-                    <g key={g.place.jurisdiction_id} data-leader={g.place.jurisdiction_id}>
-                      <line x1={g.at.ox} y1={g.at.oy} x2={g.at.x} y2={g.at.y} stroke="#0f172a" strokeOpacity={0.55} strokeWidth={bunit} />
-                      <circle cx={g.at.ox} cy={g.at.oy} r={1.6 * bunit} fill="#0f172a" fillOpacity={0.7} stroke="#ffffff" strokeWidth={0.6 * bunit} />
-                    </g>
-                  ))}
-                </g>
-                {/* Larger first, so the smaller bubbles are drawn on top and stay hoverable. */}
-                {bubbles.map((g) => (
-                  <circle
-                    key={g.place.jurisdiction_id}
-                    className="stance-map-place"
-                    cx={g.at.x}
-                    cy={g.at.y}
-                    r={g.at.r * bunit}
-                    tabIndex={0}
-                    role="img"
-                    aria-label={`${townName(g.place) || g.place.jurisdiction_name}: ${plural(g.place.meetings || 0, 'meeting', 'meetings')}`}
-                    onFocus={() => setRingHover(g.place.jurisdiction_id)}
-                    onBlur={() => setRingHover(null)}
-                    onMouseLeave={() => setRingHover(null)}
-                    fill={BUBBLE_FILL}
-                    stroke="#ffffff"
-                    strokeWidth={bunit}
-                    data-meetings={g.place.meetings || 0}
-                    onMouseEnter={() => {
-                      enter({ kind: 'county', id: g.county })
-                      setRingHover(g.place.jurisdiction_id)
-                    }}
-                  >
-                    <title>{`${townName(g.place) || g.place.jurisdiction_name}: ${plural(g.place.meetings || 0, 'meeting', 'meetings')}`}</title>
-                  </circle>
-                ))}
-                <g pointerEvents="none" aria-hidden="true" data-town-labels="">
-                  {townLabels.filter((l) => l.id !== ringHover && l.id !== scopeTownId).map((l) => (
-                    <text key={l.id} x={l.x} y={l.y} textAnchor={l.anchor} dominantBaseline="central" style={{ fontSize: labelSize, fontWeight: 600, fill: '#0f172a', stroke: '#ffffff', strokeWidth: labelSize * 0.32, strokeLinejoin: 'round', paintOrder: 'stroke', fontFamily: 'inherit' }}>
-                      {l.text}
-                    </text>
-                  ))}
-                </g>
-                {ringHover && (() => {
-                  const g = bubbles.find((x) => x.place.jurisdiction_id === ringHover)
-                  return g ? (
-                    <text x={g.at.x} y={g.at.y - g.at.r * bunit - labelSize * 0.9} textAnchor="middle" dominantBaseline="central" pointerEvents="none" aria-hidden="true" data-bubble-hint="" style={{ fontSize: labelSize, fontWeight: 700, fill: '#0f172a', stroke: '#ffffff', strokeWidth: labelSize * 0.32, strokeLinejoin: 'round', paintOrder: 'stroke', fontFamily: 'inherit' }}>
-                      {townName(g.place) || g.place.jurisdiction_name} · {plural(g.place.meetings || 0, 'meeting', 'meetings')}
-                    </text>
-                  ) : null
-                })()}
-              </g>
-            )}
             {/* The reader's own town (#2433): its county outlined, its town ringed, over whatever the map shows. */}
             {mine && countiesOn && !showSites && featOfCounty(mine.county) && (
               <g pointerEvents="none" data-scope-mark={mine.county}>
@@ -964,7 +872,6 @@ export default function HomeShapeMap(p: Props) {
       {/* #2499: the county-reading sentence below already says how the state's meetings are placed; the state sentence repeated the card. */}
       {stateNote && !sourceNote && <p className="stance-note" data-state-note="">{stateNote}</p>}
       {/* #2518: the "N of M counties have a reading" line is not drawn: the key's Unknown swatch says what grey means. */}
-      {citiesNote && <p className="stance-note" data-layer-note="cities">{citiesNote}</p>}
       {placesFailed && (
         <p className="stance-note" data-places-failed="">
           County readings didn&rsquo;t load.{' '}
