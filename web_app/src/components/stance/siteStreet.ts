@@ -1,4 +1,4 @@
-import { SITE_STYLE, type MapSite, type SiteStatus } from './siteMarkers'
+import { MARK_STYLE, markPath, siteMark, type MapSite } from './siteMarkers'
 
 /**
  * The street-level drill of a state's data center sites (#2563): the zoom levels at which names and building outlines
@@ -67,13 +67,19 @@ export const PIN_HIT = 36
 /** The smallest numbered circle on the street drill. */
 export const CLUSTER_MIN = 36
 
-/** A diamond pin's HTML, the same mark and colours as the county map's sites and the key, centred in its hit area. */
-export function diamondPinHtml(status: string, size = PIN_SIZE, hit = PIN_HIT): string {
-  const st = SITE_STYLE[status as SiteStatus] ?? SITE_STYLE.operating
-  const side = Math.round(size / Math.SQRT2)
+/**
+ * A site's pin (#2845): the same mark, shape and colours as the state map and the key (`siteMark`, `MARK_STYLE`), drawn as
+ * an inline SVG `size` px across, centred in a `hit` px square a finger or mouse can hit (#2831).
+ */
+export function sitePinHtml(site: Pick<MapSite, 'status' | 'hasStructure'>, size = PIN_SIZE, hit = PIN_HIT): string {
+  const mark = siteMark(site)
+  const st = MARK_STYLE[mark]
+  const c = size / 2
+  const d = markPath(st.shape, c, c, c - 2.5)
   return (
-    `<span class="site-diamond-hit" style="display:flex;align-items:center;justify-content:center;width:${hit}px;height:${hit}px;cursor:pointer">` +
-    `<span class="site-diamond-pin" style="display:block;width:${side}px;height:${side}px;transform:rotate(45deg);background:${st.fill};border:2px solid ${st.stroke};box-shadow:0 0 0 1px rgba(0,0,0,0.45),0 1px 4px rgba(0,0,0,0.35)"></span>` +
-    `</span>`
+    `<span class="site-pin-hit" data-pin-mark="${mark}" style="display:flex;align-items:center;justify-content:center;width:${hit}px;height:${hit}px;cursor:pointer">` +
+    `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" style="overflow:visible;filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))" aria-hidden="true">` +
+    `<path d="${d}" fill="${st.fill}" stroke="${st.stroke}" stroke-width="2.5" stroke-linejoin="round"/>` +
+    `</svg></span>`
   )
 }
