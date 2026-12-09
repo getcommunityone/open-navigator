@@ -1389,6 +1389,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/funding/grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Funding Grants
+         * @description Open workforce grants a nonprofit can apply for, soonest deadline first (at most 50).
+         */
+        get: operations["funding_grants_api_funding_grants_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -3961,6 +3981,34 @@ export interface components {
              * @default 0
              */
             total: number;
+        };
+        /** FundingGrant */
+        FundingGrant: {
+            /** Agency Name */
+            agency_name?: string | null;
+            /** Close Date */
+            close_date?: string | null;
+            /** External Url */
+            external_url?: string | null;
+            /**
+             * Match Reason
+             * @enum {string}
+             */
+            match_reason: "category" | "agency" | "aln" | "keyword";
+            /** Opportunity Id */
+            opportunity_id: string;
+            /** Title */
+            title?: string | null;
+        };
+        /** FundingGrants */
+        FundingGrants: {
+            /** As Of */
+            as_of?: string | null;
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["FundingGrant"][];
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -8315,6 +8363,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    funding_grants_api_funding_grants_get: {
+        parameters: {
+            query: {
+                /** @description Who the grant is open to. Only 'nonprofit'. */
+                audience: "nonprofit";
+                /** @description The topic. Only 'jobs-and-workforce'. */
+                topic: "jobs-and-workforce";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FundingGrants"];
                 };
             };
             /** @description Validation Error */

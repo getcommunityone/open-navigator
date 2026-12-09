@@ -39,6 +39,7 @@ import { scopedMeetingHref } from '../stance/quoteCardUtils'
 import { dataCenterQuoteNote, topicPositions } from '../../utils/topicPositions'
 import CoverageLine from '../stance/CoverageLine'
 import { track } from '../../lib/analytics'
+import HomeNonprofitGrants from './HomeNonprofitGrants'
 
 
 interface Props {
@@ -405,6 +406,8 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
         {!candidate && !resolving && phone && (
         <HomeOutcomesScroller {...factsProps} />
         )}
+        {/* #2835: open workforce grants for nonprofits, on the Jobs and workforce story only, below the numbers card. */}
+        {topicDef && !candidate && !resolving && story === 'jobs-and-workforce' && <HomeNonprofitGrants />}
       </div>
     </section>
   )

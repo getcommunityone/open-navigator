@@ -294,7 +294,7 @@
     'opportunity_atlas_mobility', 'opportunity_atlas_mobility_national',
     'jurisdiction_mapping_analysis',
     'jurisdiction_state_aggregate', 'jurisdiction_minutes_publish_lag',
-    'grant', 'grant_opportunity', 'tag', 'rpt_bill_map_aggregate',
+    'grant', 'grant_opportunity', 'grants_workforce_keyword', 'tag', 'rpt_bill_map_aggregate',
     'bills',
     'cpi_annual',
     'item_interestingness', 'item_flags', 'nonprofit_sector_revenue',
