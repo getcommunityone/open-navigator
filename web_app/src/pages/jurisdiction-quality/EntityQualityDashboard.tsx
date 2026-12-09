@@ -114,6 +114,8 @@ type SummaryRow = {
   primary_from_league?: number
   primary_from_state_directory?: number
   primary_from_wikidata?: number
+  primary_from_wikipedia?: number
+  primary_from_owner_lookup?: number
   primary_from_override?: number
   with_youtube_channel?: number
   pct_with_youtube_channel?: number | null
@@ -139,6 +141,8 @@ type MunicipalityPlaceSummaryRow = {
   primary_from_league?: number
   primary_from_state_directory?: number
   primary_from_wikidata?: number
+  primary_from_wikipedia?: number
+  primary_from_owner_lookup?: number
   primary_from_override?: number
   with_youtube_channel?: number
   pct_with_youtube_channel?: number | null
@@ -325,6 +329,8 @@ export type QualityPayload = {
           primary_from_league?: number
           primary_from_state_directory?: number
           primary_from_wikidata?: number
+          primary_from_wikipedia?: number
+          primary_from_owner_lookup?: number
           primary_from_override?: number
         }[]
         by_income_level: {
@@ -339,6 +345,8 @@ export type QualityPayload = {
           primary_from_league?: number
           primary_from_state_directory?: number
           primary_from_wikidata?: number
+          primary_from_wikipedia?: number
+          primary_from_owner_lookup?: number
           primary_from_override?: number
         }[]
       }
@@ -448,19 +456,19 @@ const ENTITY_META: Record<
     label: 'Cities',
     icon: '🏙',
     accentVar: '--jmq-amber',
-    sourceKeys: ['uscm', 'league', 'state_directory', 'gsa', 'wikidata', 'override'],
+    sourceKeys: ['uscm', 'league', 'state_directory', 'gsa', 'wikidata', 'wikipedia', 'owner_lookup', 'override'],
   },
   towns: {
     label: 'Towns & Townships',
     icon: '🏘',
     accentVar: '--jmq-red',
-    sourceKeys: ['gsa', 'league', 'state_directory', 'wikidata', 'override'],
+    sourceKeys: ['gsa', 'league', 'state_directory', 'wikidata', 'wikipedia', 'owner_lookup', 'override'],
   },
   counties: {
     label: 'Counties',
     icon: '🗺',
     accentVar: '--jmq-teal',
-    sourceKeys: ['naco', 'gsa', 'state_directory', 'wikidata', 'override'],
+    sourceKeys: ['naco', 'gsa', 'state_directory', 'wikidata', 'wikipedia', 'owner_lookup', 'override'],
   },
   schools: {
     label: 'School Districts',
@@ -565,6 +573,8 @@ function aggregateMuniPrimaryFrom(
     primary_from_league: 0,
     primary_from_state_directory: 0,
     primary_from_wikidata: 0,
+    primary_from_wikipedia: 0,
+    primary_from_owner_lookup: 0,
     primary_from_override: 0,
   }
   for (const r of rows ?? []) {
@@ -577,6 +587,8 @@ function aggregateMuniPrimaryFrom(
     sums.primary_from_league += Number(r.primary_from_league ?? 0)
     sums.primary_from_state_directory += Number(r.primary_from_state_directory ?? 0)
     sums.primary_from_wikidata += Number(r.primary_from_wikidata ?? 0)
+    sums.primary_from_wikipedia += Number(r.primary_from_wikipedia ?? 0)
+    sums.primary_from_owner_lookup += Number(r.primary_from_owner_lookup ?? 0)
     sums.primary_from_override += Number(r.primary_from_override ?? 0)
   }
   if (total === 0) return null
@@ -752,6 +764,8 @@ const PRIMARY_SOURCE_DEFS: {
     | 'primary_from_league'
     | 'primary_from_state_directory'
     | 'primary_from_wikidata'
+    | 'primary_from_wikipedia'
+    | 'primary_from_owner_lookup'
     | 'primary_from_override'
   >
   label: string
@@ -764,6 +778,8 @@ const PRIMARY_SOURCE_DEFS: {
   { sourceKey: 'league', field: 'primary_from_league', label: 'League', fill: '#8250df' },
   { sourceKey: 'state_directory', field: 'primary_from_state_directory', label: 'State directory', fill: '#bf3989' },
   { sourceKey: 'wikidata', field: 'primary_from_wikidata', label: 'Wikidata', fill: '#990055' },
+  { sourceKey: 'wikipedia', field: 'primary_from_wikipedia', label: 'Wikipedia', fill: '#57606a' },
+  { sourceKey: 'owner_lookup', field: 'primary_from_owner_lookup', label: 'Owner lookup', fill: '#1a7f37' },
   { sourceKey: 'override', field: 'primary_from_override', label: 'Override', fill: '#116329' },
 ]
 
@@ -1005,6 +1021,8 @@ type EntityAcsBucketRow = {
   primary_from_league?: number
   primary_from_state_directory?: number
   primary_from_wikidata?: number
+  primary_from_wikipedia?: number
+  primary_from_owner_lookup?: number
   primary_from_override?: number
 }
 
@@ -1208,6 +1226,8 @@ function sourceBadgeClass(src: string): string {
     gsa: 'jmq-src-badge--gsa',
     league: 'jmq-src-badge--league',
     wikidata: 'jmq-src-badge--wikidata',
+    wikipedia: 'jmq-src-badge--wikidata',
+    owner_lookup: 'jmq-src-badge--override',
     override: 'jmq-src-badge--override',
   }
   return `${base} ${m[src] ?? ''}`.trim()
@@ -2235,6 +2255,8 @@ export default function EntityQualityDashboard({
         primary_from_league: sum('primary_from_league'),
         primary_from_state_directory: sum('primary_from_state_directory'),
         primary_from_wikidata: sum('primary_from_wikidata'),
+        primary_from_wikipedia: sum('primary_from_wikipedia'),
+        primary_from_owner_lookup: sum('primary_from_owner_lookup'),
         primary_from_override: sum('primary_from_override'),
       }
     }
@@ -2312,13 +2334,14 @@ export default function EntityQualityDashboard({
     const { total, withUrl, pct } = metrics
     const miss = total - withUrl
     const fromWikidata = Number(sourceRateRow?.primary_from_wikidata ?? 0)
+    const fromWikipedia = Number(sourceRateRow?.primary_from_wikipedia ?? 0)
     const fromGsa = Number(sourceRateRow?.primary_from_gsa ?? 0)
     const fromLeague = Number(sourceRateRow?.primary_from_league ?? 0)
     const fromUscm = Number(sourceRateRow?.primary_from_uscm ?? 0)
     if (entity === 'towns')
-      return `${fmt(withUrl)} of ${fmt(total)} town and township governments have a primary URL (${pct.toFixed(1)}%); ${fmt(miss)} still lack one. State directories supply ${fmt(Number(sourceRateRow?.primary_from_state_directory ?? 0))} of them, GSA and Wikidata (P856) cover part of the rest; gaps are usually no official website in any source.`
+      return `${fmt(withUrl)} of ${fmt(total)} town and township governments have a primary URL (${pct.toFixed(1)}%); ${fmt(miss)} still lack one. State directories supply ${fmt(Number(sourceRateRow?.primary_from_state_directory ?? 0))} of them and Wikipedia infoboxes ${fmt(fromWikipedia)}; league directories, GSA and Wikidata cover part of the rest. Gaps are usually places with no official website in any source.`
     if (entity === 'cities')
-      return `Incorporated cities sit near ${pct.toFixed(1)}% coverage (${fmt(withUrl)} of ${fmt(total)}). Primaries come from GSA (${fmt(fromGsa)}), Wikidata official sites (${fmt(fromWikidata)}), League (${fmt(fromLeague)}), and USCM (${fmt(fromUscm)}). ${fmt(miss)} cities still have no URL — often no Wikidata P856 and no directory match (Wikipedia articles are not used).`
+      return `Incorporated cities sit near ${pct.toFixed(1)}% coverage (${fmt(withUrl)} of ${fmt(total)}). Primaries come from GSA (${fmt(fromGsa)}), Wikidata official sites (${fmt(fromWikidata)}), League (${fmt(fromLeague)}), Wikipedia infoboxes (${fmt(fromWikipedia)}) and USCM (${fmt(fromUscm)}). ${fmt(miss)} cities still have no URL in any source.`
     if (entity === 'counties')
       return `Counties are the best-covered class in most snapshots (~${pct.toFixed(1)}%). NACO, GSA, and Wikidata (P856) supply most primaries; remaining ${fmt(miss)} gaps skew rural / no official website.`
     if (entity === 'state') {
