@@ -66,3 +66,52 @@ export const ALL_QUESTIONS = 'all'
 /** True when every question has a hand-set direction above, so the topic can be read as All questions (the API's rule). */
 export const mergesByColour = (slugs: readonly string[] | null | undefined): boolean =>
   Boolean(slugs?.length) && slugs!.every((s) => s in PROPOSITION_DIRECTION)
+
+/**
+ * Which of the topic's own sides the teal colour stands for in the All questions reading (#2839). There the API's `for` is
+ * the teal side and `against` the red side (#2592). The headline's words (`TOPIC_POSITIONS[...].forMeans`) say `for` is
+ * for the topic itself ("for the cameras"), so where teal is the topic's `against` side the counts are swapped back before a
+ * title is chosen. Set by hand from each topic's propositions above and its `forMeans`; a test checks that every topic
+ * that merges by colour is listed.
+ */
+export const ALL_QUESTIONS_TEAL_SIDE: Readonly<Record<string, 'for' | 'against'>> = {
+  'data-centers': 'for', // teal = approving the project or site = for the data center
+  'homelessness-and-shelters': 'for', // teal = shelter and services = for opening or funding them
+  'homeless-encampments': 'against', // teal = protecting people; the topic's for = clearing camps or a camping ban
+  'license-plate-readers': 'against', // teal = limits and removal; the topic's for = buying or keeping the cameras
+  flock: 'against', // the home Flock card shares the plate-reader topic
+  'short-term-rentals': 'against', // teal = rules, caps and moratoriums; the topic's for = allowing rentals
+  'traffic-safety': 'for', // teal = installing a safety measure = for it
+}
+
+/** The lean fields an All questions answer reports by colour (teal = `for`, red = `against`). */
+interface ColourSided {
+  proposition?: string | null
+  public_for_meetings?: number | null
+  public_against_meetings?: number | null
+  official_for_meetings?: number | null
+  official_against_meetings?: number | null
+  wider?: ReadonlyArray<{ public_for_meetings?: number | null; public_against_meetings?: number | null }> | null
+}
+
+/**
+ * The facts with `for` / `against` meaning the topic's own sides (#2839). Only an All questions answer for a topic whose
+ * teal side is the topic's `against` side changes: its public and official for / against counts (and the wider scopes')
+ * swap. Any other answer (one question, the v1 reading, a topic not in the table) is returned as it is.
+ */
+export function topicSidesFromColour<F extends ColourSided>(topicKey: string, facts: F): F
+export function topicSidesFromColour<F extends ColourSided>(topicKey: string, facts: F | null | undefined): F | null | undefined
+export function topicSidesFromColour<F extends ColourSided>(topicKey: string, facts: F | null | undefined): F | null | undefined {
+  if (!facts || facts.proposition !== ALL_QUESTIONS || ALL_QUESTIONS_TEAL_SIDE[topicKey] !== 'against') return facts
+  const swap = <T extends { public_for_meetings?: number | null; public_against_meetings?: number | null }>(x: T): T => ({
+    ...x,
+    public_for_meetings: x.public_against_meetings,
+    public_against_meetings: x.public_for_meetings,
+  })
+  return {
+    ...swap(facts),
+    official_for_meetings: facts.official_against_meetings,
+    official_against_meetings: facts.official_for_meetings,
+    wider: facts.wider ? facts.wider.map(swap) : facts.wider,
+  }
+}

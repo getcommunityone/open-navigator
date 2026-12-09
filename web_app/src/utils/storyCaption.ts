@@ -40,6 +40,7 @@ import { countClauses, handCountSentence } from './clauses'
 import { STORIES, storyScopeLabel, type StoryScope, type StoryTitlePart } from './dataStory'
 import { belowStanceMinimum, evidenceFacts, recordedEvidence, stanceSide, voteMajoritySide, voteSide, voteSideClause } from './stanceEvidence'
 import { GENERIC_POSITIONS, hasTopicPositions, positionVerdict, topicPositions, type PositionCounts, type TopicPositions } from './topicPositions'
+import { topicSidesFromColour } from './propositionColor'
 
 /**
  * Switches for caption rules (#2676). `rising` is off until topic tagging covers every transcript (#2620): the tagger
@@ -393,7 +394,9 @@ function handCountWhere(sp: Speakers, where: string, national: boolean): string 
  * names the question it is for or against). The topic's own words and strong verbs ("hates", "loves") describe the topic as
  * a whole, so the question's words replace them.
  */
-export function pickCaption(topicKey: string, facts: TopicCaptionFacts | null | undefined, scope: StoryScope, words?: TopicPositions | null): Caption {
+export function pickCaption(topicKey: string, colourFacts: TopicCaptionFacts | null | undefined, scope: StoryScope, words?: TopicPositions | null): Caption {
+  // #2839: an All questions answer counts by colour (teal / red); the titles below speak of the topic's own for / against.
+  const facts = topicSidesFromColour(topicKey, colourFacts)
   const c = pickFromReading(topicKey, facts, scope, words ?? null)
   if (!facts || !factsMatchScope(facts, scope)) return c
   return checkAgainstRecord(c, topicKey, facts, scope, words ?? null)
