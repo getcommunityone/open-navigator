@@ -1,0 +1,26 @@
+localview_meeting_type,body_type
+MUNICIPAL COUNCIL,council
+CITY COMMISSION,council
+BOARD OF SELECTMEN,council
+VILLAGE BOARD,council
+BOARD OF ALDERMEN,council
+TOWN BOARD,council
+COUNTY COMMISSION,county_commission
+COUNTY BOARD,county_commission
+COUNTY COUNCIL,county_commission
+BOARD OF COMMISSIONERS,governing_board
+BOARD OF SUPERVISORS,governing_board
+BOARD OF TRUSTEES,governing_board
+PLANNING COMMISSION,planning_zoning
+PLANNING/ZONING BOARD/COMMISSION,planning_zoning
+ZONING BOARD,planning_zoning
+SCHOOL BOARD,school_board
+BOARD OF EDUCATION,school_board
+COMMITTEE,committee
+BOARD OF HEALTH,board_of_health
+PARKS AND RECREATION,parks_recreation
+PARKS/REC BOARD/COMMISSION,parks_recreation
+HOUSING AUTHORITY,housing_authority
+OTHER BOARD,other_board
+SPECIAL COMMISSION,other_board
+DEVELOPMENT CORPORATION,other_board

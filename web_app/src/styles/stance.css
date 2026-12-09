@@ -4343,6 +4343,8 @@ svg[data-hero-zoom] { animation: none !important; }
 .home-story-map .text-\[0\.68rem\] { font-size: 13px; }
 
 /* The "i" after a headline (#2597): how the number was calculated, a quiet popover. */
+/* #2832: the ⓘ rides in its last word's no-wrap span; its panel still wraps. */
+.stance-nowrap .how-calculated { white-space: normal; }
 .how-calculated { position: relative; display: inline-block; margin-left: 0.35em; vertical-align: middle; font-family: var(--font-body, inherit); font-weight: 400; letter-spacing: normal; text-align: left; }
 .how-calculated-btn { width: 20px; height: 20px; padding: 0; border: 1px solid currentColor; border-radius: 50%; background: transparent; color: var(--ink-2, #555); font: italic 600 12px/1 Georgia, serif; cursor: pointer; opacity: 0.7; }
 .how-calculated-btn:hover, .how-calculated-btn:focus-visible, .how-calculated-btn[aria-expanded='true'] { opacity: 1; }

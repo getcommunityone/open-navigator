@@ -1,0 +1,13 @@
+priority,pattern,body_type
+5,\m(portal|agendas?|videos?|archives?|commissions|boards|committees|livestreams?)\M,none
+10,(planning|zoning|land use|plan commission|board of adjustment|\mzba\M|historic preservation|architectural review|design review),planning_zoning
+20,(school board|board of education|school committee|school district|\mboe\M),school_board
+30,(board of health|health board|public health),board_of_health
+40,(\mparks?\M|recreation),parks_recreation
+50,housing authority,housing_authority
+55,township committee,council
+60,committee,committee
+70,(county commission|county board|county council|commissioners court|county commissioners|fiscal court|county legislature|quorum court),county_commission
+80,(board of commissioners|board of supervisors|board of trustees),governing_board
+90,(city council|town council|common council|village board|board of aldermen|aldermanic|select ?board|selectmen|town board|city commission|borough council|council),council
+100,(commission|\mboard\M|authority),other_board
