@@ -133,6 +133,46 @@ to $5 (2026-12-09).
     (a concern about the historic preservation board linked to its annual report).
   - The weak spot is general public comment that isn't about one item. #2887 tracks it.
 
+## Ordinances and resolutions
+
+Issue: [#2827](https://github.com/getcommunityone/open-navigator/issues/2827). Design:
+[One legislative item model](legislative-item-model.md).
+
+Numbered ordinances and resolutions in the vote items become `gold.local_legislation` (one row per item per
+government) and `gold.local_legislation_action` (one row per time it came up at a meeting), together with
+`event_bill` (our own meeting analysis). The same number in the same government from both sources is one item.
+`int_local_legislation__mention` holds one row per source row and number.
+
+- **Several numbers in one item:** the text is cut at each number, so each number gets its own action and tally
+  ("Resolution 2025-74, Ordinance 4345, and Resolution 2025-73 passed 6-0" is three items; only the last has the 6-0).
+  A tally is shared with the item only when the item names one number.
+- **Action:** the first outcome word after the number wins (adopted, failed, postponed, referred). "First reading",
+  "second reading" or "introduced" override an approval, because approval on a reading is not the adoption; "all three
+  readings", "third reading" and "final passage" are the adoption.
+- **Status:** the latest adopted or failed action decides (adopted is `passed`). Without one, a second reading,
+  postponement or referral is `pending`; a first reading or introduction is `introduced`. `enacted` only when the
+  source says signed, effective or in effect, and never for a resolution.
+- **Left out:** unnumbered mentions ("an ordinance amending chapter 5"); a number right after amending, repealing,
+  replacing or "pursuant to" (the law being changed, not the item); a bare current year ("Resolution 2026-___"),
+  placeholders ("26-XX"), and a resolution "number" like 8.4 (an agenda item number); `event_bill` rows that aren't
+  legislation (Motion, Contract, Article, ...) or whose number isn't a number.
+
+| Measure (local warehouse, 2026-12-09) | Count |
+|---|---|
+| Items | 24,597 (resolutions 15,487; ordinances 9,110, of which amendments 920 and rezonings 401) |
+| Governments | 898 (23,646 items matched to a jurisdiction) |
+| Actions | 27,657 (items with more than one action: 2,187) |
+| Items seen in both sources | 22 |
+| Status passed / enacted / failed | 21,299 / 51 / 446 |
+| Status pending / introduced / none | 1,343 / 957 / 501 |
+| Open Publica items naming an ordinance but no numbered one | 8,860 |
+| Open Publica items naming a resolution but no numbered one | 10,392 |
+| `event_bill` legislation rows with no usable number | about 2,500 of 10,002 |
+
+The two "no numbered one" rows count items whose text says ordinance or resolution and that emit no row (unnumbered,
+or only a reference to a law being amended). Only a few items are in both sources, because our analysed meetings and
+Open Publica's cover different towns and dates.
+
 ## Next
 
 - **Serving:** show votes and who spoke on meeting pages, with the "First L." rule and a link to Open Publica.
