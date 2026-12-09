@@ -1,7 +1,7 @@
 version: 2
 
-# #2872 (epic #2870): special districts from the Census 2022 Government Units list. Built into gold only; the
-# filter story (#2873) publishes it, and #2880 adds the districts to jurisdictions after a name-matcher audit.
+# #2872 (epic #2870): special districts from the Census 2022 Government Units list. Published to public (#2873,
+# publish_public_serving) for the Special Districts filter; #2880 adds them to jurisdictions after a name-matcher audit.
 
 models:
   - name: special_districts

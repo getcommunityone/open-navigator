@@ -42,6 +42,10 @@ interface JurisdictionResult {
     county?: string
     population?: number
     website?: string
+    /** #2873: special districts only. */
+    district_function_code?: string
+    district_function?: string
+    is_tracked?: boolean
     youtube_channels?: string[]
     facebook?: string
     twitter?: string
@@ -69,6 +73,13 @@ interface SearchResponse {
     state?: string
     jurisdiction_levels?: string[]
   }
+}
+
+interface DistrictFunction {
+  code: string
+  name: string
+  districts: number
+  tracked: number
 }
 
 const JURISDICTION_LEVELS = [
@@ -110,6 +121,8 @@ export default function JurisdictionsSearch() {
   const [cityDraft, setCityDraft] = useState(() => searchParams.get('city') || '')
   const [selectedCounty, setSelectedCounty] = useState(() => searchParams.get('county') || '')
   const [selectedGeoid, setSelectedGeoid] = useState(() => searchParams.get('geoid') || '')
+  // #2873: Census special-district function code (e.g. '24' fire), only with the Special Districts level.
+  const [selectedFunction, setSelectedFunction] = useState(() => searchParams.get('function') || '')
   const [currentPage, setCurrentPage] = useState(() => parseInt(searchParams.get('page') || '1'))
   const [showFilters, setShowFilters] = useState(false)
   const [hasWebsite, setHasWebsite] = useState(false)
@@ -145,6 +158,7 @@ export default function JurisdictionsSearch() {
     if (geoidParam) {
       setSelectedGeoid(geoidParam)
     }
+    setSelectedFunction(searchParams.get('function') || '')
     if (levelsParam) {
       const levels = levelsParam.split(',').filter(l => 
         JURISDICTION_LEVELS.some(jl => jl.id === l)
@@ -160,7 +174,7 @@ export default function JurisdictionsSearch() {
 
   // Main search results
   const { data: searchResults, isLoading: isSearching, error } = useQuery<SearchResponse>({
-    queryKey: ['jurisdictions-search', activeQuery, selectedLevels, selectedState, selectedCity, selectedCounty, selectedGeoid, currentPage],
+    queryKey: ['jurisdictions-search', activeQuery, selectedLevels, selectedState, selectedCity, selectedCounty, selectedGeoid, selectedFunction, currentPage],
     queryFn: async () => {
       // Allow searching with query OR with filters (browse mode)
       if (!activeQuery && !selectedState && !selectedCity && !selectedCounty && !selectedGeoid && !selectedLevels.length) {
@@ -196,6 +210,10 @@ export default function JurisdictionsSearch() {
       
       if (selectedLevels.length > 0) {
         params.jurisdiction_levels = selectedLevels.join(',')
+      }
+
+      if (selectedFunction && selectedLevels.includes('special_district')) {
+        params.district_function = selectedFunction
       }
       
       const response = await api.get('/search/', { params })
@@ -273,6 +291,7 @@ export default function JurisdictionsSearch() {
       if (selectedLevels.length > 0) {
         params.levels = selectedLevels.join(',')
       }
+      if (selectedFunction) params.function = selectedFunction
       setSearchParams(params)
     }
   }
@@ -290,6 +309,7 @@ export default function JurisdictionsSearch() {
     if (selectedLevels.length > 0) {
       params.levels = selectedLevels.join(',')
     }
+    if (selectedFunction) params.function = selectedFunction
     if (newPage > 1) params.page = newPage.toString()
     setSearchParams(params)
 
@@ -304,6 +324,8 @@ export default function JurisdictionsSearch() {
     
     setSelectedLevels(newLevels)
     setCurrentPage(1)
+    const keepFunction = newLevels.includes('special_district') ? selectedFunction : ''
+    if (!keepFunction) setSelectedFunction('')
 
     // Update URL with all current filters (preserve city/county too).
     const params: any = {}
@@ -315,8 +337,39 @@ export default function JurisdictionsSearch() {
     if (newLevels.length > 0) {
       params.levels = newLevels.join(',')
     }
+    if (keepFunction) params.function = keepFunction
     setSearchParams(params)
   }
+
+  // #2873: pick a special-district function; '' clears it.
+  const chooseFunction = (code: string) => {
+    setSelectedFunction(code)
+    setCurrentPage(1)
+    const params: any = {}
+    if (activeQuery) params.q = activeQuery
+    if (selectedState) params.state = selectedState
+    if (selectedCity) params.city = selectedCity
+    if (selectedCounty) params.county = selectedCounty
+    if (selectedLevels.length > 0) params.levels = selectedLevels.join(',')
+    if (code) params.function = code
+    setSearchParams(params)
+  }
+
+  const districtsSelected = selectedLevels.includes('special_district')
+  // Real function list with district counts (public.special_districts), for the picker and the scope label.
+  const { data: functionData } = useQuery<{ functions: DistrictFunction[] }>({
+    queryKey: ['special-district-functions', selectedState],
+    queryFn: async () => {
+      const response = await api.get('/search/special-district-functions', {
+        params: selectedState ? { state: selectedState } : {},
+      })
+      return response.data
+    },
+    enabled: districtsSelected,
+    staleTime: 1000 * 60 * 30,
+  })
+  const selectedFunctionName =
+    functionData?.functions.find((f) => f.code === selectedFunction)?.name ?? ''
 
   const getLevelColor = (level: string) => {
     const colors: Record<string, string> = {
@@ -338,6 +391,7 @@ export default function JurisdictionsSearch() {
     selectedCounty,
     selectedGeoid,
     selectedLevels.length > 0 ? 'levels' : null,
+    selectedFunction && districtsSelected ? 'function' : null,
     hasWebsite ? 'website' : null,
     hasYouTube ? 'youtube' : null,
     hasMeetingPlatform ? 'platform' : null,
@@ -539,6 +593,28 @@ export default function JurisdictionsSearch() {
                         ))}
                       </div>
                     </div>
+
+                    {/* #2873: special-district function, shown only with the Special Districts level */}
+                    {districtsSelected && (
+                      <div>
+                        <label htmlFor="district-function" className="block text-sm font-medium text-gray-700 mb-2">
+                          What the district does
+                        </label>
+                        <select
+                          id="district-function"
+                          value={selectedFunction}
+                          onChange={(e) => chooseFunction(e.target.value)}
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 focus:outline-none text-sm"
+                        >
+                          <option value="">All functions</option>
+                          {(functionData?.functions ?? []).map((f) => (
+                            <option key={f.code} value={f.code}>
+                              {f.name} ({f.districts.toLocaleString()})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
 
                     {/* State Filter */}
                     <div>
@@ -829,6 +905,11 @@ export default function JurisdictionsSearch() {
                       Filtered by state: {selectedState}
                     </p>
                   )}
+                  {districtsSelected && selectedFunction && (
+                    <p className="text-sm text-gray-600 mt-1">
+                      Special districts: {selectedFunctionName || `function ${selectedFunction}`}
+                    </p>
+                  )}
                 </div>
 
                 {/* Results */}
@@ -839,6 +920,13 @@ export default function JurisdictionsSearch() {
                       jurisdiction={{
                         jurisdiction_id: result.metadata.geoid,
                         name: result.title,
+                        // #2873: match evidence on district tiles: what it does and its county.
+                        kind:
+                          result.metadata.type === 'special_district'
+                            ? [result.metadata.district_function || 'Special district', result.metadata.county]
+                                .filter(Boolean)
+                                .join(' · ')
+                            : undefined,
                         state: result.metadata.state || '',
                         website: result.metadata.website,
                         youtube_channels: result.metadata.youtube_channels,
