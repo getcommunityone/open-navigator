@@ -1,0 +1,10 @@
+body_type,body_type_label,sort_order
+council,City or town council,1
+county_commission,County commission or board,2
+school_board,School board,3
+planning_zoning,Planning and zoning,4
+committee,Committee,5
+board_of_health,Board of health,6
+parks_recreation,Parks and recreation,7
+housing_authority,Housing authority,8
+other_board,Other board or commission,9

@@ -228,6 +228,7 @@
     'student_event_video':
         "_s.video_id in (select video_id from gold.topic_transcript_link where state_code in {{states}})",
     'recorded_meeting_year':               "_s.state_code in {{states}}",
+    'meeting_body_type':                   "_s.state_code in {{states}}",
     'trending_term':                       "(_s.state_code in {{states}} or _s.state_code is null)",
     'trending_term_evidence':              "_s.state_code in {{states}}",
     'topic_meeting_year':                  "_s.state_code in {{states}}",
@@ -345,6 +346,7 @@
     'meeting_video_kind',
     'student_event_video',
     'recorded_meeting_year',
+    'meeting_body_type',
     'topic_meeting_year',
     'segmented_meeting', 'meeting_speaker_position', 'meeting_comment', 'data_center_comment', 'data_center_comment_place',
     'meeting_passage_speaker', 'meeting_speaker_topic_side',
