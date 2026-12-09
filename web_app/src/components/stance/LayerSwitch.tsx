@@ -1,4 +1,4 @@
-import { Cctv, Home, MapPin, MessageSquare } from 'lucide-react'
+import { Briefcase, Cctv, Home, MapPin, MessageSquare } from 'lucide-react'
 import { LAYER_WORDS, type MapLayer, type PickableLayer } from './mapLayer'
 
 /** The selected option's fill: the Data explorer's slate green, as the site clusters (#2245, #2255). */
@@ -9,10 +9,10 @@ const SELECTED = '#354F52'
  * each side and the selected side filled slate green. Comments stays open where no public comment took a side: it then
  * shows the towns with meetings and says so (#2407), rather than handing the reader a layer they didn't pick.
  */
-export default function LayerSwitch({ layer, onLayer, locations = 'sites' }: { layer: MapLayer; onLayer: (l: PickableLayer) => void; /** The topic's locations layer: data center sites, or license plate reader cameras (#2229). */ locations?: 'sites' | 'cameras' | 'shelters' }) {
+export default function LayerSwitch({ layer, onLayer, locations = 'sites' }: { layer: MapLayer; onLayer: (l: PickableLayer) => void; /** The topic's locations layer: data center sites, or license plate reader cameras (#2229). */ locations?: 'sites' | 'cameras' | 'shelters' | 'jobs' }) {
   const options = [
     { id: 'comments' as const, Icon: MessageSquare },
-    locations === 'cameras' ? { id: 'cameras' as const, Icon: Cctv } : locations === 'shelters' ? { id: 'shelters' as const, Icon: Home } : { id: 'sites' as const, Icon: MapPin },
+    locations === 'cameras' ? { id: 'cameras' as const, Icon: Cctv } : locations === 'shelters' ? { id: 'shelters' as const, Icon: Home } : locations === 'jobs' ? { id: 'jobs' as const, Icon: Briefcase } : { id: 'sites' as const, Icon: MapPin },
   ]
   return (
     <span
@@ -24,7 +24,7 @@ export default function LayerSwitch({ layer, onLayer, locations = 'sites' }: { l
       {options.map(({ id, Icon }) => {
         // #2407: the towns view is Comments with no sides yet, so Comments stays the selected option.
         // #2675: the shelters option is selected while the map draws its locations (internally layer `sites`).
-        const on = layer === id || (id === 'comments' && layer === 'cities') || (id === 'shelters' && layer === 'sites')
+        const on = layer === id || (id === 'comments' && layer === 'cities') || ((id === 'shelters' || id === 'jobs') && layer === 'sites')
         return (
           <button
             key={id}

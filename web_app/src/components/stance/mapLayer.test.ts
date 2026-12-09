@@ -116,7 +116,7 @@ describe('the shelter locations layer (#2675)', () => {
   })
   it('keeps shelter points on the homelessness topic only', () => {
     expect(topicSites(SHELTERS_SLUG, [1])).toEqual([1])
-    expect(topicSites('jobs-and-workforce', [1])).toBeNull()
+    expect(topicSites('housing', [1])).toBeNull()
   })
   it('says domestic violence shelters are left out', () => {
     expect(SHELTER_PRIVACY_NOTE).toBe('Domestic violence shelters are left out to keep their locations private.')

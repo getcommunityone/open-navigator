@@ -1,0 +1,41 @@
+version: 2
+
+# #2709: American Job Centers. Mart: job_resource.
+
+models:
+  - name: stg_careeronestop__job_center
+    description: >
+      American Job Centers from the U.S. Department of Labor / CareerOneStop file, one row per center, typed from
+      bronze.bronze_job_resource_raw. Center-level fields only; the service representatives and the vendor's
+      latitude and longitude are never read.
+    columns:
+      - name: source_record_id
+        description: "The file's center ID; primary key."
+        tests: [unique, not_null]
+      - name: name
+        description: "Name of the center."
+        tests: [not_null]
+      - name: resource_type
+        description: "american_job_center_comprehensive or american_job_center_affiliate."
+        tests:
+          - accepted_values:
+              arguments:
+                values: [american_job_center_comprehensive, american_job_center_affiliate]
+      - name: address_line1
+        description: "Street address."
+      - name: address_line2
+        description: "Second address line (suite, PO box)."
+      - name: city
+        description: "City."
+      - name: state_code
+        description: "2-letter state or territory code."
+      - name: zip
+        description: "5-digit ZIP."
+      - name: phone
+        description: "The center's phone number."
+      - name: website_url
+        description: "The center's web page, when it is an http(s) link."
+      - name: is_closed
+        description: "True when the file marks the center closed."
+      - name: source_updated_at
+        description: "The date of the source file."

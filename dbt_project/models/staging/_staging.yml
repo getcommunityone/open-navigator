@@ -2092,6 +2092,18 @@ sources:
           page (the list comes from a host whose robots.txt disallows fetching, so nothing is fetched).
           scrape_batch_id is the saved file's sha256; staging reads the newest batch (max fetched_at) only.
           The groups are independently run and are not affiliated with DeFlock.
+      - name: bronze_job_resource_raw
+        description: >
+          American Job Centers from the U.S. Department of Labor / CareerOneStop file (#2709), one row per center
+          (source_dataset, source_record_id). record holds every column of the file as published, including the
+          centers' service representatives and the vendor's latitude and longitude; those are never served. Landed
+          from a file the owner downloads in a browser by `python -m ingestion.careeronestop.job_resources`.
+      - name: bronze_job_resource_geocode
+        description: >
+          A point for each American Job Center (#2709), one row per resource_id ('ajc:<ID>'). Census batch first
+          (geocode_source 'census_batch'), then OpenStreetMap Nominatim for the Census misses ('nominatim'), by
+          `python -m ingestion.geocode.backfill_job_resources`. A no-match, or a Nominatim answer in another state
+          (match_status 'state_mismatch'), is kept so it isn't asked twice and the center stays unplaced.
       - name: bronze_homeless_resource_geocode
         description: >
           A point for each help resource (homeless_resource) that has a street address but no coordinates (#2678),

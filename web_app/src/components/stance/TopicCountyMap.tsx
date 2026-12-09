@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { colourWordsFor } from '../../utils/allQuestionsWords'
 import { useSearchParams } from 'react-router-dom'
-import { SHELTERS_SLUG, layerNote, parseLayer, topicSites, type PickableLayer } from './mapLayer'
+import { JOBS_SLUG, SHELTERS_SLUG, layerNote, parseLayer, topicSites, type PickableLayer } from './mapLayer'
 import CameraLayerFrame from './CameraLayerFrame'
 import type { ReactNode } from 'react'
 import { fetchTopicDivergence, fetchTopicPlaces, type TopicCompare, type TopicNeutral, type TopicSide } from '../../api/topics'
@@ -13,8 +13,9 @@ import { useInsightHeatConcern } from '../chart/useInsightHeatConcern'
 import type { MapPassage } from './StoryDotMap'
 import { fetchDataCenterPositions, fetchDataCenterSitePoints } from '../../api/dataCenters'
 import { fetchShelterPoints } from '../../api/shelters'
+import { fetchJobResourcePoints } from '../../api/jobResources'
 import { mergePositionPlaces, placesHaveSides, speakerPlaces, stateSplitOf, unplacedStateSplit, v4HasSides } from './positionPlaces'
-import { toMapSite, toShelterSite, type MapSite } from './siteMarkers'
+import { toJobSite, toMapSite, toShelterSite, type MapSite } from './siteMarkers'
 
 /** The topic whose state map marks data center sites (#2212). */
 const DATA_CENTERS_SLUG = 'data-centers'
@@ -141,8 +142,18 @@ export default function TopicCountyMap({
     retry: 1,
     select: (d): MapSite[] => (d.items ?? []).map(toShelterSite),
   })
+  // #2709: the Jobs and workforce story's locations layer: American Job Centers (placed ones only).
+  const jobs = useQuery({
+    queryKey: ['job-resources', 'points', stateCode],
+    queryFn: () => fetchJobResourcePoints({ state: stateCode }),
+    enabled: topicSlug === JOBS_SLUG,
+    staleTime: 30 * 60_000,
+    retry: 1,
+    select: (d): MapSite[] => (d.points ?? []).map(toJobSite),
+  })
   const isShelters = topicSlug === SHELTERS_SLUG
-  const locations = isShelters ? shelters : sites
+  const isJobs = topicSlug === JOBS_SLUG
+  const locations = isJobs ? jobs : isShelters ? shelters : sites
   // #2400: the data-centers state map colours its towns from the same speaker counts that colour the state nationally
   // (`/data-centers/positions` → `by_place`, and `by_state` for the state-wide split). The map draws without them if they fail.
   const isDc = topicSlug === DATA_CENTERS_SLUG
@@ -189,11 +200,11 @@ export default function TopicCountyMap({
       subject={subject}
       positions={read && !v4 && !speakerMode ? positions : undefined}
       sites={topicSites(topicSlug, locations.data)}
-      sitesPending={(topicSlug === DATA_CENTERS_SLUG || isShelters) && locations.isPending}
+      sitesPending={(topicSlug === DATA_CENTERS_SLUG || isShelters || isJobs) && locations.isPending}
       layer={layer}
       onLayer={onLayer}
       cameraLayer={topicSlug === CAMERAS_SLUG}
-      locationsLayer={topicSlug === DATA_CENTERS_SLUG ? 'sites' : topicSlug === CAMERAS_SLUG ? 'cameras' : isShelters ? 'shelters' : null}
+      locationsLayer={topicSlug === DATA_CENTERS_SLUG ? 'sites' : topicSlug === CAMERAS_SLUG ? 'cameras' : isShelters ? 'shelters' : isJobs ? 'jobs' : null}
       positionReading={readingShown ? { side, byCounty: data.by_county ?? [], stateArea: data.state_area ?? null, compare, neutral, divergence: divergence.data ?? null, question, proposition: data.proposition ?? proposition ?? null, colourWords: colourWordsFor(data.proposition, data.propositions) } : null}
       compareControl={speakerMode ? null : compareControl}
       readingNotes={speakerMode ? null : readingNotes}

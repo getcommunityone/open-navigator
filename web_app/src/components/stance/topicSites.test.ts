@@ -8,7 +8,7 @@ describe('topicSites (#2424)', () => {
     expect(topicSites('data-centers', undefined)).toBeNull()
   })
   it('drops cached data-center sites on any other topic', () => {
-    expect(topicSites('jobs-and-workforce', [1, 2])).toBeNull()
+    expect(topicSites('housing', [1, 2])).toBeNull()
     expect(topicSites(null, [1])).toBeNull()
   })
 })

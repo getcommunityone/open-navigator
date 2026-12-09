@@ -370,6 +370,11 @@ outputPorts:
   contractId: open-navigator-public-homeless_resource
   type: table
   description: 'One row per resource site per source: HomelessShelterDirectory.org listings (shelters, food pantries and other services) and HRSA health center sites (FQHCs and look-alikes).'
+- name: job_resource
+  version: 1.0.0
+  contractId: open-navigator-public-job_resource
+  type: table
+  description: One row per American Job Center (comprehensive or affiliate), from the U.S. Department of Labor / CareerOneStop file.
 - name: public_service_link
   version: 1.0.0
   contractId: open-navigator-public-public_service_link
