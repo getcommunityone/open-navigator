@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState } from 'react'
-import { SITE_STYLE, type MapSite } from './siteMarkers'
+import { OSM_COPYRIGHT_URL, OSM_GEOCODING_CREDIT, SITE_STYLE, type MapSite } from './siteMarkers'
 import { APPROXIMATE_LINE, capacityLines, countyLine, isApproximate, sourcesLine, statusLine } from './siteDetails'
 import { googleDirectionsUrl, googleSatelliteUrl } from './siteLinks'
 // #2599: the card's white background, border and shadow (qcard--card) live here; never rely on a quote card loading first.
@@ -33,12 +33,14 @@ function FromAbove({ site }: { site: MapSite }) {
 
 /** #2675: one shelter's row: what the source holds (name, place, phone, website), its credit, and directions. */
 function ShelterRow({ s }: { s: MapSite }) {
+  const job = s.status === 'job_center'
   const place = [s.address, s.city].filter(Boolean).join(', ')
   const dir = googleDirectionsUrl(s.latitude, s.longitude)
   const tel = s.phone ? s.phone.replace(/[^0-9+]/g, '') : ''
   return (
     <li data-site-row={s.id} data-shelter-row="" style={{ margin: '0 0 8px' }}>
       <strong>{s.name}</strong>
+      {job && s.operator && <div>{s.operator}</div>}
       {place && <div>{place}</div>}
       {s.phone && <div>{tel ? <a href={`tel:${tel}`}>{s.phone}</a> : s.phone}</div>}
       {s.websiteUrl && (
@@ -56,6 +58,11 @@ function ShelterRow({ s }: { s: MapSite }) {
           {s.attribution ? `${s.sourceName ? ' · ' : ''}${s.attribution}` : ''}
         </div>
       )}
+      {job && s.geocodeSource === 'nominatim' && (
+        <div className="stance-note" style={{ margin: 0 }}>
+          <a href={OSM_COPYRIGHT_URL} target="_blank" rel="noopener noreferrer">{OSM_GEOCODING_CREDIT}</a>
+        </div>
+      )}
       {dir && (
         <div>
           <a href={dir} target="_blank" rel="noopener noreferrer">Directions</a>
@@ -71,10 +78,11 @@ function ShelterRow({ s }: { s: MapSite }) {
  */
 export default function SiteCard({ sites, onClose }: { sites: readonly MapSite[]; onClose?: () => void }) {
   if (sites.length === 0) return null
-  const shelters = sites.every((s) => s.status === 'shelter')
-  const noun = shelters ? 'shelter' : 'data center site'
+  const jobs = sites.every((s) => s.status === 'job_center')
+  const shelters = jobs || sites.every((s) => s.status === 'shelter')
+  const noun = jobs ? 'job center' : shelters ? 'shelter' : 'data center site'
   return (
-    <div className="map-hover-card qcard qcard--card qcard--compact site-card" data-site-card="" role="region" aria-label={sites.length === 1 ? (shelters ? 'Shelter' : 'Data center site') : `${sites.length} ${noun}s`}>
+    <div className="map-hover-card qcard qcard--card qcard--compact site-card" data-site-card="" role="region" aria-label={sites.length === 1 ? (jobs ? 'Job center' : shelters ? 'Shelter' : 'Data center site') : `${sites.length} ${noun}s`}>
       <div className="qcard-in" style={{ display: 'block', padding: '10px 12px' }}>
         {sites.length > 1 && <p className="stance-note" style={{ marginTop: 0 }}>{sites.length} {noun}s close together</p>}
         <ul style={{ listStyle: 'none', margin: 0, padding: 0, maxHeight: 260, overflowY: 'auto' }}>

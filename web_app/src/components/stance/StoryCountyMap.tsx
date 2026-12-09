@@ -63,6 +63,7 @@ import LayerSwitch from './LayerSwitch'
 import CameraLayerFrame from './CameraLayerFrame'
 import SiteMarks from './SiteMarks'
 import SiteCard, { useSiteCard } from './SiteCard'
+import SiteCreditLine from './SiteCreditLine'
 import { MAP_MIN_COUNTY_PX, MAP_MIN_LABEL_PX, TALL_ASPECT, labelUnits, mapAspect } from '../../utils/mapFit'
 
 /** Meetings for one government in the scoped state (meeting-mentions `counts.by_place`, #1039). */
@@ -195,7 +196,7 @@ interface Props {
    */
   unplacedSplit?: UnplacedSplit | null
   /** #2405: the topic's own locations layer (data center sites, or cameras); any other requested locations layer is ignored. */
-  locationsLayer?: 'sites' | 'cameras' | 'shelters' | null
+  locationsLayer?: 'sites' | 'cameras' | 'shelters' | 'jobs' | null
 }
 
 const fmt = (n: number) => n.toLocaleString('en-US')
@@ -221,6 +222,8 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const requestedLayer = ownLayer(askedLayer, cameraLayer ? 'cameras' : locationsLayer)
   // #2675: the homelessness story's locations are shelters, drawn with the same site marks and clusters.
   const shelterLayer = locationsLayer === 'shelters'
+  // #2709: the Jobs and workforce story's locations are American Job Centers, drawn the same way.
+  const jobLayer = locationsLayer === 'jobs'
   // The card goes in the page's place for it: the home page's, else the story screen's text column (#1768).
   const slot = useMapCardSlot(cardSlot)
   const what = subject ?? 'a data center'
@@ -826,7 +829,9 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     shown === 'sites'
       ? shelterLayer
         ? `Shelters from open directories · ${stateName}`
-        : `Data center sites from open inventories, by status · ${stateName}`
+        : jobLayer
+          ? `American Job Centers, U.S. Department of Labor · ${stateName}`
+          : `Data center sites from open inventories, by status · ${stateName}`
       : shown === 'cities'
         ? `Cities and towns with meetings on ${subjectWords} · ${stateName}`
         : `${subjectCap} meetings by county · ${stateName}`
@@ -860,12 +865,12 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
       : shown === 'sites'
         ? { key: siteKey(siteList), reading: [] as LegendItem[] }
         : { key: placeRows, reading: [] as LegendItem[] }
-  const layerLine = layerNote(choice, stateName, unplacedSplit, shelterLayer ? 'shelters' : 'datacenters')
+  const layerLine = layerNote(choice, stateName, unplacedSplit, shelterLayer ? 'shelters' : jobLayer ? 'jobs' : 'datacenters')
   // #2675: domestic violence shelters are never mapped or counted, and the layer says so.
   const note = shelterLayer && shown === 'sites' ? [layerLine, SHELTER_PRIVACY_NOTE].filter(Boolean).join(' ') : layerLine
 
   // #2393: the reader chose the locations layer; wait for the state's locations rather than flash comment squares.
-  if (choice.pending) return <MapSkeleton fit aspect={aspect} label={`Loading ${shelterLayer ? 'shelter' : 'data center'} locations in ${stateName}`} />
+  if (choice.pending) return <MapSkeleton fit aspect={aspect} label={`Loading ${shelterLayer ? 'shelter' : jobLayer ? 'job center' : 'data center'} locations in ${stateName}`} />
 
   // #2229: the camera layer is its own clustered pin map in the same frame, with the switch to go back to comments.
   if (shown === 'cameras')
@@ -911,6 +916,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
         titleSupport={insight.support}
         caption={shown === 'comments' && insight.kind === 'none' && !positionReading?.question ? undefined : caption}
         legend={legend}
+        source={jobLayer && shown === 'sites' && siteMarks.length > 0 ? <SiteCreditLine sites={siteList} /> : undefined}
         className="stance-map-layout"
         headClassName="stance-map-head"
         titleClassName="stance-map-title"
@@ -920,7 +926,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
           chrome || compareControl || ((siteMarks.length > 0 || cameraLayer || choice.missing) && onLayer) || (!chrome && note) ? (
             <>
               {/* Outside .stance-map-controls: a phone's overview hides those, and the Compare menu has to stay (#2038). */}
-              {(siteMarks.length > 0 || cameraLayer || choice.missing) && onLayer && <LayerSwitch layer={shown} onLayer={onLayer} locations={cameraLayer ? 'cameras' : shelterLayer ? 'shelters' : 'sites'} />}
+              {(siteMarks.length > 0 || cameraLayer || choice.missing) && onLayer && <LayerSwitch layer={shown} onLayer={onLayer} locations={cameraLayer ? 'cameras' : shelterLayer ? 'shelters' : jobLayer ? 'jobs' : 'sites'} />}
               {shown === 'comments' && compareControl}
               {/* Off-chrome (home page) the side panel is hidden, so the layer note rides with the switch (#2393). */}
               {!chrome && note && (

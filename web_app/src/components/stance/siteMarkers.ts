@@ -9,13 +9,15 @@ import type { Feat } from '../../lib/dotMatrix'
  */
 export type DataCenterStatus = 'operating' | 'under_construction' | 'planned'
 /** #2675: a shelter on the homelessness map has no status; it is drawn as one kind of mark. */
-export type SiteStatus = DataCenterStatus | 'shelter'
+export type SiteStatus = DataCenterStatus | 'shelter' | 'job_center'
 /** Per-status counts of a cluster or state bubble; `shelter` is present only on the shelters layer. */
 export interface SiteCounts {
   operating: number
   under_construction: number
   planned: number
   shelter?: number
+  /** #2709: American Job Centers on the Jobs and workforce map. */
+  job_center?: number
 }
 
 export interface MapSite {
@@ -37,6 +39,8 @@ export interface MapSite {
   phone?: string | null
   websiteUrl?: string | null
   attribution?: string | null
+  /** #2709, job centers only: who placed the point; `nominatim` needs the OpenStreetMap credit. */
+  geocodeSource?: string | null
   /** The site card's details (#2663); each null/absent when the record doesn't say. */
   county?: string | null
   statusAsOf?: string | null
@@ -60,6 +64,20 @@ export function toShelterSite(p: { id: string; name: string; latitude: number; l
   return { id: p.id, name: p.name, status: 'shelter', latitude: p.latitude, longitude: p.longitude, operator: null, stateCode: p.state_code ?? null, sourceName: p.source ?? null, license: null, city: p.city ?? null, address: p.address ?? null, sourceUrl: p.source_url ?? null, phone: p.phone ?? null, websiteUrl: p.website_url ?? null, attribution: p.attribution ?? null }
 }
 
+/** An `/api/job-resources/points` item as a map site (#2709). Name, address, phone and website are the center's own; the credit is the Department of Labor's. */
+export function toJobSite(p: { resource_id: string; name: string; resource_type?: string | null; latitude: number; longitude: number; state_code?: string | null; city?: string | null; address?: string | null; phone?: string | null; website_url?: string | null; geocode_source?: string | null }): MapSite {
+  return { id: p.resource_id, name: p.name, status: 'job_center', latitude: p.latitude, longitude: p.longitude, operator: p.resource_type === 'american_job_center_comprehensive' ? 'Comprehensive American Job Center' : p.resource_type === 'american_job_center_affiliate' ? 'Affiliate American Job Center' : null, stateCode: p.state_code ?? null, sourceName: JOB_SOURCE_NAME, license: null, city: p.city ?? null, address: p.address ?? null, sourceUrl: JOB_SOURCE_URL, phone: p.phone ?? null, websiteUrl: p.website_url ?? null, attribution: null, geocodeSource: p.geocode_source ?? null }
+}
+
+export const JOB_SOURCE_NAME = 'U.S. Department of Labor, CareerOneStop'
+export const JOB_SOURCE_URL = 'https://www.careeronestop.org/Developers/Data/comprehensive-and-affiliate-american-job-centers.aspx'
+/** OpenStreetMap's data is ODbL: a center placed by its geocoder needs this credit, with a link to its copyright page. */
+export const OSM_GEOCODING_CREDIT = 'Geocoding © OpenStreetMap contributors'
+export const OSM_COPYRIGHT_URL = 'https://www.openstreetmap.org/copyright'
+
+/** One job center colour, apart from the data center slate green, the shelter amber and the state bubbles' teal. */
+export const JOB_INK = '#1D4ED8'
+
 /** One shelter colour, apart from the data center slate green and the state bubbles' teal. */
 export const SHELTER_INK = '#B45309'
 
@@ -68,6 +86,7 @@ export const SITE_STYLE: Record<SiteStatus, { fill: string; stroke: string; shap
   under_construction: { fill: '#52796F', stroke: '#ffffff', shape: 'diamond', words: 'under construction' },
   planned: { fill: '#ffffff', stroke: SITE_INK, shape: 'diamond-outline', words: 'planned' },
   shelter: { fill: SHELTER_INK, stroke: '#ffffff', shape: 'diamond', words: 'shelter' },
+  job_center: { fill: JOB_INK, stroke: '#ffffff', shape: 'diamond', words: 'job center' },
 }
 
 const ORDER: DataCenterStatus[] = ['operating', 'under_construction', 'planned']
@@ -80,6 +99,8 @@ export function drawableSites(sites: readonly MapSite[]): (MapSite & { status: S
 
 /** One key row per status drawn, with its count. */
 export function siteKey(sites: readonly MapSite[]): LegendItem[] {
+  const jobs = sites.filter((s) => s.status === 'job_center').length
+  if (jobs > 0) return [{ key: 'site-job-center', label: `American Job Center (${jobs.toLocaleString('en-US')})`, color: JOB_INK, shape: 'diamond' }]
   const shelters = sites.filter((s) => s.status === 'shelter').length
   if (shelters > 0) return [{ key: 'site-shelter', label: `Shelter (${shelters.toLocaleString('en-US')})`, color: SHELTER_INK, shape: 'diamond' }]
   return ORDER.flatMap((st) => {
@@ -93,6 +114,8 @@ export function siteKey(sites: readonly MapSite[]): LegendItem[] {
 /** The sources and licences of the sites drawn, for the credit line (CC BY 4.0 asks for attribution). The registry's terms
  *  also ask to credit Compute Atlas for its base data (citations.md). */
 export function siteCredit(sites: readonly MapSite[]): string | null {
+  // #2709: job centers credit the Department of Labor; OpenStreetMap's credit is added where the page links it (OSM_GEOCODING_CREDIT).
+  if (sites.some((s) => s.status === 'job_center')) return `Job centers: ${JOB_SOURCE_NAME}.`
   // #2675: a shelter's source asks for its own credit line.
   if (sites.some((s) => s.status === 'shelter')) {
     const credits = [...new Set(sites.map((s) => s.attribution).filter((a): a is string => !!a))].sort()
@@ -105,6 +128,7 @@ export function siteCredit(sites: readonly MapSite[]): string | null {
 }
 
 export function siteTitle(s: MapSite): string {
+  if (s.status === 'job_center') return [s.name, s.city, 'job center'].filter(Boolean).join(' · ')
   if (s.status === 'shelter') return [s.name, s.city, 'shelter'].filter(Boolean).join(' · ')
   const words = isDrawn(s.status) ? SITE_STYLE[s.status].words : (s.status ?? 'status unknown')
   return [s.name, s.operator, `${words} data center site`].filter(Boolean).join(' · ')
@@ -160,6 +184,7 @@ export function clusterSites<T extends { site: { status: string | null }; x: num
         a.y = a.sy / a.members.length
         for (const k of ORDER) a.counts[k] += b.counts[k]
         if (b.counts.shelter) a.counts.shelter = (a.counts.shelter ?? 0) + b.counts.shelter
+        if (b.counts.job_center) a.counts.job_center = (a.counts.job_center ?? 0) + b.counts.job_center
         out.splice(j, 1)
         merged = true
         break
@@ -170,6 +195,7 @@ export function clusterSites<T extends { site: { status: string | null }; x: num
 }
 
 export function clusterTitle(c: { counts: SiteCounts }): string {
+  if (c.counts.job_center) return `${c.counts.job_center.toLocaleString('en-US')} job centers close together`
   if (c.counts.shelter) return `${c.counts.shelter.toLocaleString('en-US')} shelters close together`
   const n = ORDER.reduce((a, s) => a + c.counts[s], 0)
   const parts = ORDER.filter((s) => c.counts[s] > 0).map((s) => `${c.counts[s]} ${SITE_STYLE[s].words}`)
@@ -214,7 +240,7 @@ export function stateSiteBubbles(
     c[s.status] = (c[s.status] ?? 0) + 1
     by.set(s.stateCode, c)
   }
-  const rows = [...by.entries()].map(([code, counts]) => ({ code, counts, n: ORDER.reduce((a, k) => a + counts[k], 0) + (counts.shelter ?? 0) }))
+  const rows = [...by.entries()].map(([code, counts]) => ({ code, counts, n: ORDER.reduce((a, k) => a + counts[k], 0) + (counts.shelter ?? 0) + (counts.job_center ?? 0) }))
   const max = Math.max(1, ...rows.map((r) => r.n))
   const out: StateSiteBubble[] = []
   for (const r of rows) {
@@ -226,6 +252,7 @@ export function stateSiteBubbles(
 }
 
 export function stateBubbleTitle(name: string, b: { n: number; counts: SiteCounts }): string {
+  if (b.counts.job_center) return `${name}: ${b.n.toLocaleString('en-US')} ${b.n === 1 ? 'job center' : 'job centers'}`
   if (b.counts.shelter) return `${name}: ${b.n.toLocaleString('en-US')} ${b.n === 1 ? 'shelter' : 'shelters'}`
   const parts = ORDER.filter((s) => b.counts[s] > 0).map((s) => `${b.counts[s]} ${SITE_STYLE[s].words}`)
   return `${name}: ${b.n} data center ${b.n === 1 ? 'site' : 'sites'} (${parts.join(', ')})`
@@ -256,6 +283,8 @@ export function featCentre(f: Feat): [number, number] {
 
 export const SHELTER_STATE_BUBBLE_KEY: LegendItem = { key: 'site-state-bubble', label: 'Circle and number: shelters in the state (bigger = more)', color: STATE_BUBBLE_FILL, shape: 'dot', className: 'folio-dot-ring' }
 export const SHELTER_CLUSTER_KEY: LegendItem = { key: 'site-cluster', label: 'Number: shelters close together', color: CLUSTER_FILL, shape: 'dot', className: 'folio-dot-ring' }
+export const JOB_STATE_BUBBLE_KEY: LegendItem = { key: 'site-state-bubble', label: 'Circle and number: American Job Centers in the state (bigger = more)', color: STATE_BUBBLE_FILL, shape: 'dot', className: 'folio-dot-ring' }
+export const JOB_CLUSTER_KEY: LegendItem = { key: 'site-cluster', label: 'Number: job centers close together', color: CLUSTER_FILL, shape: 'dot', className: 'folio-dot-ring' }
 export const STATE_BUBBLE_KEY: LegendItem = { key: 'site-state-bubble', label: 'Circle and number: data center sites in the state (bigger = more)', color: STATE_BUBBLE_FILL, shape: 'dot', className: 'folio-dot-ring' }
 
 /** A box in map units: minX, minY, maxX, maxY. */

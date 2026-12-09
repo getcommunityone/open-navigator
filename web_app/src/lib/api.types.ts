@@ -954,6 +954,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/data-centers/sites/{data_center_site_id}/structure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Data Center Site Structure
+         * @description The building outline matched to one site; 404 when there is no match (or the table isn't published yet).
+         */
+        get: operations["data_center_site_structure_api_data_centers_sites__data_center_site_id__structure_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/data-centers/speakers": {
         parameters: {
             query?: never;
@@ -1310,6 +1330,26 @@ export interface paths {
          *     returned and never counted. A relation not published yet answers 200 with ``available: false``.
          */
         get: operations["shelter_points_api_homeless_resources_shelter_points_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/job-resources/points": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Job Resource Points
+         * @description Every placed American Job Center, lean, for the map's "Job centers" layer. No limit (about 2,000 in total).
+         */
+        get: operations["job_resource_points_api_job_resources_points_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3920,6 +3960,91 @@ export interface components {
             sources?: components["schemas"]["JobSource"][];
             totals?: components["schemas"]["JobClaimTotals"];
         };
+        /** JobResourcePoint */
+        JobResourcePoint: {
+            /** Address */
+            address?: string | null;
+            /** City */
+            city?: string | null;
+            /** Geocode Source */
+            geocode_source?: string | null;
+            /** Latitude */
+            latitude: number;
+            /** Longitude */
+            longitude: number;
+            /** Name */
+            name: string;
+            /** Phone */
+            phone?: string | null;
+            /** Resource Id */
+            resource_id: string;
+            /** Resource Type */
+            resource_type: string;
+            /** State Code */
+            state_code?: string | null;
+            /** Website Url */
+            website_url?: string | null;
+        };
+        /** JobResourcePoints */
+        JobResourcePoints: {
+            /**
+             * Available
+             * @default false
+             */
+            available: boolean;
+            /**
+             * Points
+             * @default []
+             */
+            points: components["schemas"]["JobResourcePoint"][];
+            /**
+             * @default {
+             *       "geocoding_credit": "Geocoding © OpenStreetMap contributors",
+             *       "geocoding_url": "https://www.openstreetmap.org/copyright",
+             *       "name": "U.S. Department of Labor, CareerOneStop",
+             *       "osm_geocoded": 0,
+             *       "url": "https://www.careeronestop.org/Developers/Data/comprehensive-and-affiliate-american-job-centers.aspx"
+             *     }
+             */
+            source: components["schemas"]["JobResourceSource"];
+            /** State Code */
+            state_code?: string | null;
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+        };
+        /** JobResourceSource */
+        JobResourceSource: {
+            /**
+             * Geocoding Credit
+             * @default Geocoding © OpenStreetMap contributors
+             */
+            geocoding_credit: string;
+            /**
+             * Geocoding Url
+             * @default https://www.openstreetmap.org/copyright
+             */
+            geocoding_url: string;
+            /**
+             * Name
+             * @default U.S. Department of Labor, CareerOneStop
+             */
+            name: string;
+            /**
+             * Osm Geocoded
+             * @default 0
+             */
+            osm_geocoded: number;
+            /** Source Updated At */
+            source_updated_at?: string | null;
+            /**
+             * Url
+             * @default https://www.careeronestop.org/Developers/Data/comprehensive-and-affiliate-american-job-centers.aspx
+             */
+            url: string;
+        };
         /**
          * JobSource
          * @description A place data center jobs are tracked (#1019); job boards are cited, not scraped.
@@ -4957,6 +5082,34 @@ export interface components {
              * @default 0
              */
             total: number;
+        };
+        /**
+         * SiteStructure
+         * @description One site's matched building outline (#2557, #2663): USA Structures, CC BY 4.0.
+         */
+        SiteStructure: {
+            /** Attribution */
+            attribution?: string | null;
+            /** Data Center Site Id */
+            data_center_site_id: string;
+            /** Distance M */
+            distance_m?: number | null;
+            /** Footprint */
+            footprint: {
+                [key: string]: unknown;
+            };
+            /** Height M */
+            height_m?: number | null;
+            /** Image Date */
+            image_date?: string | null;
+            /** License */
+            license?: string | null;
+            /** Match Method */
+            match_method: string;
+            /** Source Url */
+            source_url?: string | null;
+            /** Square Feet */
+            square_feet?: number | null;
         };
         /** SitesTimelineResponse */
         SitesTimelineResponse: {
@@ -7279,6 +7432,37 @@ export interface operations {
             };
         };
     };
+    data_center_site_structure_api_data_centers_sites__data_center_site_id__structure_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                data_center_site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteStructure"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     data_center_speakers_api_data_centers_speakers_get: {
         parameters: {
             query: {
@@ -7791,6 +7975,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ShelterPoints"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    job_resource_points_api_job_resources_points_get: {
+        parameters: {
+            query?: {
+                /** @description Optional 2-letter state code. */
+                state?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobResourcePoints"];
                 };
             };
             /** @description Validation Error */

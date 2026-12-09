@@ -51,7 +51,7 @@ import { useTopicReading } from '../hooks/useTopicReading'
 import { topicStateQuotes } from '../utils/topicStateQuotes'
 import StoryStatesMap from '../components/home/StoryStatesMap'
 import TopicCountyMap from '../components/stance/TopicCountyMap'
-import { SHELTERS_SLUG } from '../components/stance/mapLayer'
+import { JOBS_SLUG, SHELTERS_SLUG } from '../components/stance/mapLayer'
 import MapDrillBar from '../components/stance/MapDrillBar'
 import { useMapDrill } from '../hooks/useMapDrill'
 import { MAP_STATE_PARAM } from '../utils/mapDrill'
@@ -532,6 +532,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
       onMapState={mapDrill.open}
       siteLayer={def.slug === 'data-centers'}
       shelterLayer={def.slug === SHELTERS_SLUG}
+      jobLayer={def.slug === JOBS_SLUG}
       cameraLayer={def.slug === 'license-plate-readers'}
       byState={national.data?.states}
       quotes={quotes}

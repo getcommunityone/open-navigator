@@ -721,6 +721,10 @@ app.include_router(alpr_camera_points_routes.router, prefix="/api")
 from api.routes import homeless_resources as homeless_resources_routes
 
 app.include_router(homeless_resources_routes.router, prefix="/api")
+# American Job Centers on the Jobs and workforce map (#2709)
+from api.routes import job_resources as job_resources_routes
+
+app.include_router(job_resources_routes.router, prefix="/api")
 # How to use a public service (311, boat registration) where a person lives (#2357, help agent #2294)
 from api.routes import public_services as public_services_routes
 

@@ -1,0 +1,78 @@
+version: 2
+
+# #2709: American Job Centers for the Jobs and workforce map. Served in public (publish_public_serving).
+
+models:
+  - name: job_resource
+    description: >
+      One row per American Job Center (comprehensive or affiliate), from the U.S. Department of Labor /
+      CareerOneStop file. Located by our own geocoding of the public address: the US Census batch geocoder, then
+      OpenStreetMap Nominatim for the Census misses (credit "Geocoding © OpenStreetMap contributors" when
+      geocode_source is nominatim). The file's own coordinates are never used. A center with no match has null
+      latitude and longitude. Only center-level fields are served. Credit the U.S. Department of Labor / CareerOneStop.
+    config:
+      materialized: table
+      contract:
+        enforced: true
+      tags: ['marts', 'jobs']
+    constraints:
+      - type: primary_key
+        columns: [resource_id]
+    columns:
+      - name: resource_id
+        description: "Primary key: 'ajc:<ID in the Department of Labor file>'."
+        data_type: text
+        constraints: [{type: not_null}]
+        tests: [unique, not_null]
+      - name: resource_type
+        description: "american_job_center_comprehensive or american_job_center_affiliate (job_club when job clubs are loaded)."
+        data_type: text
+        constraints: [{type: not_null}]
+        tests:
+          - accepted_values:
+              arguments:
+                values: [american_job_center_comprehensive, american_job_center_affiliate, job_club]
+      - name: name
+        description: "Name of the center."
+        data_type: text
+        constraints: [{type: not_null}]
+      - name: address_line1
+        description: "Street address."
+        data_type: text
+      - name: address_line2
+        description: "Second address line."
+        data_type: text
+      - name: city
+        description: "City."
+        data_type: text
+      - name: state_code
+        description: "2-letter state or territory code (state is the full name)."
+        data_type: text
+      - name: state
+        description: "Full state or territory name."
+        data_type: text
+      - name: zip
+        description: "5-digit ZIP."
+        data_type: text
+      - name: phone
+        description: "The center's phone number."
+        data_type: text
+      - name: website_url
+        description: "The center's web page."
+        data_type: text
+      - name: latitude
+        description: "Our geocoded latitude; null when the address didn't match."
+        data_type: double precision
+      - name: longitude
+        description: "Our geocoded longitude; null when the address didn't match."
+        data_type: double precision
+      - name: geocode_source
+        description: "census_batch or nominatim (OpenStreetMap, credit required); null when unplaced."
+        data_type: text
+      - name: source_dataset
+        description: "ajc (American Job Centers)."
+        data_type: text
+        constraints: [{type: not_null}]
+      - name: source_updated_at
+        description: "The date of the source file."
+        data_type: date

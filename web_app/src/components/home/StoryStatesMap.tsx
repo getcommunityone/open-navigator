@@ -39,7 +39,9 @@ import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import { HOUSE_THEME, SERIES_COLOR } from '../../utils/houseTheme'
 import { fetchDataCenterSitePoints } from '../../api/dataCenters'
 import { fetchShelterPoints } from '../../api/shelters'
-import { CLUSTER_KEY, SHELTER_CLUSTER_KEY, SHELTER_STATE_BUBBLE_KEY, STATE_BUBBLE_KEY, drawableSites, featCentre, siteCredit, siteKey, stateSiteBubbles, toMapSite, toShelterSite } from '../stance/siteMarkers'
+import { fetchJobResourcePoints } from '../../api/jobResources'
+import { CLUSTER_KEY, JOB_CLUSTER_KEY, JOB_STATE_BUBBLE_KEY, SHELTER_CLUSTER_KEY, SHELTER_STATE_BUBBLE_KEY, STATE_BUBBLE_KEY, drawableSites, featCentre, siteCredit, siteKey, stateSiteBubbles, toJobSite, toMapSite, toShelterSite } from '../stance/siteMarkers'
+import SiteCreditLine from '../stance/SiteCreditLine'
 import { SHELTER_PRIVACY_NOTE, layerNote, ownLayer, parseLayer, resolveLayer, type LayerChoice, type PickableLayer } from '../stance/mapLayer'
 import CameraLayerFrame from '../stance/CameraLayerFrame'
 import LayerSwitch from '../stance/LayerSwitch'
@@ -150,6 +152,8 @@ interface Props {
   siteLayer?: boolean
   /** #2675: the homelessness story's locations layer, mapped shelters (never a domestic violence shelter). */
   shelterLayer?: boolean
+  /** #2709: the Jobs and workforce story's locations layer, placed American Job Centers. */
+  jobLayer?: boolean
   /**
    * The map drills in place (#2304): a click on a state zooms in and calls this (the page shows that state's counties on
    * the same page) instead of opening the state's story. The story stays a separate link.
@@ -400,7 +404,7 @@ const StateBox = memo(function StateBox(p: StateBoxProps) {
   )
 })
 
-export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, stanceLoading = false, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, positionReading = null, compareControl = null, readingNotes = null, strongVerbNote = null, cardSlot: cardSlotProp = null, zoom = null, insightExtras, officialsTotal, siteLayer = false, shelterLayer = false, cameraLayer = false, onMapState, plainDrill = false, onStateHover, phoneTitleHidden = false }: Props) {
+export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, stanceLoading = false, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, positionReading = null, compareControl = null, readingNotes = null, strongVerbNote = null, cardSlot: cardSlotProp = null, zoom = null, insightExtras, officialsTotal, siteLayer = false, shelterLayer = false, jobLayer = false, cameraLayer = false, onMapState, plainDrill = false, onStateHover, phoneTitleHidden = false }: Props) {
   // The home page's place for the card, else a story screen's (#1768).
   const cardSlot = useMapCardSlot(cardSlotProp)
   const byMeetings = stanceUnit === 'meetings'
@@ -413,11 +417,11 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   const location = useLocation()
   // #2233: one layer at a time; the data-centers maps can show every mapped site instead of the comment colours.
   const [layerParams, setLayerParams] = useSearchParams()
-  const requestedLayer = ownLayer(parseLayer(layerParams), shelterLayer ? 'shelters' : cameraLayer ? 'cameras' : siteLayer ? 'sites' : null)
-  const locationsOn = siteLayer || shelterLayer
+  const requestedLayer = ownLayer(parseLayer(layerParams), shelterLayer ? 'shelters' : jobLayer ? 'jobs' : cameraLayer ? 'cameras' : siteLayer ? 'sites' : null)
+  const locationsOn = siteLayer || shelterLayer || jobLayer
   const sitePoints = useQuery({
-    queryKey: shelterLayer ? ['homeless-resources', 'shelter-points', 'all'] : ['data-centers', 'site-points', 'all'],
-    queryFn: () => (shelterLayer ? fetchShelterPoints().then((d) => ({ items: (d.items ?? []).map(toShelterSite) })) : fetchDataCenterSitePoints().then((d) => ({ items: (d.items ?? []).map(toMapSite) }))),
+    queryKey: jobLayer ? ['job-resources', 'points', 'all'] : shelterLayer ? ['homeless-resources', 'shelter-points', 'all'] : ['data-centers', 'site-points', 'all'],
+    queryFn: () => (jobLayer ? fetchJobResourcePoints().then((d) => ({ items: (d.points ?? []).map(toJobSite) })) : shelterLayer ? fetchShelterPoints().then((d) => ({ items: (d.items ?? []).map(toShelterSite) })) : fetchDataCenterSitePoints().then((d) => ({ items: (d.items ?? []).map(toMapSite) }))),
     enabled: locationsOn,
     staleTime: 30 * 60_000,
     retry: 1,
@@ -870,7 +874,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   const title = countTitle ?? (insight.kind === 'none' ? `Meetings where ${subject} came up, by state` : insight.title)
   // #2080: the question every colour is for or against, first.
   // #2247, #2264: say what the colour bands mean; a square is part of the state's shape, never one meeting.
-  const caption = showSites ? (shelterLayer ? 'Shelters from open directories' : 'Data center sites from open inventories, by status') : undefined
+  const caption = showSites ? (jobLayer ? 'American Job Centers, U.S. Department of Labor' : shelterLayer ? 'Shelters from open directories' : 'Data center sites from open inventories, by status') : undefined
   const fullKey: LegendItem[] = positionReading ? topicReadingKey({ notChecked: positionReading.notChecked, divergence: positionReading.divergence, neutral: positionReading.neutral, question: positionReading.question, restrict, colourWords: positionReading.colourWords }) : [
     ...(hasStance && split.length > 0 ? stanceMapKey.stances(words ? { ...LEGEND_LABEL, against: words.against, for: words.for, neutral: words.split } : byMeetings ? AI_LEGEND_LABEL : LEGEND_LABEL) : []),
     // #2275: no separate pink entry; those areas are drawn in the same red as Spoke against, and the note says why.
@@ -882,7 +886,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   // #2122 (owner, 2026-12-06): when the map draws sides, the grey 'no side known' scale leaves the key for
   // "How to read this map"; it stays in the key when it is the map's only colour scale.
   const anySide = Boolean(positionReading) || (hasStance && split.length > 0) || (hasLean && leanStates.length > 0)
-  const { key: legend, reading: readingKey } = siteBubblesOn ? { key: siteBubbles.length > 0 ? [shelterLayer ? SHELTER_STATE_BUBBLE_KEY : STATE_BUBBLE_KEY] : [], reading: [] as LegendItem[] } : showSites ? { key: [...siteKey(siteMarks.map((m) => m.site)), ...(siteMarks.length > 1 ? [shelterLayer ? SHELTER_CLUSTER_KEY : CLUSTER_KEY] : [])], reading: [] as LegendItem[] } : splitCountyKey(fullKey, anySide)
+  const { key: legend, reading: readingKey } = siteBubblesOn ? { key: siteBubbles.length > 0 ? [jobLayer ? JOB_STATE_BUBBLE_KEY : shelterLayer ? SHELTER_STATE_BUBBLE_KEY : STATE_BUBBLE_KEY] : [], reading: [] as LegendItem[] } : showSites ? { key: [...siteKey(siteMarks.map((m) => m.site)), ...(siteMarks.length > 1 ? [jobLayer ? JOB_CLUSTER_KEY : shelterLayer ? SHELTER_CLUSTER_KEY : CLUSTER_KEY] : [])], reading: [] as LegendItem[] } : splitCountyKey(fullKey, anySide)
   // #2675: domestic violence shelters are never mapped or counted, and the layer says so.
   const layerLine = shelterLayer && showSites ? [layerNote(choice), SHELTER_PRIVACY_NOTE].filter(Boolean).join(' ') : layerNote(choice)
 
@@ -907,7 +911,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
       {...keyNav.stageProps}
     >
       {/* #2706: the title takes the whole first row, so the layer toggle never jumps beside or under it as the hover title changes. */}
-      <ChartFrame title={title} titleClassName={`basis-full min-w-0${phoneTitleHidden ? ' max-md:sr-only' : ''}`} titleSupport={countTitle ? null : insight.support} caption={!showSites && insight.kind === 'none' && !positionReading?.question ? undefined : caption} legend={legend} controls={locationsOn && siteList.length > 0 ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations={shelterLayer ? 'shelters' : 'sites'} />}{!showSites && compareControl}</>) : cameraLayer ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="cameras" />}{compareControl}</>) : compareControl}>
+      <ChartFrame title={title} titleClassName={`basis-full min-w-0${phoneTitleHidden ? ' max-md:sr-only' : ''}`} titleSupport={countTitle ? null : insight.support} caption={!showSites && insight.kind === 'none' && !positionReading?.question ? undefined : caption} legend={legend} controls={locationsOn && siteList.length > 0 ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations={jobLayer ? 'jobs' : shelterLayer ? 'shelters' : 'sites'} />}{!showSites && compareControl}</>) : cameraLayer ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="cameras" />}{compareControl}</>) : compareControl}>
       <div style={{ position: 'relative' }}>
       {keyNav.sr}
       <svg
@@ -1127,7 +1131,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
       {/* Compact under the map (#1187) so the first screen keeps room for Browse topics: the method note sits with the
           data table. No "(AI reading)" in visible labels (owner, #1277): the method note below names the classifier. */}
       {layerLine && <p className="stance-note" data-layer-note={choice.layer}>{layerLine}</p>}
-      {siteMarks.length > 0 && <p className="stance-note" data-site-credit="">{siteCredit(siteMarks.map((m) => m.site))}</p>}
+      {siteMarks.length > 0 && (jobLayer ? <p className="stance-note"><SiteCreditLine sites={siteMarks.map((m) => m.site)} /></p> : <p className="stance-note" data-site-credit="">{siteCredit(siteMarks.map((m) => m.site))}</p>)}
       <details className="mt-1 text-xs text-stone-700">
         <summary className="cursor-pointer text-stone-600">How to read this map · data table</summary>
         {readingKey.length > 0 && (
