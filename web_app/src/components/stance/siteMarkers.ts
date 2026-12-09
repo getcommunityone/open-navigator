@@ -220,8 +220,11 @@ export interface StateSiteBubble {
   r: number
 }
 
-/** The state bubble's fill: the Data explorer's bubble teal (#2A9D8F). */
-export const STATE_BUBBLE_FILL = '#2a9d8f'
+/**
+ * The state bubble's fill (#2801, owner): the same slate as a drilled map's cluster circle, so a count of sites looks the same
+ * at every level. Never teal, which the map colour rule keeps for "for".
+ */
+export const STATE_BUBBLE_FILL = CLUSTER_FILL
 
 /**
  * One circle per state with at least one drawn site, at `centreOf(code)`, its area scaled by the state's count (so a
