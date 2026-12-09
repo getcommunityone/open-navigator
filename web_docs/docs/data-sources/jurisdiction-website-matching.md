@@ -132,3 +132,31 @@ from `OPEN_NAVIGATOR_CONTACT_EMAIL`. This follows the Wikimedia User-Agent polic
 
 - [Jurisdiction URL checks](./jurisdiction-url-checks.md)
 - [USAGov state and local directories](./usagov-state-local-directories.md)
+
+## Coverage by each state's own class (#2738)
+
+Our split (city, town, county in `jurisdictions`) doesn't match how states classify their governments, and it counts
+places that have no government. `gold.jurisdiction_website_coverage` (one row per state, legal class and Census
+functional status) uses the state's own class, from the Census LSAD code for places and the legal descriptor at the end
+of a county subdivision's name ("Brown township", "Oakland town", "Lincoln plantation"). Census-designated places
+(LSAD 57) and nonfunctioning, statistical or fictitious subdivisions have no government, so they're kept out of the
+headline.
+
+Active governments with a website, measured 2026-12-09 after the state directory re-crawl and the NY, MN and ND lists
+(#2736, #2739):
+
+| Class | Our type | Active governments | With a website | % |
+|---|---|---|---|---|
+| County | county | 3,063 | 2,993 | 97.7 |
+| Parish (LA) | county | 64 | 60 | 93.8 |
+| City | city | 10,213 | 7,480 | 73.2 |
+| Borough | city | 1,215 | 669 | 55.1 |
+| Village | city | 3,709 | 1,887 | 50.9 |
+| Town (incorporated place) | city | 4,306 | 2,075 | 48.2 |
+| Town (New England, NY, WI county subdivision) | town | 3,557 | 1,284 | 36.1 |
+| Charter township (MI) | town | 118 | 5 | 4.2 |
+| Township | town | 14,062 | 192 | 1.4 |
+
+Not in the table: 12,528 census-designated places (534 have a website, usually a county or community site) and about
+20,000 county subdivisions that aren't active governments. Townships are the gap, mostly in MN, PA, IL, OH, ND, KS, WI,
+MI, IN and SD, where most small townships have no website and no state list names one.
