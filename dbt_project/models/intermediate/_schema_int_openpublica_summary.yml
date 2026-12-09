@@ -1,0 +1,50 @@
+version: 2
+
+models:
+  - name: int_openpublica_summary__bullet
+    description: >
+      #2772: Open Publica's AI-written meeting summary, split into the bullets of its "Key Outcomes" and "Public
+      Comments & Testimony" sections. One row per (meeting_id, section, bullet_index). label is the bold lead-in of a
+      bullet ("**Consent Calendar Approved**:"), body the rest. Top-level bullets only; an indented sub-bullet stays
+      in its parent's body. Feeds openpublica_meeting_vote and openpublica_meeting_comment.
+    columns:
+      - name: meeting_id
+        data_type: text
+        tests: [not_null]
+      - name: section
+        description: "key_outcomes or public_comment."
+        data_type: text
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['key_outcomes', 'public_comment']
+      - name: bullet_index
+        description: "1-based order of the bullet within its meeting and section."
+        data_type: integer
+        tests: [not_null]
+      - name: label
+        data_type: text
+      - name: body
+        data_type: text
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [meeting_id, section, bullet_index]
+
+unit_tests:
+  - name: op_bullet_splits_sections_and_labels
+    description: >
+      Only the Key Outcomes and Public Comments & Testimony sections are split; the bold lead-in becomes the label
+      (trailing colon dropped, inside or outside the bold); an indented sub-bullet stays with its parent; a bullet
+      without a bold lead-in keeps a null label.
+    model: int_openpublica_summary__bullet
+    given:
+      - input: ref('stg_openpublica__meetings')
+        format: sql
+        rows: |
+          select 'm1'::text as meeting_id, E'# Council - Dec 3\n\nIntro text.\n\n### Public Comments & Testimony\n- **Chris Mungle (Greater Bloomington Chamber of Commerce):** Expressed support for the grease trap ordinance (2026-39).\n- No members of the public spoke on item 5.\n\n### Discussion Items\n- **Budget**: talked about it.\n\n### Key Outcomes\n- **Seasonal Outdoor Seating Permit Ordinance Approved**: Motion by Councilman Flynn, passed 7-0.\n  - Staff will monitor.\n- The council postponed action on R-25-117 to March 6, 2025.'::text as summary
+    expect:
+      rows:
+        - {meeting_id: m1, section: public_comment, bullet_index: 1, label: 'Chris Mungle (Greater Bloomington Chamber of Commerce)', body: 'Expressed support for the grease trap ordinance (2026-39).'}
+        - {meeting_id: m1, section: public_comment, bullet_index: 2, label: null, body: 'No members of the public spoke on item 5.'}
+        - {meeting_id: m1, section: key_outcomes, bullet_index: 1, label: 'Seasonal Outdoor Seating Permit Ordinance Approved', body: "Motion by Councilman Flynn, passed 7-0.\n  - Staff will monitor."}
+        - {meeting_id: m1, section: key_outcomes, bullet_index: 2, label: null, body: 'The council postponed action on R-25-117 to March 6, 2025.'}

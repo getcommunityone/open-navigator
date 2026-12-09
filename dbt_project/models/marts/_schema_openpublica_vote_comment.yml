@@ -1,0 +1,214 @@
+version: 2
+
+models:
+  - name: openpublica_meeting_vote
+    description: >
+      #2772: one row per vote-like outcome in an Open Publica summary's "Key Outcomes" section: what the item was,
+      whether it passed, failed or was postponed, the tally when one is written, and the members written as opposed
+      or recused (elected officials, public role). Parsed from Open Publica's AI-written summary, which "can contain
+      errors; the official record is authoritative": every row links back to the meeting. Bullets that record no
+      action ("No formal vote taken", announcements) have no row.
+    config:
+      materialized: table
+      contract:
+        enforced: true
+      tags: ['marts', 'openpublica']
+      indexes:
+        - columns: [meeting_id]
+        - columns: [meeting_id, item_key]
+    constraints:
+      - type: primary_key
+        columns: [openpublica_meeting_vote_id]
+      - type: foreign_key
+        columns: [meeting_id]
+        to: ref('meeting_openpublica')
+        to_columns: [meeting_id]
+    columns:
+      - name: openpublica_meeting_vote_id
+        description: "md5 of meeting_id and vote_index. Primary key."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [unique, not_null]
+      - name: meeting_id
+        description: "Open Publica meeting id. FK to meeting_openpublica."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - not_null
+          - relationships:
+              to: ref('meeting_openpublica')
+              field: meeting_id
+      - name: vote_index
+        description: "The bullet's order in the Key Outcomes section (1-based)."
+        data_type: integer
+      - name: item_label
+        description: "The bullet's bold lead-in, or its first 160 characters when it has none."
+        data_type: text
+      - name: item_key
+        description: "Normalized item or ordinance number found in the bullet (e.g. 2026-39, 25-117), for matching comments."
+        data_type: text
+      - name: outcome
+        description: "approved, failed, postponed or referred: the first outcome word in the bullet."
+        data_type: text
+        tests:
+          - accepted_values:
+              values: ['approved', 'failed', 'postponed', 'referred']
+      - name: yes_count
+        data_type: integer
+      - name: no_count
+        data_type: integer
+      - name: is_unanimous
+        data_type: boolean
+      - name: members_opposed
+        description: "Names written as opposed / dissenting / voting no (officials), as a JSON array."
+        data_type: jsonb
+      - name: members_recused
+        description: "Names written as recused or abstaining, as a JSON array."
+        data_type: jsonb
+      - name: outcome_text
+        description: "The bullet text the row was parsed from (Open Publica's wording; not served as is)."
+        data_type: text
+
+  - name: openpublica_meeting_comment
+    description: >
+      #2772: one row per bullet of an Open Publica summary's "Public Comments & Testimony" section: who spoke (private
+      residents shortened to "First L.", AGENTS.md privacy; officials keep their name), the item number they named,
+      and their side by free wording rules (support / oppose / concerns); the rest stay unclear for a later Jev read.
+      openpublica_meeting_vote_id links a comment to the vote on the same item number in the same meeting.
+    config:
+      materialized: table
+      contract:
+        enforced: true
+      tags: ['marts', 'openpublica']
+      indexes:
+        - columns: [meeting_id]
+        - columns: [openpublica_meeting_vote_id]
+    constraints:
+      - type: primary_key
+        columns: [openpublica_meeting_comment_id]
+      - type: foreign_key
+        columns: [meeting_id]
+        to: ref('meeting_openpublica')
+        to_columns: [meeting_id]
+      - type: foreign_key
+        columns: [openpublica_meeting_vote_id]
+        to: ref('openpublica_meeting_vote')
+        to_columns: [openpublica_meeting_vote_id]
+    columns:
+      - name: openpublica_meeting_comment_id
+        description: "md5 of meeting_id and comment_index. Primary key."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [unique, not_null]
+      - name: meeting_id
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - not_null
+          - relationships:
+              to: ref('meeting_openpublica')
+              field: meeting_id
+      - name: comment_index
+        data_type: integer
+      - name: speaker_display
+        description: "Speaker as served: an official's name, or a private resident's \"First L.\". Null when the bullet names a topic, not a person."
+        data_type: text
+      - name: speaker_role
+        description: "The parenthesized role or organization, when it is one (not \"Public Comment on ...\")."
+        data_type: text
+      - name: is_official
+        description: "The role names a public office or government staff."
+        data_type: boolean
+      - name: item_key
+        data_type: text
+      - name: side
+        description: "for, against, concerns_only or unclear."
+        data_type: text
+        tests:
+          - accepted_values:
+              values: ['for', 'against', 'concerns_only', 'unclear']
+      - name: side_method
+        description: "rule (wording rules) or null when unclear; jev once a Jev reading is joined."
+        data_type: text
+      - name: openpublica_meeting_vote_id
+        description: "The vote on the same item_key in the same meeting, when there is one."
+        data_type: text
+        tests:
+          - relationships:
+              to: ref('openpublica_meeting_vote')
+              field: openpublica_meeting_vote_id
+      - name: comment_text
+        description: "The bullet text (Open Publica's wording, may hold names; not served as is)."
+        data_type: text
+
+unit_tests:
+  - name: op_vote_outcome_tally_and_members
+    description: >
+      The first outcome word wins ("adopted 3-1 after the continuation motion failed" is approved); a tally comes from
+      a parenthesis or a vote word, never from an item number (25-01, 2026-39); opposed and recused members are
+      listed; a bullet with no action has no row.
+    model: openpublica_meeting_vote
+    given:
+      - input: ref('int_openpublica_summary__bullet')
+        rows:
+          - {meeting_id: m1, section: key_outcomes, bullet_index: 1, label: 'HC/CPA 25-01 & RZ PD 25-0500', body: 'Approved (7-0)'}
+          - {meeting_id: m1, section: key_outcomes, bullet_index: 2, label: null, body: 'Oakcrest Specific Plan and rezone second readings adopted 3-1 after the continuation motion failed.'}
+          - {meeting_id: m1, section: key_outcomes, bullet_index: 3, label: 'Stormwater Billing Ordinance 2026-41', body: 'The ordinance passed 5-1, with Glenn opposed.'}
+          - {meeting_id: m1, section: key_outcomes, bullet_index: 4, label: 'Draft Strategic Plan', body: 'Council provided feedback. No formal vote taken.'}
+          - {meeting_id: m1, section: key_outcomes, bullet_index: 5, label: 'Vote', body: 'The motion to adopt the Interim Urgency Ordinance passed 4-0 (Councilmember Killings voting yes; Mayor Adams recused).'}
+          - {meeting_id: m1, section: key_outcomes, bullet_index: 6, label: 'HC/CPA 25-37', body: 'Continued to April 9, 2026.'}
+          - {meeting_id: m1, section: key_outcomes, bullet_index: 7, label: 'Data Center Zoning Amendment (Ordinance 2026-06)', body: 'Approved by roll call vote of 5-2 (Barnes and Doumbouya opposed).'}
+          - {meeting_id: m1, section: key_outcomes, bullet_index: 8, label: 'Item 2A (117 North Dover Road)', body: 'Motion to find consistent carried 4-3 (Commissioners Baldin, Lincas, Joseph dissenting).'}
+          - {meeting_id: m1, section: public_comment, bullet_index: 1, label: 'X', body: 'Approved (9-0)'}
+      - input: ref('meeting_openpublica')
+        format: sql
+        rows: select 'm1'::text as meeting_id
+    expect:
+      rows:
+        - {meeting_id: m1, vote_index: 1, item_key: '25-01', outcome: approved, yes_count: 7, no_count: 0, members_opposed: '[]', members_recused: '[]'}
+        - {meeting_id: m1, vote_index: 2, item_key: null, outcome: approved, yes_count: 3, no_count: 1, members_opposed: '[]', members_recused: '[]'}
+        - {meeting_id: m1, vote_index: 3, item_key: '2026-41', outcome: approved, yes_count: 5, no_count: 1, members_opposed: '["Glenn"]', members_recused: '[]'}
+        - {meeting_id: m1, vote_index: 5, item_key: null, outcome: approved, yes_count: 4, no_count: 0, members_opposed: '[]', members_recused: '["Mayor Adams"]'}
+        - {meeting_id: m1, vote_index: 6, item_key: '25-37', outcome: postponed, yes_count: null, no_count: null, members_opposed: '[]', members_recused: '[]'}
+        - {meeting_id: m1, vote_index: 7, item_key: '2026-06', outcome: approved, yes_count: 5, no_count: 2, members_opposed: '["Barnes", "Doumbouya"]', members_recused: '[]'}
+        - {meeting_id: m1, vote_index: 8, item_key: null, outcome: approved, yes_count: 4, no_count: 3, members_opposed: '["Commissioners Baldin", "Joseph", "Lincas"]', members_recused: '[]'}
+
+  - name: op_comment_speaker_privacy_side_and_vote_link
+    description: >
+      A private speaker is shortened to "First L.", an official keeps the name; "Public Comment on ..." is not a role;
+      a topic label is not a speaker; side comes from wording; a comment naming the item number links to that vote;
+      "no members of the public" bullets and "Other comments" have no row.
+    model: openpublica_meeting_comment
+    given:
+      - input: ref('int_openpublica_summary__bullet')
+        rows:
+          - {meeting_id: m1, section: public_comment, bullet_index: 1, label: 'Chris Mungle (Greater Bloomington Chamber of Commerce)', body: 'Expressed support for the grease trap ordinance (2026-39).'}
+          - {meeting_id: m1, section: public_comment, bullet_index: 2, label: 'Eric Oston (Public Comment on Sanitation Fees)', body: 'Requested indefinite postponement of the sanitation fee increase (Ordinance 2026-41).'}
+          - {meeting_id: m1, section: public_comment, bullet_index: 3, label: 'Darren Washington (Vice President, Gary Common Council)', body: 'Urged Bloomington to join other cities in passing a resolution.'}
+          - {meeting_id: m1, section: public_comment, bullet_index: 4, label: 'Bloomington Transit Service Cuts (Councilmember Piedmont Smith and Rosenbarger)', body: 'Raised concerns about the notice process.'}
+          - {meeting_id: m1, section: public_comment, bullet_index: 5, label: null, body: 'No members of the public offered comments.'}
+          - {meeting_id: m1, section: public_comment, bullet_index: 6, label: 'Other comments', body: 'Paul Rousseau discussed a podcast.'}
+          - {meeting_id: m1, section: public_comment, bullet_index: 7, label: null, body: 'Ana Luisa Carrillo Tapia (Killeen resident; LULAC representative) expressed support for Pasarello.'}
+          - {meeting_id: m1, section: public_comment, bullet_index: 8, label: null, body: 'Toby Seavey of Spoiled Rotten spoke in support of keeping Freebee.'}
+          - {meeting_id: m1, section: public_comment, bullet_index: 9, label: null, body: 'During the municipal court discussion, Judge Kevin Hummel spoke in favor.'}
+          - {meeting_id: m1, section: public_comment, bullet_index: 10, label: null, body: 'Wendy Hemsley, an Uppertown resident, urged the Council to approve new housing.'}
+      - input: ref('openpublica_meeting_vote')
+        rows:
+          - {openpublica_meeting_vote_id: v41, meeting_id: m1, item_key: '2026-41'}
+      - input: ref('meeting_openpublica')
+        format: sql
+        rows: select 'm1'::text as meeting_id
+    expect:
+      rows:
+        - {comment_index: 1, speaker_display: 'Chris M.', speaker_role: 'Greater Bloomington Chamber of Commerce', is_official: false, item_key: '2026-39', side: for, side_method: rule, openpublica_meeting_vote_id: null}
+        - {comment_index: 2, speaker_display: 'Eric O.', speaker_role: null, is_official: false, item_key: '2026-41', side: against, side_method: rule, openpublica_meeting_vote_id: v41}
+        - {comment_index: 3, speaker_display: 'Darren Washington', speaker_role: 'Vice President, Gary Common Council', is_official: true, item_key: null, side: unclear, side_method: null, openpublica_meeting_vote_id: null}
+        - {comment_index: 4, speaker_display: null, speaker_role: 'Councilmember Piedmont Smith and Rosenbarger', is_official: true, item_key: null, side: concerns_only, side_method: rule, openpublica_meeting_vote_id: null}
+        - {comment_index: 7, speaker_display: 'Ana T.', speaker_role: 'Killeen resident; LULAC representative', is_official: false, item_key: null, side: for, side_method: rule, openpublica_meeting_vote_id: null}
+        - {comment_index: 8, speaker_display: 'Toby S.', speaker_role: null, is_official: false, item_key: null, side: for, side_method: rule, openpublica_meeting_vote_id: null}
+        - {comment_index: 9, speaker_display: null, speaker_role: null, is_official: false, item_key: null, side: for, side_method: rule, openpublica_meeting_vote_id: null}
+        - {comment_index: 10, speaker_display: 'Wendy H.', speaker_role: null, is_official: false, item_key: null, side: for, side_method: rule, openpublica_meeting_vote_id: null}

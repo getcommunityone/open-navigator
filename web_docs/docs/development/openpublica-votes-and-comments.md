@@ -1,0 +1,89 @@
+---
+title: Votes and public comments from Open Publica summaries
+description: How we read votes, who spoke and their side from Open Publica's meeting summaries (#2772).
+---
+
+# Votes and public comments from Open Publica summaries
+
+Issue: [#2772](https://github.com/getcommunityone/open-navigator/issues/2772).
+
+## Why
+
+Speakers, decisions and questions came from different meetings, so they barely overlapped. On 2026-12-09, of
+17,726 meetings with speaker turns, only 42 had extracted decisions and 557 a policy question. Open Publica's
+summaries, which we already hold in `bronze.bronze_openpublica_meeting.summary`, write the missing parts down:
+
+- 61,475 have a **Key Outcomes** section: the item, the outcome, the tally and how members voted.
+- 44,639 have a **Public Comments & Testimony** section: the speaker, the item and their position.
+
+Reading these costs nothing: no Open Publica Pro plan, no paid model, no GPU (owner, 2026-12-09).
+
+## Terms
+
+We read [the Open Publica terms](https://www.openpublica.com/terms) (effective 2026-12-07) and the
+[API page](https://www.openpublica.com/api-docs) on 2026-12-09.
+
+- The API is free "for public-interest, research and civic projects".
+- The terms have no clause on attribution, republishing or AI training.
+- Summaries are AI-written and "can contain errors. The official record is authoritative."
+
+The owner has talked with Open Publica's founder, who has our repository link (2026-12-09). Every row keeps its
+`meeting_id`, so the site can link to the meeting.
+
+## Models
+
+All three are free dbt models. None is served yet: nothing in `public` reads them.
+
+| Model | Grain | Keys |
+|---|---|---|
+| `intermediate.int_openpublica_summary__bullet` | one row per bullet of the two sections | meeting_id, section, bullet_index |
+| `gold.openpublica_meeting_vote` | one row per Key Outcomes bullet that records an action | PK `openpublica_meeting_vote_id`; FK `meeting_id` → `meeting_openpublica` |
+| `gold.openpublica_meeting_comment` | one row per public-comment bullet naming a speaker or topic | PK `openpublica_meeting_comment_id`; FK `meeting_id`, `openpublica_meeting_vote_id` |
+
+## Rules
+
+### Votes
+
+- **Outcome:** the first outcome word in the bullet wins: approved, failed, postponed or referred. So "adopted 3-1
+  after the continuation motion failed" is approved. A bullet saying no vote or action was taken has no row.
+- **Tally:** read from a parenthesis ("(7-0)") or after a vote word ("passed 5-1", "roll call vote of 5-2"). An item
+  number ("25-01", "2026-39") is never read as a tally.
+- **Members:** the names before "opposed", "dissenting" or "voting no", and before "recused" or "abstained". Lists
+  such as "Barnes and Doumbouya" and "Commissioners Baldin, Lincas, Joseph" give one entry per name. These are
+  elected officials, so the names are public record.
+- **Item key:** the first item or ordinance number in the bullet ("2026-39", "25-117").
+
+### Comments
+
+- **Speaker:** taken from the bold label ("Name (Role)"), or from the start of the bullet ("Toby Seavey of …").
+  - When the role names a public office or government staff, the speaker is an official and keeps their name.
+  - Everyone else is a private person and is shortened to "First L." (privacy rules in `AGENTS.md`).
+  - A label that names a topic has no speaker.
+- **Side:** decided by the wording alone.
+  - **For:** support, in favor, urged approval.
+  - **Against:** oppose, against, urged denial, requested postponement, "does not support".
+  - **Unclear:** the bullet has both for and against wording.
+  - **Concerns only:** concerns or questions.
+  - **Unclear:** anything else, which waits for a Jev reading (`side_method` is null).
+- **Vote link:** a comment links to the vote on the same item key in the same meeting.
+- **Stored text:** `comment_text` and `outcome_text` keep Open Publica's wording, which can hold names and home
+  addresses. They stay in gold for checking and are never served as is.
+
+## Coverage (local warehouse, 2026-12-09)
+
+| | Count |
+|---|---|
+| Votes | 160,265 in 50,570 meetings |
+| … with a tally | 47,621 |
+| … naming members opposed | 3,547 (974 with several) |
+| Public comments | 153,137 in 36,884 meetings |
+| … with a speaker | 110,284 |
+| … with a side from wording | 78,467 |
+| … linked to a vote by item number | 764 |
+
+## Next
+
+- **Jev side:** Jev reads the comments left unclear (about 75,000) and marks each for, against or concerns only.
+- **Word match:** comments and votes in the same meeting get matched on words, since only a few comments quote the
+  item number.
+- **Serving:** show votes and who spoke on meeting pages, with the "First L." rule and a link to Open Publica.
