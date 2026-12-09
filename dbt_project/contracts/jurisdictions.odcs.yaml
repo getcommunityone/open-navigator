@@ -126,6 +126,29 @@ schema:
     physicalType: boolean
     description: True when the Census FUNCSTAT is A (active government) or B/C (consolidated). False for census-designated places and statistical county subdivisions (FUNCSTAT S and others), which have no government and so no website. Website coverage counts only rows where this is true (#2577).
     required: true
+  - id: governing_jurisdiction_id
+    name: governing_jurisdiction_id
+    logicalType: string
+    physicalType: text
+    description: 'For a place with no government (is_government false), the town, township or county that governs it: the active town or township holding at least half its area, else the active county holding most of it (#2753, int_jurisdiction_governing_body). Null for governments and where no governing body exists (Alaska''s unorganized borough, DC). References jurisdictions.jurisdiction_id; checked by a relationships test rather than a database constraint, because a foreign key from the table to itself breaks dbt''s table swap.'
+    relationships:
+    - type: foreignKey
+      to: schema/jurisdictions/properties/jurisdiction_id
+  - id: governing_basis
+    name: governing_basis
+    logicalType: string
+    physicalType: text
+    description: 'How governing_jurisdiction_id was chosen: town_or_township or county. Null when it is null.'
+    quality:
+    - type: library
+      metric: invalidValues
+      arguments:
+        validValues:
+        - town_or_township
+        - county
+      mustBe: 0
+      dimension: conformity
+      severity: error
   - id: search_text
     name: search_text
     logicalType: string

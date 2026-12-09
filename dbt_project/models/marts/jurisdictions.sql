@@ -19,6 +19,7 @@
       {'columns': ['geoid'], 'type': 'btree'},
       {'columns': ['state_code'], 'type': 'btree'},
       {'columns': ['jurisdiction_type'], 'type': 'btree'},
+      {'columns': ['governing_jurisdiction_id'], 'type': 'btree'},
       {'columns': ["to_tsvector('english', coalesce(search_text, display_name))"], 'type': 'gin'}
     ]
   )
@@ -177,6 +178,12 @@ api_ready AS (
         -- website coverage counts only rows where this is true.
         COALESCE(j.funcstat IN ('A', 'B', 'C'), FALSE) AS is_government,
 
+        -- #2753: for a place with no government, the town, township or county that governs it
+        -- (int_jurisdiction_governing_body). Null for governments, and where the governing body
+        -- isn't in this table.
+        gq.jurisdiction_id AS governing_jurisdiction_id,
+        CASE WHEN gq.jurisdiction_id IS NOT NULL THEN gb.governing_basis END AS governing_basis,
+
         -- Search blob: name + state + type (+ county when present)
         TRIM(
             CONCAT_WS(' ',
@@ -193,6 +200,8 @@ api_ready AS (
         CURRENT_TIMESTAMP AS published_at
     FROM quality_filtered j
     LEFT JOIN best_website w ON j.jurisdiction_id = w.jurisdiction_id
+    LEFT JOIN {{ ref('int_jurisdiction_governing_body') }} gb ON gb.jurisdiction_id = j.jurisdiction_id
+    LEFT JOIN quality_filtered gq ON gq.jurisdiction_id = gb.governing_jurisdiction_id
     LEFT JOIN acs a ON j.geoid = a.geoid
 )
 
