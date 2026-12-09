@@ -267,6 +267,15 @@ with a website, 576 with a GEOID (the Village of Ateres, incorporated after the 
 governments with a website: Wisconsin towns 833 to 969 of 1,243, New York villages 519 to 523 of 533 (New York cities
 were already 62 of 62). Three Wisconsin villages (377 to 374) lost a URL that belongs to the town of the same name.
 
+## Texas league city websites (#2824)
+
+`bronze.bronze_tml_city` (the Texas Municipal League directory, #2520, loaded in full under #2809) gives 997 Texas city
+websites. `int_jurisdiction_websites` adds them as `website_source = 'league'` (`website_record_key = 'tml|' ||
+tml_city_id`), matched to the one active Texas Census place whose name equals the TML name without its "City/Town/
+Village of" prefix, comparing letters and digits only. On 9 December 2026, 984 matched one place; 5 matched two and 8
+matched none, and those are left out. Active Texas governments with a website: cities 871 to 881 of 970, towns 170
+to 176 of 232, villages 18 to 20 of 22 (most cities already had one from another source).
+
 ## Read next
 
 - [Jurisdiction URL checks](./jurisdiction-url-checks.md)
