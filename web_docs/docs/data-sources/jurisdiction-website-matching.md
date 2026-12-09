@@ -99,12 +99,23 @@ Counted over every row, including census places with no government, cities moved
 | NJ | 241 | 85 |
 | PA | 1,546 | 24 |
 
-### Wikidata until its download is fixed
+### Wikidata (#2728)
 
-The Wikidata leg reads `int_wikidata__jurisdictions_enriched`. Its bronze table hasn't been loaded, because the
-downloader's queries are broken (#2728): the city query returns every item in a state with no FIPS code, and the county
-query returns nothing. Until it is fixed and loaded, `int_jurisdiction_websites` carries forward its last Wikidata rows
-(12,620) instead of dropping them.
+`python -m ingestion.wikidata.download --all-us-states --types county,city --force` then
+`python -m ingestion.wikidata.enrichment` refill `bronze.bronze_jurisdiction_wikidata_enrichment`, and
+`int_wikidata__jurisdictions_enriched` matches each item to a Census place or county.
+
+- The city query requires a FIPS 55-1 place code (`P774`) and the county query a FIPS 6-4 county code (`P882`).
+  Before #2728 the city query returned every item in a state (hotels, churches) and the county query returned nothing.
+- Wikidata gives the full 7-digit state+place code (Compton `0615044`). The join compares it whole; padding it to five
+  characters truncated it and matched the wrong place.
+- When two items fit one place (Skagway, Red Rock), one is kept: the label that matches the Census name, then one
+  with a website, then the oldest item.
+- `int_jurisdiction_websites` still carries forward its last Wikidata rows if the enriched model is missing.
+
+Loaded 9 December 2026: 52,534 place items (12,847 with a website) and 3,777 county items (3,102). The website model
+now has 13,365 Wikidata rows, against 12,620 carried forward before. Real governments with a URL: cities 12,028 of
+19,467 (61.8%), towns 1,127 of 16,203 (7.0%), counties 3,072 of 3,145 (97.7%).
 
 ## Fetching Wikidata (#2701)
 

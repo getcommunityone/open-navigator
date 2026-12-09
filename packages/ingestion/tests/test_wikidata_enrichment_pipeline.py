@@ -6,17 +6,16 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 
-import pytest
-
 import ingestion.wikidata.enrichment as mod
+import pytest
+from core_lib.pipeline.schemas import PipelineContext
 from ingestion.wikidata.enrichment import (
     COLUMNS,
     WikidataEnrichmentPipeline,
     WikidataEnrichmentRow,
-    find_enrichment_files,
     _s,
+    find_enrichment_files,
 )
-from core_lib.pipeline.schemas import PipelineContext
 
 
 def _ctx() -> PipelineContext:
@@ -101,7 +100,7 @@ def test_extract_roundtrip_and_validate(tmp_path):
     assert first.state_code == "CA" and first.jurisdiction_type == "county"
     assert first.fips_code == "06001" and first.population == "100"
     assert first.natural_key == "CA:county:Q11"
-    assert first.fetched_at == "2026-05-27T00:00:00+00:00"
+    assert first.fetched_at == datetime(2026, 5, 27, tzinfo=timezone.utc)  # #2728: a datetime, for asyncpg
     assert first.source == "wikidata_enrichment"
 
 

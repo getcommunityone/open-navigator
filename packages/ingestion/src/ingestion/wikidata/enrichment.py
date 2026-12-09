@@ -23,6 +23,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+from datetime import datetime
 from pathlib import Path
 from typing import AsyncIterator
 
@@ -94,7 +95,7 @@ class WikidataEnrichmentRow(RawRow):
     median_age: str | None = None
     latitude: str | None = None
     longitude: str | None = None
-    fetched_at: str | None = None
+    fetched_at: datetime | None = None
 
 
 _CREATE_SCHEMA_SQL = text("CREATE SCHEMA IF NOT EXISTS bronze")
@@ -170,7 +171,9 @@ class WikidataEnrichmentPipeline(DataSourcePipeline[WikidataEnrichmentRow]):
             payload = json.loads(path.read_text())
             state_code = _s(payload.get("state_code"))
             jurisdiction_type = _s(payload.get("jurisdiction_type"))
-            fetched_at = _s(payload.get("fetched_at"))
+            # #2728: asyncpg binds a timestamptz parameter only from a datetime, not an ISO string.
+            fetched_raw = _s(payload.get("fetched_at"))
+            fetched_at = datetime.fromisoformat(fetched_raw) if fetched_raw else None
             for rec in payload.get("rows") or []:
                 if self._limit is not None and emitted >= self._limit:
                     return
