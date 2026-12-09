@@ -30,6 +30,8 @@ def run_checks(
                     res.detail,
                     res.http_status,
                     res.final_url,
+                    res.page_title,
+                    res.page_excerpt,
                 )
             n += 1
             logger.info("{} {} -> {}", jid, url, res.status)

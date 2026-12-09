@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import re
 from contextlib import contextmanager
@@ -15,6 +16,7 @@ from ingestion.website_lookup.batches import (
     Place,
     build_prompt,
     google_url,
+    fix_mojibake,
     make_batches,
 )
 
@@ -47,7 +49,16 @@ CREATE TABLE IF NOT EXISTS bronze.bronze_website_lookup_answer (
     pasted_at timestamptz NOT NULL DEFAULT now(),
     checked_at timestamptz
 );
+ALTER TABLE bronze.bronze_website_lookup_answer ADD COLUMN IF NOT EXISTS page_title text;
+ALTER TABLE bronze.bronze_website_lookup_answer ADD COLUMN IF NOT EXISTS page_excerpt text;
+ALTER TABLE bronze.bronze_website_lookup_answer ADD COLUMN IF NOT EXISTS review_verdict text;
+ALTER TABLE bronze.bronze_website_lookup_answer ADD COLUMN IF NOT EXISTS review_reason text;
+ALTER TABLE bronze.bronze_website_lookup_answer ADD COLUMN IF NOT EXISTS reviewed_by text;
+ALTER TABLE bronze.bronze_website_lookup_answer ADD COLUMN IF NOT EXISTS reviewed_at timestamptz;
 """
+
+VERDICTS = ("official", "not_official", "unsure")
+OWNER_VERDICTS = ("official", "not_official")
 
 LINE_RE = re.compile(r"^\s*([a-z0-9_]+)\s*,\s*(\S*)\s*$")
 LATEST_CTE = """
@@ -247,12 +258,15 @@ def save_check(
     detail: str,
     http_status: int | None,
     final_url: str | None,
+    page_title: str | None = None,
+    page_excerpt: str | None = None,
 ) -> None:
     with conn.cursor() as cur:
         cur.execute(
             "UPDATE bronze.bronze_website_lookup_answer SET check_status = %s, check_detail = %s, "
-            "http_status = %s, final_url = %s, checked_at = now() WHERE answer_id = %s",
-            (status, detail, http_status, final_url, answer_id),
+            "http_status = %s, final_url = %s, page_title = %s, page_excerpt = %s, checked_at = now() "
+            "WHERE answer_id = %s",
+            (status, detail, http_status, final_url, page_title, page_excerpt, answer_id),
         )
 
 
@@ -262,7 +276,8 @@ def batch_answers(conn, batch_no: int):
         cur.execute(
             LATEST_CTE
             + "SELECT l.jurisdiction_id, j.name, j.state_code, l.website_url, l.check_status, l.check_detail, "
-            "l.http_status FROM latest l LEFT JOIN public.jurisdictions j USING (jurisdiction_id) "
+            "l.http_status, l.answer_id, l.review_verdict, l.review_reason, l.reviewed_by, l.reviewed_at "
+            "FROM latest l LEFT JOIN public.jurisdictions j USING (jurisdiction_id) "
             "WHERE l.batch_no = %s ORDER BY l.answer_id",
             (batch_no,),
         )
@@ -310,3 +325,101 @@ def status_counts_for_answers(answers) -> dict[str, int]:
     for a in answers:
         out[a.check_status] = out.get(a.check_status, 0) + 1
     return out
+
+
+# --- Review (#2778): Claude reviews in a session, the owner overrules on the admin page ---------------
+
+
+def parse_review_lines(text: str) -> tuple[list[tuple[str, str, str]], list[str]]:
+    """(jurisdiction_id, verdict, reason) rows from JSONL, plus a message per rejected line."""
+    good: list[tuple[str, str, str]] = []
+    bad: list[str] = []
+    for n, line in enumerate(text.splitlines(), start=1):
+        if not line.strip():
+            continue
+        try:
+            obj = json.loads(line)
+        except ValueError:
+            bad.append(f"line {n}: not JSON")
+            continue
+        if not isinstance(obj, dict):
+            bad.append(f"line {n}: not an object")
+            continue
+        jid = obj.get("jurisdiction_id")
+        verdict = obj.get("verdict")
+        if not isinstance(jid, str) or not jid.strip():
+            bad.append(f"line {n}: missing jurisdiction_id")
+        elif verdict not in VERDICTS:
+            bad.append(f"line {n}: verdict must be one of {', '.join(VERDICTS)}")
+        else:
+            good.append((jid.strip(), verdict, str(obj.get("reason") or "").strip()))
+    return good, bad
+
+
+def can_overwrite_review(reviewed_by: str | None) -> bool:
+    """The owner's verdict wins: nothing else may replace it."""
+    return reviewed_by != "owner"
+
+
+def review_queue(conn, limit: int | None = None) -> list[dict]:
+    """Latest answers that passed the checks and have no review yet."""
+    with conn.cursor() as cur:
+        cur.execute(
+            LATEST_CTE
+            + "SELECT l.jurisdiction_id, j.name, j.state_code, j.jurisdiction_type, l.website_url, "
+            "l.final_url, l.page_title, l.page_excerpt FROM latest l "
+            "LEFT JOIN public.jurisdictions j USING (jurisdiction_id) "
+            "WHERE l.check_status = 'verified' AND l.review_verdict IS NULL "
+            "ORDER BY l.answer_id LIMIT %s",
+            (limit,),
+        )
+        rows = cur.fetchall()
+    return [
+        {
+            "jurisdiction_id": r[0],
+            "name": fix_mojibake(r[1]) if r[1] else r[1],
+            "state_code": r[2],
+            "jurisdiction_type": r[3],
+            "website_url": r[4],
+            "final_url": r[5],
+            "page_title": r[6],
+            "page_excerpt": r[7],
+        }
+        for r in rows
+    ]
+
+
+def apply_reviews(conn, rows: list[tuple[str, str, str]]) -> dict[str, int]:
+    """Record Claude's verdicts on each place's latest answer; an owner verdict is never overwritten."""
+    counts = {"applied": 0, "skipped_owner": 0, "no_answer": 0}
+    with conn.cursor() as cur:
+        for jid, verdict, reason in rows:
+            cur.execute(
+                "SELECT answer_id, reviewed_by FROM bronze.bronze_website_lookup_answer "
+                "WHERE jurisdiction_id = %s ORDER BY answer_id DESC LIMIT 1",
+                (jid,),
+            )
+            r = cur.fetchone()
+            if r is None:
+                counts["no_answer"] += 1
+            elif not can_overwrite_review(r[1]):
+                counts["skipped_owner"] += 1
+            else:
+                cur.execute(
+                    "UPDATE bronze.bronze_website_lookup_answer SET review_verdict = %s, review_reason = %s, "
+                    "reviewed_by = 'claude', reviewed_at = now() WHERE answer_id = %s",
+                    (verdict, reason, r[0]),
+                )
+                counts["applied"] += 1
+    return counts
+
+
+def owner_review(conn, answer_id: int, verdict: str) -> bool:
+    """The owner's verdict on one answer; False when the answer doesn't exist."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE bronze.bronze_website_lookup_answer SET review_verdict = %s, review_reason = 'owner', "
+            "reviewed_by = 'owner', reviewed_at = now() WHERE answer_id = %s",
+            (verdict, answer_id),
+        )
+        return cur.rowcount > 0

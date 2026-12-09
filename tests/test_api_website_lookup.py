@@ -40,9 +40,10 @@ def _fake_store(monkeypatch, stored):
     monkeypatch.setattr(
         store,
         "batch_answers",
-        lambda c, n: [("a_1", "Alpha", "AL", "https://a.gov", "pending", None, None)],
+        lambda c, n: [("a_1", "Alpha", "AL", "https://a.gov", "pending", None, None, 7, "official", "claude says", "claude", None)],
     )
     monkeypatch.setattr(store, "submit", lambda c, n, text: stored.append((n, text)) or 1)
+    monkeypatch.setattr(store, "owner_review", lambda c, i, v: stored.append(("review", i, v)) or i == 7)
     monkeypatch.setattr(store, "set_status", lambda c, n, s: stored.append((n, s)))
     monkeypatch.setattr(wl.checking, "run_checks_guarded", lambda *a, **k: stored.append(("check", a[:2])))
 
@@ -50,6 +51,7 @@ def _fake_store(monkeypatch, stored):
 def test_routes_are_admin_only():
     assert _call("GET", "/api/admin/website-lookup/summary").status_code in (401, 403)
     assert _call("POST", "/api/admin/website-lookup/batches/1/skip").status_code in (401, 403)
+    assert _call("POST", "/api/admin/website-lookup/answers/1/review", json={"verdict": "official"}).status_code in (401, 403)
 
 
 def test_summary_batch_submit_skip_recheck(monkeypatch):
@@ -64,6 +66,7 @@ def test_summary_batch_submit_skip_recheck(monkeypatch):
         b = _call("GET", "/api/admin/website-lookup/batches/2").json()
         assert b["batch_no"] == 2 and b["checking"] is True
         assert b["answers"][0]["check_status"] == "pending"
+        assert b["answers"][0]["review_verdict"] == "official" and b["answers"][0]["reviewed_by"] == "claude"
         assert _call("GET", "/api/admin/website-lookup/batches/9").status_code == 404
 
         r = _call("POST", "/api/admin/website-lookup/batches/2/submit", json={"text": "a_1,a.gov"})
@@ -74,5 +77,11 @@ def test_summary_batch_submit_skip_recheck(monkeypatch):
         assert _call("POST", "/api/admin/website-lookup/batches/2/recheck").status_code == 200
         assert ("check", (2, ("unreachable",))) in stored
         assert _call("POST", "/api/admin/website-lookup/batches/9/skip").status_code == 404
+
+        r = _call("POST", "/api/admin/website-lookup/answers/7/review", json={"verdict": "not_official"})
+        assert r.status_code == 200 and r.json()["reviewed_by"] == "owner"
+        assert ("review", 7, "not_official") in stored
+        assert _call("POST", "/api/admin/website-lookup/answers/8/review", json={"verdict": "official"}).status_code == 404
+        assert _call("POST", "/api/admin/website-lookup/answers/7/review", json={"verdict": "unsure"}).status_code == 422
     finally:
         app.dependency_overrides.pop(require_admin, None)

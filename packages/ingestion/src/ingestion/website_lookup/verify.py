@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import html
+import re
 import time
 import unicodedata
 from dataclasses import dataclass
@@ -61,6 +62,36 @@ class CheckResult:
     detail: str = ""
     http_status: int | None = None
     final_url: str | None = None
+    page_title: str | None = None
+    page_excerpt: str | None = None
+
+
+TITLE_RE = re.compile(r"<title[^>]*>(.*?)</title>", re.IGNORECASE | re.DOTALL)
+DROP_BLOCKS_RE = re.compile(
+    r"<(script|style|nav|noscript|svg|header|footer|head|template|select)\b[^>]*>.*?</\1\s*>|<!--.*?-->",
+    re.IGNORECASE | re.DOTALL,
+)
+TAG_RE = re.compile(r"<[^>]+>")
+TITLE_MAX = 200
+EXCERPT_MAX = 600
+
+
+def extract_title(page: str) -> str | None:
+    m = TITLE_RE.search(page or "")
+    if not m:
+        return None
+    t = " ".join(html.unescape(TAG_RE.sub(" ", m.group(1))).split())
+    return t[:TITLE_MAX] or None
+
+
+def extract_excerpt(page: str) -> str | None:
+    """Crude visible text: script/style/nav blocks and tags dropped, whitespace collapsed."""
+    body = DROP_BLOCKS_RE.sub(" ", page or "")
+    # A script or style cut off by the size cap has no closing tag: drop it to the end.
+    body = re.sub(r"<(script|style)\b.*", " ", body, flags=re.IGNORECASE | re.DOTALL)
+    body = re.sub(r"<title[^>]*>.*?</title>", " ", body, flags=re.IGNORECASE | re.DOTALL)
+    text = " ".join(html.unescape(TAG_RE.sub(" ", body)).split())
+    return text[:EXCERPT_MAX] or None
 
 
 def host_of(url: str) -> str:
@@ -153,10 +184,18 @@ class Checker:
                 text = buf[:MAX_BYTES].decode(r.encoding or "utf-8", errors="replace")
                 if is_bot_check(text):
                     return CheckResult("blocked:bot_check", "", r.status_code, final)
+                title, excerpt = extract_title(text), extract_excerpt(text)
                 if name_in_text(name, text):
-                    return CheckResult("verified", "", r.status_code, final)
+                    return CheckResult(
+                        "verified", "", r.status_code, final, title, excerpt
+                    )
                 return CheckResult(
-                    "rejected:name_missing", core_name(name), r.status_code, final
+                    "rejected:name_missing",
+                    core_name(name),
+                    r.status_code,
+                    final,
+                    title,
+                    excerpt,
                 )
         except httpx.HTTPError as exc:
             self._last = time.monotonic()

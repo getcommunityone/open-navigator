@@ -12,11 +12,15 @@ from ingestion.website_lookup.batches import (
     sort_places,
 )
 from ingestion.website_lookup.store import (
+    can_overwrite_review,
+    parse_review_lines,
     normalise_website,
     parse_paste,
     parse_submission,
 )
 from ingestion.website_lookup.verify import (
+    extract_excerpt,
+    extract_title,
     core_name,
     host_of,
     is_denied,
@@ -124,3 +128,78 @@ def test_bot_check_page_is_detected():
 
     assert is_bot_check("<html><title>One moment, please...</title> Ponce</html>")
     assert not is_bot_check("<title>Municipio de Ponce</title><p>Alcaldía</p>")
+
+
+def test_title_and_excerpt_extraction():
+    page = (
+        "<html><head><title> Town &amp; Country\n of Lares </title><style>p{x:1}</style></head>"
+        "<body><nav>Home Menu</nav><script>var a=1;</script><h1>Welcome</h1><p>Mayor   office\n hours</p></body></html>"
+    )
+    assert extract_title(page) == "Town & Country of Lares"
+    ex = extract_excerpt(page)
+    assert ex == "Welcome Mayor office hours"
+    assert len(extract_excerpt("<p>" + "word " * 500 + "</p>")) <= 600
+    assert len(extract_title("<title>" + "x" * 500 + "</title>")) == 200
+    assert extract_title("<p>none</p>") is None and extract_excerpt("<script>x</script>") is None
+
+
+def test_review_jsonl_validation():
+    text = "\n".join(
+        [
+            '{"jurisdiction_id": "a_1", "verdict": "official", "reason": "city seal"}',
+            "",
+            '{"jurisdiction_id": "b_2", "verdict": "maybe", "reason": "x"}',
+            "not json",
+            '{"verdict": "unsure"}',
+            '{"jurisdiction_id": "c_3", "verdict": "unsure"}',
+        ]
+    )
+    good, bad = parse_review_lines(text)
+    assert good == [("a_1", "official", "city seal"), ("c_3", "unsure", "")]
+    assert len(bad) == 3
+
+
+def test_owner_verdict_is_never_overwritten():
+    assert not can_overwrite_review("owner")
+    assert can_overwrite_review("claude") and can_overwrite_review(None)
+
+
+def test_apply_reviews_keeps_owner_and_counts():
+    from ingestion.website_lookup.store import apply_reviews
+
+    latest = {"a_1": (10, None), "b_2": (11, "owner"), "c_3": None}
+
+    class Cur:
+        def __init__(self):
+            self.updates, self._row = [], None
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def execute(self, sql, params=()):
+            if sql.startswith("SELECT"):
+                self._row = latest[params[0]]
+            else:
+                self.updates.append(params)
+
+        def fetchone(self):
+            return self._row
+
+    class Conn:
+        cur = Cur()
+
+        def cursor(self):
+            return self.cur
+
+    conn = Conn()
+    rows = [("a_1", "official", "seal"), ("b_2", "not_official", "x"), ("c_3", "unsure", "")]
+    assert apply_reviews(conn, rows) == {"applied": 1, "skipped_owner": 1, "no_answer": 1}
+    assert conn.cur.updates == [("official", "seal", 10)]
+
+
+def test_excerpt_drops_unclosed_style_and_head():
+    assert extract_excerpt("<head><title>T</title></head><body>Hola<style>.a{color:red}") == "Hola"
+    assert extract_excerpt("<html><style>.a{color:red}") is None
