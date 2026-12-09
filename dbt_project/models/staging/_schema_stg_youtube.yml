@@ -109,7 +109,7 @@ models:
 
       - name: view_count
         description: "YouTube view count at load time."
-        data_type: integer
+        data_type: bigint
 
       - name: duration_minutes
         description: "Video duration in minutes."
