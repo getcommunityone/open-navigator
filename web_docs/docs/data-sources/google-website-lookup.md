@@ -28,6 +28,31 @@ The tool never fetches Google. It only builds the links, stores the pastes and c
 A first paste can be loaded from a file:
 `python -m ingestion.website_lookup.cli --import-paste FILE --batch N`, then `--check N`.
 
+## From a chat (MCP, #2798)
+
+The same workflow runs from a Claude chat, so the owner only clicks a link and pastes. Add the local admin MCP server
+once, from the repository root:
+
+```bash
+claude mcp add website-lookup -- .venv/bin/python -m navigator_mcp.lookup_admin
+```
+
+Then say "next website batch" in a Claude Code session. The loop:
+
+1. `lookup_next_batch`: Claude shows the batch number, its places and the **Google AI Mode link**.
+2. You open the link, copy Google's whole answer and paste it into the chat.
+3. `lookup_submit_answer`: Claude stores the paste and runs the same checks as the page, which takes about a
+   minute for a batch. It reports each place: verified, blank, unreachable, bot check, or rejected with the reason.
+4. `lookup_review_queue` and `lookup_record_reviews`: Claude reviews the sites that passed, marking each official,
+   not official or unsure with a reason.
+5. Claude sums up and offers the next batch. `lookup_batch` reopens a batch by number, and `lookup_batch_report`
+   shows a batch's results again.
+
+The server is stdio only and runs on the owner's machine. It writes the local warehouse (`OPEN_NAVIGATOR_DATABASE_URL`
+from `.env`) and isn't part of the public, read-only Open Navigator MCP server. No tool fetches Google, because its
+terms forbid automated searching: only you open the link. An owner's verdict on the page is never overwritten.
+Code: `ingestion.website_lookup.assistant` (logic, tested) and `navigator_mcp.lookup_admin` (the MCP wrapper).
+
 ## Checks and statuses
 
 | Status | Meaning |
