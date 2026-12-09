@@ -97,6 +97,11 @@ def test_topic_meeting_lean_drops_outcome_group_for_tours_and_non_meetings(seede
                 CREATE TEMP TABLE tmp_jurisdictions (
                     jurisdiction_id text
                 );
+                -- #2929: the model reads Open Publica meetings too; none here.
+                CREATE TEMP TABLE tmp_meeting_openpublica (
+                    meeting_id text, video_id text, jurisdiction_id text, jurisdiction_name text,
+                    state_code text, state_name text, title text, meeting_date date, video_url text, source_url text
+                );
                 """
             )
             cur.execute(f"CREATE TEMP TABLE tmp_topic_meeting_lean AS {model_sql}")
