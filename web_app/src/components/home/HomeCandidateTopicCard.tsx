@@ -99,7 +99,9 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
   // The map drills on its own (#2304): `map_state` is the state the map shows; that state's meetings are a separate link.
   const mapDrill = useMapDrill()
   const mapState = mapDrill.state ?? stateCode ?? null
-  const mapOnly = mapDrill.state != null && mapDrill.state !== stateCode
+  // #2719: a drilled state is the page's place, so `scope` follows it; the way out of a drill is always the drill's own end,
+  // which brings back the place the page had before.
+  const mapOnly = mapDrill.state != null
   const mapToCountry = () => (stateCode && !mapOnly ? onPlaceApply?.(null, null) : mapDrill.open(null))
   const topicWord = topicControl ? <TopicSelect word={topic.name} control={topicControl} /> : topic.name
   const placeBlank = onPlaceApply ? (

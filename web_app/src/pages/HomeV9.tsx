@@ -52,6 +52,7 @@ import {
   type SearchCategory,
 } from '../lib/searchCategories'
 import { MAP_STATE_PARAM } from '../utils/mapDrill'
+import { homeDrilledPlace } from '../utils/headerPlace'
 
 // The brand teal, the same as the data stories' primary action and Tailwind's primary-600 (#975).
 const TEAL = '#0f766e'
@@ -532,8 +533,11 @@ export default function HomeV9() {
   )
   const urlState = (urlParams.get('state') ?? '').trim().toUpperCase()
   const urlHasPlace = STATE_CODES.includes(urlState)
-  const locState = urlHasPlace ? urlState : location?.state || undefined
-  const locCity = urlHasPlace ? (urlParams.get('city') ?? '').trim() || undefined : location?.city || undefined
+  // #2719: a state a topic map is drilled into (`map_state`) is the page's place while it lasts; the place before it (the
+  // address's, else the saved one, else National) comes back when the drill ends. Another state drops the city.
+  const drilledPlace = homeDrilledPlace(urlParams, location)
+  const locState = drilledPlace ? drilledPlace.stateCode : urlHasPlace ? urlState : location?.state || undefined
+  const locCity = drilledPlace ? drilledPlace.city || undefined : urlHasPlace ? (urlParams.get('city') ?? '').trim() || undefined : location?.city || undefined
 
   // ── Location level — City / State / National ──
   // Restores the geography selector that used to live in the hero. Defaults to
@@ -567,9 +571,11 @@ export default function HomeV9() {
   useDocumentTitle(null)
   const levelMenuRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    if (levelPicked.current) return
+    // #2719: a drill is a visit; the level the page had comes back with the place when it ends.
+    if (levelPicked.current || drilledPlace) return
     setLevel(locCity ? 'city' : locState ? 'state' : 'national')
-  }, [locCity, locState, pickTick])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [locCity, locState, pickTick, Boolean(drilledPlace)])
   // Leaving National from the header ("Use Tuscaloosa, AL") goes back to the place's own level.
   const wasNational = useRef(urlNational)
   useEffect(() => {
@@ -612,7 +618,7 @@ export default function HomeV9() {
   }
 
   // The active scope flows from `level` into every place-scoped query below.
-  const effLevel: Level = urlNational ? 'national' : level
+  const effLevel: Level = drilledPlace ? (locCity ? 'city' : 'state') : urlNational ? 'national' : level
   const national = effLevel === 'national' || !locState
   const stateCode = national ? undefined : locState
   const city = effLevel === 'city' ? locCity : undefined

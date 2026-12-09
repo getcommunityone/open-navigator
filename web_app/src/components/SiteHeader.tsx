@@ -10,7 +10,7 @@ import { usePlacePick } from '../hooks/usePlacePick'
 import { DATABRICKS_APP_URL, DATABRICKS_WORKSPACE_URL } from '../utils/adminPaths'
 import { DATA_EXPLORER_MAP_BASE } from '../utils/dataExplorerPaths'
 import { DOCS_INTRO } from '../utils/docsLinks'
-import { headerPlaceLabel, headerPlaceState } from '../utils/headerPlace'
+import { carriedPlace, headerPlaceLabel, headerPlaceState } from '../utils/headerPlace'
 import { askedStory, DEFAULT_STORY, scrollToTopForTopic, withStory } from '../utils/homeTopic'
 import { allTopicPills, headerRowPills, storyRow } from '../utils/hotTopics'
 import { useTopicStories } from '../hooks/useTopicStories'
@@ -323,13 +323,13 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
   }, [location.pathname])
 
   // The place in the address (?state=&city=) travels with every tab (CLAUDE.md: filters carry over across navigation).
+  // #2719: on home, a state the topic map is drilled into is the page's place, so it travels too.
   const carriedQuery = (): string => {
     const q = new URLSearchParams()
-    const st = searchParams.get('state')
-    if (st) {
-      q.set('state', st)
-      const c = searchParams.get('city')
-      if (c) q.set('city', c)
+    const place = carriedPlace(location.pathname, searchParams)
+    if (place) {
+      q.set('state', place.state)
+      if (place.city) q.set('city', place.city)
     }
     return q.toString() ? `?${q}` : ''
   }
@@ -344,7 +344,8 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
       // doesn't remount on a same-route navigate, so the scroll can't wait for its hash effect.
       const here = new URLSearchParams(location.search)
       const q = new URLSearchParams(query)
-      const samePlace = (here.get('state') ?? '') === (q.get('state') ?? '') && (here.get('city') ?? '') === (q.get('city') ?? '')
+      const herePlace = carriedPlace('/', here)
+      const samePlace = (herePlace?.state ?? '') === (q.get('state') ?? '') && (herePlace?.city ?? '') === (q.get('city') ?? '')
       if (!samePlace) navigate(`/${query}#${id}`, { replace: true })
       requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' }))
     } else {

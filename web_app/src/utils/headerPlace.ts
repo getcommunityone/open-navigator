@@ -1,7 +1,7 @@
 // The header's place control (#1191): which place it names, and the address a pick writes. Pure, so it is tested.
 // The place in the address (?state=&city=) wins over the saved location, as on the home page (CLAUDE.md: scope via URL).
 import { STATE_CODES } from '../lib/usStates'
-import { MAP_STATE_PARAM } from './mapDrill'
+import { MAP_STATE_PARAM, mapDrillState } from './mapDrill'
 
 export interface HeaderPlace {
   stateCode: string
@@ -18,6 +18,30 @@ export function headerPlace(
   const st = (saved?.state ?? '').trim().toUpperCase()
   if (!STATE_CODES.includes(st)) return null
   return { stateCode: st, city: (saved?.city ?? '').trim() || null }
+}
+
+const isHome = (pathname: string) => (pathname.replace(/\/+$/, '') || '/') === '/'
+
+/**
+ * #2719 (owner, 8 Dec 2026): on home, the state a topic map is drilled into (`map_state`, #2304) is the page's place, so the
+ * header, the searches, the headline and the numbers card all name the state the map shows. The place the page had before
+ * (the address's ?state=&city=, else the saved one) comes back when the drill ends. A drill into another state drops the
+ * city; into the page's own state keeps it. Null when nothing is drilled. `map_state` stays the one place in the address.
+ */
+export function homeDrilledPlace(
+  search: URLSearchParams,
+  saved: { state?: string | null; city?: string | null } | null | undefined,
+): HeaderPlace | null {
+  const drilled = mapDrillState(search)
+  if (!drilled || !STATE_CODES.includes(drilled)) return null
+  const base = headerPlace(search, saved)
+  return base && base.stateCode === drilled ? base : { stateCode: drilled, city: null }
+}
+
+/** The place the address carries to the header's links and searches (#2719): ?state=&city=, or on home the drilled state. */
+export function carriedPlace(pathname: string, search: URLSearchParams): { state: string; city: string | null } | null {
+  const place = (isHome(pathname) ? homeDrilledPlace(search, null) : null) ?? headerPlace(search, null)
+  return place ? { state: place.stateCode, city: place.city } : null
 }
 
 /**
@@ -58,6 +82,11 @@ export function headerPlaceState(
   search: URLSearchParams,
   saved: { state?: string | null; city?: string | null } | null | undefined,
 ): HeaderPlaceState {
+  // #2719: a drilled state is the page's place on home, ahead of National and the saved place.
+  if (isHomePath(pathname)) {
+    const drilled = homeDrilledPlace(search, saved)
+    if (drilled) return { kind: 'town', place: drilled }
+  }
   // Home with National chosen (#1285, `?scope=national`): the header says National and offers the place back in one click.
   if (isHomePath(pathname) && search.get('scope') === 'national') {
     const back = headerPlace(search, saved)
@@ -152,6 +181,9 @@ type Saved = { state?: string | null; city?: string | null } | null | undefined
 export function phonePlaceState(pathname: string, search: URLSearchParams, saved: Saved): PhonePlaceState {
   const fromUrl = headerPlace(search, null)
   const savedPlace = headerPlace(new URLSearchParams(), saved)
+  // #2719: a drilled state is the page's place on home, with National not selected.
+  const drilledHome = isHomePath(pathname) ? homeDrilledPlace(search, saved) : null
+  if (drilledHome) return { mode: 'toggle', place: headerPlaceLabel(drilledHome)!, active: 'place', canToggle: true }
   const home = (pathname.replace(/\/+$/, '') || '/') === '/'
   if (isScopeAwarePath(pathname)) {
     const place = headerPlaceLabel(fromUrl ?? savedPlace)
