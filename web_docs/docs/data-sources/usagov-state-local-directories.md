@@ -137,3 +137,22 @@ not from the USAGov link.
 | WV | [West Virginia](https://www.wv.gov/local/Pages/default.aspx) | League directory loaded (87 rows); not crawled from this link |
 | WY | [Wyoming](https://wyo-wcca.org/county-information/) | Not crawled |
 
+## Other official lists for states the crawl can't read (#2739)
+
+Some states' USAGov-linked directories refuse us (IL, MI, NH, NY, MS, TN return 403 on both lines; MN shows a bot
+check; CA rate-limits), or the seed link is dead (MD, OH, CO, PA, WV, ID, WY, CT, NE, FL, WA). Where another official
+list names each government's website, `python -m ingestion.state_directories.alt_sources` loads it into the same
+`bronze.bronze_state_directory_link` table, so the existing match picks it up. Raw files are cached in
+`data/cache/state_directories_alt/`.
+
+| State | Source | Format | Links | Matched to a jurisdiction (2026-12-09) |
+|---|---|---|---|---|
+| NY | NYS Locality Hierarchy with Websites, data.ny.gov `55k6-h6qq` | CSV | 1,343 | 1,227 |
+| MN | State of Minnesota portal, city websites | HTML | 450 | 409 |
+| MN | State of Minnesota portal, township websites | HTML | timed out; retry later | — |
+| ND | State of North Dakota, city website list | HTML | 150 | 130 |
+
+With the re-crawl (#2736), state directory websites rose from 2,221 to 3,868 jurisdictions. New York towns went from
+201 to 558 of 928 with a website. Not yet usable: Illinois Comptroller's unit list (8,515 units, townships included)
+has official email domains but no website column; PA, OH, MI, WI, IN, KS and SD have no readable statewide list with
+websites (association directories are behind logins or scripts).
