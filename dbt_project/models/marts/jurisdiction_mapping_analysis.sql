@@ -55,6 +55,7 @@ WITH base AS (
                     WHEN 'uscm' THEN 5
                     WHEN 'wikipedia' THEN 5
                     WHEN 'nces_directory' THEN 6
+                    WHEN 'owner_lookup' THEN 7
                     ELSE 9
                 END
             ELSE
@@ -68,6 +69,7 @@ WITH base AS (
                     WHEN 'wikipedia' THEN 4
                     WHEN 'nces_directory' THEN 5
                     WHEN 'naco' THEN 6
+                    WHEN 'owner_lookup' THEN 7
                     ELSE 9
                 END
         END AS source_priority

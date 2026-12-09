@@ -1,0 +1,22 @@
+version: 2
+
+sources:
+  - name: bronze
+    schema: bronze
+    tables:
+      - name: bronze_website_lookup_answer
+        description: >
+          The owner's Google lookup answers for governments with no website, one row per jurisdiction per
+          submission (#2766), with the automatic check and the review (#2778): Claude reviews in a Claude Code
+          session, the owner can overrule on /admin/website-lookup. Written by ingestion.website_lookup and the
+          admin API. PK answer_id; the latest answer per jurisdiction_id wins.
+        columns:
+          - name: answer_id
+          - name: batch_no
+          - name: jurisdiction_id
+          - name: website_url
+          - name: final_url
+          - name: check_status
+          - name: review_verdict
+          - name: reviewed_by
+          - name: reviewed_at

@@ -92,6 +92,7 @@ websites_ranked AS (
                     WHEN 'uscm'            THEN 7
                     WHEN 'wikidata'        THEN 8
                     WHEN 'wikipedia'       THEN 9
+                    WHEN 'owner_lookup'    THEN 10
                     ELSE 99
                 END,
                 website_url
