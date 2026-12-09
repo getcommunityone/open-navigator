@@ -1,0 +1,20 @@
+version: 2
+
+sources:
+  - name: bronze
+    schema: bronze
+    tables:
+      - name: bronze_wikipedia_jurisdiction_website
+        description: >
+          The `website =` value of each active city, town, township and county's English Wikipedia infobox, found
+          through its GNIS id (Wikidata P590 -> enwiki article). Loaded by ingestion.wikipedia.infobox_websites
+          (#2758). Source: Wikipedia, CC BY-SA 4.0. PK (gnis_id, article_title); website_url is null when the
+          article has no website in its infobox.
+        columns:
+          - name: gnis_id
+          - name: wikidata_qid
+          - name: article_title
+          - name: article_url
+          - name: website_raw
+          - name: website_url
+          - name: fetched_at

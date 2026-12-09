@@ -53,6 +53,7 @@ WITH base AS (
                     WHEN 'league' THEN 4
                     WHEN 'state_directory' THEN 4
                     WHEN 'uscm' THEN 5
+                    WHEN 'wikipedia' THEN 5
                     WHEN 'nces_directory' THEN 6
                     ELSE 9
                 END
@@ -64,6 +65,7 @@ WITH base AS (
                     WHEN 'state_directory' THEN 2
                     WHEN 'wikidata' THEN 3
                     WHEN 'uscm' THEN 4
+                    WHEN 'wikipedia' THEN 4
                     WHEN 'nces_directory' THEN 5
                     WHEN 'naco' THEN 6
                     ELSE 9
