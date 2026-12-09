@@ -13,7 +13,7 @@ import { STATE_FIPS_TO_CODE } from '../../utils/stateFips'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import { HOUSE_THEME } from '../../utils/houseTheme'
 import { restrictsTopic } from '../../utils/propositionColor'
-import MapMeetingKpis, { countyKpiCount, drilledKpis, nationalKpis } from './MapMeetingKpis'
+import MapMeetingKpis, { countyKpiCount, drilledKpis, kpiPlaceName, nationalKpis } from './MapMeetingKpis'
 import { calloutQuestion } from './calloutQuestion'
 import type { ColourWords } from '../../utils/allQuestionsWords'
 import { sumStances, speakersOf } from '../../utils/boxSplit'
@@ -512,7 +512,7 @@ export default function HomeShapeMap(p: Props) {
           side: p.side,
           publicArea: areaOf(publicPlaces.data, shown.id, shown.kind),
           officialsArea: areaOf(officialsPlaces.data, shown.id, shown.kind),
-          place: callout?.title ?? (shown.kind === 'county' ? countyLabel(shown.id) : stateName(shown.id)),
+          place: kpiPlaceName(shown.kind, shown.kind === 'county' ? countyLabel(shown.id) : null, stateName(shown.kind === 'county' ? mapState : shown.id)),
         })
       : callout
         ? { value: callout.value, label: sidedKpiLabel(callout.plainLabel, callout.title) }
