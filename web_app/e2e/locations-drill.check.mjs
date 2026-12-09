@@ -132,7 +132,8 @@ async function fresh(path) {
   await shot(page, 'locations-drill-4-site')
   // #2813: a pin on the street map opens the site card (not a popup).
   const pin = await page.locator('[data-street-drill] .site-diamond-icon').first().boundingBox()
-  pin && pin.width >= 32 && pin.height >= 32 ? pass(`street-drill pins are ${Math.round(pin.width)} px to hit`) : fail(`street-drill pin hit area ${pin && Math.round(pin.width)} px`)
+  // #2886: teardrop pins, at least 28 x 36 px (a bigger target than the 32 px square of #2831).
+  pin && pin.width >= 28 && pin.height >= 36 && pin.width * pin.height >= 32 * 32 ? pass(`street-drill pins are ${Math.round(pin.width)} x ${Math.round(pin.height)} px to hit`) : fail(`street-drill pin hit area ${pin && Math.round(pin.width)} x ${pin && Math.round(pin.height)} px`)
   await page.locator('[data-street-drill] .site-diamond-icon').first().click({ force: true })
   const card = await page.waitForSelector('[data-site-above]', { timeout: WAIT_MS }).then(() => true, () => false)
   const popup = await page.locator('[data-street-drill] .leaflet-popup').count()
