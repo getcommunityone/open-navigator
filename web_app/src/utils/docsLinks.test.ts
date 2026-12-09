@@ -38,6 +38,10 @@ describe('ADMIN_GUIDE_BY_PATH / adminGuideHref', () => {
     expect(ADMIN_GUIDE_BY_PATH['/admin/lighthouse-report']).toBeUndefined()
   })
 
+  it('links the website lookup screen to its guide (#2797)', () => {
+    expect(adminGuideHref('/admin/website-lookup')).toBe(docsUrl('/data-sources/google-website-lookup'))
+  })
+
   it('resolves exact and nested admin paths to absolute guide URLs', () => {
     expect(adminGuideHref('/admin/batch-jobs')).toBe(
       docsUrl('/development/ai-policy-analysis'),
