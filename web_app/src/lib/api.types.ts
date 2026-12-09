@@ -124,6 +124,97 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/website-lookup/batches/{n}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Website Lookup Batch */
+        get: operations["website_lookup_batch_api_admin_website_lookup_batches__n__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/website-lookup/batches/{n}/recheck": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Website Lookup Recheck
+         * @description Re-check the batch's unreachable answers.
+         */
+        post: operations["website_lookup_recheck_api_admin_website_lookup_batches__n__recheck_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/website-lookup/batches/{n}/skip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Website Lookup Skip */
+        post: operations["website_lookup_skip_api_admin_website_lookup_batches__n__skip_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/website-lookup/batches/{n}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Website Lookup Submit
+         * @description Store the paste as-is, parse its ``id,website`` lines, and check them in the background.
+         */
+        post: operations["website_lookup_submit_api_admin_website_lookup_batches__n__submit_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/website-lookup/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Website Lookup Summary */
+        get: operations["website_lookup_summary_api_admin_website_lookup_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/advocacy/email/{opportunity_id}": {
         parameters: {
             query?: never;
@@ -1625,6 +1716,13 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ActionOut */
+        ActionOut: {
+            /** Batch No */
+            batch_no: number;
+            /** Status */
+            status: string;
+        };
         /**
          * AdminApplicationLink
          * @description A link with everything the admin screen needs.
@@ -4357,6 +4455,73 @@ export interface components {
              */
             stopped_meetings: number;
         };
+        /** LookupAnswer */
+        LookupAnswer: {
+            /** Check Detail */
+            check_detail?: string | null;
+            /** Check Status */
+            check_status: string;
+            /** Http Status */
+            http_status?: number | null;
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /** Name */
+            name?: string | null;
+            /** State Code */
+            state_code?: string | null;
+            /** Website Url */
+            website_url?: string | null;
+        };
+        /** LookupBatch */
+        LookupBatch: {
+            /** Answers */
+            answers: components["schemas"]["LookupAnswer"][];
+            /** Batch No */
+            batch_no: number;
+            /** Checking */
+            checking: boolean;
+            /** Google Url */
+            google_url: string;
+            /** Place Lines */
+            place_lines: string[];
+            /** Status */
+            status: string;
+            /** Status Counts */
+            status_counts?: {
+                [key: string]: number;
+            };
+            /** Submitted At */
+            submitted_at?: string | null;
+            /** Total Batches */
+            total_batches: number;
+        };
+        /** LookupSummary */
+        LookupSummary: {
+            /** Done */
+            done: number;
+            /** Next Batch No */
+            next_batch_no?: number | null;
+            /**
+             * Rejected
+             * @default 0
+             */
+            rejected: number;
+            /** Skipped */
+            skipped: number;
+            /** Status Counts */
+            status_counts?: {
+                [key: string]: number;
+            };
+            /** Todo */
+            todo: number;
+            /** Total Batches */
+            total_batches: number;
+            /**
+             * Verified
+             * @default 0
+             */
+            verified: number;
+        };
         /** MeetingKindOverrideIn */
         MeetingKindOverrideIn: {
             /** Note */
@@ -5546,6 +5711,18 @@ export interface components {
              */
             stopped: number;
         };
+        /** SubmitIn */
+        SubmitIn: {
+            /** Text */
+            text: string;
+        };
+        /** SubmitOut */
+        SubmitOut: {
+            /** Answers Stored */
+            answers_stored: number;
+            /** Batch No */
+            batch_no: number;
+        };
         /** TimelineItem */
         TimelineItem: {
             /**
@@ -6111,6 +6288,154 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    website_lookup_batch_api_admin_website_lookup_batches__n__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                n: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LookupBatch"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    website_lookup_recheck_api_admin_website_lookup_batches__n__recheck_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                n: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    website_lookup_skip_api_admin_website_lookup_batches__n__skip_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                n: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    website_lookup_submit_api_admin_website_lookup_batches__n__submit_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                n: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmitOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    website_lookup_summary_api_admin_website_lookup_summary_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LookupSummary"];
                 };
             };
         };

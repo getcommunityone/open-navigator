@@ -272,3 +272,6 @@ Active governments with a website, measured 2026-12-09 after the state directory
 Not in the table: 12,528 census-designated places (534 have a website, usually a county or community site) and about
 20,000 county subdivisions that aren't active governments. Townships are the gap, mostly in MN, PA, IL, OH, ND, KS, WI,
 MI, IN and SD, where most small townships have no website and no state list names one.
+
+Governments still without a website are looked up by hand in Google AI Mode and checked: see
+[Google website lookup](google-website-lookup.md).
