@@ -35,4 +35,13 @@ describe('Data Center Story wiring', () => {
     expect(q.get('WA')![0]!.startSeconds).toBe(4321.5)
     expect(q.get('UT')![0]!.startSeconds).toBeNull()
   })
+  // #2725: an Open Publica quote plays its meeting's YouTube recording at the quote and keeps the citation page as its url.
+  it('plays an Open Publica meeting\'s YouTube recording, keeping the openpublica.com citation', () => {
+    const q = topicStateQuotes(
+      [{ state_code: 'MD', excerpt: 'a <mark>shelter</mark>', video_url: 'https://www.openpublica.com/meetings/m1', video_id: 'openpublica:m1', youtube_id: '7VghnjHd_1w', start_seconds: 61 }] as never,
+      'homelessness-and-shelters',
+      'shelters',
+    )
+    expect(q.get('MD')![0]).toMatchObject({ videoId: '7VghnjHd_1w', url: 'https://www.openpublica.com/meetings/m1', startSeconds: 61 })
+  })
 })

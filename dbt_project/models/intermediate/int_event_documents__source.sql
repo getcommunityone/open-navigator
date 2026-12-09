@@ -155,12 +155,13 @@ joined AS (
     -- Open Publica transcripts (#2284). video_id is 'openpublica:<meeting_id>' so it can never collide with a
     -- YouTube id. A meeting whose YouTube recording we already transcribe, or that Open Publica's crosswalk marks as
     -- in our archive, is left out, so no meeting counts twice. video_url is the meeting's openpublica.com page: their
-    -- terms ask every use to cite the meeting by title and date with a link. Timed segments stay in the cache.
+    -- terms ask every use to cite the meeting by title and date with a link. The timed segments (no speaker names) come
+    -- through from staging (#2725) so a quote can start the recording at the quote.
     SELECT
         NULL::bigint                                        AS event_id,
         'openpublica:' || o.meeting_id                      AS video_id,
         t.transcript_text                                   AS raw_text,
-        NULL::jsonb                                         AS segments,
+        t.segments                                          AS segments,
         'en'::text                                          AS language,
         TRUE                                                AS is_auto_generated,
         'openpublica'::text                                 AS transcript_source,

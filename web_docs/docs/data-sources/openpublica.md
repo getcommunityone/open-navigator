@@ -57,6 +57,21 @@ process at one request a second. Output goes to two places:
   `metadata`).
 - `data/cache/openpublica/transcripts/<meeting_id>.json.gz`: the timed segments, which the API serves.
 
+**Start times for quotes (#2725).** Open Publica's response holds the timed segments (`raw.segments`; the `segments`
+column is empty). `stg_openpublica__transcript` cuts them to `[{start, text}]` in seconds, and `event_documents.segments`
+carries them for `document_source = 'openpublica'`, in the same shape as YouTube captions. Speaker labels and names are
+not carried: a start time needs neither, and served speaker names are "First L." or none. `topic_transcript_link.start_seconds`
+is the second of the first caption that holds one of the topic's keywords. A quote's card plays the meeting's YouTube
+recording from that second when Open Publica's recording is on YouTube (`TopicMeeting.youtube_id`, from
+`meeting_openpublica.video_id`); the card's link stays the openpublica.com meeting page, the citation their terms ask for.
+Recordings on Granicus, CivicClerk or archive.org are not YouTube and open the citation page instead.
+
+Rows already in `event_documents` before this change hold no segments. Rewriting them costs about as much as a full
+rebuild (a 2,564-row incremental run took 14 minutes on 2026-12-09), so it is off by default: run
+`dbt run --select event_documents --vars '{openpublica_segments_batch: N}'` to read N of them again, then re-cut
+`topic_transcript_link.start_seconds` for those links (the #2550 backfill SQL). New meetings carry segments from the start.
+On a sample of 1,010 Open Publica topic links, 97.4% get a start time once their segments are carried.
+
 A reduced transcript is about 44 KB gzipped plus about 40 KB of text in Postgres, so all ~65k come to roughly 5.5 GB.
 The run checks free space on Windows C: (where the WSL disk image grows) and stops below `--min-free-gb` (default 15).
 At one request per second, the full pull takes about 18 hours. A transcript not yet downloaded is fetched by the API

@@ -310,6 +310,10 @@ class TopicMeeting(HeadlineFields):
     peak_timestamp_url: Optional[str] = None
     # Seconds into the recording where the topic first comes up, from timed captions (#2547); None without timings.
     start_seconds: Optional[float] = None
+    # The recording's 11-character YouTube id when `video_id` is not one (#2725): an Open Publica transcript's video_id is
+    # 'openpublica:<id>' and its video_url is the openpublica.com citation page, so the card plays this recording and
+    # still links the citation. None when the video_id is a YouTube id or Open Publica gives no YouTube recording.
+    youtube_id: Optional[str] = None
 
 
 class TopicSaidCounts(BaseModel):
@@ -564,6 +568,36 @@ async def said_meeting_urls(conn: Any, video_ids: List[str]) -> dict[str, str]:
         return {}
     return {str(r["video_id"]): f"/meetings/{r['event_meeting_id']}" for r in rows if r["event_meeting_id"] is not None}
 
+
+_OPENPUBLICA_PREFIX = "openpublica:"
+_OPENPUBLICA_RECORDING_SQL = """
+    SELECT 'openpublica:' || o.meeting_id AS video_id, o.video_id AS youtube_id
+    FROM meeting_openpublica o
+    WHERE o.meeting_id = ANY($1::text[]) AND o.video_id IS NOT NULL
+"""
+
+
+async def openpublica_recordings(conn: Any, video_ids: List[str]) -> dict[str, str]:
+    """video_id ('openpublica:<id>') -> the YouTube id of that meeting's recording, for the Open Publica meetings on
+    the page whose recording is on YouTube (#2725). {} when none is, or without meeting_openpublica."""
+    ids = list(dict.fromkeys(v[len(_OPENPUBLICA_PREFIX):] for v in video_ids if str(v).startswith(_OPENPUBLICA_PREFIX)))
+    if not ids:
+        return {}
+    try:
+        rows = await conn.fetch(_OPENPUBLICA_RECORDING_SQL, ids)
+    except asyncpg.exceptions.PostgresError as e:
+        logger.warning("topic meetings: meeting_openpublica unavailable ({}); no Open Publica recordings", e)
+        return {}
+    return {str(r["video_id"]): str(r["youtube_id"]) for r in rows if _YOUTUBE_ID.fullmatch(str(r["youtube_id"]))}
+
+
+def with_recordings(items: List[TopicMeeting], recordings: dict[str, str]) -> List[TopicMeeting]:
+    """Set `youtube_id` on the items whose recording an Open Publica meeting gives (#2725)."""
+    for it in items:
+        if it.video_id in recordings:
+            it.youtube_id = recordings[it.video_id]
+    return items
+
 # Which side each five-position key is on (water fluoridation, llm.typesafe.topic_lean).
 _FIVE_SIDE = {
     "support_require_all": "for",
@@ -747,6 +781,7 @@ async def list_topic_meetings(
                         )
                     urls = await said_meeting_urls(conn, [r["video_id"] for r in said_rows])
                     items = [said_meeting({**dict(r), "meeting_url": urls.get(r["video_id"])}) for r in said_rows]
+                    with_recordings(items, await openpublica_recordings(conn, [i.video_id for i in items]))
                     counts = said_counts(counts_row) if offset == 0 else None
                     span.set_attribute("topics.meetings_with_person", sum(1 for i in items if i.speaker_display_name or i.commenters))
                     span.set_attribute("topics.meetings_with_position", sum(1 for i in items if i.position))
@@ -767,6 +802,7 @@ async def list_topic_meetings(
                 rows = await conn.fetch(
                     _TOPIC_MEETINGS_SQL, topic_id, state_code, city_like, limit, offset
                 )
+                recordings = await openpublica_recordings(conn, [r["video_id"] for r in rows])
         except HTTPException:
             raise
         except Exception as exc:  # noqa: BLE001
@@ -794,6 +830,7 @@ async def list_topic_meetings(
                     excerpt=r["evidence_passage"],
                     n_keyword_hits=r["n_keyword_hits"] or 0,
                     start_seconds=float(r["start_seconds"]) if r.get("start_seconds") is not None else None,
+                    youtube_id=recordings.get(r["video_id"]),
                     **headline_fields(r),
                 )
                 for r in rows
@@ -1886,6 +1923,7 @@ async def topic_states(
                 speakers = await _passage_speakers(
                     conn, [str(r["topic_transcript_link_id"]) for r in newest if r.get("topic_transcript_link_id")]
                 )
+                recordings = await openpublica_recordings(conn, [r["video_id"] for r in newest])
         except Exception as exc:  # noqa: BLE001
             logger.exception("topic states failed")
             span.record_exception(exc)
@@ -1910,6 +1948,7 @@ async def topic_states(
                     excerpt=r["evidence_passage"],
                     n_keyword_hits=r["n_keyword_hits"] or 0,
                     start_seconds=float(r["start_seconds"]) if r.get("start_seconds") is not None else None,
+                    youtube_id=recordings.get(r["video_id"]),
                     speaker_display_name=speaker_fields(speakers.get(str(r.get("topic_transcript_link_id"))))[0],
                     speaker_role=speaker_fields(speakers.get(str(r.get("topic_transcript_link_id"))))[1],
                     public_stance=r["public_stance"],
@@ -2269,7 +2308,9 @@ async def place_meeting_speakers(conn: Any, rows: List[Any], is_dc: bool) -> dic
     return {str(r["passage_id"]): dict(r) for r in found}
 
 
-def shape_place_meeting(r: Any, meeting_urls: dict[str, str], speaker: Optional[Any] = None) -> TopicPlaceMeeting:
+def shape_place_meeting(
+    r: Any, meeting_urls: dict[str, str], speaker: Optional[Any] = None, recordings: Optional[dict[str, str]] = None
+) -> TopicPlaceMeeting:
     video_id = str(r["video_id"])
     page = meeting_urls.get(video_id)
     secs = r.get("start_seconds")
@@ -2290,7 +2331,7 @@ def shape_place_meeting(r: Any, meeting_urls: dict[str, str], speaker: Optional[
         meeting_title=r.get("meeting_title"),
         url=url,
         snippet=(r.get("evidence") or None),
-        youtube_id=youtube_id_from_url(r.get("video_url"), video_id),
+        youtube_id=youtube_id_from_url(r.get("video_url"), video_id) or (recordings or {}).get(video_id),
         start_seconds=int(secs) if secs is not None else None,
         speaker_label=name,
         speaker_role=role,
@@ -2336,6 +2377,7 @@ async def topic_meetings_by_place(
                     return TopicPlaceMeetings(topic=key, state_code=state_code, available=False)
                 urls = await said_meeting_urls(conn, [str(r["video_id"]) for r in rows])
                 speakers = await place_meeting_speakers(conn, rows, is_dc)
+                recordings = await openpublica_recordings(conn, [str(r["video_id"]) for r in rows])
         except Exception as exc:  # noqa: BLE001
             logger.exception("topic meetings by place failed")
             span.record_exception(exc)
@@ -2345,7 +2387,7 @@ async def topic_meetings_by_place(
         return await redact_response(
             TopicPlaceMeetings(
                 topic=key, state_code=state_code, available=True, total=total,
-                items=[shape_place_meeting(r, urls, speakers.get(str(r.get("passage_id")))) for r in rows],
+                items=[shape_place_meeting(r, urls, speakers.get(str(r.get("passage_id"))), recordings) for r in rows],
             ),
             SNIPPET_FIELDS | {"snippet", "meeting_title"},
             state_code=state_code,

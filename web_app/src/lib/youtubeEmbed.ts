@@ -51,3 +51,18 @@ export function clockTime(seconds: number): string {
   const sec = String(s % 60).padStart(2, '0')
   return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`
 }
+
+/**
+ * Where a quote's "watch" link goes (#2725): the YouTube recording at the quote when the meeting has one of its own
+ * (`youtubeId`: an Open Publica meeting's recording; its `videoUrl` is the openpublica.com citation page), else the video
+ * URL, at the quote when it is a YouTube URL and the second is known.
+ */
+export function quoteWatchUrl(videoUrl: string | null | undefined, startSeconds: number | null | undefined, youtubeId?: string | null): string | null {
+  if (youtubeId && YT_ID.test(youtubeId)) {
+    const t = startSeconds != null && Number.isFinite(startSeconds) && startSeconds > 0 ? `&t=${Math.floor(startSeconds)}s` : ''
+    return `https://www.youtube.com/watch?v=${encodeURIComponent(youtubeId)}${t}`
+  }
+  if (!videoUrl) return null
+  if (startSeconds == null || !Number.isFinite(startSeconds) || !/youtu\.?be/.test(videoUrl)) return videoUrl
+  return `${videoUrl}${videoUrl.includes('?') ? '&' : '?'}t=${Math.floor(startSeconds)}s`
+}

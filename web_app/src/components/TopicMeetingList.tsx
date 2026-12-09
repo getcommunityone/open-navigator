@@ -4,7 +4,7 @@ import { StoryCard, TRANSCRIPT_LENS, type Lens, type RenderCard } from './StoryL
 import HeadlineSummary, { pickHeadline } from './HeadlineSummary'
 import { highlightSnippet } from '../lib/highlight'
 import { inferThumbnailKind } from '../lib/youtubeThumbnail'
-import { momentUrl } from '../utils/trendingTerms'
+import { quoteWatchUrl } from '../lib/youtubeEmbed'
 
 const VIRAL_TOPIC_ID = 100902
 
@@ -81,9 +81,9 @@ export function toCard(m: TopicMeeting): RenderCard {
     stats,
     juris: place,
     when,
-    url: momentUrl(m.video_url ?? null, m.start_seconds ?? null) || m.peak_timestamp_url || undefined,
+    url: quoteWatchUrl(m.video_url, m.start_seconds, m.youtube_id) || m.peak_timestamp_url || undefined,
     stateCode: m.state_code || undefined,
-    videoId: m.video_id || undefined,
+    videoId: m.youtube_id || m.video_id || undefined,
     date: m.date || undefined,
     // Icon for the "no video preview" cover, from the meeting's own title and
     // matched passage (the <mark> tags are stripped first).
@@ -150,7 +150,7 @@ export default function TopicMeetingList({ topicId, topicName, state, city, plac
                 saved={false}
                 onToggleSave={() => {}}
                 onOpen={() => {
-                  const target = momentUrl(m.video_url ?? null, m.start_seconds ?? null) || m.peak_timestamp_url
+                  const target = quoteWatchUrl(m.video_url, m.start_seconds, m.youtube_id) || m.peak_timestamp_url
                   if (target) window.open(target, '_blank', 'noopener,noreferrer')
                 }}
               />

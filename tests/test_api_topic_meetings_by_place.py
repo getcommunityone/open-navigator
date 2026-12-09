@@ -32,6 +32,8 @@ class _Conn:
     async def fetch(self, sql: str, *params: Any):
         if "FROM event_meeting" in sql:
             return self.pages
+        if "FROM meeting_openpublica" in sql:
+            return getattr(self, "recordings", [])
         if "FROM meeting_passage_speaker" in sql:
             self.speaker_calls.append((sql, params))
             if self.speaker_error:
@@ -241,3 +243,17 @@ def test_missing_speaker_table_still_serves_the_meetings(get):
     conn = _Conn([_row("v1", total_meetings=1)], speaker_error=asyncpg.exceptions.UndefinedTableError("no speakers"))
     r = get(conn, "data-centers", {"state": "VA", "jurisdiction_ids": "town_1"})
     assert r.status_code == 200 and r.json()["items"][0]["speaker_label"] is None
+
+
+def test_open_publica_meeting_plays_its_youtube_recording_at_the_quote_and_keeps_the_citation_link(get):
+    """#2725: an 'openpublica:<id>' passage has no YouTube id of its own; the card plays the meeting's YouTube recording
+    from start_seconds, and the openpublica.com page stays the citation (url / meeting_url are untouched)."""
+    row = _row("openpublica:m1", video_url="https://www.openpublica.com/meetings/m1", start_seconds=61.0)
+    conn = _Conn([row, _row("openpublica:m2", video_url="https://www.openpublica.com/meetings/m2")])
+    conn.recordings = [{"video_id": "openpublica:m1", "youtube_id": "dQw4w9WgXcQ"}]
+    r = get(conn, "100018", {"state": "VA", "jurisdiction_ids": "town_1"})
+    assert r.status_code == 200, r.text
+    first, second = r.json()["items"]
+    assert first["youtube_id"] == "dQw4w9WgXcQ" and first["start_seconds"] == 61
+    assert first["url"] == "https://www.openpublica.com/meetings/m1"
+    assert second["youtube_id"] is None  # a recording on Granicus / archive.org is not played from YouTube
