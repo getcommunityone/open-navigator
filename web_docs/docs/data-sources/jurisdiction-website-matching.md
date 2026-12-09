@@ -99,6 +99,37 @@ Counted over every row, including census places with no government, cities moved
 | NJ | 241 | 85 |
 | PA | 1,546 | 24 |
 
+### Pages the owner saved (#2555)
+
+When a state host refuses us, the owner can open its public page in their own browser and save it. We never get
+past a refusal with a browser identity or a headless browser.
+
+- `python -m scrapers.state_directories.import_saved --state ST --url <original address> --file <saved.html>` files
+  a saved page in the crawl cache, so `python -m ingestion.state_directories.links` loads it like a crawled page. It
+  refuses a saved bot-check page.
+- `python -m scrapers.state_directories.nh_officials_pdf --file <pdf>` reads New Hampshire's "Municipal Officials"
+  PDF (https://mm.nh.gov/files/uploads/dot/remote-docs/nh-officials-directory.pdf). It pairs each town with the website
+  link at the same height and reads no officials' names or emails.
+- `python -m scrapers.state_directories.ne_cities_pdf --file <pdf>` reads the Nebraska Secretary of State's
+  "Cities and Villages" PDF (2019).
+- Saved copies are kept under `data/cache/state_directories/<ST>/saved/`.
+- The matcher drops "Township" and "Charter Township" from link text ("Baldwin Township") and matches it to the
+  town (#2750).
+
+Loaded 9 December 2026: Michigan and South Dakota county pages, New Hampshire (226 towns), Nebraska (266 cities and
+villages), and Minnesota's city, county and township pages. Real governments with a URL, before → after:
+
+| State | Kind | Before | After |
+|---|---|---|---|
+| NH | towns | 128 of 221 | 211 of 221 |
+| MN | towns | 13 of 1,776 | 75 of 1,776 |
+| NJ | towns | 85 of 241 | 187 of 241 |
+| NE | cities | — | 398 of 528 |
+
+Nationally: cities 12,137 of 19,467 (62.3%), towns 1,735 of 16,203 (10.7%), counties 3,072 of 3,145 (97.7%).
+Tennessee's MTAS list (https://www.mtas.tennessee.edu/cities_websites) answers 404 to us and Connecticut's portal
+doesn't connect; both wait for a saved copy. Mississippi publishes no list of municipal websites.
+
 ### Wikidata (#2728)
 
 `python -m ingestion.wikidata.download --all-us-states --types county,city --force` then
