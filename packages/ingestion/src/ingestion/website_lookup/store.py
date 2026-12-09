@@ -372,13 +372,19 @@ NEEDS_LOOKUP_SQL = """
 
 
 def plan_repack(
-    batches: list[tuple[int, list[str]]], needs: set[str], names: dict[str, Place]
+    batches: list[tuple[int, list[str]]],
+    needs: set[str],
+    names: dict[str, Place],
+    strays: list[str] | None = None,
 ) -> list[tuple[int, list[Place]]]:
     """New contents for to-do batches: the places still needing a lookup, in their old order, packed full.
 
-    Batch numbers are reused in order; numbers left over get no places. Pure, for tests.
+    ``strays`` are places from submitted batches that the answer left out; they go first. Batch numbers are
+    reused in order; numbers left over get no places. Pure, for tests.
     """
-    order = [i for _, ids in batches for i in ids if i in needs and i in names]
+    todo_ids = [i for _, ids in batches for i in ids]
+    first = [i for i in (strays or []) if i not in todo_ids]
+    order = [i for i in first + todo_ids if i in needs and i in names]
     packed = make_batches([names[i] for i in order])
     nos = [n for n, _ in batches]
     out = []
@@ -405,7 +411,13 @@ def repack(conn) -> int:
             "ORDER BY batch_no"
         )
         batches = [(r[0], list(r[1])) for r in cur.fetchall()]
-        all_ids = [i for _, ids in batches for i in ids]
+        # Places in submitted batches that the pasted answer left out get asked again.
+        cur.execute(
+            "SELECT u.id FROM bronze.bronze_website_lookup_batch b, unnest(b.jurisdiction_ids) "
+            "WITH ORDINALITY AS u(id, pos) WHERE b.status = 'done' ORDER BY b.batch_no, u.pos"
+        )
+        strays = [r[0] for r in cur.fetchall()]
+        all_ids = strays + [i for _, ids in batches for i in ids]
         if not all_ids:
             return 0
         cur.execute(NEEDS_LOOKUP_SQL, (all_ids,))
@@ -414,7 +426,7 @@ def repack(conn) -> int:
     old = dict(batches)
     changed = 0
     with conn.cursor() as cur:
-        for n, places in plan_repack(batches, needs, names):
+        for n, places in plan_repack(batches, needs, names, strays):
             ids = [p.jurisdiction_id for p in places]
             if n in old and old[n] == ids:
                 continue
