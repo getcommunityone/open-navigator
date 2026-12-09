@@ -13,7 +13,7 @@ import { STATE_FIPS_TO_CODE } from '../../utils/stateFips'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import { HOUSE_THEME } from '../../utils/houseTheme'
 import { restrictsTopic } from '../../utils/propositionColor'
-import MapMeetingKpis, { countyKpiCount, drilledKpis, nationalKpis } from './MapMeetingKpis'
+import MapMeetingKpis, { countyKpiCount, drilledKpis, kpiPlaceName, nationalKpis } from './MapMeetingKpis'
 import { calloutQuestion } from './calloutQuestion'
 import type { ColourWords } from '../../utils/allQuestionsWords'
 import { sumStances, speakersOf } from '../../utils/boxSplit'
@@ -72,6 +72,7 @@ import {
   rankStrip,
   SIDE_ROW_COLORS,
   sideRows,
+  sidedKpiFor,
   stateSided,
   stateSlotColours,
   stateLean,
@@ -503,6 +504,19 @@ export default function HomeShapeMap(p: Props) {
     mapState && shown && (shown.kind === 'county' || shown.id === mapState) && publicPlaces.data && officialsPlaces.data
       ? sideRows(areaOf(publicPlaces.data, shown.id, shown.kind), areaOf(officialsPlaces.data, shown.id, shown.kind))
       : null
+  // #2906: the third KPI follows Compare and reads the same state or county rows as the card's Public and Officials lines, so
+  // it never says "no side on record" beside a card that shows the officials' 5 against and 3 for.
+  const sidedKpi =
+    mapState && shown && (shown.kind === 'county' || shown.id === mapState) && publicPlaces.data && officialsPlaces.data
+      ? sidedKpiFor({
+          side: p.side,
+          publicArea: areaOf(publicPlaces.data, shown.id, shown.kind),
+          officialsArea: areaOf(officialsPlaces.data, shown.id, shown.kind),
+          place: kpiPlaceName(shown.kind, shown.kind === 'county' ? countyLabel(shown.id) : null, stateName(shown.kind === 'county' ? mapState : shown.id)),
+        })
+      : callout
+        ? { value: callout.value, label: sidedKpiLabel(callout.plainLabel, callout.title) }
+        : null
   // #2611: the strip's highlighted bar is labelled with the area's name and rank.
   const strip = shown
     ? shown.kind === 'county'
@@ -595,7 +609,7 @@ export default function HomeShapeMap(p: Props) {
   const title = mapState ? (
     <MapMeetingKpis
       subject={subject}
-      kpis={drilledKpis({ stateName: stateName(mapState), stateCount: meetings.get(mapState) ?? null, countyName: kpiCounty ? countyLabel(kpiCounty) : null, countyCount: countyKpiCount(placesReady, kpiCounty, countyMeetings), sided: callout ? { value: callout.value, label: sidedKpiLabel(callout.plainLabel, callout.title) } : null })}
+      kpis={drilledKpis({ stateName: stateName(mapState), stateCount: meetings.get(mapState) ?? null, countyName: kpiCounty ? countyLabel(kpiCounty) : null, countyCount: countyKpiCount(placesReady, kpiCounty, countyMeetings), sided: sidedKpi })}
     />
   ) : (
     <MapMeetingKpis subject={subject} kpis={nationalKpis(byState ? byState.reduce((a, s) => a + Math.max(0, s.meetings), 0) : null, titleState ? stateName(titleState) : null, titleState ? meetings.get(titleState) ?? 0 : null)} />

@@ -1,3 +1,4 @@
+import { readableCase } from '../lib/readableCase'
 import {
   createContext,
   useCallback,
@@ -181,7 +182,7 @@ export function MeetingVideoProvider({
                 <div className="font-mono text-[10px] text-teal-600">
                   ▶ {active.label}
                 </div>
-                <p className="mt-1 text-sm italic leading-relaxed text-slate-600">“{active.cueText}”</p>
+                <p className="mt-1 text-sm italic leading-relaxed text-slate-600">“{readableCase(active.cueText)}”</p>
               </div>
             )}
           </div>

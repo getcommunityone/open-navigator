@@ -412,6 +412,8 @@ export function parseSide(raw: string | null | undefined): TopicSide {
 const SIDE_NOUN: Record<TopicSide, string> = { public: 'public', council: 'voting officials', all: 'public and voting officials' }
 /** "public", "council" or "public and council": the side a reading is of, in a sentence. */
 export const sideNoun = (s: TopicSide): string => SIDE_NOUN[s]
+/** #2906: the possessive, "public’s" or "voting officials’" (a plural noun takes the apostrophe alone). */
+export const sidePossessive = (s: TopicSide): string => (SIDE_NOUN[s].endsWith('s') ? `${SIDE_NOUN[s]}’` : `${SIDE_NOUN[s]}’s`)
 /** The label next to the title: which side the map shows. */
 export const sideScopeLabel = (s: TopicSide): string =>
   s === 'public' ? 'The public’s position' : s === 'council' ? 'The voting officials’ position' : 'The public’s or the voting officials’ position'
@@ -435,7 +437,7 @@ export function readingLine(a: AreaReading | null | undefined, side: TopicSide):
     a.split > 0 ? `split in ${fmt(a.split)}` : '',
     a.silent > 0 ? `no one spoke to it in ${fmt(a.silent)}` : '',
   ].filter(Boolean)
-  const head = `${meetingsOf(a.read)} read for the ${sideNoun(side)}’s position`
+  const head = `${meetingsOf(a.read)} read for the ${sidePossessive(side)} position`
   const body = parts.length ? `: ${parts.join(' · ')}` : ''
   const lean = readingFill(a)
   const tail = a.publishable

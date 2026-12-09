@@ -97,6 +97,16 @@ def test_vote_list_counts_only_recorded_tallies_on_the_side() -> None:
     assert page_params == ["GA", 10, 0]
 
 
+def test_vote_list_joins_open_publica_rows_by_meeting_key() -> None:
+    """#2904: an Open Publica decision has no event_meeting_id, so the tile and the list join on the null-safe pair
+    (event_meeting_id, video_id): YouTube rows still match by id, Open Publica rows by 'openpublica:<id>'."""
+    scope = drill.applied_scope("AL", None)
+    totals_sql, _params, page_sql, _ = drill.build_vote_queries(scope, "for", 10, 0)
+    for sql in (totals_sql, page_sql):
+        assert "p.event_meeting_id IS NOT DISTINCT FROM d.event_meeting_id" in sql
+        assert "p.video_id IS NOT DISTINCT FROM d.video_id" in sql
+
+
 def test_comment_list_uses_comment_metrics_filter() -> None:
     scope = dc.build_scope("IL", "Joliet", None)
     count_sql, params, _, _ = drill.build_comment_queries(scope, 2026, False, None, 25, 0)
@@ -211,3 +221,13 @@ def test_disagreement_meetings_city_scope_and_missing_mart(get) -> None:
     assert conn.calls[0][1] == ("AL", "tuscaloosa")
     b = get(_Conn(error=asyncpg.exceptions.UndefinedTableError("nope")), "/api/data-centers/disagreement-meetings", {}).json()
     assert b["available"] is False and b["total"] is None
+
+
+def test_disagreement_meetings_link_open_publica_rows_to_their_own_recording(get) -> None:
+    # #2904: an Open Publica meeting's video_id is 'openpublica:<id>', not a YouTube id; its link is the recording the mention
+    # mart carries (archive.org), never a broken youtube.com/watch?v=openpublica:… link.
+    conn = _Conn(count={"n": 0})
+    get(conn, "/api/data-centers/disagreement-meetings", {"state": "VA"})
+    page_sql = conn.calls[-1][0]
+    assert "LIKE 'openpublica:%'" in page_sql
+    assert "data_center_meeting_mention" in page_sql

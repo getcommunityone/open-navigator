@@ -1,6 +1,10 @@
 /*
     Data centers discussed in meeting transcripts (#445, sibling of data_center_agenda_item).
-    Grain: one row per (transcript video, passage). A passage is a ~3-minute window of timed
+    Grain: one row per (transcript, passage), from two sources (#2904): YouTube recordings (source 'youtube') and
+    Open Publica meetings (source 'openpublica', transcripts in bronze_openpublica_transcript, place, date and title
+    from meeting_openpublica). An Open Publica meeting that is also a YouTube recording we read counts once, as the
+    YouTube row (int_data_center_openpublica__passage). video_id is the meeting key every reader joins on: the YouTube
+    id, or 'openpublica:' || meeting_id for Open Publica rows (meeting_id holds the bare id). A passage is a ~3-minute window of timed
     caption cues, or a 2,500-character window of the transcript text when it has no timing
     (int_data_center_transcript__passage).
 
@@ -24,7 +28,13 @@
 {%- set dc_regex = data_center_regex() %}
 
 with passages as (
-    select * from {{ ref('int_data_center_transcript__passage') }}
+    select 'youtube'::text as source, null::text as meeting_id, video_id, passage_index, start_seconds, passage_text
+    from {{ ref('int_data_center_transcript__passage') }}
+    union all
+    -- #2904: Open Publica meetings not already read as a YouTube recording. video_id is the meeting key every
+    -- reader joins on (distinct meetings, lean, comments); for these rows it is 'openpublica:' || meeting_id.
+    select 'openpublica'::text, meeting_id, 'openpublica:' || meeting_id, passage_index, start_seconds, passage_text
+    from {{ ref('int_data_center_openpublica__passage') }}
 ),
 
 videos as (
@@ -38,7 +48,20 @@ videos as (
         nullif(trim(jurisdiction_name), '')  as jurisdiction_name,
         nullif(trim(state_code), '')         as state_code
     from {{ ref('event_youtube_with_jurisdiction') }}
-    where video_id in (select video_id from passages)
+    where video_id in (select video_id from passages where source = 'youtube')
+
+    union all
+
+    select
+        'openpublica:' || m.meeting_id,
+        coalesce(nullif(trim(m.video_url), ''), nullif(trim(m.openpublica_url), '')),
+        nullif(trim(m.title), ''),
+        case when m.meeting_date > current_date then null else m.meeting_date end,
+        nullif(trim(m.jurisdiction_id), ''),
+        nullif(trim(m.jurisdiction_name), ''),
+        nullif(trim(m.state_code), '')
+    from {{ ref('meeting_openpublica') }} as m
+    where m.meeting_id in (select meeting_id from passages where source = 'openpublica')
 ),
 
 sites as (
@@ -65,6 +88,8 @@ site_terms as (
 
 base as (
     select
+        p.source,
+        p.meeting_id,
         p.video_id,
         p.passage_index,
         p.start_seconds,
@@ -154,9 +179,13 @@ known_jurisdictions as (
 )
 
 select
-    md5(e.video_id || '|' || e.passage_index::text)::text          as data_center_meeting_mention_id,
+    -- YouTube ids keep their original hash (other marts join on it); Open Publica's carries its source.
+    (case when e.source = 'youtube' then md5(e.video_id || '|' || e.passage_index::text)
+          else md5('openpublica|' || e.meeting_id || '|' || e.passage_index::text) end)::text as data_center_meeting_mention_id,
+    e.source::text                                                  as source,
+    e.meeting_id::text                                              as meeting_id,
     e.video_id::text                                                as video_id,
-    coalesce(e.video_url, 'https://www.youtube.com/watch?v=' || e.video_id)::text as video_url,
+    coalesce(e.video_url, case when e.source = 'youtube' then 'https://www.youtube.com/watch?v=' || e.video_id end)::text as video_url,
     e.meeting_title::text                                           as meeting_title,
     e.meeting_date::date                                            as meeting_date,
     j.jurisdiction_id::text                                         as jurisdiction_id,

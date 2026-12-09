@@ -19,7 +19,7 @@ schema:
   name: data_center_decision
   physicalName: public.data_center_decision
   logicalType: object
-  description: 'One row per decision a local meeting took on a data center item (#933): contested decisions from event_decision (headline or statement says a data center word) and uncontested items from event_uncontested_item (headline says one). votes_for and votes_against come only from a contested decision''s tally when both sides are whole numbers; an uncontested item''s vote is text as said, in vote_text.'
+  description: 'One row per decision a local meeting took on a data center item (#933): contested decisions from event_decision (headline or statement says a data center word) and uncontested items from event_uncontested_item (headline says one). votes_for and votes_against come only from a contested decision''s tally when both sides are whole numbers; an uncontested item''s vote is text as said, in vote_text. #2904: Open Publica recorded votes on a data center item are rows too (source ''openpublica'', event_meeting_id null, video_id ''openpublica:'' || meeting_id, no detail page): contested when at least one no vote is recorded, votes_for / votes_against from their tally when both counts are present. A meeting that is also a YouTube recording we read keeps only the YouTube decisions.'
   dataGranularityDescription: 'One row per decision a local meeting took on a data center item (#933): contested decisions from event_decision (headline or statement says a data center word) and uncontested items from event_uncontested_item (headline says one).'
   properties:
   - id: data_center_decision_id
@@ -46,8 +46,7 @@ schema:
     name: event_meeting_id
     logicalType: integer
     physicalType: integer
-    description: FK -> event_meeting.event_meeting_id (the analysed meeting); enforced constraint.
-    required: true
+    description: FK -> event_meeting.event_meeting_id (the analysed meeting); enforced constraint. Null for Open Publica rows (#2904).
     relationships:
     - type: foreignKey
       to: event_meeting.odcs.yaml#/schema/event_meeting/properties/event_meeting_id
@@ -137,3 +136,27 @@ schema:
     logicalType: string
     physicalType: text
     description: Site path of the decision's page (/decisions/:id); contested decisions only, since uncontested items have no page.
+  - id: source
+    name: source
+    logicalType: string
+    physicalType: text
+    description: '#2904: ''youtube'' (our analysis of a recording) or ''openpublica'' (a vote Open Publica records, from openpublica_meeting_vote).'
+    required: true
+    quality:
+    - type: library
+      metric: invalidValues
+      arguments:
+        validValues:
+        - youtube
+        - openpublica
+      mustBe: 0
+      dimension: conformity
+      severity: error
+  - id: meeting_id
+    name: meeting_id
+    logicalType: string
+    physicalType: text
+    description: Open Publica meeting id (FK meeting_openpublica); null for YouTube rows.
+    relationships:
+    - type: foreignKey
+      to: meeting_openpublica.odcs.yaml#/schema/meeting_openpublica/properties/meeting_id

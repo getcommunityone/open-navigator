@@ -173,6 +173,11 @@ The two "no numbered one" rows count items whose text says ordinance or resoluti
 or only a reference to a law being amended). Only a few items are in both sources, because our analysed meetings and
 Open Publica's cover different towns and dates.
 
+## Data centers (#2904)
+
+Open Publica meetings, votes and sided comments feed the data center figures: see
+[Data center meeting lean](data-center-meeting-lean.md), "Open Publica as a second source".
+
 ## Next
 
 - **Serving:** show votes and who spoke on meeting pages, with the "First L." rule and a link to Open Publica.

@@ -1971,6 +1971,7 @@ async def unified_search(
     county_fips: Optional[str] = Query(None, description="Broaden the geo scope to a whole county (5-digit FIPS, e.g. '01125'). SUPERSEDES `city`: the geo-scoped legs (meetings, decisions, documents, leaders, organizations) match ANY city/town in that county via public.jurisdiction_county_crosswalk."),
     body_type: Optional[BodyType] = Query(None, description="Governing body type that held the meeting (council, county_commission, school_board, planning_zoning, committee, board_of_health, parks_recreation, housing_authority, other_board). Narrows ONLY the meetings results and the meetings count in type_totals; other types ignore it (#2822)."),
     jurisdiction_levels: Optional[str] = Query(None, description="Comma-separated jurisdiction levels: city,county,town,village,school_district,special_district,state"),
+    district_function: Optional[str] = Query(None, description="Comma-separated Census special-district function codes (e.g. '24' fire, '91' water, '52' libraries). Narrows the jurisdictions results to special districts with those functions (#2873); see /search/special-district-functions."),
     ntee_code: Optional[str] = Query(None, description="Filter organizations by NTEE code"),
     org_type: Optional[str] = Query(None, description="Comma-separated organization sub-types (OR'd), applied to the organizations type: nonprofit, foundation (private foundations, IRS foundation_code 02/03/04), church (places of worship), government, company (businesses + companies), healthcare, education, political. Omit for every searchable org type."),
     facets: Optional[str] = Query(None, description="Comma-separated facet counts to compute. 'org_type' adds org_type_totals (real per-sub-type org counts for this query/place scope) when organizations is requested."),
@@ -2209,7 +2210,7 @@ async def unified_search(
             search_tasks.append(('causes', search_postgres.search_causes_pg(q, limit=search_limit, offset=search_offset)))
 
         if 'jurisdictions' in requested_types:
-            search_tasks.append(('jurisdictions', search_postgres.search_jurisdictions_pg(q, state, city, jurisdiction_levels_list, geoid=geoid, limit=search_limit, offset=search_offset)))
+            search_tasks.append(('jurisdictions', search_postgres.search_jurisdictions_pg(q, state, city, jurisdiction_levels_list, geoid=geoid, limit=search_limit, offset=search_offset, district_functions=[f.strip() for f in district_function.split(',')] if district_function else None)))
 
         is_filtered = bool(q) or bool(state) or bool(city) or bool(jurisdiction_id) or bool(county_fips and county_fips.strip())
 
@@ -2524,6 +2525,30 @@ async def unified_search(
             status_code=500,
             content=error_detail.model_dump()
         )
+
+
+@router.get("/search/special-district-functions")
+async def special_district_functions(
+    state: Optional[str] = Query(None, description="2-letter state code; omit for the whole country"),
+):
+    """Special-district functions with real district counts, for the Special Districts filter (#2873).
+
+    Each row: code (Census function code), name, districts (active districts) and tracked (districts we track,
+    #2874). Read from public.special_districts.
+    """
+    norm_state = search_postgres.normalize_state_input(state) if state else None
+    sql = """
+        SELECT district_function_code AS code, district_function AS name,
+               count(*)::int AS districts, count(*) FILTER (WHERE is_tracked)::int AS tracked
+        FROM special_districts
+        WHERE district_function_code IS NOT NULL AND ($1::text IS NULL OR state_code = $1)
+        GROUP BY 1, 2
+        ORDER BY tracked DESC, districts DESC
+    """
+    pool = await search_postgres.get_db_pool()
+    async with pool.acquire() as conn:
+        rows = await conn.fetch(sql, norm_state.upper() if norm_state else None)
+    return {"state": norm_state.upper() if norm_state else None, "functions": [dict(r) for r in rows]}
 
 
 @router.get("/search/suggest")

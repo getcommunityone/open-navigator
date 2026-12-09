@@ -26,6 +26,16 @@
                         'against' a moratorium, a denial, or tabled/deferred (against or paused);
                         'none'    anything else, including discussed with no action, and every meeting where the
                                   public did comment (the public reading takes the map there) or that is excluded.
+
+    #2904: Open Publica meetings are read too, from their sided public comments (openpublica_meeting_comment), where
+    Jev has not screened the recording. A comment counts when its own words, or the vote it is linked to, say a data
+    center word; officials' remarks (is_official) are left out. public_lean is the side with more comments
+    (mostly_opposed / mostly_supportive; mixed on a tie) and public_lean_p is that side's share, so the same P >= 0.7
+    rule as Jev's applies. It is a count of sided comments, not a model's reading; reading_source says which
+    ('jev' or 'openpublica_comments'). A meeting Jev screened keeps Jev's reading; an Open Publica meeting that is also
+    a YouTube recording we read is keyed by its video_id, so it counts once. Open Publica gives no official lean or
+    outcome, so those are null and official_action is 'none'. A meeting with no sided public comment has no row (not
+    read), never a "silent" one.
 */
 
 {#- #1145: passages_covered arrives with the passage-aware re-screen; until the staging model has it, nothing is
@@ -58,7 +68,39 @@ passages as (
     group by video_id
 ),
 
-joined as (
+youtube_keys as (
+    select distinct video_id from {{ ref('data_center_meeting_mention') }} where source = 'youtube'
+),
+
+-- #2904: sided public comments on a data center, per meeting key (the YouTube video_id when we also read that
+-- recording, else 'openpublica:' || meeting_id). Officials are never counted as the public.
+op_comment as (
+    select
+        case when mo.video_id in (select video_id from youtube_keys) then mo.video_id
+             else 'openpublica:' || c.meeting_id end                        as video_id,
+        count(*) filter (where c.side = 'for')                               as comments_for,
+        count(*) filter (where c.side = 'against')                           as comments_against
+    from {{ ref('openpublica_meeting_comment') }} as c
+    inner join {{ ref('meeting_openpublica') }} as mo on mo.meeting_id = c.meeting_id
+    left join {{ ref('openpublica_meeting_vote') }} as v on v.openpublica_meeting_vote_id = c.openpublica_meeting_vote_id
+    where c.side in ('for', 'against')
+      and not coalesce(c.is_official, false)
+      and (c.comment_text ~* '{{ data_center_regex() }}' or v.outcome_text ~* '{{ data_center_regex() }}')
+    group by 1
+),
+
+op_reading as (
+    select
+        o.video_id,
+        case when o.comments_against > o.comments_for then 'mostly_opposed'
+             when o.comments_for > o.comments_against then 'mostly_supportive'
+             else 'mixed' end                                                 as public_lean,
+        (greatest(o.comments_for, o.comments_against)::numeric
+            / (o.comments_for + o.comments_against))                          as public_lean_p
+    from op_comment as o
+),
+
+joined_jev as (
     select
         m.video_id,
         m.state_code,
@@ -74,6 +116,7 @@ joined as (
         s.dc_project_approved_p as project_approved_p,
         s.question_version,
         s.screened_at,
+        'jev'::text             as reading_source,
         {% if has_coverage -%}
         coalesce(s.passages_covered, 0) >= coalesce(p.passages_total, 0) as all_passages_screened
         {%- else -%}
@@ -82,6 +125,31 @@ joined as (
     from meeting as m
     inner join screen as s on s.video_id = m.video_id
     left join passages as p on p.video_id = m.video_id
+),
+
+joined_op as (
+    select
+        m.video_id, m.state_code, m.jurisdiction_id, m.jurisdiction_name, m.meeting_date,
+        r.public_lean, r.public_lean_p,
+        null::text    as official_lean,
+        null::numeric as official_lean_p,
+        null::text    as dc_outcome,
+        null::numeric as dc_outcome_p,
+        null::numeric as project_approved_p,
+        'openpublica_comments'::text as question_version,
+        coalesce(mo.ingested_at, now()) as screened_at,
+        'openpublica_comments'::text as reading_source,
+        false as all_passages_screened
+    from meeting as m
+    inner join op_reading as r on r.video_id = m.video_id
+    left join {{ ref('meeting_openpublica') }} as mo on 'openpublica:' || mo.meeting_id = m.video_id
+    where not exists (select 1 from joined_jev as j where j.video_id = m.video_id)
+),
+
+joined as (
+    select * from joined_jev
+    union all
+    select * from joined_op
 ),
 
 flagged as (
@@ -128,5 +196,6 @@ select
         end
     )::text                             as official_action,
     question_version::text              as question_version,
-    screened_at::timestamptz            as screened_at
+    screened_at::timestamptz            as screened_at,
+    reading_source::text                as reading_source
 from flagged

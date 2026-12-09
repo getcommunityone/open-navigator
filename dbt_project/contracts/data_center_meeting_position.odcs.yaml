@@ -26,7 +26,7 @@ schema:
     name: data_center_meeting_position_id
     logicalType: string
     physicalType: text
-    description: 'Primary key: md5(''data_center_meeting_position|'' || event_meeting_id).'
+    description: 'Primary key: md5(''data_center_meeting_position|'' || event_meeting_id); Open Publica rows: md5(''data_center_meeting_position|openpublica|'' || meeting_id).'
     required: true
     unique: true
     primaryKey: true
@@ -46,8 +46,7 @@ schema:
     name: event_meeting_id
     logicalType: integer
     physicalType: integer
-    description: FK -> event_meeting.event_meeting_id (the analysed meeting); enforced constraint. One row per meeting.
-    required: true
+    description: FK -> event_meeting.event_meeting_id (the analysed meeting); enforced constraint. One row per meeting. Null for Open Publica rows (#2904), which have no event_meeting.
     unique: true
     relationships:
     - type: foreignKey
@@ -62,7 +61,7 @@ schema:
     name: video_id
     logicalType: string
     physicalType: text
-    description: YouTube video id of the meeting recording; null when the meeting has none.
+    description: 'The meeting key: the YouTube video id (null when the meeting has none), or ''openpublica:'' || meeting_id for an Open Publica row (#2904).'
   - id: meeting_date
     name: meeting_date
     logicalType: date
@@ -123,3 +122,27 @@ schema:
     logicalType: integer
     physicalType: integer
     description: Sum of vote_tally.no over those decisions; null when decisions_with_tally is 0.
+  - id: source
+    name: source
+    logicalType: string
+    physicalType: text
+    description: '#2904: ''youtube'' (an analysed recording) or ''openpublica'' (an Open Publica meeting not already read as a YouTube recording).'
+    required: true
+    quality:
+    - type: library
+      metric: invalidValues
+      arguments:
+        validValues:
+        - youtube
+        - openpublica
+      mustBe: 0
+      dimension: conformity
+      severity: error
+  - id: meeting_id
+    name: meeting_id
+    logicalType: string
+    physicalType: text
+    description: Open Publica meeting id (FK meeting_openpublica); null for YouTube rows.
+    relationships:
+    - type: foreignKey
+      to: meeting_openpublica.odcs.yaml#/schema/meeting_openpublica/properties/meeting_id

@@ -42,7 +42,7 @@ The workbook is read with the standard library (no new dependency) and upserted 
 ## Special districts in dbt (#2872)
 
 - `staging.stg_census__government_unit` types the columns, splits function codes from names, and cleans websites.
-- `gold.special_districts`: one row per active special district (39,313), PK
+- `gold.special_districts`: one row per active special district (39,313; 10,361 tracked, see [Which special districts we track](../development/special-districts-tracking.md)), PK
   `jurisdiction_id = 'special_district_' || census_gov_id`, with `district_function_code` and `district_function`,
   `state_code`, and `county_jurisdiction_id`, an FK to `jurisdictions` for the county of the mailing address (not the
   whole service area). 10,605 have their own website. It isn't published to `public` yet (#2873), and the districts
@@ -60,6 +60,19 @@ The workbook is read with the standard library (no new dependency) and upserted 
 | Cemeteries | 1,673 | 71 |
 | Libraries | 1,668 | 1,336 |
 | Parks and recreation | 1,451 | 637 |
+
+## On the site: the Special Districts filter (#2873)
+
+`public.special_districts` is published for the Places page (`/jurisdictions`):
+
+- Choosing the **Special Districts** level (URL `levels=special_district`) lists districts with the places, tracked
+  districts first. A **What the district does** picker appears (URL `function=<Census code>`, e.g. `function=24`
+  for fire), and the scope line under the result count names the chosen function.
+- Each district tile shows its function and county, and links its own website. Districts have no page of their own
+  until they join `jurisdictions` (#2880).
+- API: `GET /api/search?types=jurisdictions&jurisdiction_levels=special_district&district_function=24`, and
+  `GET /api/search/special-district-functions?state=CO` for the picker (code, name, districts, tracked, all
+  counted from `public.special_districts`).
 
 ## What comes next
 

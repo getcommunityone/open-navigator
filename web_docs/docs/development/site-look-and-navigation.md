@@ -92,6 +92,12 @@ nation's meetings and the pointed-at state's ("2,493 meetings nationwide" and "1
 map's own count, "—" while it loads, never a guess. The title takes the full row and never wraps, so the map does not move on
 hover (#2706). On a phone the pair shows and the map's top stays above 45% of the screen (#2518).
 
+On a drilled map a third number follows Compare (#2906). It counts the meetings where the chosen side took a side (for, against
+or split, as the caption counts them), from the same state or county reading as the card's Public and Officials rows. Its label
+names the side, for example "where voting officials took a side · Alabama". Public and All use the public's reading. With no
+reading it shows "—" and "officials’ side not read yet", never a 0.
+Like the county label it stays on one line, and on a county it names the county alone ("· Halifax County"), so moving over the map never grows the row or moves the map (#2917).
+
 ## Decision (8 Dec 2026, #2719): a drilled state is the home page's place
 
 Drilling a home topic map into a state (the URL's `map_state`, #2304) makes that state the page's place while it lasts: the
