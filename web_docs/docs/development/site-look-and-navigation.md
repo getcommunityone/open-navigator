@@ -91,3 +91,13 @@ nation's meetings and the pointed-at state's ("2,493 meetings nationwide" and "1
 "—" and "point at a state"). Drilled: the state's meetings and the pointed-at (else the page's own) county's. Each number is the
 map's own count, "—" while it loads, never a guess. The title takes the full row and never wraps, so the map does not move on
 hover (#2706). On a phone the pair shows and the map's top stays above 45% of the screen (#2518).
+
+## Decision (8 Dec 2026, #2719): a drilled state is the home page's place
+
+Drilling a home topic map into a state (the URL's `map_state`, #2304) makes that state the page's place while it lasts: the
+header's place control names it ("AL", with National not selected), the header and hero searches carry `?state=AL`, and the
+headline, scope line, numbers card and map all say Alabama. Drilling into a state other than the page's own drops the city; into
+the page's own state keeps it. "← United States map" and the browser's Back end the drill, and the place the page had before
+(the address's `?state=&city=`, else the saved place, else National) is back, because `map_state` is read as an override and
+`?state=` is never rewritten. `map_state` stays the one place in the address (`homeDrilledPlace` in `utils/headerPlace.ts`).
+Story pages keep their own scope: their maps may show another state without changing the story's place.

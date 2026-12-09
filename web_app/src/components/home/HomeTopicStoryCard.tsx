@@ -113,7 +113,9 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
   // story is a separate link (MapDrillBar). A click on a county shows what was said there; it never opens the story.
   const mapDrill = useMapDrill()
   const mapState = mapDrill.state ?? scope.stateCode
-  const mapOnly = mapDrill.state != null && mapDrill.state !== scope.stateCode
+  // #2719: a drilled state is the page's place, so `scope` follows it; the way out of a drill is always the drill's own end,
+  // which brings back the place the page had before.
+  const mapOnly = mapDrill.state != null
   const mapToCountry = () => (scope.stateCode && !mapOnly ? onPlaceApply?.(null, null) : mapDrill.open(null))
 
   return (

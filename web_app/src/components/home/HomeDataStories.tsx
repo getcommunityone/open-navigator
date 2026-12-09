@@ -288,7 +288,9 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
   const dcHeatConcern = useInsightHeatConcern('data-centers', scope.stateCode ?? undefined)
   const mapDrill = useMapDrill()
   const mapState = mapDrill.state ?? scope.stateCode
-  const mapOnly = mapDrill.state != null && mapDrill.state !== scope.stateCode
+  // #2719: a drilled state is the page's place, so `scope` follows it; the way out of a drill is always the drill's own end,
+  // which brings back the place the page had before.
+  const mapOnly = mapDrill.state != null
   const mapToCountry = () => (scope.stateCode && !mapOnly ? applyPlace?.(null, null) : mapDrill.open(null))
 
   // What happens next (#1302). On a wide screen its facts sit in the story card's text column under Start, or in the drilled
