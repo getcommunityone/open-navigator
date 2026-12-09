@@ -61,6 +61,17 @@ Measured on 8 December 2026, in a dry run against the local warehouse:
 
 The towns still missing a URL in New England are mostly not in GSA's `.gov` list: they use `.ma.us`, `.org` or `.com` hosts. Those come from the state directory crawl (#2538, #2555) and the URL checker (#2537).
 
+## Fetching Wikidata (#2701)
+
+The Wikidata download (`python -m ingestion.wikidata.download`) and the older scraper client send one honest
+User-Agent: `open-navigator/1.0 (https://github.com/getcommunityone/open-navigator; <contact>)`, with the contact taken
+from `OPEN_NAVIGATOR_CONTACT_EMAIL`. This follows the Wikimedia User-Agent policy and AGENTS.md, "Scraping".
+
+- `WIKIDATA_USER_AGENT` is optional. A value that doesn't contain `open-navigator` (a browser string, for example) is
+  ignored with a warning and the default is used.
+- `WIKIDATA_USER_AGENT_POOL` is no longer read: nothing rotates user agents.
+- Keep the request rate low (`WIKIDATA_THROTTLE_RATE_PER_SEC=1.0`). A 429 means slow down, not change identity.
+
 ## Read next
 
 - [Jurisdiction URL checks](./jurisdiction-url-checks.md)
