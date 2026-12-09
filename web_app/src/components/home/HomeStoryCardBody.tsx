@@ -6,7 +6,8 @@ export const HOME_CARD_PHONE_QUERY = '(max-width: 767px)'
 
 /**
  * The parts of a home story card, in the order they are drawn (#1763; WCAG 2.4.3 / technique C27).
- * Under 768px: headline (eyebrow, h1), map, then the rest (subhead, counts, Start, hint). At 768px and wider: the text
+ * Under 768px: headline (eyebrow, h1) and the one context sentence, then the map, then Start, then the
+ * rest (counts, hint). HomeV9.tsx sets that order. At 768px and wider: the text
  * column (headline and rest together), then the map, as before. The query is read on the first render
  * (`useMediaQuery`), so the map is built once, in its final place. The text wrappers are `display: contents` on a
  * phone (HomeV9.tsx), so their children are the card's own flex items.
