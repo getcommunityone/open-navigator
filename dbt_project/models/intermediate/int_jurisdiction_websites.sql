@@ -1151,6 +1151,37 @@ tml_city_rows AS (
     WHERE t.n_matches = 1
 ),
 
+-- #2872: the website the Census 2022 Government Units list gives a county, city or township, matched by FIPS
+-- (county = state+county, city = state+place, township = state+county+county subdivision). Shared, social and
+-- directory URLs are dropped in staging. Ranked last: it fills gaps only.
+census_cog_rows AS (
+    SELECT
+        'census_cog|' || g.census_gov_id                                 AS website_record_key,
+        'census_cog'                                                     AS website_source,
+        NULLIF(LOWER(TRIM((regexp_match(regexp_replace(g.website_url, '^https?://', '', 'i'), '^([^/?#]+)'))[1])), '')
+                                                                         AS domain_name,
+        g.website_url                                                    AS website_url,
+        CAST(NULL AS VARCHAR)                                            AS domain_type,
+        j.jurisdiction_type                                              AS jurisdiction_category,
+        j.name                                                           AS organization_name,
+        CAST(NULL AS VARCHAR)                                            AS agency,
+        CAST(NULL AS VARCHAR)                                            AS city,
+        j.state_code,
+        j.state,
+        j.jurisdiction_id,
+        CURRENT_TIMESTAMP                                                AS ingestion_date,
+        CURRENT_TIMESTAMP                                                AS transformed_at
+    FROM {{ ref('stg_census__government_unit') }} g
+    JOIN {{ ref('int_jurisdictions') }} j
+        ON (g.unit_type_code = '1' AND j.jurisdiction_type = 'county' AND j.geoid = g.fips_state || g.fips_county)
+        OR (g.unit_type_code = '2' AND j.jurisdiction_type = 'municipality' AND j.geoid = g.fips_state || g.fips_place)
+        OR (g.unit_type_code = '3' AND j.jurisdiction_type = 'township'
+            AND j.geoid = g.fips_state || g.fips_county || g.fips_place)
+    WHERE g.sheet = 'general_purpose'
+      AND g.is_active
+      AND g.website_url IS NOT NULL
+),
+
 combined AS (
     SELECT * FROM gsa_rows
     UNION ALL
@@ -1179,6 +1210,8 @@ combined AS (
     SELECT * FROM tml_city_rows
     UNION ALL
     SELECT * FROM owner_lookup_rows
+    UNION ALL
+    SELECT * FROM census_cog_rows
 ),
 
 -- #2577: a URL that still lands on a census-designated place (funcstat S, no government) moves to

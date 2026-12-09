@@ -368,6 +368,11 @@ sources:
           - name: end_date
           - name: synced_at
 
+      - name: bronze_census_government_unit
+        description: >
+          Census 2022 Government Units list (ingestion.census.government_units, #2871): every US government, one row
+          per unit across the General Purpose, Special District, School District and DEP School Dist sheets.
+          PK census_gov_id (14-digit Census id, or pid6_<6-digit id> for 36 districts new in 2022).
       - name: bronze_tml_city
         description: "Texas Municipal League directory city profiles (ingestion.tml.directory, #2520). PK tml_city_id."
       - name: bronze_tml_official

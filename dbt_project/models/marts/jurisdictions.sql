@@ -93,6 +93,7 @@ websites_ranked AS (
                     WHEN 'wikidata'        THEN 8
                     WHEN 'wikipedia'       THEN 9
                     WHEN 'owner_lookup'    THEN 10
+                    WHEN 'census_cog'      THEN 11  -- #2872: fills gaps only
                     ELSE 99
                 END,
                 website_url
