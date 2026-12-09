@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import PlaceControl from './PlaceControl'
+import PlaceControl, { PlaceChoices } from './PlaceControl'
 
 // #1216: the blank variant sits inside a heading (story SentenceHeading h1, home hero h1). A <div> is not phrasing
 // content, so it was invalid there, and the blank's aria-label ("Place, Alabama") became part of the heading's name.
@@ -68,5 +68,46 @@ describe('PlaceControl button variant', () => {
     expect(html).toMatch(/^<div class="stance-place"/)
     expect(html).toContain('>Your place</button>')
     expect(html).not.toContain('aria-describedby')
+  })
+})
+
+// #2820: one way to pick a whole state. The state list replaces the "All of [state]" button and sits in its place.
+function choices(city: string | null, canLocate = true): string {
+  return renderToStaticMarkup(
+    <PlaceChoices stateCode="AL" city={city} blank selectId="s" canLocate={canLocate} locating={false} onChoose={noop} onUseMyLocation={noop} />,
+  )
+}
+
+describe('PlaceChoices (#2820)', () => {
+  it('shows the United States, the state list, then Use my location, in that order', () => {
+    const html = choices(null)
+    const us = html.indexOf('The United States')
+    const list = html.indexOf('<select')
+    const locate = html.indexOf('Use my location')
+    expect(us).toBeGreaterThan(-1)
+    expect(list).toBeGreaterThan(us)
+    expect(locate).toBeGreaterThan(list)
+  })
+
+  it('has no All of [state] button and no "Or pick a state" heading', () => {
+    const html = choices(null)
+    expect(html).not.toMatch(/<button[^>]*>All of /)
+    expect(html).not.toContain('Or pick a state')
+  })
+
+  it('names the state list and selects the state when no city is chosen', () => {
+    const html = choices(null)
+    expect(attrsOf(html, 'select', 'folio-select stance-dialog-input')['aria-label']).toBe('State')
+    expect(html).toMatch(/<option value="AL" selected="">Alabama<\/option>/)
+  })
+
+  it('with a city chosen, the state entry reads All of [state], so one pick widens to the state', () => {
+    const html = choices('Tuscaloosa')
+    expect(html).toContain('<option value="AL">All of Alabama</option>')
+    expect(html).toMatch(/<option value="" selected="">Pick a state<\/option>/)
+  })
+
+  it('leaves out Use my location where the browser has no geolocation', () => {
+    expect(choices(null, false)).not.toContain('Use my location')
   })
 })
