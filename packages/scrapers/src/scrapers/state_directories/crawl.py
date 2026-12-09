@@ -31,6 +31,7 @@ from urllib.parse import urldefrag, urlsplit
 from urllib.robotparser import RobotFileParser
 
 import httpx
+from core_lib.http import honest_user_agent
 from dotenv import load_dotenv
 from loguru import logger
 
@@ -43,7 +44,8 @@ from scrapers.state_directories.parse import (
 
 ROOT = Path(__file__).resolve().parents[5]
 CACHE_DIR = ROOT / "data" / "cache" / "state_directories"
-USER_AGENT = "open-navigator/1.0 (civic data; +https://www.communityone.com)"
+# #2585: the shared honest identity (open-navigator + repo URL + contact, #2701), built after .env loads.
+# Some state hosts (mass.gov) refuse the old string without a contact.
 ROBOTS_TOKEN = "open-navigator"
 MIN_INTERVAL_S = 2.0
 MAX_CRAWL_DELAY_S = 30.0
@@ -424,7 +426,7 @@ async def crawl_all(
 ) -> list[StateStats]:
     sem = asyncio.Semaphore(MAX_CONCURRENT_STATES)
     async with httpx.AsyncClient(
-        headers={"User-Agent": USER_AGENT},
+        headers={"User-Agent": honest_user_agent()},
         follow_redirects=True,
         timeout=TIMEOUT_S,
         limits=httpx.Limits(max_connections=64),

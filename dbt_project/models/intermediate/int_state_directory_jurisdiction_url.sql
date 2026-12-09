@@ -49,17 +49,20 @@ jur as materialized (
     select
         jurisdiction_id,
         state_code::text as state_code,
-        state_name,
-        jurisdiction_type,
+        state as state_name,
+        case jurisdiction_type when 'municipality' then 'city' when 'township' then 'town' else jurisdiction_type end
+            as jurisdiction_type,
         replace(
             regexp_replace(
                 regexp_replace(lower(regexp_replace(regexp_replace(name, '[.'']', '', 'g'), '[^a-zA-Z0-9]+', ' ', 'g')),
                     '^(city|town|village|county|borough|township|municipality|parish) of ', ''),
                 ' (county|parish|borough|city|town|village|municipality)$', ''),
             ' ', '') as name_key,
-        (jurisdiction_category in ('municipality', 'county')) as preferred
-    from {{ ref('jurisdictions') }}
-    where jurisdiction_type in ('city', 'county', 'town')
+        (jurisdiction_type in ('municipality', 'county')) as preferred
+    -- #2585: read int_jurisdictions, not the jurisdictions mart, because the mart now reads these matches
+    -- through int_jurisdiction_websites. municipality = city, township = town.
+    from {{ ref('int_jurisdictions') }}
+    where jurisdiction_type in ('municipality', 'county', 'township')
 ),
 
 candidates as materialized (

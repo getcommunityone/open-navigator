@@ -87,8 +87,9 @@ websites_ranked AS (
                     WHEN 'naco'            THEN 3
                     WHEN 'nces_directory'  THEN 4
                     WHEN 'league'          THEN 5
-                    WHEN 'uscm'            THEN 6
-                    WHEN 'wikidata'        THEN 7
+                    WHEN 'state_directory' THEN 6
+                    WHEN 'uscm'            THEN 7
+                    WHEN 'wikidata'        THEN 8
                     ELSE 99
                 END,
                 website_url

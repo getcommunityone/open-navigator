@@ -47,6 +47,7 @@ WITH base AS (
                     WHEN 'gsa' THEN 2
                     WHEN 'wikidata' THEN 3
                     WHEN 'league' THEN 4
+                    WHEN 'state_directory' THEN 4
                     WHEN 'uscm' THEN 5
                     WHEN 'nces_directory' THEN 6
                     ELSE 9
@@ -56,6 +57,7 @@ WITH base AS (
                     WHEN 'override' THEN 0
                     WHEN 'gsa' THEN 1
                     WHEN 'league' THEN 2
+                    WHEN 'state_directory' THEN 2
                     WHEN 'wikidata' THEN 3
                     WHEN 'uscm' THEN 4
                     WHEN 'nces_directory' THEN 5
