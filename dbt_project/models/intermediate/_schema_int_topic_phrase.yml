@@ -1,0 +1,27 @@
+version: 2
+
+models:
+  - name: int_topic_phrase
+    description: >
+      One row per (topic, keyword phrase) that int_transcript_keyword_topic matches against transcripts, with the
+      phrase as a phrase tsquery (#2683). A table so the match can run on parallel workers.
+    config:
+      materialized: table
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [topic_id, keyword]
+    columns:
+      - name: topic_id
+        description: "civicsearch_topic.topic_id."
+        data_tests:
+          - not_null
+      - name: topic_name
+        description: "civicsearch_topic.name."
+      - name: topic_source
+        description: "civicsearch_topic.source ('curated' or CivicSearch)."
+      - name: keyword
+        description: "The keyword phrase as written in keyword_stats."
+        data_tests:
+          - not_null
+      - name: q
+        description: "phraseto_tsquery('english', keyword); never empty."

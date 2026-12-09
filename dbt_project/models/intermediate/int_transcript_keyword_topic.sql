@@ -8,11 +8,17 @@
           {'columns': ["topic_id"], 'type': 'btree'},
           {'columns': ["video_id"], 'type': 'btree'}
         ],
-        pre_hook=["{{ keyword_topic_scan_table() }}"],
+        pre_hook=[
+          "{{ keyword_topic_scan_table() }}",
+          "set local enable_bitmapscan = off",
+          "set local max_parallel_workers_per_gather = 4"
+        ],
         post_hook=["{{ keyword_topic_sync() }}"],
         tags=['intermediate', 'browse', 'transcripts', 'topic', 'keyword-fts', 'incremental']
     )
 }}
+{#- #2683: the SET LOCALs make the phrase match one parallel scan of the transcripts; a GIN bitmap per phrase rechecks
+    every candidate's positions and took hours. They last only for this model's transaction. -#}
 {#- #2510: an incremental run scans only new or re-fetched transcripts (against every topic) and every transcript for
     topics whose keyword fingerprint changed. --vars '{full_run: true}' scans everything without a table swap. -#}
 {%- set full_scan = (not is_incremental()) or var('full_run', false) -%}
@@ -48,7 +54,7 @@ therefore:
      but that carry no topical meaning ("moving forward", "motion to adjourn",
      "floor is yours", "will faithfully" — present in 20k-66k meetings each and
      the dominant cause of over-matching on "Development projects" before the
-     filter). See stop_phrase below.
+     filter). See int_topic_phrase.
   3. match each phrase with phraseto_tsquery (ordered <-> phrase match, not loose
      AND), and
   4. REQUIRE >= 2 DISTINCT phrase hits per (video, topic). One incidental phrase
@@ -79,51 +85,16 @@ doc_created_at already scanned, against every topic, plus every transcript for t
 links yet. keyword_topic_sync() then removes links that a full rebuild would not produce (transcript gone or non-public,
 old hash, re-fetched transcript) and refreshes the place. --vars '{full_run: true}' scans everything through the same
 path, with no table swap.
+
+PERFORMANCE (#2683): a 7-hour run on 2026-12-08 came from carrying every transcript's tsvector (8.3 GB) through a
+DISTINCT ON sort and a CTE read three times, then matching phrases as a join filter over CTE scans, which are
+parallel-restricted (one core). Now `doc` dedupes on keys only, the phrases are a small table (int_topic_phrase), and the phrase
+match reads content_tsv straight from event_documents with no CTE in the join, so Postgres runs it as one parallel seq
+scan (about 6 ms a transcript, ~35 min for all 356k, against ~23 ms on one core before). A hit counts only when it comes
+from the video's chosen transcript (`doc`, the longest), as before.
 */
 
 with
-
--- Procedural-boilerplate phrases to exclude: present in 20k-66k meetings, carry
--- no topical meaning. Matched on the normalized lexeme form so casing/stemming
--- variants are all caught.
-stop_phrase(pq_text) as (
-    select phraseto_tsquery('english', p)::text
-    from (values
-        ('moving forward'),
-        ('move forward'),
-        ('floor is yours'),
-        ('motion to adjourn'),
-        ('entertain a motion to adjourn'),
-        ('will faithfully')
-    ) as v(p)
-),
-
--- Multi-word topic phrases only (>= 2 tokens), sanitized to a phrase tsquery,
--- minus the procedural stop-phrases.
-topic_phrase as (
-    select
-        t.topic_id,
-        t.name                                              as topic_name,
-        t.source                                            as topic_source,
-        kw.elem                                             as keyword,
-        nullif(phraseto_tsquery('english', kw.elem)::text, '') as pq
-    from {{ ref('civicsearch_topic') }} t
-    cross join lateral jsonb_array_elements_text(t.keyword_stats) as kw(elem)
-    -- CivicSearch: multi-word phrases only. Curated (issue #500): every keyword,
-    -- single words included ("hyperscale") — the vocabulary is hand-picked.
-    where (
-            t.source = 'curated'
-         or array_length(regexp_split_to_array(trim(kw.elem), '\s+'), 1) >= 2
-      )
-      and nullif(phraseto_tsquery('english', kw.elem)::text, '')
-          not in (select pq_text from stop_phrase where pq_text is not null)
-),
-
-valid_phrase as (
-    select topic_id, topic_name, topic_source, keyword, pq
-    from topic_phrase
-    where pq is not null
-),
 
 -- Canonical transcript universe with its place state/jurisdiction, read
 -- straight from event_documents (one row per transcript video_id). Only videos
@@ -141,10 +112,11 @@ transcript_place as (
     order by d.video_id, d.content_length desc nulls last
 ),
 
+-- The chosen transcript per video (the longest), keys only: no tsvector rides through this sort (#2683).
 doc as (
     select distinct on (d.video_id)
         d.video_id,
-        d.content_tsv,
+        d.event_document_id,
         d.created_at
     from {{ ref('event_documents') }} d
     where d.document_type = 'transcript'
@@ -158,30 +130,6 @@ topic_hash as (
     from {{ ref('int_topic_keyword_hash') }}
 ),
 
-{% if not full_scan %}
--- #2510: what this incremental run scans.
-new_doc as (
-    select d.video_id
-    from doc d
-    where d.created_at > (select coalesce(max(doc_created_at), '1900-01-01'::timestamp) from {{ this }})
-),
-
-changed_topic as (
-    -- #2660: changed means the topic's hash differs from the one recorded at its last scan. A topic with no matches has
-    -- no rows here, so the scan log, not the table, says whether it was scanned with its current phrases.
-    select h.topic_id
-    from topic_hash h
-    where not exists (
-        select 1 from {{ this.schema }}.int_transcript_keyword_topic_scan l
-        where l.topic_id = h.topic_id::text and l.topic_keyword_hash = h.topic_keyword_hash
-    )
-      and not exists (
-        select 1 from {{ this }} t
-        where t.topic_id = h.topic_id and t.topic_keyword_hash = h.topic_keyword_hash
-    )
-),
-{% endif %}
-
 -- #1241: recordings Jev screened as government_other (media briefings,
 -- ceremonies, interviews) or not_government (podcasts, news shows, streams)
 -- are not public meetings. Unscreened recordings are kept conservatively,
@@ -193,47 +141,68 @@ non_public_meeting as (
     where meeting_kind not in ('government_meeting', 'town_hall')
 ),
 
--- One row per (video, topic, phrase) that hit; count DISTINCT phrases per pair.
-phrase_hit as (
+-- One row per (transcript document, topic, phrase) that hit. No CTE is referenced inside these joins, so each leg can
+-- run on parallel workers (#2683). Hits from a video's other transcripts are dropped when joined to `doc` below.
+raw_hit as materialized (
     select
-        d.video_id,
+        e.event_document_id,
         vp.topic_id,
         vp.topic_name,
         vp.topic_source,
         vp.keyword
-    from doc d
-    join valid_phrase vp
-        on d.content_tsv @@ vp.pq::tsquery
+    from {{ ref('event_documents') }} e
+    join {{ ref('int_topic_phrase') }} vp
+        on e.content_tsv @@ vp.q
+    where e.document_type = 'transcript'
+      and e.video_id is not null
     {% if not full_scan %}
-    -- #2660: two legs, not one OR'd join, so each is planned on its own: new transcripts against every phrase, then
-    -- the older transcripts against only the changed topics' phrases.
-    where d.video_id in (select video_id from new_doc)
+      -- #2660 leg 1: transcripts newer than the newest one already scanned, against every phrase.
+      and e.created_at > (select coalesce(max(doc_created_at), '1900-01-01'::timestamp) from {{ this }})
 
     union all
 
+    -- #2660 leg 2: the older transcripts against only the changed topics' phrases. Changed means the topic's hash
+    -- differs from the one recorded at its last scan (the scan log), and no link carries the current hash.
     select
-        d.video_id,
+        e.event_document_id,
         vp.topic_id,
         vp.topic_name,
         vp.topic_source,
         vp.keyword
-    from doc d
-    join valid_phrase vp
-        on d.content_tsv @@ vp.pq::tsquery
-    where vp.topic_id::text in (select topic_id::text from changed_topic)
-      and d.video_id not in (select video_id from new_doc)
+    from {{ ref('event_documents') }} e
+    join {{ ref('int_topic_phrase') }} vp
+        on e.content_tsv @@ vp.q
+    where e.document_type = 'transcript'
+      and e.video_id is not null
+      and e.created_at <= (select coalesce(max(doc_created_at), '1900-01-01'::timestamp) from {{ this }})
+      -- An array computed once (an InitPlan), not an IN subquery, so the scan still runs on parallel workers.
+      and vp.topic_id::text = any (array(
+          select h.topic_id::text
+          from {{ ref('int_topic_keyword_hash') }} h
+          where not exists (
+              select 1 from {{ this.schema }}.int_transcript_keyword_topic_scan l
+              where l.topic_id = h.topic_id::text and l.topic_keyword_hash = h.topic_keyword_hash
+          )
+            and not exists (
+              select 1 from {{ this }} t
+              where t.topic_id = h.topic_id and t.topic_keyword_hash = h.topic_keyword_hash
+          )
+      ))
     {% endif %}
 ),
 
+-- Keep hits from each video's chosen transcript only; count DISTINCT phrases per (video, topic).
 scored as (
     select
-        video_id,
-        topic_id,
-        max(topic_name)             as topic_name,
-        max(topic_source)           as topic_source,
-        count(distinct keyword)     as n_phrase_hits
-    from phrase_hit
-    group by video_id, topic_id
+        d.video_id,
+        h.topic_id,
+        max(h.topic_name)           as topic_name,
+        max(h.topic_source)         as topic_source,
+        count(distinct h.keyword)   as n_phrase_hits
+    from raw_hit h
+    join doc d
+        on d.event_document_id = h.event_document_id
+    group by d.video_id, h.topic_id
 )
 
 select distinct
