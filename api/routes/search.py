@@ -6,6 +6,8 @@ Uses hybrid approach: PostgreSQL (primary, fast) + HuggingFace Search API + Duck
 from fastapi import APIRouter, Query, HTTPException
 from fastapi.responses import JSONResponse
 from typing import Optional, List, Dict, Any
+
+from api.routes.meeting_browse import BodyType
 from pathlib import Path
 import asyncio
 import json
@@ -944,6 +946,7 @@ async def count_events(
     city: Optional[str] = None,
     topic_tsquery: Optional[str] = None,
     county_fips: Optional[str] = None,
+    body_type: Optional[str] = None,
 ) -> int:
     """Count meetings matching the events search filters.
 
@@ -972,7 +975,7 @@ async def count_events(
     has_query = bool(query and query.strip())
     q = query.strip() if has_query else ""
 
-    cache_key = f"count_events_{norm_state}_{city}_{county_fips}_{query}_{topic_tsquery}"
+    cache_key = f"count_events_{norm_state}_{city}_{county_fips}_{query}_{topic_tsquery}_{body_type}"
     now = datetime.now()
     if cache_key in _count_cache:
         cached_time = _count_cache_ttl.get(cache_key)
@@ -1022,6 +1025,12 @@ async def count_events(
                 params.append(topic_tsquery)
                 topic_idx = len(params)
 
+            # Governing-body filter (#2822): same EXISTS on meeting_body_type in every leg.
+            body_idx = None
+            if body_type:
+                params.append(body_type)
+                body_idx = len(params)
+
             # ---- Analyzed leg (event_meeting) ----
             em_where: List[str] = []
             if has_query:
@@ -1059,6 +1068,8 @@ async def count_events(
                     f"WHERE d.c1_event_id = em.c1_event_id "
                     f"AND d.search_tsv @@ to_tsquery('english', ${topic_idx})))"
                 )
+            if body_idx:
+                em_where.append(search_postgres.meeting_body_exists("em.video_id", body_idx))
             em_where_sql = " AND ".join(em_where) if em_where else "TRUE"
 
             # ---- Unanalyzed leg (every meeting-video not already analyzed) ----
@@ -1091,6 +1102,8 @@ async def count_events(
                 )
             if topic_idx:
                 ed_where.append(f"to_tsvector('english', ed.content) @@ to_tsquery('english', ${topic_idx})")
+            if body_idx:
+                ed_where.append(search_postgres.meeting_body_exists("ed.video_id", body_idx))
             # Same dedup as search_events_pg: exclude videos already analyzed.
             ed_where.append(
                 "NOT EXISTS (SELECT 1 FROM event_meeting em2 WHERE em2.video_id = ed.video_id)"
@@ -1111,6 +1124,7 @@ async def count_events(
                 city_idx=city_idx,
                 use_county=use_county,
                 county_names_lower_idx=county_names_lower_idx,
+                body_idx=body_idx,
             )
             dm_count_sql = (
                 f"+ (SELECT count(DISTINCT dm.video_id) FROM data_center_meeting_mention dm WHERE {dm_where_sql})"
@@ -1955,6 +1969,7 @@ async def unified_search(
     jurisdiction_id: Optional[str] = Query(None, description="Filter by exact jurisdiction_id (city, county, or state) — scopes orgs/persons/grants through the MDM jurisdiction bridges"),
     geoid: Optional[str] = Query(None, description="Filter jurisdictions by exact Census GEOID (Browse places deep links)"),
     county_fips: Optional[str] = Query(None, description="Broaden the geo scope to a whole county (5-digit FIPS, e.g. '01125'). SUPERSEDES `city`: the geo-scoped legs (meetings, decisions, documents, leaders, organizations) match ANY city/town in that county via public.jurisdiction_county_crosswalk."),
+    body_type: Optional[BodyType] = Query(None, description="Governing body type that held the meeting (council, county_commission, school_board, planning_zoning, committee, board_of_health, parks_recreation, housing_authority, other_board). Narrows ONLY the meetings results and the meetings count in type_totals; other types ignore it (#2822)."),
     jurisdiction_levels: Optional[str] = Query(None, description="Comma-separated jurisdiction levels: city,county,town,village,school_district,special_district,state"),
     ntee_code: Optional[str] = Query(None, description="Filter organizations by NTEE code"),
     org_type: Optional[str] = Query(None, description="Comma-separated organization sub-types (OR'd), applied to the organizations type: nonprofit, foundation (private foundations, IRS foundation_code 02/03/04), church (places of worship), government, company (businesses + companies), healthcare, education, political. Omit for every searchable org type."),
@@ -2141,7 +2156,7 @@ async def unified_search(
             search_tasks.append(('leaders', search_postgres.search_officials_pg(q, state, city=city, limit=search_limit, county_fips=county_fips)))
 
         if 'meetings' in requested_types:
-            search_tasks.append(('meetings', search_postgres.search_events_pg(q, state, city=city, limit=search_limit, offset=search_offset, topic_tsquery=topic_tsquery, county_fips=county_fips, sort=sort)))
+            search_tasks.append(('meetings', search_postgres.search_events_pg(q, state, city=city, limit=search_limit, offset=search_offset, topic_tsquery=topic_tsquery, county_fips=county_fips, sort=sort, body_type=body_type)))
 
         if 'organizations' in requested_types:
             search_tasks.append(('organizations', search_postgres.search_organizations_pg(q, state, city, ntee_code, ein, jurisdiction_id=jurisdiction_id, limit=search_limit, offset=search_offset, sort=sort, county_fips=county_fips, org_types=org_types)))
@@ -2237,7 +2252,8 @@ async def unified_search(
 
         if 'meetings' in requested_types:
             count_tasks.append(('meetings', count_events(
-                query=q, state=state, city=city, topic_tsquery=topic_tsquery, county_fips=county_fips
+                query=q, state=state, city=city, topic_tsquery=topic_tsquery, county_fips=county_fips,
+                body_type=body_type,
             )))
 
         if 'decisions' in requested_types:
