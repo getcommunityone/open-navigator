@@ -97,3 +97,5 @@ models:
         description: "Timed segments in the cached file."
       - name: fetched_at
         description: "When the loader fetched it."
+      - name: segments
+        description: "Timed segments as jsonb [{start, text}] in seconds (#2725), from raw.segments. No speaker names or labels."

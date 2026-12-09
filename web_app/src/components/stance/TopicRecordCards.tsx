@@ -4,7 +4,7 @@ import type { TopicDecision, TopicMeeting } from '../../api/topics'
 import { hasQuoteText, highlightSnippet } from '../../lib/highlight'
 import { commentersLine, decisionPeopleLines, positionChips, speakerLine } from '../../utils/saidCards'
 import { pickDisplay } from '../../utils/displayFit'
-import { momentUrl } from '../../utils/trendingTerms'
+import { quoteWatchUrl } from '../../lib/youtubeEmbed'
 
 const fmtDate = (d?: string | null) => {
   if (!d) return null
@@ -34,7 +34,7 @@ export function SaidQuoteCard({ m, slug }: { m: TopicMeeting; slug: string }) {
   const date = fmtDate(m.date)
   const linkText = [m.title ?? 'Meeting', date].filter(Boolean).join(' · ')
   // #2547: at the quoted moment when the captions are timed.
-  const watch = momentUrl(m.video_url ?? null, m.start_seconds ?? null)
+  const watch = quoteWatchUrl(m.video_url, m.start_seconds, m.youtube_id)
   const primary = watch ?? m.meeting_url ?? null
   const chips = positionChips(slug, m)
   const who = speakerLine(m)
@@ -49,6 +49,13 @@ export function SaidQuoteCard({ m, slug }: { m: TopicMeeting; slug: string }) {
         <p className="topic-story-item-title">{linkText}</p>
       )}
       <p className="topic-story-item-meta">{[m.jurisdiction_name ?? m.city, m.state].filter(Boolean).join(', ')}</p>
+      {/* Open Publica's terms ask every use of a meeting to cite it with a link (#2725): the playing link above is the
+          recording, this one is the transcript's source. */}
+      {m.video_id.startsWith('openpublica:') && m.video_url && (
+        <p className="topic-story-item-meta">
+          <AnyLink href={m.video_url} label={`Transcript from Open Publica: ${linkText}`}>Transcript: Open Publica</AnyLink>
+        </p>
+      )}
       {hasQuoteText(m.excerpt) && <blockquote className="topic-story-quote">“{highlightSnippet(m.excerpt)}”</blockquote>}
       <p className={`topic-story-speaker${who ? '' : ' is-unknown'}`} data-testid="said-speaker">
         {who ? `Said by ${who}` : 'Speaker not identified'}

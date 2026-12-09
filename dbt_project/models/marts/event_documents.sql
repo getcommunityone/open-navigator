@@ -1,3 +1,4 @@
+-- depends_on: {{ ref('stg_openpublica__transcript') }}
 {#
   GIN index rationale (declared in `indexes`, #938): gold carries TWO FTS GIN indexes on the body.
   * event_documents_content_tsv_idx is on the STORED content_tsv column. gold is
@@ -119,6 +120,21 @@ WITH src AS (
         FROM {{ ref('int_event_documents__meta') }} m
         WHERE NOT EXISTS (SELECT 1 FROM {{ this }} t WHERE t.video_id = m.video_id)
            OR m.created_at::timestamp > (SELECT coalesce(max(created_at), '1900-01-01'::timestamp) FROM {{ this }})
+{%- set segments_batch = var('openpublica_segments_batch', 0) | int %}
+{%- if segments_batch > 0 %}
+        -- #2725: Open Publica rows built before their segments were carried hold none. Off by default (a rewrite of
+        -- the rows costs about as much as a full rebuild of them, hours for ~62k): --vars '{openpublica_segments_batch: N}'
+        -- reads N of them again per run, only where Open Publica gave segments. New meetings carry segments from the start.
+        OR m.video_id IN (
+            SELECT t.video_id
+            FROM {{ this }} t
+            WHERE t.document_source = 'openpublica' AND t.segments IS NULL
+              AND EXISTS (SELECT 1 FROM {{ ref('stg_openpublica__transcript') }} s
+                          WHERE 'openpublica:' || s.meeting_id = t.video_id AND s.segment_count > 0)
+            ORDER BY t.video_id
+            LIMIT {{ segments_batch }}
+        )
+{%- endif %}
     )
     -- #2584: a candidate we already hold is rewritten only when its text changed. A re-fetch with the same text (the
     -- Open Publica second pass re-stamps every transcript it re-reads) keeps its row and its created_at, so neither
@@ -128,7 +144,8 @@ WITH src AS (
          OR EXISTS (
                 SELECT 1 FROM {{ this }} t
                 WHERE t.video_id = j.video_id
-                  AND md5(coalesce(t.content, '')) IS DISTINCT FROM md5(coalesce(j.raw_text, ''))
+                  AND (md5(coalesce(t.content, '')) IS DISTINCT FROM md5(coalesce(j.raw_text, ''))
+                       OR (t.segments IS NULL AND j.segments IS NOT NULL AND j.video_id LIKE 'openpublica:%'))
             )
       )
 {% endif %}

@@ -23,7 +23,9 @@ export function topicStateQuotes(newest: TopicStates['newest'] | null | undefine
       // Where the public stood at the quoted meeting (#1230): the API picks a meeting where it took a side first.
       stanceNote: quoteStanceNote(slug, topicWord, m.public_stance),
       url: m.video_url ?? null,
-      videoId: m.video_id ?? null,
+      // An Open Publica transcript has no YouTube id of its own; its recording's id plays at the quote while `url` stays
+      // the openpublica.com citation (#2725).
+      videoId: m.youtube_id ?? m.video_id ?? null,
       // Where the topic first comes up in the recording (#2547), from timed captions; null without timings.
       startSeconds: m.start_seconds ?? null,
       // Named only where the speaker introduced themselves on the record (#1231).

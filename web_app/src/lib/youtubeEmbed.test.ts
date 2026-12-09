@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clockTime, youtubeEmbedUrl, youtubeHoverEmbedUrl, youtubeVideoId } from './youtubeEmbed'
+import { clockTime, quoteWatchUrl, youtubeEmbedUrl, youtubeHoverEmbedUrl, youtubeVideoId } from './youtubeEmbed'
 
 describe('youtubeVideoId (#972)', () => {
   it('reads watch, short and embed URLs', () => {
@@ -45,5 +45,17 @@ describe('youtubeHoverEmbedUrl (#1277)', () => {
   it('leaves out start with no moment', () => {
     expect(youtubeHoverEmbedUrl('7VghnjHd_1w', null)).toContain('autoplay=1&mute=1&playsinline=1&controls=1')
     expect(youtubeHoverEmbedUrl('7VghnjHd_1w', 0)).not.toContain('start=')
+  })
+})
+
+describe('quoteWatchUrl (#2725)', () => {
+  it('plays an Open Publica meeting\'s own YouTube recording at the quote, not its openpublica.com page', () => {
+    expect(quoteWatchUrl('https://www.openpublica.com/meetings/m1', 61.9, '7VghnjHd_1w')).toBe('https://www.youtube.com/watch?v=7VghnjHd_1w&t=61s')
+    expect(quoteWatchUrl('https://www.openpublica.com/meetings/m1', null, '7VghnjHd_1w')).toBe('https://www.youtube.com/watch?v=7VghnjHd_1w')
+  })
+  it('keeps the video URL, at the quote for YouTube, and never adds a time to a page that is not a recording', () => {
+    expect(quoteWatchUrl('https://www.youtube.com/watch?v=7VghnjHd_1w', 61, null)).toBe('https://www.youtube.com/watch?v=7VghnjHd_1w&t=61s')
+    expect(quoteWatchUrl('https://www.openpublica.com/meetings/m1', 61, null)).toBe('https://www.openpublica.com/meetings/m1')
+    expect(quoteWatchUrl(null, 61, null)).toBeNull()
   })
 })
