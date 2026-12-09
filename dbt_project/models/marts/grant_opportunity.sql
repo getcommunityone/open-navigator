@@ -47,6 +47,9 @@ select
     cast(doc_type as text)              as doc_type,
     cast(aln as text)                   as aln,
     is_open,
+    eligibility_codes,
+    funding_category_codes,
+    fetched_at,
     'https://www.grants.gov/search-results-detail/' || opportunity_id
                                         as external_url,
     current_timestamp                   as dbt_loaded_at
