@@ -473,7 +473,10 @@ def build_disagreement_queries(scope: JobClaimScope, limit: int, offset: int) ->
     page_sql = (
         "SELECT l.video_id, l.jurisdiction_name, l.state_code, l.meeting_date, l.public_lean, l.official_lean, "
         "l.dc_outcome AS outcome, "
-        "CASE WHEN l.video_id IS NOT NULL THEN 'https://www.youtube.com/watch?v=' || l.video_id END AS video_url "
+        # #2904: an Open Publica meeting (video_id 'openpublica:<id>') links to the recording its mention rows carry.
+        "CASE WHEN l.video_id LIKE 'openpublica:%' THEN (SELECT m.video_url FROM data_center_meeting_mention m "
+        "WHERE m.video_id = l.video_id AND m.video_url IS NOT NULL LIMIT 1) "
+        "WHEN l.video_id IS NOT NULL THEN 'https://www.youtube.com/watch?v=' || l.video_id END AS video_url "
         f"FROM data_center_meeting_lean l WHERE {where_sql} "
         "ORDER BY l.meeting_date DESC NULLS LAST, l.video_id "
         f"LIMIT ${len(page_params) - 1} OFFSET ${len(page_params)}"

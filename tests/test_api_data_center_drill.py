@@ -221,3 +221,13 @@ def test_disagreement_meetings_city_scope_and_missing_mart(get) -> None:
     assert conn.calls[0][1] == ("AL", "tuscaloosa")
     b = get(_Conn(error=asyncpg.exceptions.UndefinedTableError("nope")), "/api/data-centers/disagreement-meetings", {}).json()
     assert b["available"] is False and b["total"] is None
+
+
+def test_disagreement_meetings_link_open_publica_rows_to_their_own_recording(get) -> None:
+    # #2904: an Open Publica meeting's video_id is 'openpublica:<id>', not a YouTube id; its link is the recording the mention
+    # mart carries (archive.org), never a broken youtube.com/watch?v=openpublica:… link.
+    conn = _Conn(count={"n": 0})
+    get(conn, "/api/data-centers/disagreement-meetings", {"state": "VA"})
+    page_sql = conn.calls[-1][0]
+    assert "LIKE 'openpublica:%'" in page_sql
+    assert "data_center_meeting_mention" in page_sql
