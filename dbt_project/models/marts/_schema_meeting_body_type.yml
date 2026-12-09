@@ -1,0 +1,134 @@
+version: 2
+
+models:
+  - name: meeting_body_type
+    description: >
+      The body that held each recorded meeting (#2821), in one fixed list, so a place's meetings and search can be
+      filtered by it. GRAIN: one row per recorded meeting (int_recorded_meeting, the recorded_meeting_year catalog),
+      keyed by video_id; a meeting no source names keeps body_type null. Sources, best first: LocalView's own
+      meeting_type (a fixed list, mapped by the meeting_body_type_localview seed), the analysed meeting's body_name,
+      Open Publica's portal section, the meeting title, then the YouTube catalog's rough type; the free-text sources
+      go through the meeting_body_type_pattern seed (first match by priority). "Board of commissioners / supervisors /
+      trustees" is the county commission in a county, the school board in a school district, else the council.
+      Design: web_docs/docs/development/meeting-body-filter.md.
+    config:
+      contract:
+        enforced: true
+    constraints:
+      - type: primary_key
+        columns: [video_id]
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    columns:
+      - name: video_id
+        data_type: text
+        description: "The recorded meeting's key: YouTube id, 'openpublica:<meeting_id>' or a platform key."
+        constraints:
+          - type: not_null
+        data_tests:
+          - unique
+          - not_null
+      - name: jurisdiction_id
+        data_type: text
+        description: "The government, when known (FK to jurisdictions)."
+      - name: jurisdiction_name
+        data_type: text
+      - name: state_code
+        data_type: text
+      - name: state
+        data_type: text
+      - name: meeting_date
+        data_type: date
+      - name: body_type
+        data_type: text
+        description: "One of the meeting_body_type_label types, or null when no source names the body."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['council', 'county_commission', 'school_board', 'planning_zoning', 'committee',
+                         'board_of_health', 'parks_recreation', 'housing_authority', 'other_board']
+      - name: body_type_label
+        data_type: text
+        description: "Plain words for body_type ('City or town council')."
+      - name: body_name
+        data_type: text
+        description: "The source text the type came from, as the source wrote it."
+      - name: body_source
+        data_type: text
+        description: "Where the type came from: localview, event_meeting, openpublica, title or catalog."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['localview', 'event_meeting', 'openpublica', 'title', 'catalog']
+
+unit_tests:
+  - name: meeting_body_type_picks_the_best_source
+    description: >
+      LocalView's type beats the title; a portal name ("Meeting Portal") never sets a type, so the title does; an
+      analysed body name maps through the patterns; "Township Committee" is the council; a meeting no source names
+      keeps a null type.
+    model: meeting_body_type
+    given:
+      - input: ref('int_recorded_meeting')
+        rows:
+          - {video_id: lv1, meeting_date: '2026-01-05', state_code: AL, state: Alabama, jurisdiction_id: j1, jurisdiction_name: Tuscaloosa, jurisdiction_type: city, title: Planning Commission}
+          - {video_id: 'openpublica:op1', meeting_date: '2026-01-06', state_code: CA, state: California, jurisdiction_id: null, jurisdiction_name: Irvine, jurisdiction_type: null, title: Planning Commission Regular Meeting}
+          - {video_id: em1, meeting_date: '2026-01-07', state_code: MA, state: Massachusetts, jurisdiction_id: null, jurisdiction_name: Sherborn, jurisdiction_type: town, title: Meeting}
+          - {video_id: tw1, meeting_date: '2026-01-08', state_code: NJ, state: New Jersey, jurisdiction_id: null, jurisdiction_name: Hazlet, jurisdiction_type: township, title: Township Committee Meeting 1/8}
+          - {video_id: none1, meeting_date: '2026-01-09', state_code: TX, state: Texas, jurisdiction_id: null, jurisdiction_name: Austin, jurisdiction_type: city, title: Regular Meeting}
+      - input: ref('int_meeting_body__name')
+        rows:
+          - {video_id: lv1, body_source: localview, source_rank: 1, body_name: MUNICIPAL COUNCIL}
+          - {video_id: 'openpublica:op1', body_source: openpublica, source_rank: 3, body_name: Meeting Portal}
+          - {video_id: em1, body_source: event_meeting, source_rank: 2, body_name: Finance Committee}
+      - input: ref('meeting_body_type_localview')
+        format: csv
+        fixture: meeting_body_type_localview_fixture
+      - input: ref('meeting_body_type_pattern')
+        format: csv
+        fixture: meeting_body_type_pattern_fixture
+      - input: ref('meeting_body_type_label')
+        format: csv
+        fixture: meeting_body_type_label_fixture
+    expect:
+      rows:
+        - {video_id: lv1, body_type: council, body_type_label: City or town council, body_name: MUNICIPAL COUNCIL, body_source: localview}
+        - {video_id: 'openpublica:op1', body_type: planning_zoning, body_type_label: Planning and zoning, body_name: Planning Commission Regular Meeting, body_source: title}
+        - {video_id: em1, body_type: committee, body_type_label: Committee, body_name: Finance Committee, body_source: event_meeting}
+        - {video_id: tw1, body_type: council, body_type_label: City or town council, body_name: Township Committee Meeting 1/8, body_source: title}
+        - {video_id: none1, body_type: null, body_type_label: null, body_name: null, body_source: null}
+
+  - name: meeting_body_type_governing_board_follows_the_government
+    description: >
+      "Board of Supervisors" is the county commission in a county and the council in a township; "Board of Trustees"
+      is the school board in a school district. A county meeting no source names keeps a null type.
+    model: meeting_body_type
+    given:
+      - input: ref('int_recorded_meeting')
+        rows:
+          - {video_id: c1, meeting_date: '2026-02-01', state_code: CA, state: California, jurisdiction_id: null, jurisdiction_name: Orange County, jurisdiction_type: county, title: Meeting}
+          - {video_id: t1, meeting_date: '2026-02-02', state_code: PA, state: Pennsylvania, jurisdiction_id: null, jurisdiction_name: Upper Merion, jurisdiction_type: township, title: Meeting}
+          - {video_id: s1, meeting_date: '2026-02-03', state_code: TX, state: Texas, jurisdiction_id: null, jurisdiction_name: Austin ISD, jurisdiction_type: school_district, title: Meeting}
+          - {video_id: c2, meeting_date: '2026-02-04', state_code: CA, state: California, jurisdiction_id: null, jurisdiction_name: Orange County, jurisdiction_type: county, title: Regular Meeting}
+      - input: ref('int_meeting_body__name')
+        rows:
+          - {video_id: c1, body_source: localview, source_rank: 1, body_name: BOARD OF SUPERVISORS}
+          - {video_id: t1, body_source: localview, source_rank: 1, body_name: BOARD OF SUPERVISORS}
+          - {video_id: s1, body_source: openpublica, source_rank: 3, body_name: Board of Trustees}
+      - input: ref('meeting_body_type_localview')
+        format: csv
+        fixture: meeting_body_type_localview_fixture
+      - input: ref('meeting_body_type_pattern')
+        format: csv
+        fixture: meeting_body_type_pattern_fixture
+      - input: ref('meeting_body_type_label')
+        format: csv
+        fixture: meeting_body_type_label_fixture
+    expect:
+      rows:
+        - {video_id: c1, body_type: county_commission, body_source: localview}
+        - {video_id: t1, body_type: council, body_source: localview}
+        - {video_id: s1, body_type: school_board, body_source: openpublica}
+        - {video_id: c2, body_type: null, body_source: null}
