@@ -26,4 +26,20 @@ describe('readableCase (#2589)', () => {
     expect(readableCase(null)).toBeNull()
     expect(isAllCaps('ALL OF THIS IS CAPS')).toBe(true)
   })
+
+  // #2913: a mixed-case speaker label inside capitals no longer hides the shouting.
+  it('cases capitals around a mixed-case speaker label and keeps the label', () => {
+    expect(readableCase('THIS ITEM. >> Sarah Baxter: IF YOU WOULD PLEASE DO A PRESENTATION.')).toBe(
+      'This item. >> Sarah Baxter: If you would please do a presentation.',
+    )
+    expect(readableCase('ADMINISTERING IT. >>Testifier: THANK YOU. THOUSAND DOLLARS IS CHARGED')).toBe(
+      'Administering it. >>Testifier: Thank you. Thousand dollars is charged',
+    )
+  })
+
+  it('detects by letters in all-caps words', () => {
+    expect(isAllCaps('>> Chair Okimoto: THANK YOU VERY MUCH DIRECTOR IRELAND.')).toBe(true)
+    expect(isAllCaps('The Mayor said NO to the PLAN today.')).toBe(false)
+    expect(isAllCaps('Sarah Baxter: OK')).toBe(false)
+  })
 })
