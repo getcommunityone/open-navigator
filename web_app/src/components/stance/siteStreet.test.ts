@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { OUTLINE_FILL, OUTLINE_STROKE, FOCUS_ZOOM, LABEL_ZOOM, OUTLINE_CAP, OUTLINE_ZOOM, diamondPinHtml, labelsShown, outlineStyle, outlinesShown, outlinesToFetch } from './siteStreet'
+import { CLUSTER_MIN, PIN_HIT, PIN_SIZE, OUTLINE_FILL, OUTLINE_STROKE, FOCUS_ZOOM, LABEL_ZOOM, OUTLINE_CAP, OUTLINE_ZOOM, diamondPinHtml, labelsShown, outlineStyle, outlinesShown, outlinesToFetch } from './siteStreet'
 import { SITE_INK, SITE_STYLE, type MapSite } from './siteMarkers'
 
 const site = (id: string, lon: number, lat: number, status = 'operating', hasStructure = true): MapSite =>
@@ -62,5 +62,17 @@ describe('street drill marks (#2563)', () => {
       expect(html).toContain('rotate(45deg)')
       expect(html).toContain(`background:${SITE_STYLE[status].fill}`)
     }
+  })
+})
+
+describe('street drill pins are big enough to see and hit (#2831)', () => {
+  it('a 24 px diamond in a hit area of at least 32 px; numbered circles at least 36 px', () => {
+    expect(PIN_SIZE).toBeGreaterThanOrEqual(24)
+    expect(PIN_HIT).toBeGreaterThanOrEqual(32)
+    expect(PIN_HIT).toBeGreaterThan(PIN_SIZE)
+    expect(CLUSTER_MIN).toBeGreaterThanOrEqual(36)
+    const html = diamondPinHtml('operating')
+    expect(html).toContain(`width:${PIN_HIT}px;height:${PIN_HIT}px`)
+    expect(html).toContain(`width:${Math.round(PIN_SIZE / Math.SQRT2)}px`)
   })
 })

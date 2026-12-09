@@ -79,8 +79,8 @@ function ShelterRow({ s }: { s: MapSite }) {
  * The card a data center site mark opens (#2483): each site's name, operator, status, city and a link to its source,
  * leaving out any field the inventory doesn't hold. It sits in the map's existing card slot.
  */
-/** `aboveOpen` (#2813, #2815): a single site with a matched building opens straight into its building popup. */
-export default function SiteCard({ sites, onClose, aboveOpen = false }: { sites: readonly MapSite[]; onClose?: () => void; aboveOpen?: boolean }) {
+/** `aboveOpen` (#2813, #2815, #2831): a single site opens straight into its building popup, matched building or not. */
+export default function SiteCard({ sites, onClose, aboveOpen = false, openSeq = 0 }: { sites: readonly MapSite[]; onClose?: () => void; aboveOpen?: boolean; openSeq?: number }) {
   if (sites.length === 0) return null
   const jobs = sites.every((s) => s.status === 'job_center')
   const shelters = jobs || sites.every((s) => s.status === 'shelter')
@@ -118,7 +118,7 @@ export default function SiteCard({ sites, onClose, aboveOpen = false }: { sites:
                     {s.sourceName ? `Source: ${s.sourceName}` : 'Source'}
                   </a>
                 )}
-                {sites.length === 1 && <FromAbove key={s.id} site={s} initiallyOpen={aboveOpen && !!s.hasStructure} />}
+                {sites.length === 1 && <FromAbove key={`${s.id}-${openSeq}`} site={s} initiallyOpen={aboveOpen} />}
               </li>
             )
           })}

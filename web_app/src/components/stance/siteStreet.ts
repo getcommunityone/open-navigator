@@ -61,9 +61,19 @@ export function outlineStyle(): { color: string; weight: number; fillColor: stri
 /** The key row for the outlines, shown only once one is drawn. */
 export const OUTLINE_KEY_LABEL = 'Building of an operating site'
 
-/** A diamond pin's HTML, the same mark and colours as the county map's sites and the key. */
-export function diamondPinHtml(status: string, size = 14): string {
+/** #2831: a street-drill pin is a 24 px diamond (14 px was hard to see), inside a 36 px square a finger or mouse can hit. */
+export const PIN_SIZE = 24
+export const PIN_HIT = 36
+/** The smallest numbered circle on the street drill. */
+export const CLUSTER_MIN = 36
+
+/** A diamond pin's HTML, the same mark and colours as the county map's sites and the key, centred in its hit area. */
+export function diamondPinHtml(status: string, size = PIN_SIZE, hit = PIN_HIT): string {
   const st = SITE_STYLE[status as SiteStatus] ?? SITE_STYLE.operating
   const side = Math.round(size / Math.SQRT2)
-  return `<span class="site-diamond-pin" style="display:block;width:${side}px;height:${side}px;margin:${(size - side) / 2}px;transform:rotate(45deg);background:${st.fill};border:2px solid ${st.stroke === '#ffffff' ? '#ffffff' : st.stroke};box-shadow:0 0 0 1px rgba(0,0,0,0.35)"></span>`
+  return (
+    `<span class="site-diamond-hit" style="display:flex;align-items:center;justify-content:center;width:${hit}px;height:${hit}px;cursor:pointer">` +
+    `<span class="site-diamond-pin" style="display:block;width:${side}px;height:${side}px;transform:rotate(45deg);background:${st.fill};border:2px solid ${st.stroke};box-shadow:0 0 0 1px rgba(0,0,0,0.45),0 1px 4px rgba(0,0,0,0.35)"></span>` +
+    `</span>`
+  )
 }

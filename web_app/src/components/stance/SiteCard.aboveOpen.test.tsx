@@ -14,4 +14,9 @@ describe('SiteCard building popup (#2813, #2815)', () => {
   it('the button opens a dialog, not an inline map', () => {
     expect(renderToStaticMarkup(<SiteCard sites={[site(true)]} />)).toContain('aria-haspopup="dialog"')
   })
+  it('aboveOpen opens the popup for a site with no matched building too (#2831)', () => {
+    // The popup is lazy: on the server its loading line stands in for it, which proves it opened.
+    expect(renderToStaticMarkup(<SiteCard sites={[site(false)]} aboveOpen openSeq={1} />)).toContain('Loading the map')
+    expect(renderToStaticMarkup(<SiteCard sites={[site(false)]} />)).not.toContain('Loading the map')
+  })
 })
