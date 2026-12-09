@@ -31,6 +31,12 @@ describe('the drilled map title (#2665)', () => {
     expect(values(h)).toEqual(['89', '—'])
     expect(h).toContain('point at one')
   })
+  it('never wraps to a second row: the two numbers stay side by side, a long county label shortens (#2706)', () => {
+    const h = html({ stateName: 'Alabama', stateCount: 89, countyName: 'St. John the Baptist Parish County', countyCount: 4 })
+    expect(h).toMatch(/class="[^"]*flex-nowrap[^"]*" data-drilled-kpis=""/)
+    expect(h).not.toContain('flex-wrap ')
+    expect(h).toMatch(/class="[^"]*truncate[^"]*" data-kpi-label="">in St. John the Baptist Parish County<\/span>/)
+  })
   it('says whether the counties add up to the state, or what the gap is', () => {
     expect(countySumNote('Alabama', 89, 89)).toContain('add up to Alabama')
     expect(countySumNote('Alabama', 89, 80)).toContain('9 of Alabama')

@@ -10,13 +10,17 @@ export function meetingCountTitleText(count: number | null | undefined, subject:
 }
 
 export default function MeetingCountTitle({ count, subject, place }: { count: number | null | undefined; subject: string; place: string | null }) {
-  if (count == null || count <= 0) return <>{meetingCountTitleText(count, subject, place)}</>
+  const full = meetingCountTitleText(count, subject, place)
+  // #2706 (owner, 8 Dec 2026): the title grows on hover ("· North Carolina"); a second line pushed the map down under the
+  // pointer. It stays one line: the count and the place stay whole, only the middle phrase shortens ("…"), full text in title.
+  if (count == null || count <= 0) return <span className="block min-w-0 truncate" title={full}>{full}</span>
   return (
-    <span data-title-count-line="">
-      <span className="text-3xl font-bold leading-none text-stone-900" data-title-count="">
+    <span className="flex min-w-0 items-baseline gap-x-1 whitespace-nowrap" data-title-count-line="" title={full}>
+      <span className="text-3xl font-bold leading-none text-stone-900 shrink-0" data-title-count="">
         {count.toLocaleString('en-US')}
       </span>
-      {` ${count === 1 ? 'meeting' : 'meetings'} where ${subject} came up${place ? ` · ${place}` : ' nationwide'}`}
+      <span className="min-w-0 truncate" data-title-middle="">{`${count === 1 ? 'meeting' : 'meetings'} where ${subject} came up`}</span>
+      <span className="shrink-0" data-title-place="">{place ? `· ${place}` : 'nationwide'}</span>
     </span>
   )
 }
