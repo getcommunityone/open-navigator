@@ -1,0 +1,340 @@
+version: 2
+
+# Local ordinances and resolutions (#2827, decision page: web_docs/docs/development/legislative-item-model.md).
+# Not in publish_public_serving yet: the API step adds them.
+
+models:
+  - name: int_local_legislation__mention
+    description: >
+      One row per (source row, item type, normalized number) naming a numbered local ordinance or resolution, from
+      Open Publica vote items (a bullet listing several gives one row per number) and event_bill. Unnumbered mentions,
+      reference-only mentions (the law being amended or repealed) and non-legislation event_bill rows are left out.
+    config:
+      tags: ['marts', 'local-legislation']
+
+  - name: local_legislation
+    description: >
+      Ordinances and resolutions passed by a city, county or other local body. GRAIN: one row per item per
+      government, keyed by the government and the normalized number; the same number in the same government from
+      Open Publica and event_bill is one item. status follows the shared list from the item's actions: the latest
+      adopted or failed action decides (adopted is passed); enacted only when a source says signed or in effect;
+      never guessed (null when only unclassified actions exist).
+    config:
+      materialized: table
+      contract:
+        enforced: true
+      tags: ['marts', 'local-legislation']
+      indexes:
+        - columns: [jurisdiction_id]
+        - columns: [state_code, item_type]
+    constraints:
+      - type: primary_key
+        columns: [local_legislation_id]
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    columns:
+      - name: local_legislation_id
+        data_type: text
+        description: "md5(government | item_type | normalized number). Primary key."
+        constraints:
+          - type: not_null
+        data_tests: [unique, not_null]
+      - name: item_type
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['ordinance', 'resolution']
+      - name: item_subtype
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['ordinance', 'ordinance_amendment', 'rezoning', 'resolution']
+      - name: jurisdiction_id
+        data_type: text
+        description: "The government (FK to jurisdictions); null when no source's government matched."
+      - name: jurisdiction_name
+        data_type: text
+      - name: state_code
+        data_type: text
+      - name: state
+        data_type: text
+      - name: identifier
+        data_type: text
+        description: "Ordinance 4343 / Resolution 2025-74."
+        constraints:
+          - type: not_null
+      - name: normalized_number
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: title
+        data_type: text
+        description: "Best label text: our own analysis's title, else Open Publica's item label (AI-written, may be wrong)."
+      - name: status
+        data_type: text
+        description: "Shared status list; null when the actions don't say."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['introduced', 'pending', 'passed', 'enacted', 'failed', 'vetoed']
+      - name: status_raw
+        data_type: text
+        description: "The source's own words for the action that decided the status."
+      - name: introduced_date
+        data_type: date
+      - name: final_action_date
+        data_type: date
+        description: "Date of the latest adopted or failed action."
+      - name: body_type
+        data_type: text
+        description: "Body of the latest meeting where it came up (meeting_body_type), when known."
+      - name: source_url
+        data_type: text
+        description: "Open Publica meeting page of the earliest dated meeting that has one."
+      - name: first_seen_source
+        data_type: text
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['openpublica', 'event_bill']
+      - name: action_count
+        data_type: integer
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "not (item_type = 'resolution' and status in ('enacted', 'vetoed'))"
+
+  - name: local_legislation_action
+    description: >
+      Each time a local item came up at a meeting: introduced, first or second reading, adopted, failed, postponed,
+      referred, with the tally. GRAIN: one row per item per source row (an Open Publica vote item or an event_bill row).
+    config:
+      materialized: table
+      contract:
+        enforced: true
+      tags: ['marts', 'local-legislation']
+      indexes:
+        - columns: [local_legislation_id]
+        - columns: [meeting_id]
+    constraints:
+      - type: primary_key
+        columns: [local_legislation_action_id]
+      - type: foreign_key
+        columns: [local_legislation_id]
+        to: ref('local_legislation')
+        to_columns: [local_legislation_id]
+      - type: foreign_key
+        columns: [meeting_id]
+        to: ref('meeting_openpublica')
+        to_columns: [meeting_id]
+      - type: foreign_key
+        columns: [event_meeting_id]
+        to: ref('event_meeting')
+        to_columns: [event_meeting_id]
+    columns:
+      - name: local_legislation_action_id
+        data_type: text
+        description: "md5(local_legislation_id | source | source_row_id). Primary key."
+        constraints:
+          - type: not_null
+        data_tests: [unique, not_null]
+      - name: local_legislation_id
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('local_legislation')
+                field: local_legislation_id
+      - name: source
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['openpublica', 'event_bill']
+      - name: source_row_id
+        data_type: text
+        description: "openpublica_meeting_vote_id or event_bill_id."
+        constraints:
+          - type: not_null
+      - name: meeting_id
+        data_type: text
+        description: "Open Publica meeting (FK to meeting_openpublica); null for event_bill rows."
+      - name: event_meeting_id
+        data_type: integer
+        description: "Our analysed meeting (FK to event_meeting); null for Open Publica rows."
+      - name: meeting_date
+        data_type: date
+      - name: action
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: check
+            expression: "action in ('introduced', 'first_reading', 'second_reading', 'adopted', 'failed', 'postponed', 'referred', 'other')"
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['introduced', 'first_reading', 'second_reading', 'adopted', 'failed', 'postponed', 'referred', 'other']
+      - name: yes_count
+        data_type: integer
+      - name: no_count
+        data_type: integer
+      - name: action_text
+        data_type: text
+        description: "The source's words for this action (Open Publica's AI-written text; not served as is)."
+
+unit_tests:
+  - name: local_legislation_mentions_from_open_publica
+    description: >
+      One ordinance; a bullet listing two (each with its own tally); a resolution and an ordinance in one item (the
+      resolution number stays a resolution); an amendment whose amended ordinance is a reference, not an item; an
+      unnumbered mention emits nothing.
+    model: int_local_legislation__mention
+    given:
+      - input: ref('openpublica_meeting_vote')
+        rows:
+          - {openpublica_meeting_vote_id: v1, meeting_id: m1, outcome: approved, yes_count: 7, no_count: 0, item_label: 'Ordinance 4343', outcome_text: 'Ordinance 4343: Ordinance 4343 passed 7-0, adopting the 2025 California Construction Codes'}
+          - {openpublica_meeting_vote_id: v2, meeting_id: m1, outcome: approved, yes_count: null, no_count: null, item_label: 'Ordinances adopted', outcome_text: 'Ordinances adopted: - **Ordinance No. 2025-0038**: rezoning Main St passed 5-0 - **Ord. 2025–0039**: denied 2-3'}
+          - {openpublica_meeting_vote_id: v3, meeting_id: m1, outcome: approved, yes_count: 6, no_count: 0, item_label: 'Consent', outcome_text: 'Consent: Resolution 2025-74, Ordinance 4345, and Resolution 2025-73 passed 6-0'}
+          - {openpublica_meeting_vote_id: v4, meeting_id: m1, outcome: approved, yes_count: 4, no_count: 0, item_label: 'Zoning', outcome_text: 'Zoning: Ordinance 4346 amending Ordinance 3000 passed 4-0'}
+          - {openpublica_meeting_vote_id: v5, meeting_id: m1, outcome: approved, yes_count: 4, no_count: 0, item_label: 'Code', outcome_text: 'Code: An ordinance amending chapter 5 passed 4-0'}
+          - {openpublica_meeting_vote_id: v6, meeting_id: m1, outcome: approved, yes_count: null, no_count: null, item_label: 'MOU', outcome_text: 'MOU: Resolution 2026‑R029 (Gilpin MOU): approved (unanimous vote).'}
+          - {openpublica_meeting_vote_id: v7, meeting_id: m1, outcome: approved, yes_count: null, no_count: null, item_label: 'Seat', outcome_text: 'Seat: Resolution No. 26-XX, appointing a council member, approved.'}
+          - {openpublica_meeting_vote_id: v8, meeting_id: m1, outcome: approved, yes_count: null, no_count: null, item_label: 'Waiver', outcome_text: 'Waiver: Ordinance 2026-9 (parking) approved with first reading waived.'}
+          - {openpublica_meeting_vote_id: v9, meeting_id: m1, outcome: approved, yes_count: null, no_count: null, item_label: 'Ordinance #1642', outcome_text: 'Ordinance #1642: Passed on all three readings unanimously (first reading in full, second by title).'}
+      - input: ref('meeting_openpublica')
+        format: sql
+        rows: |
+          select 'm1'::text as meeting_id, date '2026-03-02' as meeting_date, 'j1'::text as jurisdiction_id,
+                 'Pelham'::text as jurisdiction_name, 'AL'::text as state_code, 'Alabama'::text as state_name,
+                 'https://openpublica.example/m1'::text as openpublica_url
+      - input: ref('event_bill')
+        format: sql
+        rows: |
+          select null::text as event_bill_id, null::text as c1_event_id, null::text as state_code, null::text as state,
+                 null::text as jurisdiction_name, null::text as leg_type, null::text as official_number,
+                 null::text as title, null::text as status
+          where false
+      - input: ref('event_meeting')
+        format: sql
+        rows: |
+          select null::text as c1_event_id, null::integer as event_meeting_id, null::text as video_id,
+                 null::text as meeting_date, null::text as event_date
+          where false
+      - input: ref('meeting_body_type')
+        format: sql
+        rows: |
+          select null::text as video_id, null::text as jurisdiction_id, null::text as jurisdiction_name where false
+    expect:
+      rows:
+        - {source_row_id: v1, item_type: ordinance, item_subtype: ordinance, normalized_number: '4343', action: adopted, yes_count: 7, no_count: 0}
+        - {source_row_id: v2, item_type: ordinance, item_subtype: rezoning, normalized_number: '2025-0038', action: adopted, yes_count: 5, no_count: 0}
+        - {source_row_id: v2, item_type: ordinance, item_subtype: ordinance, normalized_number: '2025-0039', action: failed, yes_count: 2, no_count: 3}
+        - {source_row_id: v3, item_type: resolution, item_subtype: resolution, normalized_number: '2025-74', action: adopted, yes_count: null, no_count: null}
+        - {source_row_id: v3, item_type: ordinance, item_subtype: ordinance, normalized_number: '4345', action: adopted, yes_count: null, no_count: null}
+        - {source_row_id: v3, item_type: resolution, item_subtype: resolution, normalized_number: '2025-73', action: adopted, yes_count: 6, no_count: 0}
+        - {source_row_id: v4, item_type: ordinance, item_subtype: ordinance_amendment, normalized_number: '4346', action: adopted, yes_count: 4, no_count: 0}
+        - {source_row_id: v6, item_type: resolution, item_subtype: resolution, normalized_number: '2026-R029', action: adopted, yes_count: null, no_count: null}
+        - {source_row_id: v9, item_type: ordinance, item_subtype: ordinance, normalized_number: '1642', action: adopted, yes_count: null, no_count: null}
+        - {source_row_id: v8, item_type: ordinance, item_subtype: ordinance, normalized_number: '2026-9', action: adopted, yes_count: null, no_count: null}
+
+  - name: local_legislation_mentions_from_event_bill
+    description: >
+      event_bill rows: leg_type gives type and subtype, official_number is normalized ("No. 25-01" to "25-01"), the
+      status words give the action, a Motion or a row with no number is left out, and the jurisdiction comes from the
+      meeting's body type.
+    model: int_local_legislation__mention
+    given:
+      - input: ref('openpublica_meeting_vote')
+        rows: []
+      - input: ref('meeting_openpublica')
+        format: sql
+        rows: |
+          select null::text as meeting_id, null::date as meeting_date, null::text as jurisdiction_id,
+                 null::text as jurisdiction_name, null::text as state_code, null::text as state_name,
+                 null::text as openpublica_url where false
+      - input: ref('event_bill')
+        format: sql
+        rows: |
+          select * from (values
+            ('b1', 'c1', 'AL', 'Alabama', 'Pelham', 'Ordinance', 'No. 25-01', 'Parking rules', 'First Reading'),
+            ('b2', 'c2', 'AL', 'Alabama', 'Pelham', 'Ordinance', '25-01', 'Parking rules', 'Adopted'),
+            ('b3', 'c2', 'AL', 'Alabama', 'Pelham', 'Resolution', 'R-9', 'Fee schedule', 'Tabled'),
+            ('b4', 'c2', 'AL', 'Alabama', 'Pelham', 'Motion', '12', 'A motion', 'Adopted'),
+            ('b7', 'c2', 'AL', 'Alabama', 'Pelham', 'Ordinance', 'SECTION50-3-70', 'Not a number', 'In effect'),
+            ('b5', 'c2', 'AL', 'Alabama', 'Pelham', 'Ordinance', null, 'No number', 'Adopted'),
+            ('b6', 'c2', 'AL', 'Alabama', 'Pelham', 'Rezoning', '2026-7', 'Rezone lot 4', 'Approved')
+          ) as t(event_bill_id, c1_event_id, state_code, state, jurisdiction_name, leg_type, official_number, title, status)
+      - input: ref('event_meeting')
+        format: sql
+        rows: |
+          select * from (values
+            ('c1', 1, 'yt1', '2026-01-05', null),
+            ('c2', 2, 'yt2', '2026-02-02', null)
+          ) as t(c1_event_id, event_meeting_id, video_id, meeting_date, event_date)
+      - input: ref('meeting_body_type')
+        format: sql
+        rows: |
+          select * from (values ('yt1', 'j1', 'Pelham'), ('yt2', 'j1', 'Pelham')) as t(video_id, jurisdiction_id, jurisdiction_name)
+    expect:
+      rows:
+        - {source_row_id: b1, item_type: ordinance, item_subtype: ordinance, normalized_number: '25-01', action: first_reading, jurisdiction_id: j1, meeting_date: 2026-01-05}
+        - {source_row_id: b2, item_type: ordinance, item_subtype: ordinance, normalized_number: '25-01', action: adopted, jurisdiction_id: j1, meeting_date: 2026-02-02}
+        - {source_row_id: b3, item_type: resolution, item_subtype: resolution, normalized_number: 'R-9', action: postponed, jurisdiction_id: j1, meeting_date: 2026-02-02}
+        - {source_row_id: b6, item_type: ordinance, item_subtype: rezoning, normalized_number: '2026-7', action: adopted, jurisdiction_id: j1, meeting_date: 2026-02-02}
+
+  - name: local_legislation_status_from_readings
+    description: >
+      First then second reading of one number at two meetings is one item with two actions and status pending; it
+      becomes passed only after an adopted action, with the dates of the first meeting and the adoption.
+    model: local_legislation
+    given:
+      - input: ref('int_local_legislation__mention')
+        rows:
+          - {local_legislation_id: i1, source: openpublica, source_row_id: a, meeting_date: 2026-01-05, jurisdiction_id: null, jurisdiction_name: Pelham, state_code: AL, state: Alabama, item_type: ordinance, item_subtype: ordinance, normalized_number: '4400', title: 'Parking rules', action: first_reading, status_raw: first reading, enacted_signal: false, video_id: 'openpublica:m1'}
+          - {local_legislation_id: i1, source: openpublica, source_row_id: b, meeting_date: 2026-02-02, jurisdiction_id: null, jurisdiction_name: Pelham, state_code: AL, state: Alabama, item_type: ordinance, item_subtype: ordinance, normalized_number: '4400', title: 'Parking rules', action: second_reading, status_raw: second reading, enacted_signal: false, video_id: 'openpublica:m2'}
+          - {local_legislation_id: i2, source: openpublica, source_row_id: c, meeting_date: 2026-01-05, jurisdiction_id: null, jurisdiction_name: Pelham, state_code: AL, state: Alabama, item_type: ordinance, item_subtype: ordinance, normalized_number: '4401', title: 'Fees', action: first_reading, status_raw: first reading, enacted_signal: false, video_id: 'openpublica:m1'}
+          - {local_legislation_id: i2, source: openpublica, source_row_id: d, meeting_date: 2026-02-02, jurisdiction_id: null, jurisdiction_name: Pelham, state_code: AL, state: Alabama, item_type: ordinance, item_subtype: ordinance, normalized_number: '4401', title: 'Fees', action: second_reading, status_raw: second reading, enacted_signal: false, video_id: 'openpublica:m2'}
+          - {local_legislation_id: i2, source: openpublica, source_row_id: e, meeting_date: 2026-03-02, jurisdiction_id: null, jurisdiction_name: Pelham, state_code: AL, state: Alabama, item_type: ordinance, item_subtype: ordinance, normalized_number: '4401', title: 'Fees', action: adopted, status_raw: adopted 7-0, enacted_signal: false, video_id: 'openpublica:m3'}
+          - {local_legislation_id: i3, source: openpublica, source_row_id: f, meeting_date: 2026-03-02, jurisdiction_id: null, jurisdiction_name: Pelham, state_code: AL, state: Alabama, item_type: resolution, item_subtype: resolution, normalized_number: '4401', title: 'Same number, a resolution', action: adopted, status_raw: adopted, enacted_signal: true, video_id: 'openpublica:m3'}
+          - {local_legislation_id: i4, source: openpublica, source_row_id: g, meeting_date: 2026-03-02, jurisdiction_id: null, jurisdiction_name: Pelham, state_code: AL, state: Alabama, item_type: ordinance, item_subtype: ordinance, normalized_number: '4402', title: 'Denied', action: failed, status_raw: denied 2-3, enacted_signal: false, video_id: 'openpublica:m3'}
+          - {local_legislation_id: i5, source: openpublica, source_row_id: h, meeting_date: 2026-03-02, jurisdiction_id: null, jurisdiction_name: Pelham, state_code: AL, state: Alabama, item_type: ordinance, item_subtype: ordinance, normalized_number: '4403', title: 'Other', action: other, status_raw: discussed, enacted_signal: false, video_id: 'openpublica:m3'}
+      - input: ref('meeting_body_type')
+        format: sql
+        rows: select 'openpublica:m3'::text as video_id, 'council'::text as body_type
+    expect:
+      rows:
+        - {local_legislation_id: i1, item_type: ordinance, identifier: 'Ordinance 4400', status: pending, introduced_date: 2026-01-05, final_action_date: null, body_type: null, action_count: 2}
+        - {local_legislation_id: i2, item_type: ordinance, identifier: 'Ordinance 4401', status: passed, introduced_date: 2026-01-05, final_action_date: 2026-03-02, body_type: council, action_count: 3}
+        - {local_legislation_id: i3, item_type: resolution, identifier: 'Resolution 4401', status: passed, introduced_date: 2026-03-02, final_action_date: 2026-03-02, body_type: council, action_count: 1}
+        - {local_legislation_id: i4, item_type: ordinance, identifier: 'Ordinance 4402', status: failed, introduced_date: 2026-03-02, final_action_date: 2026-03-02, body_type: council, action_count: 1}
+        - {local_legislation_id: i5, item_type: ordinance, identifier: 'Ordinance 4403', status: null, introduced_date: 2026-03-02, final_action_date: null, body_type: council, action_count: 1}
+
+  - name: local_legislation_one_item_from_both_sources
+    description: >
+      The same number in the same government from event_bill and Open Publica is one item (one id from the shared
+      key) with both meetings as actions; our own analysis's title wins, "enacted" needs a source saying so, and
+      Open Publica's meeting page is the source_url.
+    model: local_legislation
+    given:
+      - input: ref('int_local_legislation__mention')
+        rows:
+          - {local_legislation_id: i1, source: event_bill, source_row_id: b1, meeting_date: 2026-02-02, jurisdiction_id: j1, jurisdiction_name: Pelham, state_code: AL, state: Alabama, item_type: ordinance, item_subtype: ordinance, normalized_number: '25-01', title: 'Parking rules', action: adopted, status_raw: Adopted, enacted_signal: false, source_url: null}
+          - {local_legislation_id: i1, source: openpublica, source_row_id: v1, meeting_date: 2026-02-02, jurisdiction_id: j1, jurisdiction_name: Pelham, state_code: AL, state: Alabama, item_type: ordinance, item_subtype: ordinance, normalized_number: '25-01', title: 'Ordinance 25-01', action: adopted, status_raw: 'adopted 7-0, effective immediately', enacted_signal: true, source_url: 'https://openpublica.example/m1'}
+      - input: ref('meeting_body_type')
+        format: sql
+        rows: select null::text as video_id, null::text as body_type where false
+    expect:
+      rows:
+        - {local_legislation_id: i1, jurisdiction_id: j1, identifier: 'Ordinance 25-01', title: 'Parking rules', status: enacted, source_url: 'https://openpublica.example/m1', action_count: 2, introduced_date: 2026-02-02}
