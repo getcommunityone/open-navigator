@@ -6,7 +6,8 @@ import { HOME_CARD_PHONE_QUERY } from './HomeStoryCardBody'
 import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { COUNTIES_ALBERS_TOPO, albersPoint, featAt, fetchTopo, toFeats, type Feat } from '../../lib/dotMatrix'
-import { fetchDataCenterPositions, fetchDataCenterSitePoints } from '../../api/dataCenters'
+import { fetchDataCenterPositions } from '../../api/dataCenters'
+import { dataCenterSitePointsQuery } from '../stance/sitePointsQuery'
 import { fetchTopicPlaces, type TopicCompare, type TopicDivergence, type TopicNeutral, type TopicSide } from '../../api/topics'
 import { STATE_FIPS_TO_CODE } from '../../utils/stateFips'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
@@ -40,7 +41,7 @@ import { useMapCardSlot } from '../stance/MapCardSlot'
 import { splitCountyKey } from '../stance/countyMapKey'
 import { layerNote, ownLayer, parseLayer, resolveLayer, type PickableLayer } from '../stance/mapLayer'
 import { mergePositionPlaces, stateHasRecord } from '../stance/positionPlaces'
-import { STATE_BUBBLE_KEY, drawableSites, featCentre, siteCredit, siteKey, stateSiteBubbles, toMapSite } from '../stance/siteMarkers'
+import { STATE_BUBBLE_KEY, drawableSites, featCentre, siteCredit, siteKey, stateSiteBubbles } from '../stance/siteMarkers'
 import { townName } from '../stance/countyPlaces'
 import { scopeMark } from './scopeMark'
 import { useSearchParams } from 'react-router-dom'
@@ -243,13 +244,11 @@ export default function HomeShapeMap(p: Props) {
     staleTime: 5 * 60_000,
     retry: 1,
   })
+  // #2784: the same query, and cached shape, as the national squares map, so a drill from the squares finds its sites.
   const sitePoints = useQuery({
-    queryKey: ['data-centers', 'site-points', 'all'],
-    queryFn: () => fetchDataCenterSitePoints(),
+    ...dataCenterSitePointsQuery(),
     enabled: Boolean(p.siteLayer),
-    staleTime: 30 * 60_000,
-    retry: 1,
-    select: (d) => drawableSites((d.items ?? []).map(toMapSite)),
+    select: (d) => drawableSites(d.items),
   })
   const warm = useCallback(
     (code: string) => warmStateMap(qc, { topicId, side: p.side, proposition: p.proposition }, code),

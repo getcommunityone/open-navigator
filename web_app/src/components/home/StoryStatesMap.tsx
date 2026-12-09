@@ -37,10 +37,10 @@ import {
 import { STATE_FIPS_TO_CODE } from '../../utils/stateFips'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import { HOUSE_THEME, SERIES_COLOR } from '../../utils/houseTheme'
-import { fetchDataCenterSitePoints } from '../../api/dataCenters'
+import { dataCenterSitePointsQuery, type SitePointsData } from '../stance/sitePointsQuery'
 import { fetchShelterPoints } from '../../api/shelters'
 import { fetchJobResourcePoints } from '../../api/jobResources'
-import { CLUSTER_KEY, JOB_CLUSTER_KEY, JOB_STATE_BUBBLE_KEY, SHELTER_CLUSTER_KEY, SHELTER_STATE_BUBBLE_KEY, STATE_BUBBLE_KEY, drawableSites, featCentre, siteCredit, siteKey, stateSiteBubbles, toJobSite, toMapSite, toShelterSite } from '../stance/siteMarkers'
+import { CLUSTER_KEY, JOB_CLUSTER_KEY, JOB_STATE_BUBBLE_KEY, SHELTER_CLUSTER_KEY, SHELTER_STATE_BUBBLE_KEY, STATE_BUBBLE_KEY, drawableSites, featCentre, siteCredit, siteKey, stateSiteBubbles, toJobSite, toShelterSite } from '../stance/siteMarkers'
 import SiteCreditLine from '../stance/SiteCreditLine'
 import { SHELTER_PRIVACY_NOTE, layerNote, ownLayer, parseLayer, resolveLayer, type LayerChoice, type PickableLayer } from '../stance/mapLayer'
 import CameraLayerFrame from '../stance/CameraLayerFrame'
@@ -419,13 +419,15 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   const [layerParams, setLayerParams] = useSearchParams()
   const requestedLayer = ownLayer(parseLayer(layerParams), shelterLayer ? 'shelters' : jobLayer ? 'jobs' : cameraLayer ? 'cameras' : siteLayer ? 'sites' : null)
   const locationsOn = siteLayer || shelterLayer || jobLayer
+  // #2784: data center sites come from the shared query, the same cache entry and shape the drilled shape map reads.
   const sitePoints = useQuery({
-    queryKey: jobLayer ? ['job-resources', 'points', 'all'] : shelterLayer ? ['homeless-resources', 'shelter-points', 'all'] : ['data-centers', 'site-points', 'all'],
-    queryFn: () => (jobLayer ? fetchJobResourcePoints().then((d) => ({ items: (d.points ?? []).map(toJobSite) })) : shelterLayer ? fetchShelterPoints().then((d) => ({ items: (d.items ?? []).map(toShelterSite) })) : fetchDataCenterSitePoints().then((d) => ({ items: (d.items ?? []).map(toMapSite) }))),
+    ...(jobLayer
+      ? { queryKey: ['job-resources', 'points', 'all'], queryFn: () => fetchJobResourcePoints().then((d) => ({ items: (d.points ?? []).map(toJobSite) })), staleTime: 30 * 60_000, retry: 1 }
+      : shelterLayer
+        ? { queryKey: ['homeless-resources', 'shelter-points', 'all'], queryFn: () => fetchShelterPoints().then((d) => ({ items: (d.items ?? []).map(toShelterSite) })), staleTime: 30 * 60_000, retry: 1 }
+        : dataCenterSitePointsQuery()),
     enabled: locationsOn,
-    staleTime: 30 * 60_000,
-    retry: 1,
-    select: (d) => drawableSites(d.items),
+    select: (d: SitePointsData) => drawableSites(d.items),
   })
   const onLayer = (l: PickableLayer) =>
     setLayerParams(
