@@ -8,10 +8,12 @@ Also writes capped **drill-down** lists from ``public.jurisdiction_mapping_analy
 - ``drilldown.unmapped`` — jurisdictions with no primary URL (sample; see ``unmapped_total``).
 - ``drilldown.mapped_url_issues`` — mapped primaries failing static syntax / host heuristics (sample; see ``mapped_url_issues_total``).
 
+Website coverage counts real governments only (``is_government``; census-designated places excluded, #2759).
+
 **State rollups** for the entity-first dashboard (**State analysis** tab):
 
 - ``entity_state_rollup`` — per-state totals and coverage for four slices aligned with the UI:
-  ``county``, ``municipality_incorporated_city`` (cities), ``municipality_towns_and_cdp`` (towns/CDP/other),
+  ``county``, ``municipality_incorporated_city`` (cities), ``municipality_towns_and_cdp`` (towns, villages and townships),
   ``school_district``. Each value is a list of
   ``{ state_code, total_jurisdictions, with_primary_website, pct_with_primary_website }``.
 
@@ -65,8 +67,8 @@ from decimal import Decimal
 from pathlib import Path
 
 import psycopg2
-from psycopg2.extras import RealDictCursor
 from dotenv import load_dotenv
+from psycopg2.extras import RealDictCursor
 
 # Repo root (…/packages/ingestion/src/ingestion/jurisdictions/mapping/<this>).
 # Kept on sys.path so the lazily-imported ``scripts.discovery`` category
@@ -80,7 +82,9 @@ OUT = ROOT / "web_app" / "public" / "data" / "jurisdiction_mapping_quality.json"
 from .queries import (
     ENTITY_SLICE_WHERE,
     MISSING_YOUTUBE_ROW_SELECT,
+    PAGE_ENTITY_SLICES,
     UNMAPPED_ROW_SELECT,
+    YOUTUBE_ENTITY_SLICE_WHERE,
     build_missing_youtube_where_psycopg,
     build_unmapped_where_psycopg,
 )
@@ -91,9 +95,13 @@ from .state_youtube_category_rollup import (
 
 # Capped lists for dashboard drill-down (keep JSON size reasonable; raise via env if needed).
 _UNMAPPED_CAP = int(os.environ.get("JURIS_MAPPING_QUALITY_UNMAPPED_CAP", "2500"))
-_MAPPED_ISSUES_CAP = int(os.environ.get("JURIS_MAPPING_QUALITY_MAPPED_ISSUES_CAP", "800"))
+_MAPPED_ISSUES_CAP = int(
+    os.environ.get("JURIS_MAPPING_QUALITY_MAPPED_ISSUES_CAP", "800")
+)
 _BUCKET_DRILL_CAP = int(os.environ.get("JURIS_MAPPING_QUALITY_BUCKET_DRILL_CAP", "500"))
-_MISSING_YOUTUBE_CAP = int(os.environ.get("JURIS_MAPPING_QUALITY_MISSING_YOUTUBE_CAP", "2500"))
+_MISSING_YOUTUBE_CAP = int(
+    os.environ.get("JURIS_MAPPING_QUALITY_MISSING_YOUTUBE_CAP", "2500")
+)
 
 _SUMMARY_PRIMARY_FROM_COLS = """
                        primary_from_naco,
@@ -101,6 +109,7 @@ _SUMMARY_PRIMARY_FROM_COLS = """
                        primary_from_nces_directory,
                        primary_from_gsa,
                        primary_from_league,
+                       primary_from_state_directory,
                        primary_from_wikidata,
                        primary_from_override"""
 
@@ -129,6 +138,7 @@ def _summary_youtube_select_fragment(enabled: bool) -> str:
     if not enabled:
         return ""
     return ",\n" + _SUMMARY_YOUTUBE_COLS
+
 
 def _row_dicts(cur) -> list[dict[str, object]]:
     return [{k: _jsonify_value(v) for k, v in dict(r).items()} for r in cur.fetchall()]
@@ -166,7 +176,7 @@ def _build_entity_acs_unmapped_drill(
 ) -> dict[str, dict[str, dict[str, list[dict[str, object]]]]]:
     """Per-entity ACS bucket lists — matches table missing counts (capped per bucket)."""
     out: dict[str, dict[str, dict[str, list[dict[str, object]]]]] = {}
-    for slice_key in ENTITY_SLICE_WHERE:
+    for slice_key in PAGE_ENTITY_SLICES:
         slice_data = entity_acs_by_slice.get(slice_key) or {}
         out[slice_key] = {"by_population_tier": {}, "by_income_level": {}}
         for list_key, tier_col in (
@@ -227,11 +237,32 @@ def _db_url() -> str:
     return url
 
 
+class _SchemaCursor(RealDictCursor):
+    """Reads the ``dq_*`` marts from ``gold`` when the ``public`` serving schema does not publish them (#2759)."""
+
+    schema = "public"
+
+    def execute(self, query, vars=None):  # noqa: A002 - psycopg2 signature
+        if isinstance(query, str) and self.schema != "public":
+            query = query.replace("public.", f"{self.schema}.")
+        return super().execute(query, vars)
+
+
+def _quality_schema(conn) -> str:
+    """``public`` when it serves the quality marts, else ``gold`` (the dbt build target)."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT to_regclass('public.dq_jurisdiction_mapping_summary') IS NOT NULL"
+        )
+        return "public" if cur.fetchone()[0] else "gold"
+
+
 def main() -> int:
     url = _db_url()
     conn = psycopg2.connect(url)
+    _SchemaCursor.schema = _quality_schema(conn)
     try:
-        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+        with conn.cursor(cursor_factory=_SchemaCursor) as cur:
             summary_has_youtube = _table_column_exists(
                 cur, "public", "dq_jurisdiction_mapping_summary", "with_youtube_channel"
             )
@@ -279,7 +310,8 @@ def main() -> int:
                 """
             )
             summary_by_type = [
-                {k: _jsonify_value(v) for k, v in dict(r).items()} for r in cur.fetchall()
+                {k: _jsonify_value(v) for k, v in dict(r).items()}
+                for r in cur.fetchall()
             ]
 
             cur.execute(
@@ -316,7 +348,8 @@ def main() -> int:
                 """
             )
             summary_municipality_by_place_kind = [
-                {k: _jsonify_value(v) for k, v in dict(r).items()} for r in cur.fetchall()
+                {k: _jsonify_value(v) for k, v in dict(r).items()}
+                for r in cur.fetchall()
             ]
 
             cur.execute(
@@ -356,7 +389,8 @@ def main() -> int:
                 """
             )
             summary_by_acs_population_tier = [
-                {k: _jsonify_value(v) for k, v in dict(r).items()} for r in cur.fetchall()
+                {k: _jsonify_value(v) for k, v in dict(r).items()}
+                for r in cur.fetchall()
             ]
 
             cur.execute(
@@ -395,7 +429,8 @@ def main() -> int:
                 """
             )
             summary_by_acs_income_level = [
-                {k: _jsonify_value(v) for k, v in dict(r).items()} for r in cur.fetchall()
+                {k: _jsonify_value(v) for k, v in dict(r).items()}
+                for r in cur.fetchall()
             ]
 
             cur.execute(
@@ -408,7 +443,8 @@ def main() -> int:
                 """
             )
             candidates_by_source = [
-                {k: _jsonify_value(v) for k, v in dict(r).items()} for r in cur.fetchall()
+                {k: _jsonify_value(v) for k, v in dict(r).items()}
+                for r in cur.fetchall()
             ]
 
             cur.execute(
@@ -421,6 +457,7 @@ def main() -> int:
                 SELECT COUNT(*)::bigint AS n
                 FROM public.jurisdiction_mapping_analysis
                 WHERE NOT COALESCE(has_primary_website, FALSE)
+                  AND is_government
                 """
             )
             unmapped_total = int(_jsonify_value(cur.fetchone()["n"]))
@@ -430,6 +467,7 @@ def main() -> int:
                 SELECT COUNT(*)::bigint AS n
                 FROM public.jurisdiction_mapping_analysis
                 WHERE COALESCE(has_primary_website, FALSE)
+                  AND is_government
                   AND (
                       COALESCE(primary_url_syntax_ok, FALSE) = FALSE
                       OR COALESCE(primary_url_likely_wrong_host, FALSE) = TRUE
@@ -444,6 +482,7 @@ def main() -> int:
                 {UNMAPPED_ROW_SELECT}
                 FROM public.jurisdiction_mapping_analysis
                 WHERE NOT COALESCE(has_primary_website, FALSE)
+                  AND is_government
                 ORDER BY jurisdiction_type, state_code, name
                 LIMIT %s
                 """,
@@ -466,6 +505,7 @@ def main() -> int:
                        primary_url_passes_basic_checks
                 FROM public.jurisdiction_mapping_analysis
                 WHERE COALESCE(has_primary_website, FALSE)
+                  AND is_government
                   AND (
                       COALESCE(primary_url_syntax_ok, FALSE) = FALSE
                       OR COALESCE(primary_url_likely_wrong_host, FALSE) = TRUE
@@ -481,7 +521,8 @@ def main() -> int:
                 (_MAPPED_ISSUES_CAP,),
             )
             mapped_url_issues_sample = [
-                {k: _jsonify_value(v) for k, v in dict(r).items()} for r in cur.fetchall()
+                {k: _jsonify_value(v) for k, v in dict(r).items()}
+                for r in cur.fetchall()
             ]
 
             def _state_rollup(where_clause: str) -> list[dict[str, object]]:
@@ -505,7 +546,10 @@ def main() -> int:
                     ORDER BY state_code
                     """
                 )
-                return [{k: _jsonify_value(v) for k, v in dict(r).items()} for r in cur.fetchall()]
+                return [
+                    {k: _jsonify_value(v) for k, v in dict(r).items()}
+                    for r in cur.fetchall()
+                ]
 
             def _youtube_state_rollup(where_clause: str) -> list[dict[str, object]]:
                 cur.execute(
@@ -528,33 +572,33 @@ def main() -> int:
                     ORDER BY state_code
                     """
                 )
-                return [{k: _jsonify_value(v) for k, v in dict(r).items()} for r in cur.fetchall()]
+                return [
+                    {k: _jsonify_value(v) for k, v in dict(r).items()}
+                    for r in cur.fetchall()
+                ]
 
+            # Keys keep their old names for the page; the slices now count real governments only (#2759).
             entity_state_rollup = {
-                "county": _state_rollup("jurisdiction_type = 'county'"),
+                "county": _state_rollup(ENTITY_SLICE_WHERE["counties"]),
                 "municipality_incorporated_city": _state_rollup(
-                    "jurisdiction_type = 'municipality' AND municipality_place_kind = 'incorporated_city'"
+                    ENTITY_SLICE_WHERE["cities"]
                 ),
                 "municipality_towns_and_cdp": _state_rollup(
-                    "jurisdiction_type = 'municipality' "
-                    "AND municipality_place_kind IN ("
-                    "'incorporated_other', 'unknown', 'census_designated_place'"
-                    ")"
+                    ENTITY_SLICE_WHERE["towns"]
                 ),
-                "school_district": _state_rollup("jurisdiction_type = 'school_district'"),
+                "school_district": _state_rollup(ENTITY_SLICE_WHERE["schools"]),
             }
 
             youtube_entity_state_rollup = (
                 {
-                    "county": _youtube_state_rollup("jurisdiction_type = 'county'"),
+                    "county": _youtube_state_rollup(
+                        YOUTUBE_ENTITY_SLICE_WHERE["counties"]
+                    ),
                     "municipality_incorporated_city": _youtube_state_rollup(
-                        "jurisdiction_type = 'municipality' AND municipality_place_kind = 'incorporated_city'"
+                        YOUTUBE_ENTITY_SLICE_WHERE["cities"]
                     ),
                     "municipality_towns_and_cdp": _youtube_state_rollup(
-                        "jurisdiction_type = 'municipality' "
-                        "AND municipality_place_kind IN ("
-                        "'incorporated_other', 'unknown', 'census_designated_place'"
-                        ")"
+                        YOUTUBE_ENTITY_SLICE_WHERE["towns"]
                     ),
                 }
                 if analysis_has_youtube
@@ -572,6 +616,7 @@ def main() -> int:
                     FROM public.jurisdiction_mapping_analysis
                     WHERE NOT COALESCE(has_youtube_channel, FALSE)
                       AND jurisdiction_type IN ('county', 'municipality')
+                      AND is_government
                     """
                 )
                 missing_youtube_total = int(_jsonify_value(cur.fetchone()["n"]))
@@ -582,6 +627,7 @@ def main() -> int:
                     FROM public.jurisdiction_mapping_analysis
                     WHERE NOT COALESCE(has_youtube_channel, FALSE)
                       AND jurisdiction_type IN ('county', 'municipality')
+                      AND is_government
                     ORDER BY jurisdiction_type, state_code, name
                     LIMIT %s
                     """,
@@ -619,7 +665,10 @@ def main() -> int:
                     ORDER BY state_code
                     """
                 )
-                rows = [{k: _jsonify_value(v) for k, v in dict(r).items()} for r in cur.fetchall()]
+                rows = [
+                    {k: _jsonify_value(v) for k, v in dict(r).items()}
+                    for r in cur.fetchall()
+                ]
 
                 cur.execute(
                     """
@@ -650,7 +699,9 @@ def main() -> int:
 
             mapping_state_governments = _state_government_mapping()
 
-            def _acs_buckets_for_where(where_clause: str) -> dict[str, list[dict[str, object]]]:
+            def _acs_buckets_for_where(
+                where_clause: str,
+            ) -> dict[str, list[dict[str, object]]]:
                 pop_order = """
                     CASE acs_population_tier
                         WHEN 'Very Large (1M+)' THEN 1
@@ -691,6 +742,7 @@ def main() -> int:
                                COUNT(*) FILTER (WHERE COALESCE(has_primary_website, FALSE) AND primary_website_source = 'nces_directory')::bigint AS primary_from_nces_directory,
                                COUNT(*) FILTER (WHERE COALESCE(has_primary_website, FALSE) AND primary_website_source = 'gsa')::bigint AS primary_from_gsa,
                                COUNT(*) FILTER (WHERE COALESCE(has_primary_website, FALSE) AND primary_website_source = 'league')::bigint AS primary_from_league,
+                               COUNT(*) FILTER (WHERE COALESCE(has_primary_website, FALSE) AND primary_website_source = 'state_directory')::bigint AS primary_from_state_directory,
                                COUNT(*) FILTER (WHERE COALESCE(has_primary_website, FALSE) AND primary_website_source = 'wikidata')::bigint AS primary_from_wikidata,
                                COUNT(*) FILTER (WHERE COALESCE(has_primary_website, FALSE) AND primary_website_source = 'override')::bigint AS primary_from_override
                         FROM public.jurisdiction_mapping_analysis
@@ -699,7 +751,10 @@ def main() -> int:
                         ORDER BY {order_sql}
                         """
                     )
-                    return [{k: _jsonify_value(v) for k, v in dict(r).items()} for r in cur.fetchall()]
+                    return [
+                        {k: _jsonify_value(v) for k, v in dict(r).items()}
+                        for r in cur.fetchall()
+                    ]
 
                 return {
                     "by_population_tier": _rollup("acs_population_tier", pop_order),
@@ -707,12 +762,12 @@ def main() -> int:
                 }
 
             entity_acs_by_slice = {
-                "cities": _acs_buckets_for_where(ENTITY_SLICE_WHERE["cities"]),
-                "towns": _acs_buckets_for_where(ENTITY_SLICE_WHERE["towns"]),
-                "counties": _acs_buckets_for_where(ENTITY_SLICE_WHERE["counties"]),
-                "schools": _acs_buckets_for_where(ENTITY_SLICE_WHERE["schools"]),
+                key: _acs_buckets_for_where(ENTITY_SLICE_WHERE[key])
+                for key in PAGE_ENTITY_SLICES
             }
-            entity_acs_unmapped_drill = _build_entity_acs_unmapped_drill(cur, entity_acs_by_slice)
+            entity_acs_unmapped_drill = _build_entity_acs_unmapped_drill(
+                cur, entity_acs_by_slice
+            )
 
     finally:
         conn.close()
@@ -733,6 +788,7 @@ def main() -> int:
             "uscm": "Municipal directory / U.S. Conference of Mayors–style seed (USCM bronze)",
             "nces_directory": "NCES Common Core of Data school district directory",
             "gsa": "GSA .gov domain registry (local agencies)",
+            "state_directory": "State government directory of local governments (state_directory)",
             "league": "State municipal league city directories (League of Cities cache)",
             "wikidata": "Wikidata P856 official website from bronze_jurisdictions_{municipalities,counties}_wikidata",
             "override": "Curated seed jurisdiction_website_url_overrides",
@@ -746,10 +802,18 @@ def main() -> int:
         "acs_vintage_year": state_acs_block.get("acs_vintage_year"),
         "acs_source": state_acs_block.get("acs_source"),
         "states": state_acs_block.get("states"),
-        "summary_by_state_population_tier": state_acs_block.get("summary_by_state_population_tier"),
-        "summary_by_state_income_level": state_acs_block.get("summary_by_state_income_level"),
-        "state_population_tiers_explained": state_acs_block.get("state_population_tiers_explained"),
-        "state_income_levels_explained": state_acs_block.get("state_income_levels_explained"),
+        "summary_by_state_population_tier": state_acs_block.get(
+            "summary_by_state_population_tier"
+        ),
+        "summary_by_state_income_level": state_acs_block.get(
+            "summary_by_state_income_level"
+        ),
+        "state_population_tiers_explained": state_acs_block.get(
+            "state_population_tiers_explained"
+        ),
+        "state_income_levels_explained": state_acs_block.get(
+            "state_income_levels_explained"
+        ),
         "drilldown": {
             "unmapped_total": unmapped_total,
             "unmapped_sample_limit": _UNMAPPED_CAP,
@@ -778,7 +842,9 @@ def main() -> int:
         },
     }
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps(payload, indent=2, default=_json_default), encoding="utf-8")
+    OUT.write_text(
+        json.dumps(payload, indent=2, default=_json_default), encoding="utf-8"
+    )
     print(f"Wrote {OUT}")
     return 0
 

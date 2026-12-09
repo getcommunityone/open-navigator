@@ -58,5 +58,7 @@ SELECT
     {{ jurisdiction_mapping_youtube_summary_columns() }},
     CURRENT_TIMESTAMP AS summary_generated_at
 FROM {{ ref('jurisdiction_mapping_analysis') }}
-WHERE acs_income_level IS NOT NULL
+/* Real governments only (#2759): census-designated places have no government to find a website for. */
+WHERE is_government
+  AND acs_income_level IS NOT NULL
 GROUP BY jurisdiction_type, acs_income_level

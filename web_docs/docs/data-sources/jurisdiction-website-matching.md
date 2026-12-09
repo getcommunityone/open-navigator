@@ -117,6 +117,36 @@ Loaded 9 December 2026: 52,534 place items (12,847 with a website) and 3,777 cou
 now has 13,365 Wikidata rows, against 12,620 carried forward before. Real governments with a URL: cities 12,028 of
 19,467 (61.8%), towns 1,127 of 16,203 (7.0%), counties 3,072 of 3,145 (97.7%).
 
+## Website matching quality page (#2759)
+
+The Data Explorer page `/data-explorer/jurisdiction-quality` (the "Jurisdiction mapping quality" page) reports how many
+jurisdictions have a primary website and which source supplied it. Its denominator is **real governments only**.
+
+- `gold.jurisdiction_mapping_analysis` (one row per jurisdiction) carries `is_government`: Census `funcstat` A, B or C for
+  counties, cities and towns, `E` for school districts, and every state. Census-designated places are false and are left
+  out of every total on the page and in `dq_jurisdiction_mapping_summary*`.
+- Towns and townships (`jurisdiction_type = township`) are in the mart and form the **Towns & Townships** tile, together
+  with villages and boroughs. `GET /api/jurisdiction-mapping/unmapped?entity=township` lists townships alone.
+- `has_state_directory_source` flags the state-directory source, and the page's "Primary URL by source" card credits it as
+  "State directory".
+- The page reads `web_app/public/data/jurisdiction_mapping_quality.json`, written by
+  `python -m ingestion.jurisdictions.mapping.export_quality_json` (it reads the `dq_*` marts from `gold` when `public`
+  does not serve them). The nightly crawl (`.claude/commands/nightly-crawl.md`, step 4) rebuilds
+  `int_jurisdiction_websites`, the mart and the `dq_*` rollups, then re-runs the export, so the page no longer goes weeks
+  stale.
+
+Measured 2026-12-09 on the local warehouse, real governments with a primary website:
+
+| Type | Governments | With a website |
+|---|---|---|
+| County | 3,145 | 3,072 |
+| Municipality (cities, villages, boroughs) | 19,467 | 12,137 |
+| Township (towns and townships) | 16,203 | 1,735 |
+| School district | 10,872 | 9,946 |
+| State | 52 | 52 |
+
+Before this change the page counted every census place: municipalities read 12,709 of 32,333 and townships were absent.
+
 ## Fetching Wikidata (#2701)
 
 The Wikidata download (`python -m ingestion.wikidata.download`) and the older scraper client send one honest

@@ -61,4 +61,6 @@ SELECT
     {{ jurisdiction_mapping_youtube_summary_columns() }},
     CURRENT_TIMESTAMP AS summary_generated_at
 FROM {{ ref('jurisdiction_mapping_analysis') }}
+/* Real governments only (#2759): census-designated places have no government to find a website for. */
+WHERE is_government
 GROUP BY jurisdiction_type

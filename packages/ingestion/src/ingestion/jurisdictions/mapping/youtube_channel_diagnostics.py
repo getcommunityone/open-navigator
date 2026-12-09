@@ -5,8 +5,8 @@ from __future__ import annotations
 from typing import Any, Optional
 
 from .queries import (
-    ENTITY_SLICE_WHERE,
     VALID_ENTITIES,
+    YOUTUBE_ENTITY_SLICE_WHERE,
 )
 
 
@@ -19,10 +19,12 @@ def build_youtube_coverage_where_asyncpg(
     """WHERE clause for live YouTube coverage counts (optional state scope)."""
     if entity not in VALID_ENTITIES:
         raise ValueError(f"entity must be one of {sorted(VALID_ENTITIES)}")
-    if entity in {"state", "schools"}:
-        raise ValueError("YouTube coverage applies to counties, cities, and towns only.")
+    if entity in {"state", "schools", "township"}:
+        raise ValueError(
+            "YouTube coverage applies to counties, cities, and towns only."
+        )
 
-    parts = [f"({ENTITY_SLICE_WHERE[entity]})"]
+    parts = [f"({YOUTUBE_ENTITY_SLICE_WHERE[entity]})"]
     params: list[object] = []
     n = param_start
     st = (state_code or "").strip().upper()
@@ -44,13 +46,18 @@ def build_youtube_diagnostics_where_asyncpg(
 ) -> tuple[str, list[object], int]:
     if entity not in VALID_ENTITIES:
         raise ValueError(f"entity must be one of {sorted(VALID_ENTITIES)}")
-    if entity in {"state", "schools"}:
-        raise ValueError("YouTube diagnostics apply to counties, cities, and towns only.")
+    if entity in {"state", "schools", "township"}:
+        raise ValueError(
+            "YouTube diagnostics apply to counties, cities, and towns only."
+        )
     st = (state_code or "").strip().upper()
     if len(st) != 2:
         raise ValueError("state_code is required (2-letter USPS code).")
 
-    parts = [f"({ENTITY_SLICE_WHERE[entity]})", f"UPPER(TRIM(a.state_code::text)) = UPPER(TRIM(${param_start}::text))"]
+    parts = [
+        f"({YOUTUBE_ENTITY_SLICE_WHERE[entity]})",
+        f"UPPER(TRIM(a.state_code::text)) = UPPER(TRIM(${param_start}::text))",
+    ]
     params: list[object] = [st]
     n = param_start + 1
     if name_search:

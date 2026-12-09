@@ -24,4 +24,4 @@ SELECT
 FROM {{ ref('int_jurisdiction_websites') }} s
 INNER JOIN {{ ref('int_jurisdictions') }} j
     ON j.jurisdiction_id = s.jurisdiction_id
-WHERE j.jurisdiction_type IN ('county', 'municipality', 'school_district', 'state')
+WHERE j.jurisdiction_type IN ('county', 'municipality', 'township', 'school_district', 'state')
