@@ -1,8 +1,11 @@
+{#- Indexes use dbt's indexes config (named per build). A fixed-name "create index if not exists" post_hook is skipped on rebuild while the old table holds the name, and the index is lost with it (#2900). -#}
 {{ config(
     materialized='table',
+    indexes=[
+        {'columns': ['geom'], 'type': 'gist'},
+        {'columns': ['layer']},
+    ],
     post_hook=[
-        "create index if not exists ix_stg_census_boundary_geom on {{ this }} using gist (geom)",
-        "create index if not exists ix_stg_census_boundary_layer on {{ this }} (layer)",
         "analyze {{ this }}",
     ],
 ) }}
