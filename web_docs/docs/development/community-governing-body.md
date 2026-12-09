@@ -77,8 +77,10 @@ On 2026-12-09, 5,361 videos filed on places with no government were re-filed thr
   can't show which town it belongs to.
 - **Stays:** Nashville and the other merged city-counties (their city record is the government's home, rule 4);
   Amelia, OH (the village's own meetings before it dissolved in 2020).
-- **Held for the owner's review:** Bridgeport, MI (school board or township?), Arlington, MA's high-school channel,
-  Helena Valley, MT, the DC Council channel, and Access Government (Sullivan County, NY). About 380 videos.
+- **Owner decisions, 2026-12-09:** Arlington, MA's high-school channel → the Arlington school district (162 videos);
+  the City of Helena channel filed on Helena Valley, MT → the City of Helena (28).
+- **Still held for the owner's review:** Bridgeport, MI (school board or township?), the DC Council channel, and
+  Access Government (Sullivan County, NY).
 
 Per-video rows may have an empty `channel_id` when bronze holds none for the video.
 
