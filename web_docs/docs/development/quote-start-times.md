@@ -50,3 +50,27 @@ Share of quotes returned by `/api/topics/{id}/states` with a start time, 2026-12
 
 Before and after is the same data; the change is selecting and ordering by the column. More timed quotes follow from
 #2725 and #2726.
+
+## Timed captions for the videos the site quotes (#2726)
+
+LocalView transcripts have text but no timings, so a quote from one plays from 0:00. The module
+`python -m scrapers.youtube.fetch_quoted_captions` builds the priority list and fetches the captions.
+
+- **Priority list:** the YouTube videos the state map pickers return (`/api/topics/{id}/states?quotes_per_state=3`)
+  whose quote has no start time and whose bronze transcript has no segments. On 2026-12-09 the seven active topics
+  quote 311 untimed YouTube videos; 215 already had timed captions (the #2550 backfill reached them) and 96 needed a
+  fetch. All 67 curated topics: about 1,800 videos.
+- **How it fetches:** the shared transcript client, the repo cookies file, direct egress behind the VPN guard, no
+  proxy (Webshare off), 6 to 9 seconds between videos, about 4 videos a minute. A `RequestBlocked` or `IpBlocked`
+  stops the run; a video with no usable captions is recorded in `bronze_transcript_fetch_attempts` and not asked
+  again for 30 days. Never Gemini.
+- **Where it lands:** `bronze.bronze_event_youtube_transcript.segments` on the video's existing row. The text is not
+  replaced, so the quote and its topic links do not change; only where the video starts.
+- **Then:** `events_text_search` (incremental) picks up the segments; `event_documents` re-reads rows whose segments
+  just appeared (a few minutes only when the table build is not competing for IO; a run took over 45 minutes on
+  2026-12-09 beside the #2550 backfill, so it was cancelled); `topic_transcript_link.start_seconds` is cut with the
+  #2550 backfill SQL, reading `events_text_search`.
+- **Measured (2026-12-09):** quotes with a start time among the seven active topics, three per state: 82.3% (878 of
+  1,067) before, 92.5% (987 of 1,067) after. The rest are Open Publica meetings (#2733) and videos without captions.
+- **Backlog:** 246,302 LocalView transcripts have no segments. At about 4 a minute that is 43 days of continuous
+  fetching; at 1,000 a night (about 4 hours) it is 246 nights. Fetch the quoted videos first, then newest first.
