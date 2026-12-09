@@ -7,7 +7,8 @@
     PK   : openpublica_meeting_comment_id (md5 of meeting_id and comment_index)
     FK   : meeting_id -> meeting_openpublica; openpublica_meeting_vote_id -> openpublica_meeting_vote
 
-    Speaker (AGENTS.md privacy): the label reads "Name (Role or Organization)"; with no usable label, the bullet may
+    Speaker (AGENTS.md privacy; parsed in int_openpublica_comment__speaker, full name kept only in the private
+    bronze.bronze_openpublica_comment_speaker map, #2785): the label reads "Name (Role or Organization)"; with no usable label, the bullet may
     open with the name ("Toby Seavey of ...", "Ana Tapia (resident) expressed ..."). When the role names a public office
     or government staff, is_official is true and the name is kept; otherwise the speaker is a private person and is
     shortened to "First L.". A label that names a topic ("Bloomington Transit Service Cuts (Councilmember ...)") has
@@ -22,66 +23,7 @@
     served as is.
 */
 
-{%- set official_re = "council|mayor|commissioner|alder|supervisor|trustee|selectm|clerk|(city|town|county|village) (manager|administrator|attorney|engineer|planner|staff)|city staff|staff member|superintendent|police chief|fire chief|state (representative|senator)|board member|school board" -%}
-{%- set name4_re = "[A-Z][a-zA-Z''.-]+(?: [A-Z]\\.)?(?: [A-Z][a-zA-Z''.-]+){1,3}" -%}
-{%- set verb_re = "of|from|said|says|spoke|speaks|expressed|urged|asked|requested|addressed|questioned|supported|opposed|thanked|criticized|raised|stated|noted|voiced|called|argued|described|shared|commented|presented|provided|praised|objected|complained|discussed|encouraged|invited|announced|reported|highlighted|recommended|testified|cited|emphasized|offered" -%}
-{%- set stop_re = "during|the|a|an|several|multiple|many|some|two|three|four|five|one|residents?|neighbors?|speakers?|members?|public|appellant|applicant|environmental|staff|council|mayor|commissioner|commissioners|councilmember|councilmembers|board|city|town|county|a resident|other|another|both|all" -%}
-{%- set topic_re = "ordinance|resolution|plan|budget|fees?|project|road|street|program|services?|update|report|comments?|hearing|zoning|tax|park|cuts?|policy|center|district|transit|housing|item|agenda|calendar|appointments?|rezoning|development|proposal|amendment" -%}
-
 with
-
-b as (
-    select meeting_id, bullet_index, label, body
-    from {{ ref('int_openpublica_summary__bullet') }}
-    where section = 'public_comment'
-),
-
-kept as (
-    select *
-    from b
-    where not coalesce(label ~* '^(other|additional|general|miscellaneous|remaining|several|multiple|various)\M', false)
-      and not coalesce(body ~* '^(no|none)\M.{0,40}\m(public|speakers?|comments?|one)\M', false)
-),
-
-speaker as (
-    select
-        k.*,
-        trim(regexp_replace(coalesce(k.label, ''), '\s*\(.*$', ''))                       as label_name,
-        nullif(trim(substring(coalesce(k.label, '') from '\((.*)\)\s*$')), '')           as label_role,
-        -- No usable label: the bullet may open with the speaker ("Toby Seavey of ...", "Ana Tapia (resident) ...").
-        substring(coalesce(k.body, '') from '^({{ name4_re }})(?=\s*\(|,|\s+(?:{{ verb_re }})\M)') as body_name,
-        nullif(trim(substring(coalesce(k.body, '') from '^{{ name4_re }}\s*\(([^)]*)\)')), '')     as body_role
-    from kept k
-),
-
-picked as (
-    select
-        s.*,
-        s.label_name ~ '^[A-Z][a-zA-Z''.-]+( [A-Z]\.?)?( [A-Z][a-zA-Z''.-]+){1,2}$'
-            and s.label_name !~* '\m({{ topic_re }})\M'                                   as label_is_person,
-        s.body_name is not null
-            and s.body_name !~* '^({{ stop_re }})\M'
-            and s.body_name !~* '\m({{ topic_re }})\M'                                    as body_is_person
-    from speaker s
-),
-
-chosen as (
-    select
-        p.*,
-        case when p.label_is_person then p.label_name when p.body_is_person then p.body_name end as name_part,
-        case when p.label_is_person or not p.body_is_person then p.label_role else p.body_role end as role_raw,
-        p.label_is_person or p.body_is_person                                                     as is_person
-    from picked p
-),
-
-classified as (
-    select
-        s.*,
-        case when s.role_raw ~* '^public (comment|hearing|testimony)' then null else s.role_raw end as speaker_role,
-        coalesce(s.role_raw ~* '({{ official_re }})', false)                                      as is_official,
-        coalesce(s.body, '')                                                                       as txt
-    from chosen s
-),
 
 sided as (
     select
@@ -91,12 +33,15 @@ sided as (
             and c.txt !~* '\m(do(es)? not|did not|n''t) support' as hit_for,
         c.txt ~* '\m(concerns?|concerned|worr(y|ies|ied)|questions?|questioned|cautioned)\M'          as hit_concern,
         (regexp_match(c.txt, '\m(\d{3,4}-\d{1,5}|\d{2}-\d{2,5})\M'))[1]                             as item_key
-    from classified c
+    from (
+        select *, comment_text as txt, speaker_name as name_part, comment_index as bullet_index
+        from {{ ref('int_openpublica_comment__speaker') }}
+    ) c
 ),
 
 final as (
     select
-        md5(s.meeting_id || ':' || s.bullet_index::text) as openpublica_meeting_comment_id,
+        s.openpublica_meeting_comment_id,
         s.meeting_id,
         s.bullet_index                                   as comment_index,
         case
