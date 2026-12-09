@@ -5,7 +5,7 @@ title: "feat(home): one meeting-count KPI pair above the national and drilled ma
 author: jcbowyer
 reviewed_at: 2026-12-09
 reviewer: github-actions
-head_sha: cda2b11d6d483d8e200c16a60887dacd2a9291d7
+head_sha: 602075e78982bfa56737c405e451cc1d0be1978a
 verdict: approve
 ---
 
@@ -28,6 +28,7 @@ Automated review (#648) for PR #2723 on `feat/2716-map-meeting-kpis`. Heuristic 
 - `pull_requests/assets/2716/before-drilled-hover-desktop.png`
 - `pull_requests/assets/2716/before-national-desktop.png`
 - `pull_requests/assets/2716/before-national-hover-desktop.png`
+- `pull_requests/pr-2723-review.md`
 - `web_app/src/components/home/DrilledMeetingKpis.test.tsx`
 - `web_app/src/components/home/DrilledMeetingKpis.tsx`
 - `web_app/src/components/home/HomeShapeMap.tsx`
@@ -36,11 +37,12 @@ Automated review (#648) for PR #2723 on `feat/2716-map-meeting-kpis`. Heuristic 
 - `web_app/src/components/home/MeetingCountTitle.test.tsx`
 - `web_app/src/components/home/MeetingCountTitle.tsx`
 - `web_app/src/components/home/StoryStatesMap.tsx`
+- `web_app/src/components/home/round37.test.tsx`
 - `web_docs/docs/development/site-look-and-navigation.md`
 
 ## CI Status
 
-See the PR checks on `cda2b11d6d48`.
+See the PR checks on `602075e78982`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
