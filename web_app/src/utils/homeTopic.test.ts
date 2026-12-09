@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { askedStory, showsOtherStory, tabKeyTarget, withStory } from './homeTopic'
+import { askedStory, scrollToTopForTopic, showsOtherStory, tabKeyTarget, withStory } from './homeTopic'
 
 describe('home topic param (#1350)', () => {
   it('reads topic, then the legacy story, else empty', () => {
@@ -28,5 +28,15 @@ describe('showsOtherStory (#2439)', () => {
   })
   it('reads another slug as another story', () => {
     expect(showsOtherStory('traffic-safety')).toBe(true)
+  })
+})
+
+describe('topic pill scrolls to the top (#2687)', () => {
+  it('scrolls the window to the top, smooth unless the reader wants less motion', () => {
+    const calls: ScrollToOptions[] = []
+    const win = { scrollTo: (o: ScrollToOptions) => { calls.push(o) } }
+    scrollToTopForTopic(win, false)
+    scrollToTopForTopic(win, true)
+    expect(calls).toEqual([{ top: 0, behavior: 'smooth' }, { top: 0, behavior: 'auto' }])
   })
 })
