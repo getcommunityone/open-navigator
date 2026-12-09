@@ -53,10 +53,14 @@ states as (
 select
     ('special_district_' || d.census_gov_id)::varchar                  as jurisdiction_id,
     d.census_gov_id::varchar                                           as census_gov_id,
-    initcap(d.unit_name)::varchar                                      as name,
+    -- #2934: readable names: drop the Census "(City Of) " style prefix, keep small words lower case.
+    replace(replace(replace(replace(replace(replace(replace(replace(initcap(regexp_replace(d.unit_name, '^\([^)]*\)\s*', '')), ' And ', ' and '), ' Of ', ' of '), ' The ', ' the '), ' For ', ' for '), ' In ', ' in '), ' On ', ' on '), ' At ', ' at '), ' To ', ' to ')::varchar
+                                                                       as name,
     d.unit_name::varchar                                               as census_name,
     d.function_code::varchar                                           as district_function_code,
-    d.function_label::varchar                                          as district_function,
+    -- #2934: sentence case ("Housing and community development").
+    (upper(left(d.function_label, 1)) || lower(substr(d.function_label, 2)))::varchar
+                                                                       as district_function,
     coalesce(s.state_code, d.state_code)::varchar                      as state_code,
     s.state_name::varchar                                              as state_name,
     c.jurisdiction_id::varchar                                         as county_jurisdiction_id,

@@ -27,7 +27,8 @@ interface JurisdictionDiscoveryProps {
     twitter?: string
     agenda_portal?: string
     meeting_platform?: string
-    completeness: number
+    /** Only when the API sends one; no bar otherwise (#2934). */
+    completeness?: number
   }
 }
 
@@ -181,7 +182,7 @@ export default function JurisdictionDiscovery({ jurisdiction }: JurisdictionDisc
             <div className="flex items-center gap-2">
               <CheckCircleIcon className="h-5 w-5 text-green-600" />
               <h3 className="font-bold text-gray-900">
-                {jurisdiction.name}, {jurisdiction.state}
+                {jurisdiction.kind ? jurisdiction.name : `${jurisdiction.name}, ${jurisdiction.state}`}
               </h3>
             </div>
             {jurisdiction.kind && <p className="mt-0.5 text-sm text-gray-600">{jurisdiction.kind}</p>}
@@ -214,8 +215,8 @@ export default function JurisdictionDiscovery({ jurisdiction }: JurisdictionDisc
               )}
             </div>
 
-            {/* Completeness Bar */}
-            {hasData && (
+            {/* Completeness Bar: only with a real figure (#2934) */}
+            {hasData && typeof jurisdiction.completeness === 'number' && (
               <div className="mt-3">
                 <div className="flex items-center gap-2">
                   <div className="flex-1 bg-gray-200 rounded-full h-2">

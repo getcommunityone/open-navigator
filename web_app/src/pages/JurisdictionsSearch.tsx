@@ -356,6 +356,7 @@ export default function JurisdictionsSearch() {
   }
 
   const districtsSelected = selectedLevels.includes('special_district')
+  const districtsOnly = districtsSelected && selectedLevels.length === 1
   // Real function list with district counts (public.special_districts), for the picker and the scope label.
   const { data: functionData } = useQuery<{ functions: DistrictFunction[] }>({
     queryKey: ['special-district-functions', selectedState],
@@ -370,6 +371,20 @@ export default function JurisdictionsSearch() {
   })
   const selectedFunctionName =
     functionData?.functions.find((f) => f.code === selectedFunction)?.name ?? ''
+  const districtNoun = selectedFunction
+    ? `${(selectedFunctionName || 'special').toLowerCase()} districts`
+    : 'special districts'
+  const districtCount =
+    !activeQuery && !selectedCity && functionData
+      ? functionData.functions
+          .filter((f) => !selectedFunction || f.code === selectedFunction)
+          .reduce((n, f) => n + f.districts, 0)
+      : null
+  const districtPlace = selectedState ? ` in ${STATE_CODE_TO_NAME[selectedState] ?? selectedState}` : ''
+  const districtHeadline =
+    districtCount !== null
+      ? `${districtCount.toLocaleString()} ${districtNoun}${districtPlace}`
+      : `${districtNoun.charAt(0).toUpperCase()}${districtNoun.slice(1)}${districtPlace}${activeQuery ? ` matching "${activeQuery}"` : ''}`
 
   const getLevelColor = (level: string) => {
     const colors: Record<string, string> = {
@@ -791,7 +806,10 @@ export default function JurisdictionsSearch() {
             a global explore tool independent of the list filters below, so a
             filtered deep-link (e.g. ?state=AL&city=Tuscaloosa) keeps the map.
             The active state/city/level filters scope and zoom the map live. */}
-        <PlaceClusterMap filterState={selectedState} filterCity={selectedCity} filterLevels={selectedLevels} />
+        {/* #2934: districts have no coordinates, so a places map would contradict a districts-only list. */}
+        {!districtsOnly && (
+          <PlaceClusterMap filterState={selectedState} filterCity={selectedCity} filterLevels={selectedLevels} />
+        )}
 
         {/* Places browse — state-grouped chips of real indexed places. Shown
             only in browse mode (no active query/filters). Every city is a real
@@ -877,6 +895,20 @@ export default function JurisdictionsSearch() {
               <>
                 {/* Results Summary */}
                 <div className="mb-6">
+                  {districtsOnly ? (
+                    // #2934: name what is listed. The count is the real total from public.special_districts for the
+                    // same state and function; with a text or city filter it doesn't apply, so no number is shown.
+                    <h2 className="text-xl font-semibold text-gray-900">
+                      {districtHeadline}
+                      {searchResults.total_results > 0 && (
+                        <span className="text-base font-normal text-gray-600 ml-2">
+                          (showing {searchResults.pagination.offset + 1}-
+                          {searchResults.pagination.offset + searchResults.results.jurisdictions.length})
+                        </span>
+                      )}
+                    </h2>
+                  ) : (
+                    <>
                   <h2 className="text-xl font-semibold text-gray-900">
                     {searchResults.query ? (
                       <>
@@ -910,6 +942,8 @@ export default function JurisdictionsSearch() {
                       Special districts: {selectedFunctionName || `function ${selectedFunction}`}
                     </p>
                   )}
+                    </>
+                  )}
                 </div>
 
                 {/* Results */}
@@ -923,7 +957,10 @@ export default function JurisdictionsSearch() {
                         // #2873: match evidence on district tiles: what it does and its county.
                         kind:
                           result.metadata.type === 'special_district'
-                            ? [result.metadata.district_function || 'Special district', result.metadata.county]
+                            ? [
+                                result.metadata.district_function || 'Special district',
+                                [result.metadata.county, result.metadata.state_code].filter(Boolean).join(', '),
+                              ]
                                 .filter(Boolean)
                                 .join(' · ')
                             : undefined,
@@ -934,7 +971,7 @@ export default function JurisdictionsSearch() {
                         twitter: result.metadata.twitter,
                         agenda_portal: result.metadata.agenda_portal,
                         meeting_platform: result.metadata.meeting_platform,
-                        completeness: result.metadata.completeness || 0
+                        completeness: result.metadata.completeness
                       }}
                     />
                   ))}
