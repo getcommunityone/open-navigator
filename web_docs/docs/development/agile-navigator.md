@@ -55,7 +55,7 @@ not data we transform.
 **The key itself is never stored.** No column can hold it, and a test checks that no value-like column exists. The
 page shows whether each setting is filled in `.env` (`is_set`), the days to expiry, and a flag for anything that
 expires within 30 days. `python -m agile.credentials sync` adds a row for each key-like name in `.env` (names only)
-and reads expiry dates from GitHub and Hugging Face, which report them.
+and reads expiry dates where the provider reports them (GitHub does, in a response header); the rest are entered by hand.
 
 ### data_request: one row per ask to one organization
 
