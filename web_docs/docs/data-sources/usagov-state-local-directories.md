@@ -48,7 +48,7 @@ outbound link with its anchor text, so county and city website URLs can be match
 | Step | Where |
 | --- | --- |
 | Crawl | `python -m scrapers.state_directories.crawl [--states AL TX] [--depth 2] [--max-pages 400] [--dry-run]` |
-| Politeness | States run in parallel; each host gets one request at a time, at least 2 seconds apart (or its robots.txt `Crawl-delay`). Honours robots.txt, identifies as `open-navigator`, stops a host on 403, 429 or a bot-check page. No headless browser. |
+| Politeness | States run in parallel; each host gets one request at a time, at least 2 seconds apart (or its robots.txt `Crawl-delay`). Honours robots.txt on non-government hosts; on a government host (`.gov`, `.mil`, state or local `.us`) its Disallow rules and a refused robots.txt don't stop the crawl (owner rule, 2026-12-09, #2736). Identifies as `open-navigator`, stops a host on 403, 429 or a bot-check page. No headless browser. |
 | Scope | Stays on the seed's host (and its www twin), depth 2, 400 pages per state, following only links that look like a county or city list (`county`, `city`, `town`, `municipal`, `directory`, `parish`, A to Z index pages) |
 | Cache | `data/cache/state_directories/<ST>/<sha1-of-url>.html` plus `index.jsonl` (url, status, fetched_at, depth); re-runs resume from the cache |
 | Bronze | `python -m ingestion.state_directories.links` loads `bronze.bronze_state_directory_link` (PK `state_code, page_url, link_url`; off-site links only) |

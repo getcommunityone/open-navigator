@@ -57,3 +57,67 @@ def test_google_hosts_never_retry_off_vpn():
     f = _fetcher(_vpn({}), _home(200, calls))
     outcome, _ = asyncio.run(f.fetch("https://www.google.com/x"))
     assert outcome == "blocked" and calls == []
+
+
+# --- #2736: robots.txt on government hosts ---------------------------------------------------------------------
+
+
+def _site(
+    robots_status: int, robots_text: str = "User-agent: *\nDisallow: /\n"
+) -> httpx.AsyncClient:
+    def handler(req: httpx.Request) -> httpx.Response:
+        if req.url.path == "/robots.txt":
+            return httpx.Response(robots_status, text=robots_text)
+        return httpx.Response(200, text=PAGE, headers={"content-type": "text/html"})
+
+    return httpx.AsyncClient(
+        transport=httpx.MockTransport(handler), headers={"User-Agent": "open-navigator"}
+    )
+
+
+def test_is_government_host():
+    from scrapers.state_directories.crawl import is_government_host
+
+    for h in (
+        "www.mass.gov",
+        "sos.ms.gov",
+        "www.state.nj.us",
+        "co.fairfax.va.us",
+        "army.mil",
+    ):
+        assert is_government_host(h), h
+    for h in ("example.us", "www.tml.org", "masslocalgov.com", "gov.example.com"):
+        assert not is_government_host(h), h
+
+
+def test_government_host_ignores_robots_disallow():
+    f = Fetcher(_site(200), HostThrottle(min_interval=0))
+    outcome, _ = asyncio.run(f.fetch("https://www.example.gov/towns"))
+    assert outcome == "ok"
+
+
+def test_non_government_host_still_honours_robots_disallow():
+    f = Fetcher(_site(200), HostThrottle(min_interval=0))
+    outcome, _ = asyncio.run(f.fetch("https://www.league.example.org/towns"))
+    assert outcome == "robots"
+
+
+def test_government_host_keeps_crawl_delay():
+    f = Fetcher(
+        _site(200, "User-agent: *\nCrawl-delay: 7\nDisallow: /\n"),
+        HostThrottle(min_interval=0),
+    )
+    asyncio.run(f.fetch("https://www.example.gov/towns"))
+    assert f.throttle._delay["www.example.gov"] == 7
+
+
+def test_refused_robots_txt_does_not_stop_a_government_host():
+    f = Fetcher(_site(403), HostThrottle(min_interval=0))
+    outcome, _ = asyncio.run(f.fetch("https://www.example.gov/towns"))
+    assert outcome == "ok" and not f.blocked
+
+
+def test_refused_robots_txt_still_stops_a_non_government_host():
+    f = Fetcher(_site(403), HostThrottle(min_interval=0))
+    outcome, _ = asyncio.run(f.fetch("https://www.league.example.org/towns"))
+    assert outcome == "blocked"

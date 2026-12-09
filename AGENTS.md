@@ -149,6 +149,11 @@ conflict, the rule wins: stop and ask the owner.
   - Never log in, bypass a paywall or CAPTCHA, or disguise who we are (no spoofed browser identity or rotating
     proxies to get past a block).
   - Honour robots.txt and the site's terms. A 403 or 429 means stop or back off, not retry harder.
+  - **Government sites (owner, 2026-12-09, #2736).** A government's own site (`.gov`, `.mil`, or a state or local
+    `.us` domain such as `state.nj.us`) is public record. Its robots.txt Disallow rules don't stop our crawler, and a
+    refused robots.txt doesn't stop the host. Its Crawl-delay is still honoured. Everything else here still applies:
+    identify as `open-navigator`, one request at a time per host and slow, no login, no CAPTCHA or bot-check bypass, no
+    headless browser. A 403 over the VPN gets the one home-line retry (#2555); a 403 or 429 after that means stop.
   - Identify as `open-navigator` and keep requests slow.
   - Where terms forbid automated collection, cite or link instead of scraping (as with job boards, #1019).
   - **Public meeting platforms.** Agendas, minutes, video and captions of a government's own public meetings,
