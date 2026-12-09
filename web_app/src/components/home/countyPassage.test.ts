@@ -26,6 +26,15 @@ describe('the county passage (#2593)', () => {
     expect(bestPassage([m({ video_id: 'old', date: '2024-01-01' }), m({ video_id: 'new', date: '2026-01-01' })])?.video_id).toBe('new')
   })
 
+  // #2727: an equally ranked passage that starts at the quote beats one that would play from 0:00, even when older.
+  it('prefers the passage with a start time when two rank the same', () => {
+    const untimed = m({ video_id: 'new', date: '2026-01-01' })
+    const timed = m({ video_id: 'old', date: '2024-01-01', start_seconds: 61 })
+    expect(bestPassage([untimed, timed])?.video_id).toBe('old')
+    // ...but never over a better-ranked untimed one
+    expect(bestPassage([timed, m({ video_id: 'sided', public_stance: 'against' })])?.video_id).toBe('sided')
+  })
+
   it('never picks a meeting without a passage, and says null when there is none', () => {
     expect(bestPassage([m({ excerpt: null }), m({ excerpt: '  ' })])).toBeNull()
     expect(bestPassage([])).toBeNull()

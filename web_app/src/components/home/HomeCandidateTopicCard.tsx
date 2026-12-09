@@ -67,7 +67,9 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
         date: m.date ?? null,
         meeting: m.title ?? null,
         url: m.video_url ?? null,
-        videoId: m.video_id ?? null,
+        videoId: m.youtube_id ?? m.video_id ?? null,
+        // Where the topic first comes up in the recording (#2727): the card plays from there; null without timed captions.
+        startSeconds: m.start_seconds ?? null,
         speakerName: m.speaker_display_name ?? null,
         role: m.speaker_display_name ? (m.speaker_role ?? null) : null,
       }

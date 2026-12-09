@@ -87,7 +87,9 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
         // Where the public stood at the quoted meeting (#1230): the API picks a meeting where it took a side first.
         stanceNote: quoteStanceNote(def.slug, CAPTION_COPY[def.slug]?.topic ?? def.subject.toLowerCase(), m.public_stance),
         url: m.video_url ?? null,
-        videoId: m.video_id ?? null,
+        videoId: m.youtube_id ?? m.video_id ?? null,
+        // Where the topic first comes up in the recording (#2727): the card plays from there; null without timed captions.
+        startSeconds: m.start_seconds ?? null,
         // Named only where the speaker introduced themselves on the record (#1231).
         speakerName: m.speaker_display_name ?? null,
         role: m.speaker_display_name ? (m.speaker_role ?? null) : null,
