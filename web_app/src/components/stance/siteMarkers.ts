@@ -81,6 +81,15 @@ export const JOB_INK = '#1D4ED8'
 /** One shelter colour, apart from the data center slate green and the state bubbles' teal. */
 export const SHELTER_INK = '#B45309'
 
+/**
+ * #2902: each data center mark has its own colour as well as its own shape (#2845), so pins are told apart at a glance.
+ * An operating site with a matched building is amber, the same ink as its building outline on the street map ("amber
+ * means we have its building"); under construction is blue. Never teal or red, which mean for and against (map colour
+ * rule). Shelters share the amber, but a shelter layer and a data center layer are never drawn together.
+ */
+export const BUILDING_INK = '#B45309'
+export const CONSTRUCTION_INK = '#2563EB'
+
 export const SITE_STYLE: Record<SiteStatus, { fill: string; stroke: string; shape: 'diamond' | 'diamond-outline'; words: string }> = {
   operating: { fill: SITE_INK, stroke: '#ffffff', shape: 'diamond', words: 'operating' },
   under_construction: { fill: '#52796F', stroke: '#ffffff', shape: 'diamond', words: 'under construction' },
@@ -101,9 +110,9 @@ export type SiteMark = 'building' | 'operating' | 'construction' | 'planned' | '
 export type MarkShape = 'square' | 'diamond' | 'triangle' | 'diamond-outline'
 
 export const MARK_STYLE: Record<SiteMark, { fill: string; stroke: string; shape: MarkShape; words: string }> = {
-  building: { fill: SITE_INK, stroke: '#ffffff', shape: 'square', words: 'operating, building mapped' },
+  building: { fill: BUILDING_INK, stroke: '#ffffff', shape: 'square', words: 'operating, building mapped' },
   operating: { fill: SITE_INK, stroke: '#ffffff', shape: 'diamond', words: 'operating' },
-  construction: { fill: '#52796F', stroke: '#ffffff', shape: 'triangle', words: 'under construction' },
+  construction: { fill: CONSTRUCTION_INK, stroke: '#ffffff', shape: 'triangle', words: 'under construction' },
   planned: { fill: '#ffffff', stroke: SITE_INK, shape: 'diamond-outline', words: 'planned' },
   shelter: { fill: SHELTER_INK, stroke: '#ffffff', shape: 'diamond', words: 'shelter' },
   job_center: { fill: JOB_INK, stroke: '#ffffff', shape: 'diamond', words: 'job center' },
