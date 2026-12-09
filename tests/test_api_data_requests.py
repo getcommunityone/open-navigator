@@ -50,6 +50,42 @@ def test_table_parse_with_source_trailing_text():
     assert row.state == "open"
 
 
+GRANT_BODY = """Technology grant.
+
+| | |
+|---|---|
+| **Organization** | Microsoft |
+| **Source** | [Azure for Nonprofits](https://www.microsoft.com/en-us/nonprofits/azure) |
+| **Type** | Tech grant |
+| **Requested** | 2026-10-02 |
+| **Granted** | 2026-10-20 |
+| **Expected reply** | not known |
+| **Renewal** | 2027-02-30 |
+| **Value** | $2,000 a year (owner's figure) |
+| **Related** | #2858, #2859 |
+"""
+
+
+def test_2869_dates_kind_value_related():
+    row = dr.parse_issue(_issue(["data-request", "request: granted"], body=GRANT_BODY))
+    assert row.kind == "grant"
+    assert row.requested_on == "2026-10-02"
+    assert row.granted_on == "2026-10-20"
+    assert row.expected_on is None  # words, not a date
+    assert row.renews_on is None  # not a real date
+    assert row.value == "$2,000 a year (owner's figure)"
+    assert row.related == [2858, 2859]
+
+
+def test_2869_kind_fallbacks():
+    assert dr.kind_of("API access", "") == "api"
+    assert dr.kind_of(None, "chore(tech-grant): Adobe Express") == "grant"
+    assert dr.kind_of(None, "chore(data-request): ask FracTracker") == "data"
+    row = dr.parse_issue(_issue(["data-request"]))
+    assert row.kind == "data" and row.related == [2557]
+    assert row.requested_on is None and row.value is None
+
+
 def test_missing_rows_are_null():
     row = dr.parse_issue(_issue(["data-request"], body="no table here"))
     assert row.organization is None
