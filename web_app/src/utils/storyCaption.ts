@@ -45,8 +45,11 @@ import { GENERIC_POSITIONS, hasTopicPositions, positionVerdict, topicPositions, 
  * Switches for caption rules (#2676). `rising` is off until topic tagging covers every transcript (#2620): the tagger
  * never scanned 2025 OpenPublica or any LocalView transcripts, so last year's shares are too low and every rise is
  * inflated ("Texas: up 10.5 times"). Turn it back on once a full re-tag shows even tagging across sources and years.
+ * `gap` (#2707) is off for the same reason and one more: "the most talkative state" ranked meetings per 100,000
+ * residents, which ranks our coverage (we hold 7,600 South Dakota meetings) rather than the state. Places compare only
+ * on the share of recorded meetings (CLAUDE.md), and shares aren't comparable until #2620.
  */
-export const captionFlags = { rising: false }
+export const captionFlags = { rising: false, gap: false }
 
 // --- thresholds (story-captions.md says why) -----------------------------------------------------------------------
 
@@ -629,8 +632,8 @@ function pickLegacy(copy: CaptionCopy, topicKey: string, facts: TopicCaptionFact
   const rising = captionFlags.rising ? stateRising(copy, facts, scope) : null
   if (rising) return rising
 
-  // (c) The most (or, for a state, the least) per capita.
-  const gap = stateGap(copy, facts, scope)
+  // (c) The most (or, for a state, the least) per capita. Off until places compare on shares (#2707, #2620).
+  const gap = captionFlags.gap ? stateGap(copy, facts, scope) : null
   if (gap) return gap
 
   // (d) Plain volume.

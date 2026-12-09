@@ -48,6 +48,11 @@ function facts(over: Partial<TopicCaptionFacts> = {}, scope: StoryScope = nat): 
 
 const ZERO = /\b0 /
 
+
+// #2707: the state-gap rule is off on the site; the tests below exercise it switched on.
+beforeEach(() => { captionFlags.gap = true })
+afterEach(() => { captionFlags.gap = false })
+
 describe('pickCaption (a) hates', () => {
   it('nationally: confident public-against meetings at volume, plus the counted speakers', () => {
     const c = pickCaption(
@@ -574,5 +579,15 @@ describe('conclusion headlines (#2464)', () => {
 describe('rising headlines are off by default (#2676)', () => {
   it('the switch starts off', () => {
     expect(captionFlags.rising).toBe(false)
+  })
+})
+
+describe('state-gap headlines are off by default (#2707)', () => {
+  it('ships with the flag off and falls back to the volume headline', () => {
+    captionFlags.gap = false
+    const c = pickCaption('data-centers', facts({ speakers: null, disagreement_meetings: null, public_against_meetings: null }), nat)
+    expect(c.kind).not.toBe('state_gap')
+    expect(c.kind).not.toBe('state_least')
+    expect(c.kind).toBe('volume')
   })
 })
