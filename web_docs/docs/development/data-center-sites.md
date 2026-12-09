@@ -123,7 +123,8 @@ approximate" when `coordinate_precision` is `approximate`.
 
 `GET /api/data-centers/sites/{data_center_site_id}/structure` returns the matched USA Structures outline (GeoJSON
 `footprint`, `match_method`, `distance_m`, `square_feet`, `height_m`, `image_date`, `source_url`, `license`,
-`attribution`), or 404 when there is no match. "See it from above" draws it on the satellite view with one line: an
+`attribution`), or 404 when there is no match. "See the building" (#2815) opens a large popup that draws it on the
+satellite view or the street map, with the building's square feet and height (`buildingFactLines`) and one line: an
 operating site reads "The building at this point" or "Nearest large building, N m from the reported point". A planned,
 under-construction or cancelled site reads "The building on this spot today" or "Nearest large building today, N m
 away", because what stands there is not the data center. Credit: USA Structures, Oak Ridge National Laboratory and
