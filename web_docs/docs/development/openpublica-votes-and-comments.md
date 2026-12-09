@@ -93,9 +93,30 @@ All three are free dbt models. None is served yet: nothing in `public` reads the
 | … with a side from wording | 78,467 |
 | … linked to a vote by item number | 764 |
 
+## Jev reading (#2779)
+
+`python -m llm.typesafe.screen_openpublica_comments` sends each comment to Jev once, with up to two kinds of question:
+
+- **Side** (Choice: for, against, concerns only, no position), only for comments the wording rules left unclear.
+- **Vote** (yes/no, one per candidate vote from #2780): "the public comment is about this agenda item".
+
+Before anything is sent, the speaker's name and street addresses are replaced. A comment that mentions a student, a
+grade or an age in years is never sent, and neither is anything from a school-board meeting. The answers land in
+`bronze.bronze_openpublica_comment_jev`, one row per comment, and a stopped run resumes without paying twice.
+
+`gold.openpublica_meeting_comment` uses a reading only above a threshold, both set from the 194-comment pilot of
+2026-12-09:
+
+- **Side:** a Jev side counts at probability 0.8 or above (`side_method = 'jev'`, `side_confidence`). On the
+  pilot sample, readings at or above 0.8 were right about 13 times in 14; below that they got shaky.
+- **Vote:** a vote link counts when Jev rates the candidate 0.7 or above (`vote_link_method = 'jev'`,
+  `vote_link_confidence`). Pilot links at or above 0.7 were all right; low scores rejected unrelated items. Links
+  by item number stay `vote_link_method = 'item_key'`.
+
+Cost: the pilot averaged 482 input tokens a call. The dry run counted 84,476 comments (72,843 side questions and
+24,551 vote questions), about $1.86 at Jev's $0.042 per million input tokens. The owner approved a one-off run of up
+to $5 (2026-12-09).
+
 ## Next
 
-- **Jev side:** Jev reads the comments left unclear (about 75,000) and marks each for, against or concerns only.
-- **Word match:** comments and votes in the same meeting get matched on words, since only a few comments quote the
-  item number.
 - **Serving:** show votes and who spoke on meeting pages, with the "First L." rule and a link to Open Publica.

@@ -16,10 +16,12 @@
 
     Side, by wording only: support / in favor / urged approval -> for; oppose / against / urged denial / requested
     postponement / "does not support" -> against; both -> unclear; concerns / questions -> concerns_only; else
-    unclear (left for a later Jev reading, side_method null).
+    unclear. A comment left unclear takes Jev's reading when its probability is 0.8 or more (side_method jev,
+    #2779; no_position is a Jev answer only); below that it stays unclear.
 
     item_key is the first item / ordinance number, read as in openpublica_meeting_vote; a comment links to the vote on
-    the same item_key in the same meeting. comment_text keeps Open Publica's wording (it may hold names) and is not
+    the same item_key in the same meeting (vote_link_method item_key); otherwise to the word-match candidate Jev rates
+    highest at 0.7 or more (vote_link_method jev, #2779). Thresholds from the 194-comment pilot, 2026-12-09. comment_text keeps Open Publica's wording (it may hold names) and is not
     served as is.
 */
 
@@ -62,27 +64,71 @@ final as (
         end                                              as side,
         s.txt                                            as comment_text
     from sided s
+),
+
+jev as (
+    select
+        openpublica_meeting_comment_id,
+        side_choice,
+        side_p,
+        coalesce(vote_p, '{}'::jsonb) as vote_p
+    from {{ source('bronze', 'bronze_openpublica_comment_jev') }}
+),
+
+linked as (
+    select
+        f.*,
+        j.side_choice,
+        j.side_p,
+        x.openpublica_meeting_vote_id as exact_vote_id,
+        jv.vote_id                    as jev_vote_id,
+        jv.p                          as jev_vote_p
+    from final f
+    left join jev j on j.openpublica_meeting_comment_id = f.openpublica_meeting_comment_id
+    left join lateral (
+        select vv.openpublica_meeting_vote_id
+        from {{ ref('openpublica_meeting_vote') }} vv
+        where vv.meeting_id = f.meeting_id
+          and vv.item_key = f.item_key
+        order by vv.vote_index
+        limit 1
+    ) x on true
+    -- Jev-confirmed candidate (#2779): the vote it rates highest, at 0.7 or more, among this meeting's votes.
+    left join lateral (
+        select e.key as vote_id, e.value::double precision as p
+        from jsonb_each_text(j.vote_p) e
+        join {{ ref('openpublica_meeting_vote') }} vv
+          on vv.openpublica_meeting_vote_id = e.key and vv.meeting_id = f.meeting_id
+        where e.value::double precision >= 0.7
+        order by e.value::double precision desc, e.key
+        limit 1
+    ) jv on true
 )
 
 select
-    f.openpublica_meeting_comment_id::text                                as openpublica_meeting_comment_id,
-    f.meeting_id::text                                                    as meeting_id,
-    f.comment_index::integer                                              as comment_index,
-    f.speaker_display::text                                               as speaker_display,
-    f.speaker_role::text                                                  as speaker_role,
-    f.is_official::boolean                                                as is_official,
-    f.item_key::text                                                      as item_key,
-    f.side::text                                                          as side,
-    (case when f.side <> 'unclear' then 'rule' end)::text                 as side_method,
-    v.openpublica_meeting_vote_id::text                                   as openpublica_meeting_vote_id,
-    f.comment_text::text                                                  as comment_text
-from final f
-left join lateral (
-    select vv.openpublica_meeting_vote_id
-    from {{ ref('openpublica_meeting_vote') }} vv
-    where vv.meeting_id = f.meeting_id
-      and vv.item_key = f.item_key
-    order by vv.vote_index
-    limit 1
-) v on true
-where f.meeting_id in (select meeting_id from {{ ref('meeting_openpublica') }})
+    l.openpublica_meeting_comment_id::text                                as openpublica_meeting_comment_id,
+    l.meeting_id::text                                                    as meeting_id,
+    l.comment_index::integer                                              as comment_index,
+    l.speaker_display::text                                               as speaker_display,
+    l.speaker_role::text                                                  as speaker_role,
+    l.is_official::boolean                                                as is_official,
+    l.item_key::text                                                      as item_key,
+    (case
+        when l.side <> 'unclear' then l.side
+        when l.side_p >= 0.8 then l.side_choice
+        else 'unclear'
+    end)::text                                                            as side,
+    (case
+        when l.side <> 'unclear' then 'rule'
+        when l.side_p >= 0.8 then 'jev'
+    end)::text                                                            as side_method,
+    (case when l.side = 'unclear' and l.side_p >= 0.8 then l.side_p end)::double precision as side_confidence,
+    coalesce(l.exact_vote_id, l.jev_vote_id)::text                        as openpublica_meeting_vote_id,
+    (case
+        when l.exact_vote_id is not null then 'item_key'
+        when l.jev_vote_id is not null then 'jev'
+    end)::text                                                            as vote_link_method,
+    (case when l.exact_vote_id is null then l.jev_vote_p end)::double precision as vote_link_confidence,
+    l.comment_text::text                                                  as comment_text
+from linked l
+where l.meeting_id in (select meeting_id from {{ ref('meeting_openpublica') }})
