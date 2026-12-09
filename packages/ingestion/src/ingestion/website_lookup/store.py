@@ -125,9 +125,22 @@ def connect(dsn: str | None = None):
         conn.close()
 
 
+_TABLES_READY: set[str] = set()
+
+
 def ensure_tables(conn) -> None:
+    """Create the tables once per process and database (#2806).
+
+    The DDL's ALTER TABLE takes an exclusive table lock even when nothing changes, so running it on every API
+    request queued each request behind any running repack.
+    """
+    key = conn.dsn if hasattr(conn, "dsn") else ""
+    if key in _TABLES_READY:
+        return
     with conn.cursor() as cur:
         cur.execute(DDL)
+    conn.commit()
+    _TABLES_READY.add(key)
 
 
 def build_batches(conn) -> int:
@@ -379,12 +392,12 @@ def plan_repack(
 ) -> list[tuple[int, list[Place]]]:
     """New contents for to-do batches: the places still needing a lookup, in their old order, packed full.
 
-    ``strays`` are places from submitted batches that the answer left out; they go first. Batch numbers are
-    reused in order; numbers left over get no places. Pure, for tests.
+    ``strays`` are places from submitted batches that the answer left out; they go last, so the batches ahead
+    are not reshuffled (#2806). Batch numbers are reused in order; numbers left over get no places. Pure.
     """
     todo_ids = [i for _, ids in batches for i in ids]
-    first = [i for i in (strays or []) if i not in todo_ids]
-    order = [i for i in first + todo_ids if i in needs and i in names]
+    last = [i for i in (strays or []) if i not in set(todo_ids)]
+    order = [i for i in todo_ids + last if i in needs and i in names]
     packed = make_batches([names[i] for i in order])
     nos = [n for n, _ in batches]
     out = []
@@ -404,6 +417,11 @@ def repack(conn) -> int:
     Returns the number of batches changed.
     """
     with conn.cursor() as cur:
+        # One repack at a time (#2806): the page polls the summary, and overlapping repacks block each other.
+        cur.execute("SELECT pg_try_advisory_xact_lock(hashtext('website_lookup_repack'))")
+        if not cur.fetchone()[0]:
+            conn.rollback()
+            return 0
         cur.execute(
             "SELECT batch_no, jurisdiction_ids FROM bronze.bronze_website_lookup_batch b "
             "WHERE status = 'todo' AND NOT EXISTS ("
