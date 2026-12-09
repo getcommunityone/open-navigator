@@ -18,12 +18,15 @@ const html = (over: Partial<Parameters<typeof BodyFilterView>[0]> = {}) =>
   )
 
 describe('BodyFilterView', () => {
-  it('lists the place bodies with counts and an All bodies option', () => {
+  it('lists the place bodies by name, without counts, and an All bodies option', () => {
+    // The bodies list counts every recorded meeting; search lists fewer, so a count here would promise
+    // results the list doesn't show (#2823). The results line gives the real count once a body is chosen.
     const h = html()
     expect(h).toContain('Body')
     expect(h).toContain('All bodies')
-    expect(h).toContain('City council (40)')
-    expect(h).toContain('Planning and zoning (12)')
+    expect(h).toContain('>City council</option>')
+    expect(h).toContain('>Planning and zoning</option>')
+    expect(h).not.toContain('(40)')
   })
   it('selects the chosen body', () => {
     expect(html({ value: 'planning_zoning' })).toMatch(/<option value="planning_zoning"[^>]*selected/)

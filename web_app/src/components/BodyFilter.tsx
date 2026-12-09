@@ -27,7 +27,7 @@ export function BodyFilterView({ state, city, bodies, value, onChange }: BodyFil
         <option value="" className="text-gray-900">All bodies</option>
         {bodies.map((b) => (
           <option key={b.body_type} value={b.body_type} className="text-gray-900">
-            {`${b.body_type_label} (${b.meetings.toLocaleString()})`}
+            {b.body_type_label}
           </option>
         ))}
       </select>

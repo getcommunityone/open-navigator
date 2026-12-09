@@ -69,8 +69,22 @@ By type: council 182,871; planning and zoning 44,916; other board or commission 
 commission or board 21,912; school board 13,495; parks and recreation 4,168; board of health 1,054; housing authority 281.
 A random 25 of the title-based types were all right on a hand check.
 
+## On the site (#2823)
+
+A place's recorded meetings are listed by the search page's Meetings tab, scoped to a state and city. Once a city is
+chosen, the Filters panel shows a **Body** select, after State. It lists the bodies that held meetings in that place
+(from `GET /api/meetings/bodies`), plus "All bodies".
+
+- Choosing one sets `?body=<body_type>`, sends `body_type` to `/api/search`, and goes back to page 1. The Meetings
+  results and the tab count narrow together.
+- The results line names the body ("Showing 1–20 of 71 Planning and zoning meetings · State: AL · City:
+  Tuscaloosa"), and the Active filters row gets a removable "Body" chip.
+- Changing the state or city clears `body`. A `body` that isn't one of the place's bodies is dropped from the URL.
+- Each meeting card shows its body label in small grey text.
+- The options carry no counts yet: `/api/meetings/bodies` counts every recorded meeting, but search lists fewer
+  (Tuscaloosa's "Other board or commission": 17 against 1). Counts return when #2866 aligns them.
+
 ## Not here
 
-- The API filter and the list of a place's bodies (#2822), and the dropdowns (#2823).
 - `recorded_meeting_year` still has its own copy of the meeting catalog; moving it onto `int_recorded_meeting` is a
   follow-up.
