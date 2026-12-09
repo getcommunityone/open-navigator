@@ -4,8 +4,10 @@ models:
   - name: int_jurisdiction_governing_body
     description: >
       Which government governs each place that has none of its own (#2753). One row per
-      jurisdiction whose Census FUNCSTAT is not A/B/C: census-designated places, consolidated-city
-      balances, inactive places, and county subdivisions with no government. A place goes to the
+      jurisdiction whose Census FUNCSTAT is not A/B/C: census-designated places, inactive places,
+      and county subdivisions with no government; plus one row per consolidated county with a
+      balance place, pointing to that place (consolidated_city, #2777). The balance place itself
+      (Nashville, Louisville) gets no row: it is the government's home. A place goes to the
       active town or township holding at least half its area, else to the active county holding
       most of it; a county subdivision goes to its county. Built from Census 1:500k boundaries
       (stg_census_boundary). Feeds jurisdictions.governing_jurisdiction_id. Rule:
@@ -30,11 +32,11 @@ models:
                 to: ref('int_jurisdictions')
                 field: jurisdiction_id
       - name: governing_basis
-        description: "town_or_township or county; null when governing_jurisdiction_id is null."
+        description: "town_or_township, county, or consolidated_city (a consolidated county pointing to its balance place, #2777); null when governing_jurisdiction_id is null."
         tests:
           - accepted_values:
               arguments:
-                values: ['town_or_township', 'county']
+                values: ['town_or_township', 'county', 'consolidated_city']
       - name: county_jurisdiction_id
         description: "The active county holding most of its area, whichever body governs. Null where there is none."
         tests:

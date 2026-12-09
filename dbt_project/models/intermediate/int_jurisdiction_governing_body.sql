@@ -3,8 +3,9 @@
     Which government governs each place that has none of its own (#2753).
 
     Grain: one row per jurisdiction in int_jurisdictions whose Census FUNCSTAT is not A/B/C
-    (census-designated places, consolidated-city balances, inactive places; statistical or
-    non-functioning county subdivisions). Places that are governments get no row.
+    (census-designated places, inactive places; statistical or non-functioning county
+    subdivisions), plus one row per consolidated county that has a balance place (#2777).
+    Places that are governments get no row.
 
     Rule:
       * A place (municipality) goes to the active town or township (county subdivision, FUNCSTAT
@@ -14,6 +15,10 @@
         Arlington County; the Nashville balance -> Davidson County).
       * A county subdivision with no government goes to its county: the first five digits of its
         10-digit GEOID are the county's GEOID.
+      * Merged city-counties (#2777): a "balance" place (FUNCSTAT F) whose county is consolidated
+        (FUNCSTAT C) is the government's home, the record people search (Nashville, Louisville,
+        Indianapolis). It gets no row of its own; the county points to it with
+        governing_basis = 'consolidated_city', and jurisdictions marks it is_government.
       * No row target when neither exists (Alaska's unorganized borough, DC): governing_jurisdiction_id
         is null there.
 
@@ -63,6 +68,15 @@ county_overlap as (
     order by p.jurisdiction_id, st_area(st_intersection(p.geom, c.geom)) desc, g.jurisdiction_id
 ),
 
+-- #2777: balance places of consolidated counties are the government's home, not governed by it.
+balance_home as (
+    select p.jurisdiction_id as balance_jurisdiction_id, c.county_jurisdiction_id
+    from nongov_place as p
+    inner join j as pj on pj.jurisdiction_id = p.jurisdiction_id and pj.funcstat = 'F'
+    inner join county_overlap as c on c.jurisdiction_id = p.jurisdiction_id
+    inner join j as cj on cj.jurisdiction_id = c.county_jurisdiction_id and cj.funcstat = 'C'
+),
+
 places as (
     select
         p.jurisdiction_id,
@@ -76,6 +90,16 @@ places as (
     from nongov_place as p
     left join town_overlap as t on t.jurisdiction_id = p.jurisdiction_id
     left join county_overlap as c on c.jurisdiction_id = p.jurisdiction_id
+    where p.jurisdiction_id not in (select balance_jurisdiction_id from balance_home)
+),
+
+consolidated_counties as (
+    select
+        county_jurisdiction_id as jurisdiction_id,
+        balance_jurisdiction_id as governing_jurisdiction_id,
+        'consolidated_city' as governing_basis,
+        county_jurisdiction_id
+    from balance_home
 ),
 
 subdivisions as (
@@ -90,18 +114,35 @@ subdivisions as (
       and coalesce(s.funcstat, '') not in ('A', 'B', 'C')
       and length(s.geoid) = 10
     order by s.jurisdiction_id, g.jurisdiction_id
+),
+
+all_rows as (
+    select
+        jurisdiction_id,
+        governing_jurisdiction_id::text as governing_jurisdiction_id,
+        governing_basis::text as governing_basis,
+        county_jurisdiction_id::text as county_jurisdiction_id
+    from places
+    union all
+    select jurisdiction_id, governing_jurisdiction_id::text, governing_basis::text, county_jurisdiction_id::text
+    from subdivisions
+    union all
+    select jurisdiction_id, governing_jurisdiction_id::text, governing_basis::text, county_jurisdiction_id::text
+    from consolidated_counties
+),
+
+-- A place whose governing county is a merged city-county points to the city record instead (#2777).
+resolved as (
+    select
+        a.jurisdiction_id,
+        case when a.governing_basis = 'county' and bh.balance_jurisdiction_id is not null
+             then bh.balance_jurisdiction_id else a.governing_jurisdiction_id end as governing_jurisdiction_id,
+        case when a.governing_basis = 'county' and bh.balance_jurisdiction_id is not null
+             then 'consolidated_city' else a.governing_basis end as governing_basis,
+        a.county_jurisdiction_id
+    from all_rows as a
+    left join balance_home as bh on bh.county_jurisdiction_id = a.governing_jurisdiction_id
 )
 
-select
-    jurisdiction_id,
-    governing_jurisdiction_id::text as governing_jurisdiction_id,
-    governing_basis::text as governing_basis,
-    county_jurisdiction_id::text as county_jurisdiction_id
-from places
-union all
-select
-    jurisdiction_id,
-    governing_jurisdiction_id::text,
-    governing_basis::text,
-    county_jurisdiction_id::text
-from subdivisions
+select jurisdiction_id, governing_jurisdiction_id, governing_basis, county_jurisdiction_id
+from resolved
