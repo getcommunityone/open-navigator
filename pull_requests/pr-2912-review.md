@@ -5,8 +5,8 @@ title: "docs(development): agile_navigator, a private operations database for ke
 author: jcbowyer
 reviewed_at: 2026-12-09
 reviewer: github-actions
-head_sha: 10dc8d26256a65eeb6bb468ed483d044f1ed0574
-verdict: approve
+head_sha: 5f5515e213c526852352c88cb795e54864e5e5c5
+verdict: request-changes
 ---
 
 # PR Review: docs(development): agile_navigator, a private operations database for keys, data requests and donations
@@ -18,26 +18,28 @@ Automated review (#648) for PR #2912 on `docs/2908-agile-navigator-design`. Heur
 
 ## Scope of Change
 
+- `pull_requests/pr-2912-review.md`
+- `web_docs/docs/development/agile-navigator-credentials-plan.md`
 - `web_docs/docs/development/agile-navigator.md`
 
 ## CI Status
 
-See the PR checks on `10dc8d26256a`.
+See the PR checks on `5f5515e213c5`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
-- Secrets / credentials: clean (heuristic)
+- Secrets / credentials: **findings**
 - Fabricated data / personal / destructive: see findings
 
 ## Strengths
 
-- Automated scans found no secret/credential patterns in added lines.
+- (blocked on scan findings below)
 
 ## Findings
 
 ### 🔴 Blocking (Critical)
 
-None.
+- Possible secret or credential pattern matched: `(?i)postgres(ql)?://[^:\s]+:[^@\s]+@…`
 
 ### 🟡 Should fix (Important)
 
@@ -49,4 +51,4 @@ None from automated heuristics.
 
 ## Verdict
 
-**approve**
+**request-changes**
