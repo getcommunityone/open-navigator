@@ -436,6 +436,7 @@ from api.routes import benchmark as benchmark_routes
 from api.routes import browse as browse_routes
 from api.routes import decision_browse as decision_browse_routes
 from api.routes import meeting_browse as meeting_browse_routes
+from api.routes import legislation as legislation_routes
 from api.routes import openpublica_meetings as openpublica_meetings_routes
 from api.routes import feed as feed_routes
 from api.routes import alerts as alerts_routes
@@ -532,6 +533,8 @@ app.include_router(decision_browse_routes.router, prefix="/api")
 # Flat meeting-browse list. Router prefix is "/meetings"; add the shared "/api"
 # prefix (meeting-grain analogue of decision_browse_routes).
 app.include_router(meeting_browse_routes.router, prefix="/api")
+# Legislative items + facets (#2893). Router prefix "/legislation".
+app.include_router(legislation_routes.router, prefix="/api")
 # Open Publica meetings for places we don't record (#2191). Router prefix "/openpublica/meetings".
 app.include_router(openpublica_meetings_routes.router, prefix="/api")
 app.include_router(alerts_routes.router, prefix="/api")

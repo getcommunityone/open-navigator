@@ -685,6 +685,16 @@ outputPorts:
   contractId: open-navigator-public-recorded_meeting_year
   type: table
   description: 'One row per (state_code, jurisdiction_id, jurisdiction_name, meeting_year): distinct meeting videos in event_youtube_with_jurisdiction that have a usable transcript.'
+- name: legislative_item
+  version: 1.0.0
+  contractId: open-navigator-public-legislative_item
+  type: table
+  description: Bills, resolutions, ordinances and ballot measures in one list.
+- name: local_legislation
+  version: 1.0.0
+  contractId: open-navigator-public-local_legislation
+  type: table
+  description: Ordinances and resolutions passed by a city, county or other local body.
 - name: meeting_body_type
   version: 1.0.0
   contractId: open-navigator-public-meeting_body_type

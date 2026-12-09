@@ -1511,6 +1511,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/legislation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Legislation
+         * @description Flat, paginated list of legislative items, newest action first.
+         */
+        get: operations["list_legislation_api_legislation_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/legislation/facets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Legislation Facets
+         * @description The types, and the subtypes within each, present in this scope, most items first.
+         *
+         *     Same filters as GET /api/legislation except type and subtype; each count equals the
+         *     list's ``total`` for the same filters plus that type (or subtype).
+         */
+        get: operations["legislation_facets_api_legislation_facets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/nonprofits": {
         parameters: {
             query?: never;
@@ -4544,6 +4587,52 @@ export interface components {
              */
             stopped_meetings: number;
         };
+        /** LegislationFacetsResponse */
+        LegislationFacetsResponse: {
+            /** Types */
+            types: components["schemas"]["TypeFacet"][];
+        };
+        /**
+         * LegislationItem
+         * @description One legislative item card — real data only; nulls are honest.
+         */
+        LegislationItem: {
+            /** Final Action Date */
+            final_action_date?: string | null;
+            /** Identifier */
+            identifier?: string | null;
+            /** Introduced Date */
+            introduced_date?: string | null;
+            /** Item Subtype */
+            item_subtype: string;
+            /** Item Type */
+            item_type: string;
+            /** Jurisdiction Name */
+            jurisdiction_name?: string | null;
+            /** Legislative Item Id */
+            legislative_item_id: string;
+            /** Level */
+            level: string;
+            /** Source Url */
+            source_url?: string | null;
+            /** State */
+            state?: string | null;
+            /** State Code */
+            state_code?: string | null;
+            /** Status */
+            status?: string | null;
+            /** Title */
+            title?: string | null;
+            /** Url */
+            url?: string | null;
+        };
+        /** LegislationListResponse */
+        LegislationListResponse: {
+            /** Items */
+            items: components["schemas"]["LegislationItem"][];
+            /** Total */
+            total: number;
+        };
         /** LookupAnswer */
         LookupAnswer: {
             /** Answer Id */
@@ -5846,6 +5935,15 @@ export interface components {
             /** Batch No */
             batch_no: number;
         };
+        /** SubtypeFacet */
+        SubtypeFacet: {
+            /** Count */
+            count: number;
+            /** Item Subtype */
+            item_subtype: string;
+            /** Label */
+            label: string;
+        };
         /** TimelineItem */
         TimelineItem: {
             /**
@@ -6000,6 +6098,17 @@ export interface components {
             under_construction: number;
             /** Year */
             year: string;
+        };
+        /** TypeFacet */
+        TypeFacet: {
+            /** Count */
+            count: number;
+            /** Item Type */
+            item_type: string;
+            /** Label */
+            label: string;
+            /** Subtypes */
+            subtypes: components["schemas"]["SubtypeFacet"][];
         };
         /** ValidationError */
         ValidationError: {
@@ -8559,6 +8668,98 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_legislation_api_legislation_get: {
+        parameters: {
+            query?: {
+                /** @description Item type. */
+                type?: ("bill" | "resolution" | "ordinance" | "ballot_measure") | null;
+                /** @description Item subtype. */
+                subtype?: ("bill" | "proposed_bill" | "constitutional_amendment" | "simple" | "joint" | "concurrent" | "resolution" | "ordinance" | "ordinance_amendment" | "rezoning" | "initiative" | "legislative_referendum" | "popular_referendum" | "other") | null;
+                /** @description Keep only items with this status. */
+                status?: ("introduced" | "pending" | "passed" | "enacted" | "failed" | "vetoed" | "qualified" | "approved_by_voters" | "rejected_by_voters") | null;
+                /** @description 2-letter code or full state name (normalized). */
+                state?: string | null;
+                /** @description Local items whose jurisdiction name matches (ILIKE). */
+                city?: string | null;
+                /** @description Exact jurisdiction id. */
+                jurisdiction_id?: string | null;
+                /** @description Local items passed by this body type. */
+                body?: ("council" | "county_commission" | "school_board" | "planning_zoning" | "committee" | "board_of_health" | "parks_recreation" | "housing_authority" | "other_board") | null;
+                /** @description Title full-text filter. */
+                q?: string | null;
+                /** @description Page size (1..100). */
+                limit?: number;
+                /** @description Pagination offset. */
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegislationListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    legislation_facets_api_legislation_facets_get: {
+        parameters: {
+            query?: {
+                /** @description Keep only items with this status. */
+                status?: ("introduced" | "pending" | "passed" | "enacted" | "failed" | "vetoed" | "qualified" | "approved_by_voters" | "rejected_by_voters") | null;
+                /** @description 2-letter code or full state name (normalized). */
+                state?: string | null;
+                /** @description Local items whose jurisdiction name matches (ILIKE). */
+                city?: string | null;
+                /** @description Exact jurisdiction id. */
+                jurisdiction_id?: string | null;
+                /** @description Local items passed by this body type. */
+                body?: ("council" | "county_commission" | "school_board" | "planning_zoning" | "committee" | "board_of_health" | "parks_recreation" | "housing_authority" | "other_board") | null;
+                /** @description Title full-text filter. */
+                q?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegislationFacetsResponse"];
                 };
             };
             /** @description Validation Error */
