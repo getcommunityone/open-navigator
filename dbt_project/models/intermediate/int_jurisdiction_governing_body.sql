@@ -19,8 +19,11 @@
         (FUNCSTAT C) is the government's home, the record people search (Nashville, Louisville,
         Indianapolis). It gets no row of its own; the county points to it with
         governing_basis = 'consolidated_city', and jurisdictions marks it is_government.
-      * No row target when neither exists (Alaska's unorganized borough, DC): governing_jurisdiction_id
+      * No row target when neither exists (Alaska's unorganized borough): governing_jurisdiction_id
         is null there.
+      * Reviewed governments that Census doesn't mark active (seed jurisdiction_government_override,
+        #2763: the District of Columbia) count as governing bodies, so Washington, DC's place points
+        to the District.
 
     Areas come from Census 1:500k cartographic boundaries (stg_census_boundary, layers place,
     cousub and county). Areas are in degrees squared: only the ratio within one place is used,
@@ -36,6 +39,8 @@ gov as (
     select jurisdiction_id, geoid, jurisdiction_type
     from j
     where funcstat in ('A', 'B', 'C')
+       -- #2763: reviewed governments Census doesn't mark active (the District of Columbia)
+       or jurisdiction_id in (select jurisdiction_id from {{ ref('jurisdiction_government_override') }})
 ),
 
 nongov_place as (
@@ -43,6 +48,7 @@ nongov_place as (
     from j
     inner join {{ ref('stg_census_boundary') }} as b on b.layer = 'place' and b.geoid = j.geoid
     where j.jurisdiction_type = 'municipality' and coalesce(j.funcstat, '') not in ('A', 'B', 'C')
+      and j.jurisdiction_id not in (select jurisdiction_id from {{ ref('jurisdiction_government_override') }})
 ),
 
 town_overlap as (

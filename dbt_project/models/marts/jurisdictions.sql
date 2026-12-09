@@ -179,7 +179,11 @@ api_ready AS (
         -- places and statistical county subdivisions (S) have no government and no website, so
         -- website coverage counts only rows where this is true.
         -- #2777: a merged city-county's balance place (Nashville, Louisville) is the government's home.
-        COALESCE(j.funcstat IN ('A', 'B', 'C'), FALSE) OR ch.jurisdiction_id IS NOT NULL AS is_government,
+        -- #2763: states are governments, and so are reviewed overrides Census doesn't mark active (DC).
+        COALESCE(j.funcstat IN ('A', 'B', 'C'), FALSE)
+            OR ch.jurisdiction_id IS NOT NULL
+            OR j.jurisdiction_type = 'state'
+            OR go.jurisdiction_id IS NOT NULL AS is_government,
 
         -- #2753: for a place with no government, the town, township or county that governs it
         -- (int_jurisdiction_governing_body). Null for governments, and where the governing body
@@ -207,6 +211,7 @@ api_ready AS (
     LEFT JOIN {{ ref('int_jurisdiction_governing_body') }} gb ON gb.jurisdiction_id = j.jurisdiction_id
     LEFT JOIN quality_filtered gq ON gq.jurisdiction_id = gb.governing_jurisdiction_id
     LEFT JOIN {{ ref('jurisdiction_display_name_override') }} dn ON dn.jurisdiction_id = j.jurisdiction_id
+    LEFT JOIN {{ ref('jurisdiction_government_override') }} go ON go.jurisdiction_id = j.jurisdiction_id
     LEFT JOIN (
         SELECT DISTINCT governing_jurisdiction_id AS jurisdiction_id
         FROM {{ ref('int_jurisdiction_governing_body') }}
