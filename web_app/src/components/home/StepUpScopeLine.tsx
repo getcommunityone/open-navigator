@@ -2,6 +2,8 @@ import type { ResolvedScope } from '../../utils/resolveStoryScope'
 
 interface Props {
   resolved: ResolvedScope
+  /** #2712 (owner): the meeting counts sit on the map's KPI strip, so the line says only why it stepped up. */
+  countOnStrip?: boolean
 }
 
 /**
@@ -10,11 +12,11 @@ interface Props {
  * the line says "too few meetings". Renders nothing when the story speaks for the place asked. The headline names
  * `resolved`'s level, so the line and the headline never name different places.
  */
-export default function StepUpScopeLine({ resolved }: Props) {
+export default function StepUpScopeLine({ resolved, countOnStrip = false }: Props) {
   if (!resolved.reason || !resolved.askedName) return null
   const shown = resolved.level === 'national' ? 'the whole country' : (resolved.stateName ?? 'the state')
   const n = resolved.askedMeetings
-  const count = n == null ? 'too few meetings' : `${n.toLocaleString('en-US')} ${n === 1 ? 'meeting' : 'meetings'}, too few`
+  const count = n == null || countOnStrip ? 'too few meetings' : `${n.toLocaleString('en-US')} ${n === 1 ? 'meeting' : 'meetings'}, too few`
   return (
     <p className="home-story-stepup" data-testid="step-up-scope" data-shown-level={resolved.level}>
       <span>

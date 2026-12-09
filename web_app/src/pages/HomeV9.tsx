@@ -127,6 +127,8 @@ html { scroll-behavior: smooth; }
 .v9 .home-outcome-line { font-size: 14px; }
 /* #2702: the card's "What happens next · Alabama" label at 14px (it was 12px), wrapping in balanced lines. */
 .v9 .home-kpi-whose { font-size: 14px; text-wrap: balance; }
+/* #2712: the national page's rows hold four-digit counts ("2,232"), so the number column is wide enough for them. */
+.v9 .home-kpi-num { flex-basis: 3.8rem; }
 /* #2635: the map's colour key at a readable size (ChartFrame draws it at 11px). */
 .v9 .home-story-map .chart-frame-legend { font-size: 14px; line-height: 1.35; }
 /* The state's county map (#1307) fits the first screen like the national map: capped by height, centred. */

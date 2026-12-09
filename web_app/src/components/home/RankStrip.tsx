@@ -12,17 +12,9 @@ export default function RankStrip({ strip, open: openProp = false }: { strip: Ra
   const [open, setOpen] = useState(openProp)
   const n = strip.bars.length
   const one = strip.among === 'counties' ? 'county' : 'state'
-  // The label sits over its bar, pulled in at the ends so it never runs past the strip.
-  const pos = strip.at >= 0 ? ((strip.at + 0.5) / n) * 100 : null
   return (
     <div className="mt-1 text-[0.8rem] leading-tight text-stone-700" data-rank-strip="">
-      {strip.label && pos != null && (
-        <div className="relative h-4">
-          <span className="absolute whitespace-nowrap font-semibold text-stone-800" style={{ left: `${pos}%`, transform: `translateX(-${pos}%)` }} data-rank-label="">
-            {strip.label}
-          </span>
-        </div>
-      )}
+      {/* #2712 (owner): no label over the highlighted bar; the card's rank line ("#14 of 30 states") already says it. */}
       <svg viewBox={`0 0 ${n * 4} 20`} className="block h-5 w-full" preserveAspectRatio="none" aria-hidden="true" data-callout-strip="">
         {strip.bars.map((b, k) => (
           <rect key={k} x={k * 4 + 0.5} width={3} y={20 - Math.max(1.5, b * 20)} height={Math.max(1.5, b * 20)} fill={k === strip.at ? RANK_INK : BAR_GREY} />

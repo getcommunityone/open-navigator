@@ -55,6 +55,13 @@ const STORY = STORIES['data-centers']!
 /** A state's map passages, in order (speakers' own words first, then the API's map-quote meetings, #1230), at most this many. */
 const QUOTES_PER_STATE = 12
 
+/** #2712 (owner): the phone's context sentence carries the national meeting count ("At 2,493 local meetings across the
+ *  country, …"). Only the sentence that opens "At local meetings" takes it; with no real count it is unchanged. */
+export function withMeetingCount(sentence: string | null, count: number): string | null {
+  if (!sentence || count <= 0 || !sentence.startsWith('At local meetings')) return sentence
+  return `At ${count.toLocaleString('en-US')} local meetings${sentence.slice('At local meetings'.length)}`
+}
+
 function pushQuote(out: Map<string, StateQuote[]>, code: string, q: StateQuote) {
   const list = out.get(code)
   if (!list) out.set(code, [q])
@@ -102,7 +109,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
   const phone = useMediaQuery(HOME_CARD_PHONE_QUERY)
   const heroLine = phone ? placeScope.resolved.heroLine : null
   const titleSaysCount = !phone && placeScope.resolved.heroLine != null
-  const dcSubhead = titleSaysCount ? null : (heroLine ?? placeScope.resolved.reason) ?? captionSubhead(dcCaption, 'data-centers', scope)
+  const dcSubhead0 = titleSaysCount ? null : (heroLine ?? placeScope.resolved.reason) ?? captionSubhead(dcCaption, 'data-centers', scope)
   const dcTopic = CAPTION_COPY['data-centers']!.topic
   // #2493: when the paragraph already gives the shown scope's meeting count ("so this shows Alabama (89 meetings)"), the grey line is not said again.
   const subheadSaysCount = (sub: string | null, basis: string | null): boolean => {
@@ -224,6 +231,9 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
     staleTime: 5 * 60_000,
     retry: 1,
   })
+  // #2712 (owner): on a phone the national map has no count title; the count leads the context sentence instead.
+  const nationalCount = phone && !scope.stateCode ? (topicStates.data?.states ?? []).reduce((a, s) => a + Math.max(0, s.meetings), 0) : 0
+  const dcSubhead = withMeetingCount(dcSubhead0, nationalCount)
   const stance = reading.stance
   const stanceQ = reading.stanceQ
   const positions = topicPositions('data-centers')
@@ -309,7 +319,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
           <HomeStoryCardBody
             textKey="data-centers"
             head={<>
-            <StepUpScopeLine resolved={placeScope.resolved} />
+            <StepUpScopeLine resolved={placeScope.resolved} countOnStrip={!phone && placeScope.resolved.level === 'state'} />
             {/* While the record loads, the headline's place is held (invisible) so the question doesn't flash first. */}
             <h1 id="home-story-dc" className={`font-display home-story-headline${isLongTitle(dcTitle) ? ' is-long' : ''}`} aria-busy={pending || undefined} style={pending ? { visibility: 'hidden' } : undefined}>
               {/* The place in the title is the place control (#1206): "[America ▾] hates data centers." */}
@@ -334,7 +344,8 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
               </Link>
             </div>
             {/* #2631: the numbers card first, then the hover card (the slot) below it. */}
-            {!phone && !mapState && factsColumn}
+            {/* #2712 (owner): on the national page the facts are compact rows, like the drilled card, so the map leads. */}
+            {!phone && !mapState && <HomeKpiRows {...factsProps} />}
             <HomeStoryDrill
               slotRef={setCardSlot}
             />

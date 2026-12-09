@@ -12,6 +12,9 @@ export interface DrilledKpis {
   countyName: string | null
   /** The county's meetings; null while the places are loading. */
   countyCount: number | null
+  /** #2712 (owner): the meetings that took a side for the area the card reads (the state, or the hovered county): the
+   *  card's own headline number, moved onto this strip so every meeting count sits in one row. "—" where none is on record. */
+  sided?: { value: string; label: string } | null
 }
 
 const fmt = (n: number | null) => (n == null ? '—' : n.toLocaleString('en-US'))
@@ -38,6 +41,12 @@ export default function DrilledMeetingKpis({ kpis, subject }: { kpis: DrilledKpi
         <span className="text-3xl font-bold leading-none text-stone-900" data-kpi-value="">{fmt(kpis.countyCount)}</span>
         <span className="mt-1 min-w-0 truncate text-sm font-normal text-stone-700" data-kpi-label="">{kpis.countyName ? `in ${kpis.countyName}` : 'in a county: point at one'}</span>
       </span>
+      {kpis.sided && (
+        <span className="inline-flex flex-col" data-kpi="sided">
+          <span className="text-3xl font-bold leading-none text-stone-900" data-kpi-value="">{kpis.sided.value}</span>
+          <span className="mt-1 text-sm font-normal text-stone-700" data-kpi-label="">{kpis.sided.label}</span>
+        </span>
+      )}
     </span>
   )
 }
