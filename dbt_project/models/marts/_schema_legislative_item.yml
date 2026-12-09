@@ -1,0 +1,257 @@
+version: 2
+
+# One list for state bills and resolutions, ballot measures and local ordinances and resolutions (#2892).
+# Decision page: web_docs/docs/development/legislative-item-model.md. Not in publish_public_serving yet (the API step adds it).
+
+models:
+  - name: legislative_item
+    description: >
+      Bills, resolutions, ordinances and ballot measures in one list. GRAIN: one row per legislative item per
+      government per source. Built from bills (classification bill, proposed bill, constitutional amendment,
+      resolution, joint resolution, concurrent resolution; appointments, nominations, proclamations, memorials and
+      bills with no state are left out), ballot_measure_result and local_legislation. status is mapped by the seed
+      legislative_item_status_map and never guessed (null when the source's words don't map). CHECKs hold the
+      type/subtype pairs, the type/status pairs and exactly one detail key matching the type.
+    config:
+      contract:
+        enforced: true
+    constraints:
+      - type: primary_key
+        columns: [legislative_item_id]
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+      - type: foreign_key
+        columns: [bill_uid]
+        to: ref('bills')
+        to_columns: [bill_uid]
+      - type: foreign_key
+        columns: [local_legislation_id]
+        to: ref('local_legislation')
+        to_columns: [local_legislation_id]
+      - type: foreign_key
+        columns: [ballot_measure_result_id]
+        to: ref('ballot_measure_result')
+        to_columns: [ballot_measure_result_id]
+      - type: check
+        name: legislative_item_type_status_ck
+        expression: >-
+          status is null
+          or (item_type in ('bill', 'ordinance') and status in ('introduced', 'pending', 'passed', 'enacted', 'failed', 'vetoed'))
+          or (item_type = 'resolution' and status in ('introduced', 'pending', 'passed', 'failed'))
+          or (item_type = 'ballot_measure' and status in ('qualified', 'approved_by_voters', 'rejected_by_voters'))
+      - type: check
+        name: legislative_item_type_subtype_ck
+        expression: >-
+          (item_type = 'bill' and item_subtype in ('bill', 'proposed_bill', 'constitutional_amendment'))
+          or (item_type = 'resolution' and item_subtype in ('simple', 'joint', 'concurrent', 'resolution'))
+          or (item_type = 'ordinance' and item_subtype in ('ordinance', 'ordinance_amendment', 'rezoning'))
+          or (item_type = 'ballot_measure' and item_subtype in ('legislative_referendum', 'initiative', 'popular_referendum', 'other'))
+      - type: check
+        name: legislative_item_one_detail_key_ck
+        expression: >-
+          (bill_uid is not null)::int + (local_legislation_id is not null)::int + (ballot_measure_result_id is not null)::int = 1
+          and ((item_type in ('bill', 'resolution') and level = 'state' and bill_uid is not null)
+               or (item_type in ('ordinance', 'resolution') and level = 'local' and local_legislation_id is not null)
+               or (item_type = 'ballot_measure' and level = 'state' and ballot_measure_result_id is not null))
+    columns:
+      - name: legislative_item_id
+        data_type: text
+        description: "md5(source | source id). Primary key."
+        constraints:
+          - type: not_null
+        data_tests: [unique, not_null]
+      - name: item_type
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['bill', 'resolution', 'ordinance', 'ballot_measure']
+      - name: item_subtype
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: level
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['state', 'local']
+      - name: jurisdiction_id
+        data_type: text
+        description: "The government (FK to jurisdictions); null when unmatched."
+      - name: state_code
+        data_type: text
+      - name: state
+        data_type: text
+      - name: identifier
+        data_type: text
+      - name: title
+        data_type: text
+      - name: summary
+        data_type: text
+      - name: status
+        data_type: text
+        description: "The shared status list; null when the source's words don't map."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['introduced', 'pending', 'passed', 'enacted', 'failed', 'vetoed', 'qualified', 'approved_by_voters', 'rejected_by_voters']
+      - name: status_raw
+        data_type: text
+        description: "The source's own words."
+      - name: introduced_date
+        data_type: date
+      - name: final_action_date
+        data_type: date
+      - name: effective_date
+        data_type: date
+      - name: source
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['bills', 'ballot_measure_result', 'local_legislation']
+      - name: source_url
+        data_type: text
+      - name: bill_uid
+        data_type: text
+      - name: local_legislation_id
+        data_type: text
+      - name: ballot_measure_result_id
+        data_type: text
+
+unit_tests:
+  - name: legislative_item_from_bills
+    description: >
+      Classification gives type and subtype (joint resolution is a joint resolution, proposed bill a proposed_bill);
+      the last action's words give the status ("Signed by Governor" enacted, "Died in committee" failed, "Introduced
+      in House" introduced, "Passed 1st reading" pending, "Session sine die" null); a resolution signed is passed,
+      never enacted; an appointment, a proclamation and a bill with no state are left out.
+    model: legislative_item
+    given:
+      - input: ref('bills')
+        rows:
+          - {bill_uid: b1, classification: '["bill"]', identifier: HB 1, title: A bill, state_code: AL, jurisdiction_id: AL, latest_action_date: 2026-03-01, latest_action_description: 'Signed by Governor.'}
+          - {bill_uid: b2, classification: '["joint resolution"]', identifier: HJR 2, title: A joint resolution, state_code: AL, jurisdiction_id: AL, latest_action_date: 2026-03-02, latest_action_description: 'Governor signed'}
+          - {bill_uid: b3, classification: '["proposed bill"]', identifier: PB 3, title: Proposed, state_code: AL, jurisdiction_id: AL, latest_action_date: 2026-03-03, latest_action_description: 'Died in committee'}
+          - {bill_uid: b4, classification: '["appointment"]', identifier: A 4, title: An appointment, state_code: AL, jurisdiction_id: AL, latest_action_date: 2026-03-04, latest_action_description: 'Confirmed'}
+          - {bill_uid: b5, classification: '["constitutional amendment"]', identifier: CA 5, title: Amendment, state_code: AL, jurisdiction_id: AL, latest_action_date: 2026-03-05, latest_action_description: 'Passed 1st reading'}
+          - {bill_uid: b6, classification: '["resolution"]', identifier: SR 6, title: A resolution, state_code: AL, jurisdiction_id: AL, latest_action_date: 2026-03-06, latest_action_description: 'Introduced in Senate'}
+          - {bill_uid: b7, classification: '["bill"]', identifier: HB 7, title: Sine die, state_code: AL, jurisdiction_id: AL, latest_action_date: 2026-03-07, latest_action_description: 'Session sine die'}
+          - {bill_uid: b8, classification: '["bill"]', identifier: HR 8, title: Congress bill, state_code: null, jurisdiction_id: null, latest_action_date: 2026-03-08, latest_action_description: 'Introduced'}
+          - {bill_uid: b9, classification: '["concurrent resolution"]', identifier: SCR 9, title: Concurrent, state_code: AL, jurisdiction_id: AL, latest_action_date: 2026-03-09, latest_action_description: 'Adopted'}
+      - input: ref('ballot_measure_result')
+        format: sql
+        rows: select null::text as ballot_measure_result_id, null::text as state_code, null::text as state, null::text as measure_title,
+                     null::text as measure_summary, null::text as measure_type, null::text as ballot_label, null::boolean as passed,
+                     null::boolean as is_upcoming, null::date as election_date, null::text as source_url where false
+      - input: ref('local_legislation')
+        format: sql
+        rows: select null::text as local_legislation_id, null::text as item_type, null::text as item_subtype, null::text as jurisdiction_id,
+                     null::text as state_code, null::text as state, null::text as identifier, null::text as title, null::text as status,
+                     null::text as status_raw, null::date as introduced_date, null::date as final_action_date, null::text as source_url where false
+      - input: ref('legislative_item_status_map')
+        format: sql
+        rows: &status_map |
+          select * from (values
+            ('bills', 10, 'regex', '\m(vetoed|veto sustained)\M', 'vetoed'),
+            ('bills', 20, 'regex', '\m(signed by (the )?governor|governor signed|approved by (the )?governor|chapter number assigned|chaptered|became law|public act no|effective date|effective immediately|enacted under article)\M', 'enacted'),
+            ('bills', 25, 'regex', '^(enacted|signed|act \d|public act)\M', 'enacted'),
+            ('bills', 30, 'regex', '\m(failed|died|defeated|rejected|postponed indefinitely|indefinitely postponed|withdrawn|tabled indefinitely|enacting clause stricken)\M|\(dead\)', 'failed'),
+            ('bills', 40, 'regex', '\m(introduced and adopted|read and adopted|resolution adopted|adopted|reported enrolled|enrolled|concurred|agreed to|passed)\M(?! (1st|first|2nd|second) reading)', 'passed'),
+            ('bills', 50, 'regex', '(\m(passed |read )?(1st|first|2nd|second) read(ing|ers)\M|\mref(er\w*|\.)?\M|^to (house|senate)|committee|rules\M|placed on (file|calendar)|carried over|read second|third reading|\mreptd\M|\mre-?referred\M)', 'pending'),
+            ('bills', 60, 'regex', '\m(introduced|filed|prefiled|pre-filed|read first time)\M', 'introduced'),
+            ('ballot_measure_result', 10, 'exact', 'passed:true', 'approved_by_voters'),
+            ('ballot_measure_result', 20, 'exact', 'passed:false', 'rejected_by_voters'),
+            ('ballot_measure_result', 30, 'exact', 'upcoming', 'qualified'),
+            ('local_legislation', 10, 'exact', 'introduced', 'introduced'),
+            ('local_legislation', 20, 'exact', 'pending', 'pending'),
+            ('local_legislation', 30, 'exact', 'passed', 'passed'),
+            ('local_legislation', 40, 'exact', 'enacted', 'enacted'),
+            ('local_legislation', 50, 'exact', 'failed', 'failed'),
+            ('local_legislation', 60, 'exact', 'vetoed', 'vetoed')
+          ) as t(source, priority, match_type, raw_status, status)
+      - input: ref('jurisdictions')
+        format: sql
+        rows: |
+          select 'AL'::text as jurisdiction_id, 'Alabama'::text as name, 'state'::text as jurisdiction_type
+    expect:
+      rows:
+        - {bill_uid: b1, item_type: bill, item_subtype: bill, level: state, state: Alabama, status: enacted, final_action_date: 2026-03-01}
+        - {bill_uid: b2, item_type: resolution, item_subtype: joint, level: state, state: Alabama, status: passed, final_action_date: 2026-03-02}
+        - {bill_uid: b3, item_type: bill, item_subtype: proposed_bill, level: state, state: Alabama, status: failed, final_action_date: 2026-03-03}
+        - {bill_uid: b5, item_type: bill, item_subtype: constitutional_amendment, level: state, state: Alabama, status: pending, final_action_date: null}
+        - {bill_uid: b6, item_type: resolution, item_subtype: simple, level: state, state: Alabama, status: introduced, final_action_date: null}
+        - {bill_uid: b7, item_type: bill, item_subtype: bill, level: state, state: Alabama, status: null, final_action_date: null}
+        - {bill_uid: b9, item_type: resolution, item_subtype: concurrent, level: state, state: Alabama, status: passed, final_action_date: 2026-03-09}
+
+  - name: legislative_item_from_ballot_measures
+    description: >
+      Subtype from measure_type (anything else is other); status from the vote: passed is approved_by_voters, not
+      passed is rejected_by_voters, an upcoming measure is qualified, a past one with no result stays null.
+    model: legislative_item
+    given:
+      - input: ref('bills')
+        rows: []
+      - input: ref('ballot_measure_result')
+        format: sql
+        rows: |
+          select * from (values
+            ('m1', 'CA', 'California', date '2026-11-03', 'Prop 1', 'Initiative', 'Prop 1', true, false, null::text, null::text),
+            ('m2', 'CA', 'California', date '2026-11-03', 'Prop 2', 'Legislative Referendum', 'Prop 2', false, false, null::text, null::text),
+            ('m3', 'CA', 'California', date '2028-11-07', 'Prop 3', 'Popular Referendum', 'Prop 3', null::boolean, true, null::text, null::text),
+            ('m4', 'CA', 'California', date '2024-11-05', 'Prop 4', 'Constitutional Revision Commission', 'Prop 4', null::boolean, false, null::text, null::text)
+          ) as t(ballot_measure_result_id, state_code, state, election_date, measure_title, measure_type, ballot_label, passed, is_upcoming, measure_summary, source_url)
+      - input: ref('local_legislation')
+        format: sql
+        rows: select null::text as local_legislation_id, null::text as item_type, null::text as item_subtype, null::text as jurisdiction_id,
+                     null::text as state_code, null::text as state, null::text as identifier, null::text as title, null::text as status,
+                     null::text as status_raw, null::date as introduced_date, null::date as final_action_date, null::text as source_url where false
+      - input: ref('legislative_item_status_map')
+        format: sql
+        rows: *status_map
+      - input: ref('jurisdictions')
+        format: sql
+        rows: select 'CA'::text as jurisdiction_id, 'California'::text as name, 'state'::text as jurisdiction_type
+    expect:
+      rows:
+        - {ballot_measure_result_id: m1, item_type: ballot_measure, item_subtype: initiative, level: state, jurisdiction_id: CA, status: approved_by_voters}
+        - {ballot_measure_result_id: m2, item_type: ballot_measure, item_subtype: legislative_referendum, level: state, jurisdiction_id: CA, status: rejected_by_voters}
+        - {ballot_measure_result_id: m3, item_type: ballot_measure, item_subtype: popular_referendum, level: state, jurisdiction_id: CA, status: qualified}
+        - {ballot_measure_result_id: m4, item_type: ballot_measure, item_subtype: other, level: state, jurisdiction_id: CA, status: null}
+
+  - name: legislative_item_from_local_legislation
+    description: >
+      A local ordinance keeps its subtype and status and points at local_legislation_id; a local resolution has
+      subtype resolution and level local.
+    model: legislative_item
+    given:
+      - input: ref('bills')
+        rows: []
+      - input: ref('ballot_measure_result')
+        format: sql
+        rows: select null::text as ballot_measure_result_id, null::text as state_code, null::text as state, null::text as measure_title,
+                     null::text as measure_summary, null::text as measure_type, null::text as ballot_label, null::boolean as passed,
+                     null::boolean as is_upcoming, null::date as election_date, null::text as source_url where false
+      - input: ref('local_legislation')
+        rows:
+          - {local_legislation_id: l1, item_type: ordinance, item_subtype: rezoning, jurisdiction_id: null, state_code: AL, state: Alabama, identifier: 'Ordinance 4', title: Rezone, status: passed, status_raw: adopted, introduced_date: 2026-01-05, final_action_date: 2026-02-02}
+          - {local_legislation_id: l2, item_type: resolution, item_subtype: resolution, jurisdiction_id: null, state_code: AL, state: Alabama, identifier: 'Resolution 9', title: Fees, status: failed, status_raw: denied, introduced_date: 2026-01-05, final_action_date: 2026-01-05}
+      - input: ref('legislative_item_status_map')
+        format: sql
+        rows: *status_map
+      - input: ref('jurisdictions')
+        format: sql
+        rows: select 'AL'::text as jurisdiction_id, 'Alabama'::text as name, 'state'::text as jurisdiction_type
+    expect:
+      rows:
+        - {local_legislation_id: l1, item_type: ordinance, item_subtype: rezoning, level: local, status: passed, bill_uid: null}
+        - {local_legislation_id: l2, item_type: resolution, item_subtype: resolution, level: local, status: failed, bill_uid: null}
