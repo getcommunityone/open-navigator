@@ -25,6 +25,7 @@ import { useTopicStories } from '../../hooks/useTopicStories'
 import { prefetchStoryScope, useStoryScope } from '../../hooks/useStoryScope'
 import { stateMapTopologyQuery, type StateQuote } from './StoryStatesMap'
 import HomeStoryMap from './HomeStoryMap'
+import { buildTopicMapProps } from './topicMapProps'
 import { HomeKpiRows } from './HomeOutcomesScroller'
 import { useInsightYears } from '../chart/useInsightYears'
 import { useInsightHeatConcern } from '../chart/useInsightHeatConcern'
@@ -234,8 +235,6 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
   // #2712 (owner): on a phone the national map has no count title; the count leads the context sentence instead.
   const nationalCount = phone && !scope.stateCode ? (topicStates.data?.states ?? []).reduce((a, s) => a + Math.max(0, s.meetings), 0) : 0
   const dcSubhead = withMeetingCount(dcSubhead0, nationalCount)
-  const stance = reading.stance
-  const stanceQ = reading.stanceQ
   const positions = topicPositions('data-centers')
   const quotes = useMemo(() => {
     const out = new Map<string, StateQuote[]>()
@@ -362,56 +361,26 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
                 mapState={mapState ?? null}
                 onMapState={(code) => (code ? mapDrill.open(code) : mapToCountry())}
                 bar={mapState ? <MapDrillBar stateCode={mapState} onCountry={mapToCountry} storyHref={mapOnly ? `/stories/data-centers?state=${encodeURIComponent(mapState)}&screen=overview` : null} /> : null}
-                squares={{
-                  siteLayer: true,
-                  revealFullGrid: true,
-                  phoneStateRow: true,
-                  onDrillStart: (code) => prefetchStoryScope(qc, 'data-centers', code, null, topicId),
-                  insightExtras: { years: dcYears, ...dcHeatConcern },
-                  byState: topicStates.data?.states,
-                  quotes,
-                  stance: stance && stance.length > 0 ? stance : undefined,
-                  stanceLoading: stanceQ.isLoading,
-                  stanceUnit: 'meetings',
-                  positions,
-                  positionReading: reading.positionReading,
-                  compareControl: reading.compareControl,
-                  readingNotes: reading.readingNotes,
-                  // The count for the scope in effect, the one the paragraph above prints (#1760).
-                  officialsTotal: dcFacts.data?.disagreement_meetings ?? null,
+                {...buildTopicMapProps({
+                  slug: 'data-centers',
+                  subject: dcTopic,
+                  mapState: mapState ?? null,
                   highlight: scope.stateCode ?? null,
-                  href: (code) => `/stories/data-centers?state=${encodeURIComponent(code)}&screen=overview`,
-                  strongVerbNote: strongVerbNote('data-centers'),
-                  cardSlot,
-                }}
-                shape={{
-                  topicSlug: 'data-centers',
-                  // #2484: the what-happens-next rows in the drilled state's place card.
-                  kpis: mapState ? <HomeKpiRows topic={story} subject={dcTopic} stateCode={mapState} city={scope.stateCode === mapState ? asked.city ?? null : null} label={STATE_CODE_TO_NAME[mapState] ?? mapState} dataCenterStory hideMeetingsCount={placeScope.resolved.reason && placeScope.resolved.askedName ? placeScope.resolved.askedMeetings ?? null : null} /> : undefined,
                   // #2468: the county of the city in the URL is marked even when the story steps up to the state.
                   scopeCity: scope.stateCode && scope.stateCode === mapState ? asked.city ?? null : null,
-                  calloutInSlot: Boolean(mapState),
-                  siteLayer: true,
                   byState: topicStates.data?.states,
                   quotes,
-                  stance: stance && stance.length > 0 ? stance : undefined,
-                  stanceLoading: stanceQ.isLoading,
-                  subject: dcTopic,
-                  positions,
-                  positionReading: reading.positionReading,
-                  side: reading.side,
-                  compare: reading.compare,
-                  neutral: reading.choice.neutral,
-                  officialsValidated: reading.officialsValidated,
-                  divergence: reading.divergence,
-                  proposition: reading.propositionParam,
-                  compareControl: reading.compareControl,
-                  readingNotes: reading.readingNotes,
-                  strongVerbNote: strongVerbNote('data-centers'),
-                  highlight: scope.stateCode ?? null,
                   cardSlot,
                   href: (code) => `/stories/data-centers?state=${encodeURIComponent(code)}&screen=overview`,
-                }}
+                  strongVerbNote: strongVerbNote('data-centers'),
+                  reading,
+                  positions,
+                  insightExtras: { years: dcYears, ...dcHeatConcern },
+                  // The count for the scope in effect, the one the paragraph above prints (#1760).
+                  officialsTotal: dcFacts.data?.disagreement_meetings ?? null,
+                  onDrillStart: (code) => prefetchStoryScope(qc, 'data-centers', code, null, topicId),
+                  rows: { city: scope.stateCode === mapState ? asked.city ?? null : null, dataCenterStory: true, hideMeetingsCount: placeScope.resolved.reason && placeScope.resolved.askedName ? placeScope.resolved.askedMeetings ?? null : null },
+                })}
               />
               </>
             )}

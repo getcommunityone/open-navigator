@@ -1,7 +1,7 @@
 import HomeStoryCardBody from './HomeStoryCardBody'
 import { HOME_CARD_QUERY } from '../../utils/homeWindow'
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { fetchTopicStates } from '../../api/topics'
 import type { YoyResponse, YoyTopic } from '../../api/topicsYoy'
@@ -14,6 +14,8 @@ import MapDrillBar from '../stance/MapDrillBar'
 import { useMapDrill } from '../../hooks/useMapDrill'
 import type { StateQuote } from './StoryStatesMap'
 import HomeStoryMap from './HomeStoryMap'
+import { buildTopicMapProps } from './topicMapProps'
+import { useTopicReading } from '../../hooks/useTopicReading'
 import { HomeStoryDrill } from './HomeTopicStoryCard'
 import { TopicSelect, type TopicControl } from './HomeStoryTitle'
 import '../../styles/story-actions.css'
@@ -46,6 +48,8 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
   const place = city ? `${city}, ${stateCode}` : (scope.state ?? 'America')
   const subject = topic.name.toLowerCase()
   const [openPlace, setOpenPlace] = useState(false)
+  const [sp, setSp] = useSearchParams()
+  const reading = useTopicReading({ topicId: topic.topic_id, sp, setSp })
   const states = useQuery({
     queryKey: ['topic-story', topic.topic_id, 'states', 3],
     queryFn: () => fetchTopicStates(topic.topic_id, { quotes_per_state: 3 }),
@@ -155,32 +159,21 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
             mapState={mapState}
             onMapState={(code) => (code ? mapDrill.open(code) : mapToCountry())}
             bar={mapState ? <MapDrillBar stateCode={mapState} onCountry={mapToCountry} storyHref={mapOnly ? where(mapState) : null} linkWords={`See ${STATE_CODE_TO_NAME[mapState] ?? mapState}’s meetings`} /> : null}
-            squares={{
-              revealFullGrid: true,
-              phoneStateRow: true,
-              strongVerbNote: strongVerbNote(topic.slug),
-              byState: states.data?.states,
-              quotes,
-              highlight: stateCode ?? null,
-              href: where,
+            {...buildTopicMapProps({
+              slug: topic.slug,
               subject,
-              stanceUnit: 'meetings',
-              cardSlot,
-            }}
-            shape={{
-              topicSlug: topic.slug,
+              mapState,
+              highlight: stateCode ?? null,
               scopeCity: stateCode && stateCode === mapState ? city ?? null : null,
               byState: states.data?.states,
               quotes,
-              subject,
-              side: 'public',
-              compare: 'all',
-              neutral: 'exclude',
-              officialsValidated: false,
-              highlight: stateCode ?? null,
               cardSlot,
               href: where,
-            }}
+              strongVerbNote: strongVerbNote(topic.slug),
+              // #2717: the same county reading the story cards use; where none is served the counties stay grey by meetings.
+              reading,
+              rows: { city: stateCode && stateCode === mapState ? city ?? null : null },
+            })}
           />
         )}
       </div>

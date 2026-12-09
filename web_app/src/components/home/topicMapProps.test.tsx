@@ -1,0 +1,64 @@
+import { describe, expect, it, vi } from 'vitest'
+import { isValidElement } from 'react'
+import { buildTopicMapProps, type TopicMapInput } from './topicMapProps'
+
+const base = (over: Partial<TopicMapInput> = {}): TopicMapInput => ({
+  slug: 'jobs-and-workforce',
+  subject: 'jobs and workforce',
+  mapState: null,
+  highlight: null,
+  scopeCity: null,
+  byState: [{ state_code: 'AL', state: 'Alabama', meetings: 1126 }],
+  quotes: new Map(),
+  cardSlot: null,
+  href: (c) => `/stories/jobs-and-workforce?state=${c}&screen=overview`,
+  strongVerbNote: null,
+  ...over,
+})
+const reading = {
+  positionReading: null, side: 'public', compare: 'all', choice: { neutral: 'exclude' }, officialsValidated: true, divergence: null, propositionParam: undefined, compareControl: null, readingNotes: null, stance: [], stanceQ: { isLoading: false },
+} as unknown as NonNullable<TopicMapInput['reading']>
+
+describe('one props builder for every home topic map (#2717)', () => {
+  it('a topic that is not data centers drills the same way: the numbers rows, the hover card in the slot, the prefetch', () => {
+    const onDrillStart = vi.fn()
+    const { squares, shape } = buildTopicMapProps(base({ mapState: 'AL', reading, onDrillStart }))
+    expect(isValidElement(shape.kpis)).toBe(true)
+    expect(shape.calloutInSlot).toBe(true)
+    expect(shape.subject).toBe('jobs and workforce')
+    expect(shape.byState).toEqual(squares.byState)
+    squares.onDrillStart?.('AL')
+    expect(onDrillStart).toHaveBeenCalledWith('AL')
+  })
+  it('the national level has no rows and no callout in the slot', () => {
+    const { shape } = buildTopicMapProps(base({ reading }))
+    expect(shape.kpis).toBeUndefined()
+    expect(shape.calloutInSlot).toBe(false)
+  })
+  it('a topic with no reading is grey by meetings (public side, all, neutral excluded), never invented shades', () => {
+    const { shape } = buildTopicMapProps(base({ mapState: 'AL' }))
+    expect(shape.side).toBe('public')
+    expect(shape.compare).toBe('all')
+    expect(shape.neutral).toBe('exclude')
+    expect(shape.officialsValidated).toBe(false)
+    expect(shape.stance).toBeUndefined()
+    expect(isValidElement(shape.kpis)).toBe(true)
+  })
+  it('with a reading the shape takes its side, compare and neutral choice', () => {
+    const { shape } = buildTopicMapProps(base({ mapState: 'AL', reading: { ...reading, side: 'officials', compare: 'divergence' } as never }))
+    expect(shape.side).toBe('officials')
+    expect(shape.compare).toBe('divergence')
+  })
+  it('every card passes the same set of props, with or without a reading', () => {
+    const withR = buildTopicMapProps(base({ mapState: 'AL', reading }))
+    const without = buildTopicMapProps(base({ mapState: 'AL' }))
+    expect(Object.keys(without.shape).sort()).toEqual(Object.keys(withR.shape).sort())
+    expect(Object.keys(without.squares).sort()).toEqual(Object.keys(withR.squares).sort())
+  })
+  it('only data centers show the sites layer, only plate readers the cameras', () => {
+    expect(buildTopicMapProps(base({ slug: 'data-centers' })).shape.siteLayer).toBe(true)
+    expect(buildTopicMapProps(base()).shape.siteLayer).toBe(false)
+    expect(buildTopicMapProps(base({ slug: 'license-plate-readers' })).shape.cameraLayer).toBe(true)
+    expect(buildTopicMapProps(base()).shape.cameraLayer).toBe(false)
+  })
+})

@@ -1,0 +1,111 @@
+import type { ReactNode } from 'react'
+import { HomeKpiRows } from './HomeOutcomesScroller'
+import type { ShapeProps, SquaresProps } from './HomeStoryMap'
+import type { TopicReading } from '../../hooks/useTopicReading'
+import type { TopicPositions } from '../../utils/topicPositions'
+import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
+
+/**
+ * #2717 (owner, 8 Dec 2026: "the logic for all the topics to work similarly"): the props every home topic card hands its
+ * map (`HomeStoryMap`), built in one place, so the data center card, the topic story cards and the candidate topic card
+ * cannot drift apart. National squares drill into the state's counties, shaded by the topic's reading (grey by meetings
+ * where the topic has none, per map-colour-rule.md), with the meeting KPIs (#2716), the county hover card, the numbers card
+ * rows in the slot, and the locations layer where the topic has one. A card that has no reading yet (a candidate topic)
+ * passes none, and the counties stay grey by meetings: nothing is invented.
+ */
+export interface TopicMapInput {
+  slug: string
+  /** The topic as a short lowercase phrase ("jobs and workforce"). */
+  subject: string
+  /** The state the map is drilled into (the URL's `map_state`, else the page's own state), or null for the country. */
+  mapState: string | null
+  /** The state of the page's scope, marked on the national map. */
+  highlight: string | null
+  /** The page's city, only when it lies in the drilled state (its county is outlined). */
+  scopeCity: string | null
+  byState: SquaresProps['byState']
+  quotes: SquaresProps['quotes']
+  cardSlot: HTMLElement | null
+  href: (code: string) => string
+  strongVerbNote: string | null
+  /** The topic's reading (side, compare, stance); absent: grey by meetings. */
+  reading?: Pick<TopicReading, 'positionReading' | 'side' | 'compare' | 'choice' | 'officialsValidated' | 'divergence' | 'propositionParam' | 'compareControl' | 'readingNotes' | 'stance' | 'stanceQ'>
+  positions?: TopicPositions
+  /** The title's extra findings and the paragraph's own count (data center and story cards). */
+  insightExtras?: SquaresProps['insightExtras']
+  officialsTotal?: number | null
+  /** A state is pointed at: warm what the story's scope needs. */
+  onDrillStart?: (code: string) => void
+  /** The numbers card rows for the drilled state's place card; the builder renders them for `mapState`. */
+  rows?: { city?: string | null; dataCenterStory?: boolean; hideMeetingsCount?: number | null }
+}
+
+export function buildTopicMapProps(i: TopicMapInput): { squares: SquaresProps; shape: ShapeProps } {
+  const r = i.reading
+  const stance = r?.stance && r.stance.length > 0 ? r.stance : undefined
+  const siteLayer = i.slug === 'data-centers'
+  const cameraLayer = i.slug === 'license-plate-readers'
+  const kpis: ReactNode = i.mapState ? (
+    <HomeKpiRows
+      topic={i.slug}
+      subject={i.subject}
+      stateCode={i.mapState}
+      city={i.rows?.city ?? null}
+      label={STATE_CODE_TO_NAME[i.mapState] ?? i.mapState}
+      dataCenterStory={Boolean(i.rows?.dataCenterStory)}
+      hideMeetingsCount={i.rows?.hideMeetingsCount ?? null}
+    />
+  ) : undefined
+  const squares: SquaresProps = {
+    siteLayer,
+    cameraLayer,
+    revealFullGrid: true,
+    phoneStateRow: true,
+    onDrillStart: i.onDrillStart,
+    strongVerbNote: i.strongVerbNote,
+    insightExtras: i.insightExtras,
+    byState: i.byState,
+    quotes: i.quotes,
+    highlight: i.highlight,
+    href: i.href,
+    // The data center card has always spoken in the squares' own default subject ("a data center"); keep its wording.
+    subject: siteLayer ? undefined : i.subject,
+    stance,
+    stanceLoading: r?.stanceQ.isLoading ?? false,
+    officialsTotal: i.officialsTotal ?? null,
+    stanceUnit: 'meetings',
+    positions: i.positions,
+    positionReading: r?.positionReading,
+    compareControl: r?.compareControl,
+    readingNotes: r?.readingNotes,
+    cardSlot: i.cardSlot,
+  }
+  const shape: ShapeProps = {
+    topicSlug: i.slug,
+    kpis,
+    scopeCity: i.scopeCity,
+    calloutInSlot: Boolean(i.mapState),
+    siteLayer,
+    cameraLayer,
+    byState: i.byState,
+    quotes: i.quotes,
+    stance,
+    stanceLoading: r?.stanceQ.isLoading ?? false,
+    subject: i.subject,
+    positions: i.positions,
+    positionReading: r?.positionReading,
+    side: r?.side ?? 'public',
+    compare: r?.compare ?? 'all',
+    neutral: r?.choice.neutral ?? 'exclude',
+    officialsValidated: r?.officialsValidated ?? false,
+    divergence: r?.divergence,
+    proposition: r?.propositionParam,
+    compareControl: r?.compareControl,
+    readingNotes: r?.readingNotes,
+    strongVerbNote: i.strongVerbNote,
+    highlight: i.highlight,
+    cardSlot: i.cardSlot,
+    href: i.href,
+  }
+  return { squares, shape }
+}
