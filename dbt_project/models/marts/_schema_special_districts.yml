@@ -75,6 +75,23 @@ models:
           The district's website from the Census list, scheme added when missing. Null when the Census lists none,
           or lists a social or directory site, or a URL shared by 3 or more units (a management firm or association).
         data_type: varchar
+      - name: is_tracked
+        description: >
+          True for a district we track for meetings, decisions and boards (#2874): it has its own website and a
+          function residents deal with (everything but cemeteries, mortgage credit, industrial development,
+          miscellaneous commercial, parking, corrections and reclamation).
+        data_type: boolean
+        constraints:
+          - type: not_null
+        data_tests: [not_null]
+      - name: full_time_employees
+        description: >
+          Full-time staff in the latest Census employment survey (ASPEP) year that covered the district. Null = not
+          surveyed (ASPEP samples districts outside census years), not zero staff. Used to rank work, not to track.
+        data_type: integer
+      - name: employees_survey_year
+        description: "ASPEP survey year of full_time_employees."
+        data_type: integer
       - name: source_year
         description: "Census of Governments year (2022)."
         data_type: integer

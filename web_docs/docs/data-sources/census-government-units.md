@@ -42,7 +42,7 @@ The workbook is read with the standard library (no new dependency) and upserted 
 ## Special districts in dbt (#2872)
 
 - `staging.stg_census__government_unit` types the columns, splits function codes from names, and cleans websites.
-- `gold.special_districts`: one row per active special district (39,313), PK
+- `gold.special_districts`: one row per active special district (39,313; 10,361 tracked, see [Which special districts we track](../development/special-districts-tracking.md)), PK
   `jurisdiction_id = 'special_district_' || census_gov_id`, with `district_function_code` and `district_function`,
   `state_code`, and `county_jurisdiction_id`, an FK to `jurisdictions` for the county of the mailing address (not the
   whole service area). 10,605 have their own website. It isn't published to `public` yet (#2873), and the districts
