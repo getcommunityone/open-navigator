@@ -57,6 +57,22 @@ outbound link with its anchor text, so county and city website URLs can be match
 Some states cannot be crawled this way: a 403 on robots.txt or the page stops the host, and several USAGov seed links
 are stale (404) or script-built (Texas TML). Those states are listed in the issue with follow-ups.
 
+**Off the VPN when blocked (#2555).** This machine's traffic goes through a VPN, and many government sites refuse
+data-center addresses. A host that answers a 403, shows a bot check, or drops the connection over the VPN gets one plain
+request from the home line, still as `open-navigator`. If that works, the host stays on the home line for the run. If
+the home line is refused too, the crawl stops for that host: no browser identity and no headless browser. Google,
+YouTube and Gemini hosts never use the home line.
+
+Re-run on 8 December 2026:
+
+| State | VPN | Home line | Result |
+|---|---|---|---|
+| OR | connection dropped | 200 | 88 pages |
+| AK | connection dropped | 200 | 5 pages |
+| MA, NH, TN, IL, MI, SD | 403 on robots.txt | 403 | stopped; use another official source |
+| MS, NY, SC | 403 on the page | 403 | stopped |
+| CT, NE | connection failed | failed | stopped |
+
 ## Phase 2: directories that list officials
 
 Where a directory lists the officeholders, a per-site reader loads them. Alabama is done:
