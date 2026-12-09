@@ -61,7 +61,7 @@ import { cardCountsLine, stateCountsLine } from './stateCountsLine'
 import { coverageCase, coverageCaseLine } from '../../utils/coverageCase'
 import { useStateCoverage } from '../../hooks/useStateCoverage'
 import { restrictsTopic } from '../../utils/propositionColor'
-import MeetingCountTitle from './MeetingCountTitle'
+import MapMeetingKpis, { nationalKpis } from './MapMeetingKpis'
 import type { ColourWords } from '../../utils/allQuestionsWords'
 import { DIVERGENCE_COLORS, NOT_CHECKED, readingColor, topicReadingKey } from './readingKey'
 import NotCheckedPattern from './NotCheckedPattern'
@@ -863,7 +863,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   // or the hovered state's while one is hovered; the same number as the panel's Meetings row. Story pages keep the finding.
   const hoverState = hover != null ? boxes[hover]?.code ?? null : null
   const countTitle = plainDrill ? (
-    <MeetingCountTitle count={hoverState ? meetings.get(hoverState) ?? 0 : stateTotal} subject={subjectPlural} place={hoverState ? stateName(hoverState) : null} />
+    <MapMeetingKpis subject={subjectPlural} kpis={nationalKpis(stateTotal, hoverState ? stateName(hoverState) : null, hoverState ? meetings.get(hoverState) ?? 0 : null)} />
   ) : null
   const title = countTitle ?? (insight.kind === 'none' ? `Meetings where ${subject} came up, by state` : insight.title)
   // #2080: the question every colour is for or against, first.

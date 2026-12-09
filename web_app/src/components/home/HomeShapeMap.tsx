@@ -12,8 +12,7 @@ import { STATE_FIPS_TO_CODE } from '../../utils/stateFips'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import { HOUSE_THEME } from '../../utils/houseTheme'
 import { restrictsTopic } from '../../utils/propositionColor'
-import MeetingCountTitle from './MeetingCountTitle'
-import DrilledMeetingKpis, { countyKpiCount } from './DrilledMeetingKpis'
+import MapMeetingKpis, { countyKpiCount, drilledKpis, nationalKpis } from './MapMeetingKpis'
 import { calloutQuestion } from './calloutQuestion'
 import type { ColourWords } from '../../utils/allQuestionsWords'
 import { sumStances, speakersOf } from '../../utils/boxSplit'
@@ -567,17 +566,16 @@ export default function HomeShapeMap(p: Props) {
   // #2592: the title leads with the scope's meeting count (the panel's Meetings row): the drilled state's, else the hovered
   // state's on the national shapes, else the nation's (the states' sum). No count: today's words.
   const titleState = mapState ?? (hover?.kind === 'state' ? hover.id : null)
-  const titleCount = titleState ? meetings.get(titleState) ?? null : byState ? (byState ?? []).reduce((a, s) => a + Math.max(0, s.meetings), 0) : null
   // #2665: a drilled state's title is two numbers, the state's meetings and the hovered (else the page's own) county's.
   const kpiCounty = hover?.kind === 'county' ? hover.id : mine?.county ?? null
   const countySum = [...countyMeetings.values()].reduce((a, n) => a + n, 0)
   const title = mapState ? (
-    <DrilledMeetingKpis
+    <MapMeetingKpis
       subject={subject}
-      kpis={{ stateName: stateName(mapState), stateCount: meetings.get(mapState) ?? null, countyName: kpiCounty ? countyLabel(kpiCounty) : null, countyCount: countyKpiCount(placesReady, kpiCounty, countyMeetings) }}
+      kpis={drilledKpis({ stateName: stateName(mapState), stateCount: meetings.get(mapState) ?? null, countyName: kpiCounty ? countyLabel(kpiCounty) : null, countyCount: countyKpiCount(placesReady, kpiCounty, countyMeetings) })}
     />
   ) : (
-    <MeetingCountTitle count={titleCount} subject={subject} place={titleState ? stateName(titleState) : null} />
+    <MapMeetingKpis subject={subject} kpis={nationalKpis(byState ? byState.reduce((a, s) => a + Math.max(0, s.meetings), 0) : null, titleState ? stateName(titleState) : null, titleState ? meetings.get(titleState) ?? 0 : null)} />
   )
 
   // The notes under the map. Never "no public comments took a side" for a state the national map coloured.

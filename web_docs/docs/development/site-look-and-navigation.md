@@ -83,3 +83,11 @@ a ZIP field (`AddressLookup`'s ZIP mode, the same `resolveZipToChoices`). With a
 tap each way. It folds in #1285's phone "× National" and uses the same `?scope=national` on Home. Narrow phones drop the
 "Open Navigator" name, keeping the C1 mark, so the selector and the menu button fit at 390px. Details:
 [Site navigation](../guides/site-navigation.md#phone-header-place-selector).
+
+## Decision (8 Dec 2026, #2716): one meeting-count pair above every home topic map
+
+Every home topic map, national and drilled, opens with the same two big numbers in one row (`MapMeetingKpis`). National: the
+nation's meetings and the pointed-at state's ("2,493 meetings nationwide" and "128 in North Carolina"; with nothing pointed at,
+"—" and "point at a state"). Drilled: the state's meetings and the pointed-at (else the page's own) county's. Each number is the
+map's own count, "—" while it loads, never a guess. The title takes the full row and never wraps, so the map does not move on
+hover (#2706). On a phone the pair shows and the map's top stays above 45% of the screen (#2518).
