@@ -117,3 +117,10 @@ def test_name_match_repairs_mojibake_and_entities():
 
     assert name_in_text("Bayam\u00c3\u00b3n municipio", "Municipio de Bayam&oacute;n")
     assert name_in_text("R\u00c3\u00ado Grande municipio", "Bienvenidos a Río Grande")
+
+
+def test_bot_check_page_is_detected():
+    from ingestion.website_lookup.verify import is_bot_check
+
+    assert is_bot_check("<html><title>One moment, please...</title> Ponce</html>")
+    assert not is_bot_check("<title>Municipio de Ponce</title><p>Alcaldía</p>")

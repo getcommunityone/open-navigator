@@ -35,8 +35,9 @@ A first paste can be loaded from a file:
 | `verified` | The site answers and its page text (first 200 KB, case and accents folded) names the place |
 | `blank` | Google left the website empty |
 | `unreachable` | Connection error or timeout (15 s) |
+| `blocked:bot_check` | The site served a bot check or challenge page ("One moment, please…"). It is never verified, and the tool doesn't try to get past it; look at it yourself |
 | `rejected:shared_host` | The same host (without `www.`) went to more than one place, e.g. `nyc.gov` for three counties |
-| `rejected:directory` | A portal or directory such as `pr.gov`, `okcounties.org`, Wikipedia or Facebook |
+| `rejected:directory` | A portal or directory such as the `pr.gov` portal itself (its municipio subdomains, like `lares.pr.gov`, are checked normally), `okcounties.org`, Wikipedia or Facebook |
 | `rejected:http_<code>` | The site answered with an error status |
 | `rejected:name_missing` | It answered, but the place name (without "town", "township", "municipio", "county", "city") is not in the page |
 | `rejected:unknown_id` | The id is not in this batch |

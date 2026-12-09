@@ -36,6 +36,19 @@ DENY_HOSTS = (
     "nacocounties.org",
     "census.gov",
 )
+# A bot check or challenge page is not the site: it is never verified, and we don't try to get past it
+# (AGENTS.md). The answer stays "blocked" for the owner to look at.
+BOT_CHECK_MARKERS = (
+    "one moment, please",
+    "just a moment",
+    "attention required",
+    "checking your browser",
+    "challenge-platform",
+    "cf-chl",
+    "sgcaptcha",
+    "wordfence",
+    "captcha",
+)
 NAME_SUFFIXES = (" town", " township", " municipio", " county", " city")
 MIN_INTERVAL = 1.0
 TIMEOUT = 15.0
@@ -75,6 +88,11 @@ def core_name(name: str) -> str:
 def name_in_text(name: str, text: str) -> bool:
     core = core_name(name)
     return bool(core) and core in fold(html.unescape(text))
+
+
+def is_bot_check(text: str) -> bool:
+    head = (text or "")[:20_000].casefold()
+    return any(m in head for m in BOT_CHECK_MARKERS)
 
 
 def shared_hosts(latest: dict[str, str]) -> set[str]:
@@ -133,6 +151,8 @@ class Checker:
                     if len(buf) >= MAX_BYTES:
                         break
                 text = buf[:MAX_BYTES].decode(r.encoding or "utf-8", errors="replace")
+                if is_bot_check(text):
+                    return CheckResult("blocked:bot_check", "", r.status_code, final)
                 if name_in_text(name, text):
                     return CheckResult("verified", "", r.status_code, final)
                 return CheckResult(
