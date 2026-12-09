@@ -61,25 +61,38 @@ export function outlineStyle(): { color: string; weight: number; fillColor: stri
 /** The key row for the outlines, shown only once one is drawn. */
 export const OUTLINE_KEY_LABEL = 'Building of an operating site'
 
-/** #2831: a street-drill pin is a 24 px diamond (14 px was hard to see), inside a 36 px square a finger or mouse can hit. */
-export const PIN_SIZE = 24
-export const PIN_HIT = 36
+/**
+ * #2886: a street-drill pin is a teardrop map pin, `PIN_W` x `PIN_H` px, whose tip sits on the site's point. The 24 px
+ * diamonds (#2831) got lost among the base map's roads and labels. The whole pin is the click target.
+ */
+export const PIN_W = 30
+export const PIN_H = 40
+/** The centre of the pin's round head, where the status mark sits; the name label starts beside it. */
+export const PIN_HEAD_Y = 15
 /** The smallest numbered circle on the street drill. */
 export const CLUSTER_MIN = 36
 
 /**
- * A site's pin (#2845): the same mark, shape and colours as the state map and the key (`siteMark`, `MARK_STYLE`), drawn as
- * an inline SVG `size` px across, centred in a `hit` px square a finger or mouse can hit (#2831).
+ * A site's pin (#2845, #2886): a teardrop in the mark's colour with a white edge and a shadow, and the status mark
+ * (`siteMark`, `MARK_STYLE`: the same glyphs as the key and the state map) in white inside the head. A planned site's pin
+ * is white with an ink edge and an ink outline mark, as its mark is elsewhere.
  */
-export function sitePinHtml(site: Pick<MapSite, 'status' | 'hasStructure'>, size = PIN_SIZE, hit = PIN_HIT): string {
+export function sitePinHtml(site: Pick<MapSite, 'status' | 'hasStructure'>): string {
   const mark = siteMark(site)
   const st = MARK_STYLE[mark]
-  const c = size / 2
-  const d = markPath(st.shape, c, c, c - 2.5)
+  const planned = st.shape === 'diamond-outline'
+  const body = planned ? '#ffffff' : st.fill
+  const edge = planned ? st.stroke : '#ffffff'
+  const cx = PIN_W / 2
+  const r = cx - 2
+  const tip = PIN_H - 1.5
+  const drop = `M${cx} ${tip}C${cx - 3} ${tip - 9} ${cx - r} ${PIN_HEAD_Y + r * 0.75} ${cx - r} ${PIN_HEAD_Y}A${r} ${r} 0 1 1 ${cx + r} ${PIN_HEAD_Y}C${cx + r} ${PIN_HEAD_Y + r * 0.75} ${cx + 3} ${tip - 9} ${cx} ${tip}Z`
+  const glyph = markPath(st.shape, cx, PIN_HEAD_Y, 6.5)
   return (
-    `<span class="site-pin-hit" data-pin-mark="${mark}" style="display:flex;align-items:center;justify-content:center;width:${hit}px;height:${hit}px;cursor:pointer">` +
-    `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" style="overflow:visible;filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))" aria-hidden="true">` +
-    `<path d="${d}" fill="${st.fill}" stroke="${st.stroke}" stroke-width="2.5" stroke-linejoin="round"/>` +
+    `<span class="site-pin" data-pin-mark="${mark}" style="display:block;width:${PIN_W}px;height:${PIN_H}px;cursor:pointer">` +
+    `<svg width="${PIN_W}" height="${PIN_H}" viewBox="0 0 ${PIN_W} ${PIN_H}" style="overflow:visible;filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))" aria-hidden="true">` +
+    `<path class="site-pin-body" d="${drop}" fill="${body}" stroke="${edge}" stroke-width="2.5" stroke-linejoin="round"/>` +
+    `<path class="site-pin-glyph" d="${glyph}" fill="${planned ? '#ffffff' : '#ffffff'}" stroke="${planned ? st.stroke : 'none'}" stroke-width="${planned ? 2 : 0}" stroke-linejoin="round"/>` +
     `</svg></span>`
   )
 }
