@@ -115,7 +115,7 @@ def _sync(fn, *args: Any):
 
 
 def _summary(conn) -> LookupSummary:
-    store.mark_covered(conn)
+    store.repack(conn)
     counts = store.batch_counts(conn)
     sc = store.status_counts(conn)
     return LookupSummary(
