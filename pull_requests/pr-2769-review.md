@@ -5,7 +5,7 @@ title: "feat(ingestion): tracked Google lookup for missing government websites"
 author: jcbowyer
 reviewed_at: 2026-12-09
 reviewer: github-actions
-head_sha: 31d6d808410dc7a1b6410a54e8a84aadda702d2b
+head_sha: 10ee782ae2994e1c221723e755e829ef24d91951
 verdict: approve
 ---
 
@@ -21,6 +21,7 @@ Automated review (#648) for PR #2769 on `feat/2766-website-lookup-tool`. Heurist
 - `api/app.py`
 - `api/main.py`
 - `api/routes/website_lookup.py`
+- `packages/core-lib/src/core_lib/http/__init__.py`
 - `packages/ingestion/src/ingestion/website_lookup/__init__.py`
 - `packages/ingestion/src/ingestion/website_lookup/batches.py`
 - `packages/ingestion/src/ingestion/website_lookup/checking.py`
@@ -28,6 +29,7 @@ Automated review (#648) for PR #2769 on `feat/2766-website-lookup-tool`. Heurist
 - `packages/ingestion/src/ingestion/website_lookup/store.py`
 - `packages/ingestion/src/ingestion/website_lookup/verify.py`
 - `packages/ingestion/tests/test_website_lookup.py`
+- `pull_requests/pr-2769-review.md`
 - `tests/test_api_website_lookup.py`
 - `web_app/src/App.tsx`
 - `web_app/src/api/websiteLookup.ts`
@@ -40,7 +42,7 @@ Automated review (#648) for PR #2769 on `feat/2766-website-lookup-tool`. Heurist
 
 ## CI Status
 
-See the PR checks on `31d6d808410d`.
+See the PR checks on `10ee782ae299`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
