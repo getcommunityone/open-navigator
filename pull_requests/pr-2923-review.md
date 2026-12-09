@@ -5,7 +5,7 @@ title: "feat(map): meetings shade the regions on every topic; dots only on locat
 author: jcbowyer
 reviewed_at: 2026-12-09
 reviewer: github-actions
-head_sha: 8a3baf3eba2758032f231ae165463dcade449381
+head_sha: 7efe06080473c922f503fe7616859b2857340922
 verdict: approve
 ---
 
@@ -20,11 +20,14 @@ Automated review (#648) for PR #2923 on `feat/2916-shaded-meetings-map`. Heurist
 
 - `AGENTS.md`
 - `api/routes/topics.py`
+- `pull_requests/pr-2923-review.md`
 - `tests/test_api_topic_places.py`
 - `web_app/src/api/topics.ts`
+- `web_app/src/components/home/HomeDataStories.tsx`
 - `web_app/src/components/home/HomeShapeMap.tsx`
 - `web_app/src/components/home/shapeMeasure.test.ts`
 - `web_app/src/components/home/shapeMeasure.ts`
+- `web_app/src/components/home/subjectWords.test.ts`
 - `web_app/src/components/stance/LayerSwitch.test.tsx`
 - `web_app/src/components/stance/LayerSwitch.tsx`
 - `web_app/src/components/stance/StoryCountyMap.shapes.test.ts`
@@ -40,7 +43,7 @@ Automated review (#648) for PR #2923 on `feat/2916-shaded-meetings-map`. Heurist
 
 ## CI Status
 
-See the PR checks on `8a3baf3eba27`.
+See the PR checks on `7efe06080473`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
