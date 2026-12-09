@@ -114,3 +114,16 @@ def test_route_admin_only_caches_and_502(monkeypatch):
     finally:
         app.dependency_overrides.pop(require_admin, None)
         dr._cache.update(at=0.0, value=None)
+
+
+def test_response_categories_2847():
+    f = dr.status_from_labels
+    # Referred elsewhere outranks a plain reply; granted and declined outrank referred.
+    assert f(["request: replied", "request: referred"]) == "referred"
+    assert f(["request: referred", "request: declined"]) == "declined"
+    assert f(["request: referred", "request: granted"]) == "granted"
+    # A bounce on one address with a send that went through elsewhere stays "sent".
+    assert f(["request: sent", "request: bounced"]) == "sent"
+    assert f(["request: bounced"]) == "bounced"
+    assert f(["request: bounced", "request: no contact"]) == "bounced"
+    assert f(["request: drafted", "request: bounced"]) == "bounced"

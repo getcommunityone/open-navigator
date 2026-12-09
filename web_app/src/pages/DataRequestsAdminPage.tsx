@@ -13,6 +13,8 @@ const STATUS_LABEL: Record<DataRequestStatus, string> = {
   replied: 'Replied',
   granted: 'Granted',
   declined: 'Declined',
+  referred: 'Referred elsewhere',
+  bounced: 'Bounced',
   no_contact: 'No contact',
   unknown: 'Unknown',
 }

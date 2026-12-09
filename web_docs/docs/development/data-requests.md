@@ -25,16 +25,32 @@ Each ask is one GitHub issue, and the admin page at `/admin/data-requests` lists
 
 ## Labels, in order
 
-`request: drafted` → `request: sent` → `request: replied` → `request: granted` or `request: declined`.
-`request: no contact` is used when no address exists. If an issue carries several, the page shows the furthest along:
-granted, then declined, replied, sent, no contact, drafted.
+`request: drafted` → `request: sent` → `request: replied` → `request: granted`, `request: declined` or `request: referred`.
+`request: no contact` is used when no address exists, and `request: bounced` when the address failed. If an issue carries
+several, the page shows the furthest along: granted, then declined, referred, replied, sent, bounced, no contact, drafted.
+
+## Response categories
+
+What the publisher's response was ([#2847](https://github.com/getcommunityone/open-navigator/issues/2847)). Each one is
+a label, and the admin page shows it as the status.
+
+| Label | Shown as | Use it when |
+|---|---|---|
+| `request: replied` | Replied | They wrote back and the conversation is still open (a question, "we'll look into it"). An automatic acknowledgement doesn't count. |
+| `request: granted` | Granted | They agreed. Record the terms and the credit line. |
+| `request: declined` | Declined | They said no. The source stays cited and linked only. |
+| `request: referred` | Referred elsewhere | They didn't share their own data but pointed us to another source. Open a new request for that source and link the two issues. |
+| `request: bounced` | Bounced | The address failed (for example "address not found") and no other channel got through. Find another contact, or move to `request: no contact`. If another address did get through, keep `request: sent` and record the bounce in a comment. |
 
 ## Recording a send or a reply
 
 - **After the owner sends:** change the label to `request: sent` and add a comment with the date and the channel
   (email, contact form).
 - **When the publisher replies:** change the label to `request: replied` and add a dated comment that summarises the
-  reply. Then move to `request: granted` or `request: declined`, with a comment on what was agreed or refused.
+  reply. Then move to `request: granted`, `request: declined` or `request: referred`, with a comment on what was agreed,
+  refused or where they pointed us.
+- **When a send bounces:** add a dated comment with the failed address and the error. Use `request: bounced` only if no
+  other channel got through.
 - **Granted** triggers two things: the terms and the credit line go into
   [Citations](../data-sources/citations.md), and a loader issue is opened that links back to the request.
 - **Declined** keeps the source as cited and linked only. Nothing is imported.

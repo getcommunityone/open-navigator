@@ -3309,7 +3309,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "drafted" | "sent" | "replied" | "granted" | "declined" | "no_contact" | "unknown";
+            status: "drafted" | "sent" | "replied" | "granted" | "declined" | "referred" | "bounced" | "no_contact" | "unknown";
             /** Title */
             title: string;
             /** Updated At */
