@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 import time
 import unicodedata
 from dataclasses import dataclass
@@ -11,13 +12,17 @@ import httpx
 from core_lib.http import honest_user_agent
 from loguru import logger
 
+from ingestion.website_lookup.batches import fix_mojibake
+
+# Statewide portals: the portal itself is not a local government's site, but its subdomains can be
+# (lares.pr.gov is the Lares municipio's own site), so these match the exact host only.
+PORTAL_HOSTS = ("pr.gov", "usa.gov")
+# Directories and platforms: the host and every subdomain are refused.
 DENY_HOSTS = (
-    "pr.gov",
     "okcounties.org",
     "wikipedia.org",
     "facebook.com",
     "ballotpedia.org",
-    "usa.gov",
     "city-data.com",
     "yelp.com",
     "tripadvisor.com",
@@ -51,7 +56,7 @@ def host_of(url: str) -> str:
 
 
 def is_denied(host: str) -> bool:
-    return any(host == d or host.endswith("." + d) for d in DENY_HOSTS)
+    return host in PORTAL_HOSTS or any(host == d or host.endswith("." + d) for d in DENY_HOSTS)
 
 
 def fold(s: str) -> str:
@@ -60,7 +65,7 @@ def fold(s: str) -> str:
 
 
 def core_name(name: str) -> str:
-    n = fold(name).strip()
+    n = fold(fix_mojibake(name)).strip()
     for suf in NAME_SUFFIXES:
         if n.endswith(suf):
             n = n[: -len(suf)].strip()
@@ -69,7 +74,7 @@ def core_name(name: str) -> str:
 
 def name_in_text(name: str, text: str) -> bool:
     core = core_name(name)
-    return bool(core) and core in fold(text)
+    return bool(core) and core in fold(html.unescape(text))
 
 
 def shared_hosts(latest: dict[str, str]) -> set[str]:

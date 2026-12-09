@@ -102,3 +102,18 @@ def test_name_matching():
     assert name_in_text("San Juan Municipio", "Welcome to SAN JUAN city hall")
     assert name_in_text("Bayamón Municipio", "<h1>Municipio de Bayamon</h1>")
     assert not name_in_text("Kings County", "New York City")
+
+
+def test_portal_subdomain_is_not_denied():
+    from ingestion.website_lookup.verify import is_denied
+
+    assert is_denied("pr.gov")
+    assert not is_denied("lares.pr.gov")
+    assert is_denied("en.wikipedia.org")
+
+
+def test_name_match_repairs_mojibake_and_entities():
+    from ingestion.website_lookup.verify import name_in_text
+
+    assert name_in_text("Bayam\u00c3\u00b3n municipio", "Municipio de Bayam&oacute;n")
+    assert name_in_text("R\u00c3\u00ado Grande municipio", "Bienvenidos a Río Grande")
