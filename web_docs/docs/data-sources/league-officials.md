@@ -24,14 +24,13 @@ Texas officials reach the site through the directory crawl from #2520, loaded in
 
 Loaded 9 December 2026: 1,209 cities (997 with a website) and 20,815 officials; `contact_official` serves 20,815 Texas
 officials across 1,208 cities. Before this load only 54 cities had been loaded, although the crawl had finished: its
-cache sat in an old worktree. City websites don't yet count toward website coverage (#2824).
+cache sat in an old worktree. Their city websites count toward website coverage as a league source (#2824).
 
-### Superseded list reader (#2775)
+### Retired list reader (#2775, #2825)
 
-`python -m ingestion.leagueofcities.tml_tx` reads the other TML directory, the iMIS grid at
-https://members.tml.org/online/directories/tml_directory.aspx (21,079 records: name, title, city; no contacts), into
-`bronze.bronze_league_official`. Nothing served reads it, and the directory crawl above covers the same people with
-more fields, so it is to be retired (#2825).
+A second reader (`ingestion.leagueofcities.tml_tx`, #2775) read TML's iMIS grid directory (name, title and city, no
+contacts) into `bronze.bronze_league_official`. Nothing served read it, and the directory crawl above covers the same
+people with more fields, so it was removed in #2825. Its rows stay in bronze until the owner decides to drop them.
 
 ## Read next
 
