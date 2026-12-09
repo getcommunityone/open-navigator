@@ -7,6 +7,7 @@ This script downloads U.S. Census Bureau TIGER/Line shapefiles for:
 - Counties (cb_<year>_us_county_500k.zip)
 - ZIP Code Tabulation Areas / ZCTAs (cb_<year>_us_zcta520_500k.zip)
 - Places / Municipalities (cb_<year>_us_place_500k.zip)
+- County subdivisions: towns, townships (cb_<year>_us_cousub_500k.zip)
 
 Source: https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html
 
@@ -44,6 +45,8 @@ SHAPEFILE_URLS = {
     "counties": "https://www2.census.gov/geo/tiger/GENZ{year}/shp/cb_{year}_us_county_500k.zip",
     "zcta": "https://www2.census.gov/geo/tiger/TIGER{year}/ZCTA520/tl_{year}_us_zcta520.zip",  # Annual TIGER/Line (CB only exists for 2020)
     "places": "https://www2.census.gov/geo/tiger/GENZ{year}/shp/cb_{year}_us_place_500k.zip",  # Incorporated places, cities, towns, CDPs
+    # County subdivisions: towns, townships and census county divisions (which town governs a community, #2753)
+    "cousubs": "https://www2.census.gov/geo/tiger/GENZ{year}/shp/cb_{year}_us_cousub_500k.zip",
 }
 
 
@@ -235,6 +238,7 @@ Available types:
   counties - U.S. Counties and county equivalents
   zcta     - ZIP Code Tabulation Areas (postal codes, 2020 Census vintage)
   places   - Incorporated places: cities, towns, villages, CDPs
+  cousubs  - County subdivisions: towns, townships, census county divisions
         """
     )
     
