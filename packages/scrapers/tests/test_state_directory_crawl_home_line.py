@@ -39,7 +39,7 @@ def test_dropped_connection_over_the_vpn_is_retried_from_the_home_line():
     f = _fetcher(vpn, _robots_none(_ok(PAGE)))
     outcome, _ = asyncio.run(f.fetch("https://www.example.gov/cities"))
     assert outcome == "ok"
-    assert "www.example.gov" in f.direct_hosts
+    assert f.direct_hosts == {"www.example.gov"}
 
 
 def test_bot_check_over_the_vpn_gets_one_plain_request_from_the_home_line():
