@@ -117,6 +117,22 @@ Cost: the pilot averaged 482 input tokens a call. The dry run counted 84,476 com
 24,551 vote questions), about $1.86 at Jev's $0.042 per million input tokens. The owner approved a one-off run of up
 to $5 (2026-12-09).
 
+### The full run (2026-12-09)
+
+- Read 84,282 comments, 0 failed: 40,480,877 input tokens, about **$1.70**. Usage rows went to the usage log files
+  (`llm.usage.calls`), which the usage loader copies into `bronze.bronze_llm_call`.
+- Of 153,137 comments in `gold.openpublica_meeting_comment`:
+  - **111,765 (73%) have a side**, up from 78,467 (51%) on the wording rules alone. Jev added 18,701 for, 9,485
+    against and 5,112 concerns only.
+  - 10,315 more are `no_position`, and 31,057 stay unclear.
+  - **10,823 are linked to a vote**, up from 764 by item number alone. Jev added 10,059.
+- **Hand check of 15 random Jev sides and 15 random Jev vote links** (stand-in for the 100-row labelled check):
+  - Sides: about 12 of 15 right. The 3 misses were general comments with no proposal to be for or against (a
+    social-media complaint, a ceasefire call, "fund root causes, not punishment"), each read as "for".
+  - Vote links: 13 of 15 right. One was wrong (a flooding complaint linked to a fire-rescue fee vote) and one weak
+    (a concern about the historic preservation board linked to its annual report).
+  - The weak spot is general public comment that isn't about one item. #2887 tracks it.
+
 ## Next
 
 - **Serving:** show votes and who spoke on meeting pages, with the "First L." rule and a link to Open Publica.
