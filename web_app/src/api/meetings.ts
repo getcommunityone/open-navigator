@@ -82,3 +82,23 @@ export async function fetchMeetings(params: MeetingListParams = {}): Promise<Mee
   })
   return res.data
 }
+
+/** One governing body that held meetings in a place (#2822). */
+export interface MeetingBody {
+  body_type: string
+  body_type_label: string
+  meetings: number
+}
+
+export interface MeetingBodiesResponse {
+  /** Most meetings first; empty when the place has none. */
+  bodies: MeetingBody[]
+  meetings_with_body: number
+  meetings_total: number
+}
+
+/** A place's governing bodies with meeting counts, for the "Body" dropdown (#2823). */
+export async function fetchMeetingBodies(state: string, city: string): Promise<MeetingBodiesResponse> {
+  const res = await api.get<MeetingBodiesResponse>('/meetings/bodies', { params: { state, city } })
+  return res.data
+}
