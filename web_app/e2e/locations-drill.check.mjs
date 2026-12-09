@@ -1,0 +1,100 @@
+// The data center locations layer survives a move between the national map and a state (#2784).
+//
+// Before #2784 the national squares map and the drilled shape map cached the site list in two shapes under one key, so the
+// map that loaded second drew nothing: no sites after clicking a state with Locations on, and no state circles after
+// pressing National from a state. Three paths, each from a fresh page:
+//   1. /  -> Data center locations -> click Texas: sites are drawn and the key lists them.
+//   2. then "United States map": the national map draws its state circles and their key again.
+//   3. /?state=AL&city=Tuscaloosa -> Data center locations -> National: the national map draws its state circles.
+// Runs at 1440x900. Exits 1 on a failure.
+//
+//   node e2e/locations-drill.check.mjs [--base http://localhost:5173] [--shots <dir>]
+//
+// Run by hand: no CI job runs the e2e checks. Needs the app and its API running.
+import { chromium } from 'playwright'
+
+const arg = (name, dflt) => {
+  const i = process.argv.indexOf(`--${name}`)
+  return i > 0 ? process.argv[i + 1] : dflt
+}
+const base = arg('base', 'http://localhost:5173')
+const shots = arg('shots', '')
+const WAIT_MS = 30000
+
+const browser = await chromium.launch()
+let failed = false
+const fail = (m) => { failed = true; console.error(`FAIL  ${m}`) }
+const pass = (m) => console.log(`ok    ${m}`)
+
+const legendText = (page) => page.evaluate(() => (document.querySelector('.home-story-map .chart-frame-legend')?.innerText ?? '').replace(/\s+/g, ' '))
+// Waits until the map's key shows `pattern`, or times out; returns the last key text seen.
+async function keyShows(page, pattern) {
+  const t0 = Date.now()
+  let last = ''
+  while (Date.now() - t0 < WAIT_MS) {
+    last = await legendText(page)
+    if (pattern.test(last)) return { ok: true, last, ms: Date.now() - t0 }
+    await page.waitForTimeout(500)
+  }
+  return { ok: false, last }
+}
+async function pickLocations(page) {
+  const btn = page.locator('[aria-label="Show on the map"] button', { hasText: /location/i }).first()
+  await btn.waitFor({ timeout: 90000 })
+  await btn.click()
+}
+const shot = async (page, name) => shots && page.screenshot({ path: `${shots}/${name}.png` })
+const SITES_KEY = /Data center site,/
+const CIRCLES_KEY = /Circle and number: data center sites in the state/
+
+async function fresh(path) {
+  const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage()
+  await page.goto(`${base}${path}`)
+  return page
+}
+
+// 1 and 2: national -> Locations -> click Texas -> back.
+{
+  const page = await fresh('/')
+  await pickLocations(page)
+  const nat = await keyShows(page, CIRCLES_KEY)
+  nat.ok ? pass('national map with Locations shows the state-circle key') : fail(`national map with Locations: key was "${nat.last}"`)
+  await page.locator('[data-home-map] svg [data-state="TX"]').first().click({ force: true })
+  await page.waitForURL(/map_state=TX/, { timeout: 10000 }).catch(() => {})
+  const tx = await keyShows(page, SITES_KEY)
+  await shot(page, 'locations-drill-1-texas')
+  // The source credit under the map is drawn only when at least one site is.
+  const credit = await page.locator('[data-shape-map="TX"] [data-site-credit]').count()
+  tx.ok && credit > 0 ? pass(`click Texas: the drilled map draws its sites (key "${tx.last.slice(0, 70)}…")`) : fail(`click Texas with Locations on: no sites drawn (key "${tx.last}", site credit ${credit ? 'shown' : 'missing'})`)
+  await page.getByText('United States map').first().click()
+  // While the camera flies back, the shape map draws the country itself (the owner's blank-map screenshot, #2784): every
+  // frame of it must already show the state circles' key, never plain states with no key.
+  const blank = []
+  for (let t = 0; t < 1500; t += 100) {
+    const f = await page.evaluate(() => ({ shape: document.querySelector('[data-shape-map="national"]') != null, key: (document.querySelector('.home-story-map .chart-frame-legend')?.innerText ?? '').replace(/\s+/g, ' ') }))
+    if (f.shape && !/Circle and number/.test(f.key)) blank.push(t)
+    await page.waitForTimeout(100)
+  }
+  blank.length === 0 ? pass('flying back: the national shape map shows the state circles throughout') : fail(`flying back: the national shape map had no circles or key at ${blank.join(', ')} ms`)
+  const back = await keyShows(page, CIRCLES_KEY)
+  await shot(page, 'locations-drill-2-back')
+  back.ok ? pass(`back to the United States map: state circles and their key (after ${back.ms} ms)`) : fail(`back to the national map: key was "${back.last}"`)
+  await page.context().close()
+}
+
+// 3: a state page -> Locations -> National.
+{
+  const page = await fresh('/?state=AL&city=Tuscaloosa')
+  await pickLocations(page)
+  const al = await keyShows(page, SITES_KEY)
+  al.ok ? pass('Tuscaloosa with Locations: Alabama sites drawn') : fail(`Tuscaloosa with Locations: key was "${al.last}"`)
+  await page.getByRole('button', { name: /^National$/ }).first().click()
+  const nat = await keyShows(page, CIRCLES_KEY)
+  await shot(page, 'locations-drill-3-national')
+  nat.ok ? pass(`press National: the national map draws its state circles (after ${nat.ms} ms)`) : fail(`press National from a state with Locations on: key was "${nat.last}"`)
+  await page.context().close()
+}
+
+await browser.close()
+if (failed) process.exit(1)
+console.log('all locations drill checks passed')
