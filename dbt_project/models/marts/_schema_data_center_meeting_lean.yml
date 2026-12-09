@@ -6,7 +6,7 @@ version: 2
 models:
   - name: data_center_meeting_lean
     description: >
-      One row per data center meeting video in a US state (in data_center_meeting_mention; #1772 leaves out recordings
+      One row per data center meeting in a US state (video_id is the meeting key: a YouTube id, or 'openpublica:' || meeting_id, #2904; in data_center_meeting_mention; #1772 leaves out recordings
       with no state, so the nation's counts are the states' sum) with a Jev screen under the current
       question version. public_lean / official_lean are Jev's (a classifier's) reading of the transcript, not counted
       speakers. public_against = the public mostly opposed with P >= 0.7. officials_sided_against_public = the public
@@ -128,3 +128,15 @@ models:
         data_type: timestamptz
         constraints:
           - type: not_null
+      - name: reading_source
+        description: >
+          #2904: where the public reading comes from. 'jev' = Jev's screen of the recording's transcript;
+          'openpublica_comments' = a count of the sided public comments on a data center in Open Publica's record
+          (officials excluded): public_lean is the side with more comments and public_lean_p its share. An
+          'openpublica_comments' row has no official lean or outcome (null) and official_action 'none'.
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - accepted_values:
+              values: ['jev', 'openpublica_comments']

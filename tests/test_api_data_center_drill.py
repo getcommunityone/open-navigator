@@ -97,6 +97,16 @@ def test_vote_list_counts_only_recorded_tallies_on_the_side() -> None:
     assert page_params == ["GA", 10, 0]
 
 
+def test_vote_list_joins_open_publica_rows_by_meeting_key() -> None:
+    """#2904: an Open Publica decision has no event_meeting_id, so the tile and the list join on the null-safe pair
+    (event_meeting_id, video_id): YouTube rows still match by id, Open Publica rows by 'openpublica:<id>'."""
+    scope = drill.applied_scope("AL", None)
+    totals_sql, _params, page_sql, _ = drill.build_vote_queries(scope, "for", 10, 0)
+    for sql in (totals_sql, page_sql):
+        assert "p.event_meeting_id IS NOT DISTINCT FROM d.event_meeting_id" in sql
+        assert "p.video_id IS NOT DISTINCT FROM d.video_id" in sql
+
+
 def test_comment_list_uses_comment_metrics_filter() -> None:
     scope = dc.build_scope("IL", "Joliet", None)
     count_sql, params, _, _ = drill.build_comment_queries(scope, 2026, False, None, 25, 0)

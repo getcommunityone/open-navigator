@@ -27,6 +27,11 @@
     decisions; votes_for / votes_against sum them and are NULL (not 0) when there is none.
     Votes on uncontested (consent) items are not in event_decision and are not counted.
     Design: web_docs/docs/development/data-center-who-spoke-up.md
+
+    #2904: Open Publica meetings (source 'openpublica', event_meeting_id null, video_id 'openpublica:' || meeting_id)
+    join the same rows: speakers are the named people in sided or concerned public comments on a data center
+    (officials excluded; "First L."), votes are the data center votes of int_data_center_openpublica__vote. A meeting
+    that is also a YouTube recording we read stays a YouTube row.
 */
 
 {%- set dc_regex = data_center_regex() %}
@@ -108,8 +113,54 @@ dated as (
         (mv.video_id is not null) as has_mention
     from meetings as m
     left join mention_videos as mv on mv.video_id = m.video_id
-)
+),
 
+-- #2904: Open Publica meetings (not already read as a YouTube recording). Speakers: the named people in sided or
+-- concerned public comments that say a data center word (officials excluded, each speaker once per meeting).
+-- Votes: the data center votes in int_data_center_openpublica__vote (a tally only when both counts are present).
+op_votes as (
+    select
+        meeting_key,
+        count(*) filter (where votes_for is not null)::integer as decisions_with_tally,
+        sum(votes_for)::integer                                as votes_for,
+        sum(votes_against)::integer                            as votes_against
+    from {{ ref('int_data_center_openpublica__vote') }}
+    group by meeting_key
+),
+
+op_speakers as (
+    select
+        'openpublica:' || meeting_id as meeting_key,
+        count(distinct speaker_display) filter (where side = 'for')::integer           as speakers_for,
+        count(distinct speaker_display) filter (where side = 'against')::integer       as speakers_against,
+        count(distinct speaker_display) filter (where side = 'concerns_only')::integer as speakers_question
+    from (
+        select c.meeting_id, c.speaker_display, c.side
+        from {{ ref('openpublica_meeting_comment') }} as c
+        left join {{ ref('openpublica_meeting_vote') }} as v on v.openpublica_meeting_vote_id = c.openpublica_meeting_vote_id
+        where c.speaker_display is not null
+          and not coalesce(c.is_official, false)
+          and (c.comment_text ~* '{{ dc_regex }}' or v.outcome_text ~* '{{ dc_regex }}')
+    ) as q
+    group by 1
+),
+
+op_meetings as (
+    select
+        mo.meeting_id,
+        'openpublica:' || mo.meeting_id as meeting_key,
+        case when mo.meeting_date > current_date then null else mo.meeting_date end as meeting_date,
+        mo.jurisdiction_name, mo.state_code, mo.state_name
+    from {{ ref('meeting_openpublica') }} as mo
+    where mo.state_code is not null
+      and (
+          'openpublica:' || mo.meeting_id in (select video_id from mention_videos)
+          or 'openpublica:' || mo.meeting_id in (select meeting_key from op_votes)
+          or 'openpublica:' || mo.meeting_id in (select meeting_key from op_speakers)
+      )
+),
+
+yt_rows as (
 select
     md5('data_center_meeting_position|' || m.event_meeting_id::text)::text as data_center_meeting_position_id,
     m.event_meeting_id::integer                                 as event_meeting_id,
@@ -125,7 +176,9 @@ select
     coalesce(s.speakers_neutral, 0)::integer                    as speakers_neutral,
     coalesce(v.decisions_with_tally, 0)::integer                as decisions_with_tally,
     (case when coalesce(v.decisions_with_tally, 0) > 0 then v.votes_for end)::integer     as votes_for,
-    (case when coalesce(v.decisions_with_tally, 0) > 0 then v.votes_against end)::integer as votes_against
+    (case when coalesce(v.decisions_with_tally, 0) > 0 then v.votes_against end)::integer as votes_against,
+    'youtube'::text                                             as source,
+    null::text                                                  as meeting_id
 from dated as m
 left join speakers as s on s.event_meeting_id = m.event_meeting_id
 left join votes as v on v.event_meeting_id = m.event_meeting_id
@@ -133,3 +186,31 @@ left join commented as c on c.event_meeting_id = m.event_meeting_id
 where m.has_mention
    or v.event_meeting_id is not null
    or c.event_meeting_id is not null
+),
+
+op_rows as (
+    select
+        md5('data_center_meeting_position|openpublica|' || m.meeting_id)::text as data_center_meeting_position_id,
+        null::integer                                           as event_meeting_id,
+        m.meeting_key::text                                     as video_id,
+        m.meeting_date::date                                    as meeting_date,
+        m.jurisdiction_name::text                               as jurisdiction_name,
+        m.state_code::text                                      as state_code,
+        m.state_name::text                                      as state,
+        coalesce(s.speakers_for, 0)::integer                    as speakers_for,
+        coalesce(s.speakers_against, 0)::integer                as speakers_against,
+        coalesce(s.speakers_question, 0)::integer               as speakers_question,
+        0::integer                                              as speakers_neutral,
+        coalesce(v.decisions_with_tally, 0)::integer            as decisions_with_tally,
+        (case when coalesce(v.decisions_with_tally, 0) > 0 then v.votes_for end)::integer     as votes_for,
+        (case when coalesce(v.decisions_with_tally, 0) > 0 then v.votes_against end)::integer as votes_against,
+        'openpublica'::text                                     as source,
+        m.meeting_id::text                                      as meeting_id
+    from op_meetings as m
+    left join op_speakers as s on s.meeting_key = m.meeting_key
+    left join op_votes as v on v.meeting_key = m.meeting_key
+)
+
+select * from yt_rows
+union all
+select * from op_rows

@@ -39,7 +39,7 @@ models:
         to_columns: [event_meeting_id]
     columns:
       - name: data_center_meeting_position_id
-        description: "Primary key: md5('data_center_meeting_position|' || event_meeting_id)."
+        description: "Primary key: md5('data_center_meeting_position|' || event_meeting_id); Open Publica rows: md5('data_center_meeting_position|openpublica|' || meeting_id)."
         data_type: text
         constraints:
           - type: not_null
@@ -48,14 +48,12 @@ models:
           - unique
           - not_null
       - name: event_meeting_id
-        description: "FK -> event_meeting.event_meeting_id (the analysed meeting); enforced constraint. One row per meeting."
+        description: "FK -> event_meeting.event_meeting_id (the analysed meeting); enforced constraint. One row per meeting. Null for Open Publica rows (#2904), which have no event_meeting."
         data_type: integer
-        constraints:
-          - type: not_null
         tests:
           - unique
       - name: video_id
-        description: "YouTube video id of the meeting recording; null when the meeting has none."
+        description: "The meeting key: the YouTube video id (null when the meeting has none), or 'openpublica:' || meeting_id for an Open Publica row (#2904)."
         data_type: text
       - name: meeting_date
         description: "The meeting date: data_center_meeting_mention's when the recording is there, else event_meeting's. Null when unknown or later than the load date (a wrong source date, #472)."
@@ -112,6 +110,21 @@ models:
                 expression: "is null"
               config:
                 where: "decisions_with_tally = 0"
+      - name: source
+        description: "#2904: 'youtube' (an analysed recording) or 'openpublica' (an Open Publica meeting not already read as a YouTube recording)."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - accepted_values:
+              values: ['youtube', 'openpublica']
+      - name: meeting_id
+        description: "Open Publica meeting id (FK meeting_openpublica); null for YouTube rows."
+        data_type: text
+        tests:
+          - relationships:
+              to: ref('meeting_openpublica')
+              field: meeting_id
 
   - name: data_center_public_comment
     description: >
@@ -294,6 +307,25 @@ unit_tests:
         rows: |
           select null::integer as event_meeting_id, null::text as stance_bucket,
                  null::boolean as is_counted where false
+      - input: ref('meeting_openpublica')
+        format: sql
+        rows: |
+          select null::text as meeting_id, null::date as meeting_date, null::text as jurisdiction_name,
+                 null::text as state_code, null::text as state_name where false
+      - input: ref('openpublica_meeting_comment')
+        format: sql
+        rows: |
+          select null::text as meeting_id, null::text as speaker_display, null::text as side,
+                 null::boolean as is_official, null::text as comment_text,
+                 null::text as openpublica_meeting_vote_id where false
+      - input: ref('openpublica_meeting_vote')
+        format: sql
+        rows: |
+          select null::text as openpublica_meeting_vote_id, null::text as outcome_text where false
+      - input: ref('int_data_center_openpublica__vote')
+        format: sql
+        rows: |
+          select null::text as meeting_key, null::integer as votes_for, null::integer as votes_against where false
     expect:
       rows:
         - {event_meeting_id: 101, decisions_with_tally: 1, votes_for: 5, votes_against: 2}

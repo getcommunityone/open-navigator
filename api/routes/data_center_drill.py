@@ -221,7 +221,9 @@ def build_vote_queries(
     where = position_where(scope, params)
     base = (
         "FROM data_center_decision d "
-        "JOIN data_center_meeting_position p ON p.event_meeting_id = d.event_meeting_id "
+        # #2904: Open Publica rows have no event_meeting_id (null on both sides), so the video_id meeting key joins them.
+        "JOIN data_center_meeting_position p ON p.event_meeting_id IS NOT DISTINCT FROM d.event_meeting_id "
+        "AND p.video_id IS NOT DISTINCT FROM d.video_id "
         f"WHERE d.votes_for IS NOT NULL AND d.votes_against IS NOT NULL AND d.{col} > 0 AND {where}"
     )
     totals_sql = f"SELECT count(*)::int AS decisions, coalesce(sum(d.{col}), 0)::int AS votes {base}"

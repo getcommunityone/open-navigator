@@ -36,7 +36,7 @@ models:
         to_columns: [data_center_site_id]
     columns:
       - name: data_center_meeting_mention_id
-        description: "Primary key: md5(video_id | passage_index)."
+        description: "Primary key: md5(video_id | passage_index) for YouTube rows; md5('openpublica|' || meeting_id | passage_index) for Open Publica rows (the source is in the hash; YouTube ids are unchanged because other marts join on them)."
         data_type: text
         constraints:
           - type: not_null
@@ -44,13 +44,28 @@ models:
         tests:
           - unique
           - not_null
+      - name: source
+        description: "#2904: where the transcript is from: 'youtube' (a recording we captioned) or 'openpublica' (an Open Publica meeting not already read as a YouTube recording; one that is counts once, as the YouTube row)."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - accepted_values:
+              values: ['youtube', 'openpublica']
+      - name: meeting_id
+        description: "Open Publica meeting id (FK meeting_openpublica); null for YouTube rows."
+        data_type: text
+        tests:
+          - relationships:
+              to: ref('meeting_openpublica')
+              field: meeting_id
       - name: video_id
-        description: "YouTube video id of the meeting recording (the transcript's key)."
+        description: "The meeting key every reader joins on: the YouTube video id, or 'openpublica:' || meeting_id for Open Publica rows (never null; #2904)."
         data_type: text
         constraints:
           - type: not_null
       - name: video_url
-        description: "Link to the recording."
+        description: "Link to the recording (Open Publica rows: the meeting video, else its Open Publica page)."
         data_type: text
         constraints:
           - type: not_null

@@ -8,6 +8,10 @@ models:
       uncontested items from event_uncontested_item (headline says one). votes_for and
       votes_against come only from a contested decision's tally when both sides are whole
       numbers; an uncontested item's vote is text as said, in vote_text.
+      #2904: Open Publica recorded votes on a data center item are rows too (source 'openpublica', event_meeting_id
+      null, video_id 'openpublica:' || meeting_id, no detail page): contested when at least one no vote is recorded,
+      votes_for / votes_against from their tally when both counts are present. A meeting that is also a YouTube
+      recording we read keeps only the YouTube decisions.
     config:
       materialized: table
       on_schema_change: fail
@@ -33,10 +37,8 @@ models:
           - unique
           - not_null
       - name: event_meeting_id
-        description: "FK -> event_meeting.event_meeting_id (the analysed meeting); enforced constraint."
+        description: "FK -> event_meeting.event_meeting_id (the analysed meeting); enforced constraint. Null for Open Publica rows (#2904)."
         data_type: integer
-        constraints:
-          - type: not_null
         tests:
           - relationships:
               to: ref('event_meeting')
@@ -92,3 +94,18 @@ models:
       - name: decision_url
         description: "Site path of the decision's page (/decisions/:id); contested decisions only, since uncontested items have no page."
         data_type: text
+      - name: source
+        description: "#2904: 'youtube' (our analysis of a recording) or 'openpublica' (a vote Open Publica records, from openpublica_meeting_vote)."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - accepted_values:
+              values: ['youtube', 'openpublica']
+      - name: meeting_id
+        description: "Open Publica meeting id (FK meeting_openpublica); null for YouTube rows."
+        data_type: text
+        tests:
+          - relationships:
+              to: ref('meeting_openpublica')
+              field: meeting_id

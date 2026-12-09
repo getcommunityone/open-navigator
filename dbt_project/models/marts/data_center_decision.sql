@@ -107,8 +107,9 @@ decisions as (
     select * from contested
     union all
     select * from uncontested
-)
+),
 
+yt_rows as (
 select
     d.data_center_decision_id::text                             as data_center_decision_id,
     d.event_meeting_id::integer                                 as event_meeting_id,
@@ -145,7 +146,9 @@ select
     case when m.video_id is not null
          then 'https://www.youtube.com/watch?v=' || m.video_id end::text as video_url,
     -- only contested decisions have a detail page (/decisions/:id reads event_decision)
-    case when d.contested then '/decisions/' || d.data_center_decision_id end::text as decision_url
+    case when d.contested then '/decisions/' || d.data_center_decision_id end::text as decision_url,
+    'youtube'::text                                             as source,
+    null::text                                                  as meeting_id
 from decisions as d
 inner join meetings as m on m.event_meeting_id = d.event_meeting_id
 cross join lateral (
@@ -154,3 +157,45 @@ cross join lateral (
         case when m.event_date ~ '^\d{4}-\d{2}-\d{2}$' then m.event_date::date end
     ) as meeting_day
 ) as x
+),
+
+-- #2904: Open Publica recorded votes on a data center item (int_data_center_openpublica__vote). contested = at least
+-- one no vote on the record. No detail page (decision_url null) and no event_meeting; the meeting key is video_id.
+op_rows as (
+    select
+        v.openpublica_meeting_vote_id::text                     as data_center_decision_id,
+        null::integer                                           as event_meeting_id,
+        (coalesce(v.votes_against, 0) > 0)::boolean             as contested,
+        v.openpublica_meeting_vote_id::text                     as item_id,
+        v.item_label::text                                      as headline,
+        v.outcome::text                                         as outcome,
+        v.votes_for::integer                                    as votes_for,
+        v.votes_against::integer                                as votes_against,
+        null::text                                              as vote_text,
+        (case
+            when v.votes_for is null or v.votes_against is null or v.votes_for = v.votes_against then null
+            when coalesce(v.item_label, '') ~* '(moratori|\mban(s|ned|ning)?\M|prohibit|\mpause)'
+                 and coalesce(v.item_label, '') ~* '(\mlift|\mend(s|ed|ing)?\M|rescind|repeal|terminat|reject)'
+                then case when v.votes_for > v.votes_against then 'for' else 'against' end
+            when coalesce(v.item_label, '') ~* '(moratori|\mban(s|ned|ning)?\M|prohibit|\mpause)'
+                then case when v.votes_for > v.votes_against then 'against' else 'for' end
+            -- Open Publica's outcome says the item failed (a denial): the result went against the data center
+            when v.outcome = 'failed' then 'against'
+            when v.votes_for > v.votes_against then 'for'
+            else 'against'
+        end)::text                                              as vote_side,
+        v.meeting_date::date                                    as meeting_date,
+        v.jurisdiction_name::text                               as jurisdiction_name,
+        v.state_code::text                                      as state_code,
+        ({{ state_code_to_name('v.state_code') }})::text        as state,
+        v.meeting_key::text                                     as video_id,
+        v.video_url::text                                       as video_url,
+        null::text                                              as decision_url,
+        'openpublica'::text                                     as source,
+        v.meeting_id::text                                      as meeting_id
+    from {{ ref('int_data_center_openpublica__vote') }} as v
+)
+
+select * from yt_rows
+union all
+select * from op_rows
