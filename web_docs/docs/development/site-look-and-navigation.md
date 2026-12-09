@@ -38,6 +38,9 @@ place control and page titles are described in [Site navigation](../guides/site-
 - **On a detail page**, the tab it belongs to stays highlighted: `/search` → Search; `/stories*` and `/challenge*` →
   Data Stories; `/jurisdictions*` and `/jurisdiction/*` → Places (`utils/navActive.ts`). Clicking Data Stories or Search goes
   back to its home section.
+- **A topic button in the header row** (Data centers, Jobs and workforce, …) switches the home story in place and
+  scrolls back to the top, where its headline and map are (#2687). The scroll is instant when the reader prefers reduced
+  motion. The button doesn't carry the current section hash.
 - **Arriving with a hash** (`/#data-stories`): the scroll settles again while the sections above load their data, and
   stops as soon as the reader scrolls, clicks, presses a key or navigates.
 - **The home Data stories section follows the home page's place** (`?state=&city=`). Its label, its counts and its links

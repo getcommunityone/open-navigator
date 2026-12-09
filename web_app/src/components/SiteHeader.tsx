@@ -11,7 +11,7 @@ import { DATABRICKS_APP_URL, DATABRICKS_WORKSPACE_URL } from '../utils/adminPath
 import { DATA_EXPLORER_MAP_BASE } from '../utils/dataExplorerPaths'
 import { DOCS_INTRO } from '../utils/docsLinks'
 import { headerPlaceLabel, headerPlaceState } from '../utils/headerPlace'
-import { askedStory, DEFAULT_STORY, withStory } from '../utils/homeTopic'
+import { askedStory, DEFAULT_STORY, scrollToTopForTopic, withStory } from '../utils/homeTopic'
 import { allTopicPills, headerRowPills, storyRow } from '../utils/hotTopics'
 import { useTopicStories } from '../hooks/useTopicStories'
 import { activeNavKey, isDataExplorerPath, searchFiltersTarget, type NavKey } from '../utils/navActive'
@@ -630,7 +630,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
             <div className="sh-trend-track" ref={trendTrack}>
               {rowPills.map((pill) => {
                 const href = homeTopics
-                  ? { pathname: '/', search: withStory(searchParams, pill.id).toString(), hash: location.hash }
+                  ? { pathname: '/', search: withStory(searchParams, pill.id).toString() }
                   : pill.live ? `/stories/${pill.id}${carried}` : searchHref(pill.title)
                 return (
                   <Link
@@ -639,6 +639,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
                     className="sh-pill"
                     aria-current={currentTopic === pill.id ? true : undefined}
                     preventScrollReset
+                    onClick={homeTopics ? () => scrollToTopForTopic(window, reducedMotion) : undefined}
                   >
                     {pill.title}
                     {!homeTopics && <span className="sh-pill-plus" aria-hidden="true">+</span>}

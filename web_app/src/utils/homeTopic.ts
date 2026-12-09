@@ -33,3 +33,11 @@ export function tabKeyTarget(key: string, current: number, n: number): number | 
   if (key === 'End') return n - 1
   return null
 }
+
+/**
+ * #2687 (owner, 8 Dec 2026): a header topic pill switches the home story in place (#1536, `preventScrollReset`), so a
+ * reader scrolled down would see nothing change. The click takes them back to the top, where the headline and map are.
+ */
+export function scrollToTopForTopic(win: { scrollTo: (options: ScrollToOptions) => void }, reducedMotion: boolean): void {
+  win.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' })
+}
