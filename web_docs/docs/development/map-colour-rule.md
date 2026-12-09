@@ -104,3 +104,12 @@ The split is deterministic (`readingSquareSplit` in `readingKey.ts`, built on `b
 - Unread areas, and areas with no clear side while neutral is excluded: grey. On a map that shows a reading (the home
   map's default) that is one grey, the key's "Unknown", whatever the meeting count (#2635): the darker-by-meetings shades
   had no key entry of their own. A map with no reading keeps the darker-by-meetings ramp and its "darker = more meetings" key.
+
+## Every home topic map drills the same way (#2717, 2026-12-08)
+
+The data center card, the topic story cards and the candidate topic card build their map's props in one place
+(`buildTopicMapProps`, `web_app/src/components/home/topicMapProps.tsx`). National squares drill into the state's
+counties, shaded by the topic's county reading; the title is the meeting-count strip (#2716); a county's hover card and
+the numbers card rows sit in the text column. A topic with no county reading served draws its counties in the one grey
+("Unknown", see above), never invented shades. A card that has no reading at all (a candidate topic) passes none, and its
+counties are grey too. Only data centers (sites) and plate readers (cameras) have a locations layer.

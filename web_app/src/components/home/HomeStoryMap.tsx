@@ -8,8 +8,8 @@ import { enterState, initialLayer, leaveState, type HomeMapLayer } from './homeM
 /** How long the squares and the state's shapes cross-fade. The camera's own flight (`HERO_ZOOM_MS`) runs alongside. */
 export const GHOST_FADE_MS = 240
 
-type SquaresProps = Omit<ComponentProps<typeof StoryStatesMap>, 'onMapState' | 'plainDrill' | 'onStateHover'>
-type ShapeProps = Omit<ComponentProps<typeof HomeShapeMap>, 'mapState' | 'onMapState' | 'flyIn' | 'onSettled' | 'topicId'>
+export type SquaresProps = Omit<ComponentProps<typeof StoryStatesMap>, 'onMapState' | 'plainDrill' | 'onStateHover'>
+export type ShapeProps = Omit<ComponentProps<typeof HomeShapeMap>, 'mapState' | 'onMapState' | 'flyIn' | 'onSettled' | 'topicId'>
 
 interface Props {
   topicId: number
