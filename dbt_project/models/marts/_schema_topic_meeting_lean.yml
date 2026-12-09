@@ -42,7 +42,7 @@ models:
           combination_of_columns: [video_id, topic_id]
     columns:
       - name: video_id
-        description: "YouTube video id of the meeting recording. Part of the primary key."
+        description: "Meeting key: the YouTube video id, or 'openpublica:' || meeting_id for an Open Publica meeting (#2929). Part of the primary key."
         data_type: text
         constraints:
           - type: not_null
@@ -80,6 +80,15 @@ models:
           - relationships:
               to: ref('jurisdictions')
               field: jurisdiction_id
+      - name: source
+        description: "Where the meeting's recording and place come from: youtube (video_id is the YouTube id) or openpublica (video_id is 'openpublica:' || meeting_id, place, date and title from meeting_openpublica, #2929). A meeting on both counts once, as youtube."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - not_null
+          - accepted_values:
+              values: [youtube, openpublica]
       - name: jurisdiction_name
         description: "Jurisdiction name as resolved for the video."
         data_type: text
@@ -194,3 +203,55 @@ models:
         data_type: timestamptz
         constraints:
           - type: not_null
+
+unit_tests:
+  # #2929: an Open Publica meeting with a Jev reading is a row, its place, date and title from meeting_openpublica;
+  # a meeting on both YouTube and Open Publica counts once (as YouTube); Open Publica has no meeting-kind gate.
+  - name: topic_lean_openpublica_place_dedup_and_key
+    model: topic_meeting_lean
+    given:
+      - input: ref('stg_jev__transcript_topic_lean')
+        format: sql
+        rows: |
+          select v.video_id::text, 7::integer as topic_id, 'guns'::text as topic_slug, 'v1'::text as question_version,
+                 'mostly_opposed'::text as public_lean_label,
+                 '{"mostly_opposed": 0.9, "mostly_supportive": 0.1}'::jsonb as public_lean_probabilities,
+                 'mostly_supportive'::text as official_lean_label,
+                 '{"mostly_supportive": 0.8, "mostly_opposed": 0.2}'::jsonb as official_lean_probabilities,
+                 'advanced'::text as outcome, 0.8::numeric as outcome_p,
+                 true as is_current_question_version, '2026-01-01 00:00:00+00'::timestamptz as screened_at
+          from (values ('ytvid000001'), ('openpublica:m-only'), ('openpublica:m-both')) as v(video_id)
+      - input: ref('topic_transcript_link')
+        format: sql
+        rows: |
+          select 7 as topic_id, 'ytvid000001' as video_id, 'AL' as state_code, 'Alabama' as state,
+                 'Tuscaloosa' as jurisdiction_name, '2026-05-01'::date as event_date, 'Council meeting' as event_title
+          union all select 7, 'openpublica:m-only', 'AL', 'Alabama', 'Stale Name', '2026-06-01'::date, 'stale'
+          union all select 7, 'openpublica:m-both', 'AL', 'Alabama', 'Tuscaloosa', '2026-05-01'::date, 'Council meeting'
+      - input: ref('meeting_openpublica')
+        format: sql
+        rows: |
+          select 'm-only'::text as meeting_id, null::text as video_id, 'jur-mobile'::text as jurisdiction_id,
+                 'Mobile'::text as jurisdiction_name, 'AL'::text as state_code, 'Alabama'::text as state_name,
+                 '2026-06-02'::date as meeting_date, 'City Council'::text as title
+          union all select 'm-both', 'ytvid000001', 'jur-tusc', 'Tuscaloosa', 'AL', 'Alabama', '2026-05-01'::date, 'Council meeting'
+      - input: ref('stg_jev__video_meeting_kind')
+        format: sql
+        rows: |
+          select null::text as video_id, null::text as meeting_kind where false
+      - input: ref('event_youtube_with_jurisdiction')
+        format: sql
+        rows: |
+          select 'ytvid000001'::text as video_id, 'jur-tusc'::text as jurisdiction_id
+      - input: ref('jurisdictions')
+        format: sql
+        rows: |
+          select 'jur-tusc'::text as jurisdiction_id union all select 'jur-mobile'
+    expect:
+      rows:
+        - {video_id: ytvid000001, topic_id: 7, source: youtube, jurisdiction_id: jur-tusc,
+           jurisdiction_name: Tuscaloosa, state_code: AL, state: Alabama, meeting_date: 2026-05-01,
+           public_lean: mostly_opposed, public_against: true, officials_sided_against_public: true}
+        - {video_id: "openpublica:m-only", topic_id: 7, source: openpublica, jurisdiction_id: jur-mobile,
+           jurisdiction_name: Mobile, state_code: AL, state: Alabama, meeting_date: 2026-06-02,
+           public_lean: mostly_opposed, public_against: true, officials_sided_against_public: true}

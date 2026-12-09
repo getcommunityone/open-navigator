@@ -117,6 +117,27 @@ schema:
     relationships:
     - type: foreignKey
       to: jurisdictions.odcs.yaml#/schema/jurisdictions/properties/jurisdiction_id
+  - id: source
+    name: source
+    logicalType: string
+    physicalType: text
+    description: 'Where the meeting''s recording and place come from: youtube (video_id is the YouTube id) or openpublica (video_id is ''openpublica:'' || meeting_id, place, date and title from meeting_openpublica, #2929). A meeting on both counts once, as youtube.'
+    required: true
+    quality:
+    - type: library
+      metric: nullValues
+      mustBe: 0
+      dimension: completeness
+      severity: error
+    - type: library
+      metric: invalidValues
+      arguments:
+        validValues:
+        - youtube
+        - openpublica
+      mustBe: 0
+      dimension: conformity
+      severity: error
   - id: jurisdiction_name
     name: jurisdiction_name
     logicalType: string

@@ -26,7 +26,7 @@ schema:
     name: video_id
     logicalType: string
     physicalType: text
-    description: YouTube video id of the meeting recording. Part of the primary key.
+    description: 'Meeting key: the YouTube video id, or ''openpublica:'' || meeting_id for an Open Publica meeting (#2929). Part of the primary key.'
     required: true
     primaryKey: true
     primaryKeyPosition: 1
@@ -84,6 +84,27 @@ schema:
     relationships:
     - type: foreignKey
       to: jurisdictions.odcs.yaml#/schema/jurisdictions/properties/jurisdiction_id
+  - id: source
+    name: source
+    logicalType: string
+    physicalType: text
+    description: 'Where the meeting''s recording and place come from: youtube (video_id is the YouTube id) or openpublica (video_id is ''openpublica:'' || meeting_id, place, date and title from meeting_openpublica, #2929). A meeting on both counts once, as youtube.'
+    required: true
+    quality:
+    - type: library
+      metric: nullValues
+      mustBe: 0
+      dimension: completeness
+      severity: error
+    - type: library
+      metric: invalidValues
+      arguments:
+        validValues:
+        - youtube
+        - openpublica
+      mustBe: 0
+      dimension: conformity
+      severity: error
   - id: jurisdiction_name
     name: jurisdiction_name
     logicalType: string

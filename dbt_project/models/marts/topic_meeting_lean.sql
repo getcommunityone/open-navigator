@@ -35,9 +35,44 @@ with screen as (
     where is_current_question_version
 ),
 
-link as (
+-- #2929: an Open Publica meeting (video_id 'openpublica:' || meeting_id) takes its place, date and title from
+-- meeting_openpublica. One that is also a YouTube recording linked to the same topic counts once, as the YouTube row.
+op_meeting as (
+    select
+        'openpublica:' || m.meeting_id                                     as video_id,
+        m.video_id                                                         as youtube_video_id,
+        nullif(trim(m.jurisdiction_id), '')                                as jurisdiction_id,
+        nullif(trim(m.jurisdiction_name), '')                              as jurisdiction_name,
+        nullif(trim(m.state_code), '')                                     as state_code,
+        nullif(trim(m.state_name), '')                                     as state,
+        m.meeting_date                                                     as event_date,
+        nullif(trim(m.title), '')                                          as event_title
+    from {{ ref('meeting_openpublica') }} as m
+),
+
+raw_link as (
     select topic_id, video_id, state_code, state, jurisdiction_name, event_date, event_title
     from {{ ref('topic_transcript_link') }}
+),
+
+link as (
+    select
+        l.topic_id,
+        l.video_id,
+        coalesce(o.state_code, l.state_code)                               as state_code,
+        coalesce(o.state, l.state)                                         as state,
+        coalesce(o.jurisdiction_name, l.jurisdiction_name)                 as jurisdiction_name,
+        coalesce(o.event_date, l.event_date)                               as event_date,
+        coalesce(o.event_title, l.event_title)                             as event_title,
+        o.jurisdiction_id                                                  as op_jurisdiction_id,
+        (o.video_id is not null)                                           as is_openpublica
+    from raw_link as l
+    left join op_meeting as o on o.video_id = l.video_id
+    where o.video_id is null
+       or o.youtube_video_id is null
+       or not exists (
+            select 1 from raw_link as y where y.topic_id = l.topic_id and y.video_id = o.youtube_video_id
+       )
 ),
 
 video_kind as (
@@ -129,12 +164,17 @@ with_meeting_gate as (
         l.state,
         l.jurisdiction_name,
         l.event_date,
+        l.op_jurisdiction_id,
+        l.is_openpublica,
         (
+            -- Open Publica carries official government meetings only, so it has no meeting kind to gate on.
+            not l.is_openpublica and (
             (k.meeting_kind is not null and k.meeting_kind not in ('government_meeting', 'town_hall'))
             or (
                 k.meeting_kind is null
                 and coalesce(l.event_title, '') ~* '\m(virtual\s+tour|facility\s+tour|plant\s+tour|media\s+briefing|press\s+briefing|press\s+conference|state\s+of\s+the\s+(?:city|county|community|town)|ribbon\s+cutting|podcast)\M'
                 and coalesce(l.event_title, '') !~* '\m(meeting|hearing|session|council|commission|board|committee)\M'
+            )
             )
         ) as is_non_meeting
     from with_p as w
@@ -149,6 +189,7 @@ select
     w.state_code::text                                                     as state_code,
     w.state::text                                                          as state,
     j.jurisdiction_id::text                                                as jurisdiction_id,
+    (case when w.is_openpublica then 'openpublica' else 'youtube' end)::text as source,
     w.jurisdiction_name::text                                              as jurisdiction_name,
     (case when w.event_date > current_date then null else w.event_date end)::date as meeting_date,
     w.public_lean::text                                                    as public_lean,
@@ -185,4 +226,4 @@ select
     w.screened_at::timestamptz                                             as screened_at
 from with_meeting_gate as w
 left join video as v on v.video_id = w.video_id
-left join known_jurisdictions as j on j.jurisdiction_id = v.jurisdiction_id
+left join known_jurisdictions as j on j.jurisdiction_id = coalesce(w.op_jurisdiction_id, v.jurisdiction_id)
