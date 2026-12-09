@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
-import DrilledMeetingKpis from './DrilledMeetingKpis'
+import MapMeetingKpis, { drilledKpis } from './MapMeetingKpis'
 import StepUpScopeLine from './StepUpScopeLine'
 import { sidedKpiLabel } from './HomeShapeMap'
 import { withMeetingCount } from './HomeDataStories'
@@ -9,13 +9,13 @@ import type { ResolvedScope } from '../../utils/resolveStoryScope'
 describe('round 37: every meeting count on one strip (#2712)', () => {
   const kpis = { stateName: 'Alabama', stateCount: 89, countyName: 'Tuscaloosa County', countyCount: 2 }
   it('the strip shows the took-a-side count as its third number', () => {
-    const html = renderToStaticMarkup(<DrilledMeetingKpis subject="data centers" kpis={{ ...kpis, sided: { value: '4', label: 'where the public took a side · Alabama' } }} />)
+    const html = renderToStaticMarkup(<MapMeetingKpis subject="data centers" kpis={drilledKpis({ ...kpis, sided: { value: '4', label: 'where the public took a side · Alabama' } })} />)
     expect(html).toContain('data-kpi="sided"')
     expect(html).toContain('where the public took a side · Alabama')
-    expect(html.indexOf('data-kpi="county"')).toBeLessThan(html.indexOf('data-kpi="sided"'))
+    expect(html.indexOf('data-kpi="second"')).toBeLessThan(html.indexOf('data-kpi="sided"'))
   })
   it('no took-a-side number without the card reading', () => {
-    expect(renderToStaticMarkup(<DrilledMeetingKpis subject="data centers" kpis={kpis} />)).not.toContain('data-kpi="sided"')
+    expect(renderToStaticMarkup(<MapMeetingKpis subject="data centers" kpis={drilledKpis(kpis)} />)).not.toContain('data-kpi="sided"')
   })
   it('the label drops the leading "meetings" and names the place', () => {
     expect(sidedKpiLabel('meetings where the public took a side', 'Alabama')).toBe('where the public took a side · Alabama')
