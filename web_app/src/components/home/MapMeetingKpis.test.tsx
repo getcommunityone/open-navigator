@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import MapMeetingKpis, { countyKpiCount, drilledKpis, nationalKpis } from './MapMeetingKpis'
+import MapMeetingKpis, { countyKpiCount, drilledKpis, kpiPlaceName, nationalKpis } from './MapMeetingKpis'
 import { countySumNote } from './HomeShapeMap'
 
 const html = (k: ReturnType<typeof drilledKpis>) => renderToStaticMarkup(<MapMeetingKpis subject="data centers" kpis={k} />)
@@ -64,5 +64,19 @@ describe('the drilled map title (#2665)', () => {
     expect(countySumNote('Alabama', 89, 89)).toContain('add up to Alabama')
     expect(countySumNote('Alabama', 89, 80)).toContain('9 of Alabama')
     expect(countySumNote('Alabama', 89, 95)).toContain('more than')
+  })
+})
+
+describe('the sided KPI never wraps, so the map never jumps on hover (#2917)', () => {
+  const long = drilledKpis({ stateName: 'North Carolina', stateCount: 128, countyName: 'Halifax County', countyCount: 0, sided: { value: '—', label: 'public’s side not read yet · Halifax County' } })
+  it('its label is kept to one line, like the county label, and its column may shrink', () => {
+    const h = html(long)
+    expect(h).toMatch(/data-kpi="sided"[^>]*class="[^"]*min-w-0|class="[^"]*min-w-0[^"]*" data-kpi="sided"/)
+    const label = h.slice(h.indexOf('data-kpi="sided"')).match(/<span class="([^"]*)" data-kpi-label=""/)![1]
+    expect(label.split(' ')).toEqual(expect.arrayContaining(['min-w-0', 'whitespace-nowrap', 'overflow-hidden', 'text-ellipsis']))
+  })
+  it('a county is named alone; the state is already in the first number', () => {
+    expect(kpiPlaceName('county', 'Halifax County', 'North Carolina')).toBe('Halifax County')
+    expect(kpiPlaceName('state', null, 'North Carolina')).toBe('North Carolina')
   })
 })
