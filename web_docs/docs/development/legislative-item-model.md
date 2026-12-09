@@ -98,6 +98,47 @@ When a source's words don't map without guessing, `status` stays null and `statu
 - Unnumbered mentions ("an ordinance amending chapter 5") aren't items: there's nothing to tell two of them apart. Each
   build reports how many were left out.
 
+## Counts
+
+`gold.legislative_item` (#2892), local warehouse, 2026-12-09: 1,468,650 items, built in about 2.5 minutes.
+
+| `item_type` | `item_subtype` | Items |
+|---|---|---|
+| bill | bill | 1,184,817 |
+| bill | proposed_bill | 18,484 |
+| bill | constitutional_amendment | 1,726 |
+| resolution | simple | 161,729 |
+| resolution | joint | 42,985 |
+| resolution | concurrent | 28,406 |
+| resolution | resolution (local) | 15,487 |
+| ordinance | ordinance | 7,789 |
+| ordinance | ordinance_amendment | 920 |
+| ordinance | rezoning | 401 |
+| ballot_measure | initiative | 2,196 |
+| ballot_measure | legislative_referendum | 3,390 |
+| ballot_measure | popular_referendum | 200 |
+| ballot_measure | other | 120 |
+
+| `status` | bill | resolution | ordinance | ballot_measure |
+|---|---|---|---|---|
+| introduced | 11,753 | 3,965 | 863 | |
+| pending | 534,761 | 35,860 | 918 | |
+| passed | 25,190 | 175,438 | 6,718 | |
+| enacted | 134,663 | | 51 | |
+| failed | 113,200 | 4,537 | 246 | |
+| vetoed | 6,498 | | | |
+| qualified | | | | 651 |
+| approved_by_voters | | | | 3,155 |
+| rejected_by_voters | | | | 2,096 |
+| null | 378,962 | 28,807 | 314 | 4 |
+
+Status is null for 28.3% of state bills and resolutions, 2.0% of local items and 0.1% of ballot measures. The bill
+share is mostly "Session sine die" (about 100,000), which could mean the bill died or passed a house before the
+session ended, so the map leaves it null. Bills with no state (Congress, DC, territories: 106,657) are not in the
+list, because `level` is `state` or `local`. Bill statuses come from ordered patterns on the last action's
+words (seed `legislative_item_status_map`); a signed resolution is `passed`, and a vetoed resolution keeps a null
+status.
+
 ## API and site
 
 - `GET /api/legislation?type=&subtype=&status=&state=&city=&body=` lists items.

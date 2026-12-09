@@ -1,0 +1,17 @@
+source,priority,match_type,raw_status,status
+bills,10,regex,\m(vetoed|veto sustained)\M,vetoed
+bills,20,regex,\m(signed by (the )?governor|governor signed|approved by (the )?governor|chapter number assigned|chaptered|became law|public act no|effective date|effective immediately|enacted under article)\M,enacted
+bills,25,regex,^(enacted|signed|act \d|public act)\M,enacted
+bills,30,regex,\m(failed|died|defeated|rejected|postponed indefinitely|indefinitely postponed|withdrawn|tabled indefinitely|enacting clause stricken)\M|\(dead\),failed
+bills,40,regex,\m(introduced and adopted|read and adopted|resolution adopted|adopted|reported enrolled|enrolled|concurred|agreed to|passed)\M(?! (1st|first|2nd|second) reading),passed
+bills,50,regex,(\m(passed |read )?(1st|first|2nd|second) read(ing|ers)\M|\mref(er\w*|\.)?\M|^to (house|senate)|committee|rules\M|placed on (file|calendar)|carried over|read second|third reading|\mreptd\M|\mre-?referred\M),pending
+bills,60,regex,\m(introduced|filed|prefiled|pre-filed|read first time)\M,introduced
+ballot_measure_result,10,exact,passed:true,approved_by_voters
+ballot_measure_result,20,exact,passed:false,rejected_by_voters
+ballot_measure_result,30,exact,upcoming,qualified
+local_legislation,10,exact,introduced,introduced
+local_legislation,20,exact,pending,pending
+local_legislation,30,exact,passed,passed
+local_legislation,40,exact,enacted,enacted
+local_legislation,50,exact,failed,failed
+local_legislation,60,exact,vetoed,vetoed

@@ -108,6 +108,14 @@ seeds:
         source: text
         read_date: date
         valid_until: date
+    legislative_item_status_map:
+      # #2892: raw status text -> shared status list, per source; bills use ordered regexes (lowest priority first).
+      +column_types:
+        source: text
+        priority: integer
+        match_type: text
+        raw_status: text
+        status: text
     llm_price_peak_window:
       +column_types:
         model_key: text
