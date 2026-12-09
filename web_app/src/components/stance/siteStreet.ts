@@ -1,4 +1,4 @@
-import { SITE_INK, SITE_STYLE, type MapSite, type SiteStatus } from './siteMarkers'
+import { SITE_STYLE, type MapSite, type SiteStatus } from './siteMarkers'
 
 /**
  * The street-level drill of a state's data center sites (#2563): the zoom levels at which names and building outlines
@@ -45,9 +45,17 @@ export function outlinesToFetch(
     .slice(0, cap)
 }
 
-/** An operating site's building outline: the site ink, filled lightly so the street names stay readable. */
+/**
+ * #2813: the building outline's colours. Amber, so the matched building stands out from the base map's own grey
+ * buildings (the site ink at a light fill looked like any other building). Not teal or red: those mean for and against
+ * on our maps, and locations layers draw no teal (map colour rule, #2801).
+ */
+export const OUTLINE_STROKE = '#b45309'
+export const OUTLINE_FILL = '#f59e0b'
+
+/** An operating site's building outline: an amber edge and fill, see-through enough that the street names stay readable. */
 export function outlineStyle(): { color: string; weight: number; fillColor: string; fillOpacity: number } {
-  return { color: SITE_INK, weight: 2, fillColor: SITE_INK, fillOpacity: 0.18 }
+  return { color: OUTLINE_STROKE, weight: 3, fillColor: OUTLINE_FILL, fillOpacity: 0.45 }
 }
 
 /** The key row for the outlines, shown only once one is drawn. */

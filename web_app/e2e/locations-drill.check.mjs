@@ -129,6 +129,11 @@ async function fresh(path) {
   }))
   one.zoom >= 15 && one.names > 0 ? pass(`click a single site: street zoom ${one.zoom} with its name`) : fail(`click a single site: zoom ${one.zoom}, ${one.names} names shown`)
   await shot(page, 'locations-drill-4-site')
+  // #2813: a pin on the street map opens the site card (not a popup).
+  await page.locator('[data-street-drill] .site-diamond-icon').first().click({ force: true })
+  const card = await page.waitForSelector('[data-site-above]', { timeout: WAIT_MS }).then(() => true, () => false)
+  const popup = await page.locator('[data-street-drill] .leaflet-popup').count()
+  card && popup === 0 ? pass('click a pin on the street map: the site card opens, no popup') : fail(`click a pin: card ${card}, popups ${popup}`)
   await page.context().close()
 }
 
