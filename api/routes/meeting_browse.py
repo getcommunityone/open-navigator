@@ -24,7 +24,8 @@ Filters are all query-time (no new dbt models):
 
 GET /api/meetings/bodies lists the body types that held meetings in a place (state,
 optional city / jurisdiction_id) with counts, read from public.meeting_body_type. It
-is registered before the /meetings/{event_meeting_id} catch-all (see api/main.py).
+needs no ordering care: the meeting detail router is /meeting (singular), so nothing
+shadows /meetings/bodies.
 
 Recent, not-yet-analyzed meetings (#509): with sort=recent and no content filter
 (topic_id / theme / question_id), the page also includes rows from
