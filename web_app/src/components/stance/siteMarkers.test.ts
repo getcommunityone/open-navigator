@@ -126,3 +126,17 @@ describe('shelter markers (#2675)', () => {
     expect(siteTitle(list[0]!)).toBe('Site · shelter')
   })
 })
+
+describe('the national state circles look like the drilled cluster circles (#2801)', () => {
+  it('share the cluster fill, and the key swatch uses it', async () => {
+    const m = await import('./siteMarkers')
+    expect(m.STATE_BUBBLE_FILL).toBe(m.CLUSTER_FILL)
+    for (const k of [m.STATE_BUBBLE_KEY, m.SHELTER_STATE_BUBBLE_KEY, m.JOB_STATE_BUBBLE_KEY]) expect(k.color).toBe(m.CLUSTER_FILL)
+  })
+  it('are never the teal the map colour rule keeps for "for"', async () => {
+    const { STATE_BUBBLE_FILL } = await import('./siteMarkers')
+    const { BOX_COLORS } = await import('../home/storyColors')
+    const teals = ['#2a9d8f', String((BOX_COLORS as Record<string, string>).for ?? '').toLowerCase()]
+    expect(teals).not.toContain(STATE_BUBBLE_FILL.toLowerCase())
+  })
+})
