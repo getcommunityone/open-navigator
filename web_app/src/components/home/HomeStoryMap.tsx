@@ -196,6 +196,7 @@ export default function HomeStoryMap({ topicId, mapState, onMapState, bar, squar
         <StoryStatesMap
           {...squares}
           plainDrill
+          phoneTitleHidden
           onMapState={(code) => onMapState(code)}
           onStateHover={warm}
           onDrillStart={(code) => {

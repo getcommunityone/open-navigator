@@ -5,9 +5,10 @@ import RankStrip from './RankStrip'
 describe('RankStrip (#2611)', () => {
   const strip = { bars: [1, 0.6, 0.3], at: 1, label: 'Alabama, #2', among: 'states' as const }
 
-  it('labels the highlighted bar with the name and rank, and the ends most and fewest', () => {
+  it('draws no label over the highlighted bar (#2712: the card rank line says it), and the ends most and fewest', () => {
     const html = renderToStaticMarkup(<RankStrip strip={strip} />)
-    expect(html).toContain('Alabama, #2')
+    expect(html).not.toContain('Alabama, #2')
+    expect(html).not.toContain('data-rank-label')
     expect(html.indexOf('most')).toBeLessThan(html.indexOf('fewest'))
     expect(html).toContain('data-callout-strip=""')
   })

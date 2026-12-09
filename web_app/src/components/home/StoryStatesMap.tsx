@@ -159,6 +159,8 @@ interface Props {
   plainDrill?: boolean
   /** #2431: a state is pointed at (hover or keyboard): warm what its drilled map needs. */
   onStateHover?: (stateCode: string) => void
+  /** #2712 (owner): the home page hides the count title on a phone; its count is in the page's context sentence. */
+  phoneTitleHidden?: boolean
   /** A license plate reader topic (#2229): the switch offers Camera locations, drawn as clustered pins. */
   cameraLayer?: boolean
   /** True while the request for `stance` is on its way (#1801). The map then keeps its loading box: `stance` left out
@@ -398,7 +400,7 @@ const StateBox = memo(function StateBox(p: StateBoxProps) {
   )
 })
 
-export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, stanceLoading = false, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, positionReading = null, compareControl = null, readingNotes = null, strongVerbNote = null, cardSlot: cardSlotProp = null, zoom = null, insightExtras, officialsTotal, siteLayer = false, shelterLayer = false, cameraLayer = false, onMapState, plainDrill = false, onStateHover }: Props) {
+export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, stanceLoading = false, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, positionReading = null, compareControl = null, readingNotes = null, strongVerbNote = null, cardSlot: cardSlotProp = null, zoom = null, insightExtras, officialsTotal, siteLayer = false, shelterLayer = false, cameraLayer = false, onMapState, plainDrill = false, onStateHover, phoneTitleHidden = false }: Props) {
   // The home page's place for the card, else a story screen's (#1768).
   const cardSlot = useMapCardSlot(cardSlotProp)
   const byMeetings = stanceUnit === 'meetings'
@@ -904,7 +906,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
       }}
       {...keyNav.stageProps}
     >
-      <ChartFrame title={title} titleSupport={countTitle ? null : insight.support} caption={!showSites && insight.kind === 'none' && !positionReading?.question ? undefined : caption} legend={legend} controls={locationsOn && siteList.length > 0 ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations={shelterLayer ? 'shelters' : 'sites'} />}{!showSites && compareControl}</>) : cameraLayer ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="cameras" />}{compareControl}</>) : compareControl}>
+      <ChartFrame title={title} titleClassName={phoneTitleHidden ? 'max-md:sr-only' : ''} titleSupport={countTitle ? null : insight.support} caption={!showSites && insight.kind === 'none' && !positionReading?.question ? undefined : caption} legend={legend} controls={locationsOn && siteList.length > 0 ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations={shelterLayer ? 'shelters' : 'sites'} />}{!showSites && compareControl}</>) : cameraLayer ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="cameras" />}{compareControl}</>) : compareControl}>
       <div style={{ position: 'relative' }}>
       {keyNav.sr}
       <svg

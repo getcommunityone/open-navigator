@@ -101,6 +101,10 @@ export function warmStateMap(qc: QueryClient, o: { topicId: number; side: TopicS
 }
 /** #2593: how long the pointer rests on a county before its passage is asked for. */
 const COUNTY_PASSAGE_DEBOUNCE_MS = 150
+/** #2712: the strip's took-a-side label, "where the public took a side · Alabama", from the card's own words. */
+export function sidedKpiLabel(plainLabel: string, place: string): string {
+  return `${plainLabel.replace(/^meetings? /, '')} · ${place}`
+}
 /** #2665: the county numbers beside the state's total: they add up, or the gap is said (meetings with no county on record). */
 export function countySumNote(state: string, total: number, sum: number): string {
   if (sum === total) return `The county numbers add up to ${state}'s ${total.toLocaleString('en-US')} meetings.`
@@ -574,7 +578,7 @@ export default function HomeShapeMap(p: Props) {
   const title = mapState ? (
     <DrilledMeetingKpis
       subject={subject}
-      kpis={{ stateName: stateName(mapState), stateCount: meetings.get(mapState) ?? null, countyName: kpiCounty ? countyLabel(kpiCounty) : null, countyCount: countyKpiCount(placesReady, kpiCounty, countyMeetings) }}
+      kpis={{ stateName: stateName(mapState), stateCount: meetings.get(mapState) ?? null, countyName: kpiCounty ? countyLabel(kpiCounty) : null, countyCount: countyKpiCount(placesReady, kpiCounty, countyMeetings), sided: callout ? { value: callout.value, label: sidedKpiLabel(callout.plainLabel, callout.title) } : null }}
     />
   ) : (
     <MeetingCountTitle count={titleCount} subject={subject} place={titleState ? stateName(titleState) : null} />
@@ -632,9 +636,10 @@ export default function HomeShapeMap(p: Props) {
   const readingNode = callout && (
             <>
               <p className="text-sm font-bold text-stone-700">{callout.title}</p>
-              <p className="mt-0.5 text-3xl font-bold leading-none text-stone-900" data-callout-value="">{callout.value}</p>
+              {/* #2712 (owner): on a drilled map the headline number and its label are on the KPI strip above the map. */}
+              {!mapState && <p className="mt-0.5 text-3xl font-bold leading-none text-stone-900" data-callout-value="">{callout.value}</p>}
               {/* The Public and Officials rows below give the split, so the label doesn't say "all against" as well. */}
-              <p className="mt-1 text-sm text-stone-700 [text-wrap:balance]">{sides ? callout.plainLabel : callout.label}</p>
+              {!mapState && <p className="mt-1 text-sm text-stone-700 [text-wrap:balance]">{sides ? callout.plainLabel : callout.label}</p>}
               {callout.split && <p className="mt-0.5 text-sm font-semibold text-stone-700">{callout.split}</p>}
               {callout.rank && <p className="mt-1 text-sm font-bold text-stone-800" data-callout-rank="">{callout.rank}</p>}
               {callout.line && <p className="mt-1 text-sm text-stone-700">{callout.line}</p>}
