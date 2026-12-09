@@ -36,7 +36,7 @@ models:
   columns:
   - name: event_meeting_id
     data_type: integer
-    description: "Primary key \u2014 the bronze analysis id (== each child's analysis_id, the FK target)."
+    description: "Primary key, stable per video (#2691); each child's analysis_id is the FK to it. Not the bronze analysis id: map one through int_event_meeting_key."
     data_tests:
     - not_null
     - unique
