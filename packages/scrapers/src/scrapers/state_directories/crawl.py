@@ -2,8 +2,9 @@
 
 Seeds are the 50 ``local-governments`` links in ``bronze.bronze_usagov_directory_link`` (#2519, read-only
 SELECT). States are crawled in parallel; within one host there is exactly one request in flight and at least
-2 seconds between requests (AGENTS.md "Scraping"). robots.txt is honoured (and its Crawl-delay if longer), the
-User-Agent is ``open-navigator``, and a host stops on 403/429 or a bot-check page. No headless browser. A 403 over the
+2 seconds between requests (AGENTS.md "Scraping"). robots.txt is honoured on non-government hosts; on a government
+host (.gov, .mil, a state or local .us domain) its Disallow rules are not applied (owner rule, 2026-12-09, #2736), but
+its Crawl-delay still is. The User-Agent is ``open-navigator``, and a host stops on 403/429 or a bot-check page. No headless browser. A 403 over the
 VPN gets one retry from the home line (owner rule, 2026-12-08); a 403 or 429 there stops the host.
 
 Pages are cached at ``data/cache/state_directories/<ST>/<sha1-of-url>.html`` with an ``index.jsonl``
@@ -53,10 +54,22 @@ TIMEOUT_S = 20.0
 MAX_BYTES = 3_000_000
 MAX_CONCURRENT_STATES = 25
 BLOCK_STATUSES = frozenset({403, 429})
+US_STATE_CODES = frozenset(
+    ["al", "ak", "az", "ar", "ca", "co", "ct", "de", "dc", "fl", "ga", "hi", "id", "il", "in", "ia", "ks", "ky", "la", "me", "md", "ma", "mi", "mn", "ms", "mo", "mt", "ne", "nv", "nh", "nj", "nm", "ny", "nc", "nd", "oh", "ok", "or", "pa", "ri", "sc", "sd", "tn", "tx", "ut", "vt", "va", "wa", "wv", "wi", "wy", "pr", "gu", "vi", "as", "mp"]
+)
 BOT_MARKERS = (
     "just a moment", "cf-challenge", "cf-browser-verification", "g-recaptcha", "hcaptcha",
     "attention required", "verify you are human", "are you a robot", "access denied",
 )  # fmt: skip
+
+
+def is_government_host(host: str) -> bool:
+    """A government's own site (#2736): .gov, .mil, or a state or local .us domain (state.nj.us, co.fairfax.va.us).
+    A plain commercial .us name (example.us) is not."""
+    labels = host.lower().rstrip(".").split(".")
+    if labels[-1] in ("gov", "mil"):
+        return True
+    return len(labels) >= 3 and labels[-1] == "us" and labels[-2] in US_STATE_CODES
 
 
 def url_key(url: str) -> str:
@@ -220,7 +233,11 @@ class Fetcher:
                     raise
                 resp = retry
             resp = await self._retry_off_vpn(f"{key}/robots.txt", resp)
-            if resp.status_code in BLOCK_STATUSES:
+            if resp.status_code in BLOCK_STATUSES and is_government_host(host_of(url)):
+                # #2736: a refused robots.txt doesn't stop a government host; its pages decide.
+                self._direct_tried.discard(host_of(url))
+                self.direct_hosts.discard(host_of(url))
+            elif resp.status_code in BLOCK_STATUSES:
                 self.blocked[host_of(url)] = f"robots.txt {resp.status_code}"
             elif resp.status_code == 200:
                 rp = RobotFileParser()
@@ -242,7 +259,8 @@ class Fetcher:
             rp = await self._robots_for(url)
             if host in self.blocked:
                 return "blocked", self.blocked[host]
-            if rp is not None and not rp.can_fetch(ROBOTS_TOKEN, url):
+            # Owner rule (2026-12-09, #2736): a government's own site is public record; its Disallow rules don't apply.
+            if rp is not None and not is_government_host(host) and not rp.can_fetch(ROBOTS_TOKEN, url):
                 return "robots", None
             try:
                 resp = await self._get(url)
@@ -317,10 +335,10 @@ async def crawl_state(
         if rec and rec.get("status") == 200 and path.exists():
             body = path.read_text(errors="replace")
             stats.cached += 1
-        elif (
-            rec
-            and rec.get("status") in ("robots", "skip")
-            or (rec and rec.get("status") == 404)
+        elif rec and (
+            rec.get("status") in ("skip", 404)
+            # #2736: a page robots.txt kept us from is fetched now when it is on a government host.
+            or (rec.get("status") == "robots" and not is_government_host(host_of(url)))
         ):
             continue  # settled earlier
         else:
