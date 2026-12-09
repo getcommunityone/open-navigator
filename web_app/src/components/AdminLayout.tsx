@@ -6,6 +6,7 @@ import {
   ADMIN_DATA_REQUESTS,
   ADMIN_LIGHTHOUSE_REPORT,
   ADMIN_MEETING_KINDS,
+  ADMIN_WEBSITE_LOOKUP,
 } from '../utils/adminPaths'
 import { adminGuideHref } from '../utils/docsLinks'
 
@@ -99,6 +100,13 @@ export default function AdminLayout() {
               className={({ isActive }) => `${tabCls({ isActive })} shrink-0 whitespace-nowrap`}
             >
               Data requests
+            </NavLink>
+            <NavLink
+              to={ADMIN_WEBSITE_LOOKUP}
+              end
+              className={({ isActive }) => `${tabCls({ isActive })} shrink-0 whitespace-nowrap`}
+            >
+              Website lookup
             </NavLink>
             <NavLink
               to={ADMIN_LIGHTHOUSE_REPORT}

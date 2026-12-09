@@ -28,3 +28,6 @@ export const DATABRICKS_WORKSPACE_URL = 'https://adb-7405608833986267.7.azuredat
  * page): `https://<app-name>-<workspace-id>.<region>.azure.databricksapps.com/`.
  */
 export const DATABRICKS_APP_URL = 'https://rag-chat-app-7405608833986267.7.azure.databricksapps.com/'
+
+/** Google AI Mode website lookup for governments missing a website (#2766). */
+export const ADMIN_WEBSITE_LOOKUP = '/admin/website-lookup'

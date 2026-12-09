@@ -1,0 +1,58 @@
+/** Admin Google website-lookup client (#2766). */
+import api from '../lib/api'
+import { withSpan } from '../instrumentation'
+
+export interface LookupSummary {
+  total_batches: number
+  done: number
+  skipped: number
+  todo: number
+  next_batch_no: number | null
+  status_counts: Record<string, number>
+  verified: number
+  rejected: number
+}
+
+export interface LookupAnswer {
+  jurisdiction_id: string
+  name: string | null
+  state_code: string | null
+  website_url: string | null
+  check_status: string
+  check_detail: string | null
+  http_status: number | null
+}
+
+export interface LookupBatch {
+  batch_no: number
+  total_batches: number
+  status: string
+  submitted_at: string | null
+  google_url: string
+  place_lines: string[]
+  answers: LookupAnswer[]
+  checking: boolean
+  status_counts: Record<string, number>
+}
+
+const BASE = '/admin/website-lookup'
+
+export async function fetchLookupSummary(): Promise<LookupSummary> {
+  return withSpan('admin.website-lookup.summary', async () => (await api.get<LookupSummary>(`${BASE}/summary`)).data)
+}
+
+export async function fetchLookupBatch(n: number): Promise<LookupBatch> {
+  return withSpan('admin.website-lookup.batch', async () => (await api.get<LookupBatch>(`${BASE}/batches/${n}`)).data)
+}
+
+export async function submitLookupBatch(n: number, text: string): Promise<void> {
+  await api.post(`${BASE}/batches/${n}/submit`, { text })
+}
+
+export async function skipLookupBatch(n: number): Promise<void> {
+  await api.post(`${BASE}/batches/${n}/skip`)
+}
+
+export async function recheckLookupBatch(n: number): Promise<void> {
+  await api.post(`${BASE}/batches/${n}/recheck`)
+}

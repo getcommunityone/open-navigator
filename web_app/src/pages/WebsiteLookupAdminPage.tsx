@@ -1,0 +1,260 @@
+/**
+ * /admin/website-lookup — work through Google AI Mode batches for governments missing a website (#2766).
+ * The owner opens the Google link, pastes the answer here; each website is checked and its status shown.
+ */
+import { useEffect, useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  fetchLookupBatch,
+  fetchLookupSummary,
+  recheckLookupBatch,
+  skipLookupBatch,
+  submitLookupBatch,
+} from '../api/websiteLookup'
+
+const SUMMARY_KEY = ['admin', 'website-lookup', 'summary'] as const
+const BATCH_KEY = ['admin', 'website-lookup', 'batch'] as const
+
+function errorText(err: unknown): string {
+  const e = err as { message?: string; response?: { data?: { detail?: unknown } } } | undefined
+  const detail = e?.response?.data?.detail
+  return typeof detail === 'string' ? detail : (e?.message ?? 'Something went wrong.')
+}
+
+function statusCls(status: string): string {
+  if (status === 'verified') return 'bg-emerald-100 text-emerald-900'
+  if (status === 'pending') return 'bg-slate-100 text-slate-700'
+  if (status === 'blank') return 'bg-slate-100 text-slate-600'
+  if (status === 'unreachable') return 'bg-amber-100 text-amber-900'
+  return 'bg-rose-100 text-rose-900'
+}
+
+export default function WebsiteLookupAdminPage() {
+  const qc = useQueryClient()
+  const [batchNo, setBatchNo] = useState<number | null>(null)
+  const [jump, setJump] = useState('')
+  const [paste, setPaste] = useState('')
+  const [message, setMessage] = useState<string | null>(null)
+
+  const summary = useQuery({ queryKey: SUMMARY_KEY, queryFn: fetchLookupSummary, refetchInterval: 15000 })
+
+  // Start on the next batch to do (or batch 1) once the summary loads.
+  useEffect(() => {
+    if (batchNo == null && summary.data) setBatchNo(summary.data.next_batch_no ?? 1)
+  }, [batchNo, summary.data])
+
+  const batch = useQuery({
+    queryKey: [...BATCH_KEY, batchNo],
+    queryFn: () => fetchLookupBatch(batchNo as number),
+    enabled: batchNo != null,
+    refetchInterval: (q) => (q.state.data?.checking ? 3000 : false),
+  })
+
+  const refresh = () => {
+    qc.invalidateQueries({ queryKey: SUMMARY_KEY })
+    qc.invalidateQueries({ queryKey: BATCH_KEY })
+  }
+
+  const submit = useMutation({
+    mutationFn: (n: number) => submitLookupBatch(n, paste),
+    onSuccess: () => {
+      setMessage('Saved. Checking the websites…')
+      setPaste('')
+      refresh()
+    },
+    onError: (err) => setMessage(errorText(err)),
+  })
+  const skip = useMutation({
+    mutationFn: (n: number) => skipLookupBatch(n),
+    onSuccess: () => {
+      setMessage('Batch skipped.')
+      refresh()
+    },
+    onError: (err) => setMessage(errorText(err)),
+  })
+  const recheck = useMutation({
+    mutationFn: (n: number) => recheckLookupBatch(n),
+    onSuccess: () => {
+      setMessage('Re-checking unreachable websites…')
+      setTimeout(refresh, 800)
+    },
+    onError: (err) => setMessage(errorText(err)),
+  })
+
+  const s = summary.data
+  const b = batch.data
+  const total = s?.total_batches ?? 0
+  const finished = s ? s.done + s.skipped : 0
+  const pct = total ? Math.round((finished / total) * 100) : 0
+  const go = (n: number) => {
+    if (n >= 1 && (!total || n <= total)) {
+      setBatchNo(n)
+      setPaste('')
+      setMessage(null)
+    }
+  }
+
+  const btn = 'rounded border border-slate-300 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50'
+
+  return (
+    <div className="flex h-full min-h-0 flex-col gap-3 overflow-hidden rounded-lg border border-slate-300/80 bg-white p-3 shadow-sm sm:p-4">
+      <div className="shrink-0 space-y-2">
+        <h2 className="text-base font-semibold text-slate-900">Website lookup</h2>
+        <p className="text-xs text-slate-600">
+          Open the batch in Google AI Mode, paste its answer below, and each website is checked
+          (it answers, is not shared or a directory, and names the place).
+        </p>
+        {s && (
+          <div>
+            <div className="h-2 w-full overflow-hidden rounded bg-slate-200" aria-hidden>
+              <div className="h-full bg-teal-600" style={{ width: `${pct}%` }} />
+            </div>
+            <p className="mt-1 text-[11px] text-slate-600">
+              {s.done.toLocaleString()} done, {s.skipped.toLocaleString()} skipped, {s.todo.toLocaleString()} to do
+              of {total.toLocaleString()} batches. Answers so far: {s.verified.toLocaleString()} verified,{' '}
+              {s.rejected.toLocaleString()} rejected.
+            </p>
+          </div>
+        )}
+        {summary.isError && <p className="text-xs text-rose-700" role="alert">{errorText(summary.error)}</p>}
+        {!summary.isLoading && total === 0 && (
+          <p className="text-sm text-slate-600">
+            No batches yet. Build them with{' '}
+            <code className="rounded bg-slate-100 px-1">python -m ingestion.website_lookup.cli --build-batches</code>.
+          </p>
+        )}
+        {batchNo != null && total > 0 && (
+          <div className="flex flex-wrap items-end gap-2 text-xs">
+            <button type="button" className={btn} disabled={batchNo <= 1} onClick={() => go(batchNo - 1)}>
+              Previous
+            </button>
+            <span className="px-1 font-semibold text-slate-900">
+              Batch {batchNo} of {total.toLocaleString()}
+              {b ? ` (${b.status})` : ''}
+            </span>
+            <button type="button" className={btn} disabled={batchNo >= total} onClick={() => go(batchNo + 1)}>
+              Next
+            </button>
+            <button
+              type="button"
+              className={btn}
+              disabled={s?.next_batch_no == null}
+              onClick={() => s?.next_batch_no != null && go(s.next_batch_no)}
+            >
+              Next to do
+            </button>
+            <form
+              className="flex items-end gap-1"
+              onSubmit={(e) => {
+                e.preventDefault()
+                go(parseInt(jump, 10))
+                setJump('')
+              }}
+            >
+              <input
+                className="w-20 rounded border border-slate-300 px-2 py-1.5"
+                inputMode="numeric"
+                placeholder="Batch #"
+                value={jump}
+                onChange={(e) => setJump(e.target.value.replace(/\D/g, ''))}
+              />
+              <button type="submit" className={btn}>Go</button>
+            </form>
+          </div>
+        )}
+        {message && (
+          <p className="rounded border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs text-slate-800" role="status">
+            {message}
+          </p>
+        )}
+        {batch.isError && <p className="text-xs text-rose-700" role="alert">{errorText(batch.error)}</p>}
+      </div>
+
+      {b && batchNo != null && (
+        <div className="min-h-0 flex-1 space-y-3 overflow-auto">
+          <div className="flex flex-wrap items-center gap-2">
+            <a
+              href={b.google_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="rounded bg-teal-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-teal-800"
+            >
+              Open in Google
+            </a>
+            <span className="text-[11px] text-slate-600">{b.place_lines.length} places in this batch</span>
+          </div>
+          <textarea
+            className="h-40 w-full rounded border border-slate-300 p-2 font-mono text-xs"
+            placeholder="Paste Google's answer here (id,website lines)"
+            value={paste}
+            onChange={(e) => setPaste(e.target.value)}
+          />
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="rounded bg-teal-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-teal-800 disabled:opacity-50"
+              disabled={!paste.trim() || submit.isPending}
+              onClick={() => submit.mutate(batchNo)}
+            >
+              {b.status === 'done' ? 'Re-submit' : 'Submit'}
+            </button>
+            <button type="button" className={btn} disabled={skip.isPending} onClick={() => skip.mutate(batchNo)}>
+              Skip
+            </button>
+            <button type="button" className={btn} disabled={recheck.isPending} onClick={() => recheck.mutate(batchNo)}>
+              Re-check unreachable
+            </button>
+          </div>
+
+          {b.answers.length === 0 ? (
+            <p className="text-sm text-slate-600">No answers submitted for this batch yet.</p>
+          ) : (
+            <>
+              <p className="text-[11px] text-slate-600">
+                {b.checking ? 'Checking… ' : ''}
+                {Object.entries(b.status_counts)
+                  .map(([k, v]) => `${k}: ${v}`)
+                  .join(', ')}
+              </p>
+              <table className="w-full border-collapse text-left text-xs">
+                <thead className="sticky top-0 bg-slate-100 text-[11px] text-slate-600">
+                  <tr>
+                    <th className="border-b border-slate-300 px-2 py-1.5 font-semibold">Place</th>
+                    <th className="border-b border-slate-300 px-2 py-1.5 font-semibold">Website</th>
+                    <th className="border-b border-slate-300 px-2 py-1.5 font-semibold">Check</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {b.answers.map((a) => (
+                    <tr key={a.jurisdiction_id} className="border-b border-slate-100 align-top">
+                      <td className="px-2 py-1.5">
+                        {a.name ?? a.jurisdiction_id}
+                        {a.state_code ? `, ${a.state_code}` : ''}
+                        <div className="font-mono text-[10px] text-slate-500">{a.jurisdiction_id}</div>
+                      </td>
+                      <td className="px-2 py-1.5">
+                        {a.website_url ? (
+                          <a href={a.website_url} target="_blank" rel="noopener noreferrer" className="text-teal-800 hover:underline">
+                            {a.website_url}
+                          </a>
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                      <td className="px-2 py-1.5">
+                        <span className={`rounded px-1.5 py-0.5 font-mono text-[10px] ${statusCls(a.check_status)}`}>
+                          {a.check_status === 'pending' ? 'checking…' : a.check_status}
+                        </span>
+                        {a.check_detail && <span className="ml-1 text-[10px] text-slate-500">{a.check_detail}</span>}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
