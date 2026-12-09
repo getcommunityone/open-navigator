@@ -31,18 +31,55 @@ function FromAbove({ site }: { site: MapSite }) {
   )
 }
 
+/** #2675: one shelter's row: what the source holds (name, place, phone, website), its credit, and directions. */
+function ShelterRow({ s }: { s: MapSite }) {
+  const place = [s.address, s.city].filter(Boolean).join(', ')
+  const dir = googleDirectionsUrl(s.latitude, s.longitude)
+  const tel = s.phone ? s.phone.replace(/[^0-9+]/g, '') : ''
+  return (
+    <li data-site-row={s.id} data-shelter-row="" style={{ margin: '0 0 8px' }}>
+      <strong>{s.name}</strong>
+      {place && <div>{place}</div>}
+      {s.phone && <div>{tel ? <a href={`tel:${tel}`}>{s.phone}</a> : s.phone}</div>}
+      {s.websiteUrl && (
+        <div>
+          <a href={s.websiteUrl} target="_blank" rel="noopener noreferrer">Website</a>
+        </div>
+      )}
+      {(s.sourceName || s.attribution) && (
+        <div className="stance-note" style={{ margin: 0 }}>
+          {s.sourceUrl ? (
+            <a href={s.sourceUrl} target="_blank" rel="noopener noreferrer">{s.sourceName ? `Source: ${s.sourceName}` : 'Source'}</a>
+          ) : (
+            s.sourceName && `Source: ${s.sourceName}`
+          )}
+          {s.attribution ? `${s.sourceName ? ' · ' : ''}${s.attribution}` : ''}
+        </div>
+      )}
+      {dir && (
+        <div>
+          <a href={dir} target="_blank" rel="noopener noreferrer">Directions</a>
+        </div>
+      )}
+    </li>
+  )
+}
+
 /**
  * The card a data center site mark opens (#2483): each site's name, operator, status, city and a link to its source,
  * leaving out any field the inventory doesn't hold. It sits in the map's existing card slot.
  */
 export default function SiteCard({ sites, onClose }: { sites: readonly MapSite[]; onClose?: () => void }) {
   if (sites.length === 0) return null
+  const shelters = sites.every((s) => s.status === 'shelter')
+  const noun = shelters ? 'shelter' : 'data center site'
   return (
-    <div className="map-hover-card qcard qcard--card qcard--compact site-card" data-site-card="" role="region" aria-label={sites.length === 1 ? 'Data center site' : `${sites.length} data center sites`}>
+    <div className="map-hover-card qcard qcard--card qcard--compact site-card" data-site-card="" role="region" aria-label={sites.length === 1 ? (shelters ? 'Shelter' : 'Data center site') : `${sites.length} ${noun}s`}>
       <div className="qcard-in" style={{ display: 'block', padding: '10px 12px' }}>
-        {sites.length > 1 && <p className="stance-note" style={{ marginTop: 0 }}>{sites.length} data center sites close together</p>}
+        {sites.length > 1 && <p className="stance-note" style={{ marginTop: 0 }}>{sites.length} {noun}s close together</p>}
         <ul style={{ listStyle: 'none', margin: 0, padding: 0, maxHeight: 260, overflowY: 'auto' }}>
           {sites.map((s) => {
+            if (shelters) return <ShelterRow key={s.id} s={s} />
             const status = s.status && s.status in SITE_STYLE ? SITE_STYLE[s.status as keyof typeof SITE_STYLE].words : s.status
             const county = countyLine(s.county)
             const statusText = statusLine(s.status, s.statusAsOf)

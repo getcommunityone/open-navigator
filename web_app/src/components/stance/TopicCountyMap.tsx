@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { colourWordsFor } from '../../utils/allQuestionsWords'
 import { useSearchParams } from 'react-router-dom'
-import { layerNote, parseLayer, topicSites, type PickableLayer } from './mapLayer'
+import { SHELTERS_SLUG, layerNote, parseLayer, topicSites, type PickableLayer } from './mapLayer'
 import CameraLayerFrame from './CameraLayerFrame'
 import type { ReactNode } from 'react'
 import { fetchTopicDivergence, fetchTopicPlaces, type TopicCompare, type TopicNeutral, type TopicSide } from '../../api/topics'
@@ -12,8 +12,9 @@ import { useInsightYears } from '../chart/useInsightYears'
 import { useInsightHeatConcern } from '../chart/useInsightHeatConcern'
 import type { MapPassage } from './StoryDotMap'
 import { fetchDataCenterPositions, fetchDataCenterSitePoints } from '../../api/dataCenters'
+import { fetchShelterPoints } from '../../api/shelters'
 import { mergePositionPlaces, placesHaveSides, speakerPlaces, stateSplitOf, unplacedStateSplit, v4HasSides } from './positionPlaces'
-import { toMapSite, type MapSite } from './siteMarkers'
+import { toMapSite, toShelterSite, type MapSite } from './siteMarkers'
 
 /** The topic whose state map marks data center sites (#2212). */
 const DATA_CENTERS_SLUG = 'data-centers'
@@ -131,6 +132,17 @@ export default function TopicCountyMap({
     retry: 1,
     select: (d): MapSite[] => (d.items ?? []).map(toMapSite),
   })
+  // #2675: the homelessness story's locations layer: shelters (never a domestic violence shelter; the API leaves them out).
+  const shelters = useQuery({
+    queryKey: ['homeless-resources', 'shelter-points', stateCode],
+    queryFn: () => fetchShelterPoints({ state: stateCode }),
+    enabled: topicSlug === SHELTERS_SLUG,
+    staleTime: 30 * 60_000,
+    retry: 1,
+    select: (d): MapSite[] => (d.items ?? []).map(toShelterSite),
+  })
+  const isShelters = topicSlug === SHELTERS_SLUG
+  const locations = isShelters ? shelters : sites
   // #2400: the data-centers state map colours its towns from the same speaker counts that colour the state nationally
   // (`/data-centers/positions` → `by_place`, and `by_state` for the state-wide split). The map draws without them if they fail.
   const isDc = topicSlug === DATA_CENTERS_SLUG
@@ -176,12 +188,12 @@ export default function TopicCountyMap({
       unplacedMeetings={data.unplaced_meetings}
       subject={subject}
       positions={read && !v4 && !speakerMode ? positions : undefined}
-      sites={topicSites(topicSlug, sites.data)}
-      sitesPending={topicSlug === DATA_CENTERS_SLUG && sites.isPending}
+      sites={topicSites(topicSlug, locations.data)}
+      sitesPending={(topicSlug === DATA_CENTERS_SLUG || isShelters) && locations.isPending}
       layer={layer}
       onLayer={onLayer}
       cameraLayer={topicSlug === CAMERAS_SLUG}
-      locationsLayer={topicSlug === DATA_CENTERS_SLUG ? 'sites' : topicSlug === CAMERAS_SLUG ? 'cameras' : null}
+      locationsLayer={topicSlug === DATA_CENTERS_SLUG ? 'sites' : topicSlug === CAMERAS_SLUG ? 'cameras' : isShelters ? 'shelters' : null}
       positionReading={readingShown ? { side, byCounty: data.by_county ?? [], stateArea: data.state_area ?? null, compare, neutral, divergence: divergence.data ?? null, question, proposition: data.proposition ?? proposition ?? null, colourWords: colourWordsFor(data.proposition, data.propositions) } : null}
       compareControl={speakerMode ? null : compareControl}
       readingNotes={speakerMode ? null : readingNotes}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { layerNote, ownLayer, parseLayer, resolveLayer } from './mapLayer'
+import { SHELTER_PRIVACY_NOTE, SHELTERS_SLUG, layerNote, ownLayer, parseLayer, resolveLayer, topicSites } from './mapLayer'
 
 describe('one map layer at a time (#2233)', () => {
   it('opens on comment colours where the public took a side', () => {
@@ -92,5 +92,33 @@ describe('a drill keeps the Comments layer (#2407)', () => {
   it('a picked locations layer still carries into the state (#2393)', () => {
     expect(resolveLayer({ requested: 'sites', hasSides: false, hasSites: true })).toEqual({ layer: 'sites', fellBack: false })
     expect(resolveLayer({ requested: 'cameras', hasSides: false, hasSites: false, hasCameras: true })).toEqual({ layer: 'cameras', fellBack: false })
+  })
+})
+
+describe('the shelter locations layer (#2675)', () => {
+  it('reads ?layer=shelters', () => {
+    expect(parseLayer(new URLSearchParams('layer=shelters'))).toBe('shelters')
+  })
+  it('is the homelessness topic’s own layer and ignored elsewhere (#2405)', () => {
+    expect(ownLayer('shelters', 'shelters')).toBe('shelters')
+    expect(ownLayer('shelters', 'sites')).toBeNull()
+    expect(ownLayer('shelters', 'cameras')).toBeNull()
+    expect(ownLayer('shelters', null)).toBeNull()
+    // The data center layer is not the shelter topic's.
+    expect(ownLayer('sites', 'shelters')).toBeNull()
+  })
+  it('draws as the locations layer when shelters are mapped, and says so when none are', () => {
+    expect(resolveLayer({ requested: 'shelters', hasSides: true, hasSites: true })).toEqual({ layer: 'sites', fellBack: false })
+    const none = resolveLayer({ requested: 'shelters', hasSides: true, hasSites: false })
+    expect(none).toEqual({ layer: 'comments', fellBack: false, missing: 'sites' })
+    expect(layerNote(none, 'Idaho', null, 'shelters')).toBe('No shelter locations are mapped in Idaho yet, so the map shows comments.')
+    expect(resolveLayer({ requested: 'shelters', hasSides: true, hasSites: false, sitesPending: true })).toEqual({ layer: 'sites', fellBack: false, pending: true })
+  })
+  it('keeps shelter points on the homelessness topic only', () => {
+    expect(topicSites(SHELTERS_SLUG, [1])).toEqual([1])
+    expect(topicSites('jobs-and-workforce', [1])).toBeNull()
+  })
+  it('says domestic violence shelters are left out', () => {
+    expect(SHELTER_PRIVACY_NOTE).toBe('Domestic violence shelters are left out to keep their locations private.')
   })
 })

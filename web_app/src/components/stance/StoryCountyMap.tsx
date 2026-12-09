@@ -58,7 +58,7 @@ import ChartFrame, { Swatch, type LegendItem } from '../chart/ChartFrame'
 import { splitCountyKey } from './countyMapKey'
 import { countyShade, keepsCountyShading } from '../home/shapeMeasure'
 import { drawableSites, featCentre, scaledUnit, siteKey, zoomFactor, zoomHelps, zoomSplits, zoomToBox, type MapSite, type SiteBox } from './siteMarkers'
-import { layerNote, ownLayer, resolveLayer, type MapLayer, type PickableLayer, type UnplacedSplit } from './mapLayer'
+import { SHELTER_PRIVACY_NOTE, layerNote, ownLayer, resolveLayer, type MapLayer, type PickableLayer, type UnplacedSplit } from './mapLayer'
 import LayerSwitch from './LayerSwitch'
 import CameraLayerFrame from './CameraLayerFrame'
 import SiteMarks from './SiteMarks'
@@ -195,7 +195,7 @@ interface Props {
    */
   unplacedSplit?: UnplacedSplit | null
   /** #2405: the topic's own locations layer (data center sites, or cameras); any other requested locations layer is ignored. */
-  locationsLayer?: 'sites' | 'cameras' | null
+  locationsLayer?: 'sites' | 'cameras' | 'shelters' | null
 }
 
 const fmt = (n: number) => n.toLocaleString('en-US')
@@ -219,6 +219,8 @@ const norm = (s?: string | null) => (s ?? '').trim().toLowerCase()
  */
 export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel, byPlace, onPickState, labelledBy, passages, cardSlot = null, onDrill, onDrillStart, onTown, meetingsTopic, subject, positions, unplacedMeetings = 0, chrome = true, insightExtras, positionReading = null, compareControl = null, readingNotes = null, sites = null, sitesPending = false, layer: askedLayer = null, onLayer, cameraLayer = false, unplacedSplit = null, locationsLayer = null }: Props) {
   const requestedLayer = ownLayer(askedLayer, cameraLayer ? 'cameras' : locationsLayer)
+  // #2675: the homelessness story's locations are shelters, drawn with the same site marks and clusters.
+  const shelterLayer = locationsLayer === 'shelters'
   // The card goes in the page's place for it: the home page's, else the story screen's text column (#1768).
   const slot = useMapCardSlot(cardSlot)
   const what = subject ?? 'a data center'
@@ -822,7 +824,9 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const title = insight.kind === 'none' ? `${subjectCap} meetings by county · ${stateName}` : insight.title
   const caption =
     shown === 'sites'
-      ? `Data center sites from open inventories, by status · ${stateName}`
+      ? shelterLayer
+        ? `Shelters from open directories · ${stateName}`
+        : `Data center sites from open inventories, by status · ${stateName}`
       : shown === 'cities'
         ? `Cities and towns with meetings on ${subjectWords} · ${stateName}`
         : `${subjectCap} meetings by county · ${stateName}`
@@ -856,10 +860,12 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
       : shown === 'sites'
         ? { key: siteKey(siteList), reading: [] as LegendItem[] }
         : { key: placeRows, reading: [] as LegendItem[] }
-  const note = layerNote(choice, stateName, unplacedSplit)
+  const layerLine = layerNote(choice, stateName, unplacedSplit, shelterLayer ? 'shelters' : 'datacenters')
+  // #2675: domestic violence shelters are never mapped or counted, and the layer says so.
+  const note = shelterLayer && shown === 'sites' ? [layerLine, SHELTER_PRIVACY_NOTE].filter(Boolean).join(' ') : layerLine
 
   // #2393: the reader chose the locations layer; wait for the state's locations rather than flash comment squares.
-  if (choice.pending) return <MapSkeleton fit aspect={aspect} label={`Loading data center locations in ${stateName}`} />
+  if (choice.pending) return <MapSkeleton fit aspect={aspect} label={`Loading ${shelterLayer ? 'shelter' : 'data center'} locations in ${stateName}`} />
 
   // #2229: the camera layer is its own clustered pin map in the same frame, with the switch to go back to comments.
   if (shown === 'cameras')
@@ -914,7 +920,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
           chrome || compareControl || ((siteMarks.length > 0 || cameraLayer || choice.missing) && onLayer) || (!chrome && note) ? (
             <>
               {/* Outside .stance-map-controls: a phone's overview hides those, and the Compare menu has to stay (#2038). */}
-              {(siteMarks.length > 0 || cameraLayer || choice.missing) && onLayer && <LayerSwitch layer={shown} onLayer={onLayer} locations={cameraLayer ? 'cameras' : 'sites'} />}
+              {(siteMarks.length > 0 || cameraLayer || choice.missing) && onLayer && <LayerSwitch layer={shown} onLayer={onLayer} locations={cameraLayer ? 'cameras' : shelterLayer ? 'shelters' : 'sites'} />}
               {shown === 'comments' && compareControl}
               {/* Off-chrome (home page) the side panel is hidden, so the layer note rides with the switch (#2393). */}
               {!chrome && note && (

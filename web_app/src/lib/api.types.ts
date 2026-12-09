@@ -1295,6 +1295,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/homeless-resources/shelter-points": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Shelter Points
+         * @description Every mapped shelter, lean, for the homelessness story map's "Shelter locations" layer (#2675).
+         *
+         *     No limit, as with ``/api/data-centers/site-points``. Domestic violence shelters (``location_withheld``) are never
+         *     returned and never counted. A relation not published yet answers 200 with ``available: false``.
+         */
+        get: operations["shelter_points_api_homeless_resources_shelter_points_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/jurisdictions": {
         parameters: {
             query?: never;
@@ -4743,6 +4766,8 @@ export interface components {
             state_code?: string | null;
             /** Website Url */
             website_url?: string | null;
+            /** Where Inside */
+            where_inside?: string | null;
             /** Zip */
             zip?: string | null;
         };
@@ -4821,6 +4846,53 @@ export interface components {
             reason_id: string;
             /** Stage */
             stage: string;
+        };
+        /** ShelterPoint */
+        ShelterPoint: {
+            /** Address */
+            address?: string | null;
+            /** Attribution */
+            attribution: string;
+            /** City */
+            city?: string | null;
+            /** Id */
+            id: string;
+            /** Latitude */
+            latitude: number;
+            /** Longitude */
+            longitude: number;
+            /** Name */
+            name: string;
+            /** Phone */
+            phone?: string | null;
+            /** Source */
+            source: string;
+            /** Source Url */
+            source_url?: string | null;
+            /** State Code */
+            state_code?: string | null;
+            /** Website Url */
+            website_url?: string | null;
+        };
+        /** ShelterPoints */
+        ShelterPoints: {
+            /**
+             * Available
+             * @default false
+             */
+            available: boolean;
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["ShelterPoint"][];
+            /** State Code */
+            state_code?: string | null;
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
         };
         /** SitePoint */
         SitePoint: {
@@ -7687,6 +7759,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Resources"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    shelter_points_api_homeless_resources_shelter_points_get: {
+        parameters: {
+            query?: {
+                /** @description Optional 2-letter state code. */
+                state?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShelterPoints"];
                 };
             };
             /** @description Validation Error */

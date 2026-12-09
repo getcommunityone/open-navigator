@@ -4,12 +4,12 @@
  * the cities and towns with meetings. Never more than one. The reader can switch between comments and the locations
  * layer with `?layer=`.
  */
-export type MapLayer = 'comments' | 'sites' | 'cameras' | 'cities'
+export type MapLayer = 'comments' | 'sites' | 'cameras' | 'cities' | 'shelters'
 
 /** The layers a reader can pick on the switch (cities is only a fallback). */
-export type PickableLayer = 'comments' | 'sites' | 'cameras'
+export type PickableLayer = 'comments' | 'sites' | 'cameras' | 'shelters'
 
-const LAYERS: readonly MapLayer[] = ['comments', 'sites', 'cameras', 'cities']
+const LAYERS: readonly MapLayer[] = ['comments', 'sites', 'cameras', 'cities', 'shelters']
 
 export function parseLayer(sp: Pick<URLSearchParams, 'get'>): MapLayer | null {
   const v = sp.get('layer')
@@ -38,12 +38,22 @@ export interface UnplacedSplit {
  * #2405: a requested locations layer the topic doesn't have is no request at all. `?layer=sites` stays in the link when
  * the reader moves from data centers to another topic, and must not bring a data center layer with it.
  */
-export function ownLayer(requested: MapLayer | null, locations: 'sites' | 'cameras' | null): MapLayer | null {
-  if ((requested === 'sites' || requested === 'cameras') && requested !== locations) return null
+export function ownLayer(requested: MapLayer | null, locations: 'sites' | 'cameras' | 'shelters' | null): MapLayer | null {
+  if ((requested === 'sites' || requested === 'cameras' || requested === 'shelters') && requested !== locations) return null
   return requested
 }
 
+/** #2675: the homelessness story's locations layer is shelters; the maps draw it with the sites machinery, as layer `sites`. */
+export const SHELTERS_SLUG = 'homelessness-and-shelters'
+export type SiteKind = 'datacenters' | 'shelters'
+
+/** Shown with the shelter layer: domestic violence shelters are never mapped or counted. */
+export const SHELTER_PRIVACY_NOTE = 'Domestic violence shelters are left out to keep their locations private.'
+
+
 export function resolveLayer(o: { requested: MapLayer | null; hasSides: boolean; hasSites: boolean; hasCameras?: boolean; sitesPending?: boolean; unplacedSides?: boolean }): LayerChoice {
+  // #2675: `?layer=shelters` is the locations layer, drawn as `sites`.
+  if (o.requested === 'shelters') return resolveLayer({ ...o, requested: 'sites' })
   // #2400: sides the national map shows but no town can carry. Never an empty comments map: the towns with meetings, and a
   // note with the state-wide split. A reader who asked for the locations layer still gets it.
   if (!o.hasSides && o.unplacedSides && (o.requested == null || o.requested === 'comments' || o.requested === 'cities'))
@@ -66,19 +76,20 @@ export function resolveLayer(o: { requested: MapLayer | null; hasSides: boolean;
   return { layer: plain, fellBack: true }
 }
 
-export function layerNote(c: LayerChoice, placeName?: string | null, split?: UnplacedSplit | null): string | null {
+export function layerNote(c: LayerChoice, placeName?: string | null, split?: UnplacedSplit | null, kind: SiteKind = 'datacenters'): string | null {
   if (c.unplaced && split) return unplacedSplitNote(split, placeName)
+  const what = kind === 'shelters' ? 'shelter' : 'data center'
   if (c.missing === 'sites') {
     const shows = c.layer === 'comments' ? 'comments' : c.layer === 'cameras' ? 'license plate reader cameras' : 'the cities and towns with meetings'
-    return `No data center locations are mapped in ${placeName || 'this area'} yet, so the map shows ${shows}.`
+    return `No ${what} locations are mapped in ${placeName || 'this area'} yet, so the map shows ${shows}.`
   }
   if (!c.fellBack) return null
-  if (c.layer === 'sites') return 'No public comments took a side here yet, so the map shows data center locations.'
+  if (c.layer === 'sites') return `No public comments took a side here yet, so the map shows ${what} locations.`
   if (c.layer === 'cameras') return 'No public comments took a side here yet, so the map shows license plate reader cameras.'
   return 'No public comments took a side here yet, so the map shows the cities and towns with meetings.'
 }
 
-export const LAYER_WORDS: Record<PickableLayer, string> = { comments: 'Comments', sites: 'Data center locations', cameras: 'Camera locations' }
+export const LAYER_WORDS: Record<PickableLayer, string> = { comments: 'Comments', sites: 'Data center locations', cameras: 'Camera locations', shelters: 'Shelter locations' }
 
 /** "Across Alabama: 6 against, 9 for; not yet placed on towns." (#2400). A side with no speakers is left out. */
 export function unplacedSplitNote(split: UnplacedSplit, placeName?: string | null): string {
@@ -91,6 +102,6 @@ export function unplacedSplitNote(split: UnplacedSplit, placeName?: string | nul
  * query still returns the data cached by a data-centers visit to the same state, which brought the option back.
  */
 export function topicSites<T>(topicSlug: string | null | undefined, sites: T[] | null | undefined): T[] | null {
-  return topicSlug === 'data-centers' ? (sites ?? null) : null
+  return topicSlug === 'data-centers' || topicSlug === SHELTERS_SLUG ? (sites ?? null) : null
 }
 
