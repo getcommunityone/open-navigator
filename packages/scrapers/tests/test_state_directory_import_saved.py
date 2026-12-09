@@ -12,7 +12,7 @@ def test_import_files_page_and_index(tmp_path):
     saved.write_text('<html><a href="https://www.knoxvilletn.gov/">Knoxville</a></html>')
     dest = import_saved("tn", URL, saved, cache_dir=tmp_path / "cache")
     assert dest == tmp_path / "cache" / "TN" / f"{url_key(URL)}.html"
-    assert "knoxvilletn.gov" in dest.read_text()
+    assert dest.read_text() == saved.read_text()
     rec = load_index(tmp_path / "cache" / "TN")[URL]
     assert rec["status"] == 200 and rec["source"] == "saved_by_owner"
 
