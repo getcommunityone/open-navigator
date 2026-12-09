@@ -1517,6 +1517,37 @@ def date_sort_direction(sort: Optional[str]) -> Optional[str]:
     return None
 
 
+def meeting_body_exists(video_col: str, body_idx: int) -> str:
+    """EXISTS predicate: the meeting keyed by ``video_col`` was held by the body type in ``$body_idx`` (#2822).
+
+    Reads the served ``public.meeting_body_type`` view by its ``video_id`` key. Only added when a
+    ``body_type`` is requested, so an unfiltered search never touches the view.
+    """
+    return (
+        f"EXISTS (SELECT 1 FROM meeting_body_type bt WHERE bt.video_id = {video_col} "
+        f"AND bt.body_type = ${body_idx})"
+    )
+
+
+async def attach_meeting_body_fields(conn: Any, video_ids: List[str]) -> Dict[str, Dict[str, Optional[str]]]:
+    """{video_id: {body_type, body_type_label}} for one page of meeting results (primary-key lookup).
+
+    Best effort: if the view is not deployed yet the meetings simply carry no body (null fields).
+    """
+    ids = sorted({v for v in video_ids if v})
+    if not ids:
+        return {}
+    try:
+        rows = await conn.fetch(
+            "SELECT video_id, body_type, body_type_label FROM meeting_body_type WHERE video_id = ANY($1::text[])",
+            ids,
+        )
+    except Exception as e:  # noqa: BLE001 — body fields are optional decoration
+        logger.warning("meeting_body_type lookup skipped: {}", e)
+        return {}
+    return {r["video_id"]: {"body_type": r["body_type"], "body_type_label": r["body_type_label"]} for r in rows}
+
+
 def meeting_passage_where(
     *,
     match_sql: Optional[str],
@@ -1524,6 +1555,7 @@ def meeting_passage_where(
     city_idx: Optional[int],
     use_county: bool,
     county_names_lower_idx: Optional[int],
+    body_idx: Optional[int] = None,
 ) -> Optional[str]:
     """WHERE for the meeting-passage leg of meeting search (#1007), or None when it doesn't apply.
 
@@ -1544,6 +1576,8 @@ def meeting_passage_where(
         )
     elif city_idx:
         where.append(f"lower(dm.jurisdiction_name) = lower(${city_idx})")
+    if body_idx:
+        where.append(meeting_body_exists("dm.video_id", body_idx))
     where.append("NOT EXISTS (SELECT 1 FROM event_meeting em3 WHERE em3.video_id = dm.video_id)")
     where.append("NOT EXISTS (SELECT 1 FROM event_documents ed3 WHERE ed3.video_id = dm.video_id)")
     return " AND ".join(where)
@@ -1558,6 +1592,7 @@ async def search_events_pg(
     topic_tsquery: Optional[str] = None,
     county_fips: Optional[str] = None,
     sort: Optional[str] = None,
+    body_type: Optional[str] = None,
 ) -> List[SearchResult]:
     """
     Search meetings using PostgreSQL.
@@ -1593,6 +1628,9 @@ async def search_events_pg(
         city: Filter by city name (matched against jurisdiction_name / city).
         limit: Max results.
         offset: Rows to skip, for single-type browse pagination.
+        body_type: Keep only meetings held by this governing body type (#2822): an EXISTS on
+            public.meeting_body_type by video_id in every leg. Absent -> no join at all. Each result's
+            metadata carries nullable body_type / body_type_label, looked up by primary key for the page.
 
     Returns:
         List of SearchResult objects (result_type='meeting').
@@ -1649,6 +1687,11 @@ async def search_events_pg(
             params.append(topic_tsquery)
             topic_idx = len(params)
 
+        body_idx = None
+        if body_type:
+            params.append(body_type)
+            body_idx = len(params)
+
         # ---- Analyzed leg (event_meeting) -------------------------------------
         em_where: List[str] = []
         if has_query:
@@ -1692,6 +1735,8 @@ async def search_events_pg(
                 f"WHERE d.c1_event_id = em.c1_event_id "
                 f"AND d.search_tsv @@ to_tsquery('english', ${topic_idx})))"
             )
+        if body_idx:
+            em_where.append(meeting_body_exists("em.video_id", body_idx))
         em_where_sql = " AND ".join(em_where) if em_where else "TRUE"
 
         # ---- Unanalyzed leg (every meeting-video not already analyzed) --------
@@ -1732,6 +1777,8 @@ async def search_events_pg(
             )
         if topic_idx:
             ed_where.append(f"to_tsvector('english', ed.content) @@ to_tsquery('english', ${topic_idx})")
+        if body_idx:
+            ed_where.append(meeting_body_exists("ed.video_id", body_idx))
         # Dedup: never show a transcript whose video is already an analyzed meeting.
         ed_where.append(
             "NOT EXISTS (SELECT 1 FROM event_meeting em2 WHERE em2.video_id = ed.video_id)"
@@ -1786,6 +1833,7 @@ async def search_events_pg(
             city_idx=city_idx,
             use_county=use_county,
             county_names_lower_idx=county_names_lower_idx,
+            body_idx=body_idx,
         )
         # Passage leg snippet: the meeting's matching passages, tags stripped, headlined on the match query.
         _dm_snippet = (
@@ -1960,9 +2008,11 @@ async def search_events_pg(
 
         async with pool.acquire() as conn:
             rows = await conn.fetch(sql, *params)
+            body_by_video = await attach_meeting_body_fields(conn, [r['video_id'] for r in rows])
 
             results = []
             for row in rows:
+                body = body_by_video.get(row['video_id'], {})
                 location = (
                     f"{row['jurisdiction_name']}, {row['state']}"
                     if row['jurisdiction_name'] and row['state']
@@ -2003,6 +2053,8 @@ async def search_events_pg(
                             'meeting_id': row['event_meeting_id'],
                             'video_id': row['video_id'],
                             'analysis_pending': False,
+                            'body_type': body.get('body_type'),
+                            'body_type_label': body.get('body_type_label'),
                         }
                     ))
                 else:
@@ -2036,6 +2088,8 @@ async def search_events_pg(
                             'analysis_pending': True,
                             # #1007: found through a verbatim meeting passage, not a transcript row.
                             'source': 'meeting_passage' if row['leg'] == 'dm' else 'transcript',
+                            'body_type': body.get('body_type'),
+                            'body_type_label': body.get('body_type_label'),
                         }
                     ))
 
