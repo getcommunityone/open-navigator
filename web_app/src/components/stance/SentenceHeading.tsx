@@ -84,32 +84,62 @@ export function sentenceText(template: TemplatePart[], blanks: Blank[]): string 
     .trim()
 }
 
+/** The index of the template part drawn last: a closing mark after a blank is drawn with that blank. -1 when empty. */
+function lastDrawnIndex(template: TemplatePart[]): number {
+  const n = template.length - 1
+  if (n < 0) return -1
+  const last = template[n]
+  if (typeof last === 'string' && isClosingMark(last) && n > 0 && typeof template[n - 1] !== 'string') return n - 1
+  return n
+}
+
 export default function SentenceHeading({ template, blanks, as: Tag = 'h1', className, suggestions, after }: Props) {
   // The heading is the plain sentence (visually hidden); the controls sit in a div beside it. Inside a heading, a
   // select's options become the heading's text, so crawlers and screen readers read "America ▾ is divided on Data
   // centers Gun control Pickleball…" as the page's h1 (#2206).
+  const lastDrawn = lastDrawnIndex(template)
   return (
     <>
       <Tag className="sr-only">{sentenceText(template, blanks)}</Tag>
       <div className={`stance-sentence${className ? ` ${className}` : ''}`} data-sentence-controls>
         {template.map((part, i) => {
+          // #2832: the last element drawn carries `after` (the ⓘ) in a span that doesn't wrap, so the ⓘ never sits on a
+          // line by itself (a word joiner alone doesn't stop the browser breaking before an inline-block).
+          const isLast = i === lastDrawn
           if (typeof part === 'string') {
             // Closing punctuation is drawn with the blank before it (below), so "?" never wraps onto a line alone.
             if (isClosingMark(part) && i > 0 && typeof template[i - 1] !== 'string') return null
+            if (isLast && after) {
+              const m = /(\S+)(\s*)$/.exec(part)
+              if (m) {
+                return (
+                  <span key={i}>
+                    {part.slice(0, m.index)}
+                    <span className="stance-nowrap">
+                      {m[1]}
+                      {after}
+                    </span>
+                    {m[2]}
+                  </span>
+                )
+              }
+            }
             return <span key={i}>{part}</span>
           }
           const b = blanks.find((x) => x.id === part.blank)
           if (!b) return null
           const next = template[i + 1]
           const mark = typeof next === 'string' && isClosingMark(next) ? next.trim() : ''
+          const info = isLast ? after : undefined
           return (
-            <span key={i} className={mark ? 'stance-nowrap' : undefined}>
+            <span key={i} className={mark || info ? 'stance-nowrap' : undefined}>
               {b.control ?? <BlankSelect b={b} />}
               {mark}
+              {info}
             </span>
           )
         })}
-        {after}
+        {lastDrawn < 0 && after}
       </div>
       {suggestions && suggestions.length > 0 && (
         <p className="stance-try">

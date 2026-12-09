@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import PlaceControl from '../stance/PlaceControl'
 import HowCalculated from '../stance/HowCalculated'
 import type { StoryScope } from '../../utils/dataStory'
@@ -31,7 +31,7 @@ export interface TopicControl {
  * The topic word in a title as the stories' inline dropdown (#1350): the same dotted underline and caret as the place
  * blank, a native select so it is keyboard and screen-reader operable. Sized to the word shown where the browser can.
  */
-export function TopicSelect({ word, control, tail = '' }: { word: string; control: TopicControl; tail?: string }) {
+export function TopicSelect({ word, control, tail = '', after }: { word: string; control: TopicControl; tail?: string; /** #2832: the title's ⓘ when the title ends on the topic, drawn on the topic's last line. */ after?: ReactNode }) {
   const cut = word.lastIndexOf(' ')
   const head = cut >= 0 ? word.slice(0, cut + 1) : ''
   const last = cut >= 0 ? word.slice(cut + 1) : word
@@ -39,14 +39,19 @@ export function TopicSelect({ word, control, tail = '' }: { word: string; contro
   // wraps; the select lies over it, unseen, so a click, the keyboard and screen readers still use the real control.
   return (
     <span className="home-place home-topic-blank">
-      <span className="home-topic-word" aria-hidden="true">
-        {head}
+      <span className="home-topic-word">
+        <span aria-hidden="true">{head}</span>
         {/* The caret stays on the line of the topic's last word (#1826): alone, it wrapped onto a line of its own. */}
         <span className="home-topic-last">
-          {last}
-          <span className="stance-blank-caret">▾</span>
-          {/* The title's closing punctuation rides on the last word: alone, it wrapped onto a line under a long topic. */}
-          {tail && <span className="home-topic-tail">{tail}</span>}
+          <span aria-hidden="true">
+            {last}
+            <span className="stance-blank-caret">▾</span>
+            {/* The title's closing punctuation rides on the last word: alone, it wrapped onto a line under a long topic. */}
+            {tail && <span className="home-topic-tail">{tail}</span>}
+          </span>
+          {/* #2832: the ⓘ rides on the last word too (this span doesn't wrap): outside the topic's box, a wrapped topic took
+              the whole line and pushed the ⓘ onto a line by itself. Not aria-hidden, and above the unseen select. */}
+          {after}
         </span>
       </span>
       <select className="home-topic-select" aria-label="Topic" value={control.value} onChange={(e) => control.onPick(e.target.value)}>
@@ -71,20 +76,48 @@ export function TopicSelect({ word, control, tail = '' }: { word: string; contro
   )
 }
 
-/** Text with its first mention of the topic word replaced by the topic dropdown (the rest stays text). */
-function withTopic(text: string, topic: string, control: TopicControl | undefined, used: { done: boolean }) {
-  if (!control || used.done || !topic) return text
+type Used = { done: boolean; info?: ReactNode }
+
+/**
+ * #2832: the title's last word and the ⓘ in one span that doesn't wrap, so the ⓘ never sits on a line by itself (a word
+ * joiner alone doesn't stop the browser breaking before an inline-block).
+ */
+function glueInfo(text: string, info: ReactNode | undefined): ReactNode {
+  if (!info) return text
+  const m = /(\S+)(\s*)$/.exec(text)
+  if (!m) return <>{text}{info}</>
+  return (
+    <>
+      {text.slice(0, m.index)}
+      <span className="home-place-nowrap">
+        {m[1]}
+        {info}
+      </span>
+      {m[2]}
+    </>
+  )
+}
+
+/**
+ * Text with its first mention of the topic word replaced by the topic dropdown (the rest stays text). `atEnd`: this text
+ * ends the title, so it carries the ⓘ (`used.info`) on its last word.
+ */
+function withTopic(text: string, topic: string, control: TopicControl | undefined, used: Used, atEnd = false): ReactNode {
+  const info = atEnd ? used.info : undefined
+  if (!control || used.done || !topic) return glueInfo(text, info)
   const i = text.toLowerCase().indexOf(topic.toLowerCase())
-  if (i < 0) return text
+  if (i < 0) return glueInfo(text, info)
   used.done = true
   const rest = text.slice(i + topic.length)
   // Punctuation right after the topic (the title's "." or ",") goes inside the control, on the last word's line.
   const tail = /^[.,;:!?]+/.exec(rest)?.[0] ?? ''
+  const after = rest.slice(tail.length)
+  const endsOnTopic = !after.trim()
   return (
     <>
       {text.slice(0, i)}
-      <TopicSelect word={text.slice(i, i + topic.length)} control={control} tail={tail} />
-      {rest.slice(tail.length)}
+      <TopicSelect word={text.slice(i, i + topic.length)} control={control} tail={tail} after={endsOnTopic ? info : undefined} />
+      {endsOnTopic ? after : glueInfo(after, info)}
     </>
   )
 }
@@ -96,20 +129,16 @@ function withTopic(text: string, topic: string, control: TopicControl | undefine
  * place for the control. Without `onPlaceApply` the title is plain text.
  */
 export default function HomeStoryTitle(props: Props) {
-  return (
-    <>
-      <HomeStoryTitleText {...props} />
-      <HowCalculated caption={props.caption} />
-    </>
-  )
+  // #2832: the ⓘ rides on the title's last word (or the topic's or place's control, when the title ends on one).
+  return <HomeStoryTitleText {...props} info={<HowCalculated caption={props.caption} />} />
 }
 
-function HomeStoryTitleText({ caption, topic, scope, onPlaceApply, topicControl }: Props) {
+function HomeStoryTitleText({ caption, topic, scope, onPlaceApply, topicControl, info }: Props & { info?: ReactNode }) {
   const split = splitCaptionAtPlace(caption, topic, scope)
   // The title names a broader place than the scope (#1222): it stays plain; `HomeStorySubhead` carries the control.
-  if (!split) return <>{withTopic(fill(caption, topic), topic, topicControl, { done: false })}</>
-  if (!onPlaceApply) return <>{withTopic(`${split.before}${split.place}${split.after}`, topic, topicControl, { done: false })}</>
-  return <PlaceSplit split={split} scope={scope} onPlaceApply={onPlaceApply} topic={topic} topicControl={topicControl} />
+  if (!split) return <>{withTopic(fill(caption, topic), topic, topicControl, { done: false, info }, true)}</>
+  if (!onPlaceApply) return <>{withTopic(`${split.before}${split.place}${split.after}`, topic, topicControl, { done: false, info }, true)}</>
+  return <PlaceSplit split={split} scope={scope} onPlaceApply={onPlaceApply} topic={topic} topicControl={topicControl} info={info} />
 }
 
 const fill = (caption: Caption, topic: string) =>
@@ -121,18 +150,23 @@ function PlaceSplit({
   onPlaceApply,
   topic = '',
   topicControl,
+  info,
 }: {
   split: CaptionPlaceSplit
   scope: StoryScope
   onPlaceApply: NonNullable<Props['onPlaceApply']>
   topic?: string
   topicControl?: TopicControl
+  info?: ReactNode
 }) {
-  const used = { done: false }
+  const used: Used = { done: false, info }
   const [open, setOpen] = useState(false)
   const { before, place, after } = split
   // Closing punctuation stays on the control's line, so "." never wraps alone.
   const mark = /^[.?!,;:]/.exec(after)?.[0] ?? ''
+  const rest = after.slice(mark.length)
+  // #2832: a title that ends on the place carries the ⓘ in the place's no-wrap span.
+  const endsOnPlace = !rest.trim()
   return (
     <>
       {withTopic(before, topic, topicControl, used)}
@@ -148,8 +182,9 @@ function PlaceSplit({
           onApply={onPlaceApply}
         />
         {mark}
+        {endsOnPlace && info}
       </span>
-      {withTopic(after.slice(mark.length), topic, topicControl, used)}
+      {endsOnPlace ? rest : withTopic(rest, topic, topicControl, used, true)}
     </>
   )
 }
