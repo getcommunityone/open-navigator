@@ -12,6 +12,15 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 MODEL_SQL = REPO_ROOT / "dbt_project/models/intermediate/int_transcript_keyword_topic.sql"
+PHRASE_SQL = REPO_ROOT / "dbt_project/models/intermediate/int_topic_phrase.sql"
+
+
+def _phrase_view() -> str:
+    """int_topic_phrase (#2683) as a temp view over tmp_civicsearch_topic, so later topic inserts show up in it."""
+    raw = re.sub(r"\A\s*\{\{\s*config\(.*?\)\s*\}\}", "", PHRASE_SQL.read_text(encoding="utf-8"), flags=re.S)
+    return "CREATE TEMP VIEW tmp_int_topic_phrase AS " + jinja2.Environment().from_string(raw).render(
+        ref=lambda name: f"tmp_{name}"
+    )
 
 
 def _render_model() -> str:
@@ -59,7 +68,8 @@ def _kept(seeded_db: str, rule_min_hits: int | None = None) -> set[str]:
                     jurisdiction_name text,
                     content_length integer,
                     content_tsv tsvector,
-                    created_at timestamp DEFAULT '2026-01-01'
+                    created_at timestamp DEFAULT '2026-01-01',
+                    event_document_id text DEFAULT md5(random()::text)
                 );
                 INSERT INTO tmp_event_documents VALUES
                     ('v_meeting',   'transcript', 'AL', 'Calera',     500, to_tsvector('english', 'ordinance on firearms')),
@@ -79,6 +89,7 @@ def _kept(seeded_db: str, rule_min_hits: int | None = None) -> set[str]:
                     ('v_podcast',  'not_government');
                 """
             )
+            cur.execute(_phrase_view())
             if rule_min_hits is not None:
                 cur.execute("INSERT INTO tmp_curated_topic_link_rule VALUES ('guns', %s)", (rule_min_hits,))
             cur.execute(sql)
