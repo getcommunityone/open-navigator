@@ -91,6 +91,11 @@ describe('readingLine', () => {
       '5 meetings read for the public’s position: mostly for in 3 · mostly against in 1 · split in 1.',
     )
   })
+  it('says "voting officials’ position", never "officials’s" (#2906)', () => {
+    const line = readingLine(r({ read: 5, for: 3, against: 2 }), 'council')!
+    expect(line).toMatch(/^5 meetings read for the voting officials’ position:/)
+    expect(line).not.toMatch(/officials’s/)
+  })
 })
 
 describe('one key for the national, state and county maps (#2016)', () => {

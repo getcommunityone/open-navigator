@@ -5,7 +5,7 @@
  * imports), so the rule is tested without rendering a map.
  */
 import { bandSides, speakersOf, type Stance, type StanceCounts } from '../../utils/boxSplit'
-import type { TopicAreaReading, TopicCompare, TopicNeutral } from '../../api/topics'
+import type { TopicAreaReading, TopicCompare, TopicNeutral, TopicSide } from '../../api/topics'
 import { BOX_COLORS, OFFICIAL_COLORS, leanFill, officialBands } from './storyColors'
 import type { StateStance } from './StoryStatesMap'
 import {
@@ -463,6 +463,24 @@ export function sideRows(publicArea?: TopicAreaReading | null, officialsArea?: T
   const row = (who: SideRow['who'], a?: TopicAreaReading | null): SideRow =>
     a && a.meetings_read > 0 ? { who, read: true, against: a.against_meetings, for: a.for_meetings } : { who, read: false, against: 0, for: 0 }
   return [row('Public', publicArea), row('Officials', officialsArea)]
+}
+
+/**
+ * #2906: the third KPI over a drilled map, from the same reading as the card's Public and Officials rows, for the side Compare
+ * shows (voting officials, or the public for Public and All). The value is the meetings where that side took a side (for,
+ * against or split, as the caption counts them); a reading with none is a real 0; no reading at all is an em dash that says the side is not read yet.
+ */
+export function sidedKpiFor(o: {
+  side: TopicSide
+  publicArea?: TopicAreaReading | null
+  officialsArea?: TopicAreaReading | null
+  place: string
+}): { value: string; label: string } {
+  const officials = o.side === 'council'
+  const a = officials ? o.officialsArea : o.publicArea
+  if (!a || a.meetings_read <= 0) return { value: '—', label: `${officials ? 'officials’' : 'public’s'} side not read yet · ${o.place}` }
+  const sided = Math.max(0, a.for_meetings) + Math.max(0, a.against_meetings) + Math.max(0, a.split_meetings)
+  return { value: fmt(sided), label: `where ${officials ? 'voting officials' : 'the public'} took a side · ${o.place}` }
 }
 
 /** The swatch colours of the callout's side rows: the map's own against and for colours. */
