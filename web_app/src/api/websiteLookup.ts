@@ -7,6 +7,8 @@ export interface LookupSummary {
   done: number
   skipped: number
   todo: number
+  /** Batches whose places all got a website from another source (#2794). */
+  covered: number
   next_batch_no: number | null
   status_counts: Record<string, number>
   verified: number
@@ -35,6 +37,8 @@ export interface LookupBatch {
   submitted_at: string | null
   google_url: string
   place_lines: string[]
+  /** Places another source has covered since the batch was cut; left out of the Google link (#2794). */
+  covered_ids: string[]
   answers: LookupAnswer[]
   checking: boolean
   status_counts: Record<string, number>

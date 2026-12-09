@@ -4510,6 +4510,8 @@ export interface components {
             batch_no: number;
             /** Checking */
             checking: boolean;
+            /** Covered Ids */
+            covered_ids?: string[];
             /** Google Url */
             google_url: string;
             /** Place Lines */
@@ -4527,6 +4529,11 @@ export interface components {
         };
         /** LookupSummary */
         LookupSummary: {
+            /**
+             * Covered
+             * @default 0
+             */
+            covered: number;
             /** Done */
             done: number;
             /** Next Batch No */

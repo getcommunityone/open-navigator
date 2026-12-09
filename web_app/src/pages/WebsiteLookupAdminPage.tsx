@@ -97,7 +97,7 @@ export default function WebsiteLookupAdminPage() {
   const s = summary.data
   const b = batch.data
   const total = s?.total_batches ?? 0
-  const finished = s ? s.done + s.skipped : 0
+  const finished = s ? s.done + s.skipped + s.covered : 0
   const pct = total ? Math.round((finished / total) * 100) : 0
   const go = (n: number) => {
     if (n >= 1 && (!total || n <= total)) {
@@ -123,7 +123,8 @@ export default function WebsiteLookupAdminPage() {
               <div className="h-full bg-teal-600" style={{ width: `${pct}%` }} />
             </div>
             <p className="mt-1 text-[11px] text-slate-600">
-              {s.done.toLocaleString()} done, {s.skipped.toLocaleString()} skipped, {s.todo.toLocaleString()} to do
+              {s.done.toLocaleString()} done, {s.skipped.toLocaleString()} skipped,{' '}
+              {s.covered.toLocaleString()} already covered by other sources, {s.todo.toLocaleString()} to do
               of {total.toLocaleString()} batches. Answers so far: {s.verified.toLocaleString()} verified,{' '}
               {s.rejected.toLocaleString()} rejected.
             </p>
@@ -186,15 +187,25 @@ export default function WebsiteLookupAdminPage() {
       {b && batchNo != null && (
         <div className="min-h-0 flex-1 space-y-3 overflow-auto">
           <div className="flex flex-wrap items-center gap-2">
-            <a
-              href={b.google_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="rounded bg-teal-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-teal-800"
-            >
-              Open in Google
-            </a>
-            <span className="text-[11px] text-slate-600">{b.place_lines.length} places in this batch</span>
+            {b.google_url ? (
+              <a
+                href={b.google_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="rounded bg-teal-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-teal-800"
+              >
+                Open in Google
+              </a>
+            ) : (
+              <span className="rounded bg-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600">
+                Nothing left to look up
+              </span>
+            )}
+            <span className="text-[11px] text-slate-600">
+              {b.place_lines.length} places to look up
+              {b.covered_ids.length > 0 &&
+                ` · ${b.covered_ids.length} left out because they already have a website`}
+            </span>
           </div>
           <textarea
             className="h-40 w-full rounded border border-slate-300 p-2 font-mono text-xs"

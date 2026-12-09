@@ -315,6 +315,49 @@ def batch_places(conn, ids: list[str]) -> list[Place]:
     return [by_id[i] for i in ids if i in by_id]
 
 
+# A place is covered when the warehouse already serves a website for it and it has no lookup answer yet
+# (a place filled from the lookup itself keeps showing its answer). #2794.
+COVERED_SQL = """
+    SELECT j.jurisdiction_id FROM public.jurisdictions j
+    WHERE j.jurisdiction_id = ANY(%s) AND j.website_url IS NOT NULL
+      AND NOT EXISTS (SELECT 1 FROM bronze.bronze_website_lookup_answer a WHERE a.jurisdiction_id = j.jurisdiction_id)
+"""
+
+
+def covered_ids(conn, ids: list[str]) -> set[str]:
+    """The batch's places that already have a website and no lookup answer."""
+    with conn.cursor() as cur:
+        cur.execute(COVERED_SQL, (list(ids),))
+        return {r[0] for r in cur.fetchall()}
+
+
+def remaining_places(places: list[Place], covered: set[str]) -> list[Place]:
+    """Places still to look up, in batch order."""
+    return [p for p in places if p.jurisdiction_id not in covered]
+
+
+def mark_covered(conn) -> int:
+    """To-do batches whose every place is now covered become status 'covered'. Returns how many changed."""
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            UPDATE bronze.bronze_website_lookup_batch b SET status = 'covered'
+            WHERE b.status = 'todo'
+              AND NOT EXISTS (
+                SELECT 1 FROM unnest(b.jurisdiction_ids) AS u(id)
+                LEFT JOIN public.jurisdictions j ON j.jurisdiction_id = u.id
+                WHERE j.website_url IS NULL
+                   OR EXISTS (SELECT 1 FROM bronze.bronze_website_lookup_answer a WHERE a.jurisdiction_id = u.id)
+              )
+            """
+        )
+        n = cur.rowcount
+    conn.commit()
+    if n:
+        logger.info("{} lookup batches now fully covered by other sources", n)
+    return n
+
+
 def next_batch_no(conn) -> int | None:
     return next_todo(conn)
 
