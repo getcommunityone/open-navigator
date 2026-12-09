@@ -1,55 +1,17 @@
 ---
 pr: 2710
-branch: fix/2707-state-gap-headline-off
-title: "fix(stories): turn off the most-talkative-state headline until places compare on shares"
-author: jcbowyer
-reviewed_at: 2026-12-09
-reviewer: github-actions
-head_sha: c4d9d45cfc9052e1e164b3a098e7dedfe40cabab
+issue: 2707
 verdict: approve
 ---
 
-# PR Review: fix(stories): turn off the most-talkative-state headline until places compare on shares
+# PR #2710 review
 
-## Summary
+Reviewed against `.claude/review-rubric.md`.
 
-Automated review (#648) for PR #2710 on `fix/2707-state-gap-headline-off`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+- **Issue and branch:** `fix/2707-state-gap-headline-off`, `Closes #2707`. The issue has all four parts.
+- **Scans:** no secrets, personal data or data changes. The change removes an unprovable claim from served copy, which is the direction of the No Fabricated Data and shares rules.
+- **Correctness:** `captionFlags.gap` gates the single call to `stateGap`, so all three scopes (national, state, city) are off together, and the next rule (volume) takes over. The tests turn the flag on in the two caption test files that exercise the rule, and a new test pins the shipped default (off → volume).
+- **Verification:** 96 caption tests pass and tsc is clean. The three full-suite failures pass alone, here and on main.
+- **Docs:** `story-captions.md` row (c) is marked off, with the reason.
 
-## Scope of Change
-
-- `web_app/src/utils/storyCaption.test.ts`
-- `web_app/src/utils/storyCaption.ts`
-- `web_app/src/utils/storyCaptionPosition.test.ts`
-- `web_docs/docs/development/story-captions.md`
-
-## CI Status
-
-See the PR checks on `c4d9d45cfc90`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
-
-## Findings
-
-### 🔴 Blocking (Critical)
-
-None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+No blocking findings.
