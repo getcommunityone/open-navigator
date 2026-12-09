@@ -35,7 +35,11 @@ selectmen meetings; the Tuckahoe, NY community's are very likely the Village of 
    body, and its meetings stay on it. The county, and any place that would have gone to the county, points to it
    (`governing_basis = 'consolidated_city'`). That covers Nashville, Louisville, Indianapolis, Augusta, Athens,
    Butte and Greeley County, KS.
-5. **Neither exists** (Alaska's unorganized borough, DC): both columns are null.
+5. **Governments Census doesn't mark active** (#2763): every state, and the District of Columbia, whose
+   county-equivalent is FUNCSTAT `F` and whose place is `N`. States count as governments by type; DC is a reviewed row
+   in the seed `jurisdiction_government_override`, shown as "Washington, DC (District of Columbia)". Washington's place
+   record points to it.
+6. **Neither exists** (Alaska's unorganized borough): both columns are null.
 
 ### Plain names
 
@@ -91,7 +95,7 @@ Per-video rows may have an empty `channel_id` when bronze holds none for the vid
 
 - Community pages that say "Arlington is part of Arlington County" and show its meetings:
   [#2762](https://github.com/getcommunityone/open-navigator/issues/2762).
-- Counties with no government (Virginia's independent cities, abolished Massachusetts and Connecticut counties):
-  [#2763](https://github.com/getcommunityone/open-navigator/issues/2763).
+- The rest of counties with no government (Virginia's independent cities, abolished Massachusetts and Connecticut
+  counties): [#2763](https://github.com/getcommunityone/open-navigator/issues/2763). DC and the states are done.
 - Free hosted websites for communities, and for governments with no website:
   [#2754](https://github.com/getcommunityone/open-navigator/issues/2754).

@@ -527,6 +527,33 @@ seeds:
           - accepted_values:
               values: ['asc', 'desc']
 
+  - name: jurisdiction_government_override
+    description: >
+      Reviewed jurisdictions that are governments although their Census FUNCSTAT says otherwise (#2763): the District of
+      Columbia's county-equivalent is FUNCSTAT F and its place N, yet the District government governs both. Read by
+      int_jurisdiction_governing_body (as a governing body) and jurisdictions (is_government).
+    config:
+      column_types:
+        jurisdiction_id: text
+        issue: integer
+        evidence: text
+    columns:
+      - name: jurisdiction_id
+        description: "Primary key; FK to int_jurisdictions."
+        tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('int_jurisdictions')
+                field: jurisdiction_id
+      - name: issue
+        description: "GitHub issue that reviewed the row."
+      - name: evidence
+        description: "Why it is a government."
+        tests:
+          - not_null
+
   - name: jurisdiction_display_name_override
     description: >
       Reviewed plain display name for a jurisdiction whose Census name readers wouldn't search for, such as a
