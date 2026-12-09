@@ -1,12 +1,18 @@
+{#- Column indexes use dbt's indexes config, which names them per build, so a rebuild never collides with the old
+    table's index names. A fixed-name "create index if not exists" post_hook is skipped on rebuild while the old table
+    still holds the name, and the index is lost with it (the mdm_organization FTS drops). The title FTS index is an
+    expression, which indexes can't take, so it is an unnamed post_hook: a fresh name on each new table. -#}
 {{
     config(
         materialized='table',
         tags=['marts', 'legislation'],
+        indexes=[
+            {'columns': ['item_type', 'item_subtype']},
+            {'columns': ['state_code']},
+            {'columns': ['jurisdiction_id']}
+        ],
         post_hook=[
-            "create index if not exists ix_legislative_item_type on {{ this }} (item_type, item_subtype)",
-            "create index if not exists ix_legislative_item_state on {{ this }} (state_code)",
-            "create index if not exists ix_legislative_item_jurisdiction on {{ this }} (jurisdiction_id)",
-            "create index if not exists ix_legislative_item_title_fts on {{ this }} using gin (to_tsvector('english', coalesce(title, '')))"
+            "create index on {{ this }} using gin (to_tsvector('english', coalesce(title, '')))"
         ]
     )
 }}
