@@ -78,6 +78,8 @@ def ny_rows(text: str, page_url: str, fetched_at: datetime) -> list[dict]:
             "anchor_text": f"{prefix} {name}",
             "link_host": host_of(url),
             "fetched_at": fetched_at,
+            # #2747: GNIS id = our ansicode; the match uses it, since a NY town and village often share a name.
+            "source_gnis_id": (r.get("GNIS ID") or "").strip().lstrip("0") or None,
         }
     return list(out.values())
 
@@ -110,7 +112,7 @@ class PoliteGet:
 def source_rows(src: Source, text: str, fetched_at: datetime) -> list[dict]:
     if src.kind == "ny_csv":
         return ny_rows(text, src.url, fetched_at)
-    return page_rows(src.state, src.url, text, fetched_at)
+    return [{**r, "source_gnis_id": None} for r in page_rows(src.state, src.url, text, fetched_at)]
 
 
 def main(argv: list[str] | None = None) -> int:

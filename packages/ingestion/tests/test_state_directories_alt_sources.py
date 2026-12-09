@@ -21,6 +21,7 @@ def test_ny_rows_name_the_place_and_its_class():
     assert set(by_anchor) == {"City of Albany", "Town of Bethlehem"}  # no website: Altamont; counties not listed
     assert by_anchor["Town of Bethlehem"]["link_url"] == "http://www.townofbethlehem.org"
     assert by_anchor["City of Albany"]["link_host"] == "www.albanyny.org"
+    assert by_anchor["Town of Bethlehem"]["source_gnis_id"] == "978736"  # #2747: matched on GNIS, not name
     assert all(r["state_code"] == "NY" and r["page_url"] == "https://data.ny.gov/x.csv" for r in rows)
 
 
@@ -32,3 +33,4 @@ def test_html_source_keeps_off_site_links_only():
     )
     rows = source_rows(src, html, WHEN)
     assert [(r["anchor_text"], r["link_url"]) for r in rows] == [("Bismarck", "https://www.bismarcknd.gov/")]
+    assert rows[0]["source_gnis_id"] is None

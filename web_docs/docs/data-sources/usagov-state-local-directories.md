@@ -147,12 +147,19 @@ list names each government's website, `python -m ingestion.state_directories.alt
 
 | State | Source | Format | Links | Matched to a jurisdiction (2026-12-09) |
 |---|---|---|---|---|
-| NY | NYS Locality Hierarchy with Websites, data.ny.gov `55k6-h6qq` | CSV | 1,343 | 1,227 |
+| NY | NYS Locality Hierarchy with Websites, data.ny.gov `55k6-h6qq` | CSV | 1,343 | 1,315 (on GNIS id, #2747) |
 | MN | State of Minnesota portal, city websites | HTML | 450 | 409 |
-| MN | State of Minnesota portal, township websites | HTML | timed out; retry later | — |
+| MN | State of Minnesota portal, township websites | HTML | 102 | 65 (after #2747) |
 | ND | State of North Dakota, city website list | HTML | 150 | 130 |
 
 With the re-crawl (#2736), state directory websites rose from 2,221 to 3,868 jurisdictions. New York towns went from
 201 to 558 of 928 with a website. Not yet usable: Illinois Comptroller's unit list (8,515 units, townships included)
 has official email domains but no website column; PA, OH, MI, WI, IN, KS and SD have no readable statewide list with
 websites (association directories are behind logins or scripts).
+
+**Matching on GNIS id, and townships (#2747).** The NY list carries each place's GNIS id, which is our `ansicode`, so
+its rows match exactly (column `source_gnis_id` on the link table). The name match used to send "Town of Ossining" to
+the Village of Ossining, which shares the name. Anchors ending in "Township" (or "Township of X") now match only a
+county subdivision, never the same-named city. After both, 2026-12-09: state directory websites 4,459 (from 3,868),
+active townships with a website 358 of 14,062 (from 192), NY towns 742 of 928 (from 558), NY villages 494 of 533
+(8 fewer: those had been given their town's website).

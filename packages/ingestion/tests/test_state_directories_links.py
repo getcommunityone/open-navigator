@@ -52,3 +52,7 @@ def test_normalize_name():
     assert normalize_name("Town of St. Mary's") == ("stmarys", "city")
     assert normalize_name("Lincoln Parish") == ("lincoln", "county")
     assert normalize_name("Anchorage Borough") == ("anchorage", None)
+    # #2747: a township is a county subdivision, never the same-named city
+    assert normalize_name("Afton Township") == ("afton", "township")
+    assert normalize_name("Township of Ocean") == ("ocean", "township")
+    assert normalize_name("Clinton Charter Township") == ("clinton", "township")
