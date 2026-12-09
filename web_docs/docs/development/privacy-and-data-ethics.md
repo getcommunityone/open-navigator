@@ -31,7 +31,10 @@ minutes about a rezoning is shown with the quote and where it was said, and noth
 **Bronze keeps the source whole; privacy applies where data is served** (owner, 2026-12-07,
 [#2313](https://github.com/getcommunityone/open-navigator/issues/2313)). Bronze holds everything a source gives us,
 names included: Open Publica's `speaker_names`, for example, are kept in `bronze_openpublica_transcript`
-([#2296](https://github.com/getcommunityone/open-navigator/pull/2296)). The rules on this page govern what leaves
+([#2296](https://github.com/getcommunityone/open-navigator/pull/2296)), and the full name of each public speaker in
+their summaries is kept in the private map `bronze.bronze_openpublica_comment_speaker`
+([#2785](https://github.com/getcommunityone/open-navigator/issues/2785)). The served table,
+`gold.openpublica_meeting_comment`, shows private people only as "First L.". The rules on this page govern what leaves
 bronze for gold/public serving models, the API and the site. Enriching a private person from other sources, tying
 sensitive traits to them, and naming minors stay off limits in every layer.
 

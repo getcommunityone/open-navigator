@@ -38,6 +38,8 @@ All three are free dbt models. None is served yet: nothing in `public` reads the
 |---|---|---|
 | `intermediate.int_openpublica_summary__bullet` | one row per bullet of the two sections | meeting_id, section, bullet_index |
 | `gold.openpublica_meeting_vote` | one row per Key Outcomes bullet that records an action | PK `openpublica_meeting_vote_id`; FK `meeting_id` → `meeting_openpublica` |
+| `intermediate.int_openpublica_comment__speaker` | one row per kept public-comment bullet, speaker in full (private) | openpublica_meeting_comment_id |
+| `bronze.bronze_openpublica_comment_speaker` | private name map: one row per comment whose speaker is a person (#2785) | PK `openpublica_meeting_comment_id` |
 | `gold.openpublica_meeting_comment` | one row per public-comment bullet naming a speaker or topic | PK `openpublica_meeting_comment_id`; FK `meeting_id`, `openpublica_meeting_vote_id` |
 
 ## Rules
@@ -58,6 +60,9 @@ All three are free dbt models. None is served yet: nothing in `public` reads the
 - **Speaker:** taken from the bold label ("Name (Role)"), or from the start of the bullet ("Toby Seavey of …").
   - When the role names a public office or government staff, the speaker is an official and keeps their name.
   - Everyone else is a private person and is shortened to "First L." (privacy rules in `AGENTS.md`).
+  - The full name as written is kept only in the private map `bronze.bronze_openpublica_comment_speaker` (#2785).
+    It is used to match a person across meetings, to honour correction and removal requests (#1064), and to check
+    the parse. It is not in the served list and never reaches `public`.
   - A label that names a topic has no speaker.
 - **Side:** decided by the wording alone.
   - **For:** support, in favor, urged approval.

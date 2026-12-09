@@ -179,23 +179,18 @@ unit_tests:
 
   - name: op_comment_speaker_privacy_side_and_vote_link
     description: >
-      A private speaker is shortened to "First L.", an official keeps the name; "Public Comment on ..." is not a role;
-      a topic label is not a speaker; side comes from wording; a comment naming the item number links to that vote;
-      "no members of the public" bullets and "Other comments" have no row.
+      A private speaker is shown as "First L.", an official keeps the name, a topic bullet has no speaker; side comes
+      from wording; a comment naming the item number links to that vote.
     model: openpublica_meeting_comment
     given:
-      - input: ref('int_openpublica_summary__bullet')
+      - input: ref('int_openpublica_comment__speaker')
         rows:
-          - {meeting_id: m1, section: public_comment, bullet_index: 1, label: 'Chris Mungle (Greater Bloomington Chamber of Commerce)', body: 'Expressed support for the grease trap ordinance (2026-39).'}
-          - {meeting_id: m1, section: public_comment, bullet_index: 2, label: 'Eric Oston (Public Comment on Sanitation Fees)', body: 'Requested indefinite postponement of the sanitation fee increase (Ordinance 2026-41).'}
-          - {meeting_id: m1, section: public_comment, bullet_index: 3, label: 'Darren Washington (Vice President, Gary Common Council)', body: 'Urged Bloomington to join other cities in passing a resolution.'}
-          - {meeting_id: m1, section: public_comment, bullet_index: 4, label: 'Bloomington Transit Service Cuts (Councilmember Piedmont Smith and Rosenbarger)', body: 'Raised concerns about the notice process.'}
-          - {meeting_id: m1, section: public_comment, bullet_index: 5, label: null, body: 'No members of the public offered comments.'}
-          - {meeting_id: m1, section: public_comment, bullet_index: 6, label: 'Other comments', body: 'Paul Rousseau discussed a podcast.'}
-          - {meeting_id: m1, section: public_comment, bullet_index: 7, label: null, body: 'Ana Luisa Carrillo Tapia (Killeen resident; LULAC representative) expressed support for Pasarello.'}
-          - {meeting_id: m1, section: public_comment, bullet_index: 8, label: null, body: 'Toby Seavey of Spoiled Rotten spoke in support of keeping Freebee.'}
-          - {meeting_id: m1, section: public_comment, bullet_index: 9, label: null, body: 'During the municipal court discussion, Judge Kevin Hummel spoke in favor.'}
-          - {meeting_id: m1, section: public_comment, bullet_index: 10, label: null, body: 'Wendy Hemsley, an Uppertown resident, urged the Council to approve new housing.'}
+          - {openpublica_meeting_comment_id: c1, meeting_id: m1, comment_index: 1, speaker_name: 'Chris Mungle', speaker_role: 'Greater Bloomington Chamber of Commerce', is_official: false, is_person: true, comment_text: 'Expressed support for the grease trap ordinance (2026-39).'}
+          - {openpublica_meeting_comment_id: c2, meeting_id: m1, comment_index: 2, speaker_name: 'Eric Oston', speaker_role: null, is_official: false, is_person: true, comment_text: 'Requested indefinite postponement of the sanitation fee increase (Ordinance 2026-41).'}
+          - {openpublica_meeting_comment_id: c3, meeting_id: m1, comment_index: 3, speaker_name: 'Darren Washington', speaker_role: 'Vice President, Gary Common Council', is_official: true, is_person: true, comment_text: 'Urged Bloomington to join other cities in passing a resolution.'}
+          - {openpublica_meeting_comment_id: c4, meeting_id: m1, comment_index: 4, speaker_name: null, speaker_role: 'Councilmember Piedmont Smith', is_official: true, is_person: false, comment_text: 'Raised concerns about the notice process.'}
+          - {openpublica_meeting_comment_id: c7, meeting_id: m1, comment_index: 7, speaker_name: 'Ana Luisa Carrillo Tapia', speaker_role: 'Killeen resident', is_official: false, is_person: true, comment_text: 'Ana Luisa Carrillo Tapia (Killeen resident) expressed support for Pasarello.'}
+          - {openpublica_meeting_comment_id: c10, meeting_id: m1, comment_index: 10, speaker_name: 'Wendy Hemsley', speaker_role: null, is_official: false, is_person: true, comment_text: 'Wendy Hemsley, an Uppertown resident, urged the Council to approve new housing.'}
       - input: ref('openpublica_meeting_vote')
         rows:
           - {openpublica_meeting_vote_id: v41, meeting_id: m1, item_key: '2026-41'}
@@ -204,11 +199,9 @@ unit_tests:
         rows: select 'm1'::text as meeting_id
     expect:
       rows:
-        - {comment_index: 1, speaker_display: 'Chris M.', speaker_role: 'Greater Bloomington Chamber of Commerce', is_official: false, item_key: '2026-39', side: for, side_method: rule, openpublica_meeting_vote_id: null}
-        - {comment_index: 2, speaker_display: 'Eric O.', speaker_role: null, is_official: false, item_key: '2026-41', side: against, side_method: rule, openpublica_meeting_vote_id: v41}
-        - {comment_index: 3, speaker_display: 'Darren Washington', speaker_role: 'Vice President, Gary Common Council', is_official: true, item_key: null, side: unclear, side_method: null, openpublica_meeting_vote_id: null}
-        - {comment_index: 4, speaker_display: null, speaker_role: 'Councilmember Piedmont Smith and Rosenbarger', is_official: true, item_key: null, side: concerns_only, side_method: rule, openpublica_meeting_vote_id: null}
-        - {comment_index: 7, speaker_display: 'Ana T.', speaker_role: 'Killeen resident; LULAC representative', is_official: false, item_key: null, side: for, side_method: rule, openpublica_meeting_vote_id: null}
-        - {comment_index: 8, speaker_display: 'Toby S.', speaker_role: null, is_official: false, item_key: null, side: for, side_method: rule, openpublica_meeting_vote_id: null}
-        - {comment_index: 9, speaker_display: null, speaker_role: null, is_official: false, item_key: null, side: for, side_method: rule, openpublica_meeting_vote_id: null}
-        - {comment_index: 10, speaker_display: 'Wendy H.', speaker_role: null, is_official: false, item_key: null, side: for, side_method: rule, openpublica_meeting_vote_id: null}
+        - {openpublica_meeting_comment_id: c1, speaker_display: 'Chris M.', item_key: '2026-39', side: for, side_method: rule, openpublica_meeting_vote_id: null}
+        - {openpublica_meeting_comment_id: c2, speaker_display: 'Eric O.', item_key: '2026-41', side: against, side_method: rule, openpublica_meeting_vote_id: v41}
+        - {openpublica_meeting_comment_id: c3, speaker_display: 'Darren Washington', item_key: null, side: unclear, side_method: null, openpublica_meeting_vote_id: null}
+        - {openpublica_meeting_comment_id: c4, speaker_display: null, item_key: null, side: concerns_only, side_method: rule, openpublica_meeting_vote_id: null}
+        - {openpublica_meeting_comment_id: c7, speaker_display: 'Ana T.', item_key: null, side: for, side_method: rule, openpublica_meeting_vote_id: null}
+        - {openpublica_meeting_comment_id: c10, speaker_display: 'Wendy H.', item_key: null, side: for, side_method: rule, openpublica_meeting_vote_id: null}

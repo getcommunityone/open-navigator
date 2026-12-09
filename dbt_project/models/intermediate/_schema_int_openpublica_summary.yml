@@ -30,6 +30,32 @@ models:
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [meeting_id, section, bullet_index]
 
+  - name: int_openpublica_comment__speaker
+    description: >
+      #2785: one row per kept "Public Comments & Testimony" bullet, with the speaker as written (full name), the role
+      and whether it is a public office. Private: read by the gold mart (which shortens private people to "First L.")
+      and by the bronze name map. Never published to public.
+    columns:
+      - name: openpublica_meeting_comment_id
+        data_type: text
+        tests: [unique, not_null]
+      - name: meeting_id
+        data_type: text
+        tests: [not_null]
+      - name: comment_index
+        data_type: integer
+      - name: speaker_name
+        description: "Full name as written; null when the bullet names a topic, not a person."
+        data_type: text
+      - name: speaker_role
+        data_type: text
+      - name: is_official
+        data_type: boolean
+      - name: is_person
+        data_type: boolean
+      - name: comment_text
+        data_type: text
+
 unit_tests:
   - name: op_bullet_splits_sections_and_labels
     description: >
@@ -48,3 +74,29 @@ unit_tests:
         - {meeting_id: m1, section: public_comment, bullet_index: 2, label: null, body: 'No members of the public spoke on item 5.'}
         - {meeting_id: m1, section: key_outcomes, bullet_index: 1, label: 'Seasonal Outdoor Seating Permit Ordinance Approved', body: "Motion by Councilman Flynn, passed 7-0.\n  - Staff will monitor."}
         - {meeting_id: m1, section: key_outcomes, bullet_index: 2, label: null, body: 'The council postponed action on R-25-117 to March 6, 2025.'}
+
+  - name: op_comment_speaker_full_name_and_role
+    description: >
+      The speaker comes from the bold label or the bullet's opening words, kept in full; "(Public Comment on ...)" is
+      not a role; a topic label has no speaker; "no members of the public" and "Other comments" bullets are dropped.
+    model: int_openpublica_comment__speaker
+    given:
+      - input: ref('int_openpublica_summary__bullet')
+        rows:
+          - {meeting_id: m1, section: public_comment, bullet_index: 1, label: 'Chris Mungle (Greater Bloomington Chamber of Commerce)', body: 'Expressed support for the grease trap ordinance (2026-39).'}
+          - {meeting_id: m1, section: public_comment, bullet_index: 2, label: 'Eric Oston (Public Comment on Sanitation Fees)', body: 'Requested indefinite postponement (Ordinance 2026-41).'}
+          - {meeting_id: m1, section: public_comment, bullet_index: 3, label: 'Darren Washington (Vice President, Gary Common Council)', body: 'Urged Bloomington to join other cities.'}
+          - {meeting_id: m1, section: public_comment, bullet_index: 4, label: 'Bloomington Transit Service Cuts (Councilmember Piedmont Smith and Rosenbarger)', body: 'Raised concerns.'}
+          - {meeting_id: m1, section: public_comment, bullet_index: 5, label: null, body: 'No members of the public offered comments.'}
+          - {meeting_id: m1, section: public_comment, bullet_index: 6, label: 'Other comments', body: 'Paul Rousseau discussed a podcast.'}
+          - {meeting_id: m1, section: public_comment, bullet_index: 7, label: null, body: 'Ana Luisa Carrillo Tapia (Killeen resident; LULAC representative) expressed support.'}
+          - {meeting_id: m1, section: public_comment, bullet_index: 9, label: null, body: 'During the municipal court discussion, Judge Kevin Hummel spoke in favor.'}
+          - {meeting_id: m1, section: key_outcomes, bullet_index: 1, label: 'Chris Mungle', body: 'Approved (7-0)'}
+    expect:
+      rows:
+        - {comment_index: 1, speaker_name: 'Chris Mungle', speaker_role: 'Greater Bloomington Chamber of Commerce', is_official: false, is_person: true}
+        - {comment_index: 2, speaker_name: 'Eric Oston', speaker_role: null, is_official: false, is_person: true}
+        - {comment_index: 3, speaker_name: 'Darren Washington', speaker_role: 'Vice President, Gary Common Council', is_official: true, is_person: true}
+        - {comment_index: 4, speaker_name: null, speaker_role: 'Councilmember Piedmont Smith and Rosenbarger', is_official: true, is_person: false}
+        - {comment_index: 7, speaker_name: 'Ana Luisa Carrillo Tapia', speaker_role: 'Killeen resident; LULAC representative', is_official: false, is_person: true}
+        - {comment_index: 9, speaker_name: null, speaker_role: null, is_official: false, is_person: false}

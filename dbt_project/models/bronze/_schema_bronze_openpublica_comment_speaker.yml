@@ -1,0 +1,56 @@
+version: 2
+
+models:
+  - name: bronze_openpublica_comment_speaker
+    description: >
+      #2785: PRIVATE name map. One row per Open Publica public-comment bullet whose speaker is a person: the full name
+      as Open Publica's summary wrote it, keyed to gold.openpublica_meeting_comment. Kept in bronze so we can match a
+      person across meetings, honour correction and removal requests (#1064) and check the parse. It is not in
+      publish_public_serving's list and must never be served: the site shows private people only as "First L."
+      (AGENTS.md privacy; owner 2026-12-09).
+    config:
+      materialized: table
+      schema: bronze
+      contract:
+        enforced: true
+      tags: ['bronze', 'openpublica', 'private']
+    constraints:
+      - type: primary_key
+        columns: [openpublica_meeting_comment_id]
+    columns:
+      - name: openpublica_meeting_comment_id
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [unique, not_null]
+      - name: meeting_id
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: speaker_name
+        description: "Full name as written in the summary. Private: never served."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: speaker_role
+        data_type: text
+      - name: is_official
+        data_type: boolean
+      - name: source
+        description: "openpublica_summary."
+        data_type: text
+
+unit_tests:
+  - name: op_speaker_map_keeps_full_name_of_people_only
+    description: The map keeps the full name of every person speaker, private or official, and skips topic bullets.
+    model: bronze_openpublica_comment_speaker
+    given:
+      - input: ref('int_openpublica_comment__speaker')
+        rows:
+          - {openpublica_meeting_comment_id: c1, meeting_id: m1, speaker_name: 'Chris Mungle', speaker_role: 'Chamber', is_official: false, is_person: true}
+          - {openpublica_meeting_comment_id: c3, meeting_id: m1, speaker_name: 'Darren Washington', speaker_role: 'Gary Common Council', is_official: true, is_person: true}
+          - {openpublica_meeting_comment_id: c4, meeting_id: m1, speaker_name: null, speaker_role: 'Councilmember X', is_official: true, is_person: false}
+    expect:
+      rows:
+        - {openpublica_meeting_comment_id: c1, speaker_name: 'Chris Mungle', is_official: false, source: openpublica_summary}
+        - {openpublica_meeting_comment_id: c3, speaker_name: 'Darren Washington', is_official: true, source: openpublica_summary}
