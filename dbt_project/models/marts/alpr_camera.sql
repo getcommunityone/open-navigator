@@ -1,9 +1,10 @@
+{#- Indexes use dbt's indexes config (named per build). A fixed-name "create index if not exists" post_hook is skipped on rebuild while the old table holds the name, and the index is lost with it (#2900). -#}
 {{ config(
     materialized='table',
-    post_hook=[
-        "create index if not exists ix_alpr_camera_state on {{ this }} (state_code)",
-        "create index if not exists ix_alpr_camera_county on {{ this }} (county_jurisdiction_id)",
-        "create index if not exists ix_alpr_camera_jurisdiction on {{ this }} (jurisdiction_id)",
+    indexes=[
+        {'columns': ['state_code']},
+        {'columns': ['county_jurisdiction_id']},
+        {'columns': ['jurisdiction_id']},
     ],
 ) }}
 /*
