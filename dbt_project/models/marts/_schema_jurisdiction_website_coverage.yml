@@ -1,0 +1,51 @@
+version: 2
+
+models:
+  - name: jurisdiction_website_coverage
+    description: >
+      Website coverage by state, by the class the state itself uses (city, town, village, borough, township,
+      plantation, parish, CDP …) and by Census functional status, so gaps show among active governments and not
+      among census-designated or nonfunctioning places (#2738).
+    config:
+      materialized: table
+      contract:
+        enforced: true
+    constraints:
+      - type: primary_key
+        columns: [state_code, jurisdiction_type, legal_class, funcstat]
+    columns:
+      - name: state_code
+        description: "2-letter state code."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: state
+        description: "Full state name, from jurisdictions."
+        data_type: text
+      - name: jurisdiction_type
+        description: "Our split, as in jurisdictions: city (Census places), town (county subdivisions) or county."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: legal_class
+        description: "The state's own class: from the LSAD code (places), the name's legal descriptor (county subdivisions) or the county name (parish, borough, census area)."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: funcstat
+        description: "Census functional status: A active, S statistical, N nonfunctioning, F fictitious, I inactive, B/C/G active with a special status, '?' unknown."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: is_active_government
+        description: "funcstat in A, B, C, G: the place has a government that could run a website."
+        data_type: boolean
+      - name: n_jurisdictions
+        description: "Jurisdictions in this group."
+        data_type: integer
+      - name: n_with_website
+        description: "Of those, how many have a website_url in jurisdictions."
+        data_type: integer
+      - name: pct_with_website
+        description: "n_with_website / n_jurisdictions, percent, one decimal."
+        data_type: numeric
