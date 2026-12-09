@@ -1,0 +1,85 @@
+version: 2
+
+# #2872 (epic #2870): special districts from the Census 2022 Government Units list. Built into gold only; the
+# filter story (#2873) publishes it, and #2880 adds the districts to jurisdictions after a name-matcher audit.
+
+models:
+  - name: special_districts
+    description: >
+      One row per active special district in the Census 2022 Government Units list (fire, water, sewer, housing,
+      libraries, parks, transit, hospital, soil and water conservation and others), with its Census function, state,
+      the county of its mailing address and its website when the Census lists one that is its own.
+    config:
+      materialized: table
+      contract:
+        enforced: true
+    constraints:
+      - type: primary_key
+        columns: [jurisdiction_id]
+      - type: foreign_key
+        columns: [county_jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    columns:
+      - name: jurisdiction_id
+        description: "Primary key: 'special_district_' || census_gov_id."
+        data_type: varchar
+        constraints:
+          - type: not_null
+        data_tests: [unique, not_null]
+      - name: census_gov_id
+        description: "Census government id (14 digits, or pid6_<6-digit id> for 36 districts new in 2022)."
+        data_type: varchar
+        constraints:
+          - type: not_null
+        data_tests: [unique, not_null]
+      - name: name
+        description: "District name in title case, for display."
+        data_type: varchar
+        constraints:
+          - type: not_null
+      - name: census_name
+        description: "District name as the Census lists it (upper case)."
+        data_type: varchar
+      - name: district_function_code
+        description: "Census function code, e.g. '24' (local fire protection), '91' (water supply), '52' (libraries)."
+        data_type: varchar
+      - name: district_function
+        description: "Census function name, e.g. 'Local Fire Protection'."
+        data_type: varchar
+      - name: state_code
+        description: "2-letter state code."
+        data_type: varchar
+        constraints:
+          - type: not_null
+        data_tests: [not_null]
+      - name: state_name
+        description: "Full state name."
+        data_type: varchar
+      - name: county_jurisdiction_id
+        description: "FK to jurisdictions: the county of the district's mailing address (Census FIPS). Not its full service area."
+        data_type: varchar
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: county_name
+        description: "County name."
+        data_type: varchar
+      - name: mailing_city
+        description: "City of the district's mailing address."
+        data_type: varchar
+      - name: website_url
+        description: >
+          The district's website from the Census list, scheme added when missing. Null when the Census lists none,
+          or lists a social or directory site, or a URL shared by 3 or more units (a management firm or association).
+        data_type: varchar
+      - name: source_year
+        description: "Census of Governments year (2022)."
+        data_type: integer
+        constraints:
+          - type: not_null
+      - name: source_updated_at
+        description: "When the Census row was loaded into bronze."
+        data_type: timestamp

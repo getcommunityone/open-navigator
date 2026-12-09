@@ -15,7 +15,8 @@ description: How official website URLs attach to cities, towns, counties and sch
 - Wikidata;
 - each state's own local-government directory, reached from USA.gov (`state_directory`, #2585);
 - the English Wikipedia infobox (`wikipedia`, #2758);
-- the owner's Google lookup, only answers reviewed official (`owner_lookup`, #2770; see [Google website lookup](./google-website-lookup.md)), ranked after every other source;
+- the owner's Google lookup, only answers reviewed official (`owner_lookup`, #2770; see [Google website lookup](./google-website-lookup.md)), ranked after every source but the Census list;
+- the Census 2022 Government Units list (`census_cog`, #2872; see [Census list of every US government](./census-government-units.md)), ranked last, so it only fills gaps;
 - the curated override seed.
 
 It attaches each URL to one row of `int_jurisdictions`. The `jurisdictions` mart then serves the best URL per jurisdiction as `website_url`.
@@ -282,6 +283,15 @@ tml_city_id`), matched to the one active Texas Census place whose name equals th
 Village of" prefix, comparing letters and digits only. On 9 December 2026, 984 matched one place; 5 matched two and 8
 matched none, and those are left out. Active Texas governments with a website: cities 871 to 881 of 970, towns 170
 to 176 of 232, villages 18 to 20 of 22 (most cities already had one from another source).
+
+## Census Government Units websites (#2872)
+
+The Census 2022 Government Units list gives a website for 16,174 general-purpose governments. `int_jurisdiction_websites`
+matches them by FIPS (county = state + county, city = state + place, township = state + county + county subdivision) as
+`website_source = 'census_cog'`, ranked last. Staging (`stg_census__government_unit`) adds a missing `http://` and
+drops social and directory sites and any URL listed for 3 or more units (a management firm or association). Counties,
+cities and townships already had nearly all of these websites; the Census source fills the rest. It's also the website
+source for special districts (`gold.special_districts`).
 
 ## Read next
 
