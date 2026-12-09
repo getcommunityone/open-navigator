@@ -487,7 +487,8 @@ function pickFromReading(topicKey: string, facts: TopicCaptionFacts | null | und
     kind: 'question',
     template: copy.question,
     place: national ? 'the United States' : label,
-    basis: null,
+    // #2713: even the question gets an ⓘ, saying why there is no answer yet.
+    basis: `Not enough recorded meetings ${where} discuss ${copy.topic} yet to say more. ${VOLUME_FLOOR}`,
     ai: false,
   }
   if (!copy.facts || !facts || !factsMatchScope(facts, scope)) return question
@@ -643,7 +644,7 @@ function pickLegacy(copy: CaptionCopy, topicKey: string, facts: TopicCaptionFact
       kind: 'volume',
       template: [P, ` ${copy.verb} `, T, ` in ${meetingsWord(m)}.`],
       place,
-      basis: `Counted from local meeting recordings and transcripts ${where} that mention the topic.`,
+      basis: volumeBasis(copy, facts, scope, where, m),
       ai: false,
     }
   }
@@ -895,6 +896,39 @@ function widerSentiment(
     }
   }
   return null
+}
+
+/** #2713: a topic count only grows as more transcripts are searched, so a count is a floor, never a ceiling. */
+export const VOLUME_FLOOR =
+  'This is a floor: some transcript collections have not been searched for topics yet, so the true number can only be higher.'
+/** The fewest meetings on record, and on the topic, before a share is shown (CLAUDE.md trend floors). */
+export const SHARE_MIN_RECORDED = 20
+export const SHARE_MIN_TOPIC = 3
+
+/**
+ * The ⓘ behind a volume headline (#2713): how meetings were counted, this year's topic meetings out of all meetings on
+ * record with the share (nation or state only, and only past the CLAUDE.md floors; a city's figures would be its
+ * state's), and that the count is a floor. Every number comes from the caption facts.
+ */
+function volumeBasis(copy: CaptionCopy, facts: TopicCaptionFacts, scope: StoryScope, where: string, m: number): string {
+  const parts = [`${meetingsWord(m)} ${where} where ${copy.topic} came up, counted from local meeting recordings and transcripts that name it.`]
+  if (!scope.city) {
+    const rows = (facts.states ?? []).filter((s) => !scope.stateCode || s.state_code === scope.stateCode)
+    let topic = 0
+    let recorded = 0
+    for (const s of rows) {
+      if (s.meetings_this_year == null || s.recorded_this_year == null) continue
+      topic += s.meetings_this_year
+      recorded += s.recorded_this_year
+    }
+    const year = facts.this_year
+    if (year && recorded >= SHARE_MIN_RECORDED && topic >= SHARE_MIN_TOPIC) {
+      const pct = ((100 * topic) / recorded).toLocaleString('en-US', { maximumFractionDigits: 1 })
+      parts.push(`In ${year} so far: ${fmt(topic)} of the ${fmt(recorded)} meetings on record ${where} (${pct}%).`)
+    }
+  }
+  parts.push(VOLUME_FLOOR)
+  return parts.join(' ')
 }
 
 const COVERAGE = 'Counted from local meeting recordings and transcripts on record; how many meetings are on record varies by state.'

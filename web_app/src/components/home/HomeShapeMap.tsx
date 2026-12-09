@@ -704,7 +704,9 @@ export default function HomeShapeMap(p: Props) {
       <ChartFrame
         title={title}
         // #2518: on a phone the line repeats the headline; the scope line above it carries the scope label (kept for screen readers).
-        titleClassName="max-md:sr-only"
+        // #2706: the title takes the whole first row, so the layer toggle never moves up beside a short hover title (or down
+        // under a long one) and the map stays put while the reader points at it.
+        titleClassName="max-md:sr-only basis-full min-w-0"
         legend={legend}
         controls={
           <>

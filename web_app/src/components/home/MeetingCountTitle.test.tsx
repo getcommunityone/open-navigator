@@ -18,7 +18,16 @@ describe('MeetingCountTitle', () => {
   it('draws the number in large type', () => {
     const h = renderToStaticMarkup(<MeetingCountTitle count={152} subject="data centers" place="Texas" />)
     expect(h).toMatch(/<span class="text-3xl font-bold[^"]*" data-title-count="">152<\/span>/)
-    expect(h).toContain('>152</span> meetings where data centers came up · Texas</span>')
+    expect(h).toContain('meetings where data centers came up</span>')
+    expect(h).toContain('· Texas</span>')
     expect(renderToStaticMarkup(<MeetingCountTitle count={null} subject="data centers" place={null} />)).not.toContain('data-title-count')
+  })
+  it('stays on one line: only the middle phrase shortens, the count and place stay whole (#2706)', () => {
+    const h = renderToStaticMarkup(<MeetingCountTitle count={128} subject="data centers" place="North Carolina" />)
+    expect(h).toMatch(/class="[^"]*whitespace-nowrap[^"]*" data-title-count-line=""/)
+    expect(h).toMatch(/class="[^"]*min-w-0 truncate[^"]*" data-title-middle="">meetings where data centers came up<\/span>/)
+    expect(h).toMatch(/class="[^"]*shrink-0[^"]*" data-title-place="">· North Carolina<\/span>/)
+    expect(h).toContain('title="128 meetings where data centers came up · North Carolina"')
+    expect(renderToStaticMarkup(<MeetingCountTitle count={null} subject="data centers" place="Alabama" />)).toMatch(/class="[^"]*truncate/)
   })
 })
