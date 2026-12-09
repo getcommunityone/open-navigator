@@ -118,6 +118,10 @@ html { scroll-behavior: smooth; }
   .v9 .home-story-map .topic-question-menu .folio-select, .v9 .home-story-map .topic-compare-menu .folio-select { font-size: 14px; }
 }
 .v9 .home-story-map details > summary { font-size: 14px; color: #44403c; }
+/* Round 39: a closed disclosure was still laid out. An author display rule beats the browser's
+   hide, so on the phone the "How to read this map" notes painted through the first screen.
+   Closed means closed. */
+.v9 .home-stories details:not([open]) > :not(summary) { display: none; }
 .v9 .home-kpi-eyebrow { font-size: 14px; }
 /* #2646: the map's count line wraps in balanced lines, never one word ("nationwide") alone on the second. */
 .v9 .home-story-map .chart-frame-title { text-wrap: balance; }
@@ -179,6 +183,9 @@ html { scroll-behavior: smooth; }
   .v9 .home-story-card > .home-story-map { order: 1; }
   .v9 .home-story-card .home-story-text.is-rest > * { order: 3; }
   .v9 .home-story-card .home-story-text.is-rest > .home-story-actions { order: 2; position: static; }
+  /* Round 39: the one context sentence sits with the headline, above the map, so it is not cut
+     off under the key. Start stays directly under the map. */
+  .v9 .home-story-card .home-story-text.is-rest > .home-story-subhead { order: 0; }
 }
 @media (max-width: 767px) and (prefers-reduced-motion: reduce) {
   .v9 .home-story-card .home-story-text > * { animation: none; }
