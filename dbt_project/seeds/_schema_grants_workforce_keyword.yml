@@ -1,0 +1,20 @@
+version: 2
+
+seeds:
+  - name: grants_workforce_keyword
+    config:
+      # gold, not seeds: the public serving views read gold (publish_public_serving), and the API reads public only.
+      schema: gold
+      column_types:
+        keyword: text
+    description: >
+      Lowercase title phrases that mark a Grants.gov opportunity as jobs and workforce (#2835), matched
+      case-insensitively as a substring of the title by GET /api/funding/grants?topic=jobs-and-workforce.
+      One row per phrase. Keep phrases specific: a bare word such as "career" or "training" pulls unrelated research
+      fellowships. Served as public.grants_workforce_keyword.
+    columns:
+      - name: keyword
+        description: "Lowercase phrase matched inside the opportunity title. Primary key."
+        constraints:
+          - type: primary_key
+        tests: [unique, not_null]

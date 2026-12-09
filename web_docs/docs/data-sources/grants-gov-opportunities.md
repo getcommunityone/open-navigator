@@ -46,3 +46,28 @@ dbt build --select stg_grants_gov__opportunity grant_opportunity
 ```
 
 About 30 requests, a minute or two. Source code: `packages/ingestion/src/ingestion/grants_gov/`.
+
+## Workforce grants for nonprofits (#2835)
+
+`GET /api/funding/grants?audience=nonprofit&topic=jobs-and-workforce` feeds the "Grants for nonprofits" list on the home
+page's Jobs and workforce story. Only those two parameter values are accepted (anything else is a 422). It reads the
+public schema only: `public.grant_opportunity` and `public.grants_workforce_keyword`.
+
+An opportunity is listed when it is open (`is_open`), its `eligibility_codes` include 12, 13 or 99 (nonprofits, or
+unrestricted), and any of these holds:
+
+| `match_reason` | Rule |
+| --- | --- |
+| `category` | `funding_category_codes` include `ELT` or `BC` |
+| `agency` | `agency_code` starts with `DOL` |
+| `aln` | `aln` starts with `17.` |
+| `keyword` | the title contains a phrase from the seed `grants_workforce_keyword` (case-insensitive) |
+
+`match_reason` is the first rule that applies, in that order, and the tile shows it as the evidence for the match. Results
+are ordered by `close_date` (soonest first, no deadline last), capped at 50. The response is
+`{as_of, items: [{opportunity_id, title, agency_name, close_date, external_url, match_reason}]}`, where `as_of` is the
+latest `fetched_at` (ISO string, or `null` when the table is empty).
+
+The keyword seed (`dbt_project/seeds/grants_workforce_keyword.csv`, primary key `keyword`) is deliberately specific: a bare
+"career" or "training" pulls research fellowships. It is built into `gold` and served as a public view by
+`publish_public_serving`. Add a phrase only after checking it against real open titles.
