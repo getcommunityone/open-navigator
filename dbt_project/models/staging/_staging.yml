@@ -2092,6 +2092,13 @@ sources:
           page (the list comes from a host whose robots.txt disallows fetching, so nothing is fetched).
           scrape_batch_id is the saved file's sha256; staging reads the newest batch (max fetched_at) only.
           The groups are independently run and are not affiliated with DeFlock.
+      - name: bronze_homeless_resource_geocode
+        description: >
+          A point for each help resource (homeless_resource) that has a street address but no coordinates (#2678),
+          one row per resource_id, from the free US Census batch geocoder. Landed by
+          `python -m ingestion.geocode.backfill_homeless_resources`. A no-match is kept (match_status 'no_match',
+          no point) so the next run skips it; most are PO boxes, which have no location. Withheld locations are never
+          geocoded.
       - name: bronze_shelter_directory_listing
         config:
           loaded_at_field: last_seen_at

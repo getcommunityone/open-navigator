@@ -90,6 +90,19 @@ Each place is put in its county and city by point-in-polygon on Census boundarie
 - **foodpantries.org, transitionalhousing.org, shelterlistings.org**. These are sister directories of
   womenshelters.org (now loaded). They are follow-up work: [#2288](https://github.com/getcommunityone/open-navigator/issues/2288).
 
+## Geocoded addresses
+
+Some sources give a street address but no coordinates. `python -m ingestion.geocode.backfill_homeless_resources`
+sends those addresses to the free [US Census batch geocoder](https://geocoding.geo.census.gov/) and stores one row per
+resource in `bronze.bronze_homeless_resource_geocode` ([#2678](https://github.com/getcommunityone/open-navigator/issues/2678)).
+`homeless_resource` uses that point only when the source gave none.
+
+- Withheld locations, and addresses that say the place is private ("Not disclosed", "Confidential"), are never sent.
+- A no-match is stored so the next run skips it; `--retry-misses` tries again. On 8 December 2026, 106 of 395
+  addresses matched (29 of them shelters). Most misses are PO boxes, which are mailing addresses with no location.
+- Women's shelter listings that give only a city (about 845) are not geocoded or placed at the city's centre. Many are
+  domestic violence shelters, and the source leaves the address out.
+
 ## Where inside the building
 
 `where_inside` (#2581) is the suite, floor, unit, room or named building that the source wrote into the address, as

@@ -201,8 +201,13 @@ unioned as (
 tagged as (
     select
         u.*,
-        coalesce(u.name, '') || ' ' || coalesce(u.description, '') as txt
+        coalesce(u.name, '') || ' ' || coalesce(u.description, '') as txt,
+        -- #2678: a Census-geocoded point for a street address the source gave without coordinates.
+        g.latitude  as geo_latitude,
+        g.longitude as geo_longitude
     from unioned as u
+    left join {{ source('bronze', 'bronze_homeless_resource_geocode') }} as g
+        on g.resource_id = u.resource_id and g.match_status = 'match'
 ),
 
 tags as (
@@ -230,7 +235,9 @@ pt as materialized (
     select
         tg.*,
         case when tg.latitude is not null and tg.longitude is not null
-            then ST_SetSRID(ST_MakePoint(tg.longitude, tg.latitude), 4326) end as geom_pt
+            then ST_SetSRID(ST_MakePoint(tg.longitude, tg.latitude), 4326)
+             when tg.geo_latitude is not null and tg.geo_longitude is not null and not tg.location_withheld
+            then ST_SetSRID(ST_MakePoint(tg.geo_longitude, tg.geo_latitude), 4326) end as geom_pt
     from tags as tg
 ),
 
@@ -282,8 +289,10 @@ select
     p.zip::text                                                as zip,
     p.phone::text                                              as phone,
     p.website_url::text                                        as website_url,
-    case when p.location_withheld then null else p.latitude end::double precision  as latitude,
-    case when p.location_withheld then null else p.longitude end::double precision as longitude,
+    case when p.location_withheld then null
+         when p.latitude is not null and p.longitude is not null then p.latitude else p.geo_latitude end::double precision  as latitude,
+    case when p.location_withheld then null
+         when p.latitude is not null and p.longitude is not null then p.longitude else p.geo_longitude end::double precision as longitude,
     p.location_withheld::boolean                               as location_withheld,
     p.is_shelter::boolean                                      as is_shelter,
     p.is_food_pantry::boolean                                  as is_food_pantry,

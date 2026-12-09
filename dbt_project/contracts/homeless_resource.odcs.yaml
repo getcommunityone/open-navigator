@@ -123,12 +123,12 @@ schema:
     name: latitude
     logicalType: number
     physicalType: double precision
-    description: WGS 84 latitude; null when the source gave none or location_withheld.
+    description: 'WGS 84 latitude: the source''s, else a US Census geocode of its street address (#2678); null when neither exists or location_withheld.'
   - id: longitude
     name: longitude
     logicalType: number
     physicalType: double precision
-    description: WGS 84 longitude; null when the source gave none or location_withheld.
+    description: 'WGS 84 longitude: the source''s, else a US Census geocode of its street address (#2678); null when neither exists or location_withheld.'
   - id: location_withheld
     name: location_withheld
     logicalType: boolean
