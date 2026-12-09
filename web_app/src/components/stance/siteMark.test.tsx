@@ -49,4 +49,15 @@ describe('siteMark (#2845)', () => {
   it('the key has a triangle swatch', () => {
     expect(renderToStaticMarkup(<Swatch item={{ key: 't', label: 'x', color: '#52796F', shape: 'triangle' }} />)).toContain('polygon(50% 0, 100% 100%, 0 100%)')
   })
+
+  it('each status has its own colour too, the building pin matches its outline, and none is teal or red (#2902)', async () => {
+    const { BOX_COLORS } = await import('../home/storyColors')
+    const { OUTLINE_STROKE } = await import('./siteStreet')
+    const body = (m: 'building' | 'operating' | 'construction' | 'planned') => (MARK_STYLE[m].shape === 'diamond-outline' ? '#ffffff' : MARK_STYLE[m].fill).toLowerCase()
+    const colours = (['building', 'operating', 'construction', 'planned'] as const).map(body)
+    expect(new Set(colours).size).toBe(4)
+    expect(MARK_STYLE.building.fill).toBe(OUTLINE_STROKE)
+    const sides = Object.values(BOX_COLORS as Record<string, string>).map((c) => String(c).toLowerCase())
+    for (const c of colours) expect(sides).not.toContain(c)
+  })
 })

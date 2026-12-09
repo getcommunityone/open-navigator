@@ -127,3 +127,7 @@ Data center sites keep the slate site ink, and their status is told by shape: a 
 matched building, a diamond for one without, a triangle for under construction, an outline diamond for planned. A reader
 who can't tell the two slate greens apart still reads every status. Still no teal or red on a locations layer.
 
+**Changed 9 Dec 2026 (#2902):** the marks also differ by colour. Operating with a matched building is amber
+(`BUILDING_INK` #B45309, shared with its building outline), operating without is slate (#354F52), under construction is
+blue (`CONSTRUCTION_INK` #2563EB), and planned is white with a slate edge. A test keeps all four distinct and off the
+for and against colours (`BOX_COLORS`).
