@@ -207,16 +207,12 @@ class WikidataQuery:
             os.getenv("WIKIDATA_WDQS_ERROR_STORM_PAUSE_SECONDS", "90") or "90"
         )
         self._last_wdqs_error_storm_warn = 0.0
-        default_ua = (
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-            "AppleWebKit/537.36 (KHTML, like Gecko) "
-            "Chrome/120.0.0.0 Safari/537.36"
-        )
-        # Single UA, used when WIKIDATA_USER_AGENT_POOL is unset/empty.
-        self._fallback_user_agent = (os.getenv("WIKIDATA_USER_AGENT") or "").strip() or default_ua
-        # Multiple UAs separated by ### (commas occur inside typical Mozilla strings — do not split on comma).
-        _pool_raw = (os.getenv("WIKIDATA_USER_AGENT_POOL") or "").strip()
-        self._user_agent_pool = [s.strip() for s in _pool_raw.split("###") if s.strip()]
+        # #2701: one honest User-Agent (open-navigator with a contact), never a browser string and never a rotating
+        # pool (AGENTS.md, Scraping). WIKIDATA_USER_AGENT_POOL is no longer read.
+        from core_lib.http import honest_user_agent
+
+        self._fallback_user_agent = honest_user_agent("WIKIDATA_USER_AGENT")
+        self._user_agent_pool: list[str] = []
         self._user_agent_rr = 0
         self._headers_common = {
             "Accept": "application/sparql-results+json",

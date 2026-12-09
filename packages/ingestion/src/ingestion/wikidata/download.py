@@ -37,7 +37,7 @@ from typing import Any, Iterable, Mapping
 
 from loguru import logger
 
-from core_lib.http import BaseAsyncClient, HttpClientConfig
+from core_lib.http import BaseAsyncClient, HttpClientConfig, honest_user_agent
 from core_lib.logging import setup_logging
 
 
@@ -56,11 +56,6 @@ CACHE_DIR = Path(os.getenv("WIKIDATA_CACHE_DIR", "data/cache/wikidata"))
 _MAX_CACHE_AGE_S = int(os.getenv("WIKIDATA_CACHE_TTL_SECONDS", str(7 * 24 * 60 * 60)))
 # WDQS POSTs long queries (SPARQL 1.1 protocol / proxy URL limits).
 _SPARQL_MAX_GET_CHARS = max(512, int(os.getenv("WIKIDATA_SPARQL_MAX_GET_QUERY_CHARS", "6000") or "6000"))
-
-_DEFAULT_UA = (
-    "open-navigator-wikidata-loader/1.0 "
-    "(https://github.com/; civic jurisdiction enrichment) httpx"
-)
 
 
 def _resolve_sparql_endpoint() -> str:
@@ -346,7 +341,7 @@ class WikidataClient(BaseAsyncClient):
                 rate_limit_per_sec=rate if rate > 0 else None,
                 rate_limit_burst=1,
                 default_headers={
-                    "User-Agent": os.getenv("WIKIDATA_USER_AGENT", "").strip() or _DEFAULT_UA,
+                    "User-Agent": honest_user_agent("WIKIDATA_USER_AGENT"),
                     "Accept": "application/sparql-results+json",
                 },
             )
