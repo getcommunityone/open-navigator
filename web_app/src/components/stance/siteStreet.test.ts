@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CLUSTER_MIN, PIN_HIT, PIN_SIZE, OUTLINE_FILL, OUTLINE_STROKE, FOCUS_ZOOM, LABEL_ZOOM, OUTLINE_CAP, OUTLINE_ZOOM, sitePinHtml, labelsShown, outlineStyle, outlinesShown, outlinesToFetch } from './siteStreet'
+import { CLUSTER_MIN, PIN_H, PIN_HEAD_Y, PIN_W, OUTLINE_FILL, OUTLINE_STROKE, FOCUS_ZOOM, LABEL_ZOOM, OUTLINE_CAP, OUTLINE_ZOOM, sitePinHtml, labelsShown, outlineStyle, outlinesShown, outlinesToFetch } from './siteStreet'
 import { MARK_STYLE, SITE_INK, markPath, type MapSite } from './siteMarkers'
 
 const site = (id: string, lon: number, lat: number, status = 'operating', hasStructure = true): MapSite =>
@@ -68,19 +68,22 @@ describe('street drill marks (#2563)', () => {
       const st = MARK_STYLE[mark]
       expect(html).toContain(`data-pin-mark="${mark}"`)
       expect(html).toContain(`fill="${st.fill}"`)
-      expect(html).toContain(`d="${markPath(st.shape, PIN_SIZE / 2, PIN_SIZE / 2, PIN_SIZE / 2 - 2.5)}"`)
+      expect(html).toContain(`d="${markPath(st.shape, PIN_W / 2, PIN_HEAD_Y, 6.5)}"`)
+      expect(html).toContain(`fill="${st.shape === 'diamond-outline' ? '#ffffff' : st.fill}"`)
     }
   })
 })
 
-describe('street drill pins are big enough to see and hit (#2831)', () => {
-  it('a 24 px diamond in a hit area of at least 32 px; numbered circles at least 36 px', () => {
-    expect(PIN_SIZE).toBeGreaterThanOrEqual(24)
-    expect(PIN_HIT).toBeGreaterThanOrEqual(32)
-    expect(PIN_HIT).toBeGreaterThan(PIN_SIZE)
+describe('street drill pins are big enough to see and hit (#2831, #2886)', () => {
+  it('a teardrop pin at least 28 x 36 px, the whole pin the click target; numbered circles at least 36 px', () => {
+    expect(PIN_W).toBeGreaterThanOrEqual(28)
+    expect(PIN_H).toBeGreaterThanOrEqual(36)
+    expect(PIN_H).toBeGreaterThan(PIN_W)
+    expect(PIN_HEAD_Y).toBeLessThan(PIN_H / 2)
     expect(CLUSTER_MIN).toBeGreaterThanOrEqual(36)
     const html = sitePinHtml({ status: 'operating', hasStructure: false })
-    expect(html).toContain(`width:${PIN_HIT}px;height:${PIN_HIT}px`)
-    expect(html).toContain(`<svg width="${PIN_SIZE}" height="${PIN_SIZE}"`)
+    expect(html).toContain(`width:${PIN_W}px;height:${PIN_H}px`)
+    expect(html).toContain('site-pin-body')
+    expect(html).toContain('drop-shadow')
   })
 })

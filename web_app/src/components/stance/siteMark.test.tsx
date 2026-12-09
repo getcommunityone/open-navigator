@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MARK_STYLE, markPath, siteKey, siteMark, siteTitle, type MapSite } from './siteMarkers'
-import SiteMarks from './SiteMarks'
+import SiteMarks, { MARK_SCALE } from './SiteMarks'
 import { Swatch } from '../chart/ChartFrame'
 
 const site = (id: string, status: string, hasStructure = false, lon = -86.8, lat = 33.4): MapSite =>
@@ -42,7 +42,8 @@ describe('siteMark (#2845)', () => {
     const html = renderToStaticMarkup(<svg><SiteMarks marks={marks as never} unit={4} near={1} /></svg>)
     expect(html).toContain('data-site-mark="building"')
     expect(html).toContain('data-site-mark="construction"')
-    expect(html).toContain(`d="${markPath('square', 0, 50, 3.6)}"`)
+    expect(html).toContain(`d="${markPath('square', 0, 50, 4 * 0.9 * MARK_SCALE)}"`)
+    expect(MARK_SCALE).toBeGreaterThanOrEqual(1.5)
   })
 
   it('the key has a triangle swatch', () => {

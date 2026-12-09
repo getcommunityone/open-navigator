@@ -39,6 +39,28 @@ The workbook is read with the standard library (no new dependency) and upserted 
 - Values are kept as the file gives them, as text, except `is_active` (boolean) and `source_year` (integer). Typing,
   the match to our jurisdictions and the website ranking are done in dbt (#2872).
 
+## Special districts in dbt (#2872)
+
+- `staging.stg_census__government_unit` types the columns, splits function codes from names, and cleans websites.
+- `gold.special_districts`: one row per active special district (39,313), PK
+  `jurisdiction_id = 'special_district_' || census_gov_id`, with `district_function_code` and `district_function`,
+  `state_code`, and `county_jurisdiction_id`, an FK to `jurisdictions` for the county of the mailing address (not the
+  whole service area). 10,605 have their own website. It isn't published to `public` yet (#2873), and the districts
+  join `jurisdictions` after a name-matcher audit (#2880).
+
+| Function | Districts | With a website |
+|---|---:|---:|
+| Local fire protection | 5,952 | 1,380 |
+| Other multi-function | 5,091 | 947 |
+| Water supply | 3,534 | 689 |
+| Housing and community development | 3,298 | 945 |
+| Soil and water conservation | 2,536 | 976 |
+| Drainage | 2,394 | 83 |
+| Sewerage | 1,821 | 406 |
+| Cemeteries | 1,673 | 71 |
+| Libraries | 1,668 | 1,336 |
+| Parks and recreation | 1,451 | 637 |
+
 ## What comes next
 
 The [special districts epic](https://github.com/getcommunityone/open-navigator/issues/2870) uses this table to add

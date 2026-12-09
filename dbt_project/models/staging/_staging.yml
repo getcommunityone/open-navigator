@@ -368,6 +368,11 @@ sources:
           - name: end_date
           - name: synced_at
 
+      - name: bronze_census_government_unit
+        description: >
+          Census 2022 Government Units list (ingestion.census.government_units, #2871): every US government, one row
+          per unit across the General Purpose, Special District, School District and DEP School Dist sheets.
+          PK census_gov_id (14-digit Census id, or pid6_<6-digit id> for 36 districts new in 2022).
       - name: bronze_tml_city
         description: "Texas Municipal League directory city profiles (ingestion.tml.directory, #2520). PK tml_city_id."
       - name: bronze_tml_official
@@ -1614,6 +1619,15 @@ sources:
         columns:
           - name: meeting_id
             description: "Primary key; FK to bronze_openpublica_meeting."
+      - name: bronze_openpublica_comment_jev
+        description: |
+          Jev readings of Open Publica public comments (#2779): one row per openpublica_meeting_comment_id with the
+          speaker's side (Choice, asked only where the wording rules left it unclear) and vote_p, a JSON map of
+          candidate openpublica_meeting_vote_id -> probability the comment is about that item. Written by
+          `python -m llm.typesafe.screen_openpublica_comments` (paid; the table is created on its first run).
+        columns:
+          - name: openpublica_meeting_comment_id
+            description: "Primary key; FK to gold.openpublica_meeting_comment."
       - name: bronze_grants_gov_opportunity
         description: |
           Grants.gov federal grant opportunities — one row per prospective

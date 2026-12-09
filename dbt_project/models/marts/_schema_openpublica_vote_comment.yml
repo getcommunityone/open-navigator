@@ -126,21 +126,33 @@ models:
       - name: item_key
         data_type: text
       - name: side
-        description: "for, against, concerns_only or unclear."
+        description: "for, against, concerns_only, no_position (Jev only) or unclear."
         data_type: text
         tests:
           - accepted_values:
-              values: ['for', 'against', 'concerns_only', 'unclear']
+              values: ['for', 'against', 'concerns_only', 'no_position', 'unclear']
       - name: side_method
-        description: "rule (wording rules) or null when unclear; jev once a Jev reading is joined."
+        description: "rule (wording rules), jev (Jev reading at side_confidence >= 0.8, #2779), or null when unclear."
         data_type: text
+      - name: side_confidence
+        description: "Jev's probability for the side it chose, when side_method is jev; null otherwise."
+        data_type: double precision
       - name: openpublica_meeting_vote_id
-        description: "The vote on the same item_key in the same meeting, when there is one."
+        description: "The vote this comment is about: same item_key in the same meeting, else the candidate vote Jev rates highest at >= 0.7 (#2779)."
         data_type: text
         tests:
           - relationships:
               to: ref('openpublica_meeting_vote')
               field: openpublica_meeting_vote_id
+      - name: vote_link_method
+        description: "item_key (the comment names the item number) or jev (Jev confirmed a word-match candidate); null when unlinked."
+        data_type: text
+        tests:
+          - accepted_values:
+              values: ['item_key', 'jev']
+      - name: vote_link_confidence
+        description: "Jev's probability for the linked vote when vote_link_method is jev; null otherwise."
+        data_type: double precision
       - name: comment_text
         description: "The bullet text (Open Publica's wording, may hold names; not served as is)."
         data_type: text
@@ -191,6 +203,13 @@ unit_tests:
           - {openpublica_meeting_comment_id: c4, meeting_id: m1, comment_index: 4, speaker_name: null, speaker_role: 'Councilmember Piedmont Smith', is_official: true, is_person: false, comment_text: 'Raised concerns about the notice process.'}
           - {openpublica_meeting_comment_id: c7, meeting_id: m1, comment_index: 7, speaker_name: 'Ana Luisa Carrillo Tapia', speaker_role: 'Killeen resident', is_official: false, is_person: true, comment_text: 'Ana Luisa Carrillo Tapia (Killeen resident) expressed support for Pasarello.'}
           - {openpublica_meeting_comment_id: c10, meeting_id: m1, comment_index: 10, speaker_name: 'Wendy Hemsley', speaker_role: null, is_official: false, is_person: true, comment_text: 'Wendy Hemsley, an Uppertown resident, urged the Council to approve new housing.'}
+          - {openpublica_meeting_comment_id: c11, meeting_id: m1, comment_index: 11, speaker_name: 'Pat Lee', speaker_role: null, is_official: false, is_person: true, comment_text: 'Talked about the pickleball courts.'}
+      - input: source('bronze', 'bronze_openpublica_comment_jev')
+        format: sql
+        rows: |
+          select 'c3'::text as openpublica_meeting_comment_id, 'against'::text as side_choice, 0.9::double precision as side_p, '{"v41": 0.85, "v9": 0.3}'::jsonb as vote_p
+          union all select 'c11', 'for', 0.6, '{"v41": 0.5}'::jsonb
+          union all select 'c2', 'for', 0.99, '{"v9": 0.95}'::jsonb
       - input: ref('openpublica_meeting_vote')
         rows:
           - {openpublica_meeting_vote_id: v41, meeting_id: m1, item_key: '2026-41'}
@@ -199,9 +218,10 @@ unit_tests:
         rows: select 'm1'::text as meeting_id
     expect:
       rows:
-        - {openpublica_meeting_comment_id: c1, speaker_display: 'Chris M.', item_key: '2026-39', side: for, side_method: rule, openpublica_meeting_vote_id: null}
-        - {openpublica_meeting_comment_id: c2, speaker_display: 'Eric O.', item_key: '2026-41', side: against, side_method: rule, openpublica_meeting_vote_id: v41}
-        - {openpublica_meeting_comment_id: c3, speaker_display: 'Darren Washington', item_key: null, side: unclear, side_method: null, openpublica_meeting_vote_id: null}
-        - {openpublica_meeting_comment_id: c4, speaker_display: null, item_key: null, side: concerns_only, side_method: rule, openpublica_meeting_vote_id: null}
-        - {openpublica_meeting_comment_id: c7, speaker_display: 'Ana T.', item_key: null, side: for, side_method: rule, openpublica_meeting_vote_id: null}
-        - {openpublica_meeting_comment_id: c10, speaker_display: 'Wendy H.', item_key: null, side: for, side_method: rule, openpublica_meeting_vote_id: null}
+        - {openpublica_meeting_comment_id: c1, speaker_display: 'Chris M.', item_key: '2026-39', side: for, side_method: rule, openpublica_meeting_vote_id: null, vote_link_method: null}
+        - {openpublica_meeting_comment_id: c2, speaker_display: 'Eric O.', item_key: '2026-41', side: against, side_method: rule, openpublica_meeting_vote_id: v41, vote_link_method: item_key}
+        - {openpublica_meeting_comment_id: c3, speaker_display: 'Darren Washington', item_key: null, side: against, side_method: jev, openpublica_meeting_vote_id: v41, vote_link_method: jev}
+        - {openpublica_meeting_comment_id: c4, speaker_display: null, item_key: null, side: concerns_only, side_method: rule, openpublica_meeting_vote_id: null, vote_link_method: null}
+        - {openpublica_meeting_comment_id: c7, speaker_display: 'Ana T.', item_key: null, side: for, side_method: rule, openpublica_meeting_vote_id: null, vote_link_method: null}
+        - {openpublica_meeting_comment_id: c10, speaker_display: 'Wendy H.', item_key: null, side: for, side_method: rule, openpublica_meeting_vote_id: null, vote_link_method: null}
+        - {openpublica_meeting_comment_id: c11, speaker_display: 'Pat L.', item_key: null, side: unclear, side_method: null, openpublica_meeting_vote_id: null, vote_link_method: null}

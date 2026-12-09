@@ -12,6 +12,9 @@ export interface SiteMark {
  * clusters: a filled circle, the count in white, a white border and a soft shadow); a site on its own keeps its status
  * diamond. `unit` is the map's grid step; `near` is how many steps apart two sites can be and still cluster.
  */
+/** #2886: single-site marks drawn half again as big as before (about 10 px was hard to find on a state map). */
+export const MARK_SCALE = 1.5
+
 export default function SiteMarks({ marks, unit, near, onPick, onHover, onCluster }: { marks: readonly SiteMark[]; unit: number; near: number; onPick?: (sites: MapSite[]) => void; onHover?: (sites: MapSite[] | null) => void; onCluster?: (sites: MapSite[], box: SiteBox) => void }) {
   const clusters = useMemo(() => clusterSites(marks, unit * near), [marks, unit, near])
   const shadowId = 'site-cluster-shadow'
@@ -53,9 +56,9 @@ export default function SiteMarks({ marks, unit, near, onPick, onHover, onCluste
           const { site, x, y } = c.members[0]!
           const mark = siteMark(site)
           const st = MARK_STYLE[mark]
-          const h = unit * 0.9
+          const h = unit * 0.9 * MARK_SCALE
           return (
-            <path key={site.id} data-site={site.status} data-site-mark={mark} {...handlers([site], siteTitle(site))} d={markPath(st.shape, x, y, h)} fill={st.fill} stroke={st.stroke} strokeWidth={unit * 0.22} strokeLinejoin="round">
+            <path key={site.id} data-site={site.status} data-site-mark={mark} {...handlers([site], siteTitle(site))} d={markPath(st.shape, x, y, h)} fill={st.fill} stroke={st.stroke} strokeWidth={unit * 0.3} strokeLinejoin="round" filter={`url(#${shadowId})`}>
               <title>{siteTitle(site)}</title>
             </path>
           )

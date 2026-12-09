@@ -93,6 +93,46 @@ All three are free dbt models. None is served yet: nothing in `public` reads the
 | … with a side from wording | 78,467 |
 | … linked to a vote by item number | 764 |
 
+## Jev reading (#2779)
+
+`python -m llm.typesafe.screen_openpublica_comments` sends each comment to Jev once, with up to two kinds of question:
+
+- **Side** (Choice: for, against, concerns only, no position), only for comments the wording rules left unclear.
+- **Vote** (yes/no, one per candidate vote from #2780): "the public comment is about this agenda item".
+
+Before anything is sent, the speaker's name and street addresses are replaced. A comment that mentions a student, a
+grade or an age in years is never sent, and neither is anything from a school-board meeting. The answers land in
+`bronze.bronze_openpublica_comment_jev`, one row per comment, and a stopped run resumes without paying twice.
+
+`gold.openpublica_meeting_comment` uses a reading only above a threshold, both set from the 194-comment pilot of
+2026-12-09:
+
+- **Side:** a Jev side counts at probability 0.8 or above (`side_method = 'jev'`, `side_confidence`). On the
+  pilot sample, readings at or above 0.8 were right about 13 times in 14; below that they got shaky.
+- **Vote:** a vote link counts when Jev rates the candidate 0.7 or above (`vote_link_method = 'jev'`,
+  `vote_link_confidence`). Pilot links at or above 0.7 were all right; low scores rejected unrelated items. Links
+  by item number stay `vote_link_method = 'item_key'`.
+
+Cost: the pilot averaged 482 input tokens a call. The dry run counted 84,476 comments (72,843 side questions and
+24,551 vote questions), about $1.86 at Jev's $0.042 per million input tokens. The owner approved a one-off run of up
+to $5 (2026-12-09).
+
+### The full run (2026-12-09)
+
+- Read 84,282 comments, 0 failed: 40,480,877 input tokens, about **$1.70**. Usage rows went to the usage log files
+  (`llm.usage.calls`), which the usage loader copies into `bronze.bronze_llm_call`.
+- Of 153,137 comments in `gold.openpublica_meeting_comment`:
+  - **111,765 (73%) have a side**, up from 78,467 (51%) on the wording rules alone. Jev added 18,701 for, 9,485
+    against and 5,112 concerns only.
+  - 10,315 more are `no_position`, and 31,057 stay unclear.
+  - **10,823 are linked to a vote**, up from 764 by item number alone. Jev added 10,059.
+- **Hand check of 15 random Jev sides and 15 random Jev vote links** (stand-in for the 100-row labelled check):
+  - Sides: about 12 of 15 right. The 3 misses were general comments with no proposal to be for or against (a
+    social-media complaint, a ceasefire call, "fund root causes, not punishment"), each read as "for".
+  - Vote links: 13 of 15 right. One was wrong (a flooding complaint linked to a fire-rescue fee vote) and one weak
+    (a concern about the historic preservation board linked to its annual report).
+  - The weak spot is general public comment that isn't about one item. #2887 tracks it.
+
 ## Ordinances and resolutions
 
 Issue: [#2827](https://github.com/getcommunityone/open-navigator/issues/2827). Design:
@@ -135,7 +175,4 @@ Open Publica's cover different towns and dates.
 
 ## Next
 
-- **Jev side:** Jev reads the comments left unclear (about 75,000) and marks each for, against or concerns only.
-- **Word match:** comments and votes in the same meeting get matched on words, since only a few comments quote the
-  item number.
 - **Serving:** show votes and who spoke on meeting pages, with the "First L." rule and a link to Open Publica.

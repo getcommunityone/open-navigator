@@ -10,7 +10,7 @@ import { FitAndFloor, MAP_LIMITS, US_BOUNDS, clusterIcon, guardWhileOffMap, toBo
 import { boxOf, sitePopupHtml } from './clusterMapMath'
 import { CLUSTER_FILL, drawableSites, type MapSite } from './siteMarkers'
 import { fetchDataCenterSiteStructure, type DataCenterSiteStructure } from '../../api/dataCenters'
-import { CLUSTER_MIN, FOCUS_ZOOM, PIN_HIT, PIN_SIZE, sitePinHtml, labelsShown, outlineStyle, outlinesShown, outlinesToFetch } from './siteStreet'
+import { CLUSTER_MIN, FOCUS_ZOOM, PIN_HEAD_Y, PIN_H, PIN_W, sitePinHtml, labelsShown, outlineStyle, outlinesShown, outlinesToFetch } from './siteStreet'
 
 /**
  * Data center sites on a street map (#2279), drilled in place like the Data explorer's place map: numbered round bubbles
@@ -25,7 +25,8 @@ import { CLUSTER_MIN, FOCUS_ZOOM, PIN_HIT, PIN_SIZE, sitePinHtml, labelsShown, o
  */
 
 const siteIcon = (site: Pick<MapSite, 'status' | 'hasStructure'>) =>
-  L.divIcon({ className: 'site-diamond-icon', html: sitePinHtml(site), iconSize: [PIN_HIT, PIN_HIT], iconAnchor: [PIN_HIT / 2, PIN_HIT / 2], popupAnchor: [0, -PIN_SIZE / 2], tooltipAnchor: [PIN_SIZE / 2, 0] })
+  // #2886: the tip is the anchor; the name sits beside the head.
+  L.divIcon({ className: 'site-diamond-icon', html: sitePinHtml(site), iconSize: [PIN_W, PIN_H], iconAnchor: [PIN_W / 2, PIN_H - 1], popupAnchor: [0, -PIN_H], tooltipAnchor: [PIN_W / 2 - 2, PIN_HEAD_Y - PIN_H + 1] })
 
 function Sites({ sites, focusSiteId, onOpenSite, onPickSite }: { sites: ReturnType<typeof drawableSites>; focusSiteId: string | null; onOpenSite?: (id: string | null) => void; onPickSite?: (site: MapSite) => void }) {
   const map = useMap()

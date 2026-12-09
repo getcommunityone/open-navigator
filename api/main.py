@@ -559,6 +559,10 @@ app.include_router(homeless_resources_routes.router, prefix="/api")
 from api.routes import job_resources as job_resources_routes
 
 app.include_router(job_resources_routes.router, prefix="/api")
+# Open workforce grants for nonprofits on the Jobs and workforce story (#2835)
+from api.routes import funding_grants as funding_grants_routes
+
+app.include_router(funding_grants_routes.router, prefix="/api")
 # How to use a public service (311, boat registration) where a person lives (#2357, help agent #2294)
 from api.routes import public_services as public_services_routes
 
