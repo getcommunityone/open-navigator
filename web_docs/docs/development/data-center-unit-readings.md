@@ -58,10 +58,15 @@ at 0.8 or more and the label was sure. Side is compared on units labelled as pub
 | Kind | Labelled | Role agreed | Side agreed | For/against swaps | Published |
 | --- | --- | --- | --- | --- | --- |
 | comment | 26 | 20 of 20 | 13 of 13 | 0 | Role and side |
-| turn | 12 | 7 of 7 | none to compare | 0 | Role only |
+| turn | 12 | 6 of 7 (86%) | none to compare | 0 | Role only |
 | op_speaker_turn | 12 | 5 of 6 (83%) | none to compare | 0 | Neither |
 | summary_bullet | 5 | 3 of 3 (needs 5) | 3 of 3 | 0 | Side only |
 | window | 5 | not asked | not asked | 0 | Presence only |
+
+On 10 December 2026 the 16 labelled units longer than 2,000 characters were labelled again from their full text, by a
+labeller that saw neither the first labels nor Jev's answers: the first pass may have seen only the start of a long
+unit. Seven units changed a field. One `>>` turn that the first pass called a member of the body is several speakers,
+so turns went from 7 of 7 to 6 of 7. No kind crossed the bar either way, and the published tables did not change.
 
 The samples are small. A person's review of the 60 labels, or a larger labelled set, replaces the seed's rows. The
 question version and model the gate was measured for are in the seed. The mart joins a reading to the gate on its own
