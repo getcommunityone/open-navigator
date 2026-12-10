@@ -281,3 +281,44 @@ def test_decisions_endpoint_splits_and_links(get, monkeypatch):
     assert off["meeting_url"] == "/meetings/7" and off["video_url"] == "https://www.youtube.com/watch?v=abcdefghijk"
     assert off["meeting_name"] == "Shelby County Commission" and off["meeting_date"] == "2026-04-08"
     assert conn.calls[0][1] == ("firearm | firearms", "AL", None)
+
+
+# --- two people with the same "First L." (#3002) -------------------------------------------------------------------------
+
+
+def test_same_name_people_count_twice_and_stay_apart(get):
+    rows = [
+        _row(video_id="v9", topic_transcript_link_id="t9", public_stance="against", public_position="oppose_local_choice",
+             speaker_kind="resident", speaker_display_name="Amy Nolan", speaker_role="Resident",
+             commenters=["John S.", "John S. (2nd speaker)", "John S."], commenter_count=2, said_rank=0),
+    ]
+    r = get(_Conn(rows, COUNTS), "/api/topics/100002/meetings", {"state": "ga", "limit": 8})
+    assert r.status_code == 200, r.text
+    a = r.json()["items"][0]
+    assert a["commenters"] == ["John S.", "John S. (2nd speaker)"] and a["commenter_count"] == 2
+
+
+def test_same_name_label_keeps_first_l_only():
+    from api.routes.topics import commenter_names
+
+    # a full surname is still cut to its initial; the label survives
+    assert commenter_names(["Johnathan Smith (3rd speaker)", "John S. (12th speaker)"]) == [
+        "Johnathan S. (3rd speaker)", "John S. (12th speaker)"]
+
+
+def test_people_are_counted_by_speaker_key_not_display_name():
+    from api.routes import data_centers, topics
+
+    assert "count(DISTINCT c.speaker_key)" in topics._SAID_CTE_TMPL
+    assert "count(DISTINCT c.speaker_display_name)" not in topics._SAID_CTE_TMPL
+    assert "count(DISTINCT c.speaker_id)" in data_centers.MENTION_SPEAKER_SQL
+    assert "count(DISTINCT c.speaker_display_name)" not in data_centers.MENTION_SPEAKER_SQL
+
+
+def test_legacy_said_sql_counts_by_name_for_an_older_serving_copy():
+    from api.routes.topics import said_sql
+
+    items, counts = said_sql(None, None, legacy=True)
+    for q in (items, counts):
+        assert "speaker_key" not in q and "same_name_number" not in q
+        assert "count(DISTINCT c.speaker_display_name)" in q
