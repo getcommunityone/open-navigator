@@ -665,6 +665,11 @@ outputPorts:
   contractId: open-navigator-public-meeting_openpublica
   type: table
   description: 'One row per Open Publica meeting: title, date, body, Open Publica''s AI summary and topics, links (Open Publica page, the government''s source recording, the archive copy, the transcript JSON), attached to our jurisdiction through openpublica_jurisdiction_crosswalk.'
+- name: data_center_openpublica_comment
+  version: 1.0.0
+  contractId: open-navigator-public-data_center_openpublica_comment
+  type: table
+  description: '#2980: one row per Open Publica public comment on a data center item: not from an official, and the comment or its linked vote says a data center word (data_center_regex, the #2904 selection).'
 - name: proposition_meeting_reading
   version: 1.0.0
   contractId: open-navigator-public-proposition_meeting_reading

@@ -118,9 +118,13 @@ comment count per place used to read only `data_center_comment`, the comments we
   `assert_data_center_openpublica_comment_counted_once` checks it.
 - **No local government matched:** 117 Open Publica comments come from meetings with no `jurisdiction_id`. They count in
   the story's `comments` but not in `governments`, and the map, which counts per government, leaves them out.
-- **No names, no text:** the model has no speaker and no comment column. It's local only (no `serving` tag), like
+- **No names, no text:** the model has no speaker and no comment column. It has no `serving` tag, like
   `openpublica_meeting_comment`. Where it's absent, the API counts YouTube alone and `caption_comments.openpublica` is
   null.
+- **Where it's served (#2984):** `publish_public_serving` lists it next to `meeting_openpublica`, so the local
+  warehouse gets a `public.data_center_openpublica_comment` view (the API reads `public`). Neon gets an empty table
+  (`where false`), as `meeting_openpublica` does (#2190), so the published site counts YouTube alone until the owner
+  decides to publish Open Publica.
 - **The response:** `caption_comments` gives `comments` (both sources), `governments`, and `youtube` and `openpublica`
   separately. The map's for/against cue counts stay YouTube-only, since Open Publica comments have no stance shape.
 
