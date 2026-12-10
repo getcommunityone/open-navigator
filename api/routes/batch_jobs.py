@@ -746,6 +746,9 @@ class LaunchRequest(BaseModel):
     cohort: str = "priority"
     # Multi-select eligibility for analyze-full / reports-full (#755). OR semantics.
     full_filters: List[str] = Field(default_factory=list)
+    # Last N days (#2988): only videos uploaded/held in the window, still capped at ``n`` per place.
+    # Blank = no limit. Reaches the pipeline script as DAYS; discover and backfill ignore it.
+    days: Optional[int] = Field(default=None, ge=1, le=365)
 
 
 class LaunchStatusResponse(BaseModel):
@@ -918,6 +921,7 @@ def _build_launch_argv(
     n: int,
     parallel: int,
     full_filters: Optional[List[str]] = None,
+    days: Optional[int] = None,
 ) -> "tuple[List[str], Dict[str, str]]":
     """Return (argv, env updates) for a pipeline step. Raises ValueError on bad paths."""
     import shlex
@@ -930,6 +934,10 @@ def _build_launch_argv(
     env = {k: v for k, v in os.environ.items() if not k.startswith("BASH_FUNC_")}
     env["COHORT"] = cohort
     env["STATES"] = ",".join(states)
+    # DAYS is the window (#2988); never inherit one from the API's own environment.
+    env.pop("DAYS", None)
+    if days:
+        env["DAYS"] = str(int(days))
     if step == "discover":
         return _discover_argv(states, cohort), env
     if step == "backfill":
@@ -1017,6 +1025,7 @@ def _spawn_launch(
     resume_count: int = 0,
     auto_resume: bool = True,
     full_filters: Optional[List[str]] = None,
+    days: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Start a detached launch and return its tracking meta (includes exit_path)."""
     import datetime as _dt
@@ -1030,6 +1039,7 @@ def _spawn_launch(
         n=n,
         parallel=parallel,
         full_filters=filters,
+        days=days,
     )
     root = _repo_root()
     log_dir = root / "data" / "cache" / "batch_jobs"
@@ -1068,6 +1078,7 @@ def _spawn_launch(
         "n": int(n),
         "parallel": int(parallel),
         "full_filters": list(filters),
+        "days": int(days) if days else None,
         "started_at": _dt.datetime.now(_dt.timezone.utc).isoformat(),
         "log": str(log_path.relative_to(root)),
         "exit_path": str(exit_path),
@@ -1148,6 +1159,7 @@ def _maybe_auto_resume_launches(freshest: str) -> "tuple[List[str], str]":
                 full_filters=[
                     str(f) for f in (m.get("full_filters") or []) if str(f).strip()
                 ],
+                days=int(m["days"]) if m.get("days") else None,
             )
         except Exception as exc:
             logger.warning("auto-resume spawn failed step={}: {!r}", step, exc)
@@ -1297,6 +1309,7 @@ async def launch_pipeline(req: LaunchRequest) -> LaunchResponse:
                         resume_count=0,
                         auto_resume=True,
                         full_filters=full_filters if stage_step in _FULL_FILTER_STEPS else None,
+                        days=req.days,
                     )
                 )
         except ValueError as exc:
@@ -1351,6 +1364,7 @@ async def launch_pipeline(req: LaunchRequest) -> LaunchResponse:
             resume_count=0,
             auto_resume=True,
             full_filters=full_filters,
+            days=req.days,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -1372,7 +1386,7 @@ async def launch_pipeline(req: LaunchRequest) -> LaunchResponse:
     rel_log = str(meta.get("log") or "")
     logger.info(
         f"launched pipeline step={step} states={states or 'default'} "
-        f"n={launch_n} parallel={parallel} pid={meta.get('pid')} log={rel_log} "
+        f"n={launch_n} days={req.days} parallel={parallel} pid={meta.get('pid')} log={rel_log} "
         f"auto_resume=1"
     )
     return LaunchResponse(
@@ -1386,6 +1400,76 @@ async def launch_pipeline(req: LaunchRequest) -> LaunchResponse:
             "Auto-resume is on if it dies or stalls (Stop all disables it)."
         ),
     )
+
+
+class LaunchPreviewState(BaseModel):
+    state_code: str
+    jurisdictions: int
+    videos: int
+
+
+class LaunchPreviewResponse(BaseModel):
+    jurisdictions: int
+    videos: int
+    by_state: List[LaunchPreviewState] = Field(default_factory=list)
+
+
+@router.get(
+    "/launch-preview",
+    response_model=LaunchPreviewResponse,
+    dependencies=[Depends(require_admin)],
+)
+async def launch_preview_route(
+    step: str = Query("analyze"),
+    cohort: str = Query("priority"),
+    states: Optional[str] = Query(None, description="Comma-separated state codes; blank = whole cohort"),
+    n: int = Query(10, ge=1, le=2000),
+    days: Optional[int] = Query(None, ge=1, le=365),
+) -> LaunchPreviewResponse:
+    """How many places and videos a launch would cover, before you click Launch (#2988).
+
+    Read-only. Counts the newest ``n`` videos per place inside the ``days`` window with the same filters the
+    steps use. Analyze-like steps count videos that already have captions; other steps count catalogued videos.
+    """
+    step = (step or "").strip().lower()
+    if step not in _LAUNCH_STEPS:
+        raise HTTPException(status_code=400, detail=f"step must be one of {list(_LAUNCH_STEPS)}")
+    cohort = (cohort or "priority").strip().lower()
+    if cohort not in ("priority", "data_centers", "all"):
+        raise HTTPException(
+            status_code=400, detail="cohort must be one of priority, data_centers, all"
+        )
+    wanted = [s.strip().upper() for s in (states or "").split(",") if s.strip()]
+
+    def _run() -> Dict[str, Any]:
+        from api.batch_jobs.batch_job_db import get_db_connection
+        from api.batch_jobs.cohorts import resolve_launch_states
+        from api.batch_jobs.launch_preview import launch_preview
+        from core_lib.db import resolve_target_database_url
+
+        conn = get_db_connection()
+        try:
+            resolved = resolve_launch_states(cohort, wanted, conn=conn)
+            bad = [s for s in resolved if not _STATE_RE.match(s)]
+            if bad:
+                raise ValueError(f"invalid state code(s): {bad}")
+            return launch_preview(
+                conn,
+                step=step,
+                states=resolved,
+                cohort=cohort,
+                n=n,
+                days=days,
+                database_url=resolve_target_database_url(),
+            )
+        finally:
+            conn.close()
+
+    try:
+        data = await asyncio.to_thread(_run)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return LaunchPreviewResponse(**data)
 
 
 class StopRequest(BaseModel):
