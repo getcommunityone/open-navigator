@@ -107,8 +107,10 @@ This follows [Privacy and data ethics](privacy-and-data-ethics.md) and
   is shown.
 - The data center passages count speakers by `data_center_public_comment.speaker_id` for the same reason.
   That column itself is a full-name slug, which is filed as #3003.
-- A caption misspelling ("Andre Daly" and "Andre Dailyaly") now counts as two people. That over-count is the price
-  of never merging two real people.
+- Captions spell one person several ways ("Jeff Kittelson", "Jeff Ketelson"), so two heard names are one person
+  unless both have a surname and the surnames differ in at least 60% of their letters (edit distance over the longer
+  surname). On 2026-12-09, 50 of the 255 same-"First L." pairs stayed apart under that rule, nearly all different
+  people ("Price" and "Phelps"). An exact-name key had split all 255, most of them one person misheard.
 - `meeting_speaker_id` is unchanged. It still merges two "John S." in a meeting, but the restored speaker stance
   readings are joined on it, so it stays as it is until they can be re-keyed.
 - A comment with no introduction gets no candidate name from an earlier intro when two people with the same first name

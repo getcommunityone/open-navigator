@@ -27,11 +27,33 @@ with f0 as (
     from {{ ref('int_meeting_comment__flags') }} as fl
 ),
 
-f1 as (
-    select
-        f0.*,
-        min(f0.comment_index) over (partition by f0.video_id, f0.heard_name) as person_first_index
+heard as (
+    select video_id, display_name, heard_name, min(comment_index) as first_index,
+           split_part(btrim(heard_name), ' ', 2) as surname
     from f0
+    where display_name is not null
+    group by video_id, display_name, heard_name
+),
+
+-- Captions spell one person several ways ("kettleson" / "ketelson"), so a heard name joins the earliest one with
+-- the same "First L." unless both have a surname and the two surnames differ in at least 60% of their letters
+-- ("price" / "phelps"). On 2026-12-09 that kept 50 of 255 same-"First L." pairs apart, nearly all real people.
+person as (
+    select
+        h.video_id, h.display_name, h.heard_name,
+        (select min(e.first_index) from heard as e
+         where e.video_id = h.video_id and e.display_name = h.display_name and e.first_index <= h.first_index
+           and not (e.surname <> '' and h.surname <> ''
+                    and levenshtein(e.surname, h.surname)::numeric / greatest(length(e.surname), length(h.surname)) >= 0.6)
+        ) as person_first_index
+    from heard as h
+),
+
+f1 as (
+    select f0.*, p.person_first_index
+    from f0
+    left join person as p
+        on p.video_id = f0.video_id and p.display_name = f0.display_name and p.heard_name = f0.heard_name
 ),
 
 f as (
