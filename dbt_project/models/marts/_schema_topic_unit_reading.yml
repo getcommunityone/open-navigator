@@ -111,7 +111,7 @@ models:
           - accepted_values:
               values: ['jev_and_evidence', 'answer_below_0_8', 'no_public_evidence', 'several_speakers', 'kind_below_gate', 'not_read', 'presence_only', 'summary_line']
       - name: about_topic
-        description: "True at 0.8 or more that the unit is about its topic, false at 0.2 or less, else null. Null for every unit of a topic whose on-topic answers have not passed the topic gate (seed unit_reading_gate)."
+        description: "True at 0.8 or more that the unit is about its topic, false at 0.2 or less, else null. Null for a unit whose group (windows, or speech units) has not passed the topic gate (seed unit_reading_gate)."
         data_type: boolean
       - name: counts_as
         description: "public_comment, summary_bullet, passage or not_established."

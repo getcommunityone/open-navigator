@@ -214,24 +214,35 @@ def test_the_topics_are_the_scope_seed_and_the_maps_words() -> None:
     assert listed == {ur.TOPIC_SLUG, *ur.TOPICS}
 
 
-def test_the_topic_gate_adds_up_the_kinds_and_data_centers_pass_it() -> None:
-    # #3025: "is this about the topic?" is one question whatever the unit kind, so a topic's on-topic answers are used
-    # only when Jev agreed with the labels on at least 85% of at least 20 compared units, all kinds added up. Both
-    # models that read the on-topic answer hold the same rule.
-    rule = "(sum(g.topic_compared) >= 20 and sum(g.topic_agreed)::numeric / nullif(sum(g.topic_compared), 0) >= 0.85)"
+def test_the_topic_gate_measures_windows_apart_and_data_centers_pass_both() -> None:
+    # #3025: "is this about the topic?" is measured apart for windows (a passage around a keyword, no speaker) and for
+    # speech units (comment, turn, op_speaker_turn, summary_bullet, added up), because most meetings are confirmed by
+    # a window alone. Speech units: 85% of at least 20 compared. Windows: 85% of at least 10 compared. Both models
+    # that read the on-topic answer hold the same rule.
+    rule = (
+        "(sum(g.topic_compared) >= (case when bool_and(g.unit_kind = 'window') then 10 else 20 end)"
+        " and sum(g.topic_agreed)::numeric / nullif(sum(g.topic_compared), 0) >= 0.85) as publish_topic"
+    )
     for model in ("intermediate/int_topic_reading__meeting.sql", "marts/topic_unit_reading.sql"):
         sql = " ".join((DBT / "models" / model).read_text().split())
         assert rule in sql, model
-        assert "group by g.topic_slug, g.question_version, g.model" in sql, model
+        assert "group by g.topic_slug, g.question_version, g.model, (g.unit_kind = 'window')" in sql, model
+        assert "and tg.is_window = (u.unit_kind = 'window')" in sql, model
+    # A read unit whose answer may not be used confirms nothing, and its meeting is never called "not the topic".
+    meeting = " ".join((DBT / "models" / "intermediate" / "int_topic_reading__meeting.sql").read_text().split())
+    assert "count(r.video_id) filter (where not coalesce(tg.publish_topic, false))::integer as units_read_not_usable" in meeting
+    assert "when p.max_on_topic_p <= 0.2 and coalesce(p.units_read_not_usable, 0) = 0 then 'not_topic'" in meeting
     seed = (DBT / "seeds" / "unit_reading_gate.csv").read_text().strip().splitlines()
     header = seed[0].split(",")
     rows = [dict(zip(header, line.split(","))) for line in seed[1:]]
     for r in rows:
         assert int(r["topic_agreed"]) <= int(r["topic_compared"]) <= int(r["units_labelled"])
     mine = [r for r in rows if r["topic_slug"] == ur.TOPIC_SLUG and r["question_version"] == STORED_QUESTION_VERSION]
-    compared, agreed = sum(int(r["topic_compared"]) for r in mine), sum(int(r["topic_agreed"]) for r in mine)
-    # The data center map was built on these readings: its gate must hold, or the map would go blank.
-    assert compared >= 20 and agreed / compared >= 0.85
+    # The data center map was built on these readings, windows included: both gates must hold, or the map would change.
+    for is_window, least in ((False, 20), (True, 10)):
+        group = [r for r in mine if (r["unit_kind"] == "window") == is_window]
+        compared, agreed = sum(int(r["topic_compared"]) for r in group), sum(int(r["topic_agreed"]) for r in group)
+        assert compared >= least and agreed / compared >= 0.85, (is_window, compared, agreed)
 
 
 def test_a_topic_that_is_not_read_or_is_below_its_gate_has_no_place_rows() -> None:

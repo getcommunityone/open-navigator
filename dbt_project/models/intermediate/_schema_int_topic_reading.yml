@@ -78,7 +78,7 @@ models:
       - name: status
         description: "The builder's status: read, or why the meeting is held back."
       - name: discussion
-        description: "confirmed, unclear or not_topic; null when the meeting is held back. Always unclear while the topic's on-topic answers have not passed the topic gate (seed unit_reading_gate)."
+        description: "confirmed, unclear or not_topic; null when the meeting is held back. Unclear while no usable on-topic answer confirms it: an answer counts only once its group (windows, or speech units) passed the topic gate (seed unit_reading_gate)."
         data_tests:
           - accepted_values:
               values: ['confirmed', 'unclear', 'not_topic']

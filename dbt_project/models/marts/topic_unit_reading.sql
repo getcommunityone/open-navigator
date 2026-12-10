@@ -16,8 +16,8 @@
       * Public needs evidence: Jev saying "public" is not enough. The unit must also start at an introduction or a
         chair's call, or sit inside an opened comment section (public_evidence). Otherwise the role is unknown.
       * About the topic: a unit counts toward its topic only when Jev's on-topic answer is 0.8 or more, and only
-        once the topic's on-topic answers passed the topic gate (all unit kinds added up: Jev agreed with the labels
-        on at least 85% of at least 20 compared units). Until then nothing of the topic is established.
+        once that answer passed the topic gate, measured apart for speech units (85% of at least 20 compared, kinds
+        added up) and for windows (85% of at least 10 compared). Until then nothing of that group is established.
       * A window (a passage with no speaker turns) is presence only: never a comment, a speaker, a side or a question.
       * An Open Publica summary bullet is a line of an AI summary, not a transcript: it has its own counts_as and is
         never added to the transcript's public comments.
@@ -47,15 +47,19 @@ with gate as (
 ),
 
 topic_gate as (
-    -- "Is this about the topic?" is one question whatever the unit kind, so its agreement is added up over the kinds.
+    -- "Is this about the topic?" is measured apart for windows and for speech units (comment, turn, op_speaker_turn,
+    -- summary_bullet): a window is a passage around a keyword with no speaker, and most meetings are confirmed by one,
+    -- so it has to pass on its own labels. One row per topic, question version, model and group.
+    -- Speech units: 85% of at least 20 compared, added up over the kinds. Windows: 85% of at least 10 compared.
     select
         g.topic_slug,
         g.question_version,
         g.model,
-        (sum(g.topic_compared) >= 20
+        (g.unit_kind = 'window') as is_window,
+        (sum(g.topic_compared) >= (case when bool_and(g.unit_kind = 'window') then 10 else 20 end)
             and sum(g.topic_agreed)::numeric / nullif(sum(g.topic_compared), 0) >= 0.85) as publish_topic
     from {{ ref('unit_reading_gate') }} as g
-    group by g.topic_slug, g.question_version, g.model
+    group by g.topic_slug, g.question_version, g.model, (g.unit_kind = 'window')
 ),
 
 unit as (
@@ -91,6 +95,7 @@ read as (
         on g.topic_slug = u.topic_slug and g.unit_kind = u.unit_kind and g.question_version = r.question_version and g.model = r.model
     left join topic_gate as tg
         on tg.topic_slug = u.topic_slug and tg.question_version = r.question_version and tg.model = r.model
+       and tg.is_window = (u.unit_kind = 'window')
 ),
 
 ruled as (
