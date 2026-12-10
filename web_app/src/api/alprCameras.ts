@@ -12,6 +12,14 @@ export interface AlprCameraCluster {
   id: string | null
   brand: string | null
   operator: string | null
+  /** Every way a single camera faces, whole degrees from north, as mapped (#2954); null when unmapped or a group. */
+  facing?: number[] | null
+  mount_type?: string | null
+  place_name?: string | null
+  county_name?: string | null
+  state_code?: string | null
+  /** ISO date of DeFlock's newest file that listed it. */
+  last_seen?: string | null
 }
 
 export interface AlprCameraClusters {

@@ -2394,14 +2394,26 @@ export interface components {
             brand?: string | null;
             /** Count */
             count: number;
+            /** County Name */
+            county_name?: string | null;
+            /** Facing */
+            facing?: number[] | null;
             /** Id */
             id?: string | null;
+            /** Last Seen */
+            last_seen?: string | null;
             /** Lat */
             lat: number;
             /** Lon */
             lon: number;
+            /** Mount Type */
+            mount_type?: string | null;
             /** Operator */
             operator?: string | null;
+            /** Place Name */
+            place_name?: string | null;
+            /** State Code */
+            state_code?: string | null;
         };
         /** CohortsResponse */
         CohortsResponse: {

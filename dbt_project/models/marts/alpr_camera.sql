@@ -23,6 +23,12 @@
     county's (a county lies in one state), so there is no separate state-polygon join (state
     outlines are slow to test). Cameras outside every county polygon (offshore or outside the
     U.S.) are left out.
+
+    facing_degrees (#2954): every way the camera faces, whole degrees clockwise from north
+    (0-359), sorted, duplicates removed. DeFlock writes it one of three ways: `directions`
+    (a list such as [90, 270] for a camera facing several ways), `direction` (one number) or
+    `directionCardinal` (a compass word, N to NNW, 22.5 degrees apart). The list wins, then the
+    number, then the word. Null when the camera's direction isn't mapped: never guessed.
 */
 
 with cam as materialized (
@@ -52,6 +58,31 @@ county_j as (
 
 place_j as (
     select geoid, jurisdiction_id from {{ ref('jurisdictions') }} where jurisdiction_type = 'city'
+),
+
+facing as (
+    select
+        c.camera_id,
+        (
+            select array_agg(distinct d order by d)
+            from (
+                select ((round(x::numeric)::int % 360) + 360) % 360 as d
+                from jsonb_array_elements_text(
+                    case when c.directions ~ '^\[.*\]$' then c.directions::jsonb else '[]'::jsonb end
+                ) as x
+                where x ~ '^-?[0-9]+(\.[0-9]+)?$'
+            ) as l
+        )                                                     as from_list,
+        case when c.direction_degrees is not null
+            then array[((round(c.direction_degrees::numeric)::int % 360) + 360) % 360]
+        end                                                   as from_number,
+        case when upper(btrim(c.direction_cardinal)) in
+            ('N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW')
+            then array[round(22.5 * (array_position(
+                array['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'],
+                upper(btrim(c.direction_cardinal))) - 1))::int % 360]
+        end                                                   as from_word
+    from cam as c
 )
 
 select
@@ -64,6 +95,7 @@ select
     c.brand::text                                             as brand,
     c.operator::text                                          as operator,
     c.direction_degrees::double precision                     as direction_degrees,
+    coalesce(f.from_list, f.from_number, f.from_word)::integer[] as facing_degrees,
     c.mount_type::text                                        as mount_type,
     c.surveillance_zone::text                                 as surveillance_zone,
     co.state_code::text                                       as state_code,
@@ -86,3 +118,4 @@ inner join in_county as co on co.camera_id = c.camera_id
 left join county_j as cj on cj.geoid = co.geoid
 left join in_place as pl on pl.camera_id = c.camera_id
 left join place_j as pj on pj.geoid = pl.geoid
+left join facing as f on f.camera_id = c.camera_id
