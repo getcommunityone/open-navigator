@@ -237,6 +237,7 @@ def fetch_pending_videos(
     order_by: str = "published_at",
     video_id: Optional[str] = None,
     prefer_untried: bool = True,
+    days: Optional[int] = None,
 ) -> List[Dict[str, Any]]:
     import psycopg2
     from psycopg2.extras import RealDictCursor
@@ -268,6 +269,12 @@ def fetch_pending_videos(
     if video_id:
         sql += " AND y.video_id = %s"
         params.append(video_id.strip())
+    if days:
+        # Last N days (#2988): applied before the LIMIT, so N stays the cap per place.
+        from llm.gemini.browser_policy_analysis import days_window_sql
+
+        sql += " AND " + days_window_sql("y") + "\n"
+        params.append(int(days))
     if skip_bronze:
         sql += """
           AND (
@@ -1159,6 +1166,7 @@ def run(args: argparse.Namespace) -> int:
                 skip_bronze=False,
                 order_by=args.order_by,
                 prefer_untried=prefer_untried,
+                days=getattr(args, "days", None),
             )
             local_pf = (
                 ensure_policy_folder()
@@ -1191,6 +1199,7 @@ def run(args: argparse.Namespace) -> int:
                 skip_bronze=not args.include_bronze_existing,
                 order_by=args.order_by,
                 prefer_untried=prefer_untried,
+                days=getattr(args, "days", None),
             )
             if args.skip_local_existing:
                 local_pf = ensure_policy_folder()
@@ -1806,6 +1815,14 @@ def main() -> None:
             "Process like channel Latest: N newest catalog uploads that still need "
             "captions and/or local cache (not only oldest pending backlog)"
         ),
+    )
+    parser.add_argument(
+        "--days",
+        type=int,
+        default=None,
+        metavar="D",
+        help="Only videos uploaded (or, without an upload time, held) in the last D days; "
+        "--newest / --limit still cap the count per jurisdiction (#2988)",
     )
     parser.add_argument("--delay", type=float, default=3.0, help="Seconds between YouTube fetches")
     parser.add_argument(

@@ -58,6 +58,7 @@ class _Conn:
         self.yoy_missing, self.lean_missing = yoy_missing, lean_missing
         self.calls: list[str] = []
         self.crosswalk: list[dict[str, Any]] = []
+        self.comments: list[dict[str, Any]] | None = []  # None = topic_place_comment missing
 
     async def fetchval(self, sql: str, *params: Any):
         self.calls.append(sql)
@@ -72,6 +73,10 @@ class _Conn:
         self.calls.append(sql)
         if "jurisdiction_county_crosswalk" in sql:
             return self.crosswalk
+        if "topic_place_comment" in sql:
+            if self.comments is None:
+                raise asyncpg.exceptions.UndefinedTableError('relation "topic_place_comment" does not exist')
+            return self.comments
         if "SELECT DISTINCT proposition_slug" in sql:
             return []  # no v4 readings: the v1 path
         if "topic_place_meeting" in sql:
@@ -363,3 +368,33 @@ def test_towns_roll_up_to_their_county_from_the_crosswalk(get):
         if p["county_geoid"]:
             rolled[p["county_geoid"]] = rolled.get(p["county_geoid"], 0) + p["meetings"]
     assert rolled == {"01125": 11}
+
+
+def _comment(jid: str, meetings: int, forr: int, against: int, question: int, neutral: int) -> dict[str, Any]:
+    return {
+        "jurisdiction_id": jid, "meetings_with_public_comment": meetings,
+        "comments": forr + against + question + neutral, "comments_for": forr, "comments_against": against,
+        "comments_question": question, "comments_neutral": neutral,
+    }
+
+
+def test_public_comment_counts_ride_on_each_place_2961(get):
+    conn = _Conn(12, ROWS)
+    conn.comments = [_comment("c1", 3, forr=2, against=5, question=4, neutral=1)]
+    body = get(conn, 100144, {"state": "AL"}).json()
+    c1 = next(p for p in body["by_place"] if p["jurisdiction_id"] == "c1")
+    assert (c1["comments_for"], c1["comments_against"], c1["comments_question"], c1["comments_neutral"]) == (2, 5, 4, 1)
+    assert c1["comments"] == 12 and c1["meetings_with_public_comment"] == 3
+    # A place nobody commented at carries zeros, never a guess.
+    k1 = next(p for p in body["by_place"] if p["jurisdiction_id"] == "k1")
+    assert k1["comments"] == 0 and k1["comments_question"] == 0
+
+
+def test_missing_comment_mart_keeps_the_meetings_map_2961(get):
+    conn = _Conn(12, ROWS)
+    conn.comments = None
+    r = get(conn, 100144, {"state": "AL"})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["available"] is True and all(p["comments"] == 0 for p in body["by_place"])
+    assert sum(p["meetings"] for p in body["by_place"]) == 12

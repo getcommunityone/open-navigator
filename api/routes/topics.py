@@ -1365,6 +1365,15 @@ class TopicPlaceCount(BaseModel):
     # no_reading, and the counts above are still the real read counts.
     publishable: Optional[bool] = None
     publish_reason: Optional[str] = None
+    # #2961: what the public said at the microphone, from topic_place_comment (adult public commenters whose own words
+    # name the topic). Each comment is in one bucket: for (+), against (-), asked a question (?) or no side; the four
+    # add up to ``comments``. 0 where nobody commented on the topic, or the mart isn't served yet.
+    meetings_with_public_comment: int = 0
+    comments: int = 0
+    comments_for: int = 0
+    comments_against: int = 0
+    comments_question: int = 0
+    comments_neutral: int = 0
 
 
 class TopicAreaReading(BaseModel):
@@ -1693,6 +1702,32 @@ def county_geoid_of(jurisdiction_type: Optional[str], geoid: Optional[str], coun
     return None
 
 
+_COMMENT_FIELDS = (
+    "meetings_with_public_comment", "comments", "comments_for", "comments_against", "comments_question", "comments_neutral"
+)
+
+_TOPIC_PLACE_COMMENTS_SQL = """
+    SELECT jurisdiction_id, meetings_with_public_comment, comments, comments_for, comments_against, comments_question,
+           comments_neutral
+    FROM topic_place_comment
+    WHERE topic_id = $1 AND state_code = $2
+"""
+
+
+async def fetch_topic_place_comments(conn: Any, topic_id: int, state_code: str) -> dict[str, Any]:
+    """jurisdiction_id -> public comment counts for one topic in one state (#2961). Empty when topic_place_comment
+    can't be read: the places then carry zero comments and the map keeps its meetings shading."""
+    try:
+        return {str(r["jurisdiction_id"]): r for r in await conn.fetch(_TOPIC_PLACE_COMMENTS_SQL, topic_id, state_code)}
+    except asyncpg.exceptions.PostgresError as e:
+        logger.warning("topic places: topic_place_comment unavailable ({})", e)
+        return {}
+
+
+def _comment_counts(row: Any) -> dict[str, int]:
+    return {f: int(row[f] or 0) for f in _COMMENT_FIELDS} if row is not None else {}
+
+
 def shape_topic_places(
     topic_id: int,
     state_code: str,
@@ -1705,6 +1740,7 @@ def shape_topic_places(
     place_gate: Optional[List[Any]] = None,
     area_gate: Optional[List[Any]] = None,
     county_of: Optional[Mapping[str, str]] = None,
+    comments: Mapping[str, Any] | None = None,
 ) -> TopicPlaces:
     """Per-government counts and the unplaced remainder. ``rows`` is None when the mart can't be read. For a v4 topic,
     ``place_gate`` / ``area_gate`` are the summary rows (None = summary not served: nothing is published)."""
@@ -1738,6 +1774,7 @@ def shape_topic_places(
                 if v4
                 else {}
             ),
+            **_comment_counts((comments or {}).get(str(r["jurisdiction_id"]))),
         )
         for r in rows
         if int(r["meetings"] or 0) > 0
@@ -1789,6 +1826,7 @@ async def topic_places(
         place_gate: Optional[List[Any]] = None
         area_gate: Optional[List[Any]] = None
         county_of: Dict[str, str] = {}
+        comments: dict[str, Any] = {}
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
@@ -1807,6 +1845,7 @@ async def topic_places(
                         conn, area_sql, topic_id, state_code, ["county", "state"], axes, choice.slug
                     )
                 county_of = await fetch_county_of(conn, state_code)
+                comments = await fetch_topic_place_comments(conn, topic_id, state_code)
         except HTTPException:
             raise
         except Exception as exc:  # noqa: BLE001
@@ -1816,9 +1855,10 @@ async def topic_places(
         out = shape_topic_places(
             topic_id, state_code, total, rows,
             reading="v4" if choice else "v1", side=side, choice=choice, place_gate=place_gate, area_gate=area_gate,
-            county_of=county_of,
+            county_of=county_of, comments=comments,
         )
         span.set_attribute("topics.reading", out.reading)
+        span.set_attribute("topics.places_with_comments", sum(1 for p in out.by_place if p.comments))
         span.set_attribute("topics.places", len(out.by_place))
         span.set_attribute("topics.unplaced", out.unplaced_meetings)
         return out

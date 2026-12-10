@@ -14,7 +14,7 @@ __pycache__/
 *.py[cod]
 *$py.class
 .venv/
-.venv_dbt/
+.venv_dbt
 venv/
 *.egg-info/
 

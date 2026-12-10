@@ -1,0 +1,58 @@
+---
+title: Topic map public comment - for, against, questions
+description: How the topic map counts what the public said at the microphone per government - for, against, asked a question, no side - from topic_place_comment, and what the counts leave out.
+---
+
+# Topic map public comment: for, against, questions
+
+Issue: [#2961](https://github.com/getcommunityone/open-navigator/issues/2961). Decided 2026-12-10.
+
+## The question
+
+A topic map showed meetings but almost never what the public said. The owner asked for the map to say which topic the
+meetings were about, and to show whether people spoke for (+) or against (−), asked a question (?), or spoke without
+taking a side. The owner also asked that questions be tracked.
+
+## What we count
+
+`topic_place_comment` (gold, served in `public`): one row per (`topic_id`, `jurisdiction_id`).
+
+| Column | Meaning |
+|---|---|
+| `meetings_with_public_comment` | Meetings with at least one public comment on the topic |
+| `comments` | Public comments on the topic: the four buckets below add up to it |
+| `comments_for` | `stance_shape` = `clear_for` |
+| `comments_against` | `clear_against`, `against_concept_open_to_terms`, `for_concept_against_project` |
+| `comments_question` | No side, and the commenter asked a question |
+| `comments_neutral` | The rest: `concerns_only`, `conditional`, `unclear` |
+
+All of it is free, with no model involved:
+
+- **Topic:** a `curated_topics` keyword in the comment's own words (`int_meeting_comment__flags.topic_ids`).
+- **Side:** the comment's stance cue (#1383).
+- **Question:** `meeting_comment.asks_question`, a sentence that starts with question wording (why, how, what,
+  will, can, does, ...) and ends in "?".
+  - The chair's procedure doesn't count: "any discussion on the motion", "who's next", "still here", "raise your hand",
+    "straw poll", time limits.
+  - Tag questions ("..., right?") don't count either.
+  - `question_text` keeps the first question, up to 300 characters, and is null for a possible minor.
+
+Only adult public commenters count (`is_public_comment`, not `possible_minor`).
+
+## How the map uses it
+
+`GET /api/topics/{id}/places` carries the six counts on every place (0 where nobody commented). On a state's topic map,
+where the AI reading colours nothing, the places are recounted from these comments in the same speaker mode the
+data-centers map uses (#2400), so the for and against colours and the key match. Where nobody took a side, the meetings
+shading stays (#2952).
+
+## Known limits
+
+- **Coverage.** Measured 2026-12-10: only meetings already split into comments can count.
+  - The comment splitter has run on 13,304 of the 142,145 meetings with topic links (about 9%).
+  - Health care: 2,192 of 14,637 meetings were split, and 741 have a public comment naming health care.
+  - Open Publica transcripts aren't split yet (#2968).
+- **Who counts as public.** In a hand-labelled sample of unnamed YouTube "public" comments, only 35% were really the
+  public (#2967, which tightens the rule). Named, self-introduced commenters are more reliable.
+- **Not a trend.** These are counts in one place. Comparing places or years uses shares of recorded meetings
+  (`trend-measures.md`).

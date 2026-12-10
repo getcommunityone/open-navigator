@@ -14,6 +14,8 @@
 # Optional env:
 #   STATES=AL,FL,GA,IN,MA,MT,WA,WI   (FL added #1425)
 #   N=10                 — newest N videos for captions/analyze per jurisdiction (default 10)
+#   DAYS=14              — only videos uploaded/held in the last DAYS days, for every step (catalog,
+#                          captions, analyze, reports); still capped at N per jurisdiction. Blank = no limit.
 #   MAX_VIDEOS=100       — event catalog: max videos per channel/jurisdiction (default: N)
 #   CATALOG_N=           — alias for MAX_VIDEOS
 #   BATCH_STATUS=0       — disable batch job JSON + dashboard updates
@@ -250,8 +252,8 @@ PY
 
 run_catalog() {
   local -a extra=()
-  if [[ -n "$DAYS" ]]; then
-    extra+=(--days "$DAYS")
+  if [[ -n "${DAYS:-}" ]]; then
+    extra+=(--days "${DAYS:-}")
   fi
   local rr=1
   if [[ "${ROUND_ROBIN:-1}" =~ ^(0|false|no|off)$ ]]; then
@@ -330,7 +332,7 @@ run_captions() {
 
   local start_ts
   start_ts="$(date +%s)"
-  echo "=== Captions batch: target jurisdictions=$target_total (states=$STATES, N=$N transcripts) ==="
+  echo "=== Captions batch: target jurisdictions=$target_total (states=$STATES, N=$N transcripts${DAYS:+, last $DAYS days}) ==="
   batch_start captions "$target_total"
 
   for row in "${rows[@]}"; do
@@ -348,6 +350,10 @@ run_captions() {
       --order-by published_at
       --delay "$DELAY"
     )
+    # Last N days (#2988): only videos dated in the window, still capped at N per place.
+    if [[ -n "${DAYS:-}" ]]; then
+      cap_args+=(--days "${DAYS:-}")
+    fi
     if [[ -n "${NO_CLEAR_TOMBSTONES:-}" ]]; then
       cap_args+=(--no-clear-tombstones)
     fi
@@ -451,6 +457,10 @@ analyze_one() {
   if [[ -n "${FULL_FILTERS:-}" ]]; then
     ana_args+=(--full-filters "$FULL_FILTERS")
   fi
+  # Last N days (#2988): analyze and reports pick only videos dated in the window, still capped at N.
+  if [[ -n "${DAYS:-}" ]]; then
+    ana_args+=(--days "${DAYS:-}")
+  fi
   # Light tier skips Gemini: Claude Haiku writes Part 1 / Part 2 (#871; DeepSeek before that, #774).
   # Full keeps the Gemini default. LIGHT_MODEL=deepseek-flash restores DeepSeek; LIGHT_MODEL= (empty)
   # or a gemini-* id restores Gemini for light.
@@ -529,8 +539,8 @@ run_each_jurisdiction() {
   rm -f "$ANALYZE_BILLING_STOP_FILE"  # a stop left by an earlier run does not block this one (#773)
   local -a cat_extra=()
   local processed=0
-  if [[ -n "$DAYS" ]]; then
-    cat_extra+=(--days "$DAYS")
+  if [[ -n "${DAYS:-}" ]]; then
+    cat_extra+=(--days "${DAYS:-}")
   fi
   local st jid name jtype ch_src
   while IFS=$'\t' read -r st jid name jtype; do
@@ -572,6 +582,10 @@ run_each_jurisdiction() {
       --order-by published_at
       --delay "$DELAY"
     )
+    # Last N days (#2988): only videos dated in the window, still capped at N per place.
+    if [[ -n "${DAYS:-}" ]]; then
+      cap_args+=(--days "${DAYS:-}")
+    fi
     if [[ -n "${NO_CLEAR_TOMBSTONES:-}" ]]; then
       cap_args+=(--no-clear-tombstones)
     fi
@@ -652,4 +666,4 @@ case "$STEP" in
     ;;
 esac
 
-echo "Done ($STEP, N=$N captions, MAX_VIDEOS=$MAX_VIDEOS catalog, states=$STATES)."
+echo "Done ($STEP, N=$N captions, MAX_VIDEOS=$MAX_VIDEOS catalog, states=$STATES${DAYS:+, last $DAYS days})."

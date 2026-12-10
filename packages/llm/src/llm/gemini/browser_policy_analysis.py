@@ -327,6 +327,38 @@ def _database_url(explicit: Optional[str]) -> str:
 UNTYPED_MEETING_TITLE_RE = "meeting|council|commission|committee|board|hearing|briefing"
 
 
+def days_window_sql(alias: str = "y") -> str:
+    """SQL predicate (one ``%s`` = days): the video's upload date, else its meeting date, is in the last N days.
+
+    Shared by every step that honours a "Last N days" window (#2988) so catalog, captions, analyze and the
+    launch preview all mean the same thing.
+    """
+    return (
+        f"COALESCE({alias}.published_at::date, {alias}.event_date::date) "
+        f">= CURRENT_DATE - %s::int"
+    )
+
+
+def fetch_video_ids_within_days(
+    database_url: str, jurisdiction_id: str, days: int
+) -> set[str]:
+    """Video ids of one jurisdiction dated within the last ``days`` days (read-only)."""
+    import psycopg2
+
+    conn = psycopg2.connect(database_url)
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT DISTINCT y.video_id FROM bronze.bronze_event_youtube y "
+                "WHERE y.jurisdiction_id = %s AND y.video_id IS NOT NULL AND "
+                + days_window_sql("y"),
+                (jurisdiction_id, int(days)),
+            )
+            return {str(r[0]) for r in cur.fetchall()}
+    finally:
+        conn.close()
+
+
 def fetch_videos(
     database_url: str,
     jurisdiction_id: str,
@@ -338,6 +370,7 @@ def fetch_videos(
     only_has_transcript: bool = False,
     include_localview: bool = False,
     include_untyped_meetings: bool = False,
+    days: Optional[int] = None,
 ) -> List[VideoRow]:
     import os
 
@@ -385,6 +418,10 @@ def fetch_videos(
         params.append(video_id)
     if only_has_transcript:
         sql += " AND t.has_transcript IS TRUE"
+    if days:
+        # Last N days (#2988): applies before the LIMIT, so N stays the cap per place.
+        sql += " AND " + days_window_sql("y") + "\n"
+        params.append(int(days))
     sql += """
           AND (
             t.video_id IS NULL

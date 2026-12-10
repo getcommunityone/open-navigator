@@ -210,6 +210,8 @@ export async function launchPipeline(body: {
   parallel?: number
   cohort?: BatchCohort
   full_filters?: string[]
+  /** Last N days (1–365); omit for no limit. Still capped at `n` per place. */
+  days?: number
 }): Promise<LaunchResult> {
   const r = await tracedFetch('/api/batch-jobs/launch', {
     method: 'POST',
@@ -228,6 +230,35 @@ export async function launchPipeline(body: {
     throw new Error(detail)
   }
   return (await r.json()) as LaunchResult
+}
+
+export type LaunchPreview = {
+  jurisdictions: number
+  videos: number
+  by_state: { state_code: string; jurisdictions: number; videos: number }[]
+}
+
+/** How many places and videos a launch would cover (read-only count, #2988). */
+export async function fetchLaunchPreview(params: {
+  step: string
+  cohort: BatchCohort
+  states?: string[]
+  n: number
+  days?: number
+}): Promise<LaunchPreview> {
+  const q = new URLSearchParams({
+    step: params.step,
+    cohort: params.cohort,
+    n: String(params.n),
+  })
+  if (params.states?.length) q.set('states', params.states.join(','))
+  if (params.days) q.set('days', String(params.days))
+  const r = await tracedFetch(`/api/batch-jobs/launch-preview?${q}`, {
+    headers: authHeaders(),
+    signal: AbortSignal.timeout(60_000),
+  })
+  if (!r.ok) throw new Error(`HTTP ${r.status}`)
+  return (await r.json()) as LaunchPreview
 }
 
 export type StopResult = {
