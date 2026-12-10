@@ -24,7 +24,7 @@ import { useMapKeyboard } from '../../hooks/useMapKeyboard'
 import { isTouchOnly, prefersStillMedia } from '../../utils/touchOnly'
 import { COUNTRY_FRAME, type ViewBox } from '../../utils/heroZoom'
 import { quoteStanceNote, type TopicPositions } from '../../utils/topicPositions'
-import { countyPlaceNames, loadCountyPassage } from './countyPassage'
+import { countyPlaceNames, loadCountyPassages, stayPutCounty } from './countyPassage'
 import ChartFrame, { type LegendItem } from '../chart/ChartFrame'
 import MapSkeleton, { NATIONAL_MAP_ASPECT } from '../stance/MapSkeleton'
 import LayerSwitch from '../stance/LayerSwitch'
@@ -109,7 +109,10 @@ export function warmStateMap(qc: QueryClient, o: { topicId: number; side: TopicS
   void qc.prefetchQuery(statePlacesQuery(o.topicId, code, o.side, o.proposition))
 }
 /** #2593: how long the pointer rests on a county before its passage is asked for. */
-const COUNTY_PASSAGE_DEBOUNCE_MS = 150
+// #2975: long enough that passing over counties on the way to the card in the left column doesn't change it.
+const COUNTY_PASSAGE_DEBOUNCE_MS = 250
+/** #2975: the reader's sound choice for the map card's video, kept for the visit. */
+const CARD_SOUND_KEY = 'map-card-sound'
 /** #2712: the strip's took-a-side label, "where the public took a side · Alabama", from the card's own words. */
 export function sidedKpiLabel(plainLabel: string, place: string): string {
   return `${plainLabel.replace(/^meetings? /, '')} · ${place}`
@@ -524,22 +527,47 @@ export default function HomeShapeMap(p: Props) {
   // a short pause so a sweep across the map asks only for the county the pointer rests on; cached per county and reading.
   const hoverCounty = !touch && hover?.kind === 'county' ? hover.id : null
   const [passageCounty, setPassageCounty] = useState<string | null>(null)
+  // #2975: in the page's slot the card stays on the last county rested on after the mouse leaves the map, so its buttons
+  // can be reached; a new drill or the national map clears it.
+  const inSlot = Boolean(slot)
   useEffect(() => {
     if (!hoverCounty) {
-      setPassageCounty(null)
+      setPassageCounty((c) => stayPutCounty(c, null, inSlot))
       return
     }
-    const t = setTimeout(() => setPassageCounty(hoverCounty), COUNTY_PASSAGE_DEBOUNCE_MS)
+    const t = setTimeout(() => setPassageCounty((c) => stayPutCounty(c, hoverCounty, inSlot)), COUNTY_PASSAGE_DEBOUNCE_MS)
     return () => clearTimeout(t)
-  }, [hoverCounty])
+  }, [hoverCounty, inSlot])
+  useEffect(() => setPassageCounty(null), [mapState])
   const passageNames = passageCounty ? countyPlaceNames(placed.byCounty.get(passageCounty) ?? []) : []
   const countyPassageQ = useQuery({
-    queryKey: ['topic-story', topicId, 'county-passage', shownState ?? '', passageCounty ?? '', p.side, p.proposition ?? '', passageNames.join('|')],
-    queryFn: () => loadCountyPassage(topicId, shownState ?? '', passageNames, { side: p.side, proposition: p.proposition }),
+    queryKey: ['topic-story', topicId, 'county-passages', shownState ?? '', passageCounty ?? '', p.side, p.proposition ?? '', passageNames.join('|')],
+    queryFn: () => loadCountyPassages(topicId, shownState ?? '', passageNames, { side: p.side, proposition: p.proposition }),
     enabled: Boolean(shownState && passageCounty && passageNames.length),
     staleTime: 5 * 60_000,
   })
-  const countyPassage = hoverCounty && passageCounty === hoverCounty ? countyPassageQ.data ?? null : null
+  // #2975: Previous and Next step through the county's passages; a new county or reading starts at its best one.
+  const passages = countyPassageQ.data ?? []
+  const [step, setStep] = useState(0)
+  useEffect(() => setStep(0), [countyPassageQ.data])
+  const cardCounty = inSlot ? passageCounty : hoverCounty && passageCounty === hoverCounty ? passageCounty : null
+  const countyPassage = cardCounty ? passages[Math.min(step, Math.max(0, passages.length - 1))] ?? null : null
+  const [sound, setSound] = useState(() => {
+    try {
+      return sessionStorage.getItem(CARD_SOUND_KEY) === '1'
+    } catch {
+      return false
+    }
+  })
+  const toggleSound = () =>
+    setSound((on) => {
+      try {
+        sessionStorage.setItem(CARD_SOUND_KEY, on ? '0' : '1')
+      } catch {
+        /* private mode: the choice lasts for this card only */
+      }
+      return !on
+    })
   const inlineVideo = keyNav.keyed || prefersStillMedia() ? 'click' : 'autoplay'
   const cardCounts = hoverCode ? cardCountsLine({ name: stateName(hoverCode), subject, meetings: meetings.get(hoverCode) ?? 0, sides: stanceBy.get(hoverCode)?.readingNote ?? null, missing: null, lean: null }) : null
   const card = stateQuote ? (
@@ -551,7 +579,30 @@ export default function HomeShapeMap(p: Props) {
       ) : null}
     </QuoteCard>
   ) : countyPassage ? (
-    <QuoteCard className="map-hover-card" compact speakerFirst layout={slot ? 'media-meta-quote' : undefined} inlineVideo={inlineVideo} place={[countyPassage.jurisdiction_name ?? countyPassage.city, countyPassage.state_code].filter(Boolean).join(', ')} date={countyPassage.date} quote={slot ? countyPassage.excerpt ?? '' : excerptAroundMark(countyPassage.excerpt ?? '', MAP_CARD_EXCERPT_CHARS)} meeting={countyPassage.title} stanceNote={quoteStanceNote(p.topicSlug, subject, countyPassage.public_stance)} videoId={resolveVideoId(countyPassage.youtube_id ?? countyPassage.video_id, countyPassage.video_url)} startSeconds={countyPassage.start_seconds ?? startFromUrl(countyPassage.video_url)} url={countyPassage.video_url} speakerName={countyPassage.speaker_display_name ?? null} role={countyPassage.speaker_display_name ? countyPassage.speaker_role ?? null : null} />
+    <QuoteCard className="map-hover-card" compact speakerFirst layout={slot ? 'media-meta-quote' : undefined} inlineVideo={inlineVideo} place={[countyPassage.jurisdiction_name ?? countyPassage.city, countyPassage.state_code].filter(Boolean).join(', ')} date={countyPassage.date} quote={slot ? countyPassage.excerpt ?? '' : excerptAroundMark(countyPassage.excerpt ?? '', MAP_CARD_EXCERPT_CHARS)} meeting={countyPassage.title} stanceNote={quoteStanceNote(p.topicSlug, subject, countyPassage.public_stance)} videoId={resolveVideoId(countyPassage.youtube_id ?? countyPassage.video_id, countyPassage.video_url)} startSeconds={countyPassage.start_seconds ?? startFromUrl(countyPassage.video_url)} url={countyPassage.video_url} speakerName={countyPassage.speaker_display_name ?? null} role={countyPassage.speaker_display_name ? countyPassage.speaker_role ?? null : null} sound={sound}>
+      {inSlot ? (
+        <div className="map-card-controls" role="group" aria-label="Quotes from this county">
+          {passages.length > 1 ? (
+            <>
+              <button type="button" className="map-card-btn" disabled={step === 0} onClick={() => setStep((n) => Math.max(0, n - 1))} aria-label="Previous quote">
+                <span aria-hidden="true">‹</span> Previous
+              </button>
+              <span className="map-card-step" aria-live="polite">
+                {Math.min(step, passages.length - 1) + 1} of {passages.length}
+              </span>
+              <button type="button" className="map-card-btn" disabled={step >= passages.length - 1} onClick={() => setStep((n) => Math.min(passages.length - 1, n + 1))} aria-label="Next quote">
+                Next <span aria-hidden="true">›</span>
+              </button>
+            </>
+          ) : null}
+          {inlineVideo === 'autoplay' && resolveVideoId(countyPassage.youtube_id ?? countyPassage.video_id, countyPassage.video_url) ? (
+            <button type="button" className="map-card-btn map-card-sound" aria-pressed={sound} onClick={toggleSound}>
+              <span aria-hidden="true">{sound ? '🔊' : '🔇'}</span> {sound ? 'Turn sound off' : 'Turn sound on'}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+    </QuoteCard>
   ) : null
   const quoteCardShown = card && (
     <div className="map-hover-wrap" onMouseEnter={keepCard} onMouseLeave={hideSoon}>

@@ -38,9 +38,10 @@ export function youtubeEmbedUrl(videoId: string, start?: number | null): string 
  * The owner asked for this on desktop hover only; the maps never build it on a phone, from keyboard focus, or under reduced
  * motion / data saving. Privacy-enhanced host, as above.
  */
-export function youtubeHoverEmbedUrl(videoId: string, start?: number | null): string {
+export function youtubeHoverEmbedUrl(videoId: string, start?: number | null, opts: { sound?: boolean } = {}): string {
   const s = start != null && Number.isFinite(start) && start > 0 ? `&start=${Math.floor(start)}` : ''
-  return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(videoId)}?autoplay=1&mute=1${s}&playsinline=1&controls=1&rel=0`
+  // #2975: enablejsapi lets the card turn the sound on or off without a reload; `sound` starts it with sound.
+  return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(videoId)}?autoplay=1&mute=${opts.sound ? 0 : 1}${s}&playsinline=1&controls=1&rel=0&enablejsapi=1`
 }
 
 /** "1:02:05" / "4:07" for a start time in seconds, for the modal's "from" line. */

@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { highlightSnippet } from '../../lib/highlight'
 import { clockTime, youtubeEmbedUrl, youtubeHoverEmbedUrl } from '../../lib/youtubeEmbed'
 import type { Stance } from '../../utils/boxSplit'
@@ -74,6 +74,9 @@ export interface QuoteCardProps {
    *  `startSeconds`, with no play button (desktop mouse hover only); `click` shows the still image with a play button that
    *  plays it in the card (keyboard focus, reduced motion, data saving). None → the image opens `onPlay` / `url`. */
   inlineVideo?: 'autoplay' | 'click'
+  /** #2975: the playing recording's sound (autoplay only). It starts with this, and a change mutes or unmutes the player
+   *  in place (YouTube IFrame API command), never reloading it. Unset → muted, as before. */
+  sound?: boolean
   /** The map hover card (#1277), person-first: the recording, the quote, who said it, then the meeting, place and date;
    *  tighter text, the quote clamped, no AI summary or analysis link (the card lets the mouse through to the map, so it
    *  holds nothing to click but the recording). */
@@ -158,6 +161,7 @@ export default function QuoteCard({
   style,
   counts,
   children,
+  sound = false,
   layout,
 }: QuoteCardProps) {
   const when = quoteDate(date)
@@ -180,10 +184,17 @@ export default function QuoteCard({
   // passage shows its still image again instead of carrying the play over.
   const [playing, setPlaying] = useState<string | null>(null)
   const videoKey = videoId ? `${videoId}:${startSeconds ?? 0}` : null
+  // #2975: the sound a recording starts with is fixed when it loads, so turning the sound on or off never reloads it.
+  const startSound = useRef<{ key: string | null; sound: boolean }>({ key: null, sound })
+  if (startSound.current.key !== videoKey) startSound.current = { key: videoKey, sound }
+  const frame = useRef<HTMLIFrameElement | null>(null)
+  useEffect(() => {
+    frame.current?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func: sound ? 'unMute' : 'mute', args: [] }), '*')
+  }, [sound])
   const embed =
     showImage && videoId
       ? inlineVideo === 'autoplay'
-        ? youtubeHoverEmbedUrl(videoId, startSeconds)
+        ? youtubeHoverEmbedUrl(videoId, startSeconds, { sound: startSound.current.sound })
         : inlineVideo === 'click' && playing === videoKey
           ? youtubeEmbedUrl(videoId, startSeconds)
           : null
@@ -205,6 +216,7 @@ export default function QuoteCard({
             // One player per card; a new src (another state's passage) is a new iframe, and unmounting the card stops it.
             <div className="qcard-media qcard-media--embed">
               <iframe
+                ref={frame}
                 key={embed}
                 src={embed}
                 title={`Recording of the ${place} meeting${startSeconds ? `, from ${clockTime(startSeconds)}` : ''}`}
