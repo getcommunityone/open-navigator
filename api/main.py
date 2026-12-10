@@ -551,6 +551,10 @@ app.include_router(data_center_sites_timeline_routes.router, prefix="/api")
 from api.routes import data_center_site_points as data_center_site_points_routes
 
 app.include_router(data_center_site_points_routes.router, prefix="/api")
+# Data center unit readings (#3006): a state's map numbers from Jev's reading of each comment, turn and passage.
+from api.routes import data_center_unit_readings as data_center_unit_readings_routes
+
+app.include_router(data_center_unit_readings_routes.router, prefix="/api")
 from api.routes import alpr_camera_points as alpr_camera_points_routes
 
 app.include_router(alpr_camera_points_routes.router, prefix="/api")

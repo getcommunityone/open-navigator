@@ -1132,6 +1132,35 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/data-centers/unit-readings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Data Center Unit Readings
+         * @description A state's data center map numbers from the unit readings: meetings where data centers came up, and public
+         *     comments about them (for, against, asked a question, no side, unclear), per government.
+         *
+         *     The two are separate counts. Comments reported in Open Publica's AI summary have their own line and are never
+         *     added to the public comments. A meeting that matches no county is in ``unplaced`` and in no place. A speaker is
+         *     counted as public only with evidence (an introduction, a chair's call or an opened comment section), and a reading
+         *     below 0.8 is unclear, never neutral.
+         *
+         *     Example:
+         *         GET /api/data-centers/unit-readings?state=AL
+         */
+        get: operations["data_center_unit_readings_api_data_centers_unit_readings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/data-centers/vote-decisions": {
         parameters: {
             query?: never;
@@ -3417,6 +3446,33 @@ export interface components {
             /** Items */
             items: components["schemas"]["DataCenterSite"][];
             scope: components["schemas"]["JobClaimScope"];
+        };
+        /** DataCenterUnitReadingsResponse */
+        DataCenterUnitReadingsResponse: {
+            /**
+             * Available
+             * @description False when the state has no unit readings or the table isn't in this database: the counts are then absent, not zero, and the map keeps what it drew before.
+             * @default false
+             */
+            available: boolean;
+            /**
+             * By Place
+             * @description One row per government with at least one meeting where data centers came up.
+             */
+            by_place?: components["schemas"]["UnitReadingPlace"][];
+            /**
+             * Last Read At
+             * @description When the latest paid reading behind these counts was made.
+             */
+            last_read_at?: string | null;
+            /** State */
+            state?: string | null;
+            /** State Code */
+            state_code?: string | null;
+            /** @description The state's counts: every place plus the unplaced meetings. Null when not available. */
+            totals?: components["schemas"]["UnitReadingCounts"] | null;
+            /** @description The state's meetings that match no county, and their comments. In the totals, in no place and in no county. Null when every meeting is placed. */
+            unplaced?: components["schemas"]["UnitReadingCounts"] | null;
         };
         /** DataRequest */
         DataRequest: {
@@ -6314,6 +6370,231 @@ export interface components {
             /** Subtypes */
             subtypes: components["schemas"]["SubtypeFacet"][];
         };
+        /** UnitReadingCounts */
+        UnitReadingCounts: {
+            /**
+             * Comments Against
+             * @default 0
+             */
+            comments_against: number;
+            /**
+             * Comments For
+             * @default 0
+             */
+            comments_for: number;
+            /**
+             * Comments Neutral
+             * @description Raised concerns or took no position, and asked no question.
+             * @default 0
+             */
+            comments_neutral: number;
+            /**
+             * Comments Question
+             * @description Public comments with no clear side that asked a question.
+             * @default 0
+             */
+            comments_question: number;
+            /**
+             * Comments Unclear
+             * @description Public comments whose side could not be told. Never neutral.
+             * @default 0
+             */
+            comments_unclear: number;
+            /**
+             * Discussion Meetings
+             * @description Meetings where data centers came up. Each meeting once.
+             * @default 0
+             */
+            discussion_meetings: number;
+            /**
+             * Discussion Meetings Openpublica
+             * @default 0
+             */
+            discussion_meetings_openpublica: number;
+            /**
+             * Discussion Meetings Youtube
+             * @default 0
+             */
+            discussion_meetings_youtube: number;
+            /**
+             * Meetings Unclear
+             * @description Meetings where it is not established that data centers came up; not in discussion_meetings.
+             * @default 0
+             */
+            meetings_unclear: number;
+            /**
+             * Meetings With Public Comment
+             * @default 0
+             */
+            meetings_with_public_comment: number;
+            /**
+             * Passages Role Unknown Or Official
+             * @description Stretches where data centers came up and the speaker is not established as public.
+             * @default 0
+             */
+            passages_role_unknown_or_official: number;
+            /**
+             * Public Comments
+             * @description Comments by members of the public about data centers: the five comments_* groups added up.
+             * @default 0
+             */
+            public_comments: number;
+            /**
+             * Public Questions
+             * @description Public comments that ask a question, whatever their side (overlaps for and against).
+             * @default 0
+             */
+            public_questions: number;
+            /**
+             * Summary Against
+             * @default 0
+             */
+            summary_against: number;
+            /**
+             * Summary Comments
+             * @description Comments reported in Open Publica's AI summary. Never part of public_comments.
+             * @default 0
+             */
+            summary_comments: number;
+            /**
+             * Summary For
+             * @default 0
+             */
+            summary_for: number;
+            /**
+             * Summary Neutral
+             * @default 0
+             */
+            summary_neutral: number;
+            /**
+             * Summary Unclear
+             * @default 0
+             */
+            summary_unclear: number;
+        };
+        /** UnitReadingPlace */
+        UnitReadingPlace: {
+            /**
+             * Comments Against
+             * @default 0
+             */
+            comments_against: number;
+            /**
+             * Comments For
+             * @default 0
+             */
+            comments_for: number;
+            /**
+             * Comments Neutral
+             * @description Raised concerns or took no position, and asked no question.
+             * @default 0
+             */
+            comments_neutral: number;
+            /**
+             * Comments Question
+             * @description Public comments with no clear side that asked a question.
+             * @default 0
+             */
+            comments_question: number;
+            /**
+             * Comments Unclear
+             * @description Public comments whose side could not be told. Never neutral.
+             * @default 0
+             */
+            comments_unclear: number;
+            /**
+             * County Geoid
+             * @description 5-digit geoid of the county the government counts toward.
+             */
+            county_geoid?: string | null;
+            /**
+             * Discussion Meetings
+             * @description Meetings where data centers came up. Each meeting once.
+             * @default 0
+             */
+            discussion_meetings: number;
+            /**
+             * Discussion Meetings Openpublica
+             * @default 0
+             */
+            discussion_meetings_openpublica: number;
+            /**
+             * Discussion Meetings Youtube
+             * @default 0
+             */
+            discussion_meetings_youtube: number;
+            /** First Meeting Date */
+            first_meeting_date?: string | null;
+            /** Geoid */
+            geoid?: string | null;
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /** Jurisdiction Name */
+            jurisdiction_name?: string | null;
+            /** Jurisdiction Type */
+            jurisdiction_type?: string | null;
+            /** Last Meeting Date */
+            last_meeting_date?: string | null;
+            /** Latitude */
+            latitude?: number | null;
+            /** Longitude */
+            longitude?: number | null;
+            /**
+             * Meetings Unclear
+             * @description Meetings where it is not established that data centers came up; not in discussion_meetings.
+             * @default 0
+             */
+            meetings_unclear: number;
+            /**
+             * Meetings With Public Comment
+             * @default 0
+             */
+            meetings_with_public_comment: number;
+            /**
+             * Passages Role Unknown Or Official
+             * @description Stretches where data centers came up and the speaker is not established as public.
+             * @default 0
+             */
+            passages_role_unknown_or_official: number;
+            /**
+             * Public Comments
+             * @description Comments by members of the public about data centers: the five comments_* groups added up.
+             * @default 0
+             */
+            public_comments: number;
+            /**
+             * Public Questions
+             * @description Public comments that ask a question, whatever their side (overlaps for and against).
+             * @default 0
+             */
+            public_questions: number;
+            /**
+             * Summary Against
+             * @default 0
+             */
+            summary_against: number;
+            /**
+             * Summary Comments
+             * @description Comments reported in Open Publica's AI summary. Never part of public_comments.
+             * @default 0
+             */
+            summary_comments: number;
+            /**
+             * Summary For
+             * @default 0
+             */
+            summary_for: number;
+            /**
+             * Summary Neutral
+             * @default 0
+             */
+            summary_neutral: number;
+            /**
+             * Summary Unclear
+             * @default 0
+             */
+            summary_unclear: number;
+        };
         /** ValidationError */
         ValidationError: {
             /** Context */
@@ -8320,6 +8601,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SpeakersResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    data_center_unit_readings_api_data_centers_unit_readings_get: {
+        parameters: {
+            query: {
+                /** @description 2-letter state code. */
+                state: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataCenterUnitReadingsResponse"];
                 };
             };
             /** @description Validation Error */
