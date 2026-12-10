@@ -341,3 +341,90 @@ def test_bronze_rows_record_nothing_found_as_none():
 def test_cli_requires_a_target():
     with pytest.raises(SystemExit):
         sms.main([])
+
+
+def test_selection_sql_filters_types_states_and_skips_surveyed():
+    sql, params = sms.selection_sql(["municipality", "school_district"], ["al", "GA"], resurvey=False, limit=3)
+    assert params == [["municipality", "school_district"], ["AL", "GA"], 3]
+    assert "int_jurisdiction_websites" in sql and "NOT EXISTS" in sql and sms.TABLE in sql
+    assert sql.rstrip().endswith("LIMIT %s")
+
+
+def test_selection_sql_resurvey_or_missing_table_keeps_everyone():
+    for kwargs in ({"resurvey": True}, {"resurvey": False, "table_exists": False}):
+        sql, params = sms.selection_sql(["county"], [], limit=0, **kwargs)
+        assert "NOT EXISTS" not in sql and "LIMIT" not in sql and "state_code = ANY" not in sql
+        assert params == [["county"]]
+
+
+def test_selection_sql_rejects_unknown_types():
+    with pytest.raises(ValueError):
+        sms.selection_sql(["state"], [], False)
+    with pytest.raises(ValueError):
+        sms.selection_sql([], [], False)
+
+
+def test_cli_types_is_a_target_and_validated():
+    with pytest.raises(SystemExit):
+        sms.main(["--types", "state"])
+
+
+def test_run_selects_unsurveyed_governments_by_type(tmp_path):
+    import argparse
+    import asyncio
+
+    class Wh(FakeWarehouse):
+        def governments_with_websites(self, types, states, resurvey, limit=0):
+            self.calls.append((list(types), list(states), resurvey, limit))
+            return [{"jurisdiction_id": "x_school_district_1", "name": "X School District", "state_code": "AL",
+                     "jurisdiction_type": "school_district"}]
+
+    seen: list = []
+
+    async def fake_survey(gov, websites, fetcher, max_pages):
+        seen.append(gov)
+        return sms.GovernmentResult(gov, None, "missing", None, 0, [])
+
+    args = argparse.Namespace(
+        data_center_sites=False, jurisdiction_id=None, types="school_district", states="AL", resurvey=False,
+        limit=2, concurrency=1, timeout=1.0, no_browser=True, max_pages=1, youtube_search=0, apply=False,
+        report_dir=str(tmp_path),
+    )
+    wh = Wh()
+    wh.calls = []
+    orig = sms.survey_government
+    sms.survey_government = fake_survey
+    try:
+        asyncio.run(sms.run(args, wh))
+    finally:
+        sms.survey_government = orig
+    assert wh.calls == [(["school_district"], ["AL"], False, 2)]
+    assert [g.jurisdiction_id for g in seen] == ["x_school_district_1"]
+
+
+def test_school_district_names_pass_the_check():
+    d = _gov("Albertville City School District", "school_district", "AL", "Alabama")
+    assert sms.names_government("Albertville City Schools - Home", d)
+    assert sms.names_government("Albertville Schools", d)
+    assert sms.names_government("Albertville City School District", d)
+    m = _gov("Marshall County School District", "school_district", "AL", "Alabama")
+    assert sms.names_government("Marshall County Board of Education", m)
+    assert not sms.names_government("City of Albertville, Alabama", d)
+    assert not sms.names_government("Marshall County Commission", m)
+
+
+def test_city_and_county_checks_still_reject_school_pages():
+    city = _gov("Albertville", st="AL", state="Alabama")
+    county = _gov("Marshall County", "county", "AL", "Alabama")
+    assert not sms.names_government("Albertville City School District", city)
+    assert not sms.names_government("Albertville City Schools", city)
+    assert not sms.names_government("Marshall County School District", county)
+    assert not sms.names_government("Marshall County Board of Education", county)
+    assert sms.names_government("Marshall County, Alabama", county)
+
+
+def test_school_district_channel_accepts_school_words_but_not_fan_pages():
+    d = _gov("Albertville City School District", "school_district", "AL", "Alabama")
+    assert sms.accept_youtube_channel("Albertville City Schools", "", d) is False  # no state: not provable
+    assert sms.accept_youtube_channel("Albertville City Schools Alabama", "", d)
+    assert not sms.accept_youtube_channel("Albertville City Schools Alabama Fan News", "", d)
