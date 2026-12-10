@@ -5,7 +5,7 @@ title: "docs(development): plan for accurate topic maps with sides, speakers, bo
 author: jcbowyer
 reviewed_at: 2026-12-10
 reviewer: github-actions
-head_sha: f910cf17b0eae416392c116b16e534625fb3c6ff
+head_sha: 35c3483cb5e4091d2fe3b922407a61f64e34dfe5
 verdict: approve
 ---
 
@@ -24,7 +24,7 @@ Automated review (#648) for PR #3041 on `docs/3040-topic-sides-speakers-plan`. H
 
 ## CI Status
 
-See the PR checks on `f910cf17b0ea`.
+See the PR checks on `35c3483cb5e4`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
