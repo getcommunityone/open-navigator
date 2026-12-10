@@ -187,6 +187,8 @@ def test_count_marts_anti_join_student_event_video(seeded_db: str) -> None:
                 CREATE TEMP TABLE tmp_data_center_meeting_mention (
                     video_id text, state_code text, state text, jurisdiction_name text, meeting_date date
                 );
+                -- #2997: topic_meeting_year leaves out data center meetings marked excluded_no_item
+                CREATE TEMP TABLE tmp_data_center_meeting_lean (video_id text, excluded_no_item boolean);
                 CREATE TEMP TABLE tmp_event_documents (
                     video_id text, document_type text, event_date date, state_code text, state text,
                     jurisdiction_name text, content_length int, content_tsv tsvector

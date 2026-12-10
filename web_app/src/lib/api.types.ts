@@ -500,6 +500,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/batch-jobs/launch-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Launch Preview Route
+         * @description How many places and videos a launch would cover, before you click Launch (#2988).
+         *
+         *     Read-only. Counts the newest ``n`` videos per place inside the ``days`` window with the same filters the
+         *     steps use. Analyze-like steps count videos that already have captions; other steps count catalogued videos.
+         */
+        get: operations["launch_preview_route_api_batch_jobs_launch_preview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/batch-jobs/launch/log": {
         parameters: {
             query?: never;
@@ -4579,6 +4602,24 @@ export interface components {
             /** Step */
             step: string;
         };
+        /** LaunchPreviewResponse */
+        LaunchPreviewResponse: {
+            /** By State */
+            by_state?: components["schemas"]["LaunchPreviewState"][];
+            /** Jurisdictions */
+            jurisdictions: number;
+            /** Videos */
+            videos: number;
+        };
+        /** LaunchPreviewState */
+        LaunchPreviewState: {
+            /** Jurisdictions */
+            jurisdictions: number;
+            /** State Code */
+            state_code: string;
+            /** Videos */
+            videos: number;
+        };
         /** LaunchRequest */
         LaunchRequest: {
             /**
@@ -4586,6 +4627,8 @@ export interface components {
              * @default priority
              */
             cohort: string;
+            /** Days */
+            days?: number | null;
             /** Full Filters */
             full_filters?: string[];
             /**
@@ -7304,6 +7347,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LaunchResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    launch_preview_route_api_batch_jobs_launch_preview_get: {
+        parameters: {
+            query?: {
+                step?: string;
+                cohort?: string;
+                /** @description Comma-separated state codes; blank = whole cohort */
+                states?: string | null;
+                n?: number;
+                days?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LaunchPreviewResponse"];
                 };
             };
             /** @description Validation Error */

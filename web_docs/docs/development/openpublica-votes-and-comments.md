@@ -181,3 +181,25 @@ Open Publica meetings, votes and sided comments feed the data center figures: se
 ## Next
 
 - **Serving:** show votes and who spoke on meeting pages, with the "First L." rule and a link to Open Publica.
+
+## Decision (9 Dec 2026, #2991): "asked a question" is its own side
+
+A speaker who only asks something (who pays for the water line, why a project takes 15 months) has not raised a concern
+and has not taken a side. Until #2991 the side question lumped "concerns or questions" into `concerns_only`, and the data
+center story's **Asked a question** box (`speakers_question`) counted every Open Publica `concerns_only` speaker.
+
+- Jev's side question (`llm.typesafe.screen_openpublica_comments`) has five choices: `for`, `against`, `concerns_only`
+  (concerns without a side), `asked_question` (a question or a request for information, without a side or a concern) and
+  `no_position`. The question version changed with it (`c30153b790ae`).
+- `openpublica_meeting_comment.side` takes Jev's `asked_question` at P ≥ 0.8 for comments the wording rules left
+  `unclear` or called `concerns_only`. A rule `for` or `against` never changes, and Jev never turns a rule concern into a
+  side.
+- `data_center_meeting_position`: for Open Publica, `speakers_question` counts `asked_question` speakers and
+  `speakers_neutral` counts `concerns_only` speakers (they took no side). YouTube keeps its own `question` bucket.
+- Run: `python -m llm.typesafe.screen_openpublica_comments --state AL --include-concerns --max-usd 0.10`.
+  `--include-concerns` sends rule concerns too, and re-reads comments stored under an older question version.
+
+**Alabama, 9 Dec 2026** (1,244 comments re-read, $0.028): 61 comments read as questions, 31 of them at P ≥ 0.8 and
+served. A hand check of 12 served ones found all 12 real questions. Most people who ask something also take a side or
+raise a concern, and they keep that side, so the category stays small. 363 public comments stay `unclear` (Jev below
+0.8).

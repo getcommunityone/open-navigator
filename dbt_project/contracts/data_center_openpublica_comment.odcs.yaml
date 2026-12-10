@@ -85,7 +85,7 @@ schema:
     name: side
     logicalType: string
     physicalType: text
-    description: for, against or concerns_only, from openpublica_meeting_comment; null when unclear or no position.
+    description: for, against, concerns_only or asked_question (#2991), from openpublica_meeting_comment; null when unclear or no position.
     quality:
     - type: library
       metric: invalidValues
@@ -94,6 +94,7 @@ schema:
         - for
         - against
         - concerns_only
+        - asked_question
       mustBe: 0
       dimension: conformity
       severity: error

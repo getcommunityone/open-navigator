@@ -18,7 +18,8 @@
 
     GRAIN: one row per (topic_id, state_code, jurisdiction_name, meeting_year).
     - `data-centers` reads `data_center_meeting_mention` (distinct video_id),
-      matching the Data Center Story's timeline and map.
+      matching the Data Center Story's timeline and map, without the meetings
+      `data_center_meeting_lean` marks `excluded_no_item` (#2997).
     - Every other topic reads `int_transcript_keyword_topic` joined to the
       canonical transcript in `event_documents` (longest transcript with
       `content_tsv`), so curated topics match `topic_transcript_link` and
@@ -49,6 +50,11 @@ dc_meetings as (
     cross join dc_topic dc
     where m.meeting_date is not null
       and m.meeting_date <= current_date
+      -- #2997: a meeting Jev read in full and found no data center item leaves the counts, as on the story (#2987).
+      and not exists (
+          select 1 from {{ ref('data_center_meeting_lean') }} as l
+          where l.video_id = m.video_id and l.excluded_no_item
+      )
     order by m.video_id, m.meeting_date desc
 ),
 

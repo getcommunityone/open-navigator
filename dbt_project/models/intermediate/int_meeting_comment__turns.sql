@@ -69,6 +69,15 @@ earlier as (
         limit 1
     ) as e
     where i.comment_segment_id is null and s.own_display_name is null
+      -- two people with the same first name introduced themselves in the window: we can't tell whose turn this
+      -- is, so no candidate (#3002). The nearest intro is the one picked, so no other intro sits between.
+      and not exists (
+        select 1 from {{ ref('meeting_speaker_intro') }} as y
+        where y.video_id = s.video_id and y.speaker_kind in ('resident', 'official')
+          and y.start_seconds < s.start_seconds - 2 and y.start_seconds >= s.start_seconds - 180
+          and split_part(y.speaker_display_name, ' ', 1) = split_part(e.speaker_display_name, ' ', 1)
+          and y.speaker_display_name is distinct from e.speaker_display_name
+      )
       and s.boundary_basis !~ '^(turn_marker|handoff)'
 ),
 

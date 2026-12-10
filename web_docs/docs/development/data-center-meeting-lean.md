@@ -287,3 +287,6 @@ recorded meetings has them in the numerator and the denominator alike.
   where officials sided against the public one more than the states' sum (23 against 22).
 - Officials' action is an AI reading of the outcome, not a recorded vote. "Tabled" is grouped with "against" as
   "against or paused"; a tabled item may come back.
+
+**The home topic map follows the rule too (#2997).** The home page's data center map counts meetings from
+`topic_meeting_year`, which now leaves out `excluded_no_item` meetings as well. Alabama, 9 Dec 2026: 140 → 107 meetings.
