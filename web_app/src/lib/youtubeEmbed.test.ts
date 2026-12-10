@@ -59,3 +59,16 @@ describe('quoteWatchUrl (#2725)', () => {
     expect(quoteWatchUrl(null, 61, null)).toBeNull()
   })
 })
+
+// #2975: the map card's video takes commands (sound on/off without a reload), and starts with sound when the reader chose it.
+describe('youtubeHoverEmbedUrl sound (#2975)', () => {
+  it('enables the player API, muted by default and with sound when asked', () => {
+    const muted = youtubeHoverEmbedUrl('7VghnjHd_1w', 10)
+    expect(muted).toContain('enablejsapi=1')
+    expect(muted).toContain('mute=1')
+    const loud = youtubeHoverEmbedUrl('7VghnjHd_1w', 10, { sound: true })
+    expect(loud).toContain('enablejsapi=1')
+    expect(loud).toContain('mute=0')
+    expect(loud).not.toContain('mute=1')
+  })
+})

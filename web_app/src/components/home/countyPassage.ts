@@ -30,11 +30,21 @@ const rank = (x: TopicMeeting) =>
  * passage; null when there is none (the column then shows no card).
  */
 export function bestPassage(items: TopicMeeting[]): TopicMeeting | null {
-  const real = items.filter((x) => (x.excerpt ?? '').trim().length > 0)
+  return rankedPassages(items)[0] ?? null
+}
+
+/** Every real passage, best first (the order `bestPassage` picks from), each meeting once. */
+export function rankedPassages(items: TopicMeeting[]): TopicMeeting[] {
+  const seen = new Set<string>()
+  const real = items.filter((x) => {
+    if ((x.excerpt ?? '').trim().length === 0 || seen.has(x.video_id)) return false
+    seen.add(x.video_id)
+    return true
+  })
   // Equally ranked: one with a start time first, so its video plays at the passage (#2727); then newest.
   const untimed = (x: TopicMeeting) => (x.start_seconds == null ? 1 : 0)
   real.sort((a, b) => rank(a) - rank(b) || untimed(a) - untimed(b) || (b.date ?? '').localeCompare(a.date ?? '') || (a.video_id < b.video_id ? -1 : 1))
-  return real[0] ?? null
+  return real
 }
 
 type Fetcher = (topicId: number, params: Parameters<typeof fetchTopicMeetings>[1]) => Promise<TopicMeetingList>
@@ -54,4 +64,34 @@ export async function loadCountyPassage(
     ),
   )
   return bestPassage(lists.flatMap((l) => l?.items ?? []))
+}
+
+/** #2975: at most this many passages the county card steps through. */
+export const COUNTY_PASSAGE_MAX = 5
+/** #2975: passages asked per place, so a county with one busy place still has several to step through. */
+const COUNTY_PASSAGE_PER_PLACE = 3
+
+/** #2975: the county's passages for the card's Previous and Next: each place's top few, ranked as `bestPassage`, capped. */
+export async function loadCountyPassages(
+  topicId: number,
+  state: string,
+  placeNames: string[],
+  reading: { side?: TopicSide; proposition?: string },
+  fetcher: Fetcher = fetchTopicMeetings,
+): Promise<TopicMeeting[]> {
+  if (!placeNames.length) return []
+  const lists = await Promise.all(
+    placeNames.map((city) =>
+      fetcher(topicId, { state, city, limit: COUNTY_PASSAGE_PER_PLACE, sort: 'people', ...(reading.side ? { side: reading.side } : {}), ...(reading.proposition ? { proposition: reading.proposition } : {}) }).catch(() => null),
+    ),
+  )
+  return rankedPassages(lists.flatMap((l) => l?.items ?? [])).slice(0, COUNTY_PASSAGE_MAX)
+}
+
+/**
+ * #2975: the county the card shows. The one the mouse rested on; when the mouse leaves the map (none rested on), the page's
+ * slot keeps the last one so the reader can reach the card's buttons. Under the map (no slot) the card follows the hover.
+ */
+export function stayPutCounty(shown: string | null, rested: string | null, inSlot: boolean): string | null {
+  return rested ?? (inSlot ? shown : null)
 }

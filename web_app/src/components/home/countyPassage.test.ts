@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { bestPassage, countyPlaceNames, loadCountyPassage } from './countyPassage'
+import { bestPassage, COUNTY_PASSAGE_MAX, countyPlaceNames, loadCountyPassage, loadCountyPassages, stayPutCounty } from './countyPassage'
 import type { TopicMeeting } from '../../api/topics'
 
 const m = (o: Partial<TopicMeeting>): TopicMeeting => ({
@@ -71,5 +71,40 @@ describe('the county passage (#2593)', () => {
       return { topic_id: 1, total: 1, items: [m({ video_id: 'y' })] }
     })
     expect((await loadCountyPassage(7, 'AL', ['X', 'Y'], {}, fetcher))?.video_id).toBe('y')
+  })
+})
+
+// #2975: the county card steps through the county's passages, best first, each once, at most COUNTY_PASSAGE_MAX.
+describe('the county passages (#2975)', () => {
+  it('ranks like bestPassage, drops repeats and passages without text, and caps the list', async () => {
+    const lists: Record<string, TopicMeeting[]> = {
+      Tuscaloosa: [m({ video_id: 'a', date: '2026-01-01' }), m({ video_id: 'b', public_stance: 'for' }), m({ video_id: 'x', excerpt: ' ' })],
+      Northport: [m({ video_id: 'b', public_stance: 'for' }), m({ video_id: 'c', speaker_display_name: 'Ann B.' }), m({ video_id: 'd', date: '2025-01-01' })],
+      Coker: [m({ video_id: 'e', date: '2024-01-01' }), m({ video_id: 'f', date: '2023-01-01' })],
+    }
+    const fetcher = vi.fn(async (_id: number, params?: { city?: string; limit?: number }) => ({ items: lists[params?.city ?? ''] ?? [], total: 0 }) as never)
+    const out = await loadCountyPassages(7, 'AL', ['Tuscaloosa', 'Northport', 'Coker'], {}, fetcher)
+    expect(fetcher).toHaveBeenCalledWith(7, expect.objectContaining({ city: 'Northport', limit: 3, sort: 'people' }))
+    expect(out.map((x) => x.video_id)).toEqual(['b', 'c', 'a', 'd', 'e'])
+    expect(out.length).toBe(COUNTY_PASSAGE_MAX)
+    expect(out[0]).toEqual(bestPassage(Object.values(lists).flat()))
+  })
+  it('is empty with no places, and survives a place that fails', async () => {
+    expect(await loadCountyPassages(7, 'AL', [], {})).toEqual([])
+    const fetcher = vi.fn(async (_id: number, params?: { city?: string }) => {
+      if (params?.city === 'Bad') throw new Error('x')
+      return { items: [m({ video_id: 'ok' })], total: 1 } as never
+    })
+    expect((await loadCountyPassages(7, 'AL', ['Bad', 'Good'], {}, fetcher)).map((x) => x.video_id)).toEqual(['ok'])
+  })
+})
+
+describe('the county card stays put (#2975)', () => {
+  it('shows the county the mouse rested on, and keeps it in the slot when the mouse leaves the map', () => {
+    expect(stayPutCounty(null, '01125', true)).toBe('01125')
+    expect(stayPutCounty('01125', '01063', true)).toBe('01063')
+    expect(stayPutCounty('01125', null, true)).toBe('01125')
+    // under the map (no slot) the card follows the hover, as before
+    expect(stayPutCounty('01125', null, false)).toBeNull()
   })
 })

@@ -565,3 +565,45 @@ div.qcard-media {
 .qcard-mmq-speaker {
   font-weight: 700;
 }
+/* #2975: the county card's buttons (left-column slot): step through the county's quotes, and turn the video's sound on. */
+.map-card-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 8px;
+}
+.map-card-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border: 1px solid #d6d3d1;
+  border-radius: 999px;
+  background: #fff;
+  color: #1c1917;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.map-card-btn:hover:not(:disabled),
+.map-card-btn:focus-visible {
+  border-color: #0f766e;
+  color: #0f766e;
+}
+.map-card-btn:focus-visible {
+  outline: 2px solid #0f766e;
+  outline-offset: 2px;
+}
+.map-card-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.map-card-step {
+  font-size: 13px;
+  color: #57534e;
+  white-space: nowrap;
+}
+.map-card-sound {
+  margin-left: auto;
+}
