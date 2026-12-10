@@ -25,6 +25,7 @@ questions." Also: "we also need to get the body out of the jurisdiction and conf
   step on what is stored (section 3, "Pay once").
 - **Health care and jobs get four sub-questions each** (section 4a). Two of the eight reuse readings that already exist
   rather than paying to read the same thing twice.
+- **Every meeting gets a short summary (owner, 2026-12-10).** It is a required field of the Gemini reply (section 4c).
 - **Gemini is back (owner, 2026-12-10).** "We need to bring gemini back what we are doing is absolutely not working."
   This reverses the 12-07 "no Gemini" rule. gemini-3.1-flash-lite, in batch, listens to the whole meeting from its public
   YouTube URL. It returns the diarized transcript with timestamps, each speaker's role, the body and place it hears,
@@ -412,6 +413,11 @@ matches are scored separately and served only at 85% or more.
 
 **What it returns** (one JSON reply, kept whole in bronze, for the **whole meeting**):
 
+- `summary` (**required**, owner 12-10): a short plain-words title of at most 12 words, and 2 to 3 sentences on what
+  the meeting decided and what the public raised. It is checked against `items` and `turns`, names no private resident
+  and never states a side the `sides` block doesn't support. A reply without a summary counts as failed and is re-run.
+  This replaces the Haiku light-scan summary for every meeting the Gemini pass covers, so no meeting pays for a summary
+  twice. Meetings Gemini has not reached keep their light-scan summary.
 - `turns`: start and end seconds, a speaker label, the name only if it is heard (self-introduction, chair call or roll
   call, with which), `role` (`official`, `staff`, `public` or `unknown`) and the verbatim text.
 - `meeting`: the body and place it hears named, with the second each is heard, and whether it is a public meeting.
@@ -420,6 +426,9 @@ matches are scored separately and served only at 85% or more.
 - `sides`: for each Tier 1 sub-question discussed, each speaker's side (`for`, `against`, `asked_question`, `no_side`
   or `unclear`), with the second of the evidence. There is no "neutral".
 - `possible_minor` and `individual_case` flags on turns. Flagged turns get no name and no side downstream.
+
+**Gate G13 (summary).** Every served meeting has a summary. A person checks 50 Alabama summaries against the recording:
+at least 90% have no wrong fact, no invented side and no private resident's name.
 
 **Prompt rules.**
 
@@ -634,7 +643,8 @@ has no `source` column.
 - **Primary key:** (`video_id`, `slice_start_seconds`, `prompt_version`, `model`).
 - **Columns:**
   - `slice_end_seconds`;
-  - `response` jsonb (the whole reply: turns, meeting, items, sides and flags);
+  - `response` jsonb (the whole reply: summary, turns, meeting, items, sides and flags);
+  - `summary_title` and `summary_text` text, copied out of `response`, both `not_null` (the summary is required);
   - `input_tokens`, `output_tokens`, `cost_usd`, `batch_job`, `status`, `extracted_at`.
 - Full names and verbatim text stay here in bronze. Served models apply "First L." and the minor and
   individual-case suppression.
@@ -958,7 +968,8 @@ rebuilds a mart includes "Stage 0 rebuild checklist run and recorded".
     a list are counted (Alabama first), at least one is loaded, and no listing site is scraped.
 39. **New** feat(llm): `python -m llm.gemini.audio_extract` (smoke, submit, collect, load) into
     `bronze.bronze_meeting_audio_extract_gemini`, with dbt staging into turns, place and body evidence, outcomes and
-    sides. **Do this first after the Stage 0 budget guard.** *Done when* the smoke test records real output tokens and
+    sides. **Do this first after the Stage 0 budget guard.** *Done when* every reply carries the required `summary` (a
+    schema test fails a reply without one), G13 passes, the smoke test records real output tokens and
     the request shape, the 20-meeting pilot is scored on G1, G3, G4, G5 and G7 against person-confirmed labels beside
     the text routes, and each run's cap, the owner's yes and the measured cost are in the issue.
 40. **New** feat(dbt): `legislation_topic_link` for the four types, by keyword and then by Gemini item citation.
