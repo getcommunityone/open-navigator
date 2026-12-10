@@ -158,6 +158,19 @@ def test_a_child_or_student_said_anywhere_in_what_is_sent_holds_the_unit_back() 
     assert not ru._possible_minor("we oppose the data center rezoning near our homes", "the chair called the next speaker")
 
 
+def test_a_window_with_a_childs_age_grade_or_school_is_held_back_too() -> None:
+    # A window has no speaker turns, so it is sent whole: it gets the same check as a comment or a turn. Before
+    # #3025's review a window was never checked, and the reader sends every window that is not flagged.
+    passages = [
+        ru.Passage(passage_index=0, start_seconds=10.0, text="I'm 12 and I cross that road to the elementary school every day"),
+        ru.Passage(passage_index=1, start_seconds=400.0, text="the council approved the speed humps on Oak Street"),
+        ru.Passage(passage_index=2, start_seconds=None, text="I'm a sophomore at Central High School and I want a stop sign"),
+    ]
+    windows = ru._window_units("vid", passages, [])
+    assert [w.unit_kind for w in windows] == ["window"] * 3
+    assert [w.possible_minor for w in windows] == [True, False, True]
+
+
 def test_a_window_that_starts_inside_a_unit_is_refused() -> None:
     with pytest.raises(ValueError, match="starts inside"):
         ru.assert_no_overlap([unit("comment", 0.0, 40.0), unit("window", 20.0, None)])
