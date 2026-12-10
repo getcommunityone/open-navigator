@@ -15,7 +15,7 @@ import type { MapPassage } from './StoryDotMap'
 import { fetchDataCenterPositions, fetchDataCenterSitePoints } from '../../api/dataCenters'
 import { fetchShelterPoints } from '../../api/shelters'
 import { fetchJobResourcePoints } from '../../api/jobResources'
-import { mergePositionPlaces, placesHaveSides, speakerPlaces, stateSplitOf, unplacedStateSplit, v4HasSides } from './positionPlaces'
+import { commentPlaces, mergePositionPlaces, placesHaveSides, speakerPlaces, stateSplitOf, unplacedStateSplit, v4HasSides } from './positionPlaces'
 import { toJobSite, toMapSite, toShelterSite, type MapSite } from './siteMarkers'
 
 /** The topic whose state map marks data center sites (#2212). */
@@ -189,8 +189,13 @@ export default function TopicCountyMap({
   // instead, with the v4 menu and notes left off so the key and the colours speak for the same counts.
   const v4Coloured = v4 && v4HasSides(data.by_place, data.by_county)
   const dcSpeakers = isDc && v4 && !v4Coloured ? speakerPlaces(data.by_place, dcPositions.data?.by_place) : null
-  const speakerMode = dcSpeakers != null && placesHaveSides(dcSpeakers)
-  const byPlace = speakerMode ? dcSpeakers : isDc && !v4 ? mergePositionPlaces(data.by_place, dcPositions.data?.by_place) : data.by_place
+  const dcMode = dcSpeakers != null && placesHaveSides(dcSpeakers)
+  // #2961: any other topic whose reading colours nothing here draws what the public said at the microphone: for, against,
+  // asked a question or no side, per government (topic_place_comment). Where nobody took a side, the meetings shading stays.
+  const commentRows = !isDc && !dcMode && (v4 ? !v4Coloured : !read) ? commentPlaces(data.by_place) : null
+  const commentMode = commentRows != null && placesHaveSides(commentRows)
+  const speakerMode = dcMode || commentMode
+  const byPlace = dcMode ? dcSpeakers : commentMode ? commentRows : isDc && !v4 ? mergePositionPlaces(data.by_place, dcPositions.data?.by_place) : data.by_place
   const readingShown = v4 && !speakerMode
   // The state-wide split when none of it could be placed on a town: the map then shows the towns and says the split.
   const unplacedSplit = isDc && !v4Coloured ? unplacedStateSplit(dcSpeakers ?? byPlace, stateSplitOf(dcPositions.data?.by_state, stateCode)) : null

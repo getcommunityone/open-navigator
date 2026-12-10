@@ -77,6 +77,33 @@ export function speakerPlaces<
   })
 }
 
+/** The public comment counts a places row carries (#2961, `topic_place_comment`). */
+export interface CommentCounts {
+  jurisdiction_id: string
+  comments_for?: number
+  comments_against?: number
+  comments_question?: number
+  comments_neutral?: number
+}
+
+/**
+ * #2961: the places rows recounted from what the public said at the microphone, for a state whose AI reading colours
+ * nothing. Each row's own `comments_*` become its `speakers_*` (for, against, asked a question, no side), with the reading's
+ * meeting counts cleared, the same speaker mode the data-centers map uses (#2400), so the colours and key line up.
+ */
+export function commentPlaces<T extends Parameters<typeof speakerPlaces>[0][number] & CommentCounts>(rows: readonly T[]): T[] {
+  return speakerPlaces(
+    rows,
+    rows.map((r) => ({
+      jurisdiction_id: r.jurisdiction_id,
+      speakers_for: r.comments_for ?? 0,
+      speakers_against: r.comments_against ?? 0,
+      speakers_question: r.comments_question ?? 0,
+      speakers_neutral: r.comments_neutral ?? 0,
+    })) as unknown as DataCenterPositionPlace[],
+  )
+}
+
 /** The v4 fields that say a place or county is drawn with a side (#2016): published, with for or against meetings. */
 export function v4HasSides(
   byPlace: readonly { publishable?: boolean | null; speakers_for?: number; speakers_against?: number }[],
