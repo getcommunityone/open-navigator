@@ -1,0 +1,94 @@
+{{ config(materialized='table', tags=['intermediate', 'money']) }}
+
+/*
+    One row per grant line from both filings (990 Schedule I and 990-PF Part XV), before the `grant` mart resolves
+    organisations (#1074). It holds the three decisions the two marts share:
+
+      * grant_id: the surrogate hash over the full line grain (the same hash the `grant` mart always used), fully
+        identical lines collapsed to one row;
+      * is_same_charity_transfer: grantor and grantee have the same core name (a trust paying its own foundation).
+        Applied to 990-PF lines only (535 lines): on Schedule I the same rule (35,872 lines) mostly catches a
+        university or hospital foundation paying the institution it supports, a separate legal entity, so those
+        stay in `grant`. The flag stays in staging for both forms and the lines stay in bronze;
+      * is_left_out_transfer: the lines `grant` and `patient_assistance_grant` leave out (990-PF same-charity);
+      * patient_assistance_rule_id: the first pattern of the patient_assistance_pattern seed that the line matches.
+        Free-medicine lines (patient assistance programs) go to `patient_assistance_grant`, not `grant`.
+
+    A cheap keyword prefilter keeps the regex patterns off the ~10M lines that cannot match.
+*/
+
+with
+
+lines as (
+    select
+        {{ dbt_utils.generate_surrogate_key([
+            'grantor_ein', 'grantor_name', 'tax_year',
+            'grantee_name', 'grantee_ein', 'grantee_city',
+            'grantee_state_code', 'grantee_zip', 'irc_section',
+            'cash_grant_amount', 'noncash_assistance_amount',
+            'valuation_method', 'noncash_description', 'purpose', 'source_url'
+        ]) }}                                          as grant_id,
+        grantor_ein, grantor_name, tax_year,
+        grantee_name, grantee_ein, grantee_city,
+        grantee_state_code, grantee_zip, irc_section,
+        cash_grant_amount, noncash_assistance_amount,
+        valuation_method, noncash_description, purpose, source_url,
+        filing_form, is_same_charity_transfer
+    from (
+        select
+            grantor_ein, grantor_name, tax_year,
+            grantee_name, grantee_ein, grantee_city,
+            grantee_state_code, grantee_zip, irc_section,
+            cash_grant_amount, noncash_assistance_amount,
+            valuation_method, noncash_description, purpose, source_url,
+            '990'::text as filing_form, is_same_charity_transfer
+        from {{ ref('stg_grants_gt990__schedule_i') }}
+        union all
+        select
+            grantor_ein, grantor_name, tax_year,
+            grantee_name, grantee_ein, grantee_city,
+            grantee_state_code, grantee_zip, irc_section,
+            cash_grant_amount, noncash_assistance_amount,
+            valuation_method, noncash_description, purpose, source_url,
+            '990-PF'::text as filing_form, is_same_charity_transfer
+        from {{ ref('stg_grants_gt990pf__grants') }}
+    ) u
+),
+
+-- Drop ONLY fully-identical duplicate lines (same grant_id = identical across every grain column).
+deduped as (
+    select *
+    from (select *, row_number() over (partition by grant_id) as _dupe_rn from lines) d
+    where _dupe_rn = 1
+),
+
+classified as (
+    select
+        l.*,
+        case
+            when l.is_same_charity_transfer and l.filing_form = '990-PF' then null
+            when not (l.grantor_name ~* 'patient|cares'
+                      or l.grantee_name ~* 'patient|hipp?aa|portability|prescription'
+                      or l.purpose ~* 'drug|medic|prescri|pharma|free product') then null
+            else (
+                select min(p.pattern_id)
+                from {{ ref('patient_assistance_pattern') }} p
+                where ((p.field = 'grantee' and l.grantee_name ~* p.pattern)
+                    or (p.field = 'purpose' and l.purpose ~* p.pattern)
+                    or (p.field = 'grantor' and l.grantor_name ~* p.pattern))
+                  and (p.also_grantee is null or l.grantee_name ~* p.also_grantee)
+            )
+        end as patient_assistance_rule_id
+    from deduped l
+)
+
+select
+    grant_id, grantor_ein, grantor_name, tax_year,
+    grantee_name, grantee_ein, grantee_city,
+    grantee_state_code, grantee_zip, irc_section,
+    cash_grant_amount, noncash_assistance_amount,
+    valuation_method, noncash_description, purpose, source_url,
+    filing_form, is_same_charity_transfer,
+    (is_same_charity_transfer and filing_form = '990-PF') as is_left_out_transfer,
+    patient_assistance_rule_id
+from classified

@@ -63,7 +63,8 @@ filtered as (
 final as (
     select
         *,
-        ({{ state_code_to_name('grantee_state_code') }})::text as grantee_state
+        ({{ state_code_to_name('grantee_state_code') }})::text as grantee_state,
+        {{ is_same_charity('grantor_name', 'grantee_name') }} as is_same_charity_transfer
     from filtered
 )
 

@@ -48,7 +48,12 @@ filtered as (
 ),
 
 final as (
-    select * from filtered
+    select
+        *,
+        -- #1074: grantor and grantee are the same charity (e.g. a trust paying its own foundation); kept here,
+        -- left out of the `grant` mart
+        {{ is_same_charity('grantor_name', 'grantee_name') }} as is_same_charity_transfer
+    from filtered
 )
 
 select * from final

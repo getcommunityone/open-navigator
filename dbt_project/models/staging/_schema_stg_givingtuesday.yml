@@ -58,6 +58,11 @@ models:
         description: "Recipient 2-letter state code (null for foreign or blank)."
       - name: grantee_state
         description: "Recipient full state name, from grantee_state_code."
+      - name: is_same_charity_transfer
+        description: >
+          True when grantor and grantee have the same core name (uppercase, punctuation dropped, the words THE, TRUST,
+          FOUNDATION, FUND, INC, INCORPORATED, CORP, CORPORATION, CO, LLC, OF and AND removed), e.g. GATES
+          FOUNDATION TRUST -> GATES FOUNDATION. Left out of `grant` (owner decision 2026-12-09, #1074).
       - name: cash_grant_amount
         description: "Amount paid in USD (numeric)."
 
@@ -82,3 +87,5 @@ models:
         description: "Filing tax year (integer)."
       - name: cash_grant_amount
         description: "Amount of cash grant (USD)."
+      - name: is_same_charity_transfer
+        description: "True when grantor and grantee have the same core name (see stg_grants_gt990pf__grants); left out of `grant`."

@@ -82,6 +82,36 @@ their companies in `company_foundation`. Each link needs a public page that ties
 several tracked companies (Smith & Wesson, Axon, Motorola Solutions and other `topic_companies`) have no `master_org_id`
 in `topic_company`. That is a follow-up; the 990-PF grants are now in the mart for it to build on.
 
+### What `grant` leaves out (owner decision, 2026-12-09)
+
+Two kinds of line are not grants in the sense the site means, and the first 990-PF load showed them at the top of the
+amount ranking (a single $8.1B line). Both stay in bronze and staging; only the marts treat them differently.
+
+1. **Transfers within the same charity are left out of `grant`.** Grantor and grantee have the same core name: uppercase,
+   punctuation dropped, the words THE, TRUST, FOUNDATION, FUND, INC, INCORPORATED, CORP, CORPORATION, CO, LLC, OF and
+   AND removed, spaces squeezed, at least 4 characters. `GATES FOUNDATION TRUST` to `GATES FOUNDATION` is the case that
+   motivated it. The staging models carry the flag `is_same_charity_transfer` on both forms. The rule is applied to
+   **990-PF lines only**: it flags 535 lines there (about $13.9B, mostly the two Gates trust transfers) but 35,872 lines
+   ($82B) on Schedule I, where it mostly catches a university or hospital foundation paying the institution it supports
+   (UC Berkeley Foundation to UC Berkeley, a hospital foundation to its hospital). Those are separate legal entities and
+   real grants, so they stay in `grant`.
+2. **Free medicine is tracked in `patient_assistance_grant`, not in `grant`.** Patient assistance programs (Sanofi Cares,
+   Genentech Patient Foundation, Johnson & Johnson Patient Assistance Foundation, Bayer, GSK, Teva Cares, Boehringer
+   Ingelheim Cares and others) file a 990-PF whose "grants" are the value of the drugs given to patients, with the
+   grantee as a description ("Eligible Patients", "HIPAA regulations prevent the listing of names"). Owner: free medicine
+   is a huge part of health care and belongs in the health care part of the app. The mart is one row per line (PK
+   `grant_id`, FK `grantor_master_org_id` to `mdm_organization`, nullable) with the grantor, tax year, amount, grantee as
+   filed, purpose, `filing_form`, `source_url` and the rule that classified it (`matched_rule_id`, `matched_field`,
+   `matched_pattern`). It is a public serving view. A UI for it is a separate follow-up.
+
+The classification is the seed `patient_assistance_pattern` (pattern, field = grantee | purpose | grantor, and an optional
+`also_grantee` pattern). A line takes the lowest `pattern_id` it matches. Two choices keep it from catching ordinary
+giving: a bare "Cares" in the grantor name is not enough (7-Eleven Cares, JCPenney Cares and many more are ordinary
+corporate foundations), so the Cares rule names the drug makers; and the purpose patterns ("provide ... medication",
+"pharmaceutical products") only count when the grantee is a description such as "See attached" or "Various patients",
+because a community funder's grant to a named clinic for a "Medication Assistance Program" is a grant to that clinic.
+`int_grants__line` holds the shared decisions so both marts read the same classification.
+
 ### Serving
 
 `company_grant` is in the public serving list (`publish_public_serving.sql`) and in the Neon mirror list
