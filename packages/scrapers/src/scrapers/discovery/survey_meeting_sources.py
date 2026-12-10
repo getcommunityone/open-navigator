@@ -239,6 +239,9 @@ class Warehouse(Protocol):
     def county_for_zip(self, zip_code: str) -> Optional[dict[str, Any]]: ...
     def jurisdiction(self, jurisdiction_id: str) -> Optional[dict[str, Any]]: ...
     def websites(self, jurisdiction_id: str) -> list[dict[str, Any]]: ...
+    def governments_with_websites(
+        self, types: Sequence[str], states: Sequence[str], resurvey: bool, limit: int = 0, retry_failed: bool = False
+    ) -> list[dict[str, Any]]: ...
 
 
 def warehouse_dsn() -> str:
@@ -254,6 +257,47 @@ def warehouse_dsn() -> str:
 
 
 _JURISDICTION_COLS = "jurisdiction_id, geoid, name, jurisdiction_type, state_code, state, lsad"
+
+
+SELECTABLE_TYPES = ("municipality", "county", "school_district", "township")
+
+
+def selection_sql(
+    types: Sequence[str], states: Sequence[str], resurvey: bool, limit: int = 0, table_exists: bool = True,
+    retry_failed: bool = False,
+) -> tuple[str, list[Any]]:
+    """SQL + params for every government of ``types`` (in ``states``, if given) that has a website.
+
+    Websites come from ``intermediate.int_jurisdiction_websites`` (the table ``websites()`` reads).
+    Governments that already have a row in ``TABLE`` are skipped unless ``resurvey``; a survey that
+    found nothing writes a ``none`` row, so it counts as surveyed. ``table_exists`` False (first run)
+    drops the skip clause.
+    """
+    unknown = sorted(set(types) - set(SELECTABLE_TYPES))
+    if not types or unknown:
+        raise ValueError(f"--types must be some of {', '.join(SELECTABLE_TYPES)}; got {list(types)}")
+    where = ["j.jurisdiction_type = ANY(%s)"]
+    params: list[Any] = [list(types)]
+    if states:
+        where.append("j.state_code = ANY(%s)")
+        params.append([x.upper() for x in states])
+    where.append(
+        "EXISTS (SELECT 1 FROM intermediate.int_jurisdiction_websites w "
+        "WHERE w.jurisdiction_id = j.jurisdiction_id AND w.website_url IS NOT NULL)"
+    )
+    if not resurvey and table_exists:
+        # --retry-failed: a site that timed out or had no address last time is read again.
+        # A blocked site (403, 429, bot check) is not: that means stop (AGENTS.md, Scraping).
+        failed = " AND COALESCE(m.website_status, '') NOT IN ('unreachable', 'missing')" if retry_failed else ""
+        where.append(f"NOT EXISTS (SELECT 1 FROM {TABLE} m WHERE m.jurisdiction_id = j.jurisdiction_id{failed})")
+    sql = (
+        f"SELECT {', '.join('j.' + c.strip() for c in _JURISDICTION_COLS.split(','))} "
+        f"FROM intermediate.int_jurisdictions j WHERE {' AND '.join(where)} ORDER BY j.state_code, j.jurisdiction_id"
+    )
+    if limit and limit > 0:
+        sql += " LIMIT %s"
+        params.append(int(limit))
+    return sql, params
 
 
 class PgWarehouse:
@@ -322,6 +366,15 @@ class PgWarehouse:
             f"SELECT {_JURISDICTION_COLS} FROM intermediate.int_jurisdictions WHERE jurisdiction_id = %s LIMIT 1",
             (jurisdiction_id,),
         )
+
+    def governments_with_websites(
+        self, types: Sequence[str], states: Sequence[str], resurvey: bool, limit: int = 0, retry_failed: bool = False
+    ) -> list[dict[str, Any]]:
+        row = self._one("SELECT to_regclass(%s) AS t", (TABLE,))
+        sql, params = selection_sql(
+            types, states, resurvey, limit, table_exists=bool(row and row.get("t")), retry_failed=retry_failed
+        )
+        return self._all(sql, params)
 
     def websites(self, jurisdiction_id: str) -> list[dict[str, Any]]:
         rows = self._all(
@@ -702,10 +755,45 @@ _NOT_GOVERNMENT_WORDS = re.compile(
     r"university|college|historical|museum|realtor|real estate|fan|fans|radio|tv news)\b",
     re.I,
 )
+# Same list without the school words: a school district's own channel is named with them (#3046).
+_NOT_SCHOOL_DISTRICT_WORDS = re.compile(
+    r"\b(chamber|news|church|library|police|sheriff|fire|tourism|visit|"
+    r"university|college|historical|museum|realtor|real estate|fan|fans|radio|tv news)\b",
+    re.I,
+)
+_SCHOOL_SUFFIX = re.compile(
+    r"\s+(school district|schools district|public schools|schools|school|isd|usd|"
+    r"independent school district|unified school district|board of education)$",
+    re.I,
+)
+_SCHOOL_QUALIFIERS = re.compile(
+    r"\s+(city|county|independent|consolidated|community|unified|public|area|regional|local|special|municipal)$",
+    re.I,
+)
+# After a district's name: "Schools", "Public Schools", "School District", "Board of Education", "ISD".
+# City and county are left out on purpose: "Marshall County Schools" is not "Marshall City Schools" (#3046).
+_SCHOOL_WORDS = (
+    r"(?:(?:public|independent|consolidated|community|unified|area|regional|local) )*"
+    r"(?:schools?|school district|isd|usd|board of education)"
+)
+# Trailing district numbers and codes: "District 625", "#1", "No. 3", "R-1", "49-5", "C-2".
+_SCHOOL_NUMBER = re.compile(r"(?:\s+(?:no\.?|number|#)?\s*#?[a-z]?-?\d[\w-]*)+$", re.I)
+_SCHOOL_UNIT = re.compile(r"\s+(?:community unit|unit)$", re.I)
+
+
+def _plain(text: str) -> str:
+    return " ".join(re.sub(r"[^a-z0-9#]+", " ", text.lower()).split())
 
 
 def _core_name(gov: Government) -> str:
     name = gov.name.strip()
+    if gov.jurisdiction_type == "school_district":
+        name = _SCHOOL_NUMBER.sub("", name).strip()
+        prev = None
+        while prev != name:
+            prev = name
+            name = _SCHOOL_UNIT.sub("", _SCHOOL_SUFFIX.sub("", name)).strip()
+        return name
     if gov.jurisdiction_type == "county":
         name = re.sub(r"\s+(county|parish|borough|census area|municipality)$", "", name, flags=re.I)
     return name
@@ -718,6 +806,8 @@ def names_government(text: str, gov: Government) -> bool:
     """
     core = re.escape(" ".join(_core_name(gov).lower().split()))
     low = " ".join(text.lower().split())
+    if gov.jurisdiction_type == "school_district":
+        return _names_school_district(text, gov)
     if gov.jurisdiction_type == "county":
         return bool(re.search(rf"\b{core} (county|parish)\b(?!\s+(school|schools|board of education))", low))
     not_school = r"(?!\s+(school|schools|isd|unified|public schools|board of education))"
@@ -725,6 +815,31 @@ def names_government(text: str, gov: Government) -> bool:
         re.search(rf"\b({_GOV_WORDS}) of {core}\b{not_school}", low)
         or re.search(rf"\b{core},? ({_GOV_WORDS})\b{not_school}", low)
     )
+
+
+def _names_school_district(text: str, gov: Government) -> bool:
+    """"Albertville City Schools", "Marshall County School District", "Board of Education of Marshall County".
+
+    The district's own full name always counts ("Independent School District 625"). A name
+    that carries a qualifier ("Albertville City") also matches its bare place name, but only
+    as "Albertville Schools" / "Albertville School District" / "Albertville Board of
+    Education", never followed by another qualifier, so a city district never takes the
+    county district's page or channel, or the other way round (#3046).
+    """
+    plain = _plain(text)
+    full = _plain(gov.name)
+    if full and re.search(rf"(?<![a-z0-9]){re.escape(full)}(?![a-z0-9])", plain):
+        return True
+    core_name = _core_name(gov)
+    core = re.escape(_plain(core_name))
+    if not core:
+        return False
+    if re.search(rf"\b{core} {_SCHOOL_WORDS}\b", plain) or re.search(
+        rf"\b(?:school district|schools|board of education) of {core}\b", plain
+    ):
+        return True
+    bare = re.escape(_plain(_SCHOOL_QUALIFIERS.sub("", core_name)))
+    return bool(bare and bare != core and re.search(rf"\b{bare} (?:schools|school district|board of education)\b", plain))
 
 
 def names_state(text: str, gov: Government) -> bool:
@@ -795,7 +910,7 @@ async def probe_vendor_hosts(gov: Government, fetcher: Fetcher) -> list[MeetingS
 
 
 def youtube_query(gov: Government) -> str:
-    if gov.jurisdiction_type == "county":
+    if gov.jurisdiction_type in ("county", "school_district"):
         return f"{gov.name} {gov.state}"
     return f"City of {gov.name} {gov.state}"
 
@@ -803,7 +918,8 @@ def youtube_query(gov: Government) -> str:
 # Words an official government channel title may carry besides its name and state.
 _CHANNEL_FILLER = frozenset(
     "the of city town village borough township county parish government gov govt tv gtv official channel "
-    "municipal live video videos media meetings council commission commissioners board boc bocc cable access".split()
+    "municipal live video videos media meetings council commission commissioners board boc bocc cable access "
+    "school schools district isd usd public education".split()
 )
 
 
@@ -825,7 +941,8 @@ def accept_youtube_channel(title: str, description: str, gov: Government) -> boo
     Society, a health department or a fan page of the same place is rejected. The
     state must be in the title, or in a description that calls the channel official.
     """
-    if _NOT_GOVERNMENT_WORDS.search(title) or not names_government(title, gov):
+    blocked = _NOT_SCHOOL_DISTRICT_WORDS if gov.jurisdiction_type == "school_district" else _NOT_GOVERNMENT_WORDS
+    if blocked.search(title) or not names_government(title, gov):
         return False
     if _title_residue(title, gov):
         return False
@@ -929,7 +1046,9 @@ async def survey_government(gov: Government, websites: Sequence[str], fetcher: F
                     pages_read += 1
                     sources += detect_meeting_sources(sub.html, sub.final_url)
         result = GovernmentResult(gov, used, status, reason, pages_read, sources)
-    if result.website_status != "ok":
+    # Vendor slugs are built from the place name, so for a school district they reach the
+    # city's portal; a city agenda that mentions the district would then pass (#3046).
+    if result.website_status != "ok" and gov.jurisdiction_type != "school_district":
         result.sources += await probe_vendor_hosts(gov, fetcher)
     result.sources = merge_sources(result.sources)
     logger.info(
@@ -1068,6 +1187,10 @@ def print_summary(results: Sequence[GovernmentResult], summary: dict[str, Any]) 
     print(f"No source found: {len(summary['governments_with_no_source'])}  blocked: {len(summary['blocked'])}")
 
 
+def parse_csv(value: Optional[str]) -> list[str]:
+    return [v.strip() for v in (value or "").split(",") if v.strip()]
+
+
 async def run(args: argparse.Namespace, wh: Warehouse) -> dict[str, Any]:
     matches: list[SiteMatch] = []
     if args.data_center_sites:
@@ -1080,6 +1203,14 @@ async def run(args: argparse.Namespace, wh: Warehouse) -> dict[str, Any]:
             logger.warning("Unknown jurisdiction_id {}", jid)
         elif all(g.jurisdiction_id != jid for g in governments):
             governments.append(_government(row))
+    types = parse_csv(getattr(args, "types", None))
+    if types:
+        seen = {g.jurisdiction_id for g in governments}
+        rows = wh.governments_with_websites(
+            types, parse_csv(getattr(args, "states", None)), bool(getattr(args, "resurvey", False)), args.limit,
+            retry_failed=bool(getattr(args, "retry_failed", False)),
+        )
+        governments += [g for g in map(_government, rows) if g.jurisdiction_id not in seen]
     if args.limit:
         governments = governments[: args.limit]
     logger.info("Surveying {} governments", len(governments))
@@ -1091,25 +1222,39 @@ async def run(args: argparse.Namespace, wh: Warehouse) -> dict[str, Any]:
         async with gov_sem:
             return await survey_government(gov, rank_websites(wh.websites(gov.jurisdiction_id), gov), fetcher, args.max_pages)
 
-    try:
-        results = list(await asyncio.gather(*(one(g) for g in governments)))
-    finally:
-        await fetcher.close()
     out_dir = Path(args.report_dir) if args.report_dir else repo_root() / "data" / "cache" / "data_center_survey"
     cache = YouTubeSearchCache(out_dir / "youtube_search_cache.json")
-    await run_youtube_searches(results, args.youtube_search, os.getenv("YOUTUBE_API_KEY"), cache)
+    youtube_left = args.youtube_search
+    # --batch N saves every N governments, so a run over thousands of sites that stops
+    # part way keeps what it surveyed, and the next run skips those (#3046).
+    batch = int(getattr(args, "batch", 0) or 0) or max(1, len(governments))
+    results: list[GovernmentResult] = []
+    rows: list[dict[str, Any]] = []
+    try:
+        for start in range(0, len(governments), batch):
+            chunk = list(await asyncio.gather(*(one(g) for g in governments[start : start + batch])))
+            searched = await run_youtube_searches(chunk, youtube_left, os.getenv("YOUTUBE_API_KEY"), cache)
+            youtube_left = max(0, youtube_left - (searched or 0))
+            chunk_rows = bronze_rows(chunk, datetime.now(timezone.utc))
+            results += chunk
+            rows += chunk_rows
+            if args.apply:
+                # History first: a crash before the rows are saved leaves these governments
+                # unskipped, so the next run reads them again rather than losing their history.
+                wh.record_history(chunk)  # type: ignore[attr-defined]
+                written = wh.write_rows(chunk_rows)  # type: ignore[attr-defined]
+                logger.success(
+                    "Upserted {} rows into {} ({}/{} governments)", written, TABLE, len(results), len(governments)
+                )
+    finally:
+        await fetcher.close()
 
     surveyed_at = datetime.now(timezone.utc)
-    rows = bronze_rows(results, surveyed_at)
     summary = summarize(results, matches)
     print_summary(results, summary)
     json_path, csv_path = write_report(results, matches, summary, rows, out_dir, surveyed_at.strftime("%Y%m%dT%H%M%SZ"))
     logger.success("Report written: {} and {}", json_path, csv_path)
-    if args.apply:
-        written = wh.write_rows(rows)  # type: ignore[attr-defined]
-        logger.success("Upserted {} rows into {}", written, TABLE)
-        wh.record_history(results)  # type: ignore[attr-defined]
-    else:
+    if not args.apply:
         logger.info("Dry run: {} rows not written (use --apply)", len(rows))
     return summary
 
@@ -1118,6 +1263,13 @@ def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0], formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--data-center-sites", action="store_true", help="survey the governments around every US data center site")
     p.add_argument("--jurisdiction-id", action="append", help="survey this jurisdiction (repeatable)")
+    p.add_argument("--types", help=f"survey every government of these types with a website, comma-separated "
+                   f"({', '.join(SELECTABLE_TYPES)}); governments already in {TABLE} are skipped")
+    p.add_argument("--states", help="with --types, only these state codes, comma-separated (e.g. AL,GA)")
+    p.add_argument("--resurvey", action="store_true", help="with --types, include governments already surveyed")
+    p.add_argument("--retry-failed", action="store_true",
+                   help="with --types, read again governments whose site was unreachable or missing last time "
+                   "(never blocked ones)")
     p.add_argument("--youtube-search", type=int, default=0, metavar="N",
                    help="at most N YouTube Data API channel searches (100 units each; default 0)")
     p.add_argument("--apply", action="store_true", help=f"write {TABLE} (dry run by default)")
@@ -1126,14 +1278,18 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--timeout", type=float, default=20.0, help="seconds per request")
     p.add_argument("--no-browser", action="store_true", help="never render JavaScript-built pages in a browser")
     p.add_argument("--limit", type=int, default=0, help="survey only the first N governments")
+    p.add_argument("--batch", type=int, default=0, metavar="N",
+                   help="with --apply, save every N governments (default 0: once, at the end); use 200 for big runs")
     p.add_argument("--report-dir", help="report folder (default data/cache/data_center_survey under the repo root)")
     return p
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     args = build_parser().parse_args(argv)
-    if not args.data_center_sites and not args.jurisdiction_id:
-        build_parser().error("give --data-center-sites or --jurisdiction-id")
+    if not args.data_center_sites and not args.jurisdiction_id and not args.types:
+        build_parser().error("give --data-center-sites, --jurisdiction-id or --types")
+    if args.types and set(parse_csv(args.types)) - set(SELECTABLE_TYPES):
+        build_parser().error(f"--types must be some of {', '.join(SELECTABLE_TYPES)}")
     try:
         from dotenv import load_dotenv
 

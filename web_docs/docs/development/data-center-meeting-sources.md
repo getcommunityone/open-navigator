@@ -155,3 +155,37 @@ python -m scrapers.discovery.survey_meeting_sources --jurisdiction-id abilene_48
 
 `--apply` replaces the rows of each government in the run. A government with nothing found gets one row with
 `platform = 'none'`, so its website status stays on record.
+
+## Survey everyone (#3046)
+
+The same survey runs over every city, town, county and school district that has a website (read from
+`intermediate.int_jurisdiction_websites`), not only the governments around data centers:
+
+```bash
+# dry run on a few: prints who was selected and what was found, writes only the report
+python -m scrapers.discovery.survey_meeting_sources --types municipality,county,school_district --states AL --limit 3
+# the full run, home connection, no YouTube calls, saved every 200 governments
+python -m scrapers.discovery.survey_meeting_sources --types municipality,township,county,school_district --batch 200 --apply
+# some states, or read governments again that were already surveyed
+python -m scrapers.discovery.survey_meeting_sources --types school_district --states AL,GA --resurvey --apply
+```
+
+- `--types` takes `municipality`, `county`, `school_district` and `township` (towns are `township`). `--states` narrows it by state code.
+- `--batch N` saves every N governments. Without it, a run saves once at the end, so a run over thousands of sites
+  that stops part way loses everything; use `--batch 200` for big runs.
+- A government that already has a row in `bronze.bronze_jurisdiction_meeting_source` is skipped, so a stopped run is
+  restarted by running the same command. A government surveyed with nothing found has a `none` row, so it counts as
+  surveyed. `--resurvey` includes them again. `--retry-failed` reads again only the ones whose site timed out or had
+  no address last time. It never re-reads a blocked site (403, 429, bot check), because that means stop.
+- History is saved before the batch's rows, so a run that stops between the two reads those governments again rather
+  than losing their history.
+- School district names are checked as "X Schools", "X School District" or "Board of Education of X", and the
+  district's own full name always counts ("Independent School District 625"). "Marshall County School District"
+  accepts "Marshall Schools" but never "Marshall City Schools", so a city district and a county district of the same
+  place never take each other's pages. A city or county check still rejects school pages.
+- School districts skip the vendor-host probes (`<slug>.legistar.com` ...). Those slugs come from the place name, so
+  for a district they reach the city's portal.
+- Scraping rules are unchanged: identified as `open-navigator`, one request at a time per host, a 403, 429 or bot
+  check stops that host, and there is no YouTube search unless `--youtube-search N` is given.
+- It records, per government, each meeting platform its site links to (`jurisdiction_id`, `jurisdiction_type`,
+  `platform`, `url`, `media`, `found_on`) in the existing table. No new table.
