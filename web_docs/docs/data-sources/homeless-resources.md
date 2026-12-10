@@ -167,3 +167,28 @@ cd dbt_project && dbt build --select stg_shelter_directory__listing stg_hrsa__he
 ```
 
 The table is built in `gold`. Serving it in `public` and showing it on a map is [#2289](https://github.com/getcommunityone/open-navigator/issues/2289).
+
+## The Health center locations map (#2960)
+
+The Access to health care story map (`access-to-health-care`, topic 100144) has a **Health center locations** tab
+(`?layer=health`). Comments stays the default tab. The tab draws every HRSA health center site in
+`public.homeless_resource` (`resource_type = 'health_center'`, 18,129 with coordinates on 9 Dec 2026), clustered in the
+database like the camera layer: `GET /api/health/center-clusters?bbox=&zoom=&state=` returns a count and mean position
+for each grid cell of several sites (`clusters`) and the full record for each cell of one (`points`: name, address, city,
+state, ZIP, phone, website as HRSA has them; an empty field is left out, never filled in). `GET /api/health/center-states`
+gives each state's bounds so a state's map opens fitted to its sites. The tab works on the national map and on a drilled
+state, and credits the [HRSA Data Warehouse](https://data.hrsa.gov/data/download). A site with no coordinates is not
+drawn or counted.
+
+## Meeting counts on the Access to health care story (#2960)
+
+The headline said 14,627 meetings and the map said 10,075. The headline read the browse transcript-count mart (every
+transcript linked to the topic, dated or not); the map read `topic_meeting_year` (meetings with a dated transcript, the
+same source as `/api/topics/yoy`). Both now read `topic_meeting_year` (`/api/topics/{id}/caption-facts` takes the nation's
+count as the sum of its states, as the v4 topics already did, #2592), so the headline and the map agree at 10,075. A
+CivicSearch theme with no `topic_meeting_year` rows still falls back to the browse mart. These are plain sizes; any
+claim that a topic is rising or falling still uses a share of recorded meetings.
+
+The map no longer waits for the quotes: `GET /api/topics/{id}/states?quotes_per_state=0` returns the counts alone (about
+0.2 s) and the map draws from it; the hover quotes load in a second request (`quotes_per_state=3`, 1 to 6 s, because it
+reads every matched transcript row).

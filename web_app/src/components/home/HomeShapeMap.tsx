@@ -29,6 +29,7 @@ import ChartFrame, { type LegendItem } from '../chart/ChartFrame'
 import MapSkeleton, { NATIONAL_MAP_ASPECT } from '../stance/MapSkeleton'
 import LayerSwitch from '../stance/LayerSwitch'
 import CameraLayerFrame from '../stance/CameraLayerFrame'
+import HealthLayerFrame from '../stance/HealthLayerFrame'
 import SiteMarks, { StateSiteBubbles } from '../stance/SiteMarks'
 import SiteCard, { useSiteCard } from '../stance/SiteCard'
 import QuoteCard from '../stance/QuoteCard'
@@ -149,6 +150,8 @@ interface Props {
   topicSlug?: string
   /** #2431: a license plate reader topic offers its camera locations layer. */
   cameraLayer?: boolean
+  /** #2960: the Access to health care story: the switch offers Health center locations, drawn as clustered pins. */
+  healthLayer?: boolean
   /** #2431: the camera starts on the whole country and flies in (the squares just gave way to this map). */
   flyIn?: boolean
   /** #2431: the camera has landed (also called when it needs no flight). */
@@ -184,7 +187,7 @@ export default function HomeShapeMap(p: Props) {
   const touch = isTouchOnly()
   const qc = useQueryClient()
   const [layerParams, setLayerParams] = useSearchParams()
-  const requestedLayer = ownLayer(parseLayer(layerParams), p.cameraLayer ? 'cameras' : p.siteLayer ? 'sites' : null)
+  const requestedLayer = ownLayer(parseLayer(layerParams), p.cameraLayer ? 'cameras' : p.healthLayer ? 'health' : p.siteLayer ? 'sites' : null)
   const onLayer = (l: PickableLayer) =>
     setLayerParams(
       (prev) => {
@@ -355,7 +358,7 @@ export default function HomeShapeMap(p: Props) {
   // Every county of the drilled state is drawn (own reading or its state's colour) once the places have answered.
   const countyLevel = Boolean(mapState) && mode !== 'loading'
   const siteList = useMemo(() => (p.siteLayer ? (sitePoints.data ?? []).filter((s) => !mapState || s.stateCode === mapState) : []), [p.siteLayer, sitePoints.data, mapState])
-  const choice = resolveLayer({ requested: requestedLayer, hasSides: mapState ? hasSides || mode === 'loading' : nationalSides, hasSites: (sitePoints.data?.length ?? 0) > 0, hasCameras: Boolean(p.cameraLayer) })
+  const choice = resolveLayer({ requested: requestedLayer, hasSides: mapState ? hasSides || mode === 'loading' : nationalSides, hasSites: (sitePoints.data?.length ?? 0) > 0, hasCameras: Boolean(p.cameraLayer), hasHealth: Boolean(p.healthLayer) })
   const showSites = choice.layer === 'sites'
   // #2916: no sides anywhere: the regions (states, or a state's counties) shade by their meetings.
   const meetingsView = !showSites && (mapState ? mode === 'meetings' : !nationalSides && hasStance)
@@ -567,6 +570,9 @@ export default function HomeShapeMap(p: Props) {
   if (!svgReady || p.stanceLoading) return <MapSkeleton aspect={NATIONAL_MAP_ASPECT} />
 
   // A license plate reader topic's drilled state with its camera layer: the clustered camera map (#2229).
+  // #2960: the Access to health care story's drilled state with its health center layer: the clustered map.
+  if (mapState && p.healthLayer && choice.layer === 'health')
+    return <HealthLayerFrame stateCode={mapState} scopeLabel={stateName(mapState)} note={layerNote(choice, stateName(mapState))} controls={<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="health" />} />
   if (mapState && p.cameraLayer && choice.layer === 'cameras')
     return <CameraLayerFrame stateCode={mapState} scopeLabel={stateName(mapState)} note={layerNote(choice, stateName(mapState))} controls={<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="cameras" />} />
   // #2454 (owner: "This should be simple county shapes like others not road background"): the drilled state's locations
@@ -720,6 +726,7 @@ export default function HomeShapeMap(p: Props) {
           <>
             {(p.siteLayer && (sitePoints.data?.length ?? 0) > 0) && <LayerSwitch layer={choice.layer} onLayer={onLayer} />}
             {p.cameraLayer && <LayerSwitch layer={choice.layer} onLayer={onLayer} locations="cameras" />}
+            {p.healthLayer && <LayerSwitch layer={choice.layer} onLayer={onLayer} locations="health" />}
             {!showSites && p.compareControl}
           </>
         }
@@ -771,6 +778,7 @@ export default function HomeShapeMap(p: Props) {
             {/* The drilled state's counties, faded in over its own shape in the same camera. */}
             {shownState && (
               <g data-counties="" strokeLinejoin="round" style={{ opacity: countiesDrawn ? 1 : 0, transition: 'opacity 450ms ease', pointerEvents: countiesOn ? 'auto' : 'none' }}>
+                {/* #2957: no fade on the other counties while one is hovered; its outline marks it, the shades stay readable. */}
                 {countyFeats.map((f) => (
                   <path
                     key={f.id}
@@ -783,7 +791,6 @@ export default function HomeShapeMap(p: Props) {
                     stroke="#ffffff"
                     strokeWidth={1.25}
                     vectorEffect="non-scaling-stroke"
-                    opacity={hover?.kind === 'county' && hover.id !== f.id ? 0.55 : 1}
                     style={{ cursor: 'pointer' }}
                     onMouseEnter={() => enter({ kind: 'county', id: f.id })}
                     onClick={() => pick('county', f.id)}

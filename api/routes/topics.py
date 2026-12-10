@@ -1946,7 +1946,12 @@ async def topic_divergence(
 async def topic_states(
     topic_id: int = Path(..., description="Topic id (curated topics have meeting links)."),
     state: Optional[str] = Query(None, description="Optional 2-letter state code."),
-    quotes_per_state: int = Query(1, ge=1, le=6, description="Max distinct meeting passages returned per state (1..6)."),
+    quotes_per_state: int = Query(
+        1,
+        ge=0,
+        le=6,
+        description="Max distinct meeting passages returned per state (1..6). 0 returns the counts only, with no passages (#2960).",
+    ),
 ) -> TopicStates:
     """Meetings per state for a curated topic, and each state's newest matched passage(s) (#1013, #1357): the data
     behind a topic story's map and headline. Counts are distinct meetings; nothing is estimated."""
@@ -1959,7 +1964,9 @@ async def topic_states(
             pool = await get_db_pool()
             async with pool.acquire() as conn:
                 counts = await _fetch_topic_state_counts(conn, topic_id, state_code)
-                newest = await fetch_newest_per_state(conn, topic_id, state_code, quotes_per_state)
+                # #2960: the passages are the slow part (about 1 s warm, 3 to 6 s cold: they read every matched row), so a
+                # map that only needs the counts asks for none and draws first; the quotes arrive in a second request.
+                newest = await fetch_newest_per_state(conn, topic_id, state_code, quotes_per_state) if quotes_per_state > 0 else []
                 speakers = await _passage_speakers(
                     conn, [str(r["topic_transcript_link_id"]) for r in newest if r.get("topic_transcript_link_id")]
                 )

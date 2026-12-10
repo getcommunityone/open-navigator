@@ -17,7 +17,10 @@ and watch it from your phone ([#395](https://github.com/getcommunityone/open-nav
 2. On your phone: Claude app → **Code** → the session with the green dot.
 3. Type `/nightly-crawl`. Add `skip-youtube` to skip the YouTube step, or `publish-only` to only sync and check.
 
-It reports one line per step and stops before publishing if anything fails. The Neon sync refuses to go past 480 MB
+It reports one line per step and stops before publishing if anything fails. After the load, it rebuilds every
+model the site reads (`dbt build --select tag:serving`), then `python -m hosting.serving_build_check` reports
+`served models built: N of M` and names any served table that didn't build, so no page shows a week-old count
+([#2971](https://github.com/getcommunityone/open-navigator/issues/2971)). The Neon sync refuses to go past 480 MB
 ([size check](./neon-serving-scope.md)).
 
 <details>
