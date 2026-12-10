@@ -978,6 +978,15 @@ def run_part2_only_batch(args: argparse.Namespace, api_key: str) -> None:
             paths = [p for p in paths if _video_id_from_analysis_path(p) == video_filter]
     if getattr(args, "latest_only", True):
         paths = _dedupe_latest_analysis_per_video(paths)
+    days = getattr(args, "days", None)
+    if days and not video_filter:
+        # Last N days (#2988): keep only reports for videos dated in the window; --limit still caps them.
+        from llm.gemini.browser_policy_analysis import fetch_video_ids_within_days
+
+        in_window = fetch_video_ids_within_days(
+            _database_url(args.database_url or None), jurisdiction_id, int(days)
+        )
+        paths = [p for p in paths if _video_id_from_analysis_path(p) in in_window]
     if not paths:
         raise SystemExit(f"No analysis JSON under {folder} (check 02_analysis/ or legacy flat files)")
 
@@ -1622,6 +1631,7 @@ def select_bronze_videos(
         include_localview=getattr(args, "include_localview", False),
         # Untyped videos with a meeting title (#627): opt-in, and on for --newest.
         include_untyped_meetings=bool(getattr(args, "include_untyped_meetings", False) or newest_n),
+        days=getattr(args, "days", None),
     )
     if not videos:
         hint = ""
@@ -2021,6 +2031,13 @@ def build_parser() -> argparse.ArgumentParser:
         default=0,
         metavar="N",
         help="Analyze N newest meetings with bronze captions (sets --from-bronze, local cache, Part 1+2)",
+    )
+    parser.add_argument(
+        "--days",
+        type=int,
+        default=None,
+        metavar="D",
+        help="Only videos uploaded (or held) in the last D days; --newest / --limit still cap the count (#2988)",
     )
     parser.add_argument(
         "--only-has-transcript",

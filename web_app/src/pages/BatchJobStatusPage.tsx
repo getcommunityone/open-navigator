@@ -27,6 +27,12 @@ import {
 import DeploymentPanel from '../components/DeploymentPanel'
 import DataSourcesPanel from '../components/batch/DataSourcesPanel'
 import SpendPanel from '../components/batch/SpendPanel'
+import LaunchWindowControls from '../components/batch/LaunchWindowControls'
+import {
+  MAX_DAYS,
+  MAX_VIDEOS_PER_PLACE,
+  parseWindowInput,
+} from '../components/batch/launchWindowLogic'
 import { LinkifiedText } from '../utils/linkifiedText'
 import {
   formatCompactHours,
@@ -1127,6 +1133,21 @@ export default function BatchJobStatusPage() {
     setParallelism(v)
     localStorage.setItem('batch-parallelism', String(v))
   }, [])
+  // Videos per place (N) and the Last N days window (#2988). Text so a blank box means "no limit".
+  const [nText, setNTextState] = useState<string>(
+    () => localStorage.getItem('batch-n-per-place') || '25',
+  )
+  const [daysText, setDaysTextState] = useState<string>(
+    () => localStorage.getItem('batch-days-window') || '',
+  )
+  const setNText = useCallback((v: string) => {
+    setNTextState(v)
+    localStorage.setItem('batch-n-per-place', v)
+  }, [])
+  const setDaysText = useCallback((v: string) => {
+    setDaysTextState(v)
+    localStorage.setItem('batch-days-window', v)
+  }, [])
   // How many missing transcripts one ▶ Backfill click fetches. 0 = "All" (sweep
   // every missing transcript). The run is resumable — it re-queries what's still
   // missing — so a bounded size still makes incremental progress across clicks.
@@ -1172,12 +1193,19 @@ export default function BatchJobStatusPage() {
           setLaunchMsg('Select at least one full eligibility filter before running.')
           return
         }
+        const nParsed = parseWindowInput(nText, MAX_VIDEOS_PER_PLACE)
+        const daysParsed = parseWindowInput(daysText, MAX_DAYS)
+        if (nParsed === null || daysParsed === null) {
+          setLaunchMsg('Fix the N per place / Last N days boxes before running.')
+          return
+        }
         const res = await launchPipeline({
           step,
           states,
           parallel: parallelism,
-          n: nOverride ?? 25,
+          n: nOverride ?? nParsed ?? 25,
           cohort: allScope,
+          ...(daysParsed ? { days: daysParsed } : {}),
           ...(needsFilters ? { full_filters: fullFilters } : {}),
         })
         setLaunchMsg(res.detail || 'Launched.')
@@ -1208,7 +1236,7 @@ export default function BatchJobStatusPage() {
         setLaunching(false)
       }
     },
-    [refetchLaunch, refetch, parallelism, allScope, fullFilters],
+    [refetchLaunch, refetch, parallelism, allScope, fullFilters, nText, daysText],
   )
 
   const stopLaunch = useCallback(
@@ -2140,6 +2168,18 @@ export default function BatchJobStatusPage() {
                     ) : null}
                   </div>
                 </div>
+                {ls?.enabled ? (
+                  <div className="border-b border-slate-100 px-4 py-1.5">
+                    <LaunchWindowControls
+                      nText={nText}
+                      daysText={daysText}
+                      onNText={setNText}
+                      onDaysText={setDaysText}
+                      cohort={allScope}
+                      states={launchScopeStates}
+                    />
+                  </div>
+                ) : null}
                 {launchMsg ? (
                   <div className="border-b border-slate-100 bg-slate-50 px-4 py-1.5 text-xs text-slate-600">
                     {launchMsg}
