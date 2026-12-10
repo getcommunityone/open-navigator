@@ -87,6 +87,11 @@ schema:
     logicalType: number
     physicalType: double precision
     description: Facing direction in degrees (0 = north), when tagged as one number.
+  - id: facing_degrees
+    name: facing_degrees
+    logicalType: array
+    physicalType: integer[]
+    description: Every way the camera faces, whole degrees clockwise from north (0-359), sorted, no repeats (#2954). From DeFlock's directions list, else its single direction, else its compass word. Null when the direction isn't mapped.
   - id: mount_type
     name: mount_type
     logicalType: string

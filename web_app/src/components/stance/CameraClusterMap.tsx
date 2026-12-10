@@ -4,11 +4,14 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { fetchAlprCameraClusters, fetchAlprCameraStates, type AlprCameraCluster, type AlprCameraClusters } from '../../api/alprCameras'
+import { CONE_ZOOM, conePoints } from '../../lib/cameraFacing'
 import { cameraPopupHtml } from '../../lib/cameraPopup'
 import { MAP_POPUP_OPTIONS } from '../../lib/mapPopup'
 import { CAMERA_COLOR } from './cameraColor'
+import { cameraPinHtml } from './cameraPin'
 import { mergeClose, paddedBbox } from './clusterMapMath'
-import { FitAndFloor, MAP_LIMITS, US_BOUNDS, clusterIcon as roundCluster, pinIcon as roundPin, toBounds } from './clusterMap'
+import { FitAndFloor, MAP_LIMITS, US_BOUNDS, clusterIcon as roundCluster, toBounds } from './clusterMap'
+import { PIN_H, PIN_W } from './siteStreet'
 
 export { countLabel } from './clusterMapMath'
 
@@ -18,12 +21,16 @@ export { countLabel } from './clusterMapMath'
  * The map asks `GET /api/alpr-cameras/clusters` for its visible box (padded, so cells at the edge stay off screen) at
  * its zoom, and draws what comes back: a numbered bubble per grid cell, or a pin where a cell holds one camera. The page
  * never holds more than a few hundred features, at any zoom, for the whole country or one state. A bubble zooms in;
- * a pin opens its tags and OpenStreetMap link.
+ * a pin (a camera teardrop, the shape of a data center site's pin) opens the camera card: its tags, which way it faces,
+ * where it is and a Street View link (#2954). From `CONE_ZOOM` in, each camera whose direction is mapped also gets a
+ * cone on the ground pointing the way it faces: the bearing is DeFlock's, the cone's 40 m reach and width are a drawing.
  *
  * Every number is a count of cameras DeFlock mapped on OpenStreetMap; nothing is invented. Lazy-loaded with its frame.
  */
 
-const pinIcon = () => roundPin(CAMERA_COLOR, '#ffffff', 10)
+const pinIcon = () =>
+  L.divIcon({ className: 'camera-pin-icon', html: cameraPinHtml(CAMERA_COLOR), iconSize: [PIN_W, PIN_H], iconAnchor: [PIN_W / 2, PIN_H - 1], popupAnchor: [0, -PIN_H] })
+const CONE_STYLE = { color: CAMERA_COLOR, weight: 1, opacity: 0.8, fillColor: CAMERA_COLOR, fillOpacity: 0.25, interactive: false } as const
 const clusterIcon = (count: number) => roundCluster(count, CAMERA_COLOR)
 /** The largest bubble is 48 px; closer than that, two bubbles merge. */
 const MIN_GAP_PX = 48
@@ -63,8 +70,26 @@ function ServerClusters({ stateCode, onData }: { stateCode: string | null; onDat
     for (const p of placed) {
       const c = p.item
       if (p.count === 1 && c?.id) {
-        const m = L.marker([c.lat, c.lon], { icon: pin, keyboard: false })
-        m.bindPopup(() => cameraPopupHtml({ id: c.id!, brand: c.brand, operator: c.operator }), MAP_POPUP_OPTIONS)
+        // the cone first, so the pin sits on top of it
+        if (view.zoom >= CONE_ZOOM) for (const d of c.facing ?? []) layer.addLayer(L.polygon(conePoints(c.lat, c.lon, d), CONE_STYLE))
+        const m = L.marker([c.lat, c.lon], { icon: pin, keyboard: false, title: c.brand ?? 'License plate reader camera' })
+        m.bindPopup(
+          () =>
+            cameraPopupHtml({
+              id: c.id!,
+              brand: c.brand,
+              operator: c.operator,
+              lat: c.lat,
+              lon: c.lon,
+              facing: c.facing ?? null,
+              mount_type: c.mount_type ?? null,
+              place_name: c.place_name ?? null,
+              county_name: c.county_name ?? null,
+              state_code: c.state_code ?? null,
+              last_seen: c.last_seen ?? null,
+            }),
+          MAP_POPUP_OPTIONS,
+        )
         layer.addLayer(m)
       } else {
         const m = L.marker([p.lat, p.lon], { icon: clusterIcon(p.count), title: `${p.count.toLocaleString('en-US')} cameras`, keyboard: false })

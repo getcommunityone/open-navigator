@@ -103,6 +103,12 @@ def test_clusters_carry_counts_and_a_single_camera_its_tags(monkeypatch) -> None
         "id": None,
         "brand": None,
         "operator": None,
+        "facing": None,
+        "mount_type": None,
+        "place_name": None,
+        "county_name": None,
+        "state_code": None,
+        "last_seen": None,
     }
     one = b["clusters"][1]
     assert (
@@ -230,3 +236,37 @@ def test_state_counts_for_the_national_bubbles(monkeypatch) -> None:
     }
     r = _get_states(monkeypatch, _Conn(missing=True))
     assert r.status_code == 200 and r.json()["available"] is False
+
+
+def test_a_single_camera_carries_its_facing_and_details_2954(monkeypatch) -> None:
+    one = _cell(1, id="node/9", brand="Flock Safety")
+    one.update(
+        facing=[90, 270],
+        mount_type="pole",
+        place_name="Tuscaloosa",
+        county_name="Tuscaloosa County",
+        state_code="AL",
+        last_seen="2026-12-09",
+    )
+    # a cell of many cameras never carries one camera's facing, even if the row had one
+    many = _cell(3)
+    many.update(facing=[10])
+    r = _get(
+        monkeypatch, _Conn(rows=[one, many]), {"bbox": "-88,33,-87,34", "zoom": 18}
+    )
+    a, b = r.json()["clusters"]
+    assert a["facing"] == [90, 270] and a["mount_type"] == "pole"
+    assert (a["place_name"], a["county_name"], a["state_code"], a["last_seen"]) == (
+        "Tuscaloosa",
+        "Tuscaloosa County",
+        "AL",
+        "2026-12-09",
+    )
+    assert b["facing"] is None and b["count"] == 3
+
+
+def test_an_unmapped_direction_stays_null_2954(monkeypatch) -> None:
+    one = _cell(1, id="node/10")
+    one.update(facing=None)
+    r = _get(monkeypatch, _Conn(rows=[one]), {"bbox": "-88,33,-87,34", "zoom": 18})
+    assert r.json()["clusters"][0]["facing"] is None

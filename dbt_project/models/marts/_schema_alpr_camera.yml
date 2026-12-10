@@ -82,6 +82,13 @@ models:
       - name: direction_degrees
         description: "Facing direction in degrees (0 = north), when tagged as one number."
         data_type: double precision
+      - name: facing_degrees
+        description: "Every way the camera faces, whole degrees clockwise from north (0-359), sorted, no repeats (#2954). From DeFlock's directions list, else its single direction, else its compass word. Null when the direction isn't mapped."
+        data_type: integer[]
+        tests:
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: "is null or (0 <= all(facing_degrees) and 360 > all(facing_degrees))"
       - name: mount_type
         description: "How it is mounted (e.g. pole), as tagged."
         data_type: text

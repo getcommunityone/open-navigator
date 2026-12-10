@@ -6,7 +6,8 @@ const CameraClusterMap = lazy(() => import('./CameraClusterMap'))
 
 /** The key for the camera layer: what a pin and a bubble mean, from the same colour the map draws. */
 export const CAMERA_KEY: readonly LegendItem[] = [
-  { key: 'camera', label: 'A license plate reader camera', color: CAMERA_COLOR, shape: 'dot', className: 'folio-dot-ring' },
+  { key: 'camera', label: 'A license plate reader camera; click it for its details and Street View', color: CAMERA_COLOR, shape: 'dot', className: 'folio-dot-ring' },
+  { key: 'camera-facing', label: 'The way it faces, as mapped (up close; the cone’s length and width are a drawing)', color: CAMERA_COLOR, shape: 'triangle' },
   { key: 'camera-group', label: 'Cameras grouped where they crowd (the number is how many); click or zoom in to separate them', color: CAMERA_COLOR, shape: 'ring' },
 ]
 
