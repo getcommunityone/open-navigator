@@ -140,8 +140,7 @@ def test_possible_minor_or_school_text_is_never_sent() -> None:
 
 
 def test_side_question_tells_a_question_apart_from_a_concern() -> None:
-    choices = soc.SIDE_QUESTION["choices"] if "choices" in soc.SIDE_QUESTION else soc.SIDE_QUESTION
-    text = repr(choices)
+    text = repr(soc.SIDE_QUESTION)
     assert "asked_question" in text
     assert "concerns_only" in text
     # concerns no longer cover questions: the question choice does
