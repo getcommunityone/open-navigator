@@ -1,0 +1,357 @@
+"""Jev reads each reading unit of a state's data center meetings (#3006): who speaks, their side, a question.
+
+The units come from ``ingestion.meetings.reading_units`` (``bronze.bronze_meeting_reading_unit``). Jev is a classifier:
+it returns probabilities only, never text. One request per unit asks:
+
+``who``       the main speaker: a member of the public, a member of the body, staff or an applicant, procedure, or
+              several people with no main speaker.
+``side``      the speaker's side on data centers being built or allowed here: for, against, concerns only, no position,
+              or not about data centers.
+``asks``      the probability that the speaker asks the body or staff a real question.
+``on_topic``  the probability that the unit is about data center facilities at all (not software called "Datacenter",
+              an IT room or a records office).
+
+A window (a passage with no speaker turn) is asked ``on_topic`` only: it can say that a meeting discussed data
+centers, and never who spoke, on which side, or whether a question was asked.
+
+Each reading is keyed by the video, the unit's start, the hash of the exact text sent, the question version and the
+model, so a unit rebuilt with the same words keeps its reading and a unit whose words change is read again.
+
+Never sent: a unit that may be a minor's, and any unit of a school board or student meeting (the unit builder
+leaves those meetings out and marks those units not readable).
+
+Cost. Jev bills input tokens only. ``--dry-run`` prints the units to read and a token estimate. ``--max-usd`` is a
+hard cap that includes everything this stage has already spent (``bronze.bronze_llm_call``) and counts every request
+as if each attempt were billed: the run stops before a batch that could pass the cap.
+
+    python -m llm.typesafe.unit_reading --state AL --dry-run
+    python -m llm.typesafe.unit_reading --state AL --unit-ids-file labelled_units.txt --max-usd 2.00
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import math
+from collections.abc import Sequence
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from typing import Any
+
+from loguru import logger
+
+from llm.typesafe.client import JevClient, JevError, JevResponse, choice, noul
+from llm.usage.calls import llm_call_context
+
+STAGE = "jev_unit_reading"
+TABLE = "bronze.bronze_meeting_unit_reading_jev"
+UNIT_TABLE = "bronze.bronze_meeting_reading_unit"
+TOPIC_SLUG = "data-centers"
+STOP_STATUSES = frozenset({401, 402, 403})
+MAX_ATTEMPTS = 2
+#: An upper estimate: Jev's tokenizer gives about 4 characters a token on captions, and the questions add a fixed part.
+CHARS_PER_TOKEN = 3.0
+QUESTION_TOKENS = 700
+
+_FRAME = (
+    "This is part of a local government meeting, from automatic captions or a written summary of it. CONTEXT BEFORE "
+    "is what was said just before the SEGMENT and only helps tell who is speaking. "
+)
+
+QUESTIONS: dict[str, dict[str, Any]] = {
+    "who": choice(
+        _FRAME + "Who is the main speaker of the SEGMENT?",
+        {
+            "public": "A member of the public giving comment: a resident, business owner, advocate or other outside "
+            "person addressing the body.",
+            "official": "A member of the body (council member, commissioner, board member, mayor, chair) speaking, "
+            "debating, moving or voting.",
+            "staff_or_applicant": "Government staff, a consultant, or an applicant, developer or company "
+            "representative presenting or answering.",
+            "procedure": "Roll call, a vote, agenda reading, calling the next speaker, rules or other procedure, with "
+            "no one giving their view.",
+            "several_speakers": "Several people speak in turn and no one of them is the main speaker.",
+        },
+    ),
+    "side": choice(
+        _FRAME + "Which side does the main speaker of the SEGMENT take on data centers being built, allowed or "
+        "expanded in this community (a data center project, rezoning, incentive, ordinance or moratorium)?",
+        {
+            "for": "They want a data center project approved, allowed, funded or built, or argue against restricting "
+            "data centers.",
+            "against": "They want data centers stopped, denied, paused or more tightly restricted: a moratorium, "
+            "stricter rules, bigger setbacks, more hearings or more safeguards before one goes ahead, or they warn of "
+            "the harms and urge the body not to proceed.",
+            "concerns_only": "They raise concerns or problems about data centers without asking the body to stop, "
+            "deny, pause or restrict anything.",
+            "no_position": "They talk about data centers without a side or a concern: information, a description, "
+            "procedure, or only a question.",
+            "off_topic": "The SEGMENT is not about data centers.",
+        },
+    ),
+    "asks": noul(
+        "In the SEGMENT, the speaker asks the body or staff a real question they want answered (not a rhetorical "
+        "question, and not a member of the body asking for a motion or a vote)."
+    ),
+    "on_topic": noul(
+        "The SEGMENT is about data center facilities (buildings that house computer servers, such as a hyperscale or "
+        "AI data center): one being proposed, built, zoned, regulated, taxed, paused or operated. It is not only about "
+        "software or a licence named Datacenter, a government's own server room or IT equipment, or a records office."
+    ),
+}
+WINDOW_QUESTIONS = ("on_topic",)
+
+
+def question_version() -> str:
+    return hashlib.sha256(json.dumps(QUESTIONS, sort_keys=True).encode()).hexdigest()[:12]
+
+
+CREATE_SQL = f"""
+CREATE TABLE IF NOT EXISTS {TABLE} (
+    video_id            text NOT NULL,
+    start_key           text NOT NULL,
+    sent_text_sha256    text NOT NULL,
+    question_version    text NOT NULL,
+    model               text NOT NULL,
+    reading_unit_id     text NOT NULL,
+    unit_kind           text NOT NULL,
+    topic_slug          text NOT NULL,
+    questions_asked     text[] NOT NULL,
+    who                 text,
+    who_p               numeric,
+    who_probabilities   jsonb,
+    side                text,
+    side_p              numeric,
+    side_probabilities  jsonb,
+    asks_question_p     numeric,
+    on_topic_p          numeric,
+    sent_text_chars     integer NOT NULL,
+    input_tokens        integer,
+    screened_at         timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (video_id, start_key, sent_text_sha256, question_version, model)
+);
+CREATE INDEX IF NOT EXISTS bronze_meeting_unit_reading_jev_unit_idx ON {TABLE} (reading_unit_id);
+"""
+
+UNITS_SQL = f"""
+    SELECT u.reading_unit_id, u.video_id, u.unit_kind, u.start_key, u.sent_text_sha256, u.context_before, u.unit_text
+    FROM {UNIT_TABLE} u
+    WHERE u.topic_slug = %(topic)s AND NOT u.possible_minor
+      AND (u.is_readable OR u.unit_kind = 'window')
+      AND ((%(ids)s::text[] IS NULL AND u.is_current AND u.state_code = %(state)s)
+           OR u.reading_unit_id = ANY(%(ids)s::text[]))
+    ORDER BY u.video_id, u.unit_index
+"""
+SPENT_SQL = "SELECT coalesce(sum(input_token_count), 0) FROM bronze.bronze_llm_call WHERE stage = %s"
+
+MAX_UNIT_CHARS = 8000
+
+
+@dataclass(frozen=True)
+class Job:
+    reading_unit_id: str
+    video_id: str
+    unit_kind: str
+    start_key: str
+    sent_text_sha256: str
+    state: str
+
+    @property
+    def questions(self) -> dict[str, dict[str, Any]]:
+        names = WINDOW_QUESTIONS if self.unit_kind == "window" else tuple(QUESTIONS)
+        return {name: QUESTIONS[name] for name in names}
+
+    @property
+    def est_tokens(self) -> int:
+        share = len(self.questions) / len(QUESTIONS)
+        return math.ceil(len(self.state) / CHARS_PER_TOKEN + QUESTION_TOKENS * share)
+
+
+def sent_text(context_before: str, unit_text: str) -> str:
+    """The exact text sent for a unit. ``ingestion.meetings.reading_units.Unit.sent_text`` builds the same string, and
+    its hash is the unit's ``sent_text_sha256`` (a test keeps the two in step)."""
+    return f"CONTEXT BEFORE:\n{context_before}\n\nSEGMENT:\n{unit_text[:MAX_UNIT_CHARS]}"
+
+
+def build_jobs(rows: Sequence[Sequence[Any]], done: set[tuple[str, str, str]]) -> tuple[list[Job], int]:
+    """Jobs still to read, and how many units were skipped because their stored hash no longer matches their text."""
+    jobs: list[Job] = []
+    mismatched = 0
+    for unit_id, video_id, kind, start_key, sha, context, text in rows:
+        state = sent_text(context or "", text or "")
+        if hashlib.sha256(state.encode("utf-8")).hexdigest() != sha:
+            mismatched += 1
+            continue
+        if (video_id, start_key, sha) in done:
+            continue
+        jobs.append(Job(unit_id, video_id, kind, start_key, sha, state))
+    return jobs, mismatched
+
+
+def _top(answer: Any) -> tuple[str | None, float | None]:
+    if answer is None or not answer.choice:
+        return None, None
+    p = answer.probabilities.get(answer.choice)
+    return answer.choice, (round(float(p), 4) if p is not None else None)
+
+
+def reading_row(job: Job, resp: JevResponse, version: str) -> tuple[Any, ...]:
+    from psycopg2.extras import Json
+
+    a = resp.answers
+    who, who_p = _top(a.get("who"))
+    side, side_p = _top(a.get("side"))
+    asks = a.get("asks").noul if a.get("asks") else None
+    on_topic = a.get("on_topic").noul if a.get("on_topic") else None
+    return (
+        job.video_id, job.start_key, job.sent_text_sha256, version, resp.model or "", job.reading_unit_id,
+        job.unit_kind, TOPIC_SLUG, list(job.questions), who, who_p,
+        Json(a["who"].probabilities) if a.get("who") else None, side, side_p,
+        Json(a["side"].probabilities) if a.get("side") else None,
+        round(asks, 4) if asks is not None else None, round(on_topic, 4) if on_topic is not None else None,
+        len(job.state), resp.input_tokens,
+    )
+
+
+UPSERT_SQL = f"""
+    INSERT INTO {TABLE} (video_id, start_key, sent_text_sha256, question_version, model, reading_unit_id, unit_kind,
+        topic_slug, questions_asked, who, who_p, who_probabilities, side, side_p, side_probabilities, asks_question_p,
+        on_topic_p, sent_text_chars, input_tokens)
+    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+    ON CONFLICT (video_id, start_key, sent_text_sha256, question_version, model) DO UPDATE SET
+        reading_unit_id = excluded.reading_unit_id, who = excluded.who, who_p = excluded.who_p,
+        who_probabilities = excluded.who_probabilities, side = excluded.side, side_p = excluded.side_p,
+        side_probabilities = excluded.side_probabilities, asks_question_p = excluded.asks_question_p,
+        on_topic_p = excluded.on_topic_p, input_tokens = excluded.input_tokens, screened_at = now()
+"""
+
+
+def ask(client: JevClient, job: Job) -> JevResponse:
+    with llm_call_context(stage=STAGE, video_id=job.video_id):
+        return client.system_one(state=job.state, questions=job.questions)
+
+
+def run(args: argparse.Namespace) -> dict[str, Any]:
+    import psycopg2
+
+    from llm.typesafe.screen_transcripts import _database_url
+    from llm.usage.prices import load_prices, model_price
+
+    rate = (model_price("jev-", "interactive", load_prices()) or {}).get("input_usd_per_1m")
+    if not rate:
+        raise SystemExit("No sourced Jev price in llm/usage/prices.yaml: refusing to run without a cost bound")
+    version = question_version()
+    ids = None
+    if args.unit_ids_file:
+        with open(args.unit_ids_file) as fh:
+            ids = [line.strip() for line in fh if line.strip()]
+        if not ids:
+            raise SystemExit("--unit-ids-file is empty: refusing to fall back to every unit")
+    conn = psycopg2.connect(_database_url(args.database_url))
+    try:
+        with conn.cursor() as cur:
+            if not args.dry_run:
+                cur.execute(CREATE_SQL)
+            cur.execute(UNITS_SQL, {"topic": TOPIC_SLUG, "state": (args.state or "").upper(), "ids": ids})
+            rows = cur.fetchall()
+            cur.execute("SELECT to_regclass(%s)", (TABLE,))
+            done: set[tuple[str, str, str]] = set()
+            if cur.fetchone()[0]:
+                cur.execute(f"SELECT video_id, start_key, sent_text_sha256 FROM {TABLE} WHERE question_version = %s", (version,))
+                done = {tuple(r) for r in cur.fetchall()}
+            cur.execute(SPENT_SQL, (STAGE,))
+            spent_tokens = int(cur.fetchone()[0])
+            # The usage log reaches the warehouse later, so the readings already stored count too.
+            cur.execute("SELECT to_regclass(%s)", (TABLE,))
+            if cur.fetchone()[0]:
+                cur.execute(f"SELECT coalesce(sum(input_tokens), 0) FROM {TABLE}")
+                spent_tokens = max(spent_tokens, int(cur.fetchone()[0]))
+        conn.commit()
+        jobs, mismatched = build_jobs(rows, done)
+        if args.limit:
+            jobs = jobs[: args.limit]
+        est_tokens = sum(j.est_tokens for j in jobs)
+        cap = float(args.max_usd)
+        spent = spent_tokens * rate / 1_000_000
+        summary: dict[str, Any] = {
+            "question_version": version, "units_in_scope": len(rows), "already_read": len(rows) - len(jobs) - mismatched,
+            "text_hash_mismatch_skipped": mismatched, "to_read": len(jobs),
+            "to_read_by_kind": _count(j.unit_kind for j in jobs), "estimated_input_tokens": est_tokens,
+            "estimated_usd": round(est_tokens * rate / 1_000_000, 4),
+            "worst_case_usd_if_every_attempt_billed": round(est_tokens * MAX_ATTEMPTS * rate / 1_000_000, 4),
+            "spent_before_usd": round(spent, 4), "cap_usd": cap, "rate_usd_per_1m": rate, "read": 0, "failed": 0,
+            "input_tokens": 0, "stopped": None,
+        }
+        logger.info("{}", json.dumps(summary, indent=1))
+        if args.dry_run:
+            return summary
+
+        with JevClient(model=args.model or None, max_attempts=MAX_ATTEMPTS) as client, ThreadPoolExecutor(
+            max_workers=args.workers
+        ) as pool:
+            batch = max(args.workers * 4, 1)
+            for start in range(0, len(jobs), batch):
+                chunk = jobs[start : start + batch]
+                worst = sum(j.est_tokens for j in chunk) * MAX_ATTEMPTS * rate / 1_000_000
+                if spent + worst > cap:
+                    summary["stopped"] = f"budget: ${spent:.4f} spent, next batch could add ${worst:.4f}, cap ${cap}"
+                    logger.error("Stopping before the cap: {}", summary["stopped"])
+                    break
+                futures = [pool.submit(ask, client, j) for j in chunk]
+                stop: JevError | None = None
+                for j, fut in zip(chunk, futures):
+                    try:
+                        resp = fut.result()
+                    except JevError as exc:
+                        # A failed request is counted as if it had been billed, so the cap holds whatever Jev charges.
+                        spent += j.est_tokens * MAX_ATTEMPTS * rate / 1_000_000
+                        summary["failed"] += 1
+                        if exc.status_code in STOP_STATUSES:
+                            stop = exc
+                        else:
+                            logger.warning("{} {}: {}", j.video_id, j.start_key, exc)
+                        continue
+                    with conn.cursor() as cur:
+                        cur.execute(UPSERT_SQL, reading_row(j, resp, version))
+                    conn.commit()
+                    summary["read"] += 1
+                    summary["input_tokens"] += resp.input_tokens or j.est_tokens
+                    spent += (resp.input_tokens or j.est_tokens) * rate / 1_000_000
+                if stop is not None:
+                    summary["stopped"] = f"Jev {stop.status_code}: {stop}"
+                    logger.error("Stopping cleanly: {}", stop)
+                    break
+        summary["spent_after_usd"] = round(spent, 4)
+        logger.success("{}", json.dumps({k: summary[k] for k in ("read", "failed", "input_tokens", "spent_after_usd", "stopped")}))
+        return summary
+    finally:
+        conn.close()
+
+
+def _count(values: Any) -> dict[str, int]:
+    out: dict[str, int] = {}
+    for v in values:
+        out[v] = out.get(v, 0) + 1
+    return dict(sorted(out.items()))
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--state", help="two-letter state code: read every current unit of this state")
+    parser.add_argument("--unit-ids-file", help="read only these reading_unit_id values (one per line)")
+    parser.add_argument("--database-url", default="", help="Postgres URL (default: OPEN_NAVIGATOR_DATABASE_URL)")
+    parser.add_argument("--dry-run", action="store_true", help="count the units and estimate tokens; call nothing")
+    parser.add_argument("--max-usd", type=float, default=0.25, help="hard cap for this stage, all runs included")
+    parser.add_argument("--limit", type=int, default=0, help="read at most this many units")
+    parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--model", default="", help="Jev model (default: the client's)")
+    args = parser.parse_args(argv)
+    if not args.state and not args.unit_ids_file:
+        parser.error("give --state or --unit-ids-file")
+    run(args)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
