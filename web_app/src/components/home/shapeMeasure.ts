@@ -6,6 +6,7 @@
  */
 import { bandSides, speakersOf, type Stance, type StanceCounts } from '../../utils/boxSplit'
 import type { TopicAreaReading, TopicCompare, TopicNeutral, TopicSide } from '../../api/topics'
+import type { ColourWords } from '../../utils/allQuestionsWords'
 import { BOX_COLORS, OFFICIAL_COLORS, leanFill, officialBands } from './storyColors'
 import type { StateStance } from './StoryStatesMap'
 import { HOUSE_THEME } from '../../utils/houseTheme'
@@ -484,6 +485,15 @@ export function sidedKpiFor(o: {
   if (!a || a.meetings_read <= 0) return { value: '—', label: `${officials ? 'officials’' : 'public’s'} side not read yet · ${o.place}` }
   const sided = Math.max(0, a.for_meetings) + Math.max(0, a.against_meetings) + Math.max(0, a.split_meetings)
   return { value: fmt(sided), label: `where ${officials ? 'voting officials' : 'the public'} took a side · ${o.place}` }
+}
+
+/**
+ * #2944: the words beside the card's red and teal counts. With one question chosen they are "against" and "for" that question;
+ * under All questions the counts are colour sides (teal can mean against, as on plate readers), so they take the legend's
+ * own short words for the topic.
+ */
+export function sideRowWords(colourWords: ColourWords | null | undefined): { red: string; teal: string } {
+  return colourWords ? { red: colourWords.redShort, teal: colourWords.tealShort } : { red: 'against', teal: 'for' }
 }
 
 /** The swatch colours of the callout's side rows: the map's own against and for colours. */
