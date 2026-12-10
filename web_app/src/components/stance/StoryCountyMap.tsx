@@ -52,8 +52,8 @@ import { useChartWidth } from './useChartWidth'
 import { pickInsight, type InsightInput } from '../../utils/chartInsight'
 import { drillThen, frameOfBounds } from '../../utils/heroZoom'
 import ChartFrame, { Swatch, type LegendItem } from '../chart/ChartFrame'
-import { splitCountyKey } from './countyMapKey'
-import { countyShade, keepsCountyShading, meetingsKey, meetingsShade, sideRowWords } from '../home/shapeMeasure'
+import { splitCountyKey, withNoSideMeetings } from './countyMapKey'
+import { countyShade, keepsCountyShading, meetingsKey, meetingsNoSideKey, meetingsShade, noSideCountyFill, sideRowWords } from '../home/shapeMeasure'
 import { rollUpCounties } from './countyRollup'
 import { drawableSites, featCentre, scaledUnit, siteKey, zoomFactor, zoomHelps, zoomSplits, zoomToBox, type MapSite, type SiteBox } from './siteMarkers'
 import { SHELTER_PRIVACY_NOTE, layerNote, ownLayer, resolveLayer, type MapLayer, type PickableLayer, type UnplacedSplit } from './mapLayer'
@@ -504,11 +504,12 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     if (!hasSides) return meetingsShade(n, max)
     const side = sides[i]
     const id = grid.dots[i]!.id
-    // #2449 (owner, 8 Dec 2026: "green if for and red if against and gray if neither"): a county is for, against, the one
-    // grey (meetings, no side leads), or the light base with no meetings. No graded greys, plum or light tints.
+    // #2449 (owner, 8 Dec 2026: "green if for and red if against"): a county is for or against; #2952: any other county
+    // shades by its meetings on the blue no-side ramp, or the light base with none. No plum or graded greys.
     if (side === 'for' || side === 'against') return countyShade(side, n ?? 0, restrict)
     if (!positionReading && n && n > 0 && (leans.get(id)?.public_against_meetings ?? 0) > 0) return BOX_COLORS.against
-    return countyShade(null, n ?? 0, restrict)
+    // #2952: no side of its own: shade by its meetings, so a few sided counties never hide the rest.
+    return noSideCountyFill(n, max)
   }
   const compareMode = positionReading?.compare ?? 'all'
   const officialsOk = positionReading?.divergence?.officials_validated === true
@@ -774,7 +775,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     shown === 'comments' && !hasSides
       ? { key: [...placeRows, ...meetingsKey(subjectWords, max)], reading: [] as LegendItem[] }
       : shown === 'comments'
-      ? splitCountyKey(commentRows, Boolean(positionReading) || anySide)
+      ? withNoSideMeetings(splitCountyKey(commentRows, Boolean(positionReading) || anySide), meetingsNoSideKey(subjectWords, max))
       : shown === 'sites'
         ? { key: siteKey(siteList), reading: [] as LegendItem[] }
         : { key: placeRows, reading: [] as LegendItem[] }
