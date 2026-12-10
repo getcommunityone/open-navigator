@@ -47,7 +47,7 @@ select
     mo.state_name::text                                                              as state,
     -- a date later than the load date is a wrong source date (#472): unknown is better than wrong
     (case when mo.meeting_date > current_date then null else mo.meeting_date end)::date as meeting_date,
-    (case when p.side in ('for', 'against', 'concerns_only') then p.side end)::text   as side,
+    (case when p.side in ('for', 'against', 'concerns_only', 'asked_question') then p.side end)::text as side,  -- #2991
     p.match_basis::text                                                              as match_basis
 from picked as p
 inner join {{ ref('meeting_openpublica') }} as mo on mo.meeting_id = p.meeting_id

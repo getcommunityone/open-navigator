@@ -133,7 +133,9 @@ op_speakers as (
         'openpublica:' || meeting_id as meeting_key,
         count(distinct speaker_display) filter (where side = 'for')::integer           as speakers_for,
         count(distinct speaker_display) filter (where side = 'against')::integer       as speakers_against,
-        count(distinct speaker_display) filter (where side = 'concerns_only')::integer as speakers_question
+        -- #2991: "Asked a question" counts speakers who asked; one who only raised concerns took no side (neutral).
+        count(distinct speaker_display) filter (where side = 'asked_question')::integer as speakers_question,
+        count(distinct speaker_display) filter (where side = 'concerns_only')::integer  as speakers_neutral
     from (
         select c.meeting_id, c.speaker_display, c.side
         from {{ ref('openpublica_meeting_comment') }} as c
@@ -200,7 +202,7 @@ op_rows as (
         coalesce(s.speakers_for, 0)::integer                    as speakers_for,
         coalesce(s.speakers_against, 0)::integer                as speakers_against,
         coalesce(s.speakers_question, 0)::integer               as speakers_question,
-        0::integer                                              as speakers_neutral,
+        coalesce(s.speakers_neutral, 0)::integer                as speakers_neutral,
         coalesce(v.decisions_with_tally, 0)::integer            as decisions_with_tally,
         (case when coalesce(v.decisions_with_tally, 0) > 0 then v.votes_for end)::integer     as votes_for,
         (case when coalesce(v.decisions_with_tally, 0) > 0 then v.votes_against end)::integer as votes_against,

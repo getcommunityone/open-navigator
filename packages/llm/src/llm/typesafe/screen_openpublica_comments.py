@@ -3,7 +3,9 @@
 Two kinds of question, asked in ONE call per comment so the comment is sent once:
 
 - ``side`` (Choice), only for comments the wording rules left ``unclear`` in ``gold.openpublica_meeting_comment``:
-  ``for`` / ``against`` the item the speaker addressed, ``concerns_only``, or ``no_position``;
+  ``for`` / ``against`` the item the speaker addressed, ``concerns_only``, ``asked_question`` (#2991), or
+  ``no_position``. With ``--include-concerns`` it is also asked of comments the rules called ``concerns_only`` (and of
+  earlier Jev readings), so a question is told apart from a concern;
 - ``vote_<n>`` (Noul), one per candidate vote in the same meeting (``intermediate.int_openpublica_comment__vote_candidate``,
   #2780): the probability that the comment is about that agenda item.
 
@@ -47,8 +49,11 @@ SIDE_QUESTION = choice(
     {
         "for": "They support the item, proposal or action, or urge the body to approve, fund or adopt it.",
         "against": "They oppose it, or urge the body to deny, reject, delay or postpone it.",
-        "concerns_only": "They raise concerns or questions about it without taking a side for or against.",
-        "no_position": "They take no side and raise no concern: an announcement, thanks, a report or an unrelated topic.",
+        "concerns_only": "They raise concerns about it (costs, harms, risks) without taking a side for or against.",
+        # #2991: a question on its own is not a concern.
+        "asked_question": "They ask a question or seek information about it, without taking a side or raising a concern.",
+        "no_position": "They take no side, raise no concern and ask nothing: an announcement, thanks, a report or an "
+                       "unrelated topic.",
     },
 )
 
@@ -116,10 +121,12 @@ def redact(text: str, speaker_name: str | None) -> str:
     return ADDRESS_RE.sub("[address]", out)
 
 
-def build_questions(side: str, candidates: Sequence[Mapping[str, Any]]) -> tuple[dict[str, Any], dict[str, str]]:
-    """The questions for one comment, and which vote each ``vote_<n>`` key stands for."""
+def build_questions(side: str, candidates: Sequence[Mapping[str, Any]],
+                    ask_side: bool | None = None) -> tuple[dict[str, Any], dict[str, str]]:
+    """The questions for one comment, and which vote each ``vote_<n>`` key stands for. The side is asked when the rules
+    left it unclear, or when ``ask_side`` says so (#2991)."""
     questions: dict[str, Any] = {}
-    if side == "unclear":
+    if side == "unclear" if ask_side is None else ask_side:
         questions[SIDE_KEY] = SIDE_QUESTION
     keys: dict[str, str] = {}
     for n, cand in enumerate(candidates, start=1):
@@ -145,13 +152,33 @@ def load_rate() -> dict[str, Any] | None:
     return model_price("jev-", "interactive", load_prices())
 
 
-def select_sql(*, table_exists: bool, limit: int) -> tuple[str, list[Any]]:
+def select_sql(*, table_exists: bool, limit: int, states: Sequence[str] = (),
+               include_concerns: bool = False) -> tuple[str, list[Any]]:
     """Comments whose side is unclear or that have vote candidates, not yet stored; newest meetings first.
-    School-board meetings are left out (AGENTS.md, minors and students)."""
-    stored = (f"AND NOT EXISTS (SELECT 1 FROM {TABLE} j WHERE j.openpublica_meeting_comment_id = g.openpublica_meeting_comment_id)"
-              if table_exists else "")
+    School-board meetings are left out (AGENTS.md, minors and students).
+
+    #2991: ``states`` keeps only those states' meetings. ``include_concerns`` also selects every comment the rules did not
+    call for or against (rule ``concerns_only``, and earlier Jev readings), and skips only those already read under the
+    current question version, so the new ``asked_question`` choice reaches them."""
+    params: list[Any] = []
+    stored = ""
+    if table_exists:
+        if include_concerns:
+            stored = (f"AND NOT EXISTS (SELECT 1 FROM {TABLE} j WHERE j.openpublica_meeting_comment_id = "
+                      "g.openpublica_meeting_comment_id AND j.question_version = %s)")
+            params.append(QUESTION_VERSION)
+        else:
+            stored = (f"AND NOT EXISTS (SELECT 1 FROM {TABLE} j WHERE j.openpublica_meeting_comment_id = "
+                      "g.openpublica_meeting_comment_id)")
+    side_pick = ("NOT (g.side_method = 'rule' AND g.side IN ('for', 'against'))" if include_concerns
+                 else "g.side = 'unclear'")
+    state_pick = ""
+    if states:
+        state_pick = "AND m.state_code = ANY(%s)"
+        params.append([s.upper() for s in states])
     sql = f"""
         SELECT g.openpublica_meeting_comment_id, g.side, s.comment_text, s.speaker_name,
+               (g.side_method = 'rule' AND g.side IN ('for', 'against')) AS rule_sided,
                COALESCE((SELECT json_agg(json_build_object('openpublica_meeting_vote_id', vc.openpublica_meeting_vote_id,
                                                            'item_label', vc.item_label) ORDER BY vc.candidate_rank)
                          FROM intermediate.int_openpublica_comment__vote_candidate vc
@@ -159,15 +186,16 @@ def select_sql(*, table_exists: bool, limit: int) -> tuple[str, list[Any]]:
         FROM gold.openpublica_meeting_comment g
         JOIN intermediate.int_openpublica_comment__speaker s USING (openpublica_meeting_comment_id)
         JOIN gold.meeting_openpublica m ON m.meeting_id = g.meeting_id
-        WHERE (g.side = 'unclear'
+        WHERE ({side_pick}
                OR EXISTS (SELECT 1 FROM intermediate.int_openpublica_comment__vote_candidate vc
                           WHERE vc.openpublica_meeting_comment_id = g.openpublica_meeting_comment_id))
           AND COALESCE(m.body_name, '') !~* '(school|education|student)'
           {stored}
+          {state_pick}
         ORDER BY m.meeting_date DESC NULLS LAST, g.openpublica_meeting_comment_id
         LIMIT %s
     """
-    return sql, [limit]
+    return sql, [*params, limit]
 
 
 class PgStore:
@@ -251,8 +279,10 @@ def ask(client: Any, comment_id: str, state: str, questions: Mapping[str, Any], 
     }
 
 
-def prepare(rows: Sequence[Mapping[str, Any]]) -> list[tuple[Mapping[str, Any], str, dict[str, Any], dict[str, str]]]:
-    """Each sendable comment with its redacted text and questions. Possible minors are dropped here."""
+def prepare(rows: Sequence[Mapping[str, Any]],
+            include_concerns: bool = False) -> list[tuple[Mapping[str, Any], str, dict[str, Any], dict[str, str]]]:
+    """Each sendable comment with its redacted text and questions. Possible minors are dropped here. With
+    ``include_concerns`` (#2991) the side is asked of every comment the rules didn't call for or against."""
     out = []
     for r in rows:
         text = str(r.get("comment_text") or "")
@@ -261,7 +291,9 @@ def prepare(rows: Sequence[Mapping[str, Any]]) -> list[tuple[Mapping[str, Any], 
         cands = r.get("candidates") or []
         if isinstance(cands, str):
             cands = json.loads(cands)
-        questions, keys = build_questions(str(r.get("side") or ""), cands)
+        side = str(r.get("side") or "")
+        ask = (side == "unclear" or not r.get("rule_sided", side in ("for", "against"))) if include_concerns else None
+        questions, keys = build_questions(side, cands, ask)
         if not questions:
             continue
         out.append((r, redact(text, r.get("speaker_name")), questions, keys))
@@ -270,8 +302,10 @@ def prepare(rows: Sequence[Mapping[str, Any]]) -> list[tuple[Mapping[str, Any], 
 
 def run_screen(args: argparse.Namespace, *, store: Store, client_factory: ClientFactory,
                rate: Mapping[str, float] | None) -> dict[str, Any]:
-    sql, params = select_sql(table_exists=store.table_exists(), limit=args.limit)
-    jobs = prepare(store.fetch(sql, params))
+    include_concerns = bool(getattr(args, "include_concerns", False))
+    sql, params = select_sql(table_exists=store.table_exists(), limit=args.limit,
+                             states=_states(getattr(args, "state", None)), include_concerns=include_concerns)
+    jobs = prepare(store.fetch(sql, params), include_concerns=include_concerns)
     est_tokens = sum(estimate_tokens(state, q) for _, state, q, _ in jobs)
     est_cost = cost_usd(est_tokens, rate) if rate else None
     summary: dict[str, Any] = {"selected": len(jobs), "screened": 0, "failed": 0, "input_tokens": 0, "spent_usd": 0.0,
@@ -332,7 +366,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--dry-run", action="store_true", help="count and estimate; no client, no writes")
     p.add_argument("--model", default="")
     p.add_argument("--dsn", "--database-url", dest="dsn", default="")
+    p.add_argument("--state", action="append", default=[], help="state code(s), repeatable or comma-separated (#2991)")
+    p.add_argument("--include-concerns", action="store_true",
+                   help="also read comments the rules called concerns_only, and re-read earlier Jev readings under an "
+                        "older question version, so asked_question is told apart (#2991)")
     return p
+
+
+def _states(values: Sequence[str] | None) -> list[str]:
+    return [s.strip().upper() for v in (values or []) for s in str(v).split(",") if s.strip()]
 
 
 def main(argv: Sequence[str] | None = None) -> int:

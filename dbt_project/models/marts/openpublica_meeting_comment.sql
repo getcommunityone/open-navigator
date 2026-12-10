@@ -17,7 +17,8 @@
     Side, by wording only: support / in favor / urged approval -> for; oppose / against / urged denial / requested
     postponement / "does not support" -> against; both -> unclear; concerns / questions -> concerns_only; else
     unclear. A comment left unclear takes Jev's reading when its probability is 0.8 or more (side_method jev,
-    #2779; no_position is a Jev answer only); below that it stays unclear.
+    #2779; no_position and asked_question are Jev answers only); below that it stays unclear. #2991: a rule
+    concerns_only comment that Jev reads as asked_question at 0.8 or more becomes asked_question (side_method jev).
 
     item_key is the first item / ordinance number, read as in openpublica_meeting_vote; a comment links to the vote on
     the same item_key in the same meeting (vote_link_method item_key); otherwise to the word-match candidate Jev rates
@@ -113,16 +114,23 @@ select
     l.speaker_role::text                                                  as speaker_role,
     l.is_official::boolean                                                as is_official,
     l.item_key::text                                                      as item_key,
+    -- #2991: a comment the rules called concerns_only takes Jev's asked_question at P >= 0.8 (a question is not a
+    -- concern); rule for / against never change.
     (case
+        when l.side = 'concerns_only' and l.side_choice = 'asked_question' and l.side_p >= 0.8 then 'asked_question'
         when l.side <> 'unclear' then l.side
         when l.side_p >= 0.8 then l.side_choice
         else 'unclear'
     end)::text                                                            as side,
     (case
+        when l.side = 'concerns_only' and l.side_choice = 'asked_question' and l.side_p >= 0.8 then 'jev'
         when l.side <> 'unclear' then 'rule'
         when l.side_p >= 0.8 then 'jev'
     end)::text                                                            as side_method,
-    (case when l.side = 'unclear' and l.side_p >= 0.8 then l.side_p end)::double precision as side_confidence,
+    (case
+        when l.side = 'unclear' and l.side_p >= 0.8 then l.side_p
+        when l.side = 'concerns_only' and l.side_choice = 'asked_question' and l.side_p >= 0.8 then l.side_p
+    end)::double precision                                                as side_confidence,
     coalesce(l.exact_vote_id, l.jev_vote_id)::text                        as openpublica_meeting_vote_id,
     (case
         when l.exact_vote_id is not null then 'item_key'

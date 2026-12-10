@@ -126,11 +126,11 @@ models:
       - name: item_key
         data_type: text
       - name: side
-        description: "for, against, concerns_only, no_position (Jev only) or unclear."
+        description: "for, against, concerns_only, asked_question (Jev only, #2991), no_position (Jev only) or unclear."
         data_type: text
         tests:
           - accepted_values:
-              values: ['for', 'against', 'concerns_only', 'no_position', 'unclear']
+              values: ['for', 'against', 'concerns_only', 'asked_question', 'no_position', 'unclear']
       - name: side_method
         description: "rule (wording rules), jev (Jev reading at side_confidence >= 0.8, #2779), or null when unclear."
         data_type: text
@@ -204,12 +204,18 @@ unit_tests:
           - {openpublica_meeting_comment_id: c7, meeting_id: m1, comment_index: 7, speaker_name: 'Ana Luisa Carrillo Tapia', speaker_role: 'Killeen resident', is_official: false, is_person: true, comment_text: 'Ana Luisa Carrillo Tapia (Killeen resident) expressed support for Pasarello.'}
           - {openpublica_meeting_comment_id: c10, meeting_id: m1, comment_index: 10, speaker_name: 'Wendy Hemsley', speaker_role: null, is_official: false, is_person: true, comment_text: 'Wendy Hemsley, an Uppertown resident, urged the Council to approve new housing.'}
           - {openpublica_meeting_comment_id: c11, meeting_id: m1, comment_index: 11, speaker_name: 'Pat Lee', speaker_role: null, is_official: false, is_person: true, comment_text: 'Talked about the pickleball courts.'}
+          - {openpublica_meeting_comment_id: c12, meeting_id: m1, comment_index: 12, speaker_name: 'Rosa Diaz', speaker_role: null, is_official: false, is_person: true, comment_text: 'Raised concerns and asked who will pay for the new water line.'}
+          - {openpublica_meeting_comment_id: c13, meeting_id: m1, comment_index: 13, speaker_name: 'Sam Ortiz', speaker_role: null, is_official: false, is_person: true, comment_text: 'Raised concerns about parking downtown.'}
+          - {openpublica_meeting_comment_id: c14, meeting_id: m1, comment_index: 14, speaker_name: 'Lee Park', speaker_role: null, is_official: false, is_person: true, comment_text: 'Talked about the library hours.'}
       - input: source('bronze', 'bronze_openpublica_comment_jev')
         format: sql
         rows: |
           select 'c3'::text as openpublica_meeting_comment_id, 'against'::text as side_choice, 0.9::double precision as side_p, '{"v41": 0.85, "v9": 0.3}'::jsonb as vote_p
           union all select 'c11', 'for', 0.6, '{"v41": 0.5}'::jsonb
           union all select 'c2', 'for', 0.99, '{"v9": 0.95}'::jsonb
+          union all select 'c12', 'asked_question', 0.9, '{}'::jsonb
+          union all select 'c13', 'for', 0.95, '{}'::jsonb
+          union all select 'c14', 'asked_question', 0.85, '{}'::jsonb
       - input: ref('openpublica_meeting_vote')
         rows:
           - {openpublica_meeting_vote_id: v41, meeting_id: m1, item_key: '2026-41'}
@@ -225,3 +231,7 @@ unit_tests:
         - {openpublica_meeting_comment_id: c7, speaker_display: 'Ana T.', item_key: null, side: for, side_method: rule, openpublica_meeting_vote_id: null, vote_link_method: null}
         - {openpublica_meeting_comment_id: c10, speaker_display: 'Wendy H.', item_key: null, side: for, side_method: rule, openpublica_meeting_vote_id: null, vote_link_method: null}
         - {openpublica_meeting_comment_id: c11, speaker_display: 'Pat L.', item_key: null, side: unclear, side_method: null, openpublica_meeting_vote_id: null, vote_link_method: null}
+        # #2991: a rule concern Jev reads as a question becomes asked_question; Jev never turns a concern into a side
+        - {openpublica_meeting_comment_id: c12, speaker_display: 'Rosa D.', item_key: null, side: asked_question, side_method: jev, openpublica_meeting_vote_id: null, vote_link_method: null}
+        - {openpublica_meeting_comment_id: c13, speaker_display: 'Sam O.', item_key: null, side: concerns_only, side_method: rule, openpublica_meeting_vote_id: null, vote_link_method: null}
+        - {openpublica_meeting_comment_id: c14, speaker_display: 'Lee P.', item_key: null, side: asked_question, side_method: jev, openpublica_meeting_vote_id: null, vote_link_method: null}
