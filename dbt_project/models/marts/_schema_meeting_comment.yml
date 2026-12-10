@@ -132,6 +132,14 @@ models:
         tests:
           - dbt_utils.expression_is_true:
               expression: "~ '^[A-Z][a-z]+( [A-Z]\\.)?$'"
+      - name: same_name_number
+        data_type: int
+        description: >
+          Where two different people in one meeting share a speaker_display_name (John Smith and John Stevens are
+          both "John S."), 1, 2 ... in order of first appearance (#3002), so a page can say "John S. (2nd
+          speaker)" without showing more of the surname. Null when there is no name.
+        tests:
+          - dbt_utils.expression_is_true: {expression: ">= 1"}
       - name: boundary_basis
         data_type: text
         description: "How the comment started and ended, e.g. self_intro>closing, chair_call>pause."
@@ -176,6 +184,14 @@ models:
       - name: meeting_speaker_id
         data_type: text
         description: "The speaker (one per meeting x person; meeting_speaker_position)."
+        constraints: [{type: not_null}]
+      - name: speaker_key
+        data_type: text
+        description: >
+          Counts people (#3002): one per person per meeting, by the whole name heard in their introduction, so two
+          "John S." are two keys. Built from where the person first spoke, never from the name itself. A comment
+          with no name takes meeting_speaker_id. Count people with count(DISTINCT speaker_key), never by
+          speaker_display_name.
         constraints: [{type: not_null}]
       - name: asks_question
         data_type: boolean
