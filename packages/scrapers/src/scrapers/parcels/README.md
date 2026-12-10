@@ -86,6 +86,9 @@ python packages/scrapers/src/scrapers/parcels/extract_parcel_attributes.py \
   --normalize-fields
 ```
 
+Requests identify as `open-navigator`. A 403 or 429 stops the harvest at once with `SourceRefusedError` (exit code 2
+from the CLI); it is never retried. Network errors and 5xx responses are retried a few times, slowly (#2615).
+
 ## Schema standardization
 
 County field names differ (`OWNER_NAME` vs `Owner1` vs `M_OWNER`). Use `--normalize-fields` or extend `field_mappings.py` (`CANONICAL_ALIASES`).
