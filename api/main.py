@@ -555,6 +555,10 @@ app.include_router(data_center_site_points_routes.router, prefix="/api")
 from api.routes import data_center_unit_readings as data_center_unit_readings_routes
 
 app.include_router(data_center_unit_readings_routes.router, prefix="/api")
+# Topic unit readings (#3025): the same map numbers for any topic the unit readings cover.
+from api.routes import topic_unit_readings as topic_unit_readings_routes
+
+app.include_router(topic_unit_readings_routes.router, prefix="/api")
 from api.routes import alpr_camera_points as alpr_camera_points_routes
 
 app.include_router(alpr_camera_points_routes.router, prefix="/api")

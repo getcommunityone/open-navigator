@@ -1841,6 +1841,35 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/topics/{topic_slug}/unit-readings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Topic Unit Readings
+         * @description A state's map numbers for one topic from the unit readings: meetings where the topic came up, and public comments
+         *     about it (for, against, asked a question, no side, unclear), per government.
+         *
+         *     The two are separate counts. Comments reported in Open Publica's AI summary have their own line and are never
+         *     added to the public comments. A meeting that matches no county is in ``unplaced`` and in no place. A speaker is
+         *     counted as public only with evidence (an introduction, a chair's call or an opened comment section), and a reading
+         *     below 0.8 is unclear, never neutral. What "for" and "against" mean depends on the topic.
+         *
+         *     Example:
+         *         GET /api/topics/short-term-rentals/unit-readings?state=AL
+         */
+        get: operations["topic_unit_readings_api_topics__topic_slug__unit_readings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workflow/start": {
         parameters: {
             query?: never;
@@ -3457,7 +3486,7 @@ export interface components {
             available: boolean;
             /**
              * By Place
-             * @description One row per government with at least one meeting where data centers came up. A government whose meetings could not be confirmed as about data centers is counted in the totals' meetings_unclear only.
+             * @description One row per government with at least one meeting where the topic came up. A government whose meetings could not be confirmed as about the topic is counted in the totals' meetings_unclear only.
              */
             by_place?: components["schemas"]["UnitReadingPlace"][];
             /**
@@ -6359,6 +6388,43 @@ export interface components {
             /** Year */
             year: string;
         };
+        /** TopicUnitReadingsResponse */
+        TopicUnitReadingsResponse: {
+            /**
+             * Available
+             * @description False when the state has no unit readings or the table isn't in this database: the counts are then absent, not zero, and the map keeps what it drew before.
+             * @default false
+             */
+            available: boolean;
+            /**
+             * By Place
+             * @description One row per government with at least one meeting where the topic came up. A government whose meetings could not be confirmed as about the topic is counted in the totals' meetings_unclear only.
+             */
+            by_place?: components["schemas"]["UnitReadingPlace"][];
+            /**
+             * Last Read At
+             * @description When the latest paid reading behind these counts was made.
+             */
+            last_read_at?: string | null;
+            /** State */
+            state?: string | null;
+            /** State Code */
+            state_code?: string | null;
+            /**
+             * Topic Id
+             * @description The topic's id; null when the topic has no unit readings here.
+             */
+            topic_id?: number | null;
+            /**
+             * Topic Slug
+             * @description The topic asked for (curated_topics.query_id).
+             */
+            topic_slug: string;
+            /** @description The state's counts: every place plus the unplaced meetings. This includes a place where a meeting only used the words (meetings_unclear), which has no row in by_place. Null when not available. */
+            totals?: components["schemas"]["UnitReadingCounts"] | null;
+            /** @description The state's meetings that match no county, and their comments. In the totals, in no place and in no county. Null when every meeting is placed. */
+            unplaced?: components["schemas"]["UnitReadingCounts"] | null;
+        };
         /** TypeFacet */
         TypeFacet: {
             /** Count */
@@ -6370,7 +6436,11 @@ export interface components {
             /** Subtypes */
             subtypes: components["schemas"]["SubtypeFacet"][];
         };
-        /** UnitReadingCounts */
+        /**
+         * UnitReadingCounts
+         * @description The counts of one place or state for one topic. The data center route's topic is data centers; the topic
+         *     route (``api.routes.topic_unit_readings``, #3025) names its own.
+         */
         UnitReadingCounts: {
             /**
              * Comments Against
@@ -6402,7 +6472,7 @@ export interface components {
             comments_unclear: number;
             /**
              * Discussion Meetings
-             * @description Meetings where data centers came up. Each meeting once.
+             * @description Meetings where the topic came up. Each meeting once.
              * @default 0
              */
             discussion_meetings: number;
@@ -6418,7 +6488,7 @@ export interface components {
             discussion_meetings_youtube: number;
             /**
              * Meetings Unclear
-             * @description Meetings where it is not established that data centers came up; not in discussion_meetings.
+             * @description Meetings where it is not established that the topic came up; not in discussion_meetings.
              * @default 0
              */
             meetings_unclear: number;
@@ -6429,13 +6499,13 @@ export interface components {
             meetings_with_public_comment: number;
             /**
              * Passages Role Unknown Or Official
-             * @description Stretches where data centers came up and the speaker is not established as public.
+             * @description Stretches where the topic came up and the speaker is not established as public.
              * @default 0
              */
             passages_role_unknown_or_official: number;
             /**
              * Public Comments
-             * @description Comments by members of the public about data centers: the five comments_* groups added up.
+             * @description Comments by members of the public about the topic: the five comments_* groups added up.
              * @default 0
              */
             public_comments: number;
@@ -6509,7 +6579,7 @@ export interface components {
             county_geoid?: string | null;
             /**
              * Discussion Meetings
-             * @description Meetings where data centers came up. Each meeting once.
+             * @description Meetings where the topic came up. Each meeting once.
              * @default 0
              */
             discussion_meetings: number;
@@ -6541,7 +6611,7 @@ export interface components {
             longitude?: number | null;
             /**
              * Meetings Unclear
-             * @description Meetings where it is not established that data centers came up; not in discussion_meetings.
+             * @description Meetings where it is not established that the topic came up; not in discussion_meetings.
              * @default 0
              */
             meetings_unclear: number;
@@ -6552,13 +6622,13 @@ export interface components {
             meetings_with_public_comment: number;
             /**
              * Passages Role Unknown Or Official
-             * @description Stretches where data centers came up and the speaker is not established as public.
+             * @description Stretches where the topic came up and the speaker is not established as public.
              * @default 0
              */
             passages_role_unknown_or_official: number;
             /**
              * Public Comments
-             * @description Comments by members of the public about data centers: the five comments_* groups added up.
+             * @description Comments by members of the public about the topic: the five comments_* groups added up.
              * @default 0
              */
             public_comments: number;
@@ -9746,6 +9816,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    topic_unit_readings_api_topics__topic_slug__unit_readings_get: {
+        parameters: {
+            query: {
+                /** @description 2-letter state code. */
+                state: string;
+            };
+            header?: never;
+            path: {
+                topic_slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TopicUnitReadingsResponse"];
                 };
             };
             /** @description Validation Error */

@@ -67,15 +67,18 @@ PLACE_READING_SQL = (
 
 
 class UnitReadingCounts(BaseModel):
-    discussion_meetings: int = Field(0, description="Meetings where data centers came up. Each meeting once.")
+    """The counts of one place or state for one topic. The data center route's topic is data centers; the topic
+    route (``api.routes.topic_unit_readings``, #3025) names its own."""
+
+    discussion_meetings: int = Field(0, description="Meetings where the topic came up. Each meeting once.")
     discussion_meetings_youtube: int = 0
     discussion_meetings_openpublica: int = 0
     meetings_unclear: int = Field(
-        0, description="Meetings where it is not established that data centers came up; not in discussion_meetings."
+        0, description="Meetings where it is not established that the topic came up; not in discussion_meetings."
     )
     meetings_with_public_comment: int = 0
     public_comments: int = Field(
-        0, description="Comments by members of the public about data centers: the five comments_* groups added up."
+        0, description="Comments by members of the public about the topic: the five comments_* groups added up."
     )
     comments_for: int = 0
     comments_against: int = 0
@@ -86,7 +89,7 @@ class UnitReadingCounts(BaseModel):
         0, description="Public comments that ask a question, whatever their side (overlaps for and against)."
     )
     passages_role_unknown_or_official: int = Field(
-        0, description="Stretches where data centers came up and the speaker is not established as public."
+        0, description="Stretches where the topic came up and the speaker is not established as public."
     )
     summary_comments: int = Field(
         0, description="Comments reported in Open Publica's AI summary. Never part of public_comments."
@@ -129,8 +132,8 @@ class DataCenterUnitReadingsResponse(BaseModel):
     )
     by_place: list[UnitReadingPlace] = Field(
         default_factory=list,
-        description="One row per government with at least one meeting where data centers came up. A government whose "
-        "meetings could not be confirmed as about data centers is counted in the totals' meetings_unclear only.",
+        description="One row per government with at least one meeting where the topic came up. A government whose "
+        "meetings could not be confirmed as about the topic is counted in the totals' meetings_unclear only.",
     )
     last_read_at: datetime | None = Field(None, description="When the latest paid reading behind these counts was made.")
 
