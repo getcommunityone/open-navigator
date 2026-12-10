@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
 import { summaryStats } from '../../utils/storySummary'
-import { JOBS_SLUG, SHELTERS_SLUG } from './mapLayer'
+import { HEALTH_SLUG, JOBS_SLUG, SHELTERS_SLUG } from './mapLayer'
 import { useQuery } from '@tanstack/react-query'
 import type { StoryData, StoryScope, StoryScreen, ScreenText, StoryStatus } from '../../utils/dataStory'
 import { chartScopeLabel, contextSourceFor, positionsLoaded, statsScopeNote, storyScopeLabel, storyStats } from '../../utils/dataStory'
@@ -143,6 +143,14 @@ export default function StoryScreenView(p: Props) {
   // without a `reading` (none today) keeps no map.
   const topicId = p.topicId ?? 0
   const topicSubject = p.topicSlug ? (p.topicSlug.replace(/-/g, ' ')) : 'data centers'
+  // #2960: the per-state counts come first and alone (no passages), so the map draws without waiting for the quotes.
+  const nationalCounts = useQuery({
+    queryKey: ['topic-story', topicId, 'states', 0],
+    queryFn: () => fetchTopicStates(topicId, { quotes_per_state: 0 }),
+    enabled: screen.kind === 'overview' && topicId > 0,
+    staleTime: 5 * 60_000,
+    retry: 1,
+  })
   const national = useQuery({
     queryKey: ['topic-story', topicId, 'states', 3],
     queryFn: () => fetchTopicStates(topicId, { quotes_per_state: 3 }),
@@ -171,7 +179,7 @@ export default function StoryScreenView(p: Props) {
     (isOverview && shapes.isPending) ||
     // The map's colors come from the v4 readings (#2042). Until that request has answered or failed, the map is not drawn: with
     // no readings yet it would be drawn in grey and then recolored (#1801).
-    (isOverview && (national.isPending || reading?.loading === true))
+    (isOverview && (nationalCounts.isPending || reading?.loading === true))
   const jobsData = p.data['job-claims'] as JobClaimsResponse | null | undefined
   // Phones (#1337): the Overview opens as a one-glance summary (real facts, a map thumbnail); the full map is one tap on.
   const summary = phone && screen.kind === 'overview' && !text.empty && !text.failed && stats.length > 0 && !mapOpen
@@ -203,7 +211,8 @@ export default function StoryScreenView(p: Props) {
       siteLayer={(p.topicSlug ?? 'data-centers') === 'data-centers'}
       shelterLayer={p.topicSlug === SHELTERS_SLUG}
       jobLayer={p.topicSlug === JOBS_SLUG}
-      byState={national.data?.states}
+      healthLayer={p.topicSlug === HEALTH_SLUG}
+      byState={nationalCounts.data?.states ?? national.data?.states}
       quotes={quotes}
       highlight={scope.stateCode ?? null}
       zoom={scope.stateCode ? { stateCode: scope.stateCode } : null}
@@ -276,7 +285,7 @@ export default function StoryScreenView(p: Props) {
                   // The map, its caption and the counts arrive together, in one short fade (#1328).
                   <div className="map-fade-in">
                     {reading?.v4 && <ReadingScope status={reading.statusLine} />}
-                    {stats.some((s) => s.key === 'meetings') && topicId > 0 && reading && !national.isError ? (
+                    {stats.some((s) => s.key === 'meetings') && topicId > 0 && reading && !nationalCounts.isError ? (
                       mapState ? (
                         // At state scope, the state's counties (#1039) from the v4 place readings (#2042); the state outline when
                         // none of its meetings can be placed. #2304: also when only the map was drilled, with the story a link.

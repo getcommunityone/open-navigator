@@ -51,7 +51,7 @@ import { useTopicReading } from '../hooks/useTopicReading'
 import { topicStateQuotes } from '../utils/topicStateQuotes'
 import StoryStatesMap from '../components/home/StoryStatesMap'
 import TopicCountyMap from '../components/stance/TopicCountyMap'
-import { JOBS_SLUG, SHELTERS_SLUG } from '../components/stance/mapLayer'
+import { HEALTH_SLUG, JOBS_SLUG, SHELTERS_SLUG } from '../components/stance/mapLayer'
 import MapDrillBar from '../components/stance/MapDrillBar'
 import { useMapDrill } from '../hooks/useMapDrill'
 import { MAP_STATE_PARAM } from '../utils/mapDrill'
@@ -325,6 +325,13 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
   )
 
   // The map always shows the whole country (each state its own count); the headline and lists follow the scope.
+  // #2960: the counts that colour the map come on their own (no passages, about 0.2 s); the hover quotes follow and
+  // never hold the map back (the passages took 1 to 6 s).
+  const nationalCounts = useQuery({
+    queryKey: ['topic-story', def.topicId, 'states', 0],
+    queryFn: () => fetchTopicStates(def.topicId, { quotes_per_state: 0 }),
+    staleTime: 5 * 60_000,
+  })
   const national = useQuery({
     queryKey: ['topic-story', def.topicId, 'states', 3],
     queryFn: () => fetchTopicStates(def.topicId, { quotes_per_state: 3 }),
@@ -534,7 +541,8 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
       shelterLayer={def.slug === SHELTERS_SLUG}
       jobLayer={def.slug === JOBS_SLUG}
       cameraLayer={def.slug === 'license-plate-readers'}
-      byState={national.data?.states}
+      healthLayer={def.slug === HEALTH_SLUG}
+      byState={nationalCounts.data?.states ?? national.data?.states}
       quotes={quotes}
       highlight={stateCode}
       // A chosen state is drawn as that state, never the national map (#1316, owner 27 Nov 2026).
@@ -614,7 +622,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
           right: (
             <>
               {v4 && <ReadingScope status={statusLine} />}
-{national.isError ? (
+{nationalCounts.isError && national.isError ? (
                 <p className="stance-nodata" role="status">
                   The map could not be loaded right now.
                 </p>
