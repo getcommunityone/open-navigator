@@ -975,3 +975,10 @@ svg[data-hero-zoom] :is(path, rect, circle, line, polyline, polygon) {
   background: #fff; padding-top: 6px;
 }
 .home-map-bar[data-sticky-bar] .map-drill-bar { margin-bottom: 0.4rem !important; }
+/* #2946 (owner): the map's header row (the figures, the layer toggle, Question and Compare) stays in view too, directly
+   under the Back bar (or the site header on the national map), while the map is in view. Above the map, its pins and
+   the hover card; below the bar. */
+[data-home-map] [data-shape-map] > [data-chart-frame] > .chart-frame-head {
+  position: sticky; top: calc(var(--site-header-h, 0px) + var(--home-map-bar-h, 0px)); z-index: 29;
+  background: #fff; padding-bottom: 4px;
+}
