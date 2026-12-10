@@ -7,7 +7,7 @@ sidebar_label: Topic sides and speakers plan
 # Plan for accurate topic maps with sides, speakers, bodies and confirmed places
 
 **Status:** draft for the owner's decision, 2026-12-10. D1, D3 (Gemini back) and the topic scope are decided (below). Nothing else in
-section 8 starts until the owner has decided D2 to D14 (section 9). The only exception is the Stage 0 safety issues that are already open. This page replaces an external
+section 8 starts until the owner has decided D2 and D4 to D15 (section 9). The only exception is the Stage 0 safety issues that are already open. This page replaces an external
 plan the owner pasted on 2026-12-10. That plan is summarised in [Appendix A](#appendix-a-the-pasted-plan-as-received),
 and section 4 says what happens to each part of it.
 
@@ -32,7 +32,9 @@ questions." Also: "we also need to get the body out of the jurisdiction and conf
   stay as a check and a fallback. The same accuracy gates decide what reaches a map.
 - **Every topic has at least one place to map** (a locations layer, such as data center sites for data centers or
   camera locations for Flock), and **each place is linked to the meetings that mention it** (section 4b).
-- **People and leaders are linked when they are mentioned, not only when they speak** (section 4b). This covers people
+- **People and leaders are linked when they are mentioned, not only when they speak** (section 4b).
+- **The four types of local legislation are cross-referenced** to topics, sub-questions, meetings, places, people and
+  the laws they change (section 4d). This covers people
   in a public role only.
 
 **What the words mean here:**
@@ -465,6 +467,70 @@ Gemini replaces the text routes on a gate only where it scores better. A gate th
 (`attribution_method` = `gemini_audio`), `meeting_jurisdiction_check` (`evidence_kind` = `gemini_heard`),
 `meeting_attribution`, the outcome table and `speaker_proposition_side`.
 
+## 4d. Cross-referencing the four types of local legislation (owner, 2026-12-10)
+
+**The four types.** `gold.local_legislation` holds one row per item per government (#2827,
+`legislative-item-model.md`). Its `item_subtype` has four values (SQL, 12-10):
+
+| Type | Items | Alabama | With a jurisdiction | Passed or enacted |
+| --- | --- | --- | --- | --- |
+| Resolution | 15,487 | 1,199 | 14,828 | 14,581 |
+| Ordinance | 7,789 | 289 | 7,522 | 5,709 |
+| Ordinance amendment | 920 | 17 | 907 | 764 |
+| Rezoning | 401 | 38 | 389 | 296 |
+
+**Already linked:** the meetings that acted on an item. `gold.local_legislation_action` has 20,343 actions from Open
+Publica vote items (17,983 items) and 7,314 from our own meeting analysis, `event_bill` (6,636 items) (SQL, 12-10).
+
+**Not yet linked**, and added by this plan:
+
+1. **Topic and sub-question.** Which Tier 1 topic and which sub-question an item is about.
+   - First, a deterministic match of the topic keywords and the sub-question's item words on the item's title and
+     action text.
+   - Second, the Gemini pass (section 4c): when a meeting's `items` entry carries a citation that normalizes to the same
+     number in the same confirmed jurisdiction, the item takes the topic and sub-question Gemini tied it to.
+   - The titles are often Open Publica's AI-written labels, so G12 checks the links before they are served.
+   - A title-only keyword count today, as a rough starting size (SQL, 12-10):
+
+   | Topic | Ordinance | Amendment | Rezoning | Resolution | Alabama |
+   | --- | --- | --- | --- | --- | --- |
+   | data-centers | 27 | 2 | 1 | 20 | 2 |
+   | license-plate-readers | 3 | 0 | 0 | 15 | 0 |
+   | short-term-rentals | 33 | 1 | 0 | 5 | 5 |
+   | homelessness-and-shelters | 28 | 6 | 0 | 39 | 5 |
+   | traffic-safety | 58 | 5 | 0 | 55 | 23 |
+   | access-to-health-care | 24 | 0 | 0 | 58 | 7 |
+   | jobs-and-workforce | 41 | 3 | 0 | 129 | 40 |
+
+2. **Every meeting that mentions it, not only the vote.** Residents often speak about "Ordinance 2026-14" meetings
+   before it is voted on.
+   - Apply the number rule from `int_local_legislation__mention` to every stored transcript and every Gemini turn, in
+     meetings of the same confirmed jurisdiction.
+   - A meeting page lists the items it mentions. An item page lists every meeting that mentions it, with a jump link to
+     the time and the sides heard there.
+   - **Pay once:** SQL over stored text, at no model cost.
+3. **Outcome checked two ways.** Gemini's item outcome is compared with the recorded action (Open Publica vote or
+   `event_bill`). A conflict is flagged and kept off the map until checked. This gives G8 a second known answer
+   besides minutes.
+4. **By type:**
+   - **Rezoning → the place.** Link the rezoning to the parcel or site it covers, including `data_center_site` when the
+     project name, address or parcel matches. Rezonings are often how a data center site is approved.
+     `decision_nearby_data_center_site` already links decisions to nearby sites. Link to the government's official
+     zoning map where one is published.
+   - **Ordinance amendment → the law it changes.** `int_local_legislation__mention` drops the number of the law being
+     amended today. Keep it as `amends_identifier` and link it to that item when we hold it. Link it to the codified
+     code section too, under AGENTS.md "Public laws": politely, only the chapters a feature needs, the law's text and not
+     the publisher's additions, with the source URL and date, and never for model training.
+   - **Ordinance → the code chapter** it creates, under the same rule.
+   - **Resolution → the company or grant** it approves, through `business_mention` and `topic_company_mention`. Many
+     incentive deals (the jobs `incentive` sub-question) are resolutions.
+5. **People.** The mover, seconder and votes from the Gemini `items` link to `person_meeting_mention` and to
+   roster-confirmed officials (section 4b). Public-role people only.
+
+**Gate G12 (legislation links).** Of served legislation links (topic, sub-question, meeting mention, place, amended law),
+the share a person confirms as right. Set: 50 per type, Alabama first, pooled across states for rezonings and
+amendments, which are rare in Alabama. Bar: at least 90%.
+
 ## 5. Accuracy gates, set before any scale-up
 
 **The eval set.**
@@ -766,6 +832,36 @@ has no `source` column.
   - `role_at_mention`, `evidence_seconds`, `rule_version`, `last_updated_at`.
 - Public-role people only. No row for a private resident, a minor or a student (G10 test).
 
+**`legislation_topic_link`** (new, gold, with a `public` view)
+
+- **Grain:** one row per (legislation item, topic, sub-question).
+- **Primary key:** `legislation_topic_link_id` = md5(`local_legislation_id`, `query_id`, `proposition_slug`).
+- **Foreign keys:** `local_legislation_id` to `local_legislation`. `query_id` to `curated_topics`. `proposition_slug`
+  to `proposition` (nullable).
+- **Columns:** `state_code`, `state`, `link_method` (`keyword` or `gemini_item`), `gate_passed`, `last_updated_at`.
+
+**`legislation_meeting_mention`** (new, gold, with a `public` view)
+
+- **Grain:** one row per (legislation item, recording, passage).
+- **Primary key:** md5(`local_legislation_id`, `video_id`, `passage_index`).
+- **Foreign keys:** `local_legislation_id` to `local_legislation`. `video_id` to `meeting_attribution`.
+- **Columns:**
+  - `state_code`, `state`;
+  - `mention_kind`: `vote`, `discussion` or `public_comment`;
+  - `evidence_seconds`, `jurisdiction_check_status`, `last_updated_at`.
+- Only meetings with `check_status` = `confirmed`.
+
+**`legislation_place_link`** (new, gold)
+
+- **Grain:** one row per (legislation item, place).
+- **Primary key:** md5(`local_legislation_id`, `place_kind`, `place_id`).
+- **Foreign keys:** `local_legislation_id` to `local_legislation`.
+- **Columns:** `place_kind` (`data_center_site`, `parcel` or `zoning_district`), `place_id`, `match_kind`,
+  `gate_passed`.
+
+**`local_legislation`** (existing, extended): `amends_identifier` text, `amends_local_legislation_id` (a nullable
+self foreign key), `code_section_url` and `code_fetched_at`.
+
 **New layer sources (bronze):** `bronze_str_permit`, loaded only from government-published permit lists, and
 `bronze_fars_crash` (NHTSA FARS). Each has a loader in `packages/ingestion` (`python -m ingestion.<source>.load`) and a
 staging model that casts the year to integer.
@@ -775,7 +871,7 @@ staging model that casts the year to integer.
 Each paid issue's Done when includes "cap stated, owner's yes for the run, measured cost recorded". Each issue that
 rebuilds a mart includes "Stage 0 rebuild checklist run and recorded".
 
-1. **New** docs(web_docs): adopt this plan. *Done when* the page is merged with the owner's answers to D1 to D14
+1. **New** docs(web_docs): adopt this plan. *Done when* the page is merged with the owner's answers to D1 to D15
    written in it.
 2. **#3031** (existing) feat(usage): budget cap defaulting to $0. *Done when* a paid run with no cap refuses to start.
 3. **New** chore(ops): Stage 0 rebuild checklist, Jev balance check and Jev table backups. *Done when* the checklist
@@ -865,6 +961,17 @@ rebuilds a mart includes "Stage 0 rebuild checklist run and recorded".
     sides. **Do this first after the Stage 0 budget guard.** *Done when* the smoke test records real output tokens and
     the request shape, the 20-meeting pilot is scored on G1, G3, G4, G5 and G7 against person-confirmed labels beside
     the text routes, and each run's cap, the owner's yes and the measured cost are in the issue.
+40. **New** feat(dbt): `legislation_topic_link` for the four types, by keyword and then by Gemini item citation.
+    *Done when* G12 passes on 50 items per type, and each Tier 1 topic page lists its ordinances, amendments, rezonings
+    and resolutions.
+41. **New** feat(dbt): `legislation_meeting_mention` for every meeting that mentions an item, not only votes. *Done
+    when* G12 passes on 50 Alabama mentions, and item and meeting pages link both ways.
+42. **New** feat(dbt): `amends_identifier` and `legislation_place_link`, linking amendments to the law they change and
+    rezonings to their site or parcel, including `data_center_site`. *Done when* G12 passes on the pooled rezoning and
+    amendment set.
+43. **New** feat(ingestion): codified code sections for Tier 1 ordinances and amendments, under AGENTS.md "Public
+    laws". *Done when* each linked section stores its source URL and date fetched, only the needed chapters are
+    fetched, and nothing is fetched past a bot check.
 
 ## 9. Decisions for the owner
 
@@ -884,6 +991,7 @@ rebuilds a mart includes "Stage 0 rebuild checklist run and recorded".
 | D12 | What gets covered for bodies | Cover city, county, town, planning and school bodies of the confirmed jurisdiction first. Industrial development boards, utility boards and state bodies are named as not covered in the map caption until they are in `governing_body`. |
 | D13 | Locations layers for short-term rentals and traffic safety | FARS fatal crashes for traffic safety now, because it is federal, public domain and national. Short-term rental permit lists city by city, starting where a city publishes one. |
 | D14 | People mentioned | Public-role people only, matched without a model, local coverage growing with rosters. |
+| D15 | Codified code fetching for legislation links | Only the chapters that Tier 1 ordinances and amendments touch, from the government's own site first, then a code publisher, under AGENTS.md "Public laws". |
 
 ## Appendix A. The pasted plan, as received
 
