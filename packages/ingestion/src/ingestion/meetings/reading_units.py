@@ -60,7 +60,8 @@ from ingestion.meetings.comment_segments import (
 )
 from ingestion.youtube.speaker_intros import _MINOR_RE
 
-BUILDER_VERSION = "reading_units/1"
+# 2 (#3025): a window is checked for a possible minor's words, like every other kind.
+BUILDER_VERSION = "reading_units/2"
 TOPIC_SLUG = "data-centers"
 UNIT_KINDS = ("comment", "turn", "op_speaker_turn", "window", "summary_bullet")
 #: Kinds that have a speaker turn, so a classifier may read them. A window is presence only.
@@ -352,6 +353,9 @@ def _window_units(video_id: str, passages: Sequence[Passage], units: Sequence[Un
                 start_key=_start_key(p.start_seconds, f"p:{p.passage_index}"),
                 match_basis="passage",
                 source_ref=f"passage:{p.passage_index}",
+                # A window is sent whole, with no speaker to go by: a child's age, grade or school anywhere in it holds
+                # it back, as for every other kind (#3025 review; before, a window was never checked).
+                possible_minor=_possible_minor(p.text or "", ""),
             )
         )
     return out
