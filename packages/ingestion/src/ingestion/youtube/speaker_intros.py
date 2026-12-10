@@ -35,7 +35,7 @@ from typing import Any, Iterable, Iterator, Optional, Sequence
 
 from loguru import logger
 
-EXTRACTOR_VERSION = "speaker_intros/2"
+EXTRACTOR_VERSION = "speaker_intros/3"
 BRONZE_TABLE = "bronze.bronze_meeting_speaker_intro"
 
 # --------------------------------------------------------------------------------------------------------------------
@@ -86,13 +86,14 @@ PATTERNS: tuple[tuple[str, float, re.Pattern[str]], ...] = (
         ),
     ),
     # The chair calling a speaker: "our next speaker is Jane Doe", "first speaker will be Jane Doe", "next person is
-    # Jane Doe", "next up is Joe", "our next speakers are Jane Doe, followed by ..." (#2967: the first name of a list is
-    # the speaker called now).
+    # Jane Doe", "next up is Jane Doe", "our next speakers are Jane Doe, followed by ..." (#2967: the first name of a
+    # list is the speaker called now). "Next up is ..." also announces agenda items ("next up is ordinance number"),
+    # so that form needs a first and last name (the ``up`` group, checked in find_intros).
     (
         "next_speaker",
         0.5,
         re.compile(
-            rf"\b(?:next|first|last|final)\s+(?:speakers?|person|commenter|caller|card|up)\s+"
+            rf"\b(?:next|first|last|final)\s+(?:speakers?|person|commenter|caller|card|(?P<up>up))\s+"
             rf"(?:is|are|will\s+be|(?:that\s+)?(?:we|i)\s+have(?:\s+is)?)[,:]?\s+{_NAME}",
             re.I,
         ),
@@ -106,7 +107,7 @@ PATTERNS: tuple[tuple[str, float, re.Pattern[str]], ...] = (
         0.5,
         re.compile(
             rf"[.!?>]\s*(?P<name>{_TOK}[ \t]+{_TOK})[,.]?\s+"
-            r"(?:you\s+(?:have|'ll\s+have|will\s+have)\s+(?:two|three|four|five|[2-5])\s+minutes"
+            r"(?P<addr>you\s+(?:have|'ll\s+have|will\s+have)\s+(?:two|three|four|five|[2-5])\s+minutes"
             r"|please\s+unmute|followed\s+by)\b",
             re.I,
         ),
@@ -118,14 +119,16 @@ PATTERNS: tuple[tuple[str, float, re.Pattern[str]], ...] = (
     ),
     # #2967: a self-introduction with no "and I live": "Hi, I'm Jane Doe.", "Good evening, I am Jane Doe", or "I'm Jane
     # Doe" right at a ">>" speaker change. The mart keeps the name only when its first word is a known given name, so
-    # "I'm sorry" or "I'm here" never becomes a name.
+    # "I'm sorry" or "I'm here" never becomes a name. At a bare ">>" (no greeting) one word is not enough ("I'm told",
+    # "I'm pretty sure"): that form needs a first and last name (the ``turn`` group, checked in find_intros).
     (
         "i_am_name",
         0.6,
         re.compile(
             # Between the greeting and "I'm" only a short address ("everyone", "Mayor and council"), never "name"
             # ("hi, my name's Tasha and I'm against ..." is my_name_is, not a name "against").
-            rf"(?:\b(?:hi|hello|hey|good\s+(?:evening|morning|afternoon))\b(?:(?!name)[^.!?>]){{0,60}}?[,.!]?\s+|>>\s*)"
+            rf"(?:\b(?:hi|hello|hey|good\s+(?:evening|morning|afternoon))\b(?:(?!name)[^.!?>]){{0,60}}?[,.!]?\s+"
+            rf"|(?P<turn>>>\s*))"
             rf"(?:i'm|i’m|i\s+am)\s+{_FILLER}{_NAME}",
             re.I,
         ),
@@ -196,6 +199,9 @@ STOPWORDS = frozenset(
     somewhat different similar separate consistent exempt important critical
     followed following running economic development background welcome welcoming presenting addressing regard regards thereof
     not never nothing something anything everything someone anyone everyone nobody somebody anybody
+    ordinance ordinances resolution resolutions committee committees current event events presentation
+    presentations proclamation proclamations consent calendar minutes approval discussion update updates budget
+    report reports department departments division items unfinished told pretty
     mr mrs ms dr miss mister
     """.split()
 )
@@ -210,9 +216,30 @@ _SUFFIX_FIRST_NAMES = frozenset(
     ted fred ned jed ed reed
     """.split()
 )
-# After the first word only a gerund or adjective ends the name ("Jane Doe speaking", "Jane Doe grateful"); a surname
-# such as Reilly, Daly or Kelly stays.
-_NOT_A_SURNAME_SUFFIX = re.compile(r"(?:ing|ful|ous|ness)$")
+# After the first word only a listed gerund or adjective ends the name ("Jane Doe speaking", "Jane Doe grateful"). A
+# suffix rule here cut real surnames (Blanding, Keating, King, Harness), so it is a word list; Reilly, Daly and Kelly
+# stay too.
+_NOT_A_SURNAME = frozenset(
+    """
+    speaking calling representing appearing living residing coming asking talking addressing requesting opposing
+    supporting wanting hoping urging joining attending standing sitting working trying going being having doing
+    saying looking thinking wondering concerning regarding following presenting reading writing bringing giving
+    getting making taking using seeing hearing feeling wishing voting commenting testifying advocating engineering
+    grateful thankful hopeful mindful respectful careful nervous curious anxious serious furious conscious
+    """.split()
+)
+# A word about the speaker's own race, religion, health or other sensitive trait is never a name ("I'm Asian and ...",
+# "hi, I'm Christian"): a match made only of these words is dropped (AGENTS.md, Privacy). With a surname it is a name
+# ("Christian Smith").
+_TRAIT_WORDS = frozenset(
+    """
+    asian black white hispanic latino latina latinx african american mexican indian chinese korean vietnamese
+    filipino arab native indigenous jewish muslim catholic christian baptist mormon atheist gay lesbian queer trans
+    transgender bisexual deaf blind autistic diabetic pregnant homeless sober poor single immigrant
+    haitian cuban dominican jamaican somali ethiopian nigerian pakistani japanese guatemalan salvadoran honduran
+    colombian venezuelan brazilian iranian iraqi syrian afghan palestinian israeli hindu sikh buddhist
+    """.split()
+)
 
 
 def _suffix_filter(tokens: tuple[str, ...]) -> tuple[str, ...]:
@@ -223,9 +250,11 @@ def _suffix_filter(tokens: tuple[str, ...]) -> tuple[str, ...]:
         return ()  # "hi, I'm Jeanette's aunt", "I'm where's": a possessive, not a name
     kept = [tokens[0]]
     for t in tokens[1:]:
-        if _NOT_A_SURNAME_SUFFIX.search(t):
+        if t in _NOT_A_SURNAME:
             break
         kept.append(t)
+    if all(t in _TRAIT_WORDS for t in kept):
+        return ()
     return tuple(kept)
 
 # Said by the speaker in the words after the introduction: suppress the name (minors and students are never named).
@@ -354,6 +383,11 @@ def find_intros(video_id: str, raw_text: str, segments: Any = None) -> list[Spea
                 continue
             if pattern_id == "i_am_live" and len(tokens) < 2:
                 # "I'm frustrated and I live here": a feeling, not a name.
+                continue
+            groups = m.groupdict()
+            if len(tokens) < 2 and (groups.get("up") or groups.get("turn") or groups.get("addr")):
+                # "next up is ordinance ...", ">> I'm told ...", "Haitian again, you have 3 minutes": these forms need
+                # a first and last name left after cleaning.
                 continue
             offset = m.start()
             # End of the last kept name token (the matched group can run on into "and", "here", ...).
