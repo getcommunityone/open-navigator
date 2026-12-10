@@ -2641,8 +2641,9 @@ sources:
         description: >
           One row per meeting considered for unit readings on one topic (#3006), with why it is read or held back:
           status read | duplicate (the same meeting from a second source or channel) | school_board | student_event |
-          other_state | not_a_meeting | no_data_center_item. PK (video_id, topic_slug). Landed by
-          ``python -m ingestion.meetings.reading_units`` (its DDL defines these columns; a test keeps this list in step).
+          other_state | not_a_meeting | no_data_center_item (data centers) | no_topic_item (every other topic).
+          PK (video_id, topic_slug). Landed by ``python -m ingestion.meetings.reading_units`` (its DDL defines these
+          columns; a test keeps this list in step).
           Nothing is deleted: a rebuild overwrites the meeting's row.
         columns:
           - name: video_id

@@ -14,10 +14,10 @@ models:
           - accepted_values:
               values: ['youtube', 'openpublica']
       - name: status
-        description: "read, or why the meeting is held back."
+        description: "read, or why the meeting is held back. A recording that only used the topic's words is no_data_center_item for data centers and no_topic_item for every other topic (#3025)."
         data_tests:
           - accepted_values:
-              values: ['read', 'duplicate', 'school_board', 'student_event', 'other_state', 'not_a_meeting', 'no_data_center_item']
+              values: ['read', 'duplicate', 'school_board', 'student_event', 'other_state', 'not_a_meeting', 'no_data_center_item', 'no_topic_item']
 
   - name: stg_meeting_reading__unit
     description: "#3006: the current units of each meeting. No words and no name. Empty until the builder first runs."
