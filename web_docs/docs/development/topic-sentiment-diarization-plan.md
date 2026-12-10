@@ -6,7 +6,7 @@ sidebar_label: Topic sides and speakers plan
 
 # Plan for accurate topic maps with sides, speakers, bodies and confirmed places
 
-**Status:** draft for the owner's decision, 2026-12-10. D1 and the topic scope are decided (below). Nothing else in
+**Status:** draft for the owner's decision, 2026-12-10. D1, D3 (Gemini back) and the topic scope are decided (below). Nothing else in
 section 8 starts until the owner has decided D2 to D14 (section 9). The only exception is the Stage 0 safety issues that are already open. This page replaces an external
 plan the owner pasted on 2026-12-10. That plan is summarised in [Appendix A](#appendix-a-the-pasted-plan-as-received),
 and section 4 says what happens to each part of it.
@@ -25,6 +25,11 @@ questions." Also: "we also need to get the body out of the jurisdiction and conf
   step on what is stored (section 3, "Pay once").
 - **Health care and jobs get four sub-questions each** (section 4a). Two of the eight reuse readings that already exist
   rather than paying to read the same thing twice.
+- **Gemini is back (owner, 2026-12-10).** "We need to bring gemini back what we are doing is absolutely not working."
+  This reverses the 12-07 "no Gemini" rule. gemini-3.1-flash-lite, in batch, listens to the whole meeting from its public
+  YouTube URL. It returns the diarized transcript with timestamps, each speaker's role, the body and place it hears,
+  the items and outcomes, and sides on the Tier 1 sub-questions, all in one pass (Stage 3, section 4c). The text routes
+  stay as a check and a fallback. The same accuracy gates decide what reaches a map.
 - **Every topic has at least one place to map** (a locations layer, such as data center sites for data centers or
   camera locations for Flock), and **each place is linked to the meetings that mention it** (section 4b).
 - **People and leaders are linked when they are mentioned, not only when they speak** (section 4b). This covers people
@@ -177,13 +182,17 @@ Every number below has a date and a source:
     time, a reply of "sure" was taken as approval for a $25 Jev read (reported). *Lesson: no paid stage runs without a
     budget cap (#3031), the stated amount, and the owner's explicit yes for that run.*
 11. **Gemini.** The keys are billed, not free tier. Five of seven were out of credit on the Dec 4 probe. The owner
-    said "I definitely DO NOT want gemini" (12-07). *Lesson: plan without Gemini.*
+    said "I definitely DO NOT want gemini" on 12-07, about an expensive text rerun on 3.5-flash-lite. *Lesson then:
+    plan without Gemini.* **Reversed 12-10:** three weeks of text-only routes did not give usable speakers or sides,
+    so Gemini audio comes back. All seven keys can see `gemini-3.1-flash-lite` (free `models.get` lookup, 12-10).
+    Their credit is not known until a paid call or AI Studio shows it.
 
 ## 3. Principles this plan follows
 
-- **Free layers first.** These are dbt rules, Open Publica turns, captions and rosters. Jev comes next: it is a
-  classifier, and its rate is $0.042 per million input tokens with free output. That rate is the repo's cached figure
-  in `prices.yaml`, read on 2026-11-15, not a live check. A paid generative model is used only where those fail a gate.
+- **Audio first for speakers, text for checks (owner, 12-10).** Gemini audio is the main source for who spoke, their
+  role and their side (Stage 3). dbt rules, Open Publica turns, captions and rosters cost nothing and are used to
+  check it, to fill gaps and to confirm names. Jev is a classifier at $0.042 per million input tokens (the repo's cached
+  `prices.yaml` figure, not a live check), and is used for cheap rereads of stored text.
 - **Pay once per meeting (owner, 12-10).** Any paid or slow step whose answer does not depend on the topic runs on the
   whole meeting, never only on the passages of the topics in scope today. That covers role per turn (Stage 4), speaker
   naming (Stage 3), the jurisdiction and body check (Stage 1) and any audio pilot (Stage 8). Its output is kept in bronze
@@ -193,7 +202,7 @@ Every number below has a date and a source:
   its issue gives the cost of the wider set beside the Tier-1-only set.
 - **Gates before scale.** No stage widens beyond Alabama data centers until it passes the gates in section 5, on labels
   a person has confirmed.
-- **Every paid run has a cap and a yes.** That covers every Jev run (Stages 1, 4, 5, 6 and 7), any generative call and
+- **Every paid run has a cap and a yes.** That covers every Gemini run (Stage 3), every Jev run (Stages 1, 4, 5, 6 and 7), any other generative call and
   any GPU run. Each one:
   - states its cap in its issue;
   - waits for the owner's explicit yes for that run, in the session that starts it;
@@ -243,7 +252,7 @@ Every number below has a date and a source:
 | --- | --- | --- |
 | Stage 1: Jev triage on captions | **Kept, changed** | Jev already reads captions. Build the free pre-filter the design specifies (design 1.9: no comment cue, no vote words and no decision means cheap questions only) instead of a new gate. Add the "3 chunks or 120 s" signal only if a calibration shows it beats phrase hits. "Jev confidence ≥ 0.70 for topic presence" does not exist today. |
 | "Top 6 + Next 30" (36 topics) | **Changed** | The repo has no such list. It has 7 active topics (`topic_activation.csv`), a 14-topic speaker pilot, and 15 topics with fixture-scored propositions. Together these make 23 distinct topics. One seed, `topic_plan`, records the owner's 30 (D1). |
-| Stage 2: Gemini 3.1 Flash-Lite audio | **Dropped** (unless the owner reverses D3) | The owner banned Gemini for paid runs (12-07), and the keys have no confirmed credit. The plan's audio price is wrong (see below). Reading only the audio of a YouTube URL is not documented. A server-side fetch of YouTube audio is outside the owner's audio exception, which covers 942 data-center videos on Drive. A roster in the prompt is empty for most places, which invites invented names. |
+| Stage 2: Gemini 3.1 Flash-Lite audio | **Kept, changed (owner reversed D3 on 12-10)** | It becomes Stage 3 (section 4c). It reads the whole meeting (pay once), not only meetings that pass a topic gate. It returns verbatim turns, so later topics are reread from stored text, never from audio again. Side is read per sub-question with no "neutral". Names are said only when heard, never guessed from a roster. Residents' full names stay in bronze. The audio price is corrected below. Gemini reads the public YouTube URL itself, so we download and store no audio. |
 | Turns with `s` (name), `role`, `sent` incl. "neutral" | **Changed** | Role is kept. Side is read per sub-question, never per turn. Below 0.8 it is unclear, and it is never "neutral". Residents are served as "First L.", and minors are never named. |
 | Decisions / outcome block | **Kept** as the existing v4 outcome axis | Outcome sits in its own table, apart from side. It is checked against minutes (#1793). |
 | Public vs official side kept separate | **Kept** | This matches the v4 public and officials axes. An official's own side is read only for roster-confirmed officials (#1460), from a roster of the confirmed jurisdiction. |
@@ -387,6 +396,75 @@ Examples: "Commissioner Smith's motion", "the mayor's plan", "Senator Jones wrot
 `place_kind` and 50 person mentions, from Alabama first. Bar: at least 90% for named places and people. "Mentioned near"
 matches are scored separately and served only at 85% or more.
 
+## 4c. The Gemini audio pass (owner, 2026-12-10)
+
+**What it is.** One batch request per meeting to `gemini-3.1-flash-lite`:
+
+- The input is the public YouTube URL with only the audio layer (`processing.content_layers` = `audio`). Google reads
+  the video from YouTube itself, so we download nothing and need no exception to YouTube's terms.
+- The docs do not say whether the audio-only layer works on a YouTube URL. A one-meeting smoke test checks the request
+  shape first. If audio-only is refused, the test measures the video-plus-audio cost before anything else runs.
+- Meetings over 2.5 hours are sent as 2-hour slices (`processing.start_offset` / `end_offset`), so the reply stays under
+  the 65,536 output-token limit. Speaker labels are joined across slices by name and role.
+- `thinking` is off. The prompt version and model are stored with every reply.
+
+**What it returns** (one JSON reply, kept whole in bronze, for the **whole meeting**):
+
+- `turns`: start and end seconds, a speaker label, the name only if it is heard (self-introduction, chair call or roll
+  call, with which), `role` (`official`, `staff`, `public` or `unknown`) and the verbatim text.
+- `meeting`: the body and place it hears named, with the second each is heard, and whether it is a public meeting.
+- `items`: each agenda item or motion, with the time, citation, mover, seconder, vote tally and outcome. Outcome is
+  kept apart from side.
+- `sides`: for each Tier 1 sub-question discussed, each speaker's side (`for`, `against`, `asked_question`, `no_side`
+  or `unclear`), with the second of the evidence. There is no "neutral".
+- `possible_minor` and `individual_case` flags on turns. Flagged turns get no name and no side downstream.
+
+**Prompt rules.**
+
+- Say "unknown" rather than guess a name or role.
+- Use the roster only to spell names that are heard, and only for a confirmed jurisdiction.
+- Never infer a health condition or other sensitive trait.
+- Read sides only for the listed sub-questions, each with its fixed direction.
+
+**Pay once.** The reply holds the verbatim diarized transcript, so:
+
+- a new topic or sub-question is read later from the stored turns as text (Jev or a text model), never by sending the
+  audio again;
+- the first run covers every meeting in the window that passes the free pre-filter on any curated topic, not only Tier
+  1 meetings (section 3).
+
+**Cost (verified prices, 12-10).** Batch audio input is $0.25 per million tokens, and one hour is 115,200 tokens, so
+$0.0288 an hour. Output is $0.75 per million tokens. Output size is **not measured**. At the pasted plan's 21k tokens an
+hour, output is $0.0158 an hour, so about $0.055 for an average 74-minute meeting.
+
+| Run | Meetings | Estimate at 21k output tokens an hour |
+| --- | --- | --- |
+| Smoke test (standard, not batch) | 1 | about $0.10 |
+| Pilot: Alabama data centers | 20 | about $1.10, cap $3 |
+| All Alabama data-center meetings | about 112 | about $6 |
+| Every YouTube meeting with a known length published since 2025-12-01 | 7,666 (SQL, 12-10) | about $420 |
+
+- The smoke test measures real output tokens. Every later line is re-priced from that measurement before it runs.
+- Each run states its cap and gets the owner's yes.
+- Gemini is billed to the Gemini keys, not the Claude credit. The key's credit is checked before each run (on 12-04,
+  keys 1, 3, 4, 6 and 7 were out of credit).
+
+**How we know it works.** The pilot is scored against labels a person has confirmed, side by side with the text
+routes:
+
+- G4 turns, including timestamp drift at 10, 40 and 75 minutes;
+- G5 role;
+- G1 and G3 place and body heard;
+- G7 sides, on the known Alabama data-center comments plus the pooled set.
+
+Gemini replaces the text routes on a gate only where it scores better. A gate that neither passes stays off the map.
+
+**Code.** A new package CLI, `python -m llm.gemini.audio_extract`, reuses the batch plumbing in
+`llm.gemini.batch_backlog`. Its subcommands are `smoke`, `submit`, `collect` and `load`. It writes
+`bronze.bronze_meeting_audio_extract_gemini`. dbt stages the JSON into `meeting_speaker_turn`
+(`attribution_method` = `gemini_audio`), `meeting_jurisdiction_check` (`evidence_kind` = `gemini_heard`),
+`meeting_attribution`, the outcome table and `speaker_proposition_side`.
+
 ## 5. Accuracy gates, set before any scale-up
 
 **The eval set.**
@@ -436,12 +514,12 @@ Jev, generative or GPU line needs its cap, the owner's yes for that run, and its
 | 0. Safety | Whole repo | Budget guard defaulting to $0 (#3031). Check the Jev prepaid balance. Stable ids for paid speaker readings (#3015). Back up the Jev bronze tables, with row counts recorded. Privacy fixes #3003 and #1281. The **rebuild checklist**, used before every rebuild in Stages 1, 3 and 5: merge `origin/main`; compare bronze and gold counts; select named models only, never `+`; back up the Jev and gold tables involved; run the no-shrink guard; `pgrep dbt` so no other build is running. | $0 |
 | 1. Body and jurisdiction | Alabama, all topics | `meeting_jurisdiction_check` rules in dbt. Evidence: override seeds, Open Publica government id, `right_meeting_p`, title, description, channel map, and the place named in the caption opening. Cover the 1,996 Open Publica meetings with no place. Find why `other_state` is 179 and #3008 is 22. Land #3008, #526 and #1771 through override seeds that survive a rebuild. Fill `governing_body` for Alabama places with recordings (#2536). Add Open Publica bodies to `meeting_body`. Add `meeting_attribution`, with body precedence and the `body_not_of_jurisdiction` check. The owner checks G1 to G3. | $0 for rules. An optional Jev check of recordings still unconfirmed costs $0.042 per million input tokens (repo cached rate). Its size depends on how many remain. Cap and yes per run. |
 | 2. Eval set | Alabama places; pooled side sets | `bronze_eval_label` and its loader and scorer. A person reviews the existing AI labels (#3026), including the 184/190 Sonnet-labelled segments. Blind 20% subsets. New labels for G1 to G5 and G7. | $0 in API calls. Use the existing AI drafts for 7 topics × 60 units. Any new AI drafting is generative spend: it needs a token cap and the owner's yes, or it is skipped. |
-| 3. Free diarization | Alabama first, then wherever the source exists | Open Publica speaker numbers and name map in dbt, with only name, basis and status leaving bronze (#2968). YouTube naming from chair calls and `>>` (#2967, PR #3017). Roll-call rule: "Here" or "Present" pairs a speaker with an official, using only the roster of a confirmed jurisdiction (#1472 fills Alabama rosters). Pass G4. | $0 |
+| 3. Gemini audio pass, with free checks | Smoke test on 1 meeting, then 20 Alabama data-center meetings, then all Alabama data-center meetings, then wider | Gemini 3.1 Flash-Lite batch on the whole meeting (section 4c). The free routes run alongside as checks: Open Publica speaker numbers and name map in dbt (#2968), YouTube naming from chair calls and `>>` (#2967, PR #3017), and the roll-call rule (#1472 fills Alabama rosters). Pass G4 and G5, and compare Gemini with the text routes. | Verified prices: about $0.055 a meeting at an unmeasured 21k output tokens an hour. The smoke test measures it. Cap and yes per run. |
 | 4. Role | Pooled set, then Alabama data centers | Jev role for every turn of each meeting read, the whole meeting and not only topic units (pay once). Amend #2990 to try Jev first. Pass G5 on labels a person has confirmed. | Measured: Jev at $0.0083 for 190 items (reported). Cap and yes per run. |
 | 5. Side per sub-question | Alabama data centers (3 propositions), with the pooled set for gates | Fix or hold `data-centers.p3-mitigation`. The unit reader asks for a side per proposition, into a new bronze table. Minors, students, school-board residents and individual cases are never sent. Build `speaker_proposition_side`, then the map from gated, confirmed rows only. Check against the 79-comment list (G9). Merge #3016 after G6, G7 and G10 pass. | The data-center unit run cost $0.025 (reported). A rerun per proposition should be of the same order, but must be measured. Cap and yes per run. |
 | 6. Widen within Alabama | Tier 1 topics in `topic_plan` that have propositions | Rerun Stages 4 and 5 per topic. Health care and jobs stay `presence_only` until their propositions pass fixtures. Merge #3029, then #3039. One count per screen (#3030, #3013, #3018). | The six-topic run cost $0.171 for 4,710 units (reported). Cap and yes per run. |
 | 7. Widen across states | Tier 1, then Tier 2 topics | Build the free pre-filter (design 1.9) first. Then go state by state. Each state batch runs `meeting_jurisdiction_check` and passes G1 on a 50-recording state sample before its sides are read. | The v4 design estimates about $52 to read every linked meeting once (reported, design 1.9). Measure again after the pre-filter. Cap and yes per batch. |
-| 8. Audio pilot (conditional, D4) | 20 Alabama data-center meetings, **if** the Drive audio has them (unverified) | First list the 1,170 Drive audio files (there is no manifest) and count the Alabama data-center meetings among them. Alabama has 68 YouTube data-center videos from 2026 (SQL, 12-10), and the Drive set is national. Then run WhisperX on Colab against the text rules. Score on G4, G5 and timestamp drift at 10, 40 and 75 minutes. Read `gpu_run` and the Colab units before and after. | The Colab rates in `colab-gpu-diarize.md` are community-reported and **unverified**. No Colab run has been measured. Owner's yes per run, after checking the shared balance. |
+| 8. WhisperX fallback (conditional, D4) | Only if Gemini fails G4 or G5 | Run WhisperX on Colab for the same 20 meetings, from the Drive audio within the existing download exception. Score it the same way. Read `gpu_run` and the Colab units before and after. | The Colab rates are community-reported and **unverified**. The owner's yes per run, after checking the shared balance. |
 | 9. Paid generative fallback (conditional) | Only units Jev leaves unclear on a topic that passes its gates | Haiku 5.5 in batch, after #874 lands | Verified: $0.05 in / $0.25 out per million tokens in batch, up to 100k tokens. Measured: the Haiku light scan cost $0.00434 per meeting, interactive. Cap and yes per run. |
 
 **Budget.**
@@ -449,11 +527,13 @@ Jev, generative or GPU line needs its cap, the owner's yes for that run, and its
 - **Claude.** The owner's 12-10 budget rules give an $80 a month Team credit across 4 seats. This cycle's grant is
   used up: the Console showed $40.11 of $40 (reported, 12-10). The next reset is about Dec 29 (reported). Until then
   Stage 9 has no money, and so does any Claude drafting in Stage 2.
+- **Gemini.** Billed per key, separate from the Claude credit. Credit is unknown until a paid call or AI Studio shows
+  it. On 12-04, keys 1, 3, 4, 6 and 7 were out of credit (reported). All seven can see `gemini-3.1-flash-lite` (12-10).
 - **Azure.** The credit is for Databricks and storage only.
 - **Jev.** Jev is billed on a separate TypeSafe prepaid balance. It once ran out of a $25 funded credit in the middle of
   a run (reported). Stage 0 checks the balance, and each Jev run's cap must fit inside it.
-- **Which stages pay.** Stages 1 (optional), 4, 5, 6 and 7 use Jev, which is paid, with a yes per run. Only Stage 2
-  drafting (if approved) and Stage 9 use a generative model.
+- **Which stages pay.** Stage 3 uses Gemini, billed to the Gemini keys. Stages 1 (optional), 4, 5, 6 and 7 use Jev.
+  Stage 2 drafting (if approved) and Stage 9 use Claude. Every one needs a cap and a yes per run.
 
 ## 7. Data contract
 
@@ -481,6 +561,17 @@ has no `source` column.
   `fixture_passed` boolean.
 
 ### Bronze
+
+**`bronze.bronze_meeting_audio_extract_gemini`** (new, written by `python -m llm.gemini.audio_extract load`)
+
+- **Grain:** one row per recording, slice and prompt version.
+- **Primary key:** (`video_id`, `slice_start_seconds`, `prompt_version`, `model`).
+- **Columns:**
+  - `slice_end_seconds`;
+  - `response` jsonb (the whole reply: turns, meeting, items, sides and flags);
+  - `input_tokens`, `output_tokens`, `cost_usd`, `batch_job`, `status`, `extracted_at`.
+- Full names and verbatim text stay here in bronze. Served models apply "First L." and the minor and
+  individual-case suppression.
 
 **`bronze.bronze_eval_label`** (new, written by `python -m llm.eval.labels load`)
 
@@ -754,9 +845,8 @@ rebuilds a mart includes "Stage 0 rebuild checklist run and recorded".
 31. **#1793** (existing) minutes as known answers. *Done when* G8 is reported for data centers.
 32. **New** per-state widening issues, one per state batch. *Done when* the batch passes G1 on a 50-recording state
     sample, and records its cap, the owner's yes and its measured cost.
-33. **#2970** (existing; narrowed, only if D4 is yes) 20-meeting audio pilot. *Done when* the Drive audio is listed
-    with its Alabama data-center count, WhisperX and the text rules are scored side by side on G4, G5 and drift, and
-    `gpu_run`, Colab units and cost are recorded before and after.
+33. **#2970** (existing; narrowed to the WhisperX fallback, only if D4 is yes). *Done when* WhisperX and Gemini are
+    scored side by side on the same 20 meetings, and `gpu_run`, Colab units and cost are recorded before and after.
 34. **New** docs(web_docs): archive or update `meeting-sentiment-design.md`, which still says nothing was run. *Done
     when* the page is fixed or moved to `archive/`.
 35. **New** feat(dbt): extend `place_meeting_mention` to every locations layer, starting with `data_center_site`
@@ -770,6 +860,11 @@ rebuilds a mart includes "Stage 0 rebuild checklist run and recorded".
     on the traffic-safety map with its source in the ⓘ, and `crash_site` mentions are scored in G11.
 38. **New** feat(ingestion): short-term rental layer from government permit lists. *Done when* the cities that publish
     a list are counted (Alabama first), at least one is loaded, and no listing site is scraped.
+39. **New** feat(llm): `python -m llm.gemini.audio_extract` (smoke, submit, collect, load) into
+    `bronze.bronze_meeting_audio_extract_gemini`, with dbt staging into turns, place and body evidence, outcomes and
+    sides. **Do this first after the Stage 0 budget guard.** *Done when* the smoke test records real output tokens and
+    the request shape, the 20-meeting pilot is scored on G1, G3, G4, G5 and G7 against person-confirmed labels beside
+    the text routes, and each run's cap, the owner's yes and the measured cost are in the issue.
 
 ## 9. Decisions for the owner
 
@@ -777,8 +872,8 @@ rebuilds a mart includes "Stage 0 rebuild checklist run and recorded".
 | --- | --- | --- |
 | D1 | Which topics are "the 30" | **Decided 12-10 for Tier 1** (owner: "start with 7"). The pay-once rule keeps wider scope cheap later. **Tier 1:** the 7 active topics, with data centers first: data-centers, license-plate-readers, short-term-rentals, homelessness-and-shelters, traffic-safety, access-to-health-care, jobs-and-workforce. Health care and jobs start `presence_only` until their section 4a sub-questions pass. **Tier 2 candidates (16):** the other 10 speaker-pilot topics (affordable-housing, alcohol-licensing, battery-storage, guns, immigration-and-sanctuary, pickleball, police-staffing, renewable-energy, surveillance-cameras, water-fluoridation), plus the 6 other topics with fixture-scored propositions (bike-lanes, budget, local-taxation, parks-funding, water-sewer-stormwater, zoning-regulations). That makes 23. The owner names the last 7, or accepts 23 for now. |
 | D2 | Who confirms the eval labels. The v4 design says "no staff time for manual hand-coding", but the gates need a person. | The owner reviews AI drafts, plus a blind 20%. **Smallest set for Alabama data centers alone:** G1 100 + 72 negative; G2/G3 50; G4 100; G5 100; G7 about 150 labelled to reach 16 clear per sub-question × 3; the existing 60 data-center units. That is about 630 items, plus G8 once #1793 exists. **The full Tier 1 set** adds about 360 units (6 × 60) and about 100 role turns per extra topic group, so roughly 1,000 to 1,100 items. Time per item is not measured. Time the first 50 and project from that before committing. No volunteers. |
-| D3 | Gemini audio (pasted Stage 2) | Drop it. It conflicts with the 12-07 rule, its real audio input price is double the plan's, and no key has confirmed credit. |
-| D4 | Audio diarization (#2970) and widening the YouTube audio exception | Hold. If the text routes fail G4 or G5, first count the Alabama data-center meetings in the Drive audio. Then run a 20-meeting WhisperX pilot on Colab within the existing exception, with a yes per run after a check of the shared balance. |
+| D3 | Gemini audio | **Decided 12-10: bring it back** as the main extraction path (section 4c). Still open: the yes and cap for the smoke test and the 20-meeting pilot, and which key to bill. |
+| D4 | WhisperX on Colab | Hold as the fallback, only if Gemini fails G4 or G5 on the pilot. |
 | D5 | Role classifier for #2990 | Try Jev first. It matched Haiku at about a quarter of the cost, but only on Sonnet-made labels. Keep it only if it passes G5 on person-confirmed labels. Use Haiku only if Jev fails G5 and the Claude credit allows. |
 | D6 | When the held PRs merge | Follow the stack: #3015 → #3017 (G10 and its 50-turn check) → #3016 (G6, G7, G10) → #3029 (G7 per topic) → #3039. |
 | D7 | Officials' side per sub-question | Use votes and outcome first. Read a per-official side only for roster-confirmed officials of a confirmed jurisdiction (#1460). |
