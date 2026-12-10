@@ -97,3 +97,18 @@ def test_find_text_skips_the_prompt_echo():
         ]
     }
     assert _find_text(raw) == "00:01 | S1 | official | - | Hi."
+
+
+def test_video_times_after_the_first_slice_are_not_offset_twice():
+    clip = "00:10 | S1 | official | - | Call to order.\n29:59 | S2 | public | - | Thank you."
+    video = "34:41 | S1 | official | - | Let's go ahead.\n59:59 | S2 | staff | - | Yes."
+    assert [ln.split(" | ")[0] for ln in absolute_lines(clip, 1800, slice_no=2)] == [
+        "1810",
+        "3599",
+    ]
+    assert [ln.split(" | ")[0] for ln in absolute_lines(video, 1800, slice_no=2)] == [
+        "2081",
+        "3599",
+    ]
+    # the first slice is the same either way
+    assert absolute_lines(clip, 0, slice_no=1)[0].startswith("10 | s1:S1")

@@ -541,24 +541,44 @@ def parse_clock(value: str) -> int | None:
     return hours * 3600 + int(m.group(2)) * 60 + int(m.group(3))
 
 
-def absolute_lines(text: str, slice_start: int, *, slice_no: int) -> list[str]:
+def slice_time_base(times: list[int], slice_start: int, slice_len: int) -> int:
+    """The offset to add to a slice's written times: ``slice_start`` if Gemini wrote clip times, 0 if video times.
+
+    Asked for clip times, gemini-3.1-flash-lite writes video times for every slice after the first (Athens, 12-10:
+    slice 2 starts at 34:41, slice 3 at 60:00). The two readings don't overlap after the first slice, so the slice is
+    read the way most of its times fit: inside [start, start + length] means video time."""
+    if slice_start <= 0 or not times:
+        return slice_start
+    margin = 60
+    as_video = sum(
+        1
+        for t in times
+        if slice_start - margin <= t <= slice_start + slice_len + margin
+    )
+    as_clip = sum(1 for t in times if 0 <= t <= slice_len + margin)
+    return 0 if as_video > as_clip else slice_start
+
+
+def absolute_lines(
+    text: str, slice_start: int, *, slice_no: int, slice_len: int = 1800
+) -> list[str]:
     """Rewrite a slice's 'MM:SS | S1 | role | name | text' lines with absolute seconds and slice-local speaker labels.
 
-    The offset is added here, in code: the model can't add it reliably (#3042 smoke test, 12-10).
-    Output lines are 'abs_sec | s<slice>:<label> | role | name | text'.
-    """
-    out = []
+    Whether to add the slice's offset is decided here, in code, from the times themselves (``slice_time_base``): the
+    model doesn't follow the instruction reliably (#3042, 12-10). Output lines are
+    'abs_sec | s<slice>:<label> | role | name | text'."""
+    rows = []
     for ln in text.splitlines():
         parts = [x.strip() for x in ln.split("|", 4)]
         if len(parts) < 5:
             continue
-        rel = parse_clock(parts[0])
-        if rel is None:
-            continue
-        out.append(
-            f"{slice_start + rel} | s{slice_no}:{parts[1]} | {parts[2]} | {parts[3]} | {parts[4]}"
-        )
-    return out
+        written = parse_clock(parts[0])
+        if written is not None:
+            rows.append((written, parts))
+    base = slice_time_base([w for w, _ in rows], slice_start, slice_len)
+    return [
+        f"{base + w} | s{slice_no}:{p[1]} | {p[2]} | {p[3]} | {p[4]}" for w, p in rows
+    ]
 
 
 def parse_turns(text: str) -> list[Turn]:
@@ -660,8 +680,7 @@ TRANSCRIBE_PROMPT = """Transcribe ALL speech in this clip of a public local gove
 Place: {place}, {state}. Meeting date: {date}. Known officials (only to spell names you hear): {roster}.
 Write one line per turn, nothing else, in this exact format:
 MM:SS | speaker label | role | name | text
-- MM:SS is the time from the START OF THIS CLIP (00:00 is the first second of the clip; the clip is {length} long).
-  Do not add any offset.
+- MM:SS is the time of the turn. (Code reads either the clip's own time or the video's time; just be consistent.)
 - speaker label: S1, S2 ... for distinct voices.
 - role: official, staff, public or unknown. Never guess.
 - name: only if heard (self-introduction, the chair calling them, roll call); else -.
@@ -750,7 +769,11 @@ def run_transcribe(ns: argparse.Namespace) -> int:
             u.get("total_input_tokens"),
             u.get("total_output_tokens"),
         )
-        lines.extend(absolute_lines(text, start, slice_no=start // slice_len + 1))
+        lines.extend(
+            absolute_lines(
+                text, start, slice_no=start // slice_len + 1, slice_len=slice_len
+            )
+        )
     cost = round(tot_in * p["video_in"] / 1e6 + tot_out * p["out"] / 1e6, 4)
     (out_dir / f"transcribe-{stamp}.txt").write_text("\n".join(lines))
     try:
@@ -780,6 +803,40 @@ def run_transcribe(ns: argparse.Namespace) -> int:
                 "file": str(out_dir / f"transcribe-{stamp}.txt"),
             },
             indent=1,
+        )
+    )
+    return 0
+
+
+def run_restitch(ns: argparse.Namespace) -> int:
+    """Rebuild a transcript file from the saved slice replies of one ``transcribe`` run, at no cost."""
+    out_dir = _cache_dir(ns.video_id)
+    raws = sorted(
+        out_dir.glob(f"transcribe-{ns.stamp}-[0-9][0-9][0-9][0-9][0-9]-raw.json")
+    )
+    if not raws:
+        logger.error("No saved slice replies for run {} in {}", ns.stamp, out_dir)
+        return 2
+    slice_len = int(ns.slice_minutes * 60)
+    lines: list[str] = []
+    for raw_path in raws:
+        start = int(raw_path.name.split("-")[-2])
+        text = _find_text(json.loads(raw_path.read_text()))
+        part = absolute_lines(
+            text, start, slice_no=start // slice_len + 1, slice_len=slice_len
+        )
+        logger.info(
+            "slice from {}s: {} turns, first at {}s",
+            start,
+            len(part),
+            part[0].split(" | ")[0] if part else "-",
+        )
+        lines.extend(part)
+    path = out_dir / f"transcribe-{ns.stamp}.txt"
+    path.write_text("\n".join(lines))
+    print(
+        json.dumps(
+            {"video_id": ns.video_id, "turns": len(lines), "file": str(path)}, indent=1
         )
     )
     return 0
@@ -1124,6 +1181,15 @@ def main(argv: list[str] | None = None) -> int:
         required=True,
         help="an 'abs_sec | speaker | role | name | text' file from transcribe",
     )
+    r = sub.add_parser(
+        "restitch",
+        help="rebuild a transcript from one run's saved slice replies (no cost)",
+    )
+    r.add_argument("--video-id", required=True)
+    r.add_argument(
+        "--stamp", required=True, help="the run's stamp, e.g. 20261210T193555Z"
+    )
+    r.add_argument("--slice-minutes", type=float, default=30)
     a = sub.add_parser(
         "analyze",
         help="pass 2: summary, votes and quoted sides from a stored transcript, on Claude",
@@ -1142,6 +1208,8 @@ def main(argv: list[str] | None = None) -> int:
     ns = ap.parse_args(argv)
     if ns.cmd == "analyze":
         return run_analyze(ns)
+    if ns.cmd == "restitch":
+        return run_restitch(ns)
     if ns.cmd == "compare":
         return run_compare(ns)
     if ns.cmd == "smoke":
