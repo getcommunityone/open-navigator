@@ -129,6 +129,11 @@ for a few minutes ([#2383](https://github.com/getcommunityone/open-navigator/iss
 
 Data is at most five minutes behind the database, which only changes at the nightly publish.
 
+The test, `tests/test_api_response_cache_2383.py`, adds a probe route under `/api/topics` to the real app and puts it
+first in the route list. When a built frontend is present (`api/static/index.html`), the app's last route is the SPA
+catch-all, which answers any unmatched `/api/*` path with 404, so a probe added after it would never be reached
+([#2883](https://github.com/getcommunityone/open-navigator/issues/2883)).
+
 ## Settings
 
 All are environment variables. `API_` is the web API; the MCP server reads the same names with `MCP_`.
