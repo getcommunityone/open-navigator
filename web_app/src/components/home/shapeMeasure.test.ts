@@ -403,6 +403,9 @@ describe('the card’s colour words never wrap mid-phrase (#2963)', () => {
     const rows = src.slice(src.indexOf('data-callout-sides'), src.indexOf('not read yet'))
     expect(rows).toMatch(/<dd className="[^"]*flex-wrap[^"]*"/)
     expect((rows.match(/inline-flex items-center gap-1 whitespace-nowrap/g) ?? []).length).toBe(2)
+  })
+})
+
 // #2952: a few sided counties never hide the rest: with sides drawn, a county with no side shades by its meetings.
 describe('counties with no side shade by meetings (#2952)', () => {
   it('shades by meetings, plain with none', () => {
