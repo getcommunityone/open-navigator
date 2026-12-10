@@ -195,7 +195,7 @@ select
           else r.attribution_confidence end)::numeric(3, 2) as attribution_confidence,
     {{ attribution_tier("(case when i.speaker_kind = 'official' and p.rule_key = 'passage_intro_near' then 0.90 when i.speaker_kind = 'official' and p.rule_key = 'passage_intro_window' then 0.60 else r.attribution_confidence end)") }}::text as attribution_tier,
     ('"' || case p.pattern_id
-        when 'my_name_is' then 'my name is' when 'i_am_live' then 'I''m ... I live' when 'i_am_name' then 'hi, I''m ...'
+        when 'my_name_is' then 'my name is' when 'i_am_live' then 'I''m ... I live'
         when 'this_is_from' then 'this is ... from' when 'greeting_name' then 'good evening ... here'
         else 'next speaker is' end || ' ..." at character ' || p.intro_char_offset::text
         || ', ' || p.gap_chars::text || ' characters before the passage'

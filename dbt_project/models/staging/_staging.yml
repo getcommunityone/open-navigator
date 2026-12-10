@@ -3142,13 +3142,13 @@ sources:
           - name: char_offset
             description: "0-based character offset of the introduction in raw_text (= event_documents.content)."
           - name: pattern_id
-            description: "my_name_is | i_am_live | i_am_name (#2967) | this_is_from | greeting_name | next_speaker (any chair call naming the speaker)."
+            description: "my_name_is | i_am_live | this_is_from | greeting_name | next_speaker."
           - name: start_seconds
             description: "Seconds into the recording, when the transcript has timed segments; else null."
           - name: end_seconds
             description: "End of the caption cue holding the last name word; else null."
           - name: confidence
-            description: "Pattern confidence: 0.9 my name is, 0.8 I'm ... I live, 0.6 this is/greeting/hi I'm, 0.5 chair call."
+            description: "Pattern confidence: 0.9 my name is, 0.8 I'm ... I live, 0.6 this is/greeting, 0.5 chair call."
           - name: name_tokens
             description: "Name words as heard, lower-cased (1-3 tokens). Private: never served."
           - name: title_token

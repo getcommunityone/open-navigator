@@ -37,7 +37,7 @@ models:
         description: "Seconds into the recording when the transcript is timed; else null."
         data_type: numeric(10, 3)
       - name: pattern_id
-        description: "my_name_is | i_am_live | i_am_name (#2967) | this_is_from | greeting_name | next_speaker (any chair call naming the speaker)."
+        description: "my_name_is | i_am_live | this_is_from | greeting_name | next_speaker."
         data_type: text
         constraints:
           - type: not_null

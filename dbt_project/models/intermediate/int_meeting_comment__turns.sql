@@ -23,7 +23,6 @@ with seg as (
     select
         f.comment_segment_id, f.video_id, f.comment_index, f.start_seconds, f.end_seconds, f.possible_minor,
         f.is_public_comment, f.intro_name, f.boundary_basis, f.intro_text,
-        lag(f.end_seconds) over (partition by f.video_id order by f.start_seconds, f.comment_index) as prev_end_seconds,
         (case when f.possible_minor then null
               else {{ speaker_display_name("regexp_replace(lower(f.intro_name), '[^a-z]+', '_', 'g')", "null") }}
          end) as own_display_name,
@@ -41,16 +40,8 @@ intro as (
     from seg as s
     inner join {{ ref('meeting_speaker_intro') }} as i
         on i.video_id = s.video_id
-       and (i.start_seconds between s.start_seconds - 2 and s.end_seconds
-            -- #2967: the chair names the speaker just BEFORE the turn ("our next speaker is Jane Doe", "Jane Doe, you
-            -- have three minutes"), up to 20 s before it and never before the previous comment ended.
-            or (i.pattern_id = 'next_speaker'
-                and i.start_seconds >= s.start_seconds - 20 and i.start_seconds < s.start_seconds - 2
-                and i.start_seconds >= coalesce(s.prev_end_seconds, 0) - 1))
-    -- An introduction inside the turn wins (earliest first); else the chair call nearest before it.
-    order by s.comment_segment_id,
-             i.start_seconds < s.start_seconds - 2,
-             case when i.start_seconds < s.start_seconds - 2 then -i.start_seconds else i.start_seconds end
+       and i.start_seconds between s.start_seconds - 2 and s.end_seconds
+    order by s.comment_segment_id, i.start_seconds
 ),
 
 -- No introduction inside the turn: the nearest earlier one within 180 s (about 2,500 characters of speech, the
@@ -110,7 +101,7 @@ ruled as (
             when n.speaker_kind = 'official' and n.name_shown is not null                 then 'official_roster_match'
             when n.name_withheld and (n.speaker_kind is not null or n.own_display_name is not null)
                                                                                            then 'self_intro_name_withheld'
-            when n.speaker_kind = 'resident' and n.pattern_id in ('my_name_is', 'i_am_live', 'i_am_name') then 'self_intro_in_turn'
+            when n.speaker_kind = 'resident' and n.pattern_id in ('my_name_is', 'i_am_live') then 'self_intro_in_turn'
             when n.speaker_kind = 'resident' and n.pattern_id in ('this_is_from', 'greeting_name') then 'self_intro_greeting'
             when n.speaker_kind = 'resident' and n.pattern_id = 'next_speaker'            then 'chair_call_name'
             when n.speaker_kind is null and n.own_display_name is not null and not n.name_withheld then 'self_intro_in_turn'
@@ -184,7 +175,7 @@ select
         when n.rule_key in ('turn_marker_only') then '">>" caption speaker-change'
         when n.rule_key in ('chair_call_turn') then 'the chair''s call (' || split_part(n.boundary_basis, '>', 1) || ')'
         else '"' || coalesce(
-                case when n.pattern_id = 'next_speaker' then 'the chair calls the speaker by name' end,
+                case when n.pattern_id = 'next_speaker' then 'next speaker is' end,
                 substring(lower(n.intro_text) from '^(my name(?:''s| is)|name (?:and|&) address (?:is|are)|i''?m|i am|good (?:evening|morning|afternoon)|this is)'),
                 'introduction') || ' ..."'
         || case when n.rule_key = 'nearest_earlier_intro' then ' ' || round(n.gap_seconds)::int::text || ' s earlier' else '' end
