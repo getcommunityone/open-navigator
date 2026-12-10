@@ -422,15 +422,15 @@ export function countyFills(ids: readonly string[], own: ReadonlyMap<string, rea
 }
 
 /**
- * How many counties carry their own reading: "6 of 67 counties have a reading of their own; the other 61 are grey, Unknown."
+ * How many counties carry their own reading: "6 of 67 counties have a reading of their own; the others are shaded by their meetings (#2952)."
  * Null when there is nothing to say (no counties, or all of them carry their own).
  */
 export function countySourceNote(_stateName: string, fills: ReadonlyMap<string, CountyFill>): string | null {
   const total = fills.size
   const own = [...fills.values()].filter((f) => f.own).length
   if (total === 0 || own === total) return null
-  if (own === 0) return 'No county has a reading of its own yet; every county is grey, Unknown.'
-  return `${fmt(own)} of ${fmt(total)} counties have a reading of their own; the other ${fmt(total - own)} are grey, Unknown.`
+  if (own === 0) return 'No county has a reading of its own yet; counties are shaded by their meetings.'
+  return `${fmt(own)} of ${fmt(total)} counties have a reading of their own; the other ${fmt(total - own)} are shaded by their meetings, plain where none were found.`
 }
 
 
@@ -505,6 +505,31 @@ export function meetingsShade(n: number | null | undefined, max: number): string
   const steps = MEETINGS_RAMP.length
   const k = Math.min(steps - 1, Math.floor(Math.sqrt(Math.min(1, n / max)) * steps))
   return MEETINGS_RAMP[k]!
+}
+
+/**
+ * #2952: on a map that draws sides, a county whose public took no side shades by its real meetings (the same ramp as the
+ * no-sides view), so a few sided counties never hide the rest; a county with no meetings stays the plain base.
+ */
+export function noSideCountyFill(n: number | null | undefined, max: number): string {
+  if (!n || n <= 0 || max <= 0) return MEETINGS_NONE
+  const steps = NO_SIDE_RAMP.length
+  return NO_SIDE_RAMP[Math.min(steps - 1, Math.floor(Math.sqrt(Math.min(1, n / max)) * steps))]!
+}
+
+/**
+ * #2952: the "meetings, no side taken" ramp beside the for and against colours. Blue, from the house light blue
+ * (#7FA6D6), so it never reads as the stance teal ("for") or red ("against").
+ */
+export const NO_SIDE_RAMP: readonly string[] = ['#DCE7F5', '#B8CDEA', '#7FA6D6', '#4F7DB8', '#2C4F8C']
+
+/** #2952: a county fill that is neither for nor against (no reading, or a reading where no side leads). */
+export const isSideless = (fill: { own: boolean; colour: string } | undefined): boolean => !fill || !fill.own || fill.colour === NEITHER_COLOR
+
+/** #2952: the key row for those counties, named with the real range; nothing when no such county has meetings. */
+export function meetingsNoSideKey(subject: string, max: number): LegendItem[] {
+  if (max <= 0) return []
+  return [{ key: 'meetings-ramp', label: `Meetings on ${subject}, no side taken: 1 to ${fmt(max)}`, color: NO_SIDE_RAMP[NO_SIDE_RAMP.length - 1]!, shape: 'ramp', ramp: NO_SIDE_RAMP }]
 }
 
 /** The key for the meetings shading: the ramp itself, named with the real range, and the plain base for none. */
