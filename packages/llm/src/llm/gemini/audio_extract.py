@@ -464,6 +464,45 @@ def run_smoke(ns: argparse.Namespace) -> int:
     return 0
 
 
+def _http(method: str, url: str, *, tries: int = 4, **kw: Any) -> httpx.Response:
+    """One HTTP call to Gemini, retried with backoff when the connection drops (5, 15, 45 s).
+
+    A dropped POST may already have started the interaction, so a retry can pay for one slice twice; that is the
+    price of not losing the run (Birmingham, 12-10: the connection closed mid-reply on slice 4)."""
+    for attempt in range(1, tries + 1):
+        try:
+            return httpx.request(method, url, **kw)
+        except httpx.TransportError as err:
+            if attempt == tries:
+                raise
+            wait = 5 * 3 ** (attempt - 1)
+            logger.warning(
+                "{} {} failed ({}); retry {} of {} in {}s",
+                method,
+                url.split("/")[-1],
+                err,
+                attempt,
+                tries - 1,
+                wait,
+            )
+            time.sleep(wait)
+    raise AssertionError("unreachable")
+
+
+def saved_slice(out_dir: Path, start: int) -> dict[str, Any] | None:
+    """A completed reply for this slice from an earlier run of the same video, so a rerun doesn't pay again."""
+    for path in sorted(
+        out_dir.glob(f"transcribe-*-{start:05d}-raw.json"), reverse=True
+    ):
+        try:
+            raw = json.loads(path.read_text())
+        except (OSError, ValueError):
+            continue
+        if raw.get("status") == "completed" and _find_text(raw).strip():
+            return raw
+    return None
+
+
 def _poll(
     first: dict[str, Any],
     key: str,
@@ -480,7 +519,8 @@ def _poll(
     ):
         time.sleep(every)
         waited += every
-        r = httpx.get(
+        r = _http(
+            "GET",
             f"{INTERACTIONS_URL}/{state['id']}",
             headers={"x-goog-api-key": key},
             timeout=60,
@@ -739,23 +779,29 @@ def run_transcribe(ns: argparse.Namespace) -> int:
                 {"type": "text", "text": prompt},
             ],
         }
-        r = httpx.post(
-            INTERACTIONS_URL,
-            headers={"x-goog-api-key": key, "Content-Type": "application/json"},
-            json=body,
-            timeout=120,
-        )
-        if r.status_code != 200:
-            logger.error(
-                "slice {}-{}: HTTP {}: {}", start, end, r.status_code, r.text[:400]
+        reused = saved_slice(out_dir, start)
+        if reused is not None:
+            raw = reused
+            logger.info("slice {}-{}s: reusing the reply already paid for", start, end)
+        else:
+            r = _http(
+                "POST",
+                INTERACTIONS_URL,
+                headers={"x-goog-api-key": key, "Content-Type": "application/json"},
+                json=body,
+                timeout=120,
             )
-            return 1
-        raw = _poll(r.json(), key, out_dir / f"transcribe-{stamp}-poll.json")
+            if r.status_code != 200:
+                logger.error(
+                    "slice {}-{}: HTTP {}: {}", start, end, r.status_code, r.text[:400]
+                )
+                return 1
+            raw = _poll(r.json(), key, out_dir / f"transcribe-{stamp}-poll.json")
         (out_dir / f"transcribe-{stamp}-{start:05d}-raw.json").write_text(
             json.dumps(raw, indent=1)
         )
         text = _find_text(raw)
-        u = raw.get("usage") or {}
+        u = (raw.get("usage") or {}) if reused is None else {}
         tot_in += int(u.get("total_input_tokens") or 0)
         tot_out += int(u.get("total_output_tokens") or 0) + int(
             u.get("total_thought_tokens") or 0
@@ -791,20 +837,17 @@ def run_transcribe(ns: argparse.Namespace) -> int:
     except Exception as err:  # noqa: BLE001 - usage logging must never lose the paid reply
         logger.warning("Usage row not written: {}", err)
     words = sum(len(t.text.split()) for t in parse_turns("\n".join(lines)))
-    print(
-        json.dumps(
-            {
-                "video_id": ns.video_id,
-                "turns": len(lines),
-                "words": words,
-                "input_tokens": tot_in,
-                "output_tokens": tot_out,
-                "cost_usd": cost,
-                "file": str(out_dir / f"transcribe-{stamp}.txt"),
-            },
-            indent=1,
-        )
-    )
+    ns.result = {
+        "video_id": ns.video_id,
+        "turns": len(lines),
+        "words": words,
+        "input_tokens": tot_in,
+        "output_tokens": tot_out,
+        "cost_usd": cost,
+        "file": str(out_dir / f"transcribe-{stamp}.txt"),
+    }
+    (out_dir / f"transcribe-{stamp}.json").write_text(json.dumps(ns.result, indent=1))
+    print(json.dumps(ns.result, indent=1))
     return 0
 
 
@@ -837,6 +880,135 @@ def run_restitch(ns: argparse.Namespace) -> int:
     print(
         json.dumps(
             {"video_id": ns.video_id, "turns": len(lines), "file": str(path)}, indent=1
+        )
+    )
+    return 0
+
+
+def run_batch(ns: argparse.Namespace) -> int:
+    """Run transcribe, compare and analyze for each meeting in a JSON list, stopping before the total passes the cap.
+
+    Each meeting is ``{"video_id", "place", "state", "date", "minutes"}``. Before a meeting starts, its worst case
+    (Gemini estimate plus Haiku and a Sonnet re-run at the output cap) must fit in what is left of ``--cap-usd``;
+    otherwise the run stops there. A meeting whose transcript fails the caption check is still analysed and marked, so
+    the result can be looked at. Progress is written to ``--out`` after every meeting, so a stopped run loses nothing.
+    """
+    from llm.claude import meeting_pass2 as p2
+
+    meetings = json.loads(Path(ns.meetings).read_text())
+    out_path = Path(ns.out)
+    done: list[dict[str, Any]] = (
+        json.loads(out_path.read_text()) if out_path.exists() else []
+    )
+    # A meeting that didn't finish runs again; its saved slices are reused and counted again there, so drop its row
+    done = [d for d in done if d.get("status") in ("passed", "failed_checks")]
+    finished = {d["video_id"] for d in done}
+    spent = round(sum(d.get("cost_usd") or 0 for d in done), 4)
+    p = PRICES["interactive"]
+    for m in meetings:
+        if m["video_id"] in finished:
+            continue
+        secs = m["minutes"] * 60
+        gem = (
+            secs * VIDEO_TOKENS_PER_SECOND * p["video_in"] / 1e6
+            + (secs / 3600) * 40_000 * p["out"] / 1e6
+        )
+        # about 6-7 prompt tokens a second of meeting (Athens: 45k for 124 min; Birmingham: 86k for 210 min)
+        prompt_tokens = int(secs * 8)
+        claude = p2.estimate_usd(p2.DEFAULT_MODEL, prompt_tokens) + p2.estimate_usd(
+            p2.ESCALATION_MODEL, prompt_tokens
+        )
+        if spent + gem + claude > ns.cap_usd:
+            logger.warning(
+                "Stopping before {}: ${:.3f} spent, worst case ${:.3f} more would pass the ${:.2f} cap",
+                m["video_id"],
+                spent,
+                gem + claude,
+                ns.cap_usd,
+            )
+            break
+        row: dict[str, Any] = {**m, "status": "started", "cost_usd": 0.0}
+        base = {
+            "video_id": m["video_id"],
+            "place": m["place"],
+            "state": m["state"],
+            "date": m["date"],
+        }
+        t_ns = argparse.Namespace(
+            **base,
+            minutes=m["minutes"],
+            slice_minutes=30,
+            roster=[],
+            key=ns.key,
+            cap_usd=gem * 1.5 + 0.01,
+        )
+        try:
+            code = run_transcribe(t_ns)
+        except (httpx.HTTPError, RuntimeError, ValueError) as err:
+            logger.error("{}: transcribe stopped: {}", m["video_id"], err)
+            code = 9
+        if code != 0 or not getattr(t_ns, "result", None):
+            row["status"] = f"transcribe_failed_{code}"
+            done.append(row)
+            out_path.write_text(json.dumps(done, indent=1))
+            logger.error(
+                "{}: transcribe failed ({}); skipping it (a rerun reuses its saved slices)",
+                m["video_id"],
+                code,
+            )
+            continue
+        row["cost_usd"] += t_ns.result["cost_usd"]
+        row["transcript"] = t_ns.result["file"]
+        c_ns = argparse.Namespace(
+            video_id=m["video_id"], transcript=t_ns.result["file"]
+        )
+        run_compare(c_ns)
+        cmp = getattr(c_ns, "result", None) or {}
+        row["compare"] = {
+            k: cmp.get(k)
+            for k in (
+                "word_recall",
+                "match_rate",
+                "passed",
+                "median_offset_seconds_before_snap",
+            )
+        }
+        transcript = cmp.get("snapped_file") or t_ns.result["file"]
+        a_ns = argparse.Namespace(
+            **base,
+            transcript=transcript,
+            model=p2.DEFAULT_MODEL,
+            effort="medium",
+            no_escalate=False,
+            # Claude may use whatever the batch has left: the per-meeting figure above is only an estimate
+            cap_usd=round(ns.cap_usd - spent - row["cost_usd"], 4),
+        )
+        code = run_analyze(a_ns)
+        report = getattr(a_ns, "result", None) or {}
+        row["cost_usd"] = round(row["cost_usd"] + (report.get("cost_usd") or 0), 5)
+        row["model_used"] = report.get("model_used")
+        row["report"] = str(_cache_dir(m["video_id"])) if report else None
+        row["status"] = {0: "passed", 1: "failed_checks"}.get(
+            code, f"analyze_stopped_{code}"
+        )
+        done.append(row)
+        spent = round(spent + row["cost_usd"], 4)
+        out_path.write_text(json.dumps(done, indent=1))
+        logger.success(
+            "{} {}: {} for ${:.4f}; total ${:.4f} of ${:.2f}",
+            m["place"],
+            m["date"],
+            row["status"],
+            row["cost_usd"],
+            spent,
+            ns.cap_usd,
+        )
+        if code not in (0, 1):
+            logger.error("Stopping: analyze ended with code {}", code)
+            return 1
+    print(
+        json.dumps(
+            {"meetings": len(done), "spent_usd": spent, "out": str(out_path)}, indent=1
         )
     )
     return 0
@@ -899,6 +1071,7 @@ def run_compare(ns: argparse.Namespace) -> int:
     path.with_name(path.stem + "-compare.json").write_text(
         json.dumps(metrics, indent=1)
     )
+    ns.result = metrics
     print(json.dumps(metrics, indent=1))
     return 0 if metrics["passed"] else 1
 
@@ -1098,6 +1271,7 @@ def run_analyze(ns: argparse.Namespace) -> int:
     }
     report_path = out_dir / f"{p2.PROMPT_VERSION}-{stamp}-report.json"
     report_path.write_text(json.dumps(report, indent=1, ensure_ascii=False))
+    ns.result = report
     brief = {
         k: report[k]
         for k in (
@@ -1181,6 +1355,22 @@ def main(argv: list[str] | None = None) -> int:
         required=True,
         help="an 'abs_sec | speaker | role | name | text' file from transcribe",
     )
+    b = sub.add_parser(
+        "batch",
+        help="transcribe, compare and analyze a list of meetings under one cost cap",
+    )
+    b.add_argument(
+        "--meetings",
+        required=True,
+        help='JSON list of {"video_id","place","state","date","minutes"}',
+    )
+    b.add_argument(
+        "--out",
+        required=True,
+        help="progress file; a rerun skips meetings already finished",
+    )
+    b.add_argument("--key", default="GEMINI_API_KEY_1")
+    b.add_argument("--cap-usd", type=float, required=True)
     r = sub.add_parser(
         "restitch",
         help="rebuild a transcript from one run's saved slice replies (no cost)",
@@ -1210,6 +1400,8 @@ def main(argv: list[str] | None = None) -> int:
         return run_analyze(ns)
     if ns.cmd == "restitch":
         return run_restitch(ns)
+    if ns.cmd == "batch":
+        return run_batch(ns)
     if ns.cmd == "compare":
         return run_compare(ns)
     if ns.cmd == "smoke":

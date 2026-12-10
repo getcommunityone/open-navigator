@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<meta name="claude:search" content="A review page of local government meetings read end to end. Each meeting shows its summary, the agenda items and how they were decided, and what members of the public argued, with every vote and quote linked to that second of the meeting video. A timeline strip at the top draws each meeting at its true length with a dot for every quoted side. Also called a meeting docket, minutes review or council meeting tracker.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a clerk's docket, read by the person who built the pipeline and needs to trust it
+   IDEA a council meeting docket: each meeting a ruled sheet, outcomes stamped, residents' words quoted with the tape time
+   PICTURE meeting timelines: every meeting a bar at true length, a dot at each quoted side, each dot plays that moment
+   COLOUR stone ground, black ink, white sheets; blue for, brick against, ochre asked a question
+   TYPE Schibsted Grotesk 800 titles + Schibsted Grotesk text
+   LAYOUT finding and figures across the top, timelines full width beneath, then one sheet per meeting; phone stacks */
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#111,#eceae6);--mute:light-dark(#5b5750,#a8a39b);--sheet:light-dark(#fff,#211e1b);--rule:light-dark(#d2cdc5,#3a352f);--for:light-dark(#1d4ed8,#7aa2ff);--against:light-dark(#c8371e,#ff7a5c);--ask:light-dark(#a86a00,#e8b04a);--track:light-dark(#d9d4cc,#2e2a25)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-weight:800;font-size:clamp(32px,5vw,50px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+h2{font-weight:800;font-size:24px;line-height:1.15;letter-spacing:-.01em;margin:0}
+h3{font-size:16px;margin:22px 0 8px}
+.lede{font-size:18px;max-width:62ch;margin:0}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:12px;margin-top:22px}
+.fig1{background:var(--sheet);border:1px solid var(--rule);padding:12px 14px}
+.fig1 b{display:block;font-size:clamp(26px,3.4vw,34px);font-weight:800;line-height:1.1;white-space:nowrap}
+.fig1 span{color:var(--mute);font-size:14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0 0}
+.chip{font:inherit;font-size:14px;min-height:40px;padding:6px 14px;border:1px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.chip:focus-visible,a:focus-visible{outline:3px solid var(--for);outline-offset:2px}
+.tl{background:var(--sheet);border:1px solid var(--rule);padding:16px clamp(12px,2vw,20px);margin-top:18px}
+.key{display:flex;flex-wrap:wrap;gap:16px;font-size:14px;color:var(--mute);margin-bottom:10px}
+.key i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.row{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr);gap:12px;align-items:center;padding:7px 0;border-top:1px solid var(--rule)}
+.row:first-of-type{border-top:0}
+.row a.lab{color:var(--ink);text-decoration:none;font-size:14px;line-height:1.25}
+.row a.lab small{display:block;color:var(--mute)}
+.bar{position:relative;height:22px}
+.bar .len{position:absolute;left:0;top:9px;height:4px;background:var(--track)}
+.bar a.dot{position:absolute;top:3px;width:16px;height:16px;margin-left:-8px;border-radius:50%;border:2px solid var(--sheet)}
+.bar .mins{position:absolute;top:2px;font-size:13px;color:var(--mute);padding-left:8px;white-space:nowrap}
+.f{background:var(--for)}.a{background:var(--against)}.q{background:var(--ask)}
+.sheet{background:var(--sheet);border:1px solid var(--rule);padding:clamp(16px,2.5vw,28px);margin-top:18px}
+.head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 20px;align-items:baseline}
+.meta{color:var(--mute);font-size:14px}
+.badge{font-size:13px;padding:2px 8px;border:1px solid var(--rule);white-space:nowrap}
+.badge.bad{border-color:var(--against);color:var(--against)}
+.sum{max-width:72ch;margin:12px 0 0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{text-align:left;font-weight:500;color:var(--mute);font-size:13px;border-bottom:1px solid var(--ink);padding:6px 8px}
+td{border-bottom:1px solid var(--rule);padding:7px 8px;vertical-align:top}
+td.t,th.t{white-space:nowrap;text-align:right}
+.stamp{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.02em;padding:1px 7px;border:2px solid currentColor;white-space:nowrap}
+.passed{color:var(--ink)}.failed{color:var(--against)}.other{color:var(--mute)}
+a.play{color:var(--ink);font-weight:500;white-space:nowrap}
+.quotes{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.quotes li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;padding:10px 0;border-top:1px solid var(--rule)}
+.quotes li:first-child{border-top:0}
+.quotes .sd{font-size:13px;font-weight:700;color:#fff;padding:2px 8px;align-self:start;white-space:nowrap}
+.quotes blockquote{margin:0;font-size:17px}
+.quotes .why{grid-column:2;font-size:14px;color:var(--mute)}
+.none{color:var(--mute);font-size:15px}
+footer{color:var(--mute);font-size:14px;max-width:80ch}
+@media(max-width:600px){.row{grid-template-columns:minmax(0,1fr)}.row a.lab small{display:inline;margin-left:6px}.quotes li{grid-template-columns:minmax(0,1fr)}.quotes .why{grid-column:1}table{font-size:13px}th,td{padding:6px 4px}}
+</style>
+</head>
+<body>
+<section class="band"><div class="wrap">
+<h1 id="h1">Alabama meetings, read end to end</h1>
+<p class="lede" id="lede">Every vote and every quote below links to that second of the meeting video.</p>
+<div class="figs" id="figs"></div>
+<div class="chips" id="chips" role="group" aria-label="Filter by topic"></div>
+<div class="tl" id="tl" aria-label="Meeting timelines">
+<div class="key"><span><i class="f"></i>for</span><span><i class="a"></i>against</span><span><i class="q"></i>asked a question</span><span>Bar length is the meeting's length. Each dot plays that moment.</span></div>
+<div id="rows"></div>
+</div>
+</div></section>
+<section class="band" style="padding-top:0"><div class="wrap" id="sheets"></div></section>
+<section class="band" style="padding-top:0"><div class="wrap"><footer id="foot">
+How this was made: the meeting video's speech was transcribed by Gemini 3.1 Flash-Lite and checked against the YouTube captions; Claude Haiku 5.5 then read the transcript for the summary, votes and sides, with Claude Sonnet 5.5 re-reading any meeting whose answer failed a check made in code. A quote is kept only if its words are found, whole and in order, in that speaker's own turn. Outcomes come from the vote, not the summary. Speakers are not named; sides from anyone flagged as a possible minor or a personal case are left out.
+</footer></div></section>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+{
+const D=JSON.parse(document.getElementById('data').textContent);
+const M=D.meetings;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clock=t=>{t=Math.max(0,Math.round(t||0));const h=Math.floor(t/3600),m=Math.floor(t%3600/60),s=t%60;return(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s).padStart(2,'0')};
+const url=(v,t)=>'https://www.youtube.com/watch?v='+encodeURIComponent(v)+(t!=null?'&t='+Math.max(0,Math.round(t))+'s':'');
+const SIDE={for:['for','f'],against:['against','a'],asked_question:['asked a question','q']};
+const OUT={passed:'passed',failed:'failed',tabled:'tabled',continued:'continued',withdrawn:'withdrawn',no_vote:'no vote',unclear:'unclear'};
+const date=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})};
+const topicsOf=m=>new Set([...m.items.map(i=>i.topic),...m.sides.map(s=>s.topic)].filter(Boolean));
+const ALL=[...new Set(M.flatMap(m=>[...topicsOf(m)]))].sort();
+let pick=null;
+const quoted=M.reduce((n,m)=>n+m.sides.filter(s=>SIDE[s.side]).length,0);
+const items=M.reduce((n,m)=>n+m.items.length,0);
+const cost=M.reduce((n,m)=>n+(m.cost||0),0)+(D.transcribe_cost||0);
+const hours=M.reduce((n,m)=>n+(m.minutes||0),0)/60;
+const places=new Set(M.map(m=>m.place)).size;
+const pl=(n,one,many)=>n+' '+(n===1?one:many);
+document.getElementById('h1').textContent=M.length?`${pl(M.length,'Alabama meeting','Alabama meetings')}, read end to end`:'No meetings read yet';
+document.getElementById('lede').textContent=M.length?`${pl(places,'place','places')}, ${pl(Math.round(hours),'hour','hours')} of video. Every vote and every resident's quote below links to that second of the meeting video.`:'Meetings appear here as the run finishes them.';
+document.getElementById('figs').innerHTML=[[M.length,M.length===1?'meeting':'meetings'],[items,'agenda items decided'],[quoted,'quoted sides'],['$'+cost.toFixed(2),'spent on these, all in']].map(([b,s])=>`<div class="fig1"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
+const chips=document.getElementById('chips');
+const drawChips=()=>{chips.innerHTML=['All topics',...ALL].map((t,i)=>`<button class="chip" type="button" data-t="${i?esc(t):''}" aria-pressed="${(i?t:null)===pick}">${esc(t)}</button>`).join('')};
+chips.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;pick=b.dataset.t||null;draw()});
+const maxMin=Math.max(1,...M.map(m=>m.minutes||0));
+const shown=()=>M.filter(m=>!pick||topicsOf(m).has(pick));
+const draw=()=>{
+drawChips();
+const L=shown();
+document.getElementById('rows').innerHTML=L.length?L.map(m=>{
+const w=(m.minutes||0)/maxMin*100;
+const dots=m.sides.filter(s=>SIDE[s.side]&&s.t!=null&&(!pick||s.topic===pick)).map(s=>`<a class="dot ${SIDE[s.side][1]}" href="${url(m.video_id,s.t)}" style="left:${Math.min(100,(s.t/60)/maxMin*100)}%" title="${esc(SIDE[s.side][0]+' at '+clock(s.t)+': '+s.quote)}" aria-label="${esc(SIDE[s.side][0]+', '+clock(s.t))}"></a>`).join('');
+return `<div class="row"><a class="lab" href="#m-${esc(m.video_id)}">${esc(m.place)}<small>${esc(date(m.date))}</small></a><div class="bar"><div class="len" style="width:${w}%"></div>${dots}<span class="mins" style="left:${w}%">${esc(Math.round(m.minutes||0))} min</span></div></div>`}).join(''):'<p class="none">No meeting on this topic yet.</p>';
+document.getElementById('sheets').innerHTML=L.map(m=>{
+const its=m.items.filter(i=>!pick||i.topic===pick||!i.topic&&false);
+const ss=m.sides.filter(s=>SIDE[s.side]&&(!pick||s.topic===pick));
+const check=m.check_passed?`<span class="badge">Transcript matched captions: ${Math.round((m.match||0)*100)}% of lines, ${Math.round((m.recall||0)*100)}% of words</span>`:(m.match!=null?`<span class="badge bad">Transcript check failed: ${Math.round((m.match||0)*100)}% of lines matched</span>`:'');
+const checks=m.passed?'':`<span class="badge bad">Answer failed a check: ${esc(m.problems.join('; '))}</span>`;
+const rows=(pick?its:m.items).map(i=>`<tr><td>${esc(i.title)}${i.citation?` <span class="meta">(${esc(i.citation)})</span>`:''}${i.topic?`<div class="meta">${esc(i.topic)}</div>`:''}</td><td><span class="stamp ${i.outcome==='passed'?'passed':i.outcome==='failed'?'failed':'other'}">${esc(OUT[i.outcome]||i.outcome)}</span></td><td class="t">${i.t!=null?`<a class="play" href="${url(m.video_id,i.t)}">▶ ${clock(i.t)}</a>`:''}</td></tr>`).join('');
+const qs=ss.map(s=>`<li><span class="sd ${SIDE[s.side][1]}">${esc(SIDE[s.side][0])}</span><blockquote>“${esc(s.quote)}” <a class="play" href="${url(m.video_id,s.t)}">▶ ${clock(s.t)}</a></blockquote><span class="why">${esc(s.role==='public'?'Member of the public':s.role==='official'?'Official':s.role==='staff'?'Staff':'Speaker')} · ${esc(s.topic||'')}: should the place ${esc(s.question)}?</span></li>`).join('');
+return `<article class="sheet" id="m-${esc(m.video_id)}"><div class="head"><h2>${esc(m.place)} · ${esc(date(m.date))}</h2><a class="play" href="${url(m.video_id,null)}">Open the video ↗</a></div>
+<div class="meta">${esc(m.body||m.title)}${m.body&&m.title?' · '+esc(m.title):''}</div>
+${m.summary_title?`<h3>${esc(m.summary_title)}</h3>`:''}<p class="sum">${esc(m.summary)}</p>
+<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px">${check}${checks}</div>
+<h3>What the public argued</h3>${qs?`<ul class="quotes">${qs}</ul>`:'<p class="none">No speaker took a quoted side on these topics.</p>'}
+<h3>Agenda items and how they were decided</h3>${rows?`<div class="scroll"><table><thead><tr><th>Item</th><th>Outcome</th><th class="t">Moment</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<p class="none">No items on this topic.</p>'}
+${m.missed.length?`<p class="meta" style="margin-top:12px">Also noted: ${esc(m.missed.join(' · '))}</p>`:''}
+<p class="meta" style="margin-top:8px">Read by ${esc(m.model||'')} · $${esc((m.cost||0).toFixed(3))} for the analysis</p></article>`}).join('');
+};
+draw();
+}
+</script>
+</body>
+</html>
