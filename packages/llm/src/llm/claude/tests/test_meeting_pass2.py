@@ -274,3 +274,55 @@ def test_estimate_and_cost():
     assert p2.estimate_usd("claude-haiku-5-5", 34_000) == round(
         34_000 * 0.10 / 1e6 + p2.MAX_OUTPUT_TOKENS * 0.50 / 1e6, 5
     )
+
+
+# Pilot 12-10: Claude wrote bare labels ("S5") for transcript labels "s1:S5", and once cited the turn after the one
+# holding a same-speaker quote. Six of seven dropped quotes were word for word in the cited turn.
+SPLIT = p2.number_turns(
+    [
+        Turn(10, "s3:S1", "public", None, "When you egregiously break the rules like this, you don't get a slap on the wrist."),
+        Turn(14, "s3:S1", "public", None, "Personally, I'm not in favor."),
+        Turn(20, "s3:S2", "official", None, "Thank you. When you break the rules you lose the permit, that's the ordinance."),
+    ]
+)
+
+
+def _side(label, turn_id, quote, side="against"):
+    return {"proposition_slug": "data-centers.p1-allow", "speaker_label": label, "side": side, "turn_id": turn_id, "quote": quote}
+
+
+def test_bare_speaker_label_is_accepted_and_replaced_by_the_full_one():
+    kept, dropped = p2.check_sides({"sides": [_side("S1", "T1", "you don't get a slap on the wrist")]}, SPLIT, SLUGS)
+    assert not dropped and kept[0]["speaker_label"] == "s3:S1"
+
+
+def test_bare_label_of_another_speaker_is_still_rejected():
+    _, dropped = p2.check_sides({"sides": [_side("S2", "T1", "you don't get a slap on the wrist")]}, SPLIT, SLUGS)
+    assert dropped[0]["reason"] == "speaker is not the speaker of that turn"
+
+
+def test_quote_in_the_neighbouring_turn_of_the_same_speaker_is_repointed():
+    kept, dropped = p2.check_sides({"sides": [_side("s3:S1", "T2", "you don't get a slap on the wrist")]}, SPLIT, SLUGS)
+    assert not dropped
+    assert kept[0]["turn_id"] == "T1" and kept[0]["turn_corrected_from"] == "T2" and kept[0]["t0_sec"] == 10
+
+
+def test_quote_in_a_neighbouring_turn_of_another_speaker_is_not_borrowed():
+    # T3 is the official; a public side can't take its words even though they sit next to the cited turn.
+    _, dropped = p2.check_sides({"sides": [_side("s3:S1", "T2", "you lose the permit, that's the ordinance")]}, SPLIT, SLUGS)
+    assert dropped[0]["reason"] == "quote not found in that turn"
+
+
+def test_flag_follows_a_bare_label_and_a_repointed_turn():
+    data = {"sides": [_side("S1", "T2", "you don't get a slap on the wrist")], "flags": [{"turn_id": "T2", "reason": "individual_case"}]}
+    kept, _ = p2.check_sides(data, SPLIT, SLUGS)
+    assert kept[0]["flagged"] == "individual_case"
+
+
+def test_label_with_role_tag_or_wrong_slice_is_read_by_speaker_number():
+    for written in ("S1 (public; Etter)", "s9:S1", "s3:S1 (public)"):
+        kept, dropped = p2.check_sides({"sides": [_side(written, "T1", "you don't get a slap on the wrist")]}, SPLIT, SLUGS)
+        assert not dropped, written
+        assert kept[0]["speaker_label"] == "s3:S1" and kept[0]["label_written"] == written
+    _, dropped = p2.check_sides({"sides": [_side("S2 (official)", "T1", "you don't get a slap on the wrist")]}, SPLIT, SLUGS)
+    assert dropped[0]["reason"] == "speaker is not the speaker of that turn"

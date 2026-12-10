@@ -211,6 +211,28 @@ def flagged_turns(data: dict[str, Any]) -> dict[str, str]:
     }
 
 
+def same_speaker(label: Any, speaker: str) -> bool:
+    """``label`` names ``speaker``'s speaker number. The model writes the label several ways for ``s2:S8``: in full,
+    bare (``S8``), with the transcript's role tag copied in (``S8 (public; Ken Austin)``), or with the wrong slice
+    (``s1:S8``) (pilot 12-10). Only the speaker number is compared: the cited turn pins the slice, the quote must be in
+    that turn, and the stored label is the turn's own, so a slip in the echo can't move a quote to someone else."""
+    label = re.sub(r"\s*\(.*\)\s*$", "", str(label or "")).strip()
+    return bool(label) and label.rsplit(":", 1)[-1] == speaker.rsplit(":", 1)[-1]
+
+
+def find_quote_turn(
+    quote: str, turn: NumberedTurn, turns: Sequence[NumberedTurn], index: dict[str, int]
+) -> NumberedTurn | None:
+    """The turn holding ``quote``: the cited one, else the turn just before or after it by the same speaker (the
+    model is often off by one when a speaker's words are split over two turns). ``None`` when neither holds it."""
+    if quote_in_turn(quote, turn.text):
+        return turn
+    i = index[turn.turn_id]
+    near = [turns[j] for j in (i - 1, i + 1) if 0 <= j < len(turns) and turns[j].speaker == turn.speaker]
+    found = [t for t in near if quote_in_turn(quote, t.text)]
+    return found[0] if len(found) == 1 else None
+
+
 def check_sides(
     data: dict[str, Any], turns: Sequence[NumberedTurn], slugs: set[str]
 ) -> tuple[list, list]:
@@ -219,6 +241,7 @@ def check_sides(
     A kept side from a flagged speaker carries ``flagged`` with the reason, so nothing downstream serves it (AGENTS.md:
     minors and individual cases are never quoted or tagged in served data; bronze keeps the record)."""
     by_id = {t.turn_id: t for t in turns}
+    index = {t.turn_id: i for i, t in enumerate(turns)}
     flags = flagged_turns(data)
     flagged_speakers = {by_id[t].speaker: r for t, r in flags.items() if t in by_id}
     kept: list[dict[str, Any]] = []
@@ -230,6 +253,7 @@ def check_sides(
         reason = None
         value = side.get("side")
         turn = by_id.get(str(side.get("turn_id") or ""))
+        corrected_from = None
         if value not in SIDES:
             reason = f"side {value!r} is not one of {SIDES}"
         elif side.get("proposition_slug") not in slugs:
@@ -240,20 +264,40 @@ def check_sides(
                 reason = f"quote missing or under {QUOTE_MIN_WORDS} words"
             elif turn is None:
                 reason = "turn_id not in the transcript"
-            elif str(side.get("speaker_label") or "") != turn.speaker:
+            elif not same_speaker(side.get("speaker_label"), turn.speaker):
                 reason = "speaker is not the speaker of that turn"
-            elif not quote_in_turn(quote, turn.text):
-                reason = "quote not found in that turn"
+            else:
+                holder = find_quote_turn(quote, turn, turns, index)
+                if holder is None:
+                    reason = "quote not found in that turn"
+                elif holder is not turn:
+                    corrected_from, turn = turn.turn_id, holder
         if reason:
             dropped.append({**side, "reason": reason})
             continue
         row = {
             **side,
+            # The transcript's own label and turn, so the flag lookup and the video time use the real speaker.
+            **(
+                {"speaker_label": turn.speaker, "turn_id": turn.turn_id}
+                if turn is not None
+                else {}
+            ),
+            **({"turn_corrected_from": corrected_from} if corrected_from else {}),
+            **(
+                {"label_written": side.get("speaker_label")}
+                if turn is not None and side.get("speaker_label") != turn.speaker
+                else {}
+            ),
             "role": turn.role if turn else None,
             "t0_sec": turn.t0_sec if turn else None,
         }
-        flag = flags.get(str(side.get("turn_id") or "")) or flagged_speakers.get(
-            str(side.get("speaker_label") or "")
+        flag = (
+            flags.get(str(row.get("turn_id") or ""))
+            or flags.get(str(corrected_from or ""))
+            or flagged_speakers.get(
+                str(row.get("speaker_label") or "")
+            )
         )
         if flag:
             row["flagged"] = flag

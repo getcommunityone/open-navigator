@@ -35,6 +35,7 @@ import os
 import re
 import sys
 import time
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -728,6 +729,32 @@ MM:SS | speaker label | role | name | text
 If you cannot hear any speech in the clip, write exactly: NO_AUDIO"""
 
 
+END_MARGIN_S = 300  # a refused last slice counts as "past the end" when speech reached this close to its start
+
+
+def last_turn_second(lines: Sequence[str]) -> int | None:
+    """The start second of the last stitched turn (``abs_sec | ...`` lines), or ``None``."""
+    for ln in reversed(lines):
+        head = ln.split("|", 1)[0].strip()
+        if head.isdigit():
+            return int(head)
+    return None
+
+
+def video_ended_before(
+    start: int, end: int, seconds: int, lines: Sequence[str]
+) -> bool:
+    """True when a refused slice is the last one and the transcript so far already reaches within
+    :data:`END_MARGIN_S` of its start: the video ended there, so nothing is missing."""
+    last = last_turn_second(lines)
+    return (
+        end >= seconds
+        and start > 0
+        and last is not None
+        and last >= start - END_MARGIN_S
+    )
+
+
 def run_transcribe(ns: argparse.Namespace) -> int:
     """Pass A: the whole meeting as verbatim turns, in slices (pay once; analysis reads this text later)."""
     seconds = int(ns.minutes * 60)
@@ -796,7 +823,22 @@ def run_transcribe(ns: argparse.Namespace) -> int:
                     "slice {}-{}: HTTP {}: {}", start, end, r.status_code, r.text[:400]
                 )
                 return 1
-            raw = _poll(r.json(), key, out_dir / f"transcribe-{stamp}-poll.json")
+            try:
+                raw = _poll(r.json(), key, out_dir / f"transcribe-{stamp}-poll.json")
+            except RuntimeError as err:
+                if not video_ended_before(start, end, seconds, lines):
+                    raise
+                # The length is estimated from the captions plus a margin, so the last slice can start at or just
+                # past the video's end, which Gemini refuses (INVALID_ARGUMENT). Speech already reached within
+                # END_MARGIN_S of it, so the transcript is whole (pilot 12-10: 2 of 20 meetings).
+                logger.warning(
+                    "slice {}-{}s refused ({}); speech already ran to {}s, so the video ended: stopping here",
+                    start,
+                    end,
+                    err,
+                    last_turn_second(lines),
+                )
+                break
         (out_dir / f"transcribe-{stamp}-{start:05d}-raw.json").write_text(
             json.dumps(raw, indent=1)
         )
@@ -885,6 +927,44 @@ def run_restitch(ns: argparse.Namespace) -> int:
     return 0
 
 
+def spent_on_disk(video_ids: Sequence[str]) -> float:
+    """Dollars already paid for these videos, from the saved replies. Each Gemini interaction is counted once (a
+    reused slice is saved again under a new stamp with the same id), and each Pass 2 report's Claude cost once
+    (``recheck`` reports pay nothing and are skipped)."""
+    p = PRICES["interactive"]
+    seen: set[str] = set()
+    total = 0.0
+    for vid in video_ids:
+        out_dir = _cache_dir(vid)
+        for f in out_dir.glob("transcribe-*-[0-9][0-9][0-9][0-9][0-9]-raw.json"):
+            try:
+                raw = json.loads(f.read_text())
+            except (OSError, ValueError):
+                continue
+            key = str(raw.get("id") or f)
+            if key in seen:
+                continue
+            seen.add(key)
+            u = raw.get("usage") or {}
+            total += int(u.get("total_input_tokens") or 0) * p["video_in"] / 1e6
+            total += (
+                (
+                    int(u.get("total_output_tokens") or 0)
+                    + int(u.get("total_thought_tokens") or 0)
+                )
+                * p["out"]
+                / 1e6
+            )
+        for f in out_dir.glob("pass2-*-report.json"):
+            try:
+                rep = json.loads(f.read_text())
+            except (OSError, ValueError):
+                continue
+            if "rechecked_from" not in rep:
+                total += rep.get("cost_usd") or 0
+    return round(total, 4)
+
+
 def run_batch(ns: argparse.Namespace) -> int:
     """Run transcribe, compare and analyze for each meeting in a JSON list, stopping before the total passes the cap.
 
@@ -903,7 +983,11 @@ def run_batch(ns: argparse.Namespace) -> int:
     # A meeting that didn't finish runs again; its saved slices are reused and counted again there, so drop its row
     done = [d for d in done if d.get("status") in ("passed", "failed_checks")]
     finished = {d["video_id"] for d in done}
-    spent = round(sum(d.get("cost_usd") or 0 for d in done), 4)
+    ids = [m["video_id"] for m in meetings]
+    # What the list has really cost, read from the saved replies, not from the rows: a meeting whose transcription
+    # failed has paid slices but a $0 row, and a rerun that reuses slices adds nothing for them (pilot 12-10: the
+    # rows said $2.48, the replies $2.84).
+    spent = spent_on_disk(ids)
     p = PRICES["interactive"]
     for m in meetings:
         if m["video_id"] in finished:
@@ -949,6 +1033,7 @@ def run_batch(ns: argparse.Namespace) -> int:
             code = 9
         if code != 0 or not getattr(t_ns, "result", None):
             row["status"] = f"transcribe_failed_{code}"
+            spent = spent_on_disk(ids)
             done.append(row)
             out_path.write_text(json.dumps(done, indent=1))
             logger.error(
@@ -981,7 +1066,7 @@ def run_batch(ns: argparse.Namespace) -> int:
             effort="medium",
             no_escalate=False,
             # Claude may use whatever the batch has left: the per-meeting figure above is only an estimate
-            cap_usd=round(ns.cap_usd - spent - row["cost_usd"], 4),
+            cap_usd=round(ns.cap_usd - spent_on_disk(ids), 4),
         )
         code = run_analyze(a_ns)
         report = getattr(a_ns, "result", None) or {}
@@ -992,7 +1077,7 @@ def run_batch(ns: argparse.Namespace) -> int:
             code, f"analyze_stopped_{code}"
         )
         done.append(row)
-        spent = round(spent + row["cost_usd"], 4)
+        spent = spent_on_disk(ids)
         out_path.write_text(json.dumps(done, indent=1))
         logger.success(
             "{} {}: {} for ${:.4f}; total ${:.4f} of ${:.2f}",
@@ -1308,6 +1393,76 @@ def run_analyze(ns: argparse.Namespace) -> int:
     return 0
 
 
+def run_recheck(ns: argparse.Namespace) -> int:
+    """Re-run the Pass 2 code checks on the Claude replies already saved, and write a new report. Sends nothing.
+
+    For when the checks change after a run (pilot 12-10: bare speaker labels). Each attempt's saved reply is checked
+    again; the first one, in the order they were paid for, that now passes becomes the answer. The cost is what was
+    already paid. Exit codes: 0 every meeting passes, 1 some still fail, 2 a meeting had no report or reply."""
+    from llm.claude import meeting_pass2 as p2
+
+    subqs = tier1_subquestions()
+    slugs = {slug for _, slug, _ in subqs}
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    worst = 0
+    for video_id in ns.video_id:
+        out_dir = _cache_dir(video_id)
+        reports = sorted(out_dir.glob(f"{p2.PROMPT_VERSION}-*-report.json"))
+        if not reports:
+            logger.error("{}: no Pass 2 report to recheck", video_id)
+            worst = max(worst, 2)
+            continue
+        old = json.loads(reports[-1].read_text())
+        turns = p2.number_turns(parse_turns(Path(old["transcript"]).read_text()))
+        checked = []
+        for a in old.get("attempts", []):
+            reply = Path(a.get("reply_file") or "")
+            if reply.is_file():
+                checked.append((a, p2.check_answer(reply.read_text(), turns, slugs)))
+        if not checked:
+            logger.error("{}: no saved reply to recheck", video_id)
+            worst = max(worst, 2)
+            continue
+        final_a, check = next(
+            ((a, c) for a, c in checked if not c.needs_escalation()), checked[-1]
+        )
+        reasons = check.needs_escalation()
+        report = {
+            **old,
+            "rechecked_from": str(reports[-1]),
+            "attempts": [
+                {**a, "escalation_reasons": c.needs_escalation()} for a, c in checked
+            ],
+            "model_used": final_a["model"],
+            "passed": not reasons,
+            "problems": reasons,
+            "summary": check.data.get("summary"),
+            "meeting": check.data.get("meeting"),
+            "items": check.data.get("items"),
+            "votes": check.data.get("votes"),
+            "outcomes": check.outcomes,
+            "outcome_notes": check.outcome_notes,
+            "sides_kept": check.sides_kept,
+            "sides_dropped": check.sides_dropped,
+            "flags": check.data.get("flags"),
+            "missed_items_audit": check.data.get("missed_items_audit"),
+        }
+        path = out_dir / f"{p2.PROMPT_VERSION}-{stamp}-report.json"
+        path.write_text(json.dumps(report, indent=1, ensure_ascii=False))
+        logger.info(
+            "{}: {} on {} ({} sides kept, {} dropped; was {}){}",
+            video_id,
+            "passed" if not reasons else "still fails",
+            final_a["model"],
+            len(check.sides_kept),
+            len(check.sides_dropped),
+            "passed" if old.get("passed") else "failed",
+            "" if not reasons else ": " + "; ".join(reasons),
+        )
+        worst = max(worst, 0 if not reasons else 1)
+    return worst
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         prog="python -m llm.gemini.audio_extract", description=__doc__.split("\n\n")[0]
@@ -1355,6 +1510,11 @@ def main(argv: list[str] | None = None) -> int:
         required=True,
         help="an 'abs_sec | speaker | role | name | text' file from transcribe",
     )
+    rc = sub.add_parser(
+        "recheck",
+        help="re-run the Pass 2 checks on saved Claude replies (sends nothing)",
+    )
+    rc.add_argument("--video-id", nargs="+", required=True)
     b = sub.add_parser(
         "batch",
         help="transcribe, compare and analyze a list of meetings under one cost cap",
@@ -1402,6 +1562,8 @@ def main(argv: list[str] | None = None) -> int:
         return run_restitch(ns)
     if ns.cmd == "batch":
         return run_batch(ns)
+    if ns.cmd == "recheck":
+        return run_recheck(ns)
     if ns.cmd == "compare":
         return run_compare(ns)
     if ns.cmd == "smoke":

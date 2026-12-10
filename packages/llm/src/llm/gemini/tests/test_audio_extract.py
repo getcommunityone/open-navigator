@@ -1,5 +1,6 @@
 """Offline tests for the Gemini audio pass helpers (#3042): offsets are added in code, turns snap to captions."""
 
+from llm.gemini import audio_extract as ae
 from llm.gemini.audio_extract import (
     Turn,
     absolute_lines,
@@ -112,3 +113,31 @@ def test_video_times_after_the_first_slice_are_not_offset_twice():
     ]
     # the first slice is the same either way
     assert absolute_lines(clip, 0, slice_no=1)[0].startswith("10 | s1:S1")
+
+
+def test_a_refused_last_slice_past_the_end_counts_as_the_end():
+    # Pilot 12-10: estimate 122 min, speech ran to 7142 s, the slice at 7200 s was refused.
+    lines = ["5400 | s4:S1 | official | | Call to order.", "7142 | s4:S1 | official | | We're adjourned."]
+    assert ae.last_turn_second(lines) == 7142
+    assert ae.video_ended_before(7200, 7320, 7320, lines)
+    # Not the last slice, or speech stopped long before it: a real failure, so it still raises.
+    assert not ae.video_ended_before(5400, 7200, 7320, lines)
+    assert not ae.video_ended_before(7200, 7320, 7320, ["3000 | s2:S1 | official | | Recess."])
+    assert not ae.video_ended_before(0, 1800, 1800, [])
+
+
+def test_spent_on_disk_counts_each_interaction_once_and_skips_rechecks(tmp_path, monkeypatch):
+    import json as _json
+
+    monkeypatch.setattr(ae, "_cache_dir", lambda vid: tmp_path / vid)
+    d = tmp_path / "v1"
+    d.mkdir()
+    usage = {"total_input_tokens": 1_000_000, "total_output_tokens": 0}
+    # The same paid slice saved twice (a rerun reused it), and a failed run's slice that a $0 row never counted.
+    (d / "transcribe-A-00000-raw.json").write_text(_json.dumps({"id": "i1", "usage": usage}))
+    (d / "transcribe-B-00000-raw.json").write_text(_json.dumps({"id": "i1", "usage": usage}))
+    (d / "transcribe-A-01800-raw.json").write_text(_json.dumps({"id": "i2", "usage": usage}))
+    (d / "pass2-v1-X-report.json").write_text(_json.dumps({"cost_usd": 0.5}))
+    (d / "pass2-v1-Y-report.json").write_text(_json.dumps({"cost_usd": 0.5, "rechecked_from": "X"}))
+    per_m = ae.PRICES["interactive"]["video_in"]
+    assert ae.spent_on_disk(["v1"]) == round(2 * per_m + 0.5, 4)

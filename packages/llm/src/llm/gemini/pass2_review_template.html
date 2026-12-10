@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>__TITLE__</title>
-<meta name="claude:search" content="A review page of local government meetings read end to end. Each meeting shows its summary, the agenda items and how they were decided, and what members of the public argued, with every vote and quote linked to that second of the meeting video. A timeline strip at the top draws each meeting at its true length with a dot for every quoted side. Also called a meeting docket, minutes review or council meeting tracker.">
+<meta name="claude:search" content="A review page of local government meetings read end to end. Each meeting shows its summary, the agenda items and how they were decided, and what residents and officials argued, with every vote and quote linked to that second of the meeting video. A timeline strip at the top draws each meeting at its true length with a dot for every quoted side. Also called a meeting docket, minutes review or council meeting tracker.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
@@ -39,7 +39,7 @@ h3{font-size:16px;margin:22px 0 8px}
 .row:first-of-type{border-top:0}
 .row a.lab{color:var(--ink);text-decoration:none;font-size:14px;line-height:1.25}
 .row a.lab small{display:block;color:var(--mute)}
-.bar{position:relative;height:22px}
+.bar{position:relative;height:22px;margin-right:4.5em}
 .bar .len{position:absolute;left:0;top:9px;height:4px;background:var(--track)}
 .bar a.dot{position:absolute;top:3px;width:16px;height:16px;margin-left:-8px;border-radius:50%;border:2px solid var(--sheet)}
 .bar .mins{position:absolute;top:2px;font-size:13px;color:var(--mute);padding-left:8px;white-space:nowrap}
@@ -100,12 +100,12 @@ const ALL=[...new Set(M.flatMap(m=>[...topicsOf(m)]))].sort();
 let pick=null;
 const quoted=M.reduce((n,m)=>n+m.sides.filter(s=>SIDE[s.side]).length,0);
 const items=M.reduce((n,m)=>n+m.items.length,0);
-const cost=M.reduce((n,m)=>n+(m.cost||0),0)+(D.transcribe_cost||0);
+const cost=D.spent_total||0;
 const hours=M.reduce((n,m)=>n+(m.minutes||0),0)/60;
 const places=new Set(M.map(m=>m.place)).size;
 const pl=(n,one,many)=>n+' '+(n===1?one:many);
 document.getElementById('h1').textContent=M.length?`${pl(M.length,'Alabama meeting','Alabama meetings')}, read end to end`:'No meetings read yet';
-document.getElementById('lede').textContent=M.length?`${pl(places,'place','places')}, ${pl(Math.round(hours),'hour','hours')} of video. Every vote and every resident's quote below links to that second of the meeting video.`:'Meetings appear here as the run finishes them.';
+document.getElementById('lede').textContent=M.length?`${pl(places,'place','places')}, ${pl(Math.round(hours),'hour','hours')} of video. Every vote and every quoted side, from residents and officials, links to that second of the meeting video.`:'Meetings appear here as the run finishes them.';
 document.getElementById('figs').innerHTML=[[M.length,M.length===1?'meeting':'meetings'],[items,'agenda items decided'],[quoted,'quoted sides'],['$'+cost.toFixed(2),'spent on these, all in']].map(([b,s])=>`<div class="fig1"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
 const chips=document.getElementById('chips');
 const drawChips=()=>{chips.innerHTML=['All topics',...ALL].map((t,i)=>`<button class="chip" type="button" data-t="${i?esc(t):''}" aria-pressed="${(i?t:null)===pick}">${esc(t)}</button>`).join('')};

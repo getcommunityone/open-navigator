@@ -140,10 +140,10 @@ def collect(cache_root: Path, meetings: list[dict[str, Any]]) -> list[dict[str, 
     return out
 
 
-def render(records: list[dict[str, Any]], *, title: str, transcribe_cost: float) -> str:
+def render(records: list[dict[str, Any]], *, title: str, spent_total: float) -> str:
     template = (Path(__file__).with_name("pass2_review_template.html")).read_text()
     payload = json.dumps(
-        {"meetings": records, "transcribe_cost": transcribe_cost}, ensure_ascii=False
+        {"meetings": records, "spent_total": spent_total}, ensure_ascii=False
     )
     payload = payload.replace("</", "<\\/")  # never close the script tag from data
     return template.replace("__TITLE__", title).replace("__DATA__", payload)
@@ -168,14 +168,13 @@ def main(argv: list[str] | None = None) -> int:
         meetings.extend(json.loads(Path(f).read_text()))
     cache = Path(ns.cache)
     records = collect(cache, meetings)
-    gem = 0.0
-    for m in records:
-        t = _latest(list((cache / m["video_id"]).glob("transcribe-*Z.json")))
-        if t:
-            gem += float(json.loads(t.read_text()).get("cost_usd") or 0)
+    from llm.gemini.audio_extract import spent_on_disk
+
+    # Everything paid for these meetings, Gemini and Claude, from the saved replies (each paid call once).
+    spent = spent_on_disk([m["video_id"] for m in records])
     out = Path(ns.out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(render(records, title=ns.title, transcribe_cost=round(gem, 4)))
+    out.write_text(render(records, title=ns.title, spent_total=spent))
     logger.success("{} meetings written to {}", len(records), out)
     return 0
 
