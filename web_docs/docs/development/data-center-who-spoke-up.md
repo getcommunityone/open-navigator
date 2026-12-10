@@ -103,6 +103,35 @@ to Neon. `event_uncontested_item` is not yet (it is `NON_SERVING` in `hosting.ne
 The rule itself is one intermediate view, `int_data_center__public_comment`. Both marts read it, so the counts and the
 quotes can never use different rules.
 
+### The public-comment count: YouTube and Open Publica (#2980)
+
+The story's public-comment count (`caption_comments` in `GET /api/topics/data-centers/caption-facts`) and the map's
+comment count per place used to read only `data_center_comment`, the comments we segment from YouTube captions. Since
+#2980 they also count `data_center_openpublica_comment`: Open Publica's public comments on a data center item.
+
+- **Which Open Publica comments count:** the same selection `data_center_meeting_position` uses for Open Publica speakers
+  (#2904). The comment is not from an official, and the comment or the vote it's linked to says a data center word
+  (`data_center_regex`).
+- **Counted once:** a meeting whose YouTube recording we read for data centers (a passage in
+  `int_data_center_transcript__passage`, the rule the map's meeting set uses, or a `data_center_comment` row) is left out
+  of the Open Publica model, so it counts as its YouTube reading. The dbt test
+  `assert_data_center_openpublica_comment_counted_once` checks it.
+- **No local government matched:** 117 Open Publica comments come from meetings with no `jurisdiction_id`. They count in
+  the story's `comments` but not in `governments`, and the map, which counts per government, leaves them out.
+- **No names, no text:** the model has no speaker and no comment column. It has no `serving` tag, like
+  `openpublica_meeting_comment`. Where it's absent, the API counts YouTube alone and `caption_comments.openpublica` is
+  null.
+- **Where it's served (#2984):** `publish_public_serving` lists it next to `meeting_openpublica`, so the local
+  warehouse gets a `public.data_center_openpublica_comment` view (the API reads `public`). Neon gets an empty table
+  (`where false`), as `meeting_openpublica` does (#2190), so the published site counts YouTube alone until the owner
+  decides to publish Open Publica.
+- **The response:** `caption_comments` gives `comments` (both sources), `governments`, and `youtube` and `openpublica`
+  separately. The map's for/against cue counts stay YouTube-only, since Open Publica comments have no stance shape.
+
+On the local warehouse, 9 December 2026: 2,993 YouTube comments plus 3,012 Open Publica comments make 6,005 public
+comments at 576 local governments, up from 286. California went from 52 to 522, Texas from 287 to 402, and Georgia
+from 250 to 382.
+
 A meeting has a row in `data_center_meeting_position` when its recording has a passage in `data_center_meeting_mention`, or
 it has a data center decision, or it has a counted comment. Its columns are `event_meeting_id`, `video_id`, `meeting_date`,
 `jurisdiction_name`, `state_code` and `state`, the four speaker counts (`speakers_for`, `speakers_against`,

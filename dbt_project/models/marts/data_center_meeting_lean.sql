@@ -18,8 +18,8 @@
                         served public reading, AND the screen covered every matched passage of the meeting
                         (passages_covered >= the meeting's passages in data_center_meeting_mention). #1145 found the
                         screen read only the first chunk or so of each transcript, so "no item" from a partial read
-                        is not trusted: until the screen reports passages_covered (#1145), this is false for every
-                        row and no meeting leaves the maps.
+                        is not trusted. #2987: a screen that read every chunk (chunks_screened >= chunk_count) read
+                        every passage, so its "no item" counts; a partial read still never excludes.
       official_action   Where the public didn't comment on a data center, what officials did with the item:
                         'for'     approved, and Jev read it as a specific project (project_approved_p >= 0.3, the same
                                   cut as the disagreement rule; approving rules is not "for the project");
@@ -118,9 +118,11 @@ joined_jev as (
         s.screened_at,
         'jev'::text             as reading_source,
         {% if has_coverage -%}
-        coalesce(s.passages_covered, 0) >= coalesce(p.passages_total, 0) as all_passages_screened
+        (coalesce(s.chunks_screened, 0) >= coalesce(s.chunk_count, 1)
+         or coalesce(s.passages_covered, 0) >= coalesce(p.passages_total, 0)) as all_passages_screened
         {%- else -%}
-        false as all_passages_screened
+        -- #2987: the screen read every chunk of the transcript, so "no item" isn't from a partial read (#1145).
+        coalesce(s.chunks_screened, 0) >= coalesce(s.chunk_count, 1) as all_passages_screened
         {%- endif %}
     from meeting as m
     inner join screen as s on s.video_id = m.video_id

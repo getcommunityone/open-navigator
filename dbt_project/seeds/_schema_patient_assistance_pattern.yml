@@ -1,0 +1,36 @@
+version: 2
+
+seeds:
+  - name: patient_assistance_pattern
+    config:
+      column_types:
+        pattern_id: integer
+        field: text
+        pattern: text
+        also_grantee: text
+        note: text
+    description: >
+      Case-insensitive Postgres regular expressions that classify a grant line as free medicine from a patient
+      assistance program (#1074, owner decision 2026-12-09). `field` says which column of the line the pattern reads:
+      grantee, purpose or grantor. A line takes the lowest pattern_id it matches. Lines that match are tracked in
+      `patient_assistance_grant` and left out of `grant`.
+    columns:
+      - name: pattern_id
+        description: "Primary key; the lowest matching id is the rule recorded on the line."
+        tests: [unique, not_null]
+      - name: field
+        description: "Which grant-line column the pattern reads."
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['grantee', 'purpose', 'grantor']
+      - name: pattern
+        description: "Postgres regular expression, matched case-insensitively (~*)."
+        tests: [not_null]
+      - name: also_grantee
+        description: >
+          Optional second regular expression the grantee text must also match. Used on the purpose patterns so a
+          community funder's grant to a named clinic ("Medication Assistance Program") is not taken for free
+          medicine: only lines whose grantee is a description ("See attached", "Various patients") qualify.
+      - name: note
+        description: "Why the pattern is there."

@@ -324,7 +324,7 @@ const WHO: Record<Who, {
     actor: 'the public', mixedActor: 'the public', be: 'was', opposed: 'the public mostly opposed', poss: "the public's",
     tookSide: 'the public spoke', whereTook: 'where it spoke', takingSide: 'the public speaking',
     noneFound: (t) => `no public comment on ${t}`,
-    silent: (n) => `In ${n} it didn't speak on it.`, noneTook: "the public didn't speak on", noneIn: 'the public spoke on it in none',
+    silent: (n) => `In ${n} the public didn't speak.`, noneTook: "the public didn't speak on", noneIn: 'the public spoke on it in none',
   },
   all: {
     actor: 'the public or officials', mixedActor: 'the public and officials', be: 'were', opposed: 'the public or officials mostly opposed', poss: "the public's or officials'",
@@ -742,7 +742,7 @@ function placeCount(copy: CaptionCopy, label: string, m: number | null | undefin
 /**
  * The line under a conclusion: every count, larger first, no zero stated (#1134). "AI reading of each meeting's transcript:
  * of 225 meetings read in California, the public spoke in 45: 30 were against the cameras, 6 for the cameras and 9 split.
- * In 180 it didn't speak on it."
+ * #2965: now "The public spoke on the cameras in 45 of 225 meetings read in California: 30 against, 9 split, 6 for."
  */
 /** A count's side word. A question's own words ("For: clear or close a specific encampment") are already in the title and the
  *  line above, so the counts say only "for" / "against" (#2123: the full question four times in one line was unreadable). */
@@ -757,23 +757,28 @@ function positionBasis(c: PositionCounts, words: TopicPositions, where: string, 
     [
       { n: c.against, text: (n) => `${fmt(n)} ${countWord(words.against, 'against', words === GENERIC_POSITIONS && who !== 'public')}` },
       { n: c.for, text: (n) => `${fmt(n)} ${countWord(words.for, 'for', words === GENERIC_POSITIONS && who !== 'public')}` },
-      { n: c.split, text: (n) => `both sides spoke at ${fmt(n)}` },
+      { n: c.split, text: (n) => `${fmt(n)} split` },
     ],
     { leadLarger: true },
   )
-  // "Read" is a different count from "where it came up" (#1705): when the two differ, say both, in the scope's own numbers.
-  const readOf = c.meetings != null && c.meetings > c.read ? `Of ${meetingsWord(c.read)} read so far (of ${fmt(c.meetings)} where it came up) ${where}` : `Of ${meetingsWord(c.read)} read ${where}`
-  const whoSpoke = WHO[who].tookSide
-  const parts = [`${readOf}, ${whoSpoke}${topic ? ` on ${topic}` : ''} in ${fmt(spoke)}${sides ? ` (${sides})` : ''}.`]
-  if (c.silent > 0) parts.push(WHO[who].silent(fmt(c.silent)))
+  // #2965 (owner: "we should not call the public it - this should be smart brevity"): one short sentence per count, the
+  // group named, never "it". "The public spoke on shelters in 9 of 171 meetings read in Alabama: 8 for, 1 split."
+  const on = topic ? ` on ${topic}` : ''
+  const parts = [
+    spoke > 0
+      ? `${cap(WHO[who].tookSide)}${on} in ${fmt(spoke)} of ${meetingsWord(c.read)} read ${where}${sides ? `: ${sides}` : ''}.`
+      : `${cap(WHO[who].noneTook)} ${topic ?? 'this'} in any of ${meetingsWord(c.read)} read ${where}.`,
+  ]
   // Readings in labels outside the question's choices (#1204) were read, but count in none of the four.
   const lean = Math.max(c.read, leanMeetings ?? c.read)
-  if (lean > c.read) parts.push(`${meetingsWord(lean - c.read)} more have a reading in labels this page can't show yet.`)
+  if (lean > c.read) parts.push(`${meetingsWord(lean - c.read)} more have a reading this page can't show yet.`)
   const unread = c.meetings != null ? c.meetings - lean : 0
-  if (unread > 0) parts.push(`${meetingsWord(unread)} not read yet.`)
+  if (unread > 0) parts.push(`${fmt(unread)} of ${fmt(c.meetings!)} aren't read yet.`)
   if (disagreement > 0) parts.push(`Officials sided against the public in ${fmt(disagreement)}.`)
   return parts.join(' ')
 }
+
+const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1)
 
 /** How far the reading has got, for the line under a title that has no conclusion yet (#1200). Empty with nothing to say. */
 function readingSoFar(c: PositionCounts | null, meetings: number | null, topic: string, where: string, leanMeetings: number | null, who: Who = 'public'): string {

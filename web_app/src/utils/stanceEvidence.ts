@@ -29,7 +29,7 @@ export interface RecordedEvidence {
   /** #1290: decisions whose vote went for / against the topic (dbt `vote_side`); null when the server can't say. */
   decisionsFor: number | null
   decisionsAgainst: number | null
-  /** #1290: public comments from our captions in scope (side not classified yet); null when not available. */
+  /** #1290, #2980: public comments in our meeting records in scope (YouTube captions and Open Publica; side not classified yet); null when not available. */
   captionComments: number | null
   /** #1330: meetings with any recorded position (public or official), and with both; null when the reading isn't loaded. */
   positionMeetings: number | null
@@ -277,7 +277,7 @@ export function evidenceFacts(e: RecordedEvidence): string {
     speakers =
       e.speakers === 0
         ? comments > 0
-          ? `no speaker’s side is recorded ${where}, and the ${fmt(comments)} public ${comments === 1 ? 'comment' : 'comments'} in our captions ${comments === 1 ? 'is' : 'are'} not sorted by side yet`
+          ? `no speaker’s side is recorded ${where}, and the ${fmt(comments)} public ${comments === 1 ? 'comment' : 'comments'} in our meeting records ${comments === 1 ? 'is' : 'are'} not sorted by side yet`
           : `no public speakers ${where}`
         : `${fmt(e.speakers)} public ${e.speakers === 1 ? 'speaker' : 'speakers'} ${where}`
   }

@@ -1,0 +1,58 @@
+version: 2
+
+models:
+  - name: topic_place_comment
+    description: >
+      Public comment on a topic per government (#2961): one row per (topic_id, jurisdiction_id), counting adult public
+      commenters whose own words name the topic, split into for, against, asked a question and no side. Each comment
+      is in exactly one bucket, so the four add up to comments. Free rules (curated_topics keywords, stance_shape cues,
+      asks_question); counts in one place, not a trend.
+    config:
+      contract:
+        enforced: true
+    constraints:
+      - type: primary_key
+        columns: [topic_id, jurisdiction_id]
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    columns:
+      - name: topic_id
+        data_type: integer
+        description: "Curated topic id (seed curated_topics)."
+        constraints: [{type: not_null}]
+      - name: jurisdiction_id
+        data_type: text
+        description: "The government whose meeting heard the comments (jurisdictions)."
+        constraints: [{type: not_null}]
+      - name: state_code
+        data_type: text
+        description: "2-letter state code of the government."
+      - name: state
+        data_type: text
+        description: "Full state name."
+      - name: meetings_with_public_comment
+        data_type: integer
+        description: "Distinct meetings with at least one public comment on the topic."
+        constraints: [{type: not_null}]
+      - name: comments
+        data_type: integer
+        description: "Public comments on the topic: comments_for + comments_against + comments_question + comments_neutral."
+        constraints: [{type: not_null}]
+      - name: comments_for
+        data_type: integer
+        description: "Comments that clearly support (stance_shape clear_for)."
+        constraints: [{type: not_null}]
+      - name: comments_against
+        data_type: integer
+        description: "Comments against (clear_against, against_concept_open_to_terms, for_concept_against_project)."
+        constraints: [{type: not_null}]
+      - name: comments_question
+        data_type: integer
+        description: "Comments that take no side and ask a question (meeting_comment.asks_question)."
+        constraints: [{type: not_null}]
+      - name: comments_neutral
+        data_type: integer
+        description: "Comments heard with no side and no question (concerns_only, conditional, unclear)."
+        constraints: [{type: not_null}]

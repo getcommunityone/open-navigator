@@ -24,18 +24,19 @@ import { useMapKeyboard } from '../../hooks/useMapKeyboard'
 import { isTouchOnly, prefersStillMedia } from '../../utils/touchOnly'
 import { COUNTRY_FRAME, type ViewBox } from '../../utils/heroZoom'
 import { quoteStanceNote, type TopicPositions } from '../../utils/topicPositions'
-import { countyPlaceNames, loadCountyPassage } from './countyPassage'
+import { countyPlaceNames, loadCountyPassages, stayPutCounty } from './countyPassage'
 import ChartFrame, { type LegendItem } from '../chart/ChartFrame'
 import MapSkeleton, { NATIONAL_MAP_ASPECT } from '../stance/MapSkeleton'
 import LayerSwitch from '../stance/LayerSwitch'
 import CameraLayerFrame from '../stance/CameraLayerFrame'
+import HealthLayerFrame from '../stance/HealthLayerFrame'
 import SiteMarks, { StateSiteBubbles } from '../stance/SiteMarks'
 import SiteCard, { useSiteCard } from '../stance/SiteCard'
 import QuoteCard from '../stance/QuoteCard'
 import { MAP_CARD_EXCERPT_CHARS, resolveVideoId, startFromUrl } from '../stance/quoteCardUtils'
 import RankStrip from './RankStrip'
 import { useMapCardSlot } from '../stance/MapCardSlot'
-import { splitCountyKey } from '../stance/countyMapKey'
+import { splitCountyKey, withNoSideMeetings } from '../stance/countyMapKey'
 import { layerNote, ownLayer, parseLayer, resolveLayer, type PickableLayer } from '../stance/mapLayer'
 import { mergePositionPlaces, stateHasRecord } from '../stance/positionPlaces'
 import { STATE_BUBBLE_KEY, drawableSites, featCentre, siteCredit, siteKey, stateSiteBubbles, type MapSite } from '../stance/siteMarkers'
@@ -79,7 +80,10 @@ import {
   COUNTY_LOADING,
   drilledCountyFill,
   meetingsKey,
+  meetingsNoSideKey,
   meetingsShade,
+  noSideCountyFill,
+  isSideless,
 } from './shapeMeasure'
 import type { PlaceCount } from '../stance/StoryCountyMap'
 
@@ -105,7 +109,10 @@ export function warmStateMap(qc: QueryClient, o: { topicId: number; side: TopicS
   void qc.prefetchQuery(statePlacesQuery(o.topicId, code, o.side, o.proposition))
 }
 /** #2593: how long the pointer rests on a county before its passage is asked for. */
-const COUNTY_PASSAGE_DEBOUNCE_MS = 150
+// #2975: long enough that passing over counties on the way to the card in the left column doesn't change it.
+const COUNTY_PASSAGE_DEBOUNCE_MS = 250
+/** #2975: the reader's sound choice for the map card's video, kept for the visit. */
+const CARD_SOUND_KEY = 'map-card-sound'
 /** #2712: the strip's took-a-side label, "where the public took a side · Alabama", from the card's own words. */
 export function sidedKpiLabel(plainLabel: string, place: string): string {
   return `${plainLabel.replace(/^meetings? /, '')} · ${place}`
@@ -146,6 +153,8 @@ interface Props {
   topicSlug?: string
   /** #2431: a license plate reader topic offers its camera locations layer. */
   cameraLayer?: boolean
+  /** #2960: the Access to health care story: the switch offers Health center locations, drawn as clustered pins. */
+  healthLayer?: boolean
   /** #2431: the camera starts on the whole country and flies in (the squares just gave way to this map). */
   flyIn?: boolean
   /** #2431: the camera has landed (also called when it needs no flight). */
@@ -181,7 +190,7 @@ export default function HomeShapeMap(p: Props) {
   const touch = isTouchOnly()
   const qc = useQueryClient()
   const [layerParams, setLayerParams] = useSearchParams()
-  const requestedLayer = ownLayer(parseLayer(layerParams), p.cameraLayer ? 'cameras' : p.siteLayer ? 'sites' : null)
+  const requestedLayer = ownLayer(parseLayer(layerParams), p.cameraLayer ? 'cameras' : p.healthLayer ? 'health' : p.siteLayer ? 'sites' : null)
   const onLayer = (l: PickableLayer) =>
     setLayerParams(
       (prev) => {
@@ -352,7 +361,7 @@ export default function HomeShapeMap(p: Props) {
   // Every county of the drilled state is drawn (own reading or its state's colour) once the places have answered.
   const countyLevel = Boolean(mapState) && mode !== 'loading'
   const siteList = useMemo(() => (p.siteLayer ? (sitePoints.data ?? []).filter((s) => !mapState || s.stateCode === mapState) : []), [p.siteLayer, sitePoints.data, mapState])
-  const choice = resolveLayer({ requested: requestedLayer, hasSides: mapState ? hasSides || mode === 'loading' : nationalSides, hasSites: (sitePoints.data?.length ?? 0) > 0, hasCameras: Boolean(p.cameraLayer) })
+  const choice = resolveLayer({ requested: requestedLayer, hasSides: mapState ? hasSides || mode === 'loading' : nationalSides, hasSites: (sitePoints.data?.length ?? 0) > 0, hasCameras: Boolean(p.cameraLayer), hasHealth: Boolean(p.healthLayer) })
   const showSites = choice.layer === 'sites'
   // #2916: no sides anywhere: the regions (states, or a state's counties) shade by their meetings.
   const meetingsView = !showSites && (mapState ? mode === 'meetings' : !nationalSides && hasStance)
@@ -463,7 +472,7 @@ export default function HomeShapeMap(p: Props) {
         line: countyLine(h.id) ?? ((countyMeetings.get(h.id) ?? 0) > 0 ? `${plural(countyMeetings.get(h.id) ?? 0, 'meeting', 'meetings')} where ${subject} came up.` : null),
       })
       // #2468: the card says a grey county has no reading of its own.
-      return own === false && !blank && mode !== 'meetings' ? { ...c, line: [c.line, 'No reading of its own here: grey, Unknown.'].filter(Boolean).join(' ') } : own ? { ...c, line: c.line ?? 'Coloured by its own reading.' } : c
+      return own === false && !blank && mode !== 'meetings' ? { ...c, line: [c.line, 'No side taken here: shaded by its meetings.'].filter(Boolean).join(' ') } : own ? { ...c, line: c.line ?? 'Coloured by its own reading.' } : c
     }
     const code = h?.id ?? mapState
     if (!code) return null
@@ -518,22 +527,47 @@ export default function HomeShapeMap(p: Props) {
   // a short pause so a sweep across the map asks only for the county the pointer rests on; cached per county and reading.
   const hoverCounty = !touch && hover?.kind === 'county' ? hover.id : null
   const [passageCounty, setPassageCounty] = useState<string | null>(null)
+  // #2975: in the page's slot the card stays on the last county rested on after the mouse leaves the map, so its buttons
+  // can be reached; a new drill or the national map clears it.
+  const inSlot = Boolean(slot)
   useEffect(() => {
     if (!hoverCounty) {
-      setPassageCounty(null)
+      setPassageCounty((c) => stayPutCounty(c, null, inSlot))
       return
     }
-    const t = setTimeout(() => setPassageCounty(hoverCounty), COUNTY_PASSAGE_DEBOUNCE_MS)
+    const t = setTimeout(() => setPassageCounty((c) => stayPutCounty(c, hoverCounty, inSlot)), COUNTY_PASSAGE_DEBOUNCE_MS)
     return () => clearTimeout(t)
-  }, [hoverCounty])
+  }, [hoverCounty, inSlot])
+  useEffect(() => setPassageCounty(null), [mapState])
   const passageNames = passageCounty ? countyPlaceNames(placed.byCounty.get(passageCounty) ?? []) : []
   const countyPassageQ = useQuery({
-    queryKey: ['topic-story', topicId, 'county-passage', shownState ?? '', passageCounty ?? '', p.side, p.proposition ?? '', passageNames.join('|')],
-    queryFn: () => loadCountyPassage(topicId, shownState ?? '', passageNames, { side: p.side, proposition: p.proposition }),
+    queryKey: ['topic-story', topicId, 'county-passages', shownState ?? '', passageCounty ?? '', p.side, p.proposition ?? '', passageNames.join('|')],
+    queryFn: () => loadCountyPassages(topicId, shownState ?? '', passageNames, { side: p.side, proposition: p.proposition }),
     enabled: Boolean(shownState && passageCounty && passageNames.length),
     staleTime: 5 * 60_000,
   })
-  const countyPassage = hoverCounty && passageCounty === hoverCounty ? countyPassageQ.data ?? null : null
+  // #2975: Previous and Next step through the county's passages; a new county or reading starts at its best one.
+  const passages = countyPassageQ.data ?? []
+  const [step, setStep] = useState(0)
+  useEffect(() => setStep(0), [countyPassageQ.data])
+  const cardCounty = inSlot ? passageCounty : hoverCounty && passageCounty === hoverCounty ? passageCounty : null
+  const countyPassage = cardCounty ? passages[Math.min(step, Math.max(0, passages.length - 1))] ?? null : null
+  const [sound, setSound] = useState(() => {
+    try {
+      return sessionStorage.getItem(CARD_SOUND_KEY) === '1'
+    } catch {
+      return false
+    }
+  })
+  const toggleSound = () =>
+    setSound((on) => {
+      try {
+        sessionStorage.setItem(CARD_SOUND_KEY, on ? '0' : '1')
+      } catch {
+        /* private mode: the choice lasts for this card only */
+      }
+      return !on
+    })
   const inlineVideo = keyNav.keyed || prefersStillMedia() ? 'click' : 'autoplay'
   const cardCounts = hoverCode ? cardCountsLine({ name: stateName(hoverCode), subject, meetings: meetings.get(hoverCode) ?? 0, sides: stanceBy.get(hoverCode)?.readingNote ?? null, missing: null, lean: null }) : null
   const card = stateQuote ? (
@@ -545,7 +579,30 @@ export default function HomeShapeMap(p: Props) {
       ) : null}
     </QuoteCard>
   ) : countyPassage ? (
-    <QuoteCard className="map-hover-card" compact speakerFirst layout={slot ? 'media-meta-quote' : undefined} inlineVideo={inlineVideo} place={[countyPassage.jurisdiction_name ?? countyPassage.city, countyPassage.state_code].filter(Boolean).join(', ')} date={countyPassage.date} quote={slot ? countyPassage.excerpt ?? '' : excerptAroundMark(countyPassage.excerpt ?? '', MAP_CARD_EXCERPT_CHARS)} meeting={countyPassage.title} stanceNote={quoteStanceNote(p.topicSlug, subject, countyPassage.public_stance)} videoId={resolveVideoId(countyPassage.youtube_id ?? countyPassage.video_id, countyPassage.video_url)} startSeconds={countyPassage.start_seconds ?? startFromUrl(countyPassage.video_url)} url={countyPassage.video_url} speakerName={countyPassage.speaker_display_name ?? null} role={countyPassage.speaker_display_name ? countyPassage.speaker_role ?? null : null} />
+    <QuoteCard className="map-hover-card" compact speakerFirst layout={slot ? 'media-meta-quote' : undefined} inlineVideo={inlineVideo} place={[countyPassage.jurisdiction_name ?? countyPassage.city, countyPassage.state_code].filter(Boolean).join(', ')} date={countyPassage.date} quote={slot ? countyPassage.excerpt ?? '' : excerptAroundMark(countyPassage.excerpt ?? '', MAP_CARD_EXCERPT_CHARS)} meeting={countyPassage.title} stanceNote={quoteStanceNote(p.topicSlug, subject, countyPassage.public_stance)} videoId={resolveVideoId(countyPassage.youtube_id ?? countyPassage.video_id, countyPassage.video_url)} startSeconds={countyPassage.start_seconds ?? startFromUrl(countyPassage.video_url)} url={countyPassage.video_url} speakerName={countyPassage.speaker_display_name ?? null} role={countyPassage.speaker_display_name ? countyPassage.speaker_role ?? null : null} sound={sound}>
+      {inSlot ? (
+        <div className="map-card-controls" role="group" aria-label="Quotes from this county">
+          {passages.length > 1 ? (
+            <>
+              <button type="button" className="map-card-btn" disabled={step === 0} onClick={() => setStep((n) => Math.max(0, n - 1))} aria-label="Previous quote">
+                <span aria-hidden="true">‹</span> Previous
+              </button>
+              <span className="map-card-step" aria-live="polite">
+                {Math.min(step, passages.length - 1) + 1} of {passages.length}
+              </span>
+              <button type="button" className="map-card-btn" disabled={step >= passages.length - 1} onClick={() => setStep((n) => Math.min(passages.length - 1, n + 1))} aria-label="Next quote">
+                Next <span aria-hidden="true">›</span>
+              </button>
+            </>
+          ) : null}
+          {inlineVideo === 'autoplay' && resolveVideoId(countyPassage.youtube_id ?? countyPassage.video_id, countyPassage.video_url) ? (
+            <button type="button" className="map-card-btn map-card-sound" aria-pressed={sound} onClick={toggleSound}>
+              <span aria-hidden="true">{sound ? '🔊' : '🔇'}</span> {sound ? 'Turn sound off' : 'Turn sound on'}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+    </QuoteCard>
   ) : null
   const quoteCardShown = card && (
     <div className="map-hover-wrap" onMouseEnter={keepCard} onMouseLeave={hideSoon}>
@@ -564,6 +621,9 @@ export default function HomeShapeMap(p: Props) {
   if (!svgReady || p.stanceLoading) return <MapSkeleton aspect={NATIONAL_MAP_ASPECT} />
 
   // A license plate reader topic's drilled state with its camera layer: the clustered camera map (#2229).
+  // #2960: the Access to health care story's drilled state with its health center layer: the clustered map.
+  if (mapState && p.healthLayer && choice.layer === 'health')
+    return <HealthLayerFrame stateCode={mapState} scopeLabel={stateName(mapState)} note={layerNote(choice, stateName(mapState))} controls={<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="health" />} />
   if (mapState && p.cameraLayer && choice.layer === 'cameras')
     return <CameraLayerFrame stateCode={mapState} scopeLabel={stateName(mapState)} note={layerNote(choice, stateName(mapState))} controls={<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="cameras" />} />
   // #2454 (owner: "This should be simple county shapes like others not road background"): the drilled state's locations
@@ -572,7 +632,14 @@ export default function HomeShapeMap(p: Props) {
   // --- Colours and key.
   // #2533: while the drilled state's readings load, its counties are drawn in the light base, never the state's colour.
   const maxCountyMeetings = Math.max(0, ...countyMeetings.values())
-  const countyFill = (id: string): string => (mode === 'meetings' ? meetingsShade(countyMeetings.get(id), maxCountyMeetings) : drilledCountyFill(mode, fills.get(id)?.colour))
+  // #2952: with sides drawn, a county with no reading of its own shades by its meetings instead of one grey for all.
+  const noSideMax = Math.max(0, ...[...countyMeetings].filter(([id]) => isSideless(fills.get(id))).map(([, n]) => n))
+  const countyFill = (id: string): string =>
+    mode === 'meetings'
+      ? meetingsShade(countyMeetings.get(id), maxCountyMeetings)
+      : mode === 'counties' && isSideless(fills.get(id))
+        ? noSideCountyFill(countyMeetings.get(id), noSideMax)
+        : drilledCountyFill(mode, fills.get(id)?.colour)
   const nationalPlain = showSites && !mapState
   const siteMarks = showSites ? siteList.flatMap((site) => { const pt = albersPoint(site.longitude, site.latitude); return pt ? [{ site, x: pt[0], y: pt[1] }] : [] }) : []
   const siteBubbles = nationalPlain ? stateSiteBubbles(siteMarks.map((m) => m.site), (c) => { const f = featByCode.get(c); return f ? featCentre(f) : null }, 12) : []
@@ -581,7 +648,7 @@ export default function HomeShapeMap(p: Props) {
     : countyReadingKey({ restrict })
   const anySide = Boolean(p.positionReading) || (stance ?? []).some((s) => speakersOf(s) > 0)
   const focusKey: LegendItem[] = mine && !showSites ? [{ key: 'focus', label: `${p.scopeCity}’s county`, color: '#0f172a', shape: 'box' }] : []
-  const { key: baseLegend, reading: readingKey } = meetingsView ? { key: [...focusKey, ...meetingsKey(subject, mapState ? maxCountyMeetings : maxMeetings)], reading: [] as LegendItem[] } : nationalPlain ? { key: siteBubbles.length ? [STATE_BUBBLE_KEY] : [], reading: [] as LegendItem[] } : showSites ? { key: siteKey(siteMarks.map((m) => m.site)), reading: [] as LegendItem[] } : splitCountyKey([...focusKey, ...fullKey], anySide)
+  const { key: baseLegend, reading: readingKey } = meetingsView ? { key: [...focusKey, ...meetingsKey(subject, mapState ? maxCountyMeetings : maxMeetings)], reading: [] as LegendItem[] } : nationalPlain ? { key: siteBubbles.length ? [STATE_BUBBLE_KEY] : [], reading: [] as LegendItem[] } : showSites ? { key: siteKey(siteMarks.map((m) => m.site)), reading: [] as LegendItem[] } : withNoSideMeetings(splitCountyKey([...focusKey, ...fullKey], anySide), mapState && mode === 'counties' ? meetingsNoSideKey(subject, noSideMax) : [])
   // #2563: on the street drill the key gains the building outline once one is drawn (never before: no colour without data).
   const legend: LegendItem[] = street && outlineCount > 0 ? [...baseLegend, { key: 'site-outline', label: OUTLINE_KEY_LABEL, color: OUTLINE_STROKE, shape: 'box' }] : baseLegend
 
@@ -652,12 +719,13 @@ export default function HomeShapeMap(p: Props) {
                     <div key={r.who} className="flex items-center gap-1.5">
                       <dt className="w-[4.5rem] font-semibold text-stone-700">{r.who}</dt>
                       {r.read ? (
-                        <dd className="flex items-center gap-2 text-stone-800">
-                          <span className="inline-flex items-center gap-1">
+                        <dd className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-stone-800">
+                          {/* #2963: a count and its words stay on one line; the two counts wrap as wholes. */}
+                          <span className="inline-flex items-center gap-1 whitespace-nowrap">
                             <span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: SIDE_ROW_COLORS.against }} aria-hidden="true" />
                             {r.against.toLocaleString('en-US')} {rowWords.red}
                           </span>
-                          <span className="inline-flex items-center gap-1">
+                          <span className="inline-flex items-center gap-1 whitespace-nowrap">
                             <span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: SIDE_ROW_COLORS.for }} aria-hidden="true" />
                             {r.for.toLocaleString('en-US')} {rowWords.teal}
                           </span>
@@ -709,6 +777,7 @@ export default function HomeShapeMap(p: Props) {
           <>
             {(p.siteLayer && (sitePoints.data?.length ?? 0) > 0) && <LayerSwitch layer={choice.layer} onLayer={onLayer} />}
             {p.cameraLayer && <LayerSwitch layer={choice.layer} onLayer={onLayer} locations="cameras" />}
+            {p.healthLayer && <LayerSwitch layer={choice.layer} onLayer={onLayer} locations="health" />}
             {!showSites && p.compareControl}
           </>
         }
@@ -760,6 +829,7 @@ export default function HomeShapeMap(p: Props) {
             {/* The drilled state's counties, faded in over its own shape in the same camera. */}
             {shownState && (
               <g data-counties="" strokeLinejoin="round" style={{ opacity: countiesDrawn ? 1 : 0, transition: 'opacity 450ms ease', pointerEvents: countiesOn ? 'auto' : 'none' }}>
+                {/* #2957: no fade on the other counties while one is hovered; its outline marks it, the shades stay readable. */}
                 {countyFeats.map((f) => (
                   <path
                     key={f.id}
@@ -772,7 +842,6 @@ export default function HomeShapeMap(p: Props) {
                     stroke="#ffffff"
                     strokeWidth={1.25}
                     vectorEffect="non-scaling-stroke"
-                    opacity={hover?.kind === 'county' && hover.id !== f.id ? 0.55 : 1}
                     style={{ cursor: 'pointer' }}
                     onMouseEnter={() => enter({ kind: 'county', id: f.id })}
                     onClick={() => pick('county', f.id)}

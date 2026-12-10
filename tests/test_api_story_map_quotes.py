@@ -145,6 +145,15 @@ def test_topic_states_quotes_per_state_fallback_and_bounds(monkeypatch) -> None:
     assert bad.status_code == 422
 
 
+def test_topic_states_quotes_per_state_zero_is_counts_only(monkeypatch) -> None:
+    """#2960: the map draws from the counts alone, so asking for no passages runs no passage SQL."""
+    conn = _TopicConn()
+    r = _call(monkeypatch, topics, conn, "/api/topics/100005/states", {"quotes_per_state": 0})
+    assert r.status_code == 200
+    assert r.json()["newest"] == []
+    assert not any("DISTINCT ON (l.state_code" in sql for sql in conn.calls)
+
+
 def _dc_item(**kw) -> dict[str, Any]:
     base = dict(
         data_center_meeting_mention_id="m1", video_id="vid1", video_url="https://www.youtube.com/watch?v=vid1",

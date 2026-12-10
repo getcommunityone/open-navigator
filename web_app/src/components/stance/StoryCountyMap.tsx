@@ -52,13 +52,14 @@ import { useChartWidth } from './useChartWidth'
 import { pickInsight, type InsightInput } from '../../utils/chartInsight'
 import { drillThen, frameOfBounds } from '../../utils/heroZoom'
 import ChartFrame, { Swatch, type LegendItem } from '../chart/ChartFrame'
-import { splitCountyKey } from './countyMapKey'
-import { countyShade, keepsCountyShading, meetingsKey, meetingsShade, sideRowWords } from '../home/shapeMeasure'
+import { splitCountyKey, withNoSideMeetings } from './countyMapKey'
+import { countyShade, keepsCountyShading, meetingsKey, meetingsNoSideKey, meetingsShade, noSideCountyFill, sideRowWords } from '../home/shapeMeasure'
 import { rollUpCounties } from './countyRollup'
 import { drawableSites, featCentre, scaledUnit, siteKey, zoomFactor, zoomHelps, zoomSplits, zoomToBox, type MapSite, type SiteBox } from './siteMarkers'
 import { SHELTER_PRIVACY_NOTE, layerNote, ownLayer, resolveLayer, type MapLayer, type PickableLayer, type UnplacedSplit } from './mapLayer'
 import LayerSwitch from './LayerSwitch'
 import CameraLayerFrame from './CameraLayerFrame'
+import HealthLayerFrame from './HealthLayerFrame'
 import SiteMarks from './SiteMarks'
 import SiteCard, { useSiteCard } from './SiteCard'
 import SiteCreditLine from './SiteCreditLine'
@@ -188,13 +189,15 @@ interface Props {
   onLayer?: (layer: PickableLayer) => void
   /** A license plate reader topic (#2229): the switch offers Camera locations, drawn as clustered pins. */
   cameraLayer?: boolean
+  /** #2960: the Access to health care story: the switch offers Health center locations, drawn as clustered pins. */
+  healthLayer?: boolean
   /**
    * #2400: the state's for/against split on the national map when none of it could be placed on a town here. With it and no
    * coloured area, the map shows the towns with meetings and a note with the split, never an empty comments map.
    */
   unplacedSplit?: UnplacedSplit | null
   /** #2405: the topic's own locations layer (data center sites, or cameras); any other requested locations layer is ignored. */
-  locationsLayer?: 'sites' | 'cameras' | 'shelters' | 'jobs' | null
+  locationsLayer?: 'sites' | 'cameras' | 'shelters' | 'jobs' | 'health' | null
 }
 
 const fmt = (n: number) => n.toLocaleString('en-US')
@@ -214,8 +217,8 @@ const norm = (s?: string | null) => (s ?? '').trim().toLowerCase()
  * toward the county the API names (`county_geoid`); one with none is placed in the county its coordinates fall in. The page's national -> state zoom
  * is one eased flight (utils/heroZoom). United States broadens back to the national map.
  */
-export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel, byPlace, onPickState, labelledBy, passages, cardSlot = null, onDrill, onDrillStart, onTown, meetingsTopic, subject, positions, unplacedMeetings = 0, chrome = true, insightExtras, positionReading = null, compareControl = null, readingNotes = null, sites = null, sitesPending = false, layer: askedLayer = null, onLayer, cameraLayer = false, unplacedSplit = null, locationsLayer = null }: Props) {
-  const requestedLayer = ownLayer(askedLayer, cameraLayer ? 'cameras' : locationsLayer)
+export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel, byPlace, onPickState, labelledBy, passages, cardSlot = null, onDrill, onDrillStart, onTown, meetingsTopic, subject, positions, unplacedMeetings = 0, chrome = true, insightExtras, positionReading = null, compareControl = null, readingNotes = null, sites = null, sitesPending = false, layer: askedLayer = null, onLayer, cameraLayer = false, healthLayer = false, unplacedSplit = null, locationsLayer = null }: Props) {
+  const requestedLayer = ownLayer(askedLayer, cameraLayer ? 'cameras' : healthLayer ? 'health' : locationsLayer)
   // #2675: the homelessness story's locations are shelters, drawn with the same site marks and clusters.
   const shelterLayer = locationsLayer === 'shelters'
   // #2709: the Jobs and workforce story's locations are American Job Centers, drawn the same way.
@@ -492,7 +495,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
       [...placed.fills.values()].some((f) => f === 'for' || f === 'against') ||
       [...placed.leans.values()].some((l) => l.public_against_meetings > 0)
     : stances.size > 0 || captions.size > 0 || [...leans.values()].some((l) => l.public_against_meetings > 0)
-  const choice = resolveLayer({ requested: requestedLayer, hasSides, hasSites: siteMarks.length > 0, hasCameras: cameraLayer, sitesPending, unplacedSides: unplacedSplit != null })
+  const choice = resolveLayer({ requested: requestedLayer, hasSides, hasSites: siteMarks.length > 0, hasCameras: cameraLayer, hasHealth: healthLayer, sitesPending, unplacedSides: unplacedSplit != null })
   const shown = choice.layer
   // Home map colours (#1106): a side's colour, else grey by real meetings, else the empty colour.
   // #2134: a question whose action is itself a restriction draws for = red, against = teal.
@@ -504,11 +507,12 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     if (!hasSides) return meetingsShade(n, max)
     const side = sides[i]
     const id = grid.dots[i]!.id
-    // #2449 (owner, 8 Dec 2026: "green if for and red if against and gray if neither"): a county is for, against, the one
-    // grey (meetings, no side leads), or the light base with no meetings. No graded greys, plum or light tints.
+    // #2449 (owner, 8 Dec 2026: "green if for and red if against"): a county is for or against; #2952: any other county
+    // shades by its meetings on the blue no-side ramp, or the light base with none. No plum or graded greys.
     if (side === 'for' || side === 'against') return countyShade(side, n ?? 0, restrict)
     if (!positionReading && n && n > 0 && (leans.get(id)?.public_against_meetings ?? 0) > 0) return BOX_COLORS.against
-    return countyShade(null, n ?? 0, restrict)
+    // #2952: no side of its own: shade by its meetings, so a few sided counties never hide the rest.
+    return noSideCountyFill(n, max)
   }
   const compareMode = positionReading?.compare ?? 'all'
   const officialsOk = positionReading?.divergence?.officials_validated === true
@@ -774,7 +778,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     shown === 'comments' && !hasSides
       ? { key: [...placeRows, ...meetingsKey(subjectWords, max)], reading: [] as LegendItem[] }
       : shown === 'comments'
-      ? splitCountyKey(commentRows, Boolean(positionReading) || anySide)
+      ? withNoSideMeetings(splitCountyKey(commentRows, Boolean(positionReading) || anySide), meetingsNoSideKey(subjectWords, max))
       : shown === 'sites'
         ? { key: siteKey(siteList), reading: [] as LegendItem[] }
         : { key: placeRows, reading: [] as LegendItem[] }
@@ -786,6 +790,8 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   if (choice.pending) return <MapSkeleton fit aspect={aspect} label={`Loading ${shelterLayer ? 'shelter' : jobLayer ? 'job center' : 'data center'} locations in ${stateName}`} />
 
   // #2229: the camera layer is its own clustered pin map in the same frame, with the switch to go back to comments.
+  if (shown === 'health')
+    return <HealthLayerFrame stateCode={stateCode} scopeLabel={stateName} note={note} controls={onLayer ? <LayerSwitch layer={shown} onLayer={onLayer} locations="health" /> : null} />
   if (shown === 'cameras')
     return <CameraLayerFrame stateCode={stateCode} scopeLabel={stateName} note={note} controls={onLayer ? <LayerSwitch layer={shown} onLayer={onLayer} locations="cameras" /> : null} />
   // #2454 (owner: "simple county shapes like others not road background"): data center sites are drawn on the county
@@ -836,10 +842,10 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
         legendClassName="stance-map-key"
         rootProps={{ 'data-shape': mapAspect(vbW, vbH) < TALL_ASPECT ? 'tall' : 'wide', 'data-chrome': chrome ? undefined : 'off' }}
         controls={
-          chrome || compareControl || ((siteMarks.length > 0 || cameraLayer || choice.missing) && onLayer) || (!chrome && note) ? (
+          chrome || compareControl || ((siteMarks.length > 0 || cameraLayer || healthLayer || choice.missing) && onLayer) || (!chrome && note) ? (
             <>
               {/* Outside .stance-map-controls: a phone's overview hides those, and the Compare menu has to stay (#2038). */}
-              {(siteMarks.length > 0 || cameraLayer || choice.missing) && onLayer && <LayerSwitch layer={shown} onLayer={onLayer} locations={cameraLayer ? 'cameras' : shelterLayer ? 'shelters' : jobLayer ? 'jobs' : 'sites'} />}
+              {(siteMarks.length > 0 || cameraLayer || healthLayer || choice.missing) && onLayer && <LayerSwitch layer={shown} onLayer={onLayer} locations={cameraLayer ? 'cameras' : healthLayer ? 'health' : shelterLayer ? 'shelters' : jobLayer ? 'jobs' : 'sites'} />}
               {shown === 'comments' && compareControl}
               {/* Off-chrome (home page) the side panel is hidden, so the layer note rides with the switch (#2393). */}
               {!chrome && note && (

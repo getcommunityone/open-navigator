@@ -3,8 +3,10 @@ version: 2
 models:
   - name: grant
     description: >
-      public.grant — one row per GivingTuesday 990 Schedule I Part II grant line
-      (nonprofit grantmaking: grantor org -> grantee, cash amount, purpose).
+      public.grant — one row per GivingTuesday grant line (grantor org -> grantee,
+      cash amount, purpose): 990 Schedule I Part II lines of public charities
+      (filing_form '990') and 990-PF Part XV grants paid by private foundations
+      (filing_form '990-PF', three most recent tax years, no recipient EIN).
       grantor_master_org_id resolves the filer EIN to the org master via
       mdm_organization_nonprofit; grantor_state_code / grantor_city_norm carry
       the grantor's golden location for location filtering without a bridge.
@@ -105,6 +107,15 @@ models:
       - name: source_url
         description: "URL of the underlying 990 XML in the GivingTuesday data lake."
         data_type: text
+      - name: filing_form
+        description: "Form the line was reported on: '990' (Schedule I Part II) or '990-PF' (Part XV grants paid)."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['990', '990-PF']
       - name: dbt_loaded_at
         description: "dbt build timestamp."
         data_type: timestamp with time zone

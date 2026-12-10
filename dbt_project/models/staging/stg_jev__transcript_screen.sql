@@ -36,6 +36,9 @@ select
     nullif(str_outcome, '')::text                                     as str_outcome,
     (str_outcome_probabilities ->> nullif(str_outcome, ''))::numeric  as str_outcome_p,
     question_probabilities                                            as question_probabilities,
+    -- #2987: how much of the transcript was read; chunks_screened >= chunk_count means the whole of it.
+    chunk_count::integer                                              as chunk_count,
+    chunks_screened::integer                                          as chunks_screened,
     screened_at                                                       as screened_at
 from {{ source('bronze', 'bronze_transcript_screen_jev') }}
 where question_probabilities is not null

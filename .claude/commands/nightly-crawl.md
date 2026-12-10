@@ -266,6 +266,21 @@ cd dbt_project && .venv_dbt/bin/dbt build --select stg_jev__transcript_propositi
 Report the row counts of `proposition_meeting_reading` and `proposition_place_summary`, and how many places are
 `publishable`.
 
+Then rebuild every model the site reads (#2971, owner 2026-12-09: "update what the site depends on after the load").
+The selector above builds only the ancestors of seven end models, so most served tables (topic counts, data center
+mentions, comments, recorded meetings, votes) were refreshed only by hand. Build them by tag, with no `+`: only the
+served models themselves, in dependency order, after the steps above have refreshed their parents. The Jev rules still
+hold (#1956): their `guard_no_shrink` post-hook rolls back a rebuild that loses more than 20% of rows.
+
+```bash
+cd dbt_project && .venv_dbt/bin/dbt build --select tag:serving
+cd .. && .venv/bin/python -m hosting.serving_build_check --target-dir dbt_project/target
+```
+
+Report the check's line `served models built: N of M`. If any served model failed, **stop before publishing**, report
+each `name: status` line, and open a `bug` issue unless tonight's data obviously caused it. A model a `guard_no_shrink`
+rollback kept at its old rows counts as failed: report it and don't publish that table.
+
 Then cut start times for the topic quotes whose transcript got timed captions in the last 36 hours (step 3e, step 3
 and Open Publica). It only fills empty `start_seconds` on `topic_transcript_link`; it never rebuilds the model:
 

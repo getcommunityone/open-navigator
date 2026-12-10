@@ -170,11 +170,11 @@ describe('#1290: votes read by which way they went, and the speaker sources reco
   const alLive = (over: Over = {}) =>
     facts(al, { votes: { decisions: 1, for: 8, against: 1, decisions_for: 1, decisions_against: 0 }, caption_comments: { comments: 62, governments: 10 }, ...over })
 
-  it('Alabama: comments in our captions mean people spoke, so never "no public speakers"; the reading is labelled', () => {
+  it('Alabama: comments in our meeting records mean people spoke, so never "no public speakers"; the reading is labelled', () => {
     const c = pickCaption('data-centers', alLive(), al)
     expect(c.kind).toBe('insufficient')
     expect(c.basis).toMatch(
-      /^One decision passed 8–1; no speaker’s side is recorded in 24 meetings reviewed by hand, and the 62 public comments in our captions are not sorted by side yet\. /,
+      /^One decision passed 8–1; no speaker’s side is recorded in 24 meetings reviewed by hand, and the 62 public comments in our meeting records are not sorted by side yet\. /,
     )
     expect(c.basis).not.toMatch(/no public speakers/)
     // The transcript reading names its own source (#1313), so it never reads as counted speakers.

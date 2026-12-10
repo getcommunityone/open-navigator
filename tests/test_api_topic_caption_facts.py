@@ -88,6 +88,8 @@ TOPIC_STATES = [
 
 def topic_conn(**extra) -> _Conn:
     routes = {
+        # #2960: states and the nation count as the map does (topic_meeting_year), so the headline and the map agree.
+        "sum(m.meetings)::int AS meetings": TOPIC_STATES,
         "FROM civicsearch_topic": [{"topic_id": 100003, "query_id": "short-term-rentals"}],
         "FROM browse_transcript_count": [{"n": 4186}],
         "FROM browse_entity_state_transcript_count": TOPIC_STATES,
@@ -110,7 +112,8 @@ def test_national_topic_counts_and_ratio(get):
     d = r.json()
     assert d["topic"] == "short-term-rentals"
     assert d["scope"]["level"] == "national"
-    assert d["meetings"] == 4186
+    # The nation is the states' sum (the map's count), not the browse mart's 4186 (#2960).
+    assert d["meetings"] == 570 + 317 + 40
     assert [s["state_code"] for s in d["states"]] == ["CA", "NC", "FL"]
     assert d["states"][0]["state"] == "California"
     assert d["states"][0]["population"] == 39_000_000
@@ -173,7 +176,7 @@ def test_unknown_topic_is_404(get):
 
 
 def test_required_query_failure_is_503(get):
-    conn = topic_conn(fail=("browse_transcript_count",))
+    conn = topic_conn(fail=("FROM civicsearch_topic",))
     assert get(conn, "short-term-rentals").status_code == 503
 
 
@@ -323,11 +326,20 @@ def test_vote_sides_and_caption_comments(get):
         "FROM data_center_decision": [
             {"decisions_tallied": 12, "yes_votes": 79, "no_votes": 10, "decisions_for": 7, "decisions_against": 5, "has_side": True}
         ],
-        "FROM data_center_comment": [{"comments": 2822, "governments": 334}],
+        # #2980: both sources in one query (YouTube captions + Open Publica), matched before the YouTube-only one.
+        "FROM data_center_openpublica_comment": [{"comments": 6016, "governments": 576, "youtube": 2993, "openpublica": 3023}],
+        "FROM data_center_comment": [{"comments": 2822, "governments": 334, "youtube": 2822}],
     }
     d = get(dc_conn(routes=routes), "data-centers").json()
     assert d["votes"]["decisions_for"] == 7 and d["votes"]["decisions_against"] == 5
-    assert d["caption_comments"] == {"comments": 2822, "governments": 334}
+    assert d["caption_comments"] == {"comments": 6016, "governments": 576, "youtube": 2993, "openpublica": 3023}
+
+
+def test_caption_comments_fall_back_to_youtube_where_open_publica_is_absent(get):
+    """#2980: Open Publica's table is local only; elsewhere the count is YouTube's alone and openpublica is null."""
+    routes = {"FROM data_center_comment": [{"comments": 2822, "governments": 334, "youtube": 2822}]}
+    d = get(dc_conn(routes=routes, fail=("data_center_openpublica_comment",)), "data-centers").json()
+    assert d["caption_comments"] == {"comments": 2822, "governments": 334, "youtube": 2822, "openpublica": None}
 
 
 def test_with_sides_every_vote_count_comes_from_the_decision_mart(get):
@@ -361,7 +373,7 @@ def test_serving_copy_without_vote_side_has_null_sides(get):
 
 
 def test_other_topics_have_no_caption_comments(get):
-    conn = _Conn({"FROM civicsearch_topic": [{"topic_id": 100005, "query_id": "guns"}], "FROM jurisdictions": POPS})
+    conn = _Conn({"sum(m.meetings)::int AS meetings": [], "FROM browse_entity_state_transcript_count": [], "FROM civicsearch_topic": [{"topic_id": 100005, "query_id": "guns"}], "FROM jurisdictions": POPS})
     d = get(conn, "guns").json()
     assert d["caption_comments"] is None and d["votes"] is None
 
@@ -624,7 +636,7 @@ def test_state_year_counts_null_when_the_read_fails(get):
     d = get(topic_conn(fail=("recorded_meeting_year",)), "short-term-rentals").json()
     assert d["this_year"] is None and d["last_year"] is None
     assert all(s["meetings_this_year"] is None and s["recorded_last_year"] is None for s in d["states"])
-    assert d["meetings"] == 4186  # the rest of the route is unaffected
+    assert d["meetings"] == 570 + 317 + 40  # the rest of the route is unaffected
 
 
 def test_state_year_counts_drop_a_share_over_100_percent():

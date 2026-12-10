@@ -409,7 +409,7 @@ export async function fetchDataCenterProjects(params: {
 // Shapes from the FastAPI schema (`CommentMetricsResponse` in api/routes/data_center_comments.py).
 export type DataCenterCommentMetrics = Schemas['CommentMetricsResponse']
 
-/** Public comments about data centers segmented from our captions, with free keyword counts (#1233). */
+/** Public comments about data centers segmented from our YouTube captions, with free keyword counts (#1233). */
 export async function fetchDataCenterCommentMetrics(params: {
   year?: number
   state?: string

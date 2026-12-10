@@ -4,12 +4,12 @@
  * shade by real meetings (#2916). Dots appear only on a locations layer (data center sites, cameras, shelters, job
  * centers), which the reader picks with `?layer=`. Never more than one.
  */
-export type MapLayer = 'comments' | 'sites' | 'cameras' | 'shelters' | 'jobs'
+export type MapLayer = 'comments' | 'sites' | 'cameras' | 'shelters' | 'jobs' | 'health'
 
 /** The layers a reader can pick on the switch. */
-export type PickableLayer = 'comments' | 'sites' | 'cameras' | 'shelters' | 'jobs'
+export type PickableLayer = 'comments' | 'sites' | 'cameras' | 'shelters' | 'jobs' | 'health'
 
-const LAYERS: readonly MapLayer[] = ['comments', 'sites', 'cameras', 'shelters', 'jobs']
+const LAYERS: readonly MapLayer[] = ['comments', 'sites', 'cameras', 'shelters', 'jobs', 'health']
 
 /** #2916: an old `?layer=cities` link is a request for Comments now. */
 const LEGACY_CITIES = 'cities'
@@ -42,8 +42,8 @@ export interface UnplacedSplit {
  * #2405: a requested locations layer the topic doesn't have is no request at all. `?layer=sites` stays in the link when
  * the reader moves from data centers to another topic, and must not bring a data center layer with it.
  */
-export function ownLayer(requested: MapLayer | null, locations: 'sites' | 'cameras' | 'shelters' | 'jobs' | null): MapLayer | null {
-  if ((requested === 'sites' || requested === 'cameras' || requested === 'shelters' || requested === 'jobs') && requested !== locations) return null
+export function ownLayer(requested: MapLayer | null, locations: 'sites' | 'cameras' | 'shelters' | 'jobs' | 'health' | null): MapLayer | null {
+  if ((requested === 'sites' || requested === 'cameras' || requested === 'shelters' || requested === 'jobs' || requested === 'health') && requested !== locations) return null
   return requested
 }
 
@@ -51,13 +51,17 @@ export function ownLayer(requested: MapLayer | null, locations: 'sites' | 'camer
 export const SHELTERS_SLUG = 'homelessness-and-shelters'
 /** #2709: the Jobs and workforce story's locations layer is American Job Centers, drawn the same way. */
 export const JOBS_SLUG = 'jobs-and-workforce'
+/** #2960: the Access to health care story's locations layer is HRSA health centers, drawn as its own server-clustered map (like cameras). */
+export const HEALTH_SLUG = 'access-to-health-care'
 export type SiteKind = 'datacenters' | 'shelters' | 'jobs'
 
 /** Shown with the shelter layer: domestic violence shelters are never mapped or counted. */
 export const SHELTER_PRIVACY_NOTE = 'Domestic violence shelters are left out to keep their locations private.'
 
 
-export function resolveLayer(o: { requested: MapLayer | null; hasSides: boolean; hasSites: boolean; hasCameras?: boolean; sitesPending?: boolean; unplacedSides?: boolean }): LayerChoice {
+export function resolveLayer(o: { requested: MapLayer | null; hasSides: boolean; hasSites: boolean; hasCameras?: boolean; hasHealth?: boolean; sitesPending?: boolean; unplacedSides?: boolean }): LayerChoice {
+  // #2960: `?layer=health` is the health center map; a topic without it never gets here (ownLayer), and Comments stays the default.
+  if (o.requested === 'health') return o.hasHealth ? { layer: 'health', fellBack: false } : resolveLayer({ ...o, requested: null })
   // #2675: `?layer=shelters` is the locations layer, drawn as `sites`.
   if (o.requested === 'shelters' || o.requested === 'jobs') return resolveLayer({ ...o, requested: 'sites' })
   // #2400: sides the national map shows but no town can carry. Never an empty comments map: the counties shade by their
@@ -94,7 +98,7 @@ export function layerNote(c: LayerChoice, placeName?: string | null, split?: Unp
   return null
 }
 
-export const LAYER_WORDS: Record<PickableLayer, string> = { comments: 'Comments', sites: 'Data center locations', cameras: 'Camera locations', shelters: 'Shelter locations', jobs: 'Job centers' }
+export const LAYER_WORDS: Record<PickableLayer, string> = { comments: 'Comments', sites: 'Data center locations', cameras: 'Camera locations', shelters: 'Shelter locations', jobs: 'Job centers', health: 'Health center locations' }
 
 /** "Across Alabama: 6 against, 9 for; not yet placed on towns." (#2400). A side with no speakers is left out. */
 export function unplacedSplitNote(split: UnplacedSplit, placeName?: string | null): string {

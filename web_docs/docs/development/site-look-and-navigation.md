@@ -107,3 +107,19 @@ the page's own state keeps it. "← United States map" and the browser's Back en
 (the address's `?state=&city=`, else the saved place, else National) is back, because `map_state` is read as an override and
 `?state=` is never rewritten. `map_state` stays the one place in the address (`homeDrilledPlace` in `utils/headerPlace.ts`).
 Story pages keep their own scope: their maps may show another state without changing the story's place.
+
+## Decision (9 Dec 2026, #2975): the county quote card stays put, steps through quotes and turns the sound on
+
+On a drilled home topic map, the county quote card sits in the left column under the numbers card, and its video plays
+muted at the quoted moment. The card is meant to be used, not only glanced at:
+
+- **It stays put.** The card shows the county the mouse rested on for a quarter of a second. When the mouse leaves the
+  map, the card keeps that county. Passing over other counties on the way to the card doesn't change it. A new drill or the
+  national map clears it. Under the map (no left column) the card follows the hover as before.
+- **Previous and Next** step through up to five of the county's real passages (each place's top three, in the same best-first
+  order as the single passage before: a side taken, then a vote or a named speaker, then the rest, newest first), with
+  "2 of 5" between them. With one passage there are no step buttons.
+- **Turn sound on** unmutes the playing video in place (YouTube IFrame API), without reloading it. The choice is kept for
+  the visit, so the next quote or county starts with sound when it is on.
+
+Phones show no hover card, so none of this changes there.

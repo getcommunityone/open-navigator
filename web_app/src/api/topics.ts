@@ -411,6 +411,13 @@ export interface TopicPlaceCount {
   /** v4 (#2016): true only where this government meets the floor and the side was validated; null on a v1 topic. */
   publishable?: boolean | null
   publish_reason?: PublishReason | null
+  /** #2961: public comments on the topic here (`topic_place_comment`), each in one bucket; optional until the API serves them. */
+  meetings_with_public_comment?: number
+  comments?: number
+  comments_for?: number
+  comments_against?: number
+  comments_question?: number
+  comments_neutral?: number
 }
 
 /** A county, or the state, rolled up from `proposition_area_summary` for one topic and side (#2016). */
@@ -548,8 +555,8 @@ export interface TopicCaptionFacts {
   position_meetings?: number | null
   /** Meetings where both the public and officials took a position. */
   both_position_meetings?: number | null
-  /** #1290: public comments from our own captions in scope (data centers only); their side isn't classified yet. */
-  caption_comments?: { comments: number; governments: number } | null
+  /** #1290, #2980: public comments in our meeting records in scope (YouTube captions and Open Publica; data centers only); their side isn't classified yet. */
+  caption_comments?: { comments: number; governments: number; youtube?: number; openpublica?: number | null } | null
   /**
    * #1391: public speakers in scope whose own words on the topic a classifier read with confidence (low-confidence readings
    * are never served). A separate, labelled source ("speakers' own words, classifier"), never added to `speakers`.

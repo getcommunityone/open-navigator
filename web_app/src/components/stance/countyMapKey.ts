@@ -16,3 +16,15 @@ export function splitCountyKey(items: readonly LegendItem[], anySide: boolean): 
     reading: items.filter((i) => GREY_ROWS.has(i.key)),
   }
 }
+
+/**
+ * #2952: with sides drawn, counties with no side shade by their meetings, so the one grey "Unknown" row gives way to the
+ * meetings ramp in the key (from the same constant the fill uses). No ramp row (no such county has meetings): unchanged.
+ */
+export function withNoSideMeetings(split: { key: LegendItem[]; reading: LegendItem[] }, ramp: readonly LegendItem[]): { key: LegendItem[]; reading: LegendItem[] } {
+  if (ramp.length === 0) return split
+  return {
+    key: [...split.key.filter((i) => i.key !== 'unknown'), ...ramp],
+    reading: split.reading.filter((i) => i.key !== 'unknown'),
+  }
+}

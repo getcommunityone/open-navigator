@@ -4,7 +4,9 @@ License plate reader cameras (#2229) for a topic map's "Camera locations" layer,
 ``GET /api/alpr-cameras/clusters?bbox=west,south,east,north&zoom=&state=`` (#2308)
     The cameras in the visible box, clustered in the database on a Web Mercator grid of about 60 screen pixels at
     ``zoom``: one feature per cell with its count and the mean position of its cameras. A cell holding one camera
-    carries its ``id`` (``node/123``), ``brand`` and ``operator`` for the popup. The browser never receives more than a
+    carries its ``id`` (``node/123``), ``brand``, ``operator``, ``facing`` (every way it faces, degrees from north, as
+    mapped; #2954), ``mount_type``, its place and county, and ``last_seen`` (the date of DeFlock's newest file that listed
+    it) for the camera card. The browser never receives more than a
     few hundred features, whatever the zoom: 148,000 points are too many to send or cluster in a page. Only cameras in
     DeFlock's newest file (``is_listed``) count. A relation not published yet answers 200 with ``available: false``.
 
@@ -49,6 +51,12 @@ class Cluster(BaseModel):
     id: str | None = None
     brand: str | None = None
     operator: str | None = None
+    facing: list[int] | None = None
+    mount_type: str | None = None
+    place_name: str | None = None
+    county_name: str | None = None
+    state_code: str | None = None
+    last_seen: str | None = None
 
 
 class CameraClusters(BaseModel):
@@ -87,7 +95,13 @@ _CLUSTERS_SQL = """
     SELECT count(*) AS n, avg(latitude) AS lat, avg(longitude) AS lon,
            CASE WHEN count(*) = 1 THEN min(camera_id) END AS id,
            CASE WHEN count(*) = 1 THEN min(brand) END AS brand,
-           CASE WHEN count(*) = 1 THEN min(operator) END AS operator
+           CASE WHEN count(*) = 1 THEN min(operator) END AS operator,
+           CASE WHEN count(*) = 1 THEN min(facing_degrees) END AS facing,
+           CASE WHEN count(*) = 1 THEN min(mount_type) END AS mount_type,
+           CASE WHEN count(*) = 1 THEN min(place_name) END AS place_name,
+           CASE WHEN count(*) = 1 THEN min(county_name) END AS county_name,
+           CASE WHEN count(*) = 1 THEN min(state_code) END AS state_code,
+           CASE WHEN count(*) = 1 THEN min(last_seen_at)::date::text END AS last_seen
     FROM alpr_camera
     WHERE is_listed
       AND longitude BETWEEN $1 AND $3 AND latitude BETWEEN $2 AND $4
@@ -102,14 +116,22 @@ def build_clusters(rows, state_code: str | None, zoom: int) -> CameraClusters:
     out = CameraClusters(state_code=state_code, available=True, zoom=zoom)
     for r in rows:
         n = int(r["n"])
+        one = n == 1
+        facing = r.get("facing") if one else None
         out.clusters.append(
             Cluster(
                 lat=round(float(r["lat"]), 5),
                 lon=round(float(r["lon"]), 5),
                 count=n,
-                id=r["id"] if n == 1 else None,
-                brand=r["brand"] if n == 1 else None,
-                operator=r["operator"] if n == 1 else None,
+                id=r["id"] if one else None,
+                brand=r["brand"] if one else None,
+                operator=r["operator"] if one else None,
+                facing=[int(d) for d in facing] if facing else None,
+                mount_type=r.get("mount_type") if one else None,
+                place_name=r.get("place_name") if one else None,
+                county_name=r.get("county_name") if one else None,
+                state_code=r.get("state_code") if one else None,
+                last_seen=r.get("last_seen") if one else None,
             )
         )
         out.total += n

@@ -1,0 +1,67 @@
+version: 2
+
+models:
+  - name: data_center_openpublica_comment
+    description: >
+      #2980: one row per Open Publica public comment on a data center item: not from an official, and the comment or
+      its linked vote says a data center word (data_center_regex, the #2904 selection). A meeting we also read on
+      YouTube for data center comments is left out, so it is counted once as its data_center_comment rows. No speaker
+      and no text: counts only. Local only (no 'serving' tag), like openpublica_meeting_comment.
+    config:
+      materialized: table
+      contract:
+        enforced: true
+      tags: ['marts', 'openpublica', 'data_centers']
+      indexes:
+        - columns: [state_code]
+        - columns: [meeting_id]
+    constraints:
+      - type: primary_key
+        columns: [data_center_openpublica_comment_id]
+      - type: foreign_key
+        columns: [meeting_id]
+        to: ref('meeting_openpublica')
+        to_columns: [meeting_id]
+    columns:
+      - name: data_center_openpublica_comment_id
+        description: "= openpublica_meeting_comment_id. Primary key."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [unique, not_null]
+      - name: meeting_id
+        description: "The Open Publica meeting."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - not_null
+          - relationships:
+              to: ref('meeting_openpublica')
+              field: meeting_id
+      - name: jurisdiction_id
+        description: "Our jurisdiction for the meeting (meeting_openpublica), when crosswalked."
+        data_type: text
+      - name: jurisdiction_name
+        data_type: text
+      - name: state_code
+        description: "2-letter state code."
+        data_type: text
+      - name: state
+        description: "Full state name."
+        data_type: text
+      - name: meeting_date
+        description: "Meeting date; null when the source date is later than the load date (#472)."
+        data_type: date
+      - name: side
+        description: "for, against or concerns_only, from openpublica_meeting_comment; null when unclear or no position."
+        data_type: text
+        tests:
+          - accepted_values:
+              values: ['for', 'against', 'concerns_only']
+      - name: match_basis
+        description: "comment (its own words say a data center word) or vote (only its linked vote does)."
+        data_type: text
+        tests:
+          - accepted_values:
+              values: ['comment', 'vote']

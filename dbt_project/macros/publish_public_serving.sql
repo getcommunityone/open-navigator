@@ -199,6 +199,7 @@
     'data_center_meeting_mention':         "_s.state_code in {{states}}",
     'segmented_meeting':                   "_s.state_code in {{states}}",
     'meeting_comment':                     "_s.state_code in {{states}}",
+    'topic_place_comment':                 "_s.state_code in {{states}}",
     'meeting_speaker_position':            "_s.state_code in {{states}}",
     'governing_body':                      "_s.state_code in {{states}}",
     'meeting_speaker_topic_side':          "_s.state_code in {{states}}",
@@ -215,6 +216,7 @@
     'topic_place_meeting':                 "_s.state_code in {{states}}",
     'meeting_video_jurisdiction':          "_s.state_code in {{states}}",
     'meeting_openpublica':                 "_s.state_code in {{states}}",
+    'data_center_openpublica_comment':     "_s.state_code in {{states}}",
     'alpr_camera':                         "_s.state_code in {{states}}",
     'special_districts':                   "_s.state_code in {{states}}",
     'homeless_resource':                   "_s.state_code in {{states}}",
@@ -338,14 +340,14 @@
     'topic_upcoming', 'meeting_bill_link', 'ballot_measure_result', 'ballot_measure_topic_link',
     'topic_organization_serving', 'topic_organization_count', 'organization_event',
     'conference', 'conference_topic_link', 'alpr_local_group',
-    'company_grant',
+    'company_grant', 'patient_assistance_grant',
     'business', 'business_mention',
     'person_government_term',
     'data_center_meeting_lean',
     'topic_meeting_lean',
     'topic_place_meeting',
     'meeting_video_jurisdiction',
-    'meeting_openpublica',
+    'meeting_openpublica', 'data_center_openpublica_comment',
     'proposition_meeting_reading', 'proposition_place_summary', 'proposition_area_summary',
     'meeting_video_kind',
     'student_event_video',
@@ -356,7 +358,7 @@
     'topic_meeting_year',
     'segmented_meeting', 'meeting_speaker_position', 'meeting_comment', 'data_center_comment', 'data_center_comment_place',
     'meeting_passage_speaker', 'meeting_speaker_topic_side',
-    'topic_place_ranking',
+    'topic_place_ranking', 'topic_place_comment',
     'topic_heat_year', 'topic_top_concern',
     'governing_body', 'meeting_body', 'body_membership', 'body_recent_speaker',
     'trending_term', 'trending_term_evidence',
@@ -538,6 +540,8 @@ kept_org_ids as (
 {%- set neon_bodies = {
     'meeting_openpublica':
         "select * from gold.meeting_openpublica where false /* #2190: ~200 MB of Open Publica summaries; kept out of Neon (0.5 GB budget) until the owner decides */",
+    'data_center_openpublica_comment':
+        "select * from gold.data_center_openpublica_comment where false /* #2984: Open Publica stays off Neon with meeting_openpublica (#2190) */",
     'event':
         analyzed_cte ~ "
 select c.*

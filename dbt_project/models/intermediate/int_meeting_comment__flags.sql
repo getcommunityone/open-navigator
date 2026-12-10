@@ -83,6 +83,25 @@ role_hits as (
     from lowered as l
     inner join {{ ref('comment_role_terms') }} as r on l.intro ~ r.pattern
     group by l.comment_segment_id
+),
+
+-- #2961: a commenter who asks the council something. Captions keep the "?", so a question is a sentence that starts
+-- with question wording and ends in "?". Chair procedure ("any discussion on the motion", "who's next") and tag
+-- questions ("..., right?") are not the public asking; question_text is the first question left (the mart nulls it
+-- for a possible minor).
+question_hits as (
+    select distinct on (c.comment_segment_id)
+        c.comment_segment_id,
+        left(q.m[1], 300) as question_text
+    from comments as c
+    cross join lateral regexp_matches(
+        c.comment_text,
+        '(\m(?:why|how|what|when|where|who|which|will|would|could|can|is|are|does|do|did|should)\M[^.!?]{3,250}\?)',
+        'gi'
+    ) with ordinality as q(m, n)
+    where c.comment_text like '%?%'
+      and q.m[1] !~* '(motion|second|discussion|any(one|body) else|anything else|next\?|petitioner|hear me|can you see|on the line|any questions|any other|ready to vote|all in favor|still here|raise your hand|like to speak|questions for|straw poll|signed up|come (up|forward)|your name|minutes|time is up|, right\?|isn.t it\?|right\?$)'
+    order by c.comment_segment_id, q.n
 )
 
 select
@@ -110,9 +129,12 @@ select
     -- only inside an opened public-comment section is it a public commenter; elsewhere it is council or staff talk.
     (not coalesce(rh.is_staff_or_applicant, false)
      and not (c.boundary_basis ~ '^(turn_marker|handoff)>' and not c.in_public_comment_section)) as is_public_comment,
-    coalesce(rh.possible_minor, false)             as possible_minor
+    coalesce(rh.possible_minor, false)             as possible_minor,
+    (qh.question_text is not null)                 as asks_question,
+    qh.question_text
 from comments as c
 left join topic_hits   as th on th.comment_segment_id = c.comment_segment_id
 left join concern_hits as ch on ch.comment_segment_id = c.comment_segment_id
 left join entity_hits  as eh on eh.comment_segment_id = c.comment_segment_id
 left join role_hits    as rh on rh.comment_segment_id = c.comment_segment_id
+left join question_hits as qh on qh.comment_segment_id = c.comment_segment_id

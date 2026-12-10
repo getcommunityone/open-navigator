@@ -13,7 +13,7 @@ could link companies to leaders (campaign contributions and lobbying). None of t
 
 ## What is linked: company → foundation → grantee
 
-Companies mostly give to nonprofits through a foundation, which files its own IRS return. We already load 990
+Companies mostly give to nonprofits through a foundation, which files its own IRS return. We load 990
 Schedule I grant lines into the `grant` mart (grantor EIN → grantee, cash amount, purpose, tax year, filing URL).
 What was missing was the step from a company to its foundation.
 
@@ -62,15 +62,55 @@ Totals are SQL sums of the amounts on the 990s. Some caveats:
 - A grant to a donor-advised fund (for example Oracle Health Foundation's 2023 transfer to National Philanthropic
   Trust) is shown as the 990 reports it. Where the money went after that is not in the 990.
 
-### Why the big names are missing
+### Why the big names are still missing from `company_foundation`
 
-The `grant` mart is built from **990 Schedule I** (public charities). Private foundations file a **990-PF**, and
-990-PF grant lists aren't loaded. So most corporate foundations can't be linked yet, even ones that clearly
-exist (Google's, Motorola Solutions', Expedia's and others). We searched the grant mart by name for the tracked companies,
-and the only grantors found were the three above. Smith & Wesson, Axon, Motorola Solutions and the other
-topic companies from the `topic_companies` seed also have no `master_org_id` in `topic_company`, so they couldn't be
-linked even with a 990-PF source. Loading 990-PF Part XV grants (from the same GivingTuesday 990 data lake) is the
-next step that would add them.
+The `grant` mart now has two kinds of line, told apart by `filing_form` (#1074):
+
+| `filing_form` | Source | Years | Notes |
+|---|---|---|---|
+| `990` | Schedule I Part II of a public charity (GivingTuesday `ScheduleIPart2Grants`) | as loaded | recipient EIN is often present |
+| `990-PF` | Part XV grants paid by a private foundation (GivingTuesday datamart `990PFPart14Grants3A`, snapshot 2026-10-30) | tax years 2023, 2024 and 2025 (2025 is still being filed) | no recipient EIN, so the grantee is carried by name, city and state; the recipient's foundation status lands in `irc_section` |
+
+The 990-PF lines are loaded by `python -m ingestion.givingtuesday.load --datamart pf_grants` into
+`bronze.bronze_990pf_grants` (every source column kept as text), and replaced by tax year on a re-run. The loader takes
+the three most recent tax years with at least 100,000 grant lines. `stg_grants_gt990pf__grants` types the columns and the
+`grant` mart unions it with the Schedule I staging model. A foundation's lines only reach `grant` when its EIN resolves to
+an `mdm_organization_nonprofit` record (`grantor_master_org_id` is NOT NULL).
+
+What is still not done: linking the corporate foundations (Google, Microsoft, Motorola Solutions, Expedia and others) to
+their companies in `company_foundation`. Each link needs a public page that ties the foundation to the company, and
+several tracked companies (Smith & Wesson, Axon, Motorola Solutions and other `topic_companies`) have no `master_org_id`
+in `topic_company`. That is a follow-up; the 990-PF grants are now in the mart for it to build on.
+
+### What `grant` leaves out (owner decision, 2026-12-09)
+
+Two kinds of line are not grants in the sense the site means, and the first 990-PF load showed them at the top of the
+amount ranking (a single $8.1B line). Both stay in bronze and staging; only the marts treat them differently.
+
+1. **Transfers within the same charity are left out of `grant`.** Grantor and grantee have the same core name: uppercase,
+   punctuation dropped, the words THE, TRUST, FOUNDATION, FUND, INC, INCORPORATED, CORP, CORPORATION, CO, LLC, OF and
+   AND removed, spaces squeezed, at least 4 characters. `GATES FOUNDATION TRUST` to `GATES FOUNDATION` is the case that
+   motivated it. The staging models carry the flag `is_same_charity_transfer` on both forms. The rule is applied to
+   **990-PF lines only**: it flags 535 lines there (about $13.9B, mostly the two Gates trust transfers) but 35,872 lines
+   ($82B) on Schedule I, where it mostly catches a university or hospital foundation paying the institution it supports
+   (UC Berkeley Foundation to UC Berkeley, a hospital foundation to its hospital). Those are separate legal entities and
+   real grants, so they stay in `grant`.
+2. **Free medicine is tracked in `patient_assistance_grant`, not in `grant`.** Patient assistance programs (Sanofi Cares,
+   Genentech Patient Foundation, Johnson & Johnson Patient Assistance Foundation, Bayer, GSK, Teva Cares, Boehringer
+   Ingelheim Cares and others) file a 990-PF whose "grants" are the value of the drugs given to patients, with the
+   grantee as a description ("Eligible Patients", "HIPAA regulations prevent the listing of names"). Owner: free medicine
+   is a huge part of health care and belongs in the health care part of the app. The mart is one row per line (PK
+   `grant_id`, FK `grantor_master_org_id` to `mdm_organization`, nullable) with the grantor, tax year, amount, grantee as
+   filed, purpose, `filing_form`, `source_url` and the rule that classified it (`matched_rule_id`, `matched_field`,
+   `matched_pattern`). It is a public serving view. A UI for it is a separate follow-up.
+
+The classification is the seed `patient_assistance_pattern` (pattern, field = grantee | purpose | grantor, and an optional
+`also_grantee` pattern). A line takes the lowest `pattern_id` it matches. Two choices keep it from catching ordinary
+giving: a bare "Cares" in the grantor name is not enough (7-Eleven Cares, JCPenney Cares and many more are ordinary
+corporate foundations), so the Cares rule names the drug makers; and the purpose patterns ("provide ... medication",
+"pharmaceutical products") only count when the grantee is a description such as "See attached" or "Various patients",
+because a community funder's grant to a named clinic for a "Medication Assistance Program" is a grant to that clinic.
+`int_grants__line` holds the shared decisions so both marts read the same classification.
 
 ### Serving
 

@@ -24,9 +24,18 @@
 }}
 
 /*
-    Mart: public.grant — one row per Schedule I Part II grant line (nonprofit
-    grantmaking: grantor org -> grantee, cash amount, purpose). Sourced from
-    stg_grants_gt990__schedule_i.
+    Mart: public.grant — one row per grant line (grantor org -> grantee, cash
+    amount, purpose), from two filings told apart by filing_form: '990' = Schedule
+    I Part II of a public charity (stg_grants_gt990__schedule_i) and '990-PF' =
+    Part XV grants paid by a private foundation (stg_grants_gt990pf__grants, three
+    most recent tax years, #1074). The 990-PF lists no recipient EIN, so those
+    rows carry the grantee by name/city/state only; the hash grain is unchanged
+    (the source_url differs per filing, so the two forms cannot collide).
+
+    Left out of this mart (owner decision, 2026-12-09, #1074): (1) 990-PF transfers from a charity to itself, where the
+    grantor and grantee have the same core name (a trust paying its own foundation, e.g. GATES FOUNDATION TRUST ->
+    GATES FOUNDATION); they stay in staging (is_same_charity_transfer) and bronze; (2) free medicine from patient
+    assistance programs, tracked in patient_assistance_grant (seed patient_assistance_pattern).
 
     Grantor resolution: the filer EIN is joined to mdm_organization_nonprofit
     (the EIN-keyed MDM satellite) to pick up master_org_id, then to
@@ -58,45 +67,13 @@
 
 with
 
--- Compute grant_id (the full-grain surrogate hash) FIRST so the dedupe can run
--- on a single 32-char column. PERF: deduping on the narrow hash lets Postgres
--- keep the dedupe in memory; deduping on the 15 wide text grain columns forced
--- a multi-hundred-MB external (on-disk) merge sort -- the dominant cost of the
--- slow build.
-grants_raw as (
-    select
-        {{ dbt_utils.generate_surrogate_key([
-            'grantor_ein', 'grantor_name', 'tax_year',
-            'grantee_name', 'grantee_ein', 'grantee_city',
-            'grantee_state_code', 'grantee_zip', 'irc_section',
-            'cash_grant_amount', 'noncash_assistance_amount',
-            'valuation_method', 'noncash_description', 'purpose', 'source_url'
-        ]) }}                                          as grant_id,
-        grantor_ein, grantor_name, tax_year,
-        grantee_name, grantee_ein, grantee_city,
-        grantee_state_code, grantee_zip, irc_section,
-        cash_grant_amount, noncash_assistance_amount,
-        valuation_method, noncash_description, purpose, source_url
-    from {{ ref('stg_grants_gt990__schedule_i') }}
-),
-
--- Drop ONLY fully-identical duplicate grant lines. Two rows share a grant_id
--- iff they are identical across every grain column, so keeping one row per
--- grant_id collapses true duplicates while preserving location/section-
--- differing lines (which hash differently). Dedupe on the narrow hash.
-deduped as (
-    select *
-    from (
-        select
-            *,
-            row_number() over (partition by grant_id) as _dupe_rn
-        from grants_raw
-    ) d
-    where _dupe_rn = 1
-),
-
+-- grant_id, the full-grain dedupe, the same-charity flag and the patient-assistance rule all come from
+-- int_grants__line (shared with patient_assistance_grant). This mart keeps what is left: real grants.
 grants as (
-    select * from deduped
+    select *
+    from {{ ref('int_grants__line') }}
+    where not is_left_out_transfer
+      and patient_assistance_rule_id is null
 ),
 
 resolved as (
@@ -153,5 +130,6 @@ select
     cast(purpose as text)                           as purpose,
     cast(tax_year as integer)                       as tax_year,
     cast(source_url as text)                        as source_url,
+    cast(filing_form as text)                       as filing_form,
     current_timestamp                               as dbt_loaded_at
 from resolved

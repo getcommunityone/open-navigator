@@ -79,7 +79,7 @@ Two API routes serve the map:
 - `GET /api/alpr-cameras/clusters?bbox=west,south,east,north&zoom=&state=` (#2308) clusters the cameras in the visible
   box in the database. It groups them on a Web Mercator grid of about 60 screen pixels at that zoom
   (`60 × 360 / (256 × 2^zoom)` degrees), so cells look square on the map. Each cell comes back with its camera count and
-  the mean position of its cameras. A cell holding one camera also carries that camera's `id`, `brand` and `operator`.
+  the mean position of its cameras. A cell holding one camera also carries that camera's `id`, `brand` and `operator`, plus (#2954) `facing` (every way it faces, whole degrees from north, from `alpr_camera.facing_degrees`; null when unmapped), `mount_type`, `place_name`, `county_name`, `state_code` and `last_seen` (the date of DeFlock's newest file that listed it).
   A response holds a few hundred features at most, whatever the zoom, and the API caches each view for ten minutes.
 - `GET /api/alpr-cameras/states` gives each state's listed cameras, their mean position and their bounds (53 rows).
   A state's map opens fitted to those bounds without loading any cameras first.
@@ -92,8 +92,18 @@ locations** (`?layer=cameras`), the same pill toggle as the data center maps.
 
 - **Panning and zooming:** the map asks for clusters after each pan or zoom. It asks for its view padded by half its
   size each way, so cells cut by the edge of the box stay off screen. A numbered bubble shows how many cameras are in
-  that cell, and clicking it zooms in two steps. A pin is a single camera. Its popup shows the brand and operator tags
-  and links its OpenStreetMap record.
+  that cell, and clicking it zooms in two steps. A pin is a single camera, drawn as a camera teardrop in the shape of a
+  data center site's street pin (#2954). Bubbles, pins, cones and the key share the maps' slate green (`SITE_INK`, the
+  data center bubbles' colour; #2976). Its card shows the brand and operator tags, which way it faces in plain words
+  ("Faces south") with a small compass and the degrees under it, where it is, what it's mounted on, the date of the
+  DeFlock file that listed it, a **See it in Street View** link (Google Maps at the spot, looking the way the camera
+  faces; imagery can be years old) and its OpenStreetMap record. A camera whose direction isn't mapped says "Direction
+  not mapped" and gets no cone.
+- **Which way it faces (#2954):** from zoom 16 in (a few blocks across), each camera whose direction is mapped gets a
+  cone on the ground for every way it faces. The cone is drawn in metres, so its bearing is true at every zoom and
+  latitude. Only the bearing is data (DeFlock's `direction`, `directions` list or compass word, combined in
+  `facing_degrees`, 147,000 of 148,000 cameras); the cone's 40 m reach and 50° width are a drawing, not the camera's
+  measured view, and the key says so.
 - **National and state:** the same map at a different scope. The national map counts every camera. A state's map counts
   only that state's cameras (`state=`), matching its title.
 - **Zoom limits (#2279):** the national map can't be zoomed out past the country it opens on, and a state's map no more

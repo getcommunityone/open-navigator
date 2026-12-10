@@ -1,0 +1,24 @@
+version: 2
+
+models:
+  - name: int_grants__line
+    description: >
+      One row per grant line from 990 Schedule I and 990-PF Part XV before the `grant` mart resolves organisations
+      (#1074). Carries grant_id (full-grain hash, identical lines collapsed), is_same_charity_transfer and
+      patient_assistance_rule_id (first matching patient_assistance_pattern). `grant` keeps lines that are neither;
+      `patient_assistance_grant` keeps the patient-assistance ones.
+    columns:
+      - name: grant_id
+        description: "Surrogate grant-line id."
+        tests: [unique, not_null]
+      - name: filing_form
+        description: "'990' or '990-PF'."
+        tests:
+          - accepted_values:
+              values: ['990', '990-PF']
+      - name: is_same_charity_transfer
+        description: "Grantor and grantee have the same core name (both forms)."
+      - name: is_left_out_transfer
+        description: "is_same_charity_transfer on a 990-PF line; the lines `grant` leaves out (owner decision 2026-12-09)."
+      - name: patient_assistance_rule_id
+        description: "pattern_id of the patient_assistance_pattern row the line matched; null when none (or same-charity)."

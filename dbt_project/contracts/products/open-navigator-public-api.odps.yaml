@@ -199,7 +199,7 @@ outputPorts:
   version: 1.0.0
   contractId: open-navigator-public-grant
   type: table
-  description: 'One row per GivingTuesday 990 Schedule I Part II grant line (nonprofit grantmaking: grantor org -> grantee, cash amount, purpose).'
+  description: 'One row per GivingTuesday grant line (grantor org -> grantee, cash amount, purpose): 990 Schedule I Part II lines of public charities (filing_form ''990'') and 990-PF Part XV grants paid by private foundations (filing_form ''990-PF'', three most recent tax years, no recipient EIN).'
 - name: grant_opportunity
   version: 1.0.0
   contractId: open-navigator-public-grant_opportunity
@@ -620,6 +620,11 @@ outputPorts:
   contractId: open-navigator-public-company_grant
   type: table
   description: Grants from the foundations tied to the companies we track (#1073).
+- name: patient_assistance_grant
+  version: 1.0.0
+  contractId: open-navigator-public-patient_assistance_grant
+  type: table
+  description: 'Public.patient_assistance_grant: free medicine paid by patient assistance programs (990 and 990-PF grant lines classified by the patient_assistance_pattern seed), kept out of `grant` (#1074, owner decision 2026-12-09).'
 - name: business
   version: 1.0.0
   contractId: open-navigator-public-business
@@ -660,6 +665,11 @@ outputPorts:
   contractId: open-navigator-public-meeting_openpublica
   type: table
   description: 'One row per Open Publica meeting: title, date, body, Open Publica''s AI summary and topics, links (Open Publica page, the government''s source recording, the archive copy, the transcript JSON), attached to our jurisdiction through openpublica_jurisdiction_crosswalk.'
+- name: data_center_openpublica_comment
+  version: 1.0.0
+  contractId: open-navigator-public-data_center_openpublica_comment
+  type: table
+  description: '#2980: one row per Open Publica public comment on a data center item: not from an official, and the comment or its linked vote says a data center word (data_center_regex, the #2904 selection).'
 - name: proposition_meeting_reading
   version: 1.0.0
   contractId: open-navigator-public-proposition_meeting_reading
@@ -750,6 +760,11 @@ outputPorts:
   contractId: open-navigator-public-topic_place_ranking
   type: table
   description: 'One row per place x topic x window (#1437): where a place''s public speakers stood on a topic, from their own classifier sides (meeting_speaker_topic_side).'
+- name: topic_place_comment
+  version: 1.0.0
+  contractId: open-navigator-public-topic_place_comment
+  type: table
+  description: 'Public comment on a topic per government (#2961): one row per (topic_id, jurisdiction_id), counting adult public commenters whose own words name the topic, split into for, against, asked a question and no side.'
 - name: topic_heat_year
   version: 1.0.0
   contractId: open-navigator-public-topic_heat_year
