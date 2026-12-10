@@ -5,7 +5,7 @@ title: "fix(map): hovering a county no longer fades the others"
 author: jcbowyer
 reviewed_at: 2026-12-10
 reviewer: github-actions
-head_sha: d113d3c0e1529c405255b22c937fffdc6bc29b14
+head_sha: 38a00fcbc8e0663c5fade77d363572a25b8c4e59
 verdict: approve
 ---
 
@@ -18,12 +18,13 @@ Automated review (#648) for PR #2958 on `fix/2957-no-county-hover-fade`. Heurist
 
 ## Scope of Change
 
+- `pull_requests/pr-2958-review.md`
 - `web_app/src/components/home/HomeShapeMap.tsx`
 - `web_app/src/components/home/shapeMeasure.test.ts`
 
 ## CI Status
 
-See the PR checks on `d113d3c0e152`.
+See the PR checks on `38a00fcbc8e0`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
