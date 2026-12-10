@@ -30,6 +30,15 @@ models:
     read_date: "2026-11-24"
     interactive: {input_usd_per_1m: 0.10, cached_input_usd_per_1m: 0.01, output_usd_per_1m: 0.50}
     batch: {input_usd_per_1m: 0.05, cached_input_usd_per_1m: 0.005, output_usd_per_1m: 0.25}
+  # Claude Sonnet 5.5: $2 / $10 per 1M tokens, cache reads $0.10, batch at half (the 50 percent
+  # discount on every rate), from the Claude API reference's model table read on 2026-12-10
+  # (table dated 2026-11-03). Used only to re-run meetings whose Haiku Pass 2 fails the code
+  # checks (#3042).
+  claude-sonnet-5-5:
+    source: https://platform.claude.com/docs/en/about-claude/pricing
+    read_date: "2026-12-10"
+    interactive: {input_usd_per_1m: 2.00, cached_input_usd_per_1m: 0.10, output_usd_per_1m: 10.00}
+    batch: {input_usd_per_1m: 1.00, cached_input_usd_per_1m: 0.05, output_usd_per_1m: 5.00}
   gemini-2.5-flash:
     source: https://ai.google.dev/gemini-api/docs/pricing
     read_date: "2026-11-14"

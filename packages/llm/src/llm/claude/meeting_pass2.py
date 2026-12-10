@@ -1,0 +1,442 @@
+"""Pass 2 of the meeting extraction (#3042, plan #3040 section 4c): analysis of a stored transcript, on Claude.
+
+Pass 1 (``llm.gemini.audio_extract transcribe``) turns a meeting video into verbatim speaker turns, once. Pass 2 reads
+those turns as text and returns the required short summary, the items and votes, the body and place heard, and the
+sides speakers took on the Tier 1 sub-questions. It runs on ``claude-haiku-5-5`` (owner, 2026-12-10); a meeting whose
+Haiku answer fails the checks below is re-run once on ``claude-sonnet-5-5``.
+
+The checks are made in code, never by asking a model:
+
+- **Quotes (G7).** Every for / against / asked_question side carries a verbatim quote and the ``turn_id`` it came from.
+  A side whose quote is not in that turn, or whose speaker is not that turn's speaker, is dropped.
+- **Outcome from votes (G13).** Each item's outcome is derived here from its vote (tally first, then the stated
+  result), not taken from the summary's prose. The summary lists the outcome it states for each item it mentions; a
+  stated outcome that differs from the derived one is a contradiction.
+- **Required summary.** A title and text, both non-empty.
+
+``needs_escalation`` says whether a Haiku answer must be re-run on Sonnet: unparseable JSON, a missing summary, any
+contradiction, or more than one in five quoted sides dropped.
+
+Full names stay in bronze and the cache; served data applies "First L." (AGENTS.md "Privacy and data ethics").
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from typing import Any
+
+PROMPT_VERSION = "pass2-v1"
+DEFAULT_MODEL = "claude-haiku-5-5"
+ESCALATION_MODEL = "claude-sonnet-5-5"
+
+# USD per 1M tokens, prompts up to 100k tokens (llm/usage/prices.yaml, read 2026-11-24 and 2026-12-10).
+PRICES = {
+    "claude-haiku-5-5": {"interactive": (0.10, 0.50), "batch": (0.05, 0.25)},
+    "claude-sonnet-5-5": {"interactive": (2.00, 10.00), "batch": (1.00, 5.00)},
+}
+#: Output cap per call, thinking included. The cost cap is checked against this, so the estimate is a true upper
+#: bound; an answer cut off here fails the checks and escalates.
+MAX_OUTPUT_TOKENS = 16_000
+
+SIDES = ("for", "against", "asked_question", "no_side", "unclear")
+QUOTED_SIDES = ("for", "against", "asked_question")
+OUTCOMES = (
+    "passed",
+    "failed",
+    "tabled",
+    "continued",
+    "withdrawn",
+    "no_vote",
+    "unclear",
+)
+#: Words a model may use for an outcome, mapped onto OUTCOMES before comparing.
+OUTCOME_SYNONYMS = {
+    "approved": "passed",
+    "adopted": "passed",
+    "carried": "passed",
+    "pass": "passed",
+    "denied": "failed",
+    "rejected": "failed",
+    "defeated": "failed",
+    "fail": "failed",
+    "postponed": "continued",
+    "deferred": "continued",
+    "no vote": "no_vote",
+    "none": "no_vote",
+}
+QUOTE_MIN_WORDS = 5
+LEGISLATION_TYPES = (
+    "resolution",
+    "ordinance",
+    "ordinance_amendment",
+    "rezoning",
+    "other",
+)
+MAX_DROPPED_SHARE = 0.2
+
+
+@dataclass(frozen=True)
+class NumberedTurn:
+    turn_id: str
+    t0_sec: int
+    speaker: str
+    role: str
+    name: str
+    text: str
+
+
+def number_turns(turns: Sequence[Any]) -> list[NumberedTurn]:
+    """Give each Pass 1 turn (anything with t0_sec, speaker, role, name, text) a stable id T1, T2 ... in time order."""
+    ordered = sorted(enumerate(turns), key=lambda it: (it[1].t0_sec, it[0]))
+    return [
+        NumberedTurn(f"T{i}", t.t0_sec, t.speaker, t.role, t.name, t.text)
+        for i, (_, t) in enumerate(ordered, start=1)
+    ]
+
+
+def clock(seconds: int) -> str:
+    h, rem = divmod(int(seconds), 3600)
+    m, s = divmod(rem, 60)
+    return f"{h}:{m:02d}:{s:02d}" if h else f"{m}:{s:02d}"
+
+
+def render_transcript(turns: Sequence[NumberedTurn]) -> str:
+    """One line per turn: 'T12 [1:02:03] s2:S1 (official; Mayor Marks): text'."""
+    lines = []
+    for t in turns:
+        who = t.role if t.name in ("", "-") else f"{t.role}; {t.name}"
+        lines.append(f"{t.turn_id} [{clock(t.t0_sec)}] {t.speaker} ({who}): {t.text}")
+    return "\n".join(lines)
+
+
+def build_system(subquestions: Sequence[tuple[str, str, str]]) -> str:
+    """The fixed instructions: the same for every meeting, so the API can cache them."""
+    questions = "\n".join(
+        f'- {slug} [{topic}]: "for" means for: {verb}'
+        for topic, slug, verb in subquestions
+    )
+    outcomes = ", ".join(OUTCOMES)
+    return f"""You analyse the transcript of a public local government meeting. The transcript was made from the
+meeting video; each line is one speaker turn with a turn id, a time, a speaker label, a role and a name if one was heard.
+
+Sub-questions (each has a fixed direction; "for" always means for the phrase):
+{questions}
+
+Rules:
+- Use only what the transcript says. Never guess a name, a role, a vote or a side.
+- items: the agenda items the body took up, in order, each with the turn_id where it starts. citation is the
+  resolution or ordinance number if one is read out. legislation_type is resolution, ordinance, ordinance_amendment,
+  rezoning or other, or null if not said. topic_id is one of the sub-questions' topics, or null.
+- votes: one per item the body disposed of (voted on, tabled, continued or withdrawn). result is what happened to the
+  item: {outcomes}. ayes, nays and abstain are the heard count on the motion (a roll call, or "all in favor" with a
+  count), else null. If the chair declares a result that the count alone would not give (a supermajority, a tie broken
+  by the chair), result is what the chair declared.
+- sides: for each speaker who took a side on a sub-question, one entry per speaker and sub-question. side is for,
+  against, asked_question, no_side or unclear. There is no "neutral". For for, against and asked_question, quote is
+  REQUIRED: copy 5 to 30 consecutive words exactly as they appear in that speaker's turn, and give that turn's turn_id
+  and the speaker label shown on it. Read sides only for the sub-questions listed above. Give no side for a speaker
+  you flag below.
+- Keep what the body decided (votes) apart from what speakers argued (sides).
+- Never infer a health condition, religion, immigration status or other sensitive trait. If a speaker describes their
+  own illness or personal case, or may be a minor or a student, list the turn_id in flags with the reason.
+  Flag a turn even if you also take no side from it.
+- summary is REQUIRED: a plain-words title of at most 12 words, and 2 to 3 sentences on what the meeting decided and
+  what the public raised. Name no member of the public. In summary.stated_outcomes, list every item whose outcome the
+  summary text states, with that outcome as one of: {outcomes}.
+
+Return ONLY one JSON object, no markdown fences, with exactly these keys:
+{{
+ "summary": {{"title": str, "text": str, "stated_outcomes": [{{"item_id": str, "outcome": str}}]}},
+ "meeting": {{"body_heard": str|null, "body_heard_turn": str|null, "place_heard": str|null,
+              "place_heard_turn": str|null, "is_public_meeting": bool}},
+ "items": [{{"item_id": "I1", "turn_id": str, "title": str, "citation": str|null, "legislation_type": str|null,
+             "topic_id": str|null}}],
+ "votes": [{{"item_id": str, "turn_id": str, "motion_by": str|null, "second_by": str|null, "ayes": int|null,
+             "nays": int|null, "abstain": int|null, "result": str}}],
+ "sides": [{{"proposition_slug": str, "speaker_label": str, "side": str, "turn_id": str, "quote": str}}],
+ "flags": [{{"turn_id": str, "reason": "possible_minor"|"student"|"individual_case"}}],
+ "missed_items_audit": [{{"turn_id": str, "what": str, "why_it_matters": str}}]
+}}"""
+
+
+def build_user(*, place: str, state: str, meeting_date: str, transcript: str) -> str:
+    return f"Place: {place}, {state}. Meeting date: {meeting_date}.\n\nTranscript:\n{transcript}"
+
+
+def parse_json_reply(text: str) -> dict[str, Any]:
+    cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", text.strip())
+    start, end = cleaned.find("{"), cleaned.rfind("}")
+    if start < 0 or end < start:
+        raise ValueError("no JSON object in the reply")
+    data = json.loads(cleaned[start : end + 1])
+    if not isinstance(data, dict):
+        raise ValueError("the reply is not a JSON object")  # noqa: TRY004 - check_answer catches ValueError
+    return data
+
+
+_NON_WORD = re.compile(r"[^a-z0-9']+")
+_QUOTE_MARK = re.compile(r"(?<![a-z0-9])'|'(?![a-z0-9])")
+
+
+def normalize(text: str) -> str:
+    """Lowercase words separated by single spaces.
+
+    Curly apostrophes become straight. An apostrophe is kept only inside a word ("don't", "o'clock"); used as a quote
+    mark it becomes a space, so a quote copied without the marks still matches. Everything else that is not a letter or
+    digit becomes a space."""
+    text = (text or "").lower().replace("\u2019", "'").replace("\u2018", "'")
+    text = _QUOTE_MARK.sub(" ", _NON_WORD.sub(" ", text))
+    return " ".join(text.split())
+
+
+def quote_in_turn(quote: str, turn_text: str) -> bool:
+    """True when the quote's words appear, whole and in order, in the turn ('acceptable' is not in 'unacceptable')."""
+    q = normalize(quote)
+    return bool(q) and f" {q} " in f" {normalize(turn_text)} "
+
+
+def _as_list(value: Any) -> list:
+    return value if isinstance(value, list) else []
+
+
+def flagged_turns(data: dict[str, Any]) -> dict[str, str]:
+    """turn_id -> reason for every turn the answer flags (possible minor, student, individual case)."""
+    return {
+        str(f.get("turn_id")): str(f.get("reason") or "flagged")
+        for f in _as_list(data.get("flags"))
+        if isinstance(f, dict) and f.get("turn_id")
+    }
+
+
+def check_sides(
+    data: dict[str, Any], turns: Sequence[NumberedTurn], slugs: set[str]
+) -> tuple[list, list]:
+    """Keep the sides that pass the quote check; return (kept, dropped with a reason each).
+
+    A kept side from a flagged speaker carries ``flagged`` with the reason, so nothing downstream serves it (AGENTS.md:
+    minors and individual cases are never quoted or tagged in served data; bronze keeps the record)."""
+    by_id = {t.turn_id: t for t in turns}
+    flags = flagged_turns(data)
+    flagged_speakers = {by_id[t].speaker: r for t, r in flags.items() if t in by_id}
+    kept: list[dict[str, Any]] = []
+    dropped: list[dict[str, Any]] = []
+    for side in _as_list(data.get("sides")):
+        if not isinstance(side, dict):
+            dropped.append({"side": None, "raw": side, "reason": "not an object"})
+            continue
+        reason = None
+        value = side.get("side")
+        turn = by_id.get(str(side.get("turn_id") or ""))
+        if value not in SIDES:
+            reason = f"side {value!r} is not one of {SIDES}"
+        elif side.get("proposition_slug") not in slugs:
+            reason = "unknown sub-question"
+        elif value in QUOTED_SIDES:
+            quote = str(side.get("quote") or "")
+            if len(normalize(quote).split()) < QUOTE_MIN_WORDS:
+                reason = f"quote missing or under {QUOTE_MIN_WORDS} words"
+            elif turn is None:
+                reason = "turn_id not in the transcript"
+            elif str(side.get("speaker_label") or "") != turn.speaker:
+                reason = "speaker is not the speaker of that turn"
+            elif not quote_in_turn(quote, turn.text):
+                reason = "quote not found in that turn"
+        if reason:
+            dropped.append({**side, "reason": reason})
+            continue
+        row = {
+            **side,
+            "role": turn.role if turn else None,
+            "t0_sec": turn.t0_sec if turn else None,
+        }
+        flag = flags.get(str(side.get("turn_id") or "")) or flagged_speakers.get(
+            str(side.get("speaker_label") or "")
+        )
+        if flag:
+            row["flagged"] = flag
+        kept.append(row)
+    return kept, dropped
+
+
+def canonical_outcome(value: Any) -> str | None:
+    """An outcome word mapped onto OUTCOMES ('approved' -> 'passed'); None when it can't be mapped."""
+    word = str(value or "").strip().lower().replace("-", "_")
+    if word in OUTCOMES:
+        return word
+    return OUTCOME_SYNONYMS.get(word.replace("_", " "))
+
+
+def derive_outcome(vote: dict[str, Any]) -> tuple[str, str | None]:
+    """The item's outcome from its vote, and a note when the stated result and the count disagree.
+
+    The stated result wins: a motion to table can carry 5-0, and a rezoning that needs two thirds fails at 4-3, so the
+    count alone can't name the outcome. The count decides only when the result is unclear or missing. A passed or
+    failed result that the count contradicts is kept, with a note for review."""
+    result = canonical_outcome(vote.get("result")) or "unclear"
+    ayes, nays = vote.get("ayes"), vote.get("nays")
+    has_count = (
+        isinstance(ayes, int)
+        and isinstance(nays, int)
+        and not isinstance(ayes, bool)
+        and (ayes or nays)
+    )
+    if not has_count:
+        return result, None
+    from_count = "passed" if ayes > nays else "failed"
+    if result == "unclear":
+        return from_count, None
+    if result in ("passed", "failed") and result != from_count:
+        return (
+            result,
+            f"stated result {result!r} differs from the count {ayes}-{nays} (supermajority or tie-break?)",
+        )
+    return result, None
+
+
+def derive_outcomes(data: dict[str, Any]) -> tuple[dict[str, str], list[str]]:
+    """item_id -> derived outcome for every item; items with no vote are no_vote. Returns notes on disagreements."""
+    outcomes = {
+        str(i.get("item_id")): "no_vote"
+        for i in _as_list(data.get("items"))
+        if isinstance(i, dict)
+    }
+    notes = []
+    for vote in _as_list(data.get("votes")):
+        if not isinstance(vote, dict):
+            continue
+        outcome, note = derive_outcome(vote)
+        outcomes[str(vote.get("item_id"))] = outcome
+        if note:
+            notes.append(f"{vote.get('item_id')}: {note}")
+    return outcomes, notes
+
+
+def check_summary(data: dict[str, Any], outcomes: dict[str, str]) -> list[str]:
+    """Problems with the required summary: missing parts, or an outcome that contradicts the derived one (G13).
+
+    Only what the summary lists in ``stated_outcomes`` can be compared; the free text is not parsed. An outcome word
+    outside OUTCOMES (after synonyms) is its own problem, not a contradiction."""
+    problems = []
+    summary = data.get("summary")
+    if not isinstance(summary, dict):
+        return ["summary is required (title and text)"]
+    if (
+        not str(summary.get("title") or "").strip()
+        or not str(summary.get("text") or "").strip()
+    ):
+        problems.append("summary is required (title and text)")
+    claims = summary.get("stated_outcomes")
+    if claims is not None and not isinstance(claims, list):
+        problems.append("summary.stated_outcomes is not a list")
+        claims = []
+    for claim in claims or []:
+        if not isinstance(claim, dict):
+            continue
+        item = str(claim.get("item_id"))
+        stated = canonical_outcome(claim.get("outcome"))
+        derived = outcomes.get(item)
+        if derived is None:
+            problems.append(f"summary states an outcome for unknown item {item}")
+        elif stated is None:
+            problems.append(
+                f"summary gives {item} the outcome {claim.get('outcome')!r}, not one of {OUTCOMES}"
+            )
+        elif derived != "unclear" and stated != "unclear" and stated != derived:
+            problems.append(f"summary says {item} {stated!r}, votes give {derived!r}")
+    return problems
+
+
+@dataclass
+class Pass2Check:
+    """What the code checks found in one answer."""
+
+    parsed: bool
+    data: dict[str, Any] = field(default_factory=dict)
+    sides_kept: list[dict[str, Any]] = field(default_factory=list)
+    sides_dropped: list[dict[str, Any]] = field(default_factory=list)
+    outcomes: dict[str, str] = field(default_factory=dict)
+    outcome_notes: list[str] = field(default_factory=list)
+    summary_problems: list[str] = field(default_factory=list)
+    parse_error: str | None = None
+
+    @property
+    def quoted_dropped(self) -> list[dict[str, Any]]:
+        """Dropped sides that needed a quote (for, against, asked_question): the ones the quote check is about."""
+        return [s for s in self.sides_dropped if s.get("side") in QUOTED_SIDES]
+
+    @property
+    def dropped_share(self) -> float:
+        """Share of quoted sides that failed the quote check; invalid side values and unquoted sides don't count."""
+        kept = sum(1 for s in self.sides_kept if s.get("side") in QUOTED_SIDES)
+        total = kept + len(self.quoted_dropped)
+        return len(self.quoted_dropped) / total if total else 0.0
+
+    def needs_escalation(self) -> list[str]:
+        """Reasons to re-run on Sonnet; empty when the answer is usable."""
+        if not self.parsed:
+            return [f"reply is not usable JSON: {self.parse_error}"]
+        reasons = list(self.summary_problems)
+        if self.dropped_share > MAX_DROPPED_SHARE:
+            reasons.append(
+                f"{len(self.quoted_dropped)} of the quoted sides failed the quote check ({self.dropped_share:.0%})"
+            )
+        return reasons
+
+
+def check_answer(
+    text: str, turns: Sequence[NumberedTurn], slugs: set[str]
+) -> Pass2Check:
+    try:
+        data = parse_json_reply(text)
+    except ValueError as err:  # json.JSONDecodeError is a ValueError
+        return Pass2Check(parsed=False, parse_error=str(err))
+    try:
+        kept, dropped = check_sides(data, turns, slugs)
+        outcomes, notes = derive_outcomes(data)
+        summary_problems = check_summary(data, outcomes)
+    except (
+        TypeError,
+        AttributeError,
+        KeyError,
+    ) as err:  # a JSON object of the wrong shape
+        return Pass2Check(
+            parsed=False, data=data, parse_error=f"reply has the wrong shape: {err}"
+        )
+    return Pass2Check(
+        parsed=True,
+        data=data,
+        sides_kept=kept,
+        sides_dropped=dropped,
+        outcomes=outcomes,
+        outcome_notes=notes,
+        summary_problems=summary_problems,
+    )
+
+
+def estimate_usd(
+    model: str,
+    input_tokens: int,
+    mode: str = "interactive",
+    output_tokens: int = MAX_OUTPUT_TOKENS,
+) -> float:
+    rate_in, rate_out = PRICES[model][mode]
+    return round(input_tokens * rate_in / 1e6 + output_tokens * rate_out / 1e6, 5)
+
+
+def cost_usd(model: str, usage: Any, mode: str = "interactive") -> float | None:
+    """Cost of a finished call from its LLMCallUsage (cache reads counted at the input rate: a high estimate)."""
+    if (
+        usage is None
+        or usage.input_token_count is None
+        or usage.output_token_count is None
+    ):
+        return None
+    rate_in, rate_out = PRICES[model][mode]
+    return round(
+        usage.input_token_count * rate_in / 1e6
+        + usage.output_token_count * rate_out / 1e6,
+        5,
+    )

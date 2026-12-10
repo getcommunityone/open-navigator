@@ -19,7 +19,9 @@ Subcommands:
 meeting doesn't depend on one connection staying open (a synchronous 92-minute request was cut off on 2026-12-10). It refuses to run when the estimate is over ``--cap-usd``, tries the keys
 ``GEMINI_API_KEY_1..7`` in order (an out-of-credit key answers 402 and is not charged), saves the raw reply and the
 parsed JSON under ``data/cache/gemini_audio/<video_id>/``, logs usage with ``llm.usage.calls.record_llm_call`` and
-prints tokens, cost and the checks. ``submit``, ``collect`` and ``load`` (batch, bronze) come next in #3042.
+prints tokens, cost and the checks. ``transcribe`` writes the verbatim turns in 30-minute slices, ``compare`` snaps
+them to the YouTube captions, and ``analyze`` (Pass 2, on Claude, ``llm.claude.meeting_pass2``) reads them for the
+summary, votes and quoted sides. ``submit``, ``collect`` and ``load`` (batch, bronze) come next in #3042.
 
 Every paid run needs the owner's yes and a cap (AGENTS.md "GPU and paid compute"). Full names stay in bronze and the
 cache; served data applies "First L." (AGENTS.md "Privacy and data ethics").
@@ -844,6 +846,237 @@ def run_compare(ns: argparse.Namespace) -> int:
     return 0 if metrics["passed"] else 1
 
 
+def _claude_attempt(
+    client: Any,
+    model: str,
+    system: str,
+    user_text: str,
+    turns: list,
+    slugs: set[str],
+    ns: argparse.Namespace,
+    reply_path: Path,
+) -> dict:
+    """One Pass 2 call on Claude and its code checks.
+
+    The reply is written to ``reply_path`` as soon as it arrives, before anything that can fail, so a paid answer is
+    never lost. A bad answer (refusal, cut off, empty, wrong shape) doesn't raise: the checks say what failed. An API
+    error (credit, auth, network, rate limit) is returned in ``api_error`` for the caller to stop on."""
+    import anthropic
+
+    from llm.claude import meeting_pass2 as p2
+    from llm.claude.text_client import call_claude_analysis
+    from llm.usage.calls import record_llm_call
+
+    text, usage, error, api_error = "", None, None, None
+    try:
+        result = call_claude_analysis(
+            model=model,
+            system=system,
+            user_text=user_text,
+            max_tokens=p2.MAX_OUTPUT_TOKENS,
+            effort=ns.effort,
+            cache=False,
+            client=client,
+        )
+        text, usage = result.text, result.usage
+    except anthropic.APIError as err:
+        api_error = f"{type(err).__name__}: {getattr(err, 'message', err)}"
+        error = api_error
+    except Exception as err:  # noqa: BLE001 - refusal, truncation or empty answer: record it and let the checks fail
+        error = f"{type(err).__name__}: {err}"
+        usage = getattr(err, "usage", None)
+        text = getattr(err, "text", "") or ""
+    if text:
+        reply_path.write_text(text)
+    try:
+        record_llm_call(
+            provider="anthropic",
+            model=model,
+            usage=usage,
+            is_ok=error is None,
+            error_type=error.split(":")[0] if error else None,
+            api_mode="interactive",
+            stage="transcript_analysis",
+            video_id=ns.video_id,
+        )
+    except Exception as err:  # noqa: BLE001 - usage logging must never lose the paid reply
+        logger.warning("Usage row not written: {}", err)
+    check = (
+        p2.check_answer(text, turns, slugs)
+        if not error
+        else p2.Pass2Check(parsed=False, parse_error=error)
+    )
+    return {
+        "model": model,
+        "text": text,
+        "usage": usage,
+        "error": error,
+        "api_error": api_error,
+        "check": check,
+        "cost_usd": p2.cost_usd(model, usage),
+        "reply_file": str(reply_path) if text else None,
+    }
+
+
+def run_analyze(ns: argparse.Namespace) -> int:
+    """Pass 2: summary, items, votes and quoted sides from a stored Pass 1 transcript, on Claude (owner, 2026-12-10).
+
+    Exit codes: 0 passed the checks; 1 paid, but the final answer failed the checks; 2 nothing was sent (no turns,
+    over the cap, prompt too long, or the API refused before any call); 3 an API error stopped the run after it began
+    (the report says which attempts were paid)."""
+    import anthropic
+
+    from llm.claude import meeting_pass2 as p2
+    from llm.claude.text_client import (
+        ClaudeCountTokensError,
+        ClaudePromptTooLongError,
+        guard_prompt_length,
+    )
+
+    path = Path(ns.transcript)
+    turns = p2.number_turns(parse_turns(path.read_text()))
+    if not turns:
+        logger.error("No 'abs_sec | speaker | role | name | text' turns in {}", path)
+        return 2
+    subqs = tier1_subquestions()
+    slugs = {slug for _, slug, _ in subqs}
+    system = p2.build_system(subqs)
+    user_text = p2.build_user(
+        place=ns.place,
+        state=ns.state,
+        meeting_date=ns.date,
+        transcript=p2.render_transcript(turns),
+    )
+    client = anthropic.Anthropic(max_retries=2)
+    try:
+        tokens = guard_prompt_length(
+            client,
+            model=ns.model,
+            system=system,
+            user_text=user_text,
+            max_prompt_tokens=100_000,
+        )
+    except (
+        ClaudePromptTooLongError,
+        ClaudeCountTokensError,
+        anthropic.APIError,
+    ) as err:
+        logger.error("Not sent: {}", getattr(err, "message", err))
+        return 2
+    tokens = tokens or 0
+    worst = p2.estimate_usd(ns.model, tokens) + (
+        0 if ns.no_escalate else p2.estimate_usd(p2.ESCALATION_MODEL, tokens)
+    )
+    logger.info(
+        "{} turns, {:,} prompt tokens; worst case ${:.4f} at {:,} output tokens a call, with escalation (cap ${:.2f})",
+        len(turns),
+        tokens,
+        worst,
+        p2.MAX_OUTPUT_TOKENS,
+        ns.cap_usd,
+    )
+    if worst > ns.cap_usd:
+        logger.error("Worst-case estimate over the cap; not sending")
+        return 2
+
+    out_dir = _cache_dir(ns.video_id)
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+
+    def attempt(model: str) -> dict:
+        reply = out_dir / f"{p2.PROMPT_VERSION}-{stamp}-{model}-reply.txt"
+        return _claude_attempt(
+            client, model, system, user_text, turns, slugs, ns, reply
+        )
+
+    attempts = [attempt(ns.model)]
+    reasons = attempts[-1]["check"].needs_escalation()
+    if (
+        reasons
+        and not attempts[-1]["api_error"]
+        and not ns.no_escalate
+        and ns.model != p2.ESCALATION_MODEL
+    ):
+        logger.warning(
+            "{} failed the checks ({}); re-running on {}",
+            ns.model,
+            "; ".join(reasons),
+            p2.ESCALATION_MODEL,
+        )
+        attempts.append(attempt(p2.ESCALATION_MODEL))
+        reasons = attempts[-1]["check"].needs_escalation()
+
+    final = attempts[-1]
+    check = final["check"]
+    api_error = final["api_error"]
+    report = {
+        "video_id": ns.video_id,
+        "prompt_version": p2.PROMPT_VERSION,
+        "transcript": str(path),
+        "turns": len(turns),
+        "prompt_tokens": tokens,
+        "attempts": [
+            {
+                "model": a["model"],
+                "error": a["error"],
+                "cost_usd": a["cost_usd"],
+                "reply_file": a["reply_file"],
+                "escalation_reasons": a["check"].needs_escalation(),
+            }
+            for a in attempts
+        ],
+        "cost_usd": round(sum(a["cost_usd"] or 0 for a in attempts), 5),
+        "model_used": final["model"],
+        "passed": not reasons,
+        "problems": reasons,
+        "summary": check.data.get("summary"),
+        "meeting": check.data.get("meeting"),
+        "items": check.data.get("items"),
+        "votes": check.data.get("votes"),
+        "outcomes": check.outcomes,
+        "outcome_notes": check.outcome_notes,
+        "sides_kept": check.sides_kept,
+        "sides_dropped": check.sides_dropped,
+        "flags": check.data.get("flags"),
+        "missed_items_audit": check.data.get("missed_items_audit"),
+    }
+    report_path = out_dir / f"{p2.PROMPT_VERSION}-{stamp}-report.json"
+    report_path.write_text(json.dumps(report, indent=1, ensure_ascii=False))
+    brief = {
+        k: report[k]
+        for k in (
+            "video_id",
+            "turns",
+            "prompt_tokens",
+            "attempts",
+            "cost_usd",
+            "model_used",
+            "passed",
+            "problems",
+            "summary",
+            "outcomes",
+        )
+    }
+    brief |= {
+        "sides_kept": len(check.sides_kept),
+        "sides_dropped": len(check.sides_dropped),
+        "report": str(report_path),
+    }
+    print(json.dumps(brief, indent=1, ensure_ascii=False))
+    if api_error:
+        paid = any(a["cost_usd"] for a in attempts)
+        logger.error(
+            "Stopped on an API error ({}): {}",
+            "after a paid call" if paid else "nothing billed",
+            api_error,
+        )
+        return 3 if paid else 2
+    if reasons:
+        logger.warning("Pass 2 failed the checks: {}", reasons)
+        return 1
+    logger.success("Pass 2 passed on {} for ${}", final["model"], report["cost_usd"])
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         prog="python -m llm.gemini.audio_extract", description=__doc__.split("\n\n")[0]
@@ -891,7 +1124,24 @@ def main(argv: list[str] | None = None) -> int:
         required=True,
         help="an 'abs_sec | speaker | role | name | text' file from transcribe",
     )
+    a = sub.add_parser(
+        "analyze",
+        help="pass 2: summary, votes and quoted sides from a stored transcript, on Claude",
+    )
+    a.add_argument("--video-id", required=True)
+    a.add_argument(
+        "--transcript", required=True, help="the -snapped.txt file from compare"
+    )
+    a.add_argument("--place", required=True)
+    a.add_argument("--state", required=True)
+    a.add_argument("--date", required=True)
+    a.add_argument("--model", default="claude-haiku-5-5")
+    a.add_argument("--effort", default="medium", choices=("low", "medium", "high"))
+    a.add_argument("--no-escalate", action="store_true", help="never re-run on Sonnet")
+    a.add_argument("--cap-usd", type=float, required=True)
     ns = ap.parse_args(argv)
+    if ns.cmd == "analyze":
+        return run_analyze(ns)
     if ns.cmd == "compare":
         return run_compare(ns)
     if ns.cmd == "smoke":
