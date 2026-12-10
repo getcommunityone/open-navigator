@@ -777,6 +777,7 @@ export default function HomeShapeMap(p: Props) {
             {/* The drilled state's counties, faded in over its own shape in the same camera. */}
             {shownState && (
               <g data-counties="" strokeLinejoin="round" style={{ opacity: countiesDrawn ? 1 : 0, transition: 'opacity 450ms ease', pointerEvents: countiesOn ? 'auto' : 'none' }}>
+                {/* #2957: no fade on the other counties while one is hovered; its outline marks it, the shades stay readable. */}
                 {countyFeats.map((f) => (
                   <path
                     key={f.id}
@@ -789,7 +790,6 @@ export default function HomeShapeMap(p: Props) {
                     stroke="#ffffff"
                     strokeWidth={1.25}
                     vectorEffect="non-scaling-stroke"
-                    opacity={hover?.kind === 'county' && hover.id !== f.id ? 0.55 : 1}
                     style={{ cursor: 'pointer' }}
                     onMouseEnter={() => enter({ kind: 'county', id: f.id })}
                     onClick={() => pick('county', f.id)}
