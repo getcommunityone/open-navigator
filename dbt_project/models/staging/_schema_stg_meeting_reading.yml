@@ -1,0 +1,51 @@
+version: 2
+
+models:
+  - name: stg_meeting_reading__meeting
+    description: "#3006: one row per meeting considered for unit readings on one topic, with why it is read or held back. Empty until the builder first runs."
+    columns:
+      - name: video_id
+        description: "The meeting: a YouTube video id, or 'openpublica:<meeting_id>'."
+        data_tests: [not_null]
+      - name: topic_slug
+        data_tests: [not_null]
+      - name: source
+        data_tests:
+          - accepted_values:
+              values: ['youtube', 'openpublica']
+      - name: status
+        description: "read, or why the meeting is held back."
+        data_tests:
+          - accepted_values:
+              values: ['read', 'duplicate', 'school_board', 'student_event', 'other_state', 'not_a_meeting', 'no_data_center_item']
+
+  - name: stg_meeting_reading__unit
+    description: "#3006: the current units of each meeting. No words and no name. Empty until the builder first runs."
+    columns:
+      - name: reading_unit_id
+        data_tests: [unique, not_null]
+      - name: unit_kind
+        data_tests:
+          - accepted_values:
+              values: ['comment', 'turn', 'op_speaker_turn', 'window', 'summary_bullet']
+      - name: public_evidence
+        description: "What shows the speaker is a member of the public: introduction, chair_call, comment_section, or none."
+        data_tests:
+          - accepted_values:
+              values: ['introduction', 'chair_call', 'comment_section', 'none']
+
+  - name: stg_jev__meeting_unit_reading
+    description: "#3006: Jev's reading of one unit for the current question version, keyed by meeting, start and the hash of the text sent. Probabilities only."
+    columns:
+      - name: video_id
+        data_tests: [not_null]
+      - name: sent_text_sha256
+        data_tests: [not_null]
+      - name: who
+        data_tests:
+          - accepted_values:
+              values: ['public', 'official', 'staff_or_applicant', 'procedure', 'several_speakers']
+      - name: side
+        data_tests:
+          - accepted_values:
+              values: ['for', 'against', 'concerns_only', 'no_position', 'off_topic']

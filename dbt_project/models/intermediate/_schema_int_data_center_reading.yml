@@ -1,0 +1,39 @@
+version: 2
+
+models:
+  - name: int_data_center_reading__meeting
+    description: >
+      #3006: every meeting considered for data center unit readings: whether data centers came up (discussion, from
+      Jev's on-topic answers) and where the meeting counts (jurisdiction_id and county_geoid, or unplaced with a
+      reason). One row per meeting. A place is never guessed.
+    columns:
+      - name: video_id
+        description: "The meeting: a YouTube video id, or 'openpublica:<meeting_id>'."
+        data_tests: [unique, not_null]
+      - name: source
+        data_tests:
+          - accepted_values:
+              values: ['youtube', 'openpublica']
+      - name: status
+        description: "The builder's status: read, or why the meeting is held back."
+      - name: discussion
+        description: "confirmed, unclear or not_data_centers; null when the meeting is held back."
+        data_tests:
+          - accepted_values:
+              values: ['confirmed', 'unclear', 'not_data_centers']
+      - name: jurisdiction_id
+        description: "The government the meeting counts under; null when unplaced."
+        data_tests:
+          - relationships:
+              to: ref('jurisdictions')
+              field: jurisdiction_id
+      - name: county_geoid
+        description: "5-digit county geoid the meeting counts toward; null when unplaced."
+      - name: place_basis
+        data_tests:
+          - accepted_values:
+              values: ['jurisdiction_id', 'exact_name']
+      - name: unplaced_reason
+        data_tests:
+          - accepted_values:
+              values: ['channel_mostly_elsewhere', 'name_and_id_disagree', 'no_drawable_government', 'no_single_name_match', 'no_county']

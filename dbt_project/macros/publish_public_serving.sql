@@ -217,6 +217,7 @@
     'meeting_video_jurisdiction':          "_s.state_code in {{states}}",
     'meeting_openpublica':                 "_s.state_code in {{states}}",
     'data_center_openpublica_comment':     "_s.state_code in {{states}}",
+    'data_center_place_reading':           "_s.state_code in {{states}}",
     'alpr_camera':                         "_s.state_code in {{states}}",
     'special_districts':                   "_s.state_code in {{states}}",
     'homeless_resource':                   "_s.state_code in {{states}}",
@@ -347,7 +348,7 @@
     'topic_meeting_lean',
     'topic_place_meeting',
     'meeting_video_jurisdiction',
-    'meeting_openpublica', 'data_center_openpublica_comment',
+    'meeting_openpublica', 'data_center_openpublica_comment', 'data_center_place_reading',
     'proposition_meeting_reading', 'proposition_place_summary', 'proposition_area_summary',
     'meeting_video_kind',
     'student_event_video',
@@ -542,6 +543,8 @@ kept_org_ids as (
         "select * from gold.meeting_openpublica where false /* #2190: ~200 MB of Open Publica summaries; kept out of Neon (0.5 GB budget) until the owner decides */",
     'data_center_openpublica_comment':
         "select * from gold.data_center_openpublica_comment where false /* #2984: Open Publica stays off Neon with meeting_openpublica (#2190) */",
+    'data_center_place_reading':
+        "select * from gold.data_center_place_reading where false /* #3006: counts Open Publica meetings; stays off Neon with meeting_openpublica (#2190) until the owner decides */",
     'event':
         analyzed_cte ~ "
 select c.*

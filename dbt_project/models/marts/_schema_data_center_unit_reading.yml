@@ -1,0 +1,132 @@
+version: 2
+
+models:
+  - name: data_center_unit_reading
+    description: >
+      #3006: what each stretch of a meeting counts as on the data center map: a public comment (with its side and
+      whether it asks a question), a comment reported in Open Publica's AI summary, a passage where data centers came
+      up but who spoke is not established, or nothing. One row per current reading unit of a read meeting. A Jev
+      answer below 0.8, a unit kind below the gate (seed unit_reading_gate) and a "public" with no evidence all give
+      unknown or unclear, never a guess. No words and no name. Local only (no 'serving' tag): it holds Open Publica
+      rows.
+    config:
+      materialized: table
+      contract:
+        enforced: true
+      tags: ['marts', 'data_centers', 'unit_readings']
+      indexes:
+        - columns: [state_code]
+        - columns: [video_id]
+    constraints:
+      - type: primary_key
+        columns: [reading_unit_id]
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    columns:
+      - name: reading_unit_id
+        description: "The unit (bronze_meeting_reading_unit). Primary key."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests: [unique, not_null]
+      - name: video_id
+        description: "The meeting: a YouTube video id, or 'openpublica:<meeting_id>'."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: source
+        description: "youtube or openpublica."
+        data_type: text
+        data_tests:
+          - accepted_values:
+              values: ['youtube', 'openpublica']
+      - name: state_code
+        description: "2-letter state code."
+        data_type: text
+      - name: state
+        description: "Full state name."
+        data_type: text
+      - name: jurisdiction_id
+        description: "The government the meeting counts under; null when the meeting is unplaced."
+        data_type: text
+        data_tests:
+          - relationships:
+              to: ref('jurisdictions')
+              field: jurisdiction_id
+      - name: jurisdiction_name
+        data_type: text
+      - name: county_geoid
+        description: "5-digit geoid of the county the meeting counts toward; null when unplaced."
+        data_type: text
+      - name: meeting_date
+        data_type: date
+      - name: meeting_discussion
+        description: "Whether data centers came up at the meeting: confirmed, unclear or not_data_centers."
+        data_type: text
+      - name: unit_kind
+        description: "comment, turn ('>>' caption turn), op_speaker_turn (Open Publica speaker turn), window (no speaker turns: presence only) or summary_bullet (Open Publica AI summary)."
+        data_type: text
+        data_tests:
+          - accepted_values:
+              values: ['comment', 'turn', 'op_speaker_turn', 'window', 'summary_bullet']
+      - name: start_seconds
+        description: "Seconds into the recording; null for an untimed passage or a summary bullet."
+        data_type: numeric(10, 3)
+      - name: end_seconds
+        data_type: numeric(10, 3)
+      - name: match_basis
+        description: "Why the unit was picked: own_words, passage_overlap, same_block, passage or summary."
+        data_type: text
+      - name: public_evidence
+        description: "introduction, chair_call, comment_section or none."
+        data_type: text
+      - name: is_read
+        description: "True when a paid reading exists for the unit's exact text."
+        data_type: boolean
+      - name: role
+        description: "public, official, staff_or_applicant, procedure or unknown."
+        data_type: text
+        data_tests:
+          - accepted_values:
+              values: ['public', 'official', 'staff_or_applicant', 'procedure', 'unknown']
+      - name: role_basis
+        description: "Why the role is what it is: jev_and_evidence, or the reason it is unknown."
+        data_type: text
+        data_tests:
+          - accepted_values:
+              values: ['jev_and_evidence', 'answer_below_0_8', 'no_public_evidence', 'several_speakers', 'kind_below_gate', 'not_read', 'presence_only', 'summary_line']
+      - name: about_data_centers
+        description: "True at 0.8 or more that the unit is about data center facilities, false at 0.2 or less, else null."
+        data_type: boolean
+      - name: counts_as
+        description: "public_comment, summary_bullet, passage or not_established."
+        data_type: text
+        data_tests:
+          - accepted_values:
+              values: ['public_comment', 'summary_bullet', 'passage', 'not_established']
+      - name: side
+        description: "for, against, neutral (raised concerns or took no position) or unclear; null unless a public comment or a summary bullet."
+        data_type: text
+        data_tests:
+          - accepted_values:
+              values: ['for', 'against', 'neutral', 'unclear']
+      - name: neutral_kind
+        description: "For a neutral side, Jev's finer answer (concerns_only or no_position). Not checked against labels."
+        data_type: text
+      - name: asks_question
+        description: "True when a public comment asks a real question (Jev at 0.8 or more)."
+        data_type: boolean
+      - name: comment_group
+        description: "One group per public comment, so a place's groups add up: for, against, asked_question, neutral or unclear."
+        data_type: text
+        data_tests:
+          - accepted_values:
+              values: ['for', 'against', 'asked_question', 'neutral', 'unclear']
+      - name: question_version
+        data_type: text
+      - name: model
+        data_type: text
+      - name: screened_at
+        data_type: timestamp with time zone

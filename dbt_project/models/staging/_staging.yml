@@ -2637,6 +2637,96 @@ sources:
           - name: answers
           - name: screened_at
 
+      - name: bronze_meeting_reading_meeting
+        description: >
+          One row per meeting considered for unit readings on one topic (#3006), with why it is read or held back:
+          status read | duplicate (the same meeting from a second source or channel) | school_board | student_event |
+          other_state | not_a_meeting | no_data_center_item. PK (video_id, topic_slug). Landed by
+          ``python -m ingestion.meetings.reading_units`` (its DDL defines these columns; a test keeps this list in step).
+          Nothing is deleted: a rebuild overwrites the meeting's row.
+        columns:
+          - name: video_id
+          - name: topic_slug
+          - name: source
+          - name: meeting_id
+          - name: state_code
+          - name: jurisdiction_id
+          - name: jurisdiction_name
+          - name: meeting_date
+          - name: meeting_title
+          - name: status
+          - name: same_meeting_as
+          - name: same_meeting_overlap
+          - name: has_timing
+          - name: transcript_chars
+          - name: status_note
+          - name: builder_version
+          - name: built_at
+
+      - name: bronze_meeting_reading_unit
+        description: >
+          One row per stretch of a meeting that a paid reading is asked about (#3006). Each unit has one kind (comment,
+          turn, op_speaker_turn, window, summary_bullet) and no two units of a meeting overlap. PK reading_unit_id, a
+          hash of the meeting, the kind, where it starts and the exact text sent. Holds the words spoken and the name a
+          speaker gave (bronze keeps what the source gives, #2313); neither is served. is_current is false for a unit
+          an earlier build made that the latest one no longer does. Landed by
+          ``python -m ingestion.meetings.reading_units``.
+        columns:
+          - name: reading_unit_id
+          - name: video_id
+          - name: topic_slug
+          - name: source
+          - name: state_code
+          - name: unit_kind
+          - name: unit_index
+          - name: start_seconds
+          - name: end_seconds
+          - name: start_key
+          - name: unit_text
+          - name: context_before
+          - name: sent_text_sha256
+          - name: sent_text_chars
+          - name: match_basis
+          - name: public_evidence
+          - name: evidence_text
+          - name: intro_name
+          - name: possible_minor
+          - name: is_readable
+          - name: source_ref
+          - name: extra
+          - name: is_current
+          - name: builder_version
+          - name: built_at
+
+      - name: bronze_meeting_unit_reading_jev
+        description: >
+          Jev (TypeSafe) reading of one unit (#3006): who is speaking, their side on the topic, whether they ask a
+          question and whether the unit is about the topic at all. PK (video_id, start_key, sent_text_sha256,
+          question_version, model): a paid reading is keyed by the meeting, where the unit starts and the exact text
+          sent, never by a speaker id, so a rebuild that renames speakers can't orphan it. Probabilities only; Jev writes
+          no text. Landed by ``python -m llm.typesafe.unit_reading`` (CREATE_SQL defines these columns).
+        columns:
+          - name: video_id
+          - name: start_key
+          - name: sent_text_sha256
+          - name: question_version
+          - name: model
+          - name: reading_unit_id
+          - name: unit_kind
+          - name: topic_slug
+          - name: questions_asked
+          - name: who
+          - name: who_p
+          - name: who_probabilities
+          - name: side
+          - name: side_p
+          - name: side_probabilities
+          - name: asks_question_p
+          - name: on_topic_p
+          - name: sent_text_chars
+          - name: input_tokens
+          - name: screened_at
+
       - name: bronze_transcript_topic_lean_jev
         description: >
           Jev (TypeSafe) reading of how the public and the elected officials leaned on one topic in one meeting, and

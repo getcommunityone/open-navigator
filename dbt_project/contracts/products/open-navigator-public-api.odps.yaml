@@ -670,6 +670,11 @@ outputPorts:
   contractId: open-navigator-public-data_center_openpublica_comment
   type: table
   description: '#2980: one row per Open Publica public comment on a data center item: not from an official, and the comment or its linked vote says a data center word (data_center_regex, the #2904 selection).'
+- name: data_center_place_reading
+  version: 1.0.0
+  contractId: open-navigator-public-data_center_place_reading
+  type: table
+  description: '#3006: the data center map''s numbers per government, from the unit readings: meetings where data centers came up and public comments about them, as two separate counts, plus a line of its own for comments reported in Open Publica''s AI summary.'
 - name: proposition_meeting_reading
   version: 1.0.0
   contractId: open-navigator-public-proposition_meeting_reading
