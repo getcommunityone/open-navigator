@@ -71,6 +71,11 @@ labeller that saw neither the first labels nor Jev's answers: the first pass may
 unit. Seven units changed a field. One `>>` turn that the first pass called a member of the body is several speakers,
 so turns went from 7 of 7 to 6 of 7. No kind crossed the bar either way, and the published tables did not change.
 
+[#3025](https://github.com/getcommunityone/open-navigator/issues/3025) added a gate on the on-topic answer, measured
+apart for windows and for the other kinds ([Topic unit readings](./topic-unit-readings.md#the-gates)). Data centers
+pass both: 43 of 43 compared on the speech units, and 28 of 28 on windows after 30 more windows were labelled for
+on-topic alone on 10 December 2026 (35 labelled windows in the seed). The data center tables did not change.
+
 The samples are small. A person's review of the 60 labels, or a larger labelled set, replaces the seed's rows. The
 question version and model the gate was measured for are in the seed. The mart joins a reading to the gate on its own
 question version and model, so a reworded question or a new model publishes nothing until it has its own row, and a

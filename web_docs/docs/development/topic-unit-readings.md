@@ -67,22 +67,39 @@ model, and stored in the seed `unit_reading_gate`.
 | Gate | Asked of | Passes when | If it fails |
 | --- | --- | --- | --- |
 | Kind gate (#3006) | A unit kind's role, and its side | Role: Jev agreed on 85% of at least 5 compared units. Side: 85% of at least 3, with no for/against swap | That kind's role is unknown, or its side is unclear |
-| Topic gate (#3025) | The topic's on-topic answers, all kinds added up | Jev agreed on 85% of at least 20 compared units | No meeting and no comment is counted for the topic. The API answers `available: false` and the map keeps what it drew before |
+| Topic gate, speech units (#3025) | The on-topic answers of comments, turns and summary bullets, added up | Jev agreed on 85% of at least 20 compared units | No comment is counted for the topic, and no speech unit confirms a meeting |
+| Topic gate, windows (#3025) | The on-topic answers of windows | Jev agreed on 85% of at least 10 compared windows | No window confirms a meeting: a meeting counts only when a speech unit confirms it |
 
 The topic gate is new. "Data center" rarely means anything else, but "jobs", "health" and "shelter" turn up in many
-meetings that are not about the topic, so the count of meetings rests on the on-topic answer. It is the same question
-whatever the unit kind, so its agreement is added up over the kinds. Data centers pass it with 47 of 47.
+meetings that are not about the topic, so the count of meetings rests on the on-topic answer.
+
+Windows are measured apart from the rest. A window is a passage around one of the topic's words with no speaker, and
+most meetings are confirmed by a window alone (in Alabama: 66 of 88 for health care, 171 of 216 for jobs). The first
+sample held only five windows per topic, too few to prove that count, so 30 more were labelled per topic and windows
+have to pass on their own labels.
+
+An answer below its gate is not used. It confirms nothing, and a meeting that has one is never called "not the topic":
+it stays unclear. When neither group passes, no unit of the topic is established, the API answers `available: false`
+and the map keeps what it drew before.
 
 ### The labels
 
 For each topic, 60 units were drawn at random across the five kinds (seed `seed3025`) and labelled from the text alone
 before any Jev call for that topic. **The labels were made by an AI and have not been reviewed by a person**
-(`labels_reviewed = false` in the seed).
+(`labels_reviewed = false` in the seed). A person's review is
+[#3026](https://github.com/getcommunityone/open-navigator/issues/3026).
 
 The first pass put each unit's text on one line, and long units were only partly seen. Before any Jev call, every unit
 longer than 2,000 characters was labelled again from its full text by a labeller that did not see the first labels.
-Between 1 and 7 labelled units changed per topic. The label files hold caption text and names as spoken. They stay on
-the machine that made them and are never committed.
+Between 1 and 7 labelled units changed per topic.
+
+The 30 more windows per topic (seed `seed3025w`; 10 for license plate readers, which has only 15 windows, and 30 for
+data centers too) were drawn after the reading. The draw did not look at Jev's answers, the labeller did not see them,
+and the windows rule was written down before the labels came back. Each window was labelled yes, no or unsure for
+"is this about the topic", nothing else.
+
+The label files hold caption text and names as spoken. They stay on the machine that made them and are never
+committed.
 
 ## Alabama, 10 December 2026
 
@@ -107,10 +124,70 @@ Why recordings are held back:
 - **School boards and student events:** 47. **Not a meeting** (a recap, a news conference): 35. **A second copy of a
   meeting already read:** 43.
 
-**No unit of these six topics has been read yet.** A topic with no reading has no row in `topic_place_reading`, so
-the API answers `available: false` and each of the six maps draws what it drew before. A dry run on 10 December 2026
-found 4,710 units to read, about 3.78 million input tokens, an estimated $0.16. Reading them is a paid run and waits
-for the owner's yes. When it has run, the measured gates and the counts go in this section.
+### The reading
+
+The six topics were read on 10 December 2026 with the owner's yes for that run: 4,710 units, none failed, 4,071,194
+input tokens, **$0.171** (Jev `jev-1.14.0`, $0.042 per million input tokens, under the $0.50 cap). Data centers were
+not read again.
+
+### The gates, as measured
+
+On-topic answers, Jev agreed with the labels on:
+
+| Topic | Speech units (needs 85% of 20) | Windows (needs 85% of 10) |
+| --- | --- | --- |
+| Data centers | 43 of 43 | 28 of 28 |
+| Short-term rentals | 47 of 47 | 27 of 27 |
+| Flock and license plate readers | 43 of 43 | 11 of 11 |
+| Homelessness and shelters | 24 of 24 | 18 of 19 (95%) |
+| Traffic safety | 37 of 37 | 20 of 21 (95%) |
+| Access to health care | 33 of 33 | 13 of 13 |
+| Jobs and workforce | 36 of 36 | 23 of 23 |
+
+Every topic passes both, so its meetings are counted. The two misses are windows Jev called on topic and the label did
+not. A unit where Jev's answer fell between 0.2 and 0.8, or the label was unsure, is not compared: for health care
+that left 13 of 35 labelled windows compared.
+
+Who spoke, and which side, on comments (one comment from the comment splitter, the kind most public comments come from):
+
+| Topic | Role (needs 85% of 5) | Side (needs 85% of 3, no swap) | Sides on the map |
+| --- | --- | --- | --- |
+| Short-term rentals | 16 of 16 | 12 of 12 | Yes |
+| Flock and license plate readers | 17 of 17 | 16 of 18 (89%) | Yes |
+| Traffic safety | 18 of 19 (95%) | 8 of 9 (89%) | Yes |
+| Homelessness and shelters | 14 of 14 | 10 of 12 (83%) | No: below 85% |
+| Access to health care | 12 of 12 | 4 of 5 (80%) | No: below 85% |
+| Jobs and workforce | 14 of 14 | None compared | No: not measured |
+
+No for/against swap was found on any topic. Where the side gate did not pass, public comments are still counted, with
+no side. Other kinds: a speaker turn in an Open Publica transcript passes its role gate for short-term rentals,
+license plate readers (and its side gate, 4 of 4), homelessness and jobs. Of the six, a YouTube speaker turn passes
+its role gate for health care only (13 of 14). Where a kind's role gate did not pass, its units count as passages with
+no known speaker.
+
+### What the maps now count
+
+| Topic | Meetings read | Topic came up | Not the topic | Unclear | Places | Counties | Public comments | For | Against | Asked a question | No side or unclear |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Flock and license plate readers | 42 | 31 | 0 | 11 | 10 | 7 | 22 | 0 | 12 | 1 | 9 |
+| Short-term rentals | 189 | 122 | 8 | 59 | 14 | 9 | 43 | 5 | 15 | 2 | 21 |
+| Access to health care | 282 | 88 | 46 | 148 | 23 | 19 | 2 | Not published | Not published | 0 | 2 |
+| Homelessness and shelters | 475 | 177 | 73 | 225 | 24 | 15 | 7 | Not published | Not published | 1 | 6 |
+| Traffic safety | 554 | 325 | 24 | 205 | 47 | 27 | 18 | 13 | 0 | 2 | 3 |
+| Jobs and workforce | 955 | 216 | 391 | 348 | 41 | 28 | 4 | Not published | Not published | 1 | 3 |
+
+How to read it:
+
+- **Unclear is large on purpose.** A meeting is unclear when no unit reached 0.8 and not every unit was at 0.2 or
+  less. It is left out of the count, never guessed.
+- **Most meetings are confirmed by a window alone**: license plate readers 7 of 31, short-term rentals 67 of 122,
+  health care 66 of 88, homelessness 124 of 177, traffic safety 209 of 325, jobs 171 of 216. That is why windows have
+  their own gate.
+- **Few public comments on three topics.** Health care, homelessness and jobs come up mostly in reports and votes, and
+  in recordings whose captions name no speaker, so the public and the body cannot be told apart there.
+- One homelessness, one traffic safety and one jobs meeting are confirmed but could not be placed in a county.
+- Data center tables were compared row for row with the copies kept before this work after every rebuild: 146
+  meetings, 477 units and 20 places, no difference.
 
 Units held back as possibly a minor's words, never sent and never counted: license plate readers 1, health care 22,
 homelessness 54, traffic safety 61, short-term rentals 73, jobs 187. Of these, 164 are windows: until the review of
@@ -173,6 +250,8 @@ Publica meetings, so it is published to the local `public` schema for the API an
   it, which is the safe side of the rule. None of Alabama's 69 data center windows is affected.
 - **A topic that fails its topic gate shows nothing from these readings.** Showing a count of meetings from an
   on-topic answer that disagrees with the labels would be a guess.
+- **Windows pass on their own labels.** Added up with the other kinds, five windows per topic would have ridden on
+  the comments' agreement while confirming most of the meetings.
 - **A topic that is cut into units but not read keeps its earlier map.** Without this, every one of its meetings
   would be "unclear" and the map would go blank until the reading ran.
 - **The topic bar's words, not new ones.** A topic's recordings are the ones its curated keywords already link. A
@@ -180,9 +259,16 @@ Publica meetings, so it is published to the local `public` schema for the API an
 
 ## Not done yet
 
-- The six topics are not read, so their gates are not measured and their maps have not changed.
-- The labels are AI-made and not reviewed. A person's review replaces the gate rows.
-- Passages cut from captions with no times keep caption notes such as "[5 SECOND PAUSE]" in the text.
+- The labels are AI-made and not reviewed. A person's review replaces the gate rows
+  ([#3026](https://github.com/getcommunityone/open-navigator/issues/3026)).
+- The story's headline and overview paragraph still read the older tables, so they can disagree with the map beside
+  them (health care: 176 meetings in the headline, 88 on the map)
+  ([#3030](https://github.com/getcommunityone/open-navigator/issues/3030)).
+- Sides are not published for homelessness, health care or jobs. More labelled public comments with a side are needed
+  to measure them.
+- Sampling, labelling and scoring are still done with scratch scripts
+  ([#3027](https://github.com/getcommunityone/open-navigator/issues/3027)).
+- Passages cut from captions with no times keep caption notes such as "[5 SECOND PAUSE]" in the text
+  ([#3028](https://github.com/getcommunityone/open-navigator/issues/3028)).
 - Only Alabama is in the scope seed.
-- Everything the data center page lists as not done applies here too: officials' votes are not read, and the rest of
-  each topic's story still reads the older tables.
+- Everything the data center page lists as not done applies here too: officials' votes are not read.
