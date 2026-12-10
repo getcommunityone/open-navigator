@@ -33,6 +33,7 @@ import os
 import re
 import sys
 import time
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -231,26 +232,14 @@ def _find_usage(raw: Any) -> dict[str, Any]:
 
 
 def _find_text(raw: Any) -> str:
-    """Concatenate every model text part in the reply."""
-    texts: list[str] = []
-
-    def walk(obj: Any, parent_key: str = "") -> None:
-        if isinstance(obj, dict):
-            if (
-                obj.get("type") in ("text", None)
-                and isinstance(obj.get("text"), str)
-                and parent_key != "input"
-            ):
-                texts.append(obj["text"])
-            for k, v in obj.items():
-                if k != "input":
-                    walk(v, k)
-        elif isinstance(obj, list):
-            for x in obj:
-                walk(x, parent_key)
-
-    walk(raw)
-    return "\n".join(texts)
+    """The model's own text: only ``model_output`` steps (``user_input`` echoes the prompt)."""
+    return "\n".join(
+        c.get("text", "")
+        for step in (raw or {}).get("steps", [])
+        if step.get("type") == "model_output"
+        for c in step.get("content") or []
+        if isinstance(c.get("text"), str)
+    )
 
 
 def parse_reply(text: str) -> dict[str, Any]:
@@ -527,11 +516,150 @@ def _count(rows: list[dict[str, Any]], key: str) -> dict[str, int]:
     return out
 
 
+@dataclass(frozen=True)
+class Turn:
+    """One transcript turn with its time in seconds from the start of the video."""
+
+    t0_sec: int
+    speaker: str
+    role: str
+    name: str
+    text: str
+
+
+_TIME = re.compile(r"^\s*\[?(?:(\d+):)?(\d{1,3}):(\d{2})(?:[:.]\d+)?\]?\s*$")
+
+
+def parse_clock(value: str) -> int | None:
+    """'MM:SS', 'H:MM:SS' or 'MM:SS:mmm' to seconds; None when it isn't a time."""
+    m = _TIME.match(value)
+    if not m:
+        return None
+    hours = int(m.group(1) or 0)
+    return hours * 3600 + int(m.group(2)) * 60 + int(m.group(3))
+
+
+def absolute_lines(text: str, slice_start: int, *, slice_no: int) -> list[str]:
+    """Rewrite a slice's 'MM:SS | S1 | role | name | text' lines with absolute seconds and slice-local speaker labels.
+
+    The offset is added here, in code: the model can't add it reliably (#3042 smoke test, 12-10).
+    Output lines are 'abs_sec | s<slice>:<label> | role | name | text'.
+    """
+    out = []
+    for ln in text.splitlines():
+        parts = [x.strip() for x in ln.split("|", 4)]
+        if len(parts) < 5:
+            continue
+        rel = parse_clock(parts[0])
+        if rel is None:
+            continue
+        out.append(
+            f"{slice_start + rel} | s{slice_no}:{parts[1]} | {parts[2]} | {parts[3]} | {parts[4]}"
+        )
+    return out
+
+
+def parse_turns(text: str) -> list[Turn]:
+    """Parse 'abs_sec | speaker | role | name | text' lines."""
+    turns = []
+    for ln in text.splitlines():
+        parts = [x.strip() for x in ln.split("|", 4)]
+        if len(parts) == 5 and parts[0].isdigit():
+            turns.append(Turn(int(parts[0]), parts[1], parts[2], parts[3], parts[4]))
+    return turns
+
+
+_WORD = re.compile(r"[a-z']+")
+
+
+def content_words(text: str) -> set[str]:
+    return {w for w in _WORD.findall(text.lower()) if len(w) > 3}
+
+
+def snap_to_captions(
+    turns: list[Turn],
+    cues: list[tuple[float, str]],
+    *,
+    window: int = 900,
+    span: float = 12.0,
+    min_overlap: float = 0.6,
+) -> tuple[list[Turn], dict[str, Any]]:
+    """Move each substantive turn to the caption cue it best matches, and measure the transcript against the captions.
+
+    A turn with 6+ content words is matched against the words of the captions starting at each cue within ``window``
+    seconds and the next ``span`` seconds. Matched turns take the cue's start time; others keep theirs. Returns the
+    snapped turns and the metrics: word recall, the share of substantive lines matched (the invented-text check) and
+    the median offset before snapping.
+    """
+    cue_words = [(start, content_words(txt)) for start, txt in cues]
+    starts = [c[0] for c in cue_words]
+    import bisect
+    import statistics
+
+    snapped: list[Turn] = []
+    offsets: list[float] = []
+    checked = matched = 0
+    for t in turns:
+        words = content_words(t.text)
+        if len(words) < 6:
+            snapped.append(t)
+            continue
+        checked += 1
+        lo = bisect.bisect_left(starts, t.t0_sec - window)
+        hi = bisect.bisect_right(starts, t.t0_sec + window)
+        best: tuple[float, float] | None = None
+        for i in range(lo, hi):
+            pool: set[str] = set()
+            j = i
+            while j < len(cue_words) and cue_words[j][0] < starts[i] + span:
+                pool |= cue_words[j][1]
+                j += 1
+            score = len(words & pool) / len(words)
+            if (
+                best is None
+                or score > best[0]
+                or (
+                    score == best[0]
+                    and abs(starts[i] - t.t0_sec) < abs(best[1] - t.t0_sec)
+                )
+            ):
+                best = (score, starts[i])
+        if best and best[0] >= min_overlap:
+            matched += 1
+            offsets.append(best[1] - t.t0_sec)
+            snapped.append(Turn(int(best[1]), t.speaker, t.role, t.name, t.text))
+        else:
+            snapped.append(t)
+    caption_words = sum(len(txt.split()) for _, txt in cues)
+    gemini_words = sum(len(t.text.split()) for t in turns)
+    metrics = {
+        "caption_words": caption_words,
+        "gemini_words": gemini_words,
+        "word_recall": round(gemini_words / caption_words, 3)
+        if caption_words
+        else None,
+        "lines_checked": checked,
+        "lines_matched": matched,
+        "match_rate": round(matched / checked, 3) if checked else None,
+        "median_offset_seconds_before_snap": statistics.median(offsets)
+        if offsets
+        else None,
+        "passed": bool(
+            caption_words
+            and checked
+            and gemini_words / caption_words >= 0.8
+            and matched / checked >= 0.7
+        ),
+    }
+    return snapped, metrics
+
+
 TRANSCRIBE_PROMPT = """Transcribe ALL speech in this clip of a public local government meeting, verbatim, as speaker turns.
 Place: {place}, {state}. Meeting date: {date}. Known officials (only to spell names you hear): {roster}.
 Write one line per turn, nothing else, in this exact format:
-H:MM:SS | speaker label | role | name | text
-- The timestamp is from the START OF THE FULL VIDEO, not the clip (this clip starts at {start}).
+MM:SS | speaker label | role | name | text
+- MM:SS is the time from the START OF THIS CLIP (00:00 is the first second of the clip; the clip is {length} long).
+  Do not add any offset.
 - speaker label: S1, S2 ... for distinct voices.
 - role: official, staff, public or unknown. Never guess.
 - name: only if heard (self-introduction, the chair calling them, roll call); else -.
@@ -565,13 +693,12 @@ def run_transcribe(ns: argparse.Namespace) -> int:
     tot_in = tot_out = 0
     for start in range(0, seconds, slice_len):
         end = min(start + slice_len, seconds)
-        h, m, sec = start // 3600, (start % 3600) // 60, start % 60
         prompt = TRANSCRIBE_PROMPT.format(
             place=ns.place,
             state=ns.state,
             date=ns.date,
             roster=", ".join(ns.roster or []) or "none on file",
-            start=f"{h}:{m:02d}:{sec:02d}",
+            length=f"{(end - start) // 60}:{(end - start) % 60:02d}",
         )
         body = {
             "model": MODEL,
@@ -606,12 +733,7 @@ def run_transcribe(ns: argparse.Namespace) -> int:
         (out_dir / f"transcribe-{stamp}-{start:05d}-raw.json").write_text(
             json.dumps(raw, indent=1)
         )
-        text = "\n".join(
-            c.get("text", "")
-            for step in raw.get("steps", [])
-            if step.get("type") == "model_output"
-            for c in step.get("content") or []
-        )
+        text = _find_text(raw)
         u = raw.get("usage") or {}
         tot_in += int(u.get("total_input_tokens") or 0)
         tot_out += int(u.get("total_output_tokens") or 0) + int(
@@ -626,7 +748,7 @@ def run_transcribe(ns: argparse.Namespace) -> int:
             u.get("total_input_tokens"),
             u.get("total_output_tokens"),
         )
-        lines.extend(ln for ln in text.splitlines() if ln.strip())
+        lines.extend(absolute_lines(text, start, slice_no=start // slice_len + 1))
     cost = round(tot_in * p["video_in"] / 1e6 + tot_out * p["out"] / 1e6, 4)
     (out_dir / f"transcribe-{stamp}.txt").write_text("\n".join(lines))
     try:
@@ -643,7 +765,7 @@ def run_transcribe(ns: argparse.Namespace) -> int:
         )
     except Exception as err:  # noqa: BLE001 - usage logging must never lose the paid reply
         logger.warning("Usage row not written: {}", err)
-    words = sum(len(ln.split("|", 4)[-1].split()) for ln in lines if ln.count("|") >= 4)
+    words = sum(len(t.text.split()) for t in parse_turns("\n".join(lines)))
     print(
         json.dumps(
             {
@@ -659,6 +781,67 @@ def run_transcribe(ns: argparse.Namespace) -> int:
         )
     )
     return 0
+
+
+def load_caption_cues(video_id: str) -> list[tuple[float, str]]:
+    """Timed YouTube caption cues for a video from the warehouse (read-only)."""
+    import psycopg2
+
+    from llm.typesafe.screen_transcripts import _database_url
+
+    conn = psycopg2.connect(_database_url(""))
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "select segments from gold.event_documents where video_id = %s and segments is not null "
+                "order by content_length desc nulls last limit 1",
+                (video_id,),
+            )
+            row = cur.fetchone()
+    finally:
+        conn.close()
+    if not row or not row[0]:
+        return []
+    return sorted(
+        (float(c["start"]), c.get("text") or "")
+        for c in row[0]
+        if c.get("start") is not None
+    )
+
+
+def run_compare(ns: argparse.Namespace) -> int:
+    """Pass 0 checks: snap a stored transcript to the captions and report completeness and invented-text rates."""
+    path = Path(ns.transcript)
+    turns = parse_turns(path.read_text())
+    if not turns:
+        logger.error("No 'abs_sec | speaker | role | name | text' turns in {}", path)
+        return 2
+    cues = load_caption_cues(ns.video_id)
+    if not cues:
+        logger.warning(
+            "No caption cues for {}: nothing to compare or snap", ns.video_id
+        )
+        return 1
+    snapped, metrics = snap_to_captions(turns, cues)
+    out = path.with_name(path.stem + "-snapped.txt")
+    out.write_text(
+        "\n".join(
+            f"{t.t0_sec} | {t.speaker} | {t.role} | {t.name} | {t.text}"
+            for t in snapped
+        )
+    )
+    metrics.update(
+        {
+            "video_id": ns.video_id,
+            "compare_source": "youtube_captions",
+            "snapped_file": str(out),
+        }
+    )
+    path.with_name(path.stem + "-compare.json").write_text(
+        json.dumps(metrics, indent=1)
+    )
+    print(json.dumps(metrics, indent=1))
+    return 0 if metrics["passed"] else 1
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -698,7 +881,19 @@ def main(argv: list[str] | None = None) -> int:
     t.add_argument("--roster", nargs="*")
     t.add_argument("--key", default="GEMINI_API_KEY_1")
     t.add_argument("--cap-usd", type=float, required=True)
+    c = sub.add_parser(
+        "compare",
+        help="pass 0 checks: snap a stored transcript to captions, report recall and match rate",
+    )
+    c.add_argument("--video-id", required=True)
+    c.add_argument(
+        "--transcript",
+        required=True,
+        help="an 'abs_sec | speaker | role | name | text' file from transcribe",
+    )
     ns = ap.parse_args(argv)
+    if ns.cmd == "compare":
+        return run_compare(ns)
     if ns.cmd == "smoke":
         return run_smoke(ns)
     if ns.cmd == "transcribe":
