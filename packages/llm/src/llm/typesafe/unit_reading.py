@@ -1,4 +1,4 @@
-"""Jev reads each reading unit of a state's data center meetings (#3006): who speaks, their side, a question.
+"""Jev reads each reading unit of a state's meetings on a topic (#3006, #3025): who speaks, their side, a question.
 
 The units come from ``ingestion.meetings.reading_units`` (``bronze.bronze_meeting_reading_unit``). Jev is a classifier:
 it returns probabilities only, never text. One request per unit asks:
@@ -10,6 +10,9 @@ it returns probabilities only, never text. One request per unit asks:
 ``asks``      the probability that the speaker asks the body or staff a real question.
 ``on_topic``  the probability that the unit is about data center facilities at all (not software called "Datacenter",
               an IT room or a records office).
+
+The wording above is the data center topic's. Every other topic has its own ``side`` and ``on_topic`` wording
+(:data:`TOPICS`) and so its own question version; ``who`` and ``asks`` are the same for every topic.
 
 A window (a passage with no speaker turn) is asked ``on_topic`` only: it can say that a meeting discussed data
 centers, and never who spoke, on which side, or whether a question was asked.
@@ -27,6 +30,7 @@ batch that could pass the cap. So a run with no retries stops at about half the 
 
     python -m llm.typesafe.unit_reading --state AL --dry-run
     python -m llm.typesafe.unit_reading --state AL --unit-ids-file labelled_units.txt --max-usd 2.00
+    python -m llm.typesafe.unit_reading --state AL --topic short-term-rentals --dry-run
 """
 
 from __future__ import annotations
@@ -104,8 +108,146 @@ QUESTIONS: dict[str, dict[str, Any]] = {
 WINDOW_QUESTIONS = ("on_topic",)
 
 
-def question_version() -> str:
-    return hashlib.sha256(json.dumps(QUESTIONS, sort_keys=True).encode()).hexdigest()[:12]
+@dataclass(frozen=True)
+class TopicQuestions:
+    """One topic's own wording: what "for" and "against" mean for it, and what counts as being about it."""
+
+    #: Completes "Which side does the main speaker of the SEGMENT take on ...?"
+    subject: str
+    side_for: str
+    side_against: str
+    concerns_only: str
+    #: The topic as a noun phrase, for the answers every topic shares ("They talk about ... without a side").
+    name: str
+    on_topic: str
+
+
+#: Topics read besides data centers (#3025). A topic is "for" or "against" one kind of action, named in ``subject``.
+#: A speaker who only describes a problem, or asks for something else, is ``concerns_only``: never a side.
+TOPICS: dict[str, TopicQuestions] = {
+    "short-term-rentals": TopicQuestions(
+        subject="short-term rentals (homes or rooms rented to visitors for short stays, such as Airbnb or Vrbo) being "
+        "allowed in this community (a short-term rental permit, licence, ordinance, cap, ban or moratorium)",
+        side_for="They want short-term rentals allowed: a short-term rental permit or application approved, or they "
+        "argue against restricting, capping or banning them.",
+        side_against="They want short-term rentals stopped, denied, capped or more tightly restricted: a permit "
+        "denied, a moratorium, a cap, a ban in a zone or stricter operating rules, or they describe the harms and urge "
+        "the body to act against them.",
+        concerns_only="They raise concerns or problems about short-term rentals without asking the body to deny, cap "
+        "or restrict anything.",
+        name="short-term rentals",
+        on_topic="The SEGMENT is about short-term rentals: homes or rooms rented to visitors for short stays (such "
+        "as Airbnb or Vrbo) being permitted, licensed, regulated, taxed, capped or banned, or a named short-term "
+        "rental application. It is not only about long-term rentals, hotels, or a passing mention in a list.",
+    ),
+    "license-plate-readers": TopicQuestions(
+        subject="automated license plate reader cameras (such as Flock cameras) being bought, kept or expanded in "
+        "this community (a purchase, contract, renewal, expansion, limits on their data, or their removal)",
+        side_for="They want license plate readers bought, renewed, kept or expanded, or they argue against removing "
+        "or limiting them.",
+        side_against="They want license plate readers removed, not bought, not renewed or paused, or they warn of the "
+        "harms (surveillance, privacy, how the data is shared) and urge the body not to proceed.",
+        concerns_only="They raise concerns about license plate readers, or ask for limits on how the data is kept or "
+        "shared, without asking the body to remove, refuse or pause the readers.",
+        name="license plate readers",
+        on_topic="The SEGMENT is about automated license plate reader cameras (such as Flock Safety cameras) used by "
+        "police or a government: buying, renewing, placing, using, limiting or removing them, or their data. It is not "
+        "only about other security cameras, body cameras, red light or speed cameras, or a flock of birds.",
+    ),
+    "homelessness-and-shelters": TopicQuestions(
+        subject="shelter, housing or services for people who are homeless being funded, opened or kept in this "
+        "community (a shelter, warming center, supportive housing, outreach, or a proposed site for one)",
+        side_for="They want shelter, housing or services for homeless people funded, opened, kept or expanded, or a "
+        "proposed site for one approved.",
+        side_against="They want a shelter, housing or service for homeless people stopped, denied, moved somewhere "
+        "else, cut or not funded.",
+        concerns_only="They raise concerns or problems about homelessness, or ask for enforcement, a camping ban or a "
+        "camp to be cleared, without taking a side on a shelter, housing or service.",
+        name="homelessness or shelters",
+        on_topic="The SEGMENT is about homelessness in this community: people who are homeless or unhoused, a "
+        "shelter, warming center, supportive housing, outreach or services for them, an encampment, or rules on public "
+        "camping. It is not only a passing mention in a list, homeless animals, or an encampment in a scouting, "
+        "history or military sense.",
+    ),
+    "traffic-safety": TopicQuestions(
+        subject="a street safety measure being installed or adopted in this community (a crosswalk, stop sign, "
+        "signal, speed hump or other traffic calming, a lower speed limit, a school zone, enforcement, a camera or a "
+        "safety plan)",
+        side_for="They want a street safety measure installed, adopted or enforced: they ask for one, or support one "
+        "that is proposed.",
+        side_against="They want a proposed or existing street safety measure stopped, removed or not adopted (for "
+        "example no speed humps on their street, no lower speed limit, no cameras).",
+        concerns_only="They describe a traffic danger or problem (speeding, crashes, a dangerous crossing) without "
+        "asking the body for a measure or opposing one.",
+        name="street or traffic safety",
+        on_topic="The SEGMENT is about the safety of people on local streets and roads: speeding, crashes, dangerous "
+        "crossings, pedestrians or cyclists, or a measure to make a street safer (a crosswalk, stop sign, signal, "
+        "speed hump, speed limit, school zone, enforcement, a camera or a safety plan). It is not only about traffic "
+        "volume, parking, repaving, or a road project with no safety question.",
+    ),
+    "access-to-health-care": TopicQuestions(
+        subject="a health care service being funded, opened, kept or expanded in this community (a hospital, clinic, "
+        "health center, ambulance or emergency medical service, mental health, addiction treatment or dental care, or "
+        "health coverage)",
+        side_for="They want a health care service funded, opened, kept or expanded, or they want more people to be "
+        "able to get care.",
+        side_against="They want a health care service or facility stopped, denied, closed, cut or not funded (for "
+        "example they oppose a proposed clinic or treatment center at a site, or oppose spending on it).",
+        concerns_only="They describe a problem with getting health care (cost, distance, a closure, long waits) "
+        "without asking the body to fund, open, deny or close anything.",
+        name="access to health care",
+        on_topic="The SEGMENT is about people being able to get health care in this community: a hospital, clinic, "
+        "health center, emergency medical service, mental health, addiction treatment or dental care, health "
+        "coverage, or a decision that adds, funds, moves, cuts or closes such a service. It is not only the health "
+        "insurance or benefits of the government's own employees, a health or building inspection, or a passing "
+        "mention in a list.",
+    ),
+    "jobs-and-workforce": TopicQuestions(
+        subject="a jobs or workforce measure being funded, approved or expanded in this community (job training, an "
+        "apprenticeship, a career or workforce program, a hiring or local-jobs requirement, or a project or incentive "
+        "backed for the jobs it would bring)",
+        side_for="They want a jobs or workforce measure funded, approved or expanded, or they support a project or "
+        "incentive because of the jobs it would bring.",
+        side_against="They want a jobs or workforce measure stopped, cut or not funded.",
+        concerns_only="They raise concerns about jobs (too few or low-paid jobs, promised jobs that may not come, "
+        "layoffs) without asking the body to fund or cut a jobs or workforce measure.",
+        name="jobs or the local workforce",
+        on_topic="The SEGMENT is about jobs and the local workforce: job training, apprenticeships, career or "
+        "technical programs, workforce development, hiring, layoffs or wages in the community, or the jobs a project, "
+        "employer or incentive would bring or cost. It is not only the government's own staffing, pay or hiring, a job "
+        "title, or a passing use of the word job or work.",
+    ),
+}
+
+
+def questions_for(topic_slug: str = TOPIC_SLUG) -> dict[str, dict[str, Any]]:
+    """The four questions of a topic. Data centers keep :data:`QUESTIONS` word for word, so their stored readings
+    keep their version."""
+    if topic_slug == TOPIC_SLUG:
+        return QUESTIONS
+    if topic_slug not in TOPICS:
+        raise SystemExit(f"No unit-reading questions for topic {topic_slug!r}: add it to llm.typesafe.unit_reading.TOPICS")
+    t = TOPICS[topic_slug]
+    return {
+        "who": QUESTIONS["who"],
+        "side": choice(
+            _FRAME + f"Which side does the main speaker of the SEGMENT take on {t.subject}?",
+            {
+                "for": t.side_for,
+                "against": t.side_against,
+                "concerns_only": t.concerns_only,
+                "no_position": f"They talk about {t.name} without a side or a concern: information, a description, "
+                "procedure, or only a question.",
+                "off_topic": f"The SEGMENT is not about {t.name}.",
+            },
+        ),
+        "asks": QUESTIONS["asks"],
+        "on_topic": noul(t.on_topic),
+    }
+
+
+def question_version(topic_slug: str = TOPIC_SLUG) -> str:
+    return hashlib.sha256(json.dumps(questions_for(topic_slug), sort_keys=True).encode()).hexdigest()[:12]
 
 
 CREATE_SQL = f"""
@@ -157,11 +299,13 @@ class Job:
     start_key: str
     sent_text_sha256: str
     state: str
+    topic_slug: str = TOPIC_SLUG
 
     @property
     def questions(self) -> dict[str, dict[str, Any]]:
-        names = WINDOW_QUESTIONS if self.unit_kind == "window" else tuple(QUESTIONS)
-        return {name: QUESTIONS[name] for name in names}
+        every = questions_for(self.topic_slug)
+        names = WINDOW_QUESTIONS if self.unit_kind == "window" else tuple(every)
+        return {name: every[name] for name in names}
 
     @property
     def est_tokens(self) -> int:
@@ -175,7 +319,9 @@ def sent_text(context_before: str, unit_text: str) -> str:
     return f"CONTEXT BEFORE:\n{context_before}\n\nSEGMENT:\n{unit_text[:MAX_UNIT_CHARS]}"
 
 
-def build_jobs(rows: Sequence[Sequence[Any]], done: set[tuple[str, str, str]]) -> tuple[list[Job], int]:
+def build_jobs(
+    rows: Sequence[Sequence[Any]], done: set[tuple[str, str, str]], topic_slug: str = TOPIC_SLUG
+) -> tuple[list[Job], int]:
     """Jobs still to read, and how many units were skipped because their stored hash no longer matches their text."""
     jobs: list[Job] = []
     mismatched = 0
@@ -186,7 +332,7 @@ def build_jobs(rows: Sequence[Sequence[Any]], done: set[tuple[str, str, str]]) -
             continue
         if (video_id, start_key, sha) in done:
             continue
-        jobs.append(Job(unit_id, video_id, kind, start_key, sha, state))
+        jobs.append(Job(unit_id, video_id, kind, start_key, sha, state, topic_slug))
     return jobs, mismatched
 
 
@@ -207,7 +353,7 @@ def reading_row(job: Job, resp: JevResponse, version: str) -> tuple[Any, ...]:
     on_topic = a.get("on_topic").noul if a.get("on_topic") else None
     return (
         job.video_id, job.start_key, job.sent_text_sha256, version, resp.model or "", job.reading_unit_id,
-        job.unit_kind, TOPIC_SLUG, list(job.questions), who, who_p,
+        job.unit_kind, job.topic_slug, list(job.questions), who, who_p,
         Json(a["who"].probabilities) if a.get("who") else None, side, side_p,
         Json(a["side"].probabilities) if a.get("side") else None,
         round(asks, 4) if asks is not None else None, round(on_topic, 4) if on_topic is not None else None,
@@ -254,7 +400,8 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     rate = (model_price("jev-", "interactive", load_prices()) or {}).get("input_usd_per_1m")
     if not rate:
         raise SystemExit("No sourced Jev price in llm/usage/prices.yaml: refusing to run without a cost bound")
-    version = question_version()
+    topic = args.topic or TOPIC_SLUG
+    version = question_version(topic)
     ids = None
     if args.unit_ids_file:
         with open(args.unit_ids_file) as fh:
@@ -266,7 +413,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         with conn.cursor() as cur:
             if not args.dry_run:
                 cur.execute(CREATE_SQL)
-            cur.execute(UNITS_SQL, {"topic": TOPIC_SLUG, "state": (args.state or "").upper(), "ids": ids})
+            cur.execute(UNITS_SQL, {"topic": topic, "state": (args.state or "").upper(), "ids": ids})
             rows = cur.fetchall()
             cur.execute("SELECT to_regclass(%s)", (TABLE,))
             done: set[tuple[str, str, str]] = set()
@@ -287,7 +434,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
                 cur.execute(f"SELECT coalesce(sum(input_tokens), 0) FROM {TABLE}")
                 spent_tokens = max(spent_tokens, int(cur.fetchone()[0]))
         conn.commit()
-        jobs, mismatched = build_jobs(rows, done)
+        jobs, mismatched = build_jobs(rows, done, topic)
         if args.limit:
             jobs = jobs[: args.limit]
         est_tokens = sum(j.est_tokens for j in jobs)
@@ -297,7 +444,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         # have been billed without being reported.
         held = spent
         summary: dict[str, Any] = {
-            "question_version": version, "units_in_scope": len(rows), "already_read": len(rows) - len(jobs) - mismatched,
+            "topic": topic, "question_version": version, "units_in_scope": len(rows), "already_read": len(rows) - len(jobs) - mismatched,
             "text_hash_mismatch_skipped": mismatched, "to_read": len(jobs),
             "to_read_by_kind": _count(j.unit_kind for j in jobs), "estimated_input_tokens": est_tokens,
             "estimated_usd": round(est_tokens * rate / 1_000_000, 4),
@@ -367,6 +514,7 @@ def _count(values: Any) -> dict[str, int]:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--state", help="two-letter state code: read every current unit of this state")
+    parser.add_argument("--topic", default=TOPIC_SLUG, help="topic slug; default data-centers")
     parser.add_argument("--unit-ids-file", help="read only these reading_unit_id values (one per line)")
     parser.add_argument("--database-url", default="", help="Postgres URL (default: OPEN_NAVIGATOR_DATABASE_URL)")
     parser.add_argument("--dry-run", action="store_true", help="count the units and estimate tokens; call nothing")

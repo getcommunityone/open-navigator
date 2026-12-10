@@ -43,6 +43,7 @@ import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
+from functools import cached_property
 from typing import Any
 
 from loguru import logger
@@ -174,6 +175,30 @@ def says_data_center(text: str | None) -> bool:
     return bool(DATA_CENTER_RE.search(text or ""))
 
 
+@dataclass(frozen=True)
+class TopicSpec:
+    """What the builder needs to know about one topic: its words, and where its meetings and passages are read from."""
+
+    slug: str
+    #: Python form (``\b`` word edges). dbt holds the same pattern with ``\y`` (``int_topic_reading__topic``).
+    regex: str
+    meetings_sql: str
+    passages_sql: str
+    no_item_sql: str
+    no_item_status: str = "no_topic_item"
+
+    @cached_property
+    def pattern(self) -> re.Pattern[str]:
+        return re.compile(self.regex, re.IGNORECASE)
+
+    @property
+    def postgres_regex(self) -> str:
+        return self.regex.replace(chr(92) + "b", chr(92) + "y")
+
+    def says(self, text: str | None) -> bool:
+        return bool(self.pattern.search(text or ""))
+
+
 def _shingles(text: str, n: int = 4, cap: int = 60000) -> set[str]:
     words = re.findall(r"[a-z0-9']+", (text or "").lower())[:cap]
     return {" ".join(words[i : i + n]) for i in range(len(words) - n + 1)}
@@ -211,6 +236,7 @@ class Unit:
     possible_minor: bool = False
     source_ref: str | None = None
     extra: dict[str, Any] = field(default_factory=dict)
+    topic_slug: str = TOPIC_SLUG
 
     @property
     def sent_text(self) -> str:
@@ -223,7 +249,12 @@ class Unit:
 
     @property
     def reading_unit_id(self) -> str:
-        return hashlib.md5(f"{self.video_id}|{self.unit_kind}|{self.start_key}|{self.text_sha256}".encode()).hexdigest()
+        # Data center ids keep their first form (stored readings carry them). Every other topic's id starts with the
+        # topic, so the same words of a meeting can be a unit of two topics.
+        key = f"{self.video_id}|{self.unit_kind}|{self.start_key}|{self.text_sha256}"
+        if self.topic_slug != TOPIC_SLUG:
+            key = f"{self.topic_slug}|{key}"
+        return hashlib.md5(key.encode()).hexdigest()
 
 
 def _start_key(seconds: float | None, fallback: str) -> str:
@@ -363,12 +394,13 @@ def _comment_units(
     passages: Sequence[Passage],
     tokens: Sequence[Token],
     text: str,
+    topic: TopicSpec | None = None,
 ) -> list[Unit]:
-    """Splitter comments that are about data centers: in their own words, at a data center passage, or in a block of
+    """Splitter comments that are about the topic (data centers when none is given): in their own words, at a data center passage, or in a block of
     comments (one comment period) where at least half of three or more are."""
     direct: dict[int, str] = {}
     for i, c in enumerate(comments):
-        if says_data_center(c["comment_text"]):
+        if (topic or DATA_CENTERS).says(c["comment_text"]):
             direct[i] = "own_words"
         elif _passage_in(passages, float(c["start_seconds"]), float(c["end_seconds"])):
             direct[i] = "passage_overlap"
@@ -414,10 +446,11 @@ def youtube_units(
     cues: Sequence[Cue],
     comments: Sequence[Mapping[str, Any]],
     passages: Sequence[Passage],
+    topic: TopicSpec | None = None,
 ) -> list[Unit]:
     """Units of one YouTube meeting: splitter comments first, then ``>>`` turns outside them, then windows."""
     tokens, text = tokenize(cues) if cues else ([], "")
-    units = _comment_units(video_id, comments, passages, tokens, text)
+    units = _comment_units(video_id, comments, passages, tokens, text, topic)
     spans = [(u.start_seconds, u.end_seconds) for u in units]
     if tokens:
         anchors = find_anchors(tokens, text)
@@ -427,7 +460,7 @@ def youtube_units(
                 continue
             if any(_overlaps(turn.start_seconds, turn.end_seconds, s, e) for s, e in spans):
                 continue
-            if says_data_center(turn.text):
+            if (topic or DATA_CENTERS).says(turn.text):
                 basis = "own_words"
             elif _passage_in(passages, turn.start_seconds, turn.end_seconds):
                 basis = "passage_overlap"
@@ -441,7 +474,7 @@ def youtube_units(
                     unit_kind="turn",
                     start_seconds=turn.start_seconds,
                     end_seconds=turn.end_seconds,
-                    unit_text=_centre_on_term(turn.text),
+                    unit_text=_centre_on_term(turn.text, topic),
                     start_key=_start_key(turn.start_seconds, ""),
                     context_before=context,
                     match_basis=basis,
@@ -460,11 +493,11 @@ def youtube_units(
     return sorted(units, key=lambda u: (u.start_seconds is None, u.start_seconds or 0.0, u.start_key))
 
 
-def _centre_on_term(text: str) -> str:
-    """A long turn is cut to MAX_UNIT_CHARS around its first data center word (its start, when it has none)."""
+def _centre_on_term(text: str, topic: TopicSpec | None = None) -> str:
+    """A long turn is cut to MAX_UNIT_CHARS around its first topic word (its start, when it has none)."""
     if len(text) <= MAX_UNIT_CHARS:
         return text
-    m = DATA_CENTER_RE.search(text)
+    m = (topic or DATA_CENTERS).pattern.search(text)
     lo = max(0, (m.start() if m else 0) - MAX_UNIT_CHARS // 4)
     lo = min(lo, len(text) - MAX_UNIT_CHARS)
     return text[lo : lo + MAX_UNIT_CHARS]
@@ -500,6 +533,7 @@ def openpublica_units(
     speaker_names: Any,
     passages: Sequence[Passage],
     bullets: Sequence[Mapping[str, Any]],
+    topic: TopicSpec | None = None,
 ) -> list[Unit]:
     """Units of one Open Publica meeting: its speaker turns when the transcript numbers its speakers, else the
     splitter's comments on its timed segments; then windows; then its summary bullets."""
@@ -523,7 +557,7 @@ def openpublica_units(
                 start, end = cues[run[0]].start, cues[run[-1]].end
                 if spk is None or len(body.split()) < MIN_TURN_WORDS:
                     continue
-                if says_data_center(body):
+                if (topic or DATA_CENTERS).says(body):
                     basis = "own_words"
                 elif _passage_in(passages, start, end):
                     basis = "passage_overlap"
@@ -543,7 +577,7 @@ def openpublica_units(
                         unit_kind="op_speaker_turn",
                         start_seconds=start,
                         end_seconds=end,
-                        unit_text=_centre_on_term(body),
+                        unit_text=_centre_on_term(body, topic),
                         start_key=_start_key(start, ""),
                         context_before=context,
                         match_basis=basis,
@@ -570,7 +604,7 @@ def openpublica_units(
                 }
                 for c in found
             ]
-            units.extend(_comment_units(video_id, rows, passages, tokens, text))
+            units.extend(_comment_units(video_id, rows, passages, tokens, text, topic))
     units, _dropped = separate(units)
     units.extend(_window_units(video_id, passages, units))
     units.sort(key=lambda u: (u.start_seconds is None, u.start_seconds or 0.0, u.start_key))
@@ -734,16 +768,66 @@ OP_SQL = """
     SELECT meeting_id, raw -> 'segments', raw -> 'speaker_names', transcript_text
     FROM bronze.bronze_openpublica_transcript WHERE meeting_id = ANY(%(ids)s)
 """
-BULLETS_SQL = f"""
+BULLETS_SQL = """
     SELECT c.openpublica_meeting_comment_id, c.meeting_id, c.comment_text, c.is_official, c.speaker_role
     FROM gold.openpublica_meeting_comment c
     LEFT JOIN gold.openpublica_meeting_vote v ON v.openpublica_meeting_vote_id = c.openpublica_meeting_vote_id
     WHERE c.meeting_id = ANY(%(ids)s)
-      AND (c.comment_text ~* '{DATA_CENTER_REGEX.replace(chr(92) + "b", chr(92) + "y")}'
-           OR coalesce(v.item_label, '') || ' ' || coalesce(v.outcome_text, '')
-              ~* '{DATA_CENTER_REGEX.replace(chr(92) + "b", chr(92) + "y")}')
+      AND (c.comment_text ~* %(regex)s
+           OR coalesce(v.item_label, '') || ' ' || coalesce(v.outcome_text, '') ~* %(regex)s)
     ORDER BY c.meeting_id, c.comment_index
 """
+
+#: Every topic but data centers: its passages come from one dbt model, and its words from another.
+TOPIC_PASSAGE_TABLE = "intermediate.int_topic_reading__passage"
+TOPIC_TABLE = "intermediate.int_topic_reading__topic"
+TOPIC_MEETINGS_SQL = f"""
+    SELECT p.video_id, p.source, nullif(p.meeting_id, '') AS meeting_id, max(p.jurisdiction_id),
+           max(p.jurisdiction_name), max(p.meeting_date), max(p.meeting_title)
+    FROM {TOPIC_PASSAGE_TABLE} p
+    WHERE p.state_code = %(state)s AND p.topic_slug = %(topic)s
+    GROUP BY 1, 2, 3
+    ORDER BY 1
+"""
+TOPIC_PASSAGES_SQL = f"""
+    SELECT video_id, passage_index, start_seconds, evidence
+    FROM {TOPIC_PASSAGE_TABLE} WHERE state_code = %(state)s AND topic_slug = %(topic)s ORDER BY video_id, passage_index
+"""
+#: The earlier meeting-level screen, where a topic has one: the meeting has no item on the topic.
+TOPIC_NO_ITEM_SQL = """
+    SELECT CASE WHEN source = 'openpublica' AND video_id NOT LIKE 'openpublica:%%' THEN 'openpublica:' || video_id
+                ELSE video_id END
+    FROM gold.topic_meeting_lean WHERE state_code = %(state)s AND topic_slug = %(topic)s AND excluded_no_item
+"""
+TOPIC_REGEX_SQL = f"SELECT keyword_regex FROM {TOPIC_TABLE} WHERE topic_slug = %(topic)s"
+
+DATA_CENTERS = TopicSpec(
+    slug=TOPIC_SLUG,
+    regex=DATA_CENTER_REGEX,
+    meetings_sql=MEETINGS_SQL,
+    passages_sql=PASSAGES_SQL,
+    no_item_sql=NO_ITEM_SQL,
+    no_item_status="no_data_center_item",
+)
+
+
+def topic_spec(conn: Any, slug: str) -> TopicSpec:
+    """The spec of a topic. Data centers keep their own marts; any other topic must be in ``int_topic_reading__topic``."""
+    if slug == TOPIC_SLUG:
+        return DATA_CENTERS
+    with conn.cursor() as cur:
+        cur.execute(TOPIC_REGEX_SQL, {"topic": slug})
+        row = cur.fetchone()
+    conn.commit()
+    if not row or not row[0]:
+        raise SystemExit(f"{slug!r} is not a topic the unit readings cover (seed unit_reading_scope; {TOPIC_TABLE})")
+    return TopicSpec(
+        slug=slug,
+        regex=row[0].replace(chr(92) + "y", chr(92) + "b"),
+        meetings_sql=TOPIC_MEETINGS_SQL,
+        passages_sql=TOPIC_PASSAGES_SQL,
+        no_item_sql=TOPIC_NO_ITEM_SQL,
+    )
 
 
 @dataclass
@@ -827,15 +911,17 @@ def mark_same_meetings(meetings: Sequence[Meeting]) -> None:
                 kept.append(m)
 
 
-def build(conn: Any, state: str) -> tuple[list[Meeting], dict[str, list[Unit]]]:
+def build(conn: Any, state: str, topic: TopicSpec | None = None) -> tuple[list[Meeting], dict[str, list[Unit]]]:
+    topic = topic or DATA_CENTERS
+    scope = {"state": state, "topic": topic.slug}
     with conn.cursor() as cur:
-        cur.execute(MEETINGS_SQL, {"state": state})
+        cur.execute(topic.meetings_sql, scope)
         meetings = [Meeting(*row) for row in cur.fetchall()]
-        cur.execute(PASSAGES_SQL, {"state": state})
+        cur.execute(topic.passages_sql, scope)
         passages: dict[str, list[Passage]] = {}
         for vid, idx, start, evidence in cur.fetchall():
             passages.setdefault(vid, []).append(Passage(int(idx), float(start) if start is not None else None, evidence or ""))
-        cur.execute(NO_ITEM_SQL, {"state": state})
+        cur.execute(topic.no_item_sql, scope)
         no_item = {r[0] for r in cur.fetchall()}
         cur.execute(STUDENT_SQL)
         student = {r[0] for r in cur.fetchall()}
@@ -859,7 +945,7 @@ def build(conn: Any, state: str) -> tuple[list[Meeting], dict[str, list[Unit]]]:
             comments.setdefault(rec["video_id"], []).append(rec)
         cur.execute(OP_SQL, {"ids": op_ids})
         op_raw = {r[0]: (r[1], r[2], r[3] or "") for r in cur.fetchall()}
-        cur.execute(BULLETS_SQL, {"ids": op_ids})
+        cur.execute(BULLETS_SQL, {"ids": op_ids, "regex": topic.postgres_regex})
         cols = [d[0] for d in cur.description]
         bullets: dict[str, list[dict[str, Any]]] = {}
         for row in cur.fetchall():
@@ -906,7 +992,7 @@ def build(conn: Any, state: str) -> tuple[list[Meeting], dict[str, list[Unit]]]:
             m.status = "not_a_meeting"
             m.status_note = f"screen kind {kind_of.get(m.video_id)}; title {m.meeting_title!r}"
         elif m.video_id in no_item:
-            m.status = "no_data_center_item"
+            m.status = topic.no_item_status
     mark_same_meetings(meetings)
 
     units: dict[str, list[Unit]] = {}
@@ -915,19 +1001,28 @@ def build(conn: Any, state: str) -> tuple[list[Meeting], dict[str, list[Unit]]]:
             continue
         ps = passages.get(m.video_id, [])
         if m.source == "youtube":
-            found = youtube_units(m.video_id, cues_by_video.get(m.video_id, []), comments.get(m.video_id, []), ps)
+            found = youtube_units(m.video_id, cues_by_video.get(m.video_id, []), comments.get(m.video_id, []), ps, topic)
         else:
             segments, names, _text = op_raw.get(m.meeting_id or "", (None, None, ""))
-            found = openpublica_units(m.video_id, segments, names, ps, bullets.get(m.meeting_id or "", []))
+            found = openpublica_units(m.video_id, segments, names, ps, bullets.get(m.meeting_id or "", []), topic)
+        for u in found:
+            u.topic_slug = topic.slug
         if found:
             assert_no_overlap(found)
         units[m.video_id] = found
     return meetings, units
 
 
-def write(conn: Any, state: str, meetings: Sequence[Meeting], units: Mapping[str, Sequence[Unit]]) -> None:
+def write(
+    conn: Any,
+    state: str,
+    meetings: Sequence[Meeting],
+    units: Mapping[str, Sequence[Unit]],
+    topic: TopicSpec | None = None,
+) -> None:
     from psycopg2.extras import Json, execute_values
 
+    slug = (topic or DATA_CENTERS).slug
     source_of = {m.video_id: m.source for m in meetings}
     with conn.cursor() as cur:
         cur.execute(DDL)
@@ -944,19 +1039,19 @@ def write(conn: Any, state: str, meetings: Sequence[Meeting], units: Mapping[str
             "status_note = excluded.status_note, "
             "builder_version = excluded.builder_version, built_at = now()",
             [
-                (m.video_id, TOPIC_SLUG, m.source, m.meeting_id, state, m.jurisdiction_id, m.jurisdiction_name,
+                (m.video_id, slug, m.source, m.meeting_id, state, m.jurisdiction_id, m.jurisdiction_name,
                  m.meeting_date, m.meeting_title, m.status, m.same_meeting_as, m.same_meeting_overlap, m.has_timing,
                  m.transcript_chars, m.status_note, BUILDER_VERSION)
                 for m in meetings
             ],
         )
         # Nothing is deleted: units this build no longer makes are kept, marked not current.
-        cur.execute(f"UPDATE {UNIT_TABLE} SET is_current = false WHERE state_code = %s AND topic_slug = %s", (state, TOPIC_SLUG))
+        cur.execute(f"UPDATE {UNIT_TABLE} SET is_current = false WHERE state_code = %s AND topic_slug = %s", (state, slug))
         rows = []
         for vid, found in units.items():
             for i, u in enumerate(found):
                 rows.append(
-                    (u.reading_unit_id, vid, TOPIC_SLUG, source_of[vid], state, u.unit_kind, i, u.start_seconds,
+                    (u.reading_unit_id, vid, slug, source_of[vid], state, u.unit_kind, i, u.start_seconds,
                      u.end_seconds, u.start_key, u.unit_text, u.context_before, u.text_sha256, len(u.sent_text),
                      u.match_basis, u.public_evidence, u.evidence_text, u.intro_name, u.possible_minor,
                      u.unit_kind in READABLE_KINDS and not u.possible_minor, u.source_ref, Json(u.extra), True,
@@ -1012,6 +1107,7 @@ def _dsn(explicit: str | None) -> str:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--state", required=True, help="two-letter state code, e.g. AL")
+    parser.add_argument("--topic", default=TOPIC_SLUG, help="topic slug (curated_topics.query_id); default data-centers")
     parser.add_argument("--dsn", help="Postgres URL (default: OPEN_NAVIGATOR_DATABASE_URL)")
     parser.add_argument("--dry-run", action="store_true", help="build and report; write nothing")
     args = parser.parse_args(argv)
@@ -1019,13 +1115,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     import psycopg2
 
     with psycopg2.connect(_dsn(args.dsn)) as conn:
-        meetings, units = build(conn, args.state.upper())
+        topic = topic_spec(conn, args.topic)
+        meetings, units = build(conn, args.state.upper(), topic)
         summary = summarize(meetings, units)
         logger.info("{}", json.dumps(summary, indent=1))
         if args.dry_run:
             logger.success("dry run: nothing written")
         else:
-            write(conn, args.state.upper(), meetings, units)
+            write(conn, args.state.upper(), meetings, units, topic)
             logger.success("{} meetings and {} units -> {}", len(meetings), sum(map(len, units.values())), UNIT_TABLE)
     return 0
 

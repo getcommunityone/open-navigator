@@ -18,6 +18,17 @@ DBT = Path(__file__).resolve().parents[3] / "dbt_project"
 # with a deliberate, owner-approved re-read and a new gate.
 STORED_QUESTION_VERSION = "45fdf0908d16"
 
+# #3025: the version of each further topic's questions. Each topic's readings and gate carry its version, so rewording
+# a topic's side or on-topic question means reading that topic's units again and measuring its gate again.
+TOPIC_QUESTION_VERSIONS = {
+    "short-term-rentals": "6fff3a663244",
+    "license-plate-readers": "79d13e41a028",
+    "homelessness-and-shelters": "b23f80b27065",
+    "traffic-safety": "332229ef61d1",
+    "access-to-health-care": "b6ce6137cdaf",
+    "jobs-and-workforce": "2c1f7fe164ac",
+}
+
 
 def _row(unit_id: str, kind: str, context: str, text: str, *, sha: str | None = None) -> tuple:
     sent = ur.sent_text(context, text)
@@ -32,9 +43,11 @@ def test_the_gate_seed_is_for_this_question_version() -> None:
     seed = (DBT / "seeds" / "unit_reading_gate.csv").read_text().strip().splitlines()
     header = seed[0].split(",")
     rows = [dict(zip(header, line.split(","))) for line in seed[1:]]
-    assert {r["question_version"] for r in rows} == {STORED_QUESTION_VERSION}
-    assert {r["topic_slug"] for r in rows} == {ur.TOPIC_SLUG}
+    assert {r["question_version"] for r in rows if r["topic_slug"] == ur.TOPIC_SLUG} == {STORED_QUESTION_VERSION}
+    assert {r["topic_slug"] for r in rows} <= {ur.TOPIC_SLUG, *ur.TOPICS}
     for r in rows:
+        # A gate describes the readings of one topic's questions as they were worded when it was measured.
+        assert r["question_version"] == ur.question_version(r["topic_slug"])
         assert int(r["role_agreed"]) <= int(r["role_compared"]) <= int(r["units_labelled"])
         assert int(r["side_agreed"]) <= int(r["side_compared"])
         # The labels behind the gate were made by an AI and not reviewed by a person: the seed must say so.
@@ -119,3 +132,114 @@ def test_the_cap_holds_every_attempt_that_may_have_been_billed() -> None:
     assert ur.held_tokens(None, 1200) == 1200 * ur.MAX_ATTEMPTS
     assert ur.failed_tokens(1200) == 1200 * ur.MAX_ATTEMPTS
     assert ur.held_tokens(1000, 1200) > 1000
+
+
+# --- #3025: the same four questions for any topic on the topic bar ---
+
+
+def _choices(question: dict) -> set[str]:
+    labels = "public|official|staff_or_applicant|procedure|several_speakers|for|against|concerns_only|no_position|off_topic"
+    return set(re.findall(rf"'({labels})'", repr(question)))
+
+
+def test_data_center_questions_are_untouched_by_the_other_topics() -> None:
+    assert ur.questions_for() is ur.QUESTIONS and ur.questions_for(ur.TOPIC_SLUG) is ur.QUESTIONS
+    assert ur.question_version(ur.TOPIC_SLUG) == STORED_QUESTION_VERSION
+    assert ur.TOPIC_SLUG not in ur.TOPICS
+
+
+def test_each_topic_has_its_own_question_version() -> None:
+    assert {slug: ur.question_version(slug) for slug in ur.TOPICS} == TOPIC_QUESTION_VERSIONS
+    assert len({STORED_QUESTION_VERSION, *TOPIC_QUESTION_VERSIONS.values()}) == len(TOPIC_QUESTION_VERSIONS) + 1
+
+
+@pytest.mark.parametrize("slug", sorted(TOPIC_QUESTION_VERSIONS))
+def test_a_topic_changes_only_the_side_and_on_topic_questions(slug: str) -> None:
+    asked = ur.questions_for(slug)
+    assert list(asked) == list(ur.QUESTIONS)
+    # Who is speaking and whether they ask a question do not depend on the topic.
+    assert asked["who"] is ur.QUESTIONS["who"] and asked["asks"] is ur.QUESTIONS["asks"]
+    assert asked["side"] != ur.QUESTIONS["side"] and asked["on_topic"] != ur.QUESTIONS["on_topic"]
+    # The same five sides, so the staging tests and the marts read every topic the same way.
+    assert _choices(asked["side"]) == _choices(ur.QUESTIONS["side"])
+    assert "data center" not in repr(asked["side"]).lower() + repr(asked["on_topic"]).lower()
+
+
+def test_every_topic_says_what_each_side_means() -> None:
+    for slug, topic in ur.TOPICS.items():
+        for words in (topic.subject, topic.side_for, topic.side_against, topic.concerns_only, topic.name, topic.on_topic):
+            assert words.strip(), slug
+        assert topic.side_for != topic.side_against, slug
+
+
+def test_an_unknown_topic_is_refused_before_anything_is_sent() -> None:
+    with pytest.raises(SystemExit):
+        ur.questions_for("not-a-topic")
+    with pytest.raises(SystemExit):
+        ur.question_version("not-a-topic")
+
+
+def test_a_job_asks_its_own_topics_questions() -> None:
+    rows = [_row("w", "window", "", "a passage"), _row("c", "comment", "", "a comment")]
+    jobs, _ = ur.build_jobs(rows, set(), "short-term-rentals")
+    window, comment = jobs
+    assert {j.topic_slug for j in jobs} == {"short-term-rentals"}
+    assert list(window.questions) == ["on_topic"]
+    assert comment.questions == ur.questions_for("short-term-rentals")
+    # With no topic given, a job is a data center job, as before.
+    default, _ = ur.build_jobs(rows, set())
+    assert {j.topic_slug for j in default} == {ur.TOPIC_SLUG} and default[1].questions == ur.QUESTIONS
+
+
+def test_a_reading_is_stored_under_its_topic() -> None:
+    pytest.importorskip("psycopg2")
+    from llm.typesafe.client import JevResponse
+
+    job = ur.build_jobs([_row("w", "window", "", "a passage")], set(), "traffic-safety")[0][0]
+    row = ur.reading_row(job, JevResponse(model="jev-test", answers={}, input_tokens=7, output_tokens=0, raw={}), ur.question_version("traffic-safety"))
+    columns = [c.strip() for c in re.search(r"INSERT INTO \S+ \(([^)]+)\)", ur.UPSERT_SQL, re.DOTALL).group(1).split(",")]
+    stored = dict(zip(columns, row))
+    assert len(row) == len(columns)
+    assert (stored["topic_slug"], stored["question_version"]) == ("traffic-safety", TOPIC_QUESTION_VERSIONS["traffic-safety"])
+    assert stored["questions_asked"] == ["on_topic"]
+
+
+def test_the_topics_are_the_scope_seed_and_the_maps_words() -> None:
+    seed = (DBT / "seeds" / "unit_reading_scope.csv").read_text().strip().splitlines()
+    assert seed[0] == "topic_slug,state_code"
+    assert {line.split(",")[0] for line in seed[1:]} == set(ur.TOPICS)
+    # The map only asks for unit readings of a topic it has words for (and it never invents a direction for a side).
+    words = (DBT.parent / "web_app" / "src" / "components" / "stance" / "unitReadingTopics.ts").read_text()
+    listed = set(re.findall(r"^  '([a-z0-9-]+)': ", words, re.MULTILINE))
+    assert listed == {ur.TOPIC_SLUG, *ur.TOPICS}
+
+
+def test_the_topic_gate_adds_up_the_kinds_and_data_centers_pass_it() -> None:
+    # #3025: "is this about the topic?" is one question whatever the unit kind, so a topic's on-topic answers are used
+    # only when Jev agreed with the labels on at least 85% of at least 20 compared units, all kinds added up. Both
+    # models that read the on-topic answer hold the same rule.
+    rule = "(sum(g.topic_compared) >= 20 and sum(g.topic_agreed)::numeric / nullif(sum(g.topic_compared), 0) >= 0.85)"
+    for model in ("intermediate/int_topic_reading__meeting.sql", "marts/topic_unit_reading.sql"):
+        sql = " ".join((DBT / "models" / model).read_text().split())
+        assert rule in sql, model
+        assert "group by g.topic_slug, g.question_version, g.model" in sql, model
+    seed = (DBT / "seeds" / "unit_reading_gate.csv").read_text().strip().splitlines()
+    header = seed[0].split(",")
+    rows = [dict(zip(header, line.split(","))) for line in seed[1:]]
+    for r in rows:
+        assert int(r["topic_agreed"]) <= int(r["topic_compared"]) <= int(r["units_labelled"])
+    mine = [r for r in rows if r["topic_slug"] == ur.TOPIC_SLUG and r["question_version"] == STORED_QUESTION_VERSION]
+    compared, agreed = sum(int(r["topic_compared"]) for r in mine), sum(int(r["topic_agreed"]) for r in mine)
+    # The data center map was built on these readings: its gate must hold, or the map would go blank.
+    assert compared >= 20 and agreed / compared >= 0.85
+
+
+def test_a_topic_that_is_not_read_or_is_below_its_gate_has_no_place_rows() -> None:
+    # #3025: a topic cut into units but not read (or below its topic gate) has every meeting "unclear". Its map must
+    # keep what it drew before, so the place mart holds a topic and state only once a unit has an on-topic answer.
+    sql = " ".join((DBT / "models" / "marts" / "topic_place_reading.sql").read_text().split())
+    assert "select distinct u.topic_slug, u.state_code from {{ ref('topic_unit_reading') }} as u where u.about_topic is not null" in sql
+    assert "inner join established as e on e.topic_slug = m.topic_slug and e.state_code = m.state_code" in sql
+    unit = " ".join((DBT / "models" / "marts" / "topic_unit_reading.sql").read_text().split())
+    assert "when not coalesce(tg.publish_topic, false) then null" in unit
+

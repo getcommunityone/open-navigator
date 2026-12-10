@@ -1,0 +1,27 @@
+version: 2
+
+seeds:
+  - name: unit_reading_scope
+    description: >
+      #3025: the topics and states whose recordings the unit readings cover, beyond data centers (which has its own
+      passage models, #3006). One row per topic and state. Adding a row makes int_topic_reading__passage cut that
+      state's recordings linked to the topic; nothing is read by Jev until the unit builder and the reader are run
+      for it.
+    config:
+      column_types:
+        topic_slug: text
+        state_code: text
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [topic_slug, state_code]
+    columns:
+      - name: topic_slug
+        description: "curated_topics.query_id."
+        tests:
+          - not_null
+          - relationships:
+              to: ref('curated_topics')
+              field: query_id
+      - name: state_code
+        description: "2-letter state code."
+        tests: [not_null]

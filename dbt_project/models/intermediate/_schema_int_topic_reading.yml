@@ -1,0 +1,100 @@
+version: 2
+
+models:
+  - name: int_topic_reading__topic
+    description: >
+      #3025: the keyword pattern that marks a passage as being about a topic, for the topics in seed
+      unit_reading_scope. One row per topic. The one definition of "says the topic", read by
+      int_topic_reading__passage and by the unit builder.
+    columns:
+      - name: topic_slug
+        description: "curated_topics.query_id."
+        data_tests: [unique, not_null]
+      - name: topic_id
+        data_tests: [not_null]
+      - name: keyword_regex
+        description: "Postgres regular expression (\\y word edges) built from curated_topics.keywords."
+        data_tests: [not_null]
+
+  - name: int_topic_reading__passage
+    description: >
+      #3025: passages of a recording that say one of a topic's keywords, for the topics and states in seed
+      unit_reading_scope: about three minutes of timed cues each, from YouTube captions and Open Publica transcripts.
+      One row per topic, recording and passage. An Open Publica meeting that is also a linked YouTube recording is
+      left out. No speaker labels and no names.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [topic_slug, video_id, passage_index]
+    columns:
+      - name: topic_slug
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('int_topic_reading__topic')
+              field: topic_slug
+      - name: video_id
+        description: "A YouTube video id, or 'openpublica:<meeting_id>'."
+        data_tests: [not_null]
+      - name: source
+        data_tests:
+          - accepted_values:
+              values: ['youtube', 'openpublica']
+      - name: passage_index
+        data_tests: [not_null]
+      - name: state_code
+        data_tests: [not_null]
+      - name: jurisdiction_id
+        data_tests:
+          - relationships:
+              to: ref('jurisdictions')
+              field: jurisdiction_id
+      - name: evidence
+        description: "Up to 700 characters of the passage around its first keyword."
+        data_tests: [not_null]
+
+  - name: int_topic_reading__meeting
+    description: >
+      #3025 (from #3006): every meeting considered for a topic's unit readings: whether the topic came up
+      (discussion, from Jev's on-topic answers) and where the meeting counts (jurisdiction_id and county_geoid, or
+      unplaced with a reason). One row per topic and meeting, data centers included. A place is never guessed.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [topic_slug, video_id]
+    columns:
+      - name: topic_slug
+        description: "curated_topics.query_id."
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('curated_topics')
+              field: query_id
+      - name: video_id
+        description: "The meeting: a YouTube video id, or 'openpublica:<meeting_id>'."
+        data_tests: [not_null]
+      - name: source
+        data_tests:
+          - accepted_values:
+              values: ['youtube', 'openpublica']
+      - name: status
+        description: "The builder's status: read, or why the meeting is held back."
+      - name: discussion
+        description: "confirmed, unclear or not_topic; null when the meeting is held back. Always unclear while the topic's on-topic answers have not passed the topic gate (seed unit_reading_gate)."
+        data_tests:
+          - accepted_values:
+              values: ['confirmed', 'unclear', 'not_topic']
+      - name: jurisdiction_id
+        description: "The government the meeting counts under; null when unplaced."
+        data_tests:
+          - relationships:
+              to: ref('jurisdictions')
+              field: jurisdiction_id
+      - name: county_geoid
+        description: "5-digit county geoid the meeting counts toward; null when unplaced."
+      - name: place_basis
+        data_tests:
+          - accepted_values:
+              values: ['jurisdiction_id', 'exact_name']
+      - name: unplaced_reason
+        data_tests:
+          - accepted_values:
+              values: ['channel_mostly_elsewhere', 'name_and_id_disagree', 'no_drawable_government', 'no_single_name_match', 'no_county']

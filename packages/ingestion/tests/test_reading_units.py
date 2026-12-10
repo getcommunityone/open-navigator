@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import csv
+import hashlib
 import re
 from datetime import date
 from pathlib import Path
+from typing import Self
 
 import pytest
 import yaml
@@ -229,3 +232,108 @@ def test_statuses_and_kinds_are_the_staging_tests() -> None:
     source = Path(ru.__file__).read_text()
     for status in re.findall(r'm\.status(?:, m\.same_meeting_as, m\.same_meeting_overlap)? = "(\w+)"', source):
         assert status in accepted("stg_meeting_reading__meeting", "status"), status
+
+
+# --- #3025: the same units for any topic on the topic bar ---
+
+STR = ru.TopicSpec(
+    slug="short-term-rentals",
+    regex=r"\b(?:short[\s-]+term[\s-]+rental|airbnb)(?:s|es)?\b",
+    meetings_sql="", passages_sql="", no_item_sql="",
+)
+
+
+class _Conn:
+    """A connection that answers the topic lookup with one stored pattern, and counts the queries it was sent."""
+
+    def __init__(self, row: tuple | None) -> None:
+        self.row, self.queries = row, 0
+
+    def cursor(self) -> Self:
+        return self
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        return None
+
+    def execute(self, sql: str, params: dict) -> None:
+        self.queries += 1
+
+    def fetchone(self) -> tuple | None:
+        return self.row
+
+    def commit(self) -> None:
+        return None
+
+
+def test_a_topic_matches_its_own_words_only() -> None:
+    assert STR.says("the Short-Term Rentals ordinance") and STR.says("three Airbnbs on our street")
+    assert not STR.says("a hyperscale data center") and not STR.says(None)
+    assert STR.postgres_regex == STR.regex.replace(r"\b", r"\y")
+    assert STR.no_item_status == "no_topic_item"
+    # Data centers keep the words and the status their stored rows carry.
+    assert ru.DATA_CENTERS.regex == ru.DATA_CENTER_REGEX
+    assert ru.DATA_CENTERS.no_item_status == "no_data_center_item"
+    assert ru.DATA_CENTERS.says("a hyperscale campus") and not ru.DATA_CENTERS.says("an airbnb")
+
+
+def test_data_center_unit_ids_are_the_stored_ones_and_another_topic_gets_its_own() -> None:
+    dc = unit("comment", 10.0, 20.0)
+    assert dc.topic_slug == ru.TOPIC_SLUG
+    # The first form of the id: paid readings point at it, so it must never change.
+    assert dc.reading_unit_id == hashlib.md5(f"vid|comment|s:10.000|{dc.text_sha256}".encode()).hexdigest()
+    rentals = unit("comment", 10.0, 20.0, topic_slug="short-term-rentals")
+    traffic = unit("comment", 10.0, 20.0, topic_slug="traffic-safety")
+    # The same words are sent, and they are a unit of each topic that reads them.
+    assert rentals.text_sha256 == traffic.text_sha256 == dc.text_sha256
+    assert len({dc.reading_unit_id, rentals.reading_unit_id, traffic.reading_unit_id}) == 3
+
+
+def test_a_long_turn_is_cut_around_the_topics_own_word() -> None:
+    filler = "word " * (ru.MAX_UNIT_CHARS // 2)
+    text = "the data center vote " + filler + "then the airbnb next door " + filler
+    assert len(text) > ru.MAX_UNIT_CHARS
+    for_rentals = ru._centre_on_term(text, STR)
+    assert len(for_rentals) == ru.MAX_UNIT_CHARS and "airbnb" in for_rentals and "data center" not in for_rentals
+    for_data_centers = ru._centre_on_term(text)
+    assert for_data_centers.startswith("the data center vote") and "airbnb" not in for_data_centers
+
+
+def test_topic_spec_reads_the_dbt_pattern_and_refuses_a_topic_it_does_not_cover() -> None:
+    conn = _Conn((r"\y(?:short[\s-]+term[\s-]+rental|airbnb)(?:s|es)?\y",))
+    spec = ru.topic_spec(conn, "short-term-rentals")
+    assert (spec.slug, spec.regex, conn.queries) == ("short-term-rentals", STR.regex, 1)
+    assert spec.says("a Short Term Rental permit") and spec.postgres_regex == conn.row[0]
+    assert (spec.meetings_sql, spec.passages_sql, spec.no_item_sql) == (
+        ru.TOPIC_MEETINGS_SQL, ru.TOPIC_PASSAGES_SQL, ru.TOPIC_NO_ITEM_SQL,
+    )
+    # Data centers never ask the warehouse: they keep their own marts.
+    untouched = _Conn(None)
+    assert ru.topic_spec(untouched, ru.TOPIC_SLUG) is ru.DATA_CENTERS and untouched.queries == 0
+    with pytest.raises(SystemExit):
+        ru.topic_spec(_Conn(None), "not-a-topic")
+
+
+def test_the_topic_queries_read_the_dbt_models_by_topic_and_state() -> None:
+    models = {p.stem for p in (DBT / "models" / "intermediate").glob("int_topic_reading__*.sql")}
+    assert {ru.TOPIC_PASSAGE_TABLE.split(".")[1], ru.TOPIC_TABLE.split(".")[1]} <= models
+    for sql in (ru.TOPIC_MEETINGS_SQL, ru.TOPIC_PASSAGES_SQL, ru.TOPIC_NO_ITEM_SQL):
+        assert "%(topic)s" in sql and "%(state)s" in sql
+    assert "%(topic)s" in ru.TOPIC_REGEX_SQL and "%(regex)s" in ru.BULLETS_SQL
+
+
+def test_every_scoped_topic_has_keywords_to_build_its_pattern() -> None:
+    def rows(name: str) -> list[dict[str, str]]:
+        with (DBT / "seeds" / name).open(newline="") as fh:
+            return list(csv.DictReader(fh))
+
+    scope = rows("unit_reading_scope.csv")
+    assert scope and {r["state_code"] for r in scope} == {"AL"}
+    assert len({(r["topic_slug"], r["state_code"]) for r in scope}) == len(scope)
+    # Data centers have their own words (the dbt macro) and their own marts: they are not in the scope seed.
+    assert ru.TOPIC_SLUG not in {r["topic_slug"] for r in scope}
+    keywords = {r["query_id"]: r["keywords"] for r in rows("curated_topics.csv")}
+    for r in scope:
+        assert keywords.get(r["topic_slug"], "").strip(), r["topic_slug"]

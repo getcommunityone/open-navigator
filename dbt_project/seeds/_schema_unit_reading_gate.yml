@@ -8,6 +8,9 @@ seeds:
       over at least 5 compared units, and a side only when side_agreed / side_compared is at least 0.85 over at least
       3 compared units with no for/against swap. A kind that misses the bar is shown as unknown. "Compared" counts the
       units where Jev answered at 0.8 or more and the label was sure; side is compared on units labelled as public.
+      #3025: every topic has its own rows, and a topic's on-topic answers are used only when, over all its unit kinds
+      for one question version and model, topic_agreed / topic_compared is at least 0.85 over at least 20 compared
+      units (the topic gate). A topic below it counts no meeting and no comment.
       The labels are AI-labelled and not reviewed (labels_reviewed = false): a person's review replaces these rows.
     config:
       column_types:

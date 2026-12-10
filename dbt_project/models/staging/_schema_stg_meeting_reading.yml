@@ -35,8 +35,13 @@ models:
               values: ['introduction', 'chair_call', 'comment_section', 'none']
 
   - name: stg_jev__meeting_unit_reading
-    description: "#3006: Jev's reading of one unit for the current question version, keyed by meeting, start and the hash of the text sent. Probabilities only."
+    description: "#3006, #3025: Jev's reading of one unit for its topic's current question version, keyed by topic, meeting, start and the hash of the text sent. Probabilities only. The same words can be read once per topic."
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [topic_slug, video_id, start_key, sent_text_sha256]
     columns:
+      - name: topic_slug
+        data_tests: [not_null]
       - name: video_id
         data_tests: [not_null]
       - name: sent_text_sha256

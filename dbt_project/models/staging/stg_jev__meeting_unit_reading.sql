@@ -31,7 +31,7 @@ current_version as (
     order by topic_slug, last_screened_at desc
 )
 
-select distinct on (s.video_id, s.start_key, s.sent_text_sha256)
+select distinct on (s.topic_slug, s.video_id, s.start_key, s.sent_text_sha256)
     s.video_id::text                 as video_id,
     s.start_key::text                as start_key,
     s.sent_text_sha256::text         as sent_text_sha256,
@@ -50,7 +50,7 @@ select distinct on (s.video_id, s.start_key, s.sent_text_sha256)
 from src as s
 inner join current_version as c
     on c.topic_slug = s.topic_slug and c.question_version = s.question_version
-order by s.video_id, s.start_key, s.sent_text_sha256, s.screened_at desc
+order by s.topic_slug, s.video_id, s.start_key, s.sent_text_sha256, s.screened_at desc
 
 {% else %}
 
