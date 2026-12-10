@@ -395,3 +395,12 @@ describe('counties and states shade by real meetings (#2916)', () => {
     expect(none.color).toBe(MEETINGS_NONE)
   })
 })
+
+describe('hovering a county never fades the others (#2957)', () => {
+  it('the county paths carry no hover-dependent opacity', () => {
+    const src = readFileSync(join(__dirname, 'HomeShapeMap.tsx'), 'utf8')
+    const countyPath = src.slice(src.indexOf('{countyFeats.map((f) => ('), src.indexOf('onClick={() => pick(\'county\', f.id)}'))
+    expect(countyPath).toContain('data-group={f.id}')
+    expect(countyPath).not.toMatch(/opacity=\{hover/)
+  })
+})
