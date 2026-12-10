@@ -403,6 +403,9 @@ describe('hovering a county never fades the others (#2957)', () => {
     const countyPath = src.slice(src.indexOf('{countyFeats.map((f) => ('), src.indexOf('onClick={() => pick(\'county\', f.id)}'))
     expect(countyPath).toContain('data-group={f.id}')
     expect(countyPath).not.toMatch(/opacity=\{hover/)
+  })
+})
+
 // #2952: a few sided counties never hide the rest: with sides drawn, a county with no side shades by its meetings.
 describe('counties with no side shade by meetings (#2952)', () => {
   it('shades by meetings, plain with none', () => {
