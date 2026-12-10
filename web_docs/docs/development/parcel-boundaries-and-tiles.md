@@ -33,7 +33,9 @@ Issue: [#2612](https://github.com/getcommunityone/open-navigator/issues/2612). O
 
    It asks only for parcels inside a box around each site, in WGS84, identifies as `open-navigator`, and stops on a
    403 or 429. It writes `<name>.geojson.source.json` beside the file: the endpoint, when it was fetched, the boxes,
-   and the licence fields.
+   and the licence fields. The attribute harvester (`extract_parcel_attributes`, no geometry) follows the same rules:
+   it identifies as `open-navigator` and a 403 or 429 stops it with `SourceRefusedError`, with no retry
+   ([#2615](https://github.com/getcommunityone/open-navigator/issues/2615)).
 3. **Record the licence.** Read the source's terms. If they allow republishing, re-run step 2 with
    `--republish-allowed yes`. "Unknown" is the default and blocks publishing.
 4. **Build the map file.**
