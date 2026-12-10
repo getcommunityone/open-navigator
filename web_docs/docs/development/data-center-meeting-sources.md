@@ -164,13 +164,15 @@ The same survey runs over every city, town, county and school district that has 
 ```bash
 # dry run on a few: prints who was selected and what was found, writes only the report
 python -m scrapers.discovery.survey_meeting_sources --types municipality,county,school_district --states AL --limit 3
-# the full run, home connection, no YouTube calls
-python -m scrapers.discovery.survey_meeting_sources --types municipality,county,school_district --apply
+# the full run, home connection, no YouTube calls, saved every 200 governments
+python -m scrapers.discovery.survey_meeting_sources --types municipality,township,county,school_district --batch 200 --apply
 # some states, or read governments again that were already surveyed
 python -m scrapers.discovery.survey_meeting_sources --types school_district --states AL,GA --resurvey --apply
 ```
 
-- `--types` takes `municipality`, `county`, `school_district` and `township`. `--states` narrows it by state code.
+- `--types` takes `municipality`, `county`, `school_district` and `township` (towns are `township`). `--states` narrows it by state code.
+- `--batch N` saves every N governments. Without it, a run saves once at the end, so a run over thousands of sites
+  that stops part way loses everything; use `--batch 200` for big runs.
 - A government that already has a row in `bronze.bronze_jurisdiction_meeting_source` is skipped, so a stopped run is
   restarted by running the same command. A government surveyed with nothing found has a `none` row, so it counts as
   surveyed. `--resurvey` includes them again.

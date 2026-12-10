@@ -1185,25 +1185,37 @@ async def run(args: argparse.Namespace, wh: Warehouse) -> dict[str, Any]:
         async with gov_sem:
             return await survey_government(gov, rank_websites(wh.websites(gov.jurisdiction_id), gov), fetcher, args.max_pages)
 
-    try:
-        results = list(await asyncio.gather(*(one(g) for g in governments)))
-    finally:
-        await fetcher.close()
     out_dir = Path(args.report_dir) if args.report_dir else repo_root() / "data" / "cache" / "data_center_survey"
     cache = YouTubeSearchCache(out_dir / "youtube_search_cache.json")
-    await run_youtube_searches(results, args.youtube_search, os.getenv("YOUTUBE_API_KEY"), cache)
+    youtube_left = args.youtube_search
+    # --batch N saves every N governments, so a run over thousands of sites that stops
+    # part way keeps what it surveyed, and the next run skips those (#3046).
+    batch = int(getattr(args, "batch", 0) or 0) or max(1, len(governments))
+    results: list[GovernmentResult] = []
+    rows: list[dict[str, Any]] = []
+    try:
+        for start in range(0, len(governments), batch):
+            chunk = list(await asyncio.gather(*(one(g) for g in governments[start : start + batch])))
+            searched = await run_youtube_searches(chunk, youtube_left, os.getenv("YOUTUBE_API_KEY"), cache)
+            youtube_left = max(0, youtube_left - (searched or 0))
+            chunk_rows = bronze_rows(chunk, datetime.now(timezone.utc))
+            results += chunk
+            rows += chunk_rows
+            if args.apply:
+                written = wh.write_rows(chunk_rows)  # type: ignore[attr-defined]
+                wh.record_history(chunk)  # type: ignore[attr-defined]
+                logger.success(
+                    "Upserted {} rows into {} ({}/{} governments)", written, TABLE, len(results), len(governments)
+                )
+    finally:
+        await fetcher.close()
 
     surveyed_at = datetime.now(timezone.utc)
-    rows = bronze_rows(results, surveyed_at)
     summary = summarize(results, matches)
     print_summary(results, summary)
     json_path, csv_path = write_report(results, matches, summary, rows, out_dir, surveyed_at.strftime("%Y%m%dT%H%M%SZ"))
     logger.success("Report written: {} and {}", json_path, csv_path)
-    if args.apply:
-        written = wh.write_rows(rows)  # type: ignore[attr-defined]
-        logger.success("Upserted {} rows into {}", written, TABLE)
-        wh.record_history(results)  # type: ignore[attr-defined]
-    else:
+    if not args.apply:
         logger.info("Dry run: {} rows not written (use --apply)", len(rows))
     return summary
 
@@ -1224,6 +1236,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--timeout", type=float, default=20.0, help="seconds per request")
     p.add_argument("--no-browser", action="store_true", help="never render JavaScript-built pages in a browser")
     p.add_argument("--limit", type=int, default=0, help="survey only the first N governments")
+    p.add_argument("--batch", type=int, default=0, metavar="N",
+                   help="with --apply, save every N governments (default 0: once, at the end); use 200 for big runs")
     p.add_argument("--report-dir", help="report folder (default data/cache/data_center_survey under the repo root)")
     return p
 

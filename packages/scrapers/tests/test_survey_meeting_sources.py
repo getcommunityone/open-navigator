@@ -402,6 +402,42 @@ def test_run_selects_unsurveyed_governments_by_type(tmp_path):
     assert [g.jurisdiction_id for g in seen] == ["x_school_district_1"]
 
 
+def test_run_with_batch_saves_after_each_batch(tmp_path, monkeypatch):
+    """--batch N writes every N governments, so a long run that stops keeps its work (#3046)."""
+    import argparse
+    import asyncio
+
+    class Wh(FakeWarehouse):
+        def __init__(self):
+            self.writes: list = []
+            self.history: list = []
+
+        def governments_with_websites(self, types, states, resurvey, limit=0):
+            return [{"jurisdiction_id": f"town_{i}", "name": f"Town {i}", "state_code": "AL",
+                     "jurisdiction_type": "municipality"} for i in range(5)]
+
+        def write_rows(self, rows):
+            self.writes.append(sorted({r["jurisdiction_id"] for r in rows}))
+            return len(rows)
+
+        def record_history(self, results):
+            self.history.append(len(results))
+
+    async def fake_survey(gov, websites, fetcher, max_pages):
+        return sms.GovernmentResult(gov, None, "missing", None, 0, [])
+
+    monkeypatch.setattr(sms, "survey_government", fake_survey)
+    args = argparse.Namespace(
+        data_center_sites=False, jurisdiction_id=None, types="municipality", states="AL", resurvey=False,
+        limit=0, batch=2, concurrency=1, timeout=1.0, no_browser=True, max_pages=1, youtube_search=0,
+        apply=True, report_dir=str(tmp_path),
+    )
+    wh = Wh()
+    asyncio.run(sms.run(args, wh))
+    assert wh.writes == [["town_0", "town_1"], ["town_2", "town_3"], ["town_4"]]
+    assert wh.history == [2, 2, 1]
+
+
 def test_school_district_names_pass_the_check():
     d = _gov("Albertville City School District", "school_district", "AL", "Alabama")
     assert sms.names_government("Albertville City Schools - Home", d)
