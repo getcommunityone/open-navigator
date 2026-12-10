@@ -600,14 +600,14 @@ _VIDEO_FILTER_SQL = """
 
 
 _SLOW_COUNTS_TTL_S = 120.0
-_slow_counts_cache: Dict[tuple, tuple] = {}
+_slow_counts_cache: dict[tuple, tuple] = {}
 
 
 def _cached_counts(fn: Any) -> Any:
     """Hold a slow whole-table count for two minutes (#3005): the page polls every few seconds while a run is live,
     and these totals (hundreds of thousands of transcripts and readings) move slowly. An empty result isn't held."""
 
-    def wrapper(conn: Any, jid_filter: Optional[List[str]], state_filter: Optional[List[str]]) -> Any:
+    def wrapper(conn: Any, jid_filter: list[str] | None, state_filter: list[str] | None) -> Any:
         key = (fn.__name__, tuple(sorted(jid_filter)) if jid_filter is not None else None,
                tuple(sorted(state_filter)) if state_filter is not None else None)
         hit = _slow_counts_cache.get(key)
@@ -625,17 +625,22 @@ def _cached_counts(fn: Any) -> Any:
 
 
 def _iso_ts(v: Any) -> str:
-    return v.isoformat() if v is not None else ""
+    """ISO text that compares as text with the report's naive local stamps: an aware value goes to local time."""
+    if v is None:
+        return ""
+    if getattr(v, "tzinfo", None) is not None:
+        v = v.astimezone().replace(tzinfo=None)
+    return v.isoformat()
 
 
 @_cached_counts
 def _held_transcripts_by_state(
-    conn: Any, jid_filter: Optional[List[str]], state_filter: Optional[List[str]]
-) -> Dict[str, Dict[str, Any]]:
+    conn: Any, jid_filter: list[str] | None, state_filter: list[str] | None
+) -> dict[str, dict[str, Any]]:
     """Transcripts held per state, by source (#3005). Empty on a database without these tables."""
-    out: Dict[str, Dict[str, Any]] = {}
+    out: dict[str, dict[str, Any]] = {}
 
-    def rec(st: str) -> Dict[str, Any]:
+    def rec(st: str) -> dict[str, Any]:
         return out.setdefault(st, {"youtube": 0, "localview": 0, "openpublica": 0, "last_at": ""})
 
     try:
@@ -645,8 +650,8 @@ def _held_transcripts_by_state(
                 -- held_transcripts (#3005)
                 SELECT {_VIDEO_SCOPE_SQL},
                     COUNT(*) FILTER (WHERE v.transcript_source = 'localview')::int AS localview,
-                    COUNT(*) FILTER (WHERE v.transcript_source <> 'localview'
-                                     AND v.transcript_source !~ '^(tombstone|excluded)')::int AS youtube,
+                    COUNT(*) FILTER (WHERE COALESCE(v.transcript_source, '') <> 'localview'
+                                     AND COALESCE(v.transcript_source, '') !~ '^(tombstone|excluded)')::int AS youtube,
                     MAX(COALESCE(v.last_updated, v.created_at)) AS last_at
                 FROM bronze.bronze_event_youtube_transcript v
                 {_VIDEO_STATE_SQL}
@@ -693,10 +698,10 @@ def _held_transcripts_by_state(
 
 @_cached_counts
 def _readings_by_state(
-    conn: Any, jid_filter: Optional[List[str]], state_filter: Optional[List[str]]
-) -> Dict[str, Dict[str, Any]]:
+    conn: Any, jid_filter: list[str] | None, state_filter: list[str] | None
+) -> dict[str, dict[str, Any]]:
     """Meetings with a reading per state (#3005): a Jev screen, topic lean or proposition, or a lite Part 1 stamp."""
-    out: Dict[str, Dict[str, Any]] = {}
+    out: dict[str, dict[str, Any]] = {}
     try:
         with conn.cursor() as cur:
             cur.execute(
@@ -737,8 +742,8 @@ def _readings_by_state(
 
 @_cached_counts
 def _openpublica_places_by_state(
-    conn: Any, jid_filter: Optional[List[str]], state_filter: Optional[List[str]]
-) -> Dict[str, int]:
+    conn: Any, jid_filter: list[str] | None, state_filter: list[str] | None
+) -> dict[str, int]:
     """Places whose meetings come from Open Publica, which needs no YouTube channel (#3005)."""
     try:
         with conn.cursor() as cur:
@@ -1027,8 +1032,8 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
         rec: Dict[str, Any],
         disc: Optional[Dict[str, Any]],
         tx: Dict[str, Any],
-        held: Optional[Dict[str, Any]] = None,
-        reads: Optional[Dict[str, Any]] = None,
+        held: dict[str, Any] | None = None,
+        reads: dict[str, Any] | None = None,
     ) -> List[Dict[str, Any]]:
         ok = int(rec["vids_ok"])
         fail = int(rec["vids_fail"])
@@ -1159,13 +1164,13 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
     candidate_states.discard("??")
 
     # The ALL rollup takes every state's held transcripts and readings, the state-less ones included.
-    held_all: Dict[str, Any] = {k: 0 for k in HELD_SOURCES}
+    held_all: dict[str, Any] = {k: 0 for k in HELD_SOURCES}
     held_all["last_at"] = ""
     for h in held_by_state.values():
         for k in HELD_SOURCES:
             held_all[k] += int(h.get(k, 0))
         held_all["last_at"] = _max_iso(held_all["last_at"], h.get("last_at") or "")
-    reads_all: Dict[str, Any] = {"done": 0, "jev": 0, "last_at": ""}
+    reads_all: dict[str, Any] = {"done": 0, "jev": 0, "last_at": ""}
     for r in readings_by_state.values():
         reads_all["done"] += int(r.get("done", 0))
         reads_all["jev"] += int(r.get("jev", 0))
