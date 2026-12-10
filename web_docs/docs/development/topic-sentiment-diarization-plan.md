@@ -486,12 +486,30 @@ The comparison transcripts are used to:
 
 ### Cost per meeting and runs
 
+**Measured base (12-10):** Pass 1 on the 124-minute Athens meeting used 210,587 input and 33,970 output tokens, for
+$0.1036 interactive. That is about $0.00084 a minute.
+
+**Per meeting** of average length (73.8 minutes, the mean of the 7,666 YouTube meetings since 2025-12-01 that have a
+known length, SQL 12-10):
+
+| Part | Interactive | Batch (unverified for YouTube input) |
+| --- | --- | --- |
+| Pass 0 comparison transcripts (stored captions and Open Publica) | $0 | $0 |
+| Pass 1 Gemini transcript | about $0.062 | about $0.031 |
+| Pass 2 with Haiku 5.5 (about 20k in / 4k out) | about $0.004 | about $0.002 |
+| Pass 2 with Gemini 3.8 Flash (rates double on 2027-01-01) | about $0.030 | about $0.015 |
+| **Total** | **about $0.066 to $0.092** | **about $0.033 to $0.046** |
+
+Jurisdiction and body checks, mention links, legislation links and locations layers are SQL rules, at $0 in model cost.
+
 | Run | Meetings | Estimate |
 | --- | --- | --- |
-| Athens re-run (Pass 1 + Pass 2, interactive) | 1 | about $0.11 to $0.15 |
-| Pilot: the original calibration mix (10 Tier 1 hits led by Alabama data centers, 5 other-topic hits, 5 passing-mention false positives) | 20 | about $2 interactive, cap $3 (owner-approved 12-10) |
-| All Alabama data-center meetings | about 112 | about $6 to $12, re-priced from the pilot |
-| YouTube meetings published since 2025-12-01 | 11,286 (SQL, 12-10) | about $600 batch at roughly $0.055 a meeting, re-priced from the pilot; needs its own yes |
+| Athens re-run (Pass 1 + Pass 2, interactive) | 1 | about $0.11 to $0.15 (owner-approved 12-10) |
+| Pilot: the original calibration mix (10 Tier 1 hits led by Alabama data centers, 5 other-topic hits, 5 passing-mention false positives) | 20 | about $1.50 to $2 interactive, cap $3 (owner-approved 12-10) |
+| All Alabama data-center meetings | about 112 | about $4 to $10 |
+| YouTube meetings published since 2025-12-01 | 11,286 (SQL, 12-10) | about $370 to $520 batch, or $750 to $1,040 interactive; needs its own yes |
+
+Every figure is re-priced from the pilot's measured tokens before the next run.
 
 ### How we know it works
 
