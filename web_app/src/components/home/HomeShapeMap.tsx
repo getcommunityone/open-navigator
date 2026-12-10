@@ -35,7 +35,7 @@ import QuoteCard from '../stance/QuoteCard'
 import { MAP_CARD_EXCERPT_CHARS, resolveVideoId, startFromUrl } from '../stance/quoteCardUtils'
 import RankStrip from './RankStrip'
 import { useMapCardSlot } from '../stance/MapCardSlot'
-import { splitCountyKey } from '../stance/countyMapKey'
+import { splitCountyKey, withNoSideMeetings } from '../stance/countyMapKey'
 import { layerNote, ownLayer, parseLayer, resolveLayer, type PickableLayer } from '../stance/mapLayer'
 import { mergePositionPlaces, stateHasRecord } from '../stance/positionPlaces'
 import { STATE_BUBBLE_KEY, drawableSites, featCentre, siteCredit, siteKey, stateSiteBubbles, type MapSite } from '../stance/siteMarkers'
@@ -79,7 +79,10 @@ import {
   COUNTY_LOADING,
   drilledCountyFill,
   meetingsKey,
+  meetingsNoSideKey,
   meetingsShade,
+  noSideCountyFill,
+  isSideless,
 } from './shapeMeasure'
 import type { PlaceCount } from '../stance/StoryCountyMap'
 
@@ -463,7 +466,7 @@ export default function HomeShapeMap(p: Props) {
         line: countyLine(h.id) ?? ((countyMeetings.get(h.id) ?? 0) > 0 ? `${plural(countyMeetings.get(h.id) ?? 0, 'meeting', 'meetings')} where ${subject} came up.` : null),
       })
       // #2468: the card says a grey county has no reading of its own.
-      return own === false && !blank && mode !== 'meetings' ? { ...c, line: [c.line, 'No reading of its own here: grey, Unknown.'].filter(Boolean).join(' ') } : own ? { ...c, line: c.line ?? 'Coloured by its own reading.' } : c
+      return own === false && !blank && mode !== 'meetings' ? { ...c, line: [c.line, 'No side taken here: shaded by its meetings.'].filter(Boolean).join(' ') } : own ? { ...c, line: c.line ?? 'Coloured by its own reading.' } : c
     }
     const code = h?.id ?? mapState
     if (!code) return null
@@ -572,7 +575,14 @@ export default function HomeShapeMap(p: Props) {
   // --- Colours and key.
   // #2533: while the drilled state's readings load, its counties are drawn in the light base, never the state's colour.
   const maxCountyMeetings = Math.max(0, ...countyMeetings.values())
-  const countyFill = (id: string): string => (mode === 'meetings' ? meetingsShade(countyMeetings.get(id), maxCountyMeetings) : drilledCountyFill(mode, fills.get(id)?.colour))
+  // #2952: with sides drawn, a county with no reading of its own shades by its meetings instead of one grey for all.
+  const noSideMax = Math.max(0, ...[...countyMeetings].filter(([id]) => isSideless(fills.get(id))).map(([, n]) => n))
+  const countyFill = (id: string): string =>
+    mode === 'meetings'
+      ? meetingsShade(countyMeetings.get(id), maxCountyMeetings)
+      : mode === 'counties' && isSideless(fills.get(id))
+        ? noSideCountyFill(countyMeetings.get(id), noSideMax)
+        : drilledCountyFill(mode, fills.get(id)?.colour)
   const nationalPlain = showSites && !mapState
   const siteMarks = showSites ? siteList.flatMap((site) => { const pt = albersPoint(site.longitude, site.latitude); return pt ? [{ site, x: pt[0], y: pt[1] }] : [] }) : []
   const siteBubbles = nationalPlain ? stateSiteBubbles(siteMarks.map((m) => m.site), (c) => { const f = featByCode.get(c); return f ? featCentre(f) : null }, 12) : []
@@ -581,7 +591,7 @@ export default function HomeShapeMap(p: Props) {
     : countyReadingKey({ restrict })
   const anySide = Boolean(p.positionReading) || (stance ?? []).some((s) => speakersOf(s) > 0)
   const focusKey: LegendItem[] = mine && !showSites ? [{ key: 'focus', label: `${p.scopeCity}’s county`, color: '#0f172a', shape: 'box' }] : []
-  const { key: baseLegend, reading: readingKey } = meetingsView ? { key: [...focusKey, ...meetingsKey(subject, mapState ? maxCountyMeetings : maxMeetings)], reading: [] as LegendItem[] } : nationalPlain ? { key: siteBubbles.length ? [STATE_BUBBLE_KEY] : [], reading: [] as LegendItem[] } : showSites ? { key: siteKey(siteMarks.map((m) => m.site)), reading: [] as LegendItem[] } : splitCountyKey([...focusKey, ...fullKey], anySide)
+  const { key: baseLegend, reading: readingKey } = meetingsView ? { key: [...focusKey, ...meetingsKey(subject, mapState ? maxCountyMeetings : maxMeetings)], reading: [] as LegendItem[] } : nationalPlain ? { key: siteBubbles.length ? [STATE_BUBBLE_KEY] : [], reading: [] as LegendItem[] } : showSites ? { key: siteKey(siteMarks.map((m) => m.site)), reading: [] as LegendItem[] } : withNoSideMeetings(splitCountyKey([...focusKey, ...fullKey], anySide), mapState && mode === 'counties' ? meetingsNoSideKey(subject, noSideMax) : [])
   // #2563: on the street drill the key gains the building outline once one is drawn (never before: no colour without data).
   const legend: LegendItem[] = street && outlineCount > 0 ? [...baseLegend, { key: 'site-outline', label: OUTLINE_KEY_LABEL, color: OUTLINE_STROKE, shape: 'box' }] : baseLegend
 

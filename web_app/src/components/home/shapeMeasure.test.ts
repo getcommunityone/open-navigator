@@ -6,7 +6,8 @@ import { topicStanceForMap } from '../../utils/topicStance'
 import { bandSides } from '../../utils/boxSplit'
 import { areaReading, readingColor, type AreaReading } from './readingKey'
 import { BOX_COLORS, MEETING_GREYS } from './storyColors'
-import { leanBand, leanLine, solidColour, acrossStateNote, areaMeasure, areaSlotColours, calloutFor, countyFills, countyMeasures, countySourceNote, fillStops, fitFrame, rankOf, rankStrip, stateSlotColours, NEITHER_COLOR, COUNTY_LIGHT, MEETINGS_RAMP, meetingsShade, meetingsKey, MEETINGS_NONE, countyShade, countySolid, threeColour, stateLean, leanColour, drilledMode, drilledCountyFill, COUNTY_LOADING, keepsCountyShading, sideRows, SIDE_ROW_COLORS, sidedKpiFor } from './shapeMeasure'
+import { leanBand, leanLine, solidColour, acrossStateNote, areaMeasure, areaSlotColours, calloutFor, countyFills, countyMeasures, countySourceNote, fillStops, fitFrame, rankOf, rankStrip, stateSlotColours, NEITHER_COLOR, COUNTY_LIGHT, MEETINGS_RAMP, meetingsShade, meetingsKey, MEETINGS_NONE, countyShade, countySolid, threeColour, stateLean, leanColour, drilledMode, drilledCountyFill, COUNTY_LOADING, keepsCountyShading, sideRows, SIDE_ROW_COLORS, sidedKpiFor, noSideCountyFill, meetingsNoSideKey, NO_SIDE_RAMP, isSideless } from './shapeMeasure'
+import { withNoSideMeetings } from '../stance/countyMapKey'
 
 // Counts as the API serves them: 6 meetings read, all 6 for the "against" side (the test's own rows, not served data).
 const stateMap = (over: Partial<TopicStanceMap['by_state'][number]> = {}): TopicStanceMap => ({
@@ -140,10 +141,10 @@ describe('counties without their own reading are grey Unknown (#2468, reverses #
     expect([...fills.values()].every((f) => typeof f.colour === 'string' && f.colour.length > 0)).toBe(true)
   })
 
-  it('says how many counties carry their own reading, and the rest are grey Unknown, with no borrowed-colour wording', () => {
+  it('says how many counties carry their own reading, and the rest shade by their meetings (#2952), with no borrowed-colour wording', () => {
     const fills = countyFills(['a', 'b', 'c'], new Map([['a', ['#f00']]]))
-    expect(countySourceNote('Alabama', fills)).toBe('1 of 3 counties have a reading of their own; the other 2 are grey, Unknown.')
-    expect(countySourceNote('Alabama', countyFills(['a', 'b'], new Map()))).toBe('No county has a reading of its own yet; every county is grey, Unknown.')
+    expect(countySourceNote('Alabama', fills)).toBe('1 of 3 counties have a reading of their own; the other 2 are shaded by their meetings, plain where none were found.')
+    expect(countySourceNote('Alabama', countyFills(['a', 'b'], new Map()))).toBe('No county has a reading of its own yet; counties are shaded by their meetings.')
     expect(countySourceNote('Alabama', countyFills(['a'], new Map([['a', ['#f00']]])))).toBeNull()
     for (const f of [countyFills(['a', 'b'], new Map()), fills]) expect(countySourceNote('Alabama', f)).not.toMatch(/borrow|overall lean|pale|state's colour|Alabama/i)
   })
@@ -402,5 +403,31 @@ describe('the card’s colour words never wrap mid-phrase (#2963)', () => {
     const rows = src.slice(src.indexOf('data-callout-sides'), src.indexOf('not read yet'))
     expect(rows).toMatch(/<dd className="[^"]*flex-wrap[^"]*"/)
     expect((rows.match(/inline-flex items-center gap-1 whitespace-nowrap/g) ?? []).length).toBe(2)
+// #2952: a few sided counties never hide the rest: with sides drawn, a county with no side shades by its meetings.
+describe('counties with no side shade by meetings (#2952)', () => {
+  it('shades by meetings, plain with none', () => {
+    expect(noSideCountyFill(38, 38)).toBe(NO_SIDE_RAMP[NO_SIDE_RAMP.length - 1])
+    expect(noSideCountyFill(1, 38)).toBe(NO_SIDE_RAMP[0])
+    // never the stance teal or red
+    for (const c of NO_SIDE_RAMP) expect([readingColor('for', false, false), readingColor('against', false, false), ...MEETINGS_RAMP]).not.toContain(c)
+    expect(noSideCountyFill(0, 38)).toBe(MEETINGS_NONE)
+    expect(noSideCountyFill(undefined, 38)).toBe(MEETINGS_NONE)
+  })
+  it('names the ramp with the real range, and draws no row without meetings', () => {
+    expect(meetingsNoSideKey('data centers', 38)).toEqual([expect.objectContaining({ label: 'Meetings on data centers, no side taken: 1 to 38', ramp: NO_SIDE_RAMP })])
+    expect(meetingsNoSideKey('data centers', 0)).toEqual([])
+  })
+  it('a county with a reading where no side leads counts as sideless; for and against do not', () => {
+    expect(isSideless(undefined)).toBe(true)
+    expect(isSideless({ own: false, colour: NEITHER_COLOR })).toBe(true)
+    expect(isSideless({ own: true, colour: NEITHER_COLOR })).toBe(true)
+    expect(isSideless({ own: true, colour: readingColor('for', false, false) })).toBe(false)
+  })
+  it('the key swaps the grey Unknown row for the ramp, only when the ramp is drawn', () => {
+    const split = { key: [{ key: 'for', label: 'For', color: 'g' }, { key: 'unknown', label: 'Unknown', color: 'x' }], reading: [{ key: 'unknown', label: 'Unknown', color: 'x' }] } as never
+    const out = withNoSideMeetings(split, meetingsNoSideKey('data centers', 5))
+    expect(out.key.map((i) => i.key)).toEqual(['for', 'meetings-ramp'])
+    expect(out.reading).toEqual([])
+    expect(withNoSideMeetings(split, [])).toBe(split)
   })
 })
