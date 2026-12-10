@@ -652,12 +652,13 @@ export default function HomeShapeMap(p: Props) {
                     <div key={r.who} className="flex items-center gap-1.5">
                       <dt className="w-[4.5rem] font-semibold text-stone-700">{r.who}</dt>
                       {r.read ? (
-                        <dd className="flex items-center gap-2 text-stone-800">
-                          <span className="inline-flex items-center gap-1">
+                        <dd className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-stone-800">
+                          {/* #2963: a count and its words stay on one line; the two counts wrap as wholes. */}
+                          <span className="inline-flex items-center gap-1 whitespace-nowrap">
                             <span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: SIDE_ROW_COLORS.against }} aria-hidden="true" />
                             {r.against.toLocaleString('en-US')} {rowWords.red}
                           </span>
-                          <span className="inline-flex items-center gap-1">
+                          <span className="inline-flex items-center gap-1 whitespace-nowrap">
                             <span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: SIDE_ROW_COLORS.for }} aria-hidden="true" />
                             {r.for.toLocaleString('en-US')} {rowWords.teal}
                           </span>
