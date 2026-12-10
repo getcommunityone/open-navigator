@@ -10,25 +10,31 @@ export interface ColourWords {
   teal: string
   /** The red swatch's words. */
   red: string
+  /** #2944: the teal count's words on the card's Public and Officials rows ("6 backed limits"). */
+  tealShort: string
+  /** #2944: the red count's words on the card's rows ("0 backed buying"). */
+  redShort: string
 }
 
 const HOMELESSNESS: ColourWords = {
   teal: 'Sided with shelter, housing and services',
   red: 'Sided with camping rules or clearing camps',
+  tealShort: 'for shelter',
+  redShort: 'for camp rules',
 }
 
 /** Topic key (the slugs' first part) -> the colour words. */
 export const ALL_QUESTIONS_WORDS: Readonly<Record<string, ColourWords>> = {
   'homelessness-and-shelters': HOMELESSNESS,
   'homeless-encampments': HOMELESSNESS,
-  'data-centers': { teal: 'Backed data center projects or sites', red: 'Opposed them or asked for conditions' },
-  'license-plate-readers': { teal: 'Backed limits on readers or removing them', red: 'Backed buying or expanding readers' },
-  'short-term-rentals': { teal: 'Backed rules, caps or pauses on rentals', red: 'Backed rental permits' },
-  'traffic-safety': { teal: 'Backed street safety measures', red: 'Opposed them' },
+  'data-centers': { teal: 'Backed data center projects or sites', red: 'Opposed them or asked for conditions', tealShort: 'backed', redShort: 'opposed' },
+  'license-plate-readers': { teal: 'Backed limits on readers or removing them', red: 'Backed buying or expanding readers', tealShort: 'backed limits', redShort: 'backed buying' },
+  'short-term-rentals': { teal: 'Backed rules, caps or pauses on rentals', red: 'Backed rental permits', tealShort: 'backed rules', redShort: 'backed permits' },
+  'traffic-safety': { teal: 'Backed street safety measures', red: 'Opposed them', tealShort: 'backed', redShort: 'opposed' },
 }
 
 /** Neutral words for a topic not in the table (never "for" or "against" a question that isn't selected). */
-export const NEUTRAL_COLOUR_WORDS: ColourWords = { teal: 'Teal side across the questions', red: 'Red side across the questions' }
+export const NEUTRAL_COLOUR_WORDS: ColourWords = { teal: 'Teal side across the questions', red: 'Red side across the questions', tealShort: 'teal side', redShort: 'red side' }
 
 /** The key's words while the map reads All questions; null for one selected question (the key keeps For / Against). */
 export function colourWordsFor(

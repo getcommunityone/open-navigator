@@ -91,6 +91,11 @@ describe('readingLine', () => {
       '5 meetings read for the public’s position: mostly for in 3 · mostly against in 1 · split in 1.',
     )
   })
+  it('under All questions names the colours in the legend’s words, never "for" (#2944)', () => {
+    expect(readingLine(r({ read: 7, for: 6 }), 'public', { red: 'backed buying', teal: 'backed limits' })).toBe(
+      '7 meetings read for the public’s position: mostly backed limits in 6.',
+    )
+  })
   it('says "voting officials’ position", never "officials’s" (#2906)', () => {
     const line = readingLine(r({ read: 5, for: 3, against: 2 }), 'council')!
     expect(line).toMatch(/^5 meetings read for the voting officials’ position:/)
