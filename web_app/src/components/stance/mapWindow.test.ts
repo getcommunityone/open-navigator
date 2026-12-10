@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_MAP_WINDOW, MAP_WINDOWS, isMapWindow, mapWindowWords, parseMapWindow, periodWords, withMapWindow } from './mapWindow'
+import { DEFAULT_MAP_WINDOW, MAP_WINDOWS, emptyWindows, isMapWindow, mapWindowWords, parseMapWindow, periodWords, withMapWindow } from './mapWindow'
 import { windowsToTry } from '../../utils/homeWindow'
 
 describe('the period a unit-readings map counts (#3036)', () => {
@@ -36,5 +36,13 @@ describe('the period a unit-readings map counts (#3036)', () => {
     expect(windowsToTry('year')).toEqual(['year', 'all'])
     expect(windowsToTry('all')).toEqual(['all'])
     for (const w of windowsToTry('quarter')) expect(isMapWindow(w)).toBe(true)
+  })
+
+  it('knows which periods were tried and held nothing', () => {
+    expect(emptyWindows('quarter', 'quarter')).toEqual([])
+    expect(emptyWindows('quarter', 'year')).toEqual(['quarter'])
+    expect(emptyWindows('quarter', 'all')).toEqual(['quarter', 'year'])
+    expect(emptyWindows('year', 'all')).toEqual(['year'])
+    expect(emptyWindows(undefined, 'all')).toEqual([])
   })
 })

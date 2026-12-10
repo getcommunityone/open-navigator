@@ -208,7 +208,12 @@ The days are the ones the home cards use (`/api/lenses`). The map's title, the c
 response all name the period shown; all time is left unsaid. A period with no place to draw widens to the next one and
 says so ("Nothing in the past 3 months — showing the past year."), as the home cards do
 ([#1877](https://github.com/getcommunityone/open-navigator/issues/1877)). The switch is then pressed on the period
-that is drawn, not the one asked for. The switch shows with the Comments layer; a locations layer is not dated.
+that is drawn, not the one asked for, and the empty period is struck through and can't be pressed. The switch shows
+with the Comments layer; a locations layer is not dated.
+
+A period counts as empty when it has no place to draw, so a period whose only meetings match no county widens too.
+Where no period has a place to draw, or the request fails, the page keeps the older map from the earlier tables. That
+map counts all time, has no switch and names no period.
 
 Why a period: before 2024 about half of Alabama's meetings on six of the seven topics are LocalView text with no
 timestamps, which the comment splitter can't read ([#2996](https://github.com/getcommunityone/open-navigator/issues/2996)),

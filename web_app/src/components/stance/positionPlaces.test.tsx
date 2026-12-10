@@ -333,6 +333,9 @@ describe('TopicCountyMap from the unit readings (#3006)', () => {
     expect(html).toMatch(/aria-pressed="true"[^>]*data-window="year"/)
     expect(html).toContain('5 meetings where data centers came up in the past year.')
     expect(html).not.toContain('in the past 3 months.')
+    // The empty period stays on the switch but can't be pressed: pressing it would only widen back.
+    expect(html).toMatch(/data-window="quarter"[^>]*disabled=""[^>]*title="Nothing in the past 3 months"/)
+    expect(html).not.toMatch(/data-window="all"[^>]*disabled/)
   })
 
   it('leaves the period unsaid for all time', () => {

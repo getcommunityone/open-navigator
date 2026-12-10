@@ -14,7 +14,7 @@ import { useInsightHeatConcern } from '../chart/useInsightHeatConcern'
 import type { MapPassage } from './StoryDotMap'
 import { fetchDataCenterPositions, fetchDataCenterSitePoints, fetchTopicUnitReadings } from '../../api/dataCenters'
 import { fetchWidening, widenedNote } from '../../utils/homeWindow'
-import { isMapWindow, parseMapWindow, periodWords, withMapWindow, type MapWindow } from './mapWindow'
+import { emptyWindows, isMapWindow, parseMapWindow, periodWords, withMapWindow, type MapWindow } from './mapWindow'
 import WindowSwitch from './WindowSwitch'
 import UnitReadingNotes from './UnitReadingNotes'
 import { placedUnclearComments, unitReadingPlaces, unplacedDiscussionMeetings } from './unitReadingPlaces'
@@ -235,7 +235,7 @@ export default function TopicCountyMap({
         positionReading={null}
         // The map's one menu here is the period (#3036), in the slot the Compare menu has on other maps. It shows with
         // the Comments layer; a locations layer (sites, cameras) is not dated.
-        compareControl={<WindowSwitch window={shownWindow} onWindow={onWindow} />}
+        compareControl={<WindowSwitch window={shownWindow} onWindow={onWindow} empty={emptyWindows(unitReadings.data?.requested, shownWindow)} />}
         scopeNotes={<UnitReadingNotes data={unitData} part="counts" topicSlug={topicSlug} period={period} widened={widened} />}
         readingNotes={<UnitReadingNotes data={unitData} part="method" topicSlug={topicSlug} period={period} />}
         passages={passages}

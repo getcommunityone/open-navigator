@@ -45,3 +45,13 @@ export function mapWindowWords(w: MapWindow): string {
 export function periodWords(w: string | null | undefined): string | null {
   return w === 'quarter' || w === 'year' ? windowLabel(w) : null
 }
+
+/**
+ * The periods that were tried and held nothing before `shown` was drawn: from the one asked for up to, not including, the
+ * one shown. Empty when the map did not widen. The switch shows them as not pressable.
+ */
+export function emptyWindows(requested: string | null | undefined, shown: MapWindow): MapWindow[] {
+  const from = MAP_WINDOWS.indexOf(requested as MapWindow)
+  const to = MAP_WINDOWS.indexOf(shown)
+  return from >= 0 && to > from ? MAP_WINDOWS.slice(from, to) : []
+}
