@@ -184,6 +184,13 @@ the slug has more than two name words (a middle name or a place could pass for a
 heard ("resident_2"). The full surname is never shown. The story shows it before the role ("Audra T., resident"), and
 the meeting video popup shows the quote and the speaker above the recording.
 
+The served `speaker_id` is an opaque key (#3003), not the analysis's slug: the slug is the full name heard
+("john_smith_resident"), and `public` serves a private resident only as "First L.". The key is
+`md5(event_meeting_id || '|speaker|' || slug)`, so it is the same for one person's comments in a meeting and differs for
+two people with the same "First L." (John Smith and John Stevens). The passage cards count people with
+`count(DISTINCT speaker_id)` and show a name only when one person said the quoted words, so two "John S." still count
+as two. The slug stays in `int_data_center__public_comment`, which is not served.
+
 `data_center_public_comment` was not in the issue's contract. It was added because the endpoint has to return quotes, the
 API may only read `public`, and the rule for which comments count must stay in dbt.
 

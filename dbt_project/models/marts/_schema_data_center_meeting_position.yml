@@ -203,7 +203,7 @@ models:
           - accepted_values:
               values: ['data_center_decision', 'data_center_item', 'own_words', 'same_item']
       - name: speaker_id
-        description: "The speaker's slug from the extraction."
+        description: "Opaque speaker key (#3003): md5 of the meeting and the extraction's slug. Tells two people in a meeting apart (two \"John S.\" are two keys); never the name itself."
         data_type: text
         constraints:
           - type: not_null

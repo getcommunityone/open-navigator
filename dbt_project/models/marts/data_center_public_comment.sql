@@ -11,6 +11,10 @@
     decision or an uncontested item, #932), so a quote that doesn't itself say "data center"
     still shows why it is here; null for general public comment.
     is_counted: the one row counted for the speaker in that meeting.
+    speaker_id is an opaque key (#3003): md5 of the meeting and the extraction's slug, which is the
+    full name heard ("john_smith_resident"). It tells two people apart within a meeting (John Smith
+    and John Stevens, both "John S.", are two keys) without serving the surname; the slug itself stays
+    in int_data_center__public_comment and only speaker_display_name ("First L.") is shown.
     Design: web_docs/docs/development/data-center-who-spoke-up.md
 */
 
@@ -21,7 +25,7 @@ select
     c.event_decision_id::text                                   as event_decision_id,
     c.decision_headline::text                                   as decision_headline,
     c.match_basis::text                                         as match_basis,
-    c.speaker_id::text                                          as speaker_id,
+    md5(c.event_meeting_id::text || '|speaker|' || c.speaker_id)::text as speaker_id,
     c.speaker_role::text                                        as speaker_role,
     {{ speaker_display_name('c.speaker_id', 'c.speaker_role') }}::text  as speaker_display_name,
     c.stance_bucket::text                                       as stance_bucket,
