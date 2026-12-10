@@ -808,8 +808,11 @@ async def topic_caption_facts(
                     national_rows = []
                     state_rows = list(await _fetch_topic_state_counts(conn, topic_id, None))
                 else:
-                    national_rows = await conn.fetch(TOPIC_NATIONAL_SQL, tid)
-                    state_rows = await conn.fetch(TOPIC_STATES_SQL, tid)
+                    # #2960: a topic with no v4 reading counts as its map does too (topic_meeting_year, which falls back to
+                    # the browse marts for a CivicSearch theme). The browse mart counts every linked transcript, dated or
+                    # not, and read 14,627 for health care where the map said 10,075.
+                    national_rows = []
+                    state_rows = list(await _fetch_topic_state_counts(conn, topic_id, None))
                 pop_rows = await _optional(conn, "state population", STATE_POP_SQL)
                 # #2464: "this year" is the calendar year, as /api/topics/yoy (a partial year; the share base keeps the
                 # comparison fair). Null on a failed read, never a 0.
@@ -910,8 +913,8 @@ async def topic_caption_facts(
             meetings = matched.meetings if matched else 0
     elif state_code:
         meetings = next((s.meetings for s in states if s.state_code == state_code), 0)
-    elif choice is not None:
-        # The nation's count is the states' sum, as the map's title states it (#2077; every v4 topic since #2592).
+    elif choice is not None or not is_dc:
+        # The nation's count is the states' sum, as the map's title states it (#2077; every v4 topic since #2592; every topic since #2960).
         meetings = sum(s.meetings for s in states)
     else:
         meetings = int(national_rows[0]["n"] or 0) if national_rows and national_rows[0]["n"] is not None else None

@@ -50,6 +50,13 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
   const [openPlace, setOpenPlace] = useState(false)
   const [sp, setSp] = useSearchParams()
   const reading = useTopicReading({ topicId: topic.topic_id, sp, setSp })
+  // #2960: the counts alone first (about 0.1 s) so the map draws; the hover quotes follow in their own request.
+  const stateCounts = useQuery({
+    queryKey: ['topic-story', topic.topic_id, 'states', 0],
+    queryFn: () => fetchTopicStates(topic.topic_id, { quotes_per_state: 0 }),
+    staleTime: 5 * 60_000,
+    ...HOME_CARD_QUERY,
+  })
   const states = useQuery({
     queryKey: ['topic-story', topic.topic_id, 'states', 3],
     queryFn: () => fetchTopicStates(topic.topic_id, { quotes_per_state: 3 }),
@@ -149,7 +156,7 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
         </>}
         map={
       <div className="home-story-map">
-        {states.isError ? (
+        {stateCounts.isError && states.isError ? (
           <p className="text-sm text-stone-500">
             The map could not be loaded right now.{' '}
             <button type="button" className="underline font-semibold" onClick={() => void states.refetch()}>
@@ -169,7 +176,7 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
               mapState,
               highlight: stateCode ?? null,
               scopeCity: stateCode && stateCode === mapState ? city ?? null : null,
-              byState: states.data?.states,
+              byState: stateCounts.data?.states ?? states.data?.states,
               quotes,
               cardSlot,
               href: where,

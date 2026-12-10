@@ -58,6 +58,14 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
   const natHeatConcern = useInsightHeatConcern(def.slug, scope.stateCode ?? undefined)
   // The map's hover card goes in the text column, under Start (#1277), never over the map.
   const [cardSlot, setCardSlot] = useState<HTMLDivElement | null>(null)
+  // #2960: the counts that colour the map come alone (no passages, about 0.1 s) and the map draws from them; the hover
+  // quotes follow in their own request (1 to 10 s) and never hold the map back.
+  const stateCounts = useQuery({
+    queryKey: ['topic-story', def.topicId, 'states', 0],
+    queryFn: () => fetchTopicStates(def.topicId, { quotes_per_state: 0 }),
+    staleTime: 5 * 60_000,
+    retry: 1,
+  })
   const states = useQuery({
     queryKey: ['topic-story', def.topicId, 'states', 3],
     queryFn: () => fetchTopicStates(def.topicId, { quotes_per_state: 3 }),
@@ -165,7 +173,7 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
         </>}
         map={
       <div className="home-story-map">
-        {states.isError ? (
+        {stateCounts.isError && states.isError ? (
           <p className="text-sm text-stone-500">The map could not be loaded right now.</p>
         ) : (
           // The country is the square map; a state is the shape map, flown into from the squares (#2431).
@@ -180,7 +188,7 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
               mapState: mapState ?? null,
               highlight: scope.stateCode ?? null,
               scopeCity: scope.stateCode && scope.stateCode === mapState ? scope.city ?? null : null,
-              byState: states.data?.states,
+              byState: stateCounts.data?.states ?? states.data?.states,
               quotes,
               cardSlot,
               href: (code) => `/stories/${encodeURIComponent(def.slug)}?state=${encodeURIComponent(code)}&screen=overview`,

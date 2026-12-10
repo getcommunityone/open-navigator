@@ -30,6 +30,7 @@ export function prefetchHeroTopic(qc: QueryClient, t: PrefetchTarget, stateCode?
     if (st) jobs.push(p(['home', 'story-map', 'meeting-mentions', 'state', st], () => fetchDataCenterMeetingMentions({ state: st, limit: 200 })))
   } else if (t.topicId != null) {
     const id = t.topicId
+    jobs.push(p(['topic-story', id, 'states', 0], () => fetchTopicStates(id, { quotes_per_state: 0 })))
     jobs.push(p(['topic-story', id, 'states', 3], () => fetchTopicStates(id, { quotes_per_state: 3 })))
     if (st) jobs.push(p(['topic-story', id, 'places', st, 'public', ''], () => fetchTopicPlaces(id, st)))
     if (t.story) {

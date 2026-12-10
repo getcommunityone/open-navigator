@@ -1,3 +1,4 @@
+import { HEALTH_SLUG } from '../stance/mapLayer'
 import type { ReactNode } from 'react'
 import { HomeKpiRows } from './HomeOutcomesScroller'
 import type { ShapeProps, SquaresProps } from './HomeStoryMap'
@@ -45,6 +46,7 @@ export function buildTopicMapProps(i: TopicMapInput): { squares: SquaresProps; s
   const stance = r?.stance && r.stance.length > 0 ? r.stance : undefined
   const siteLayer = i.slug === 'data-centers'
   const cameraLayer = i.slug === 'license-plate-readers'
+  const healthLayer = i.slug === HEALTH_SLUG
   const kpis: ReactNode = i.mapState ? (
     <HomeKpiRows
       topic={i.slug}
@@ -59,6 +61,7 @@ export function buildTopicMapProps(i: TopicMapInput): { squares: SquaresProps; s
   const squares: SquaresProps = {
     siteLayer,
     cameraLayer,
+    healthLayer,
     revealFullGrid: true,
     phoneStateRow: true,
     onDrillStart: i.onDrillStart,
@@ -87,6 +90,7 @@ export function buildTopicMapProps(i: TopicMapInput): { squares: SquaresProps; s
     calloutInSlot: Boolean(i.mapState),
     siteLayer,
     cameraLayer,
+    healthLayer,
     byState: i.byState,
     quotes: i.quotes,
     stance,
