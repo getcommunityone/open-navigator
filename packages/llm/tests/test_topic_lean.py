@@ -133,8 +133,8 @@ def test_screen_writes_one_row_per_meeting_and_topic() -> None:
 
         def system_one(self, *, state, questions):
             self.calls.append(state)
+            assert "public_lean" not in questions  # #3043: Jev no longer asked how the public leaned
             return _Resp({
-                "public_lean": {"mostly_supportive": 0.9, "did_not_speak": 0.1},
                 "official_lean": {"mixed": 0.8, "did_not_speak": 0.2},
                 "outcome": {"tabled_or_deferred": 0.8, "no_item": 0.2},
             }, input_tokens=100)
@@ -148,7 +148,7 @@ def test_screen_writes_one_row_per_meeting_and_topic() -> None:
     assert result is not None and len(client.calls) == 1 and result.keyword_chunks == 1
     row = result.row()
     assert row["topic_id"] == 100006 and row["question_version"] == tl.question_version(topic)
-    assert row["public_lean"] == "mostly_supportive" and row["input_tokens"] == 100
+    assert row["public_lean"] is None and row["official_lean"] == "mixed" and row["input_tokens"] == 100
 
 
 def test_neighbor_chunks_and_coverage_1145() -> None:

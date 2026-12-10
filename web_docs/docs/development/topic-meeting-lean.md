@@ -6,6 +6,10 @@ description: How Jev reads how the public and elected officials leaned on guns, 
 
 # Topic meeting lean (AI reading)
 
+:::warning Changed 2026-12-10 (#3043)
+`llm.typesafe.topic_lean` no longer asks `public_lean`; new rows have it NULL and `question_version` is unchanged. Jev reads captions with no speaker names, so it can't tell a resident from an official. See [Jev: what it is trusted for](./jev-what-it-is-trusted-for.md). Readings already stored stay in bronze; whether they're served is [#3044](https://github.com/getcommunityone/open-navigator/issues/3044).
+:::
+
 :::note Being replaced
 This page describes the v1 per-topic reading. It is being replaced by the proposition-based
 [Jev topic positions design v4](./jev-topic-positions-design.md) (adopted 2026-12-04, epic

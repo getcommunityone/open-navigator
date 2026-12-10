@@ -7,7 +7,7 @@ from typing import Any
 
 from llm.openpublica import jev_screen as js
 from llm.typesafe.client import JevResponse
-from llm.typesafe.screen_transcripts import QUESTIONS
+from llm.typesafe.screen_transcripts import ASKED
 
 
 class FakeJev:
@@ -34,7 +34,8 @@ class FakeJev:
 
 def test_questions_add_right_meeting_naming_the_title_not_the_category() -> None:
     qs = js.questions_for("Zoning Board of Adjustments Meeting", "City Council Meetings", "Tuscaloosa, AL")
-    assert set(QUESTIONS) <= set(qs)
+    assert set(ASKED) <= set(qs)
+    assert "dc_public_lean" not in qs  # #3043
     text = json.dumps(qs["right_meeting"])
     assert "Zoning Board of Adjustments Meeting" in text and "Tuscaloosa, AL" in text
     assert "City Council Meetings" not in text

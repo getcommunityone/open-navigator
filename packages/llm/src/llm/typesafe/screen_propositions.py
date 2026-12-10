@@ -185,7 +185,8 @@ def episode_requests(
     pre-screen) are used; no chunks, no request."""
     if not props or not ep.chunks:
         return []
-    questions, key_to_slug = questions_for(props, balance=ep.turns_separable, full=True)
+    # No public questions (#3043): Jev can't tell who is speaking from captions. Balance is moot without them.
+    questions, key_to_slug = questions_for(props, balance=False, full=True, public=False)
     return [
         Request(
             video_id,
