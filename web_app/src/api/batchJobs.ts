@@ -113,7 +113,8 @@ export type StageReportRow = {
   total: number
   failed: number
   last_at: string
-  /** Optional per-entity split (only the discover stage today). */
+  /** Optional split (#3005): discover by entity (counties, municipalities, openpublica places); transcripts by
+   * source (youtube, localview, openpublica); analyses_light by reading (jev, lite). */
   breakdown?: StageBreakdownEntry[]
 }
 
