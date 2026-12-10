@@ -68,7 +68,7 @@ describe('All questions key words (#2592)', () => {
     const { colourWordsFor } = await import('../../utils/allQuestionsWords')
     const dc = [{ slug: 'data-centers.p1-approve-project' }, { slug: 'data-centers.p3-mitigation' }]
     const words = colourWordsFor('all', dc)
-    expect(words).toEqual({ teal: 'Backed data center projects or sites', red: 'Opposed them or asked for conditions' })
+    expect(words).toEqual({ teal: 'Backed data center projects or sites', red: 'Opposed them or asked for conditions', tealShort: 'backed', redShort: 'opposed' })
     expect(colourWordsFor('data-centers.p1-approve-project', dc)).toBeNull()
     const byKey = Object.fromEntries(topicReadingKey({ colourWords: words }).map((i) => [i.key, i]))
     expect(byKey.for!.label).toBe('Backed data center projects or sites')

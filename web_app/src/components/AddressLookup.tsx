@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { MapPinIcon, MagnifyingGlassIcon } from '@heroicons/react/24/outline'
-import { nominatimUsStateCode } from '../utils/stateMapping'
+import { nominatimUsStateCode, STATE_CODE_TO_NAME } from '../utils/stateMapping'
+import { STATE_CODES } from '../lib/usStates'
 import { resolveZipToChoices } from '../utils/resolvePlace'
 import { useLocation as useLocationContext, type LocationData, type LocationGranularity } from '../contexts/LocationContext'
 import { tracedFetch } from '../lib/api'
@@ -39,6 +40,40 @@ function placeLabel(r: any): string {
   return r?.display_name || name || ''
 }
 
+/** The saved site-wide location for a whole state: the state set, no city, county or ZIP (#2947). */
+export function stateLocation(code: string): LocationData {
+  return { address: STATE_CODE_TO_NAME[code] ?? code, state: code, county: '', city: '', granularity: 'state' }
+}
+
+/** One native select of the 50 states plus DC: keyboard accessible, type to jump. Choosing one calls `onPick`. */
+export function StatePicker({ onPick }: { onPick: (code: string) => void }) {
+  return (
+    <div>
+      <label htmlFor="state-pick" className="block text-sm font-medium text-gray-700 mb-2">
+        <span className="flex items-center gap-2">
+          <MapPinIcon className="h-5 w-5" />
+          Pick a state
+        </span>
+      </label>
+      <select
+        id="state-pick"
+        className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+        defaultValue=""
+        onChange={(e) => e.target.value && onPick(e.target.value)}
+      >
+        <option value="">Choose a state</option>
+        {[...STATE_CODES]
+          .sort((a, b) => (STATE_CODE_TO_NAME[a] ?? a).localeCompare(STATE_CODE_TO_NAME[b] ?? b))
+          .map((c) => (
+            <option key={c} value={c}>
+              {STATE_CODE_TO_NAME[c] ?? c}
+            </option>
+          ))}
+      </select>
+    </div>
+  )
+}
+
 export default function AddressLookup({ onLocationFound, initialAddress = '', compact = false }: AddressLookupProps) {
   const { clearLocation } = useLocationContext()
   // Default lookup mode is ZIP/postal code (mirrors the MoneyGameModal "where's
@@ -47,7 +82,7 @@ export default function AddressLookup({ onLocationFound, initialAddress = '', co
   // 'place' and 'address' modes share the same autocomplete + processResult
   // machinery (Nominatim resolves both to a real LocationData) — they differ
   // only in the copy that frames what to type.
-  const [mode, setMode] = useState<'zip' | 'place' | 'address'>('zip')
+  const [mode, setMode] = useState<'zip' | 'place' | 'address' | 'state'>('zip')
   const [zip, setZip] = useState('')
   // When a ZIP spans cities / inside-vs-outside city limits, the user picks which
   // real place is home. Built from real geocode results (resolvePlace.buildZipChoices).
@@ -111,7 +146,7 @@ export default function AddressLookup({ onLocationFound, initialAddress = '', co
     void resolveZip()
   }
 
-  const switchMode = (next: 'zip' | 'place' | 'address') => {
+  const switchMode = (next: 'zip' | 'place' | 'address' | 'state') => {
     setMode(next)
     setError(null)
     setChoices(null)
@@ -510,7 +545,9 @@ export default function AddressLookup({ onLocationFound, initialAddress = '', co
 
   return (
     <div className="w-full">
-      {mode === 'zip' ? (
+      {mode === 'state' ? (
+        <StatePicker onPick={(code) => commitLocation(stateLocation(code))} />
+      ) : mode === 'zip' ? (
         /* DEFAULT: ZIP / postal-code prompt (mirrors the money game's "where's
            home?" gate). Just the ZIP — we resolve the real city/county/school
            district from it, and let the user specify when a ZIP spans places. */
@@ -718,6 +755,15 @@ export default function AddressLookup({ onLocationFound, initialAddress = '', co
             className="text-sm text-primary-600 hover:text-primary-700 font-medium underline"
           >
             Search by full address instead
+          </button>
+        )}
+        {mode !== 'state' && (
+          <button
+            type="button"
+            onClick={() => switchMode('state')}
+            className="text-sm text-primary-600 hover:text-primary-700 font-medium underline"
+          >
+            Pick a state
           </button>
         )}
       </div>

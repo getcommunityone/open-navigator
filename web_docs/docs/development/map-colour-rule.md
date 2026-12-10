@@ -71,6 +71,11 @@ of their own and stay grey, even where the public took a side on another questio
   axis, a meeting with only teal-side readings counts teal, one with only red-side readings counts red, and one with both
   counts split. Silent and thin readings follow the usual rules. Example: a data center meeting for the project (p1,
   support: teal) and for water conditions on it (p3, restrict: red) is split, not two meetings and not a cancel-out.
+- **The card and hover words follow the legend (#2944, 2026-12-09).** Under All questions the counts are colour sides, and
+  teal can mean against the topic (on plate readers teal is "Backed limits on readers or removing them"). So the card's
+  Public and Officials rows and the county hover line name each count in the legend's short words (`tealShort`,
+  `redShort` in `web_app/src/utils/allQuestionsWords.ts`): "6 backed limits · 0 backed buying", never "6 for". With one
+  question picked they keep "for" and "against" that question.
 - **API.** `proposition=all` is a reserved value on `/api/topics/{id}/state-map`, `/places`, `/divergence`, `/meetings`,
   `/api/topics/{topic}/positions` and the caption facts; `/default-proposition` answers `all` with
   `default_reason: all_questions`. In an `all` response, `proposition` is `"all"` and for / against mean teal side / red
@@ -131,3 +136,22 @@ who can't tell the two slate greens apart still reads every status. Still no tea
 (`BUILDING_INK` #B45309, shared with its building outline), operating without is slate (#354F52), under construction is
 blue (`CONSTRUCTION_INK` #2563EB), and planned is white with a slate edge. A test keeps all four distinct and off the
 for and against colours (`BOX_COLORS`).
+
+## Counties with no side shade by their meetings (#2952, 2026-12-09)
+
+Owner, 2026-12-09, on Alabama data centers (140 meetings in 20 counties, sides in 3): "a map where 95% of our meetings
+have nothing is worthless." Before this, a drilled state with any sided county painted every other county one grey,
+whether it had 38 meetings or none, so a few sides hid the rest. The meetings shading of #2916 applied only when no
+county anywhere had a side.
+
+Now on a drilled state's Comments map (home and story), each county shows one thing:
+
+1. **Teal or red** where its own meetings took a side, as set out above.
+2. **Else a blue ramp by its real meetings on the topic**, scaled to the busiest such county in the state. This includes
+   a county with a reading where no side leads. The ramp is `NO_SIDE_RAMP`
+   (`web_app/src/components/home/shapeMeasure.ts`), built from the house light blue `#7FA6D6`, so it never reads as
+   the stance teal or red.
+3. **Else the plain base:** no meetings found.
+
+The key names the ramp with its range ("Meetings on data centers, no side taken: 1 to 38") in place of the grey
+"Unknown" row (`withNoSideMeetings`, `meetingsNoSideKey`). With no side anywhere, the #2916 view is unchanged.
