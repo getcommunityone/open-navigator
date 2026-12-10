@@ -39,7 +39,7 @@ guesses a speaker, a side, a vote, a governing body or a county.
 | **Each meeting once** | A meeting found on YouTube and in Open Publica, or on two YouTube channels of one city, is one meeting. The copies are compared by their wording, within three days of each other. |
 | **Each stretch once** | Every unit has one kind, and no two units of a meeting overlap in time. |
 | **Held back** | School board meetings, student events, another state's recording filed under ours, and recordings that aren't meetings (recaps, highlights, news conferences) are not read. |
-| **Minors** | A unit that may be a minor's words is never sent and never counted. The check reads everything that would be sent (the unit and its context), so an adult who mentions a school is held back too. |
+| **Minors** | A unit that may be a minor's words is never sent and never counted. The check reads everything that would be sent (the unit and its context), so an adult who mentions a school is held back too. Since #3025 a window is checked as well; none of Alabama's 69 data center windows is affected. |
 | **Unplaced** | A meeting that matches no county is counted for the state, in no place and in no county. |
 
 ### The five unit kinds

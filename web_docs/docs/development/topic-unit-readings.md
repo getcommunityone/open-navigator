@@ -109,11 +109,12 @@ Why recordings are held back:
 
 **No unit of these six topics has been read yet.** A topic with no reading has no row in `topic_place_reading`, so
 the API answers `available: false` and each of the six maps draws what it drew before. A dry run on 10 December 2026
-found 4,874 units to read, about 3.85 million input tokens, an estimated $0.16. Reading them is a paid run and waits
+found 4,710 units to read, about 3.78 million input tokens, an estimated $0.16. Reading them is a paid run and waits
 for the owner's yes. When it has run, the measured gates and the counts go in this section.
 
-Units held back as possibly a minor's words, never sent and never counted: license plate readers 1, health care 12,
-homelessness 32, traffic safety 37, short-term rentals 53, jobs 99.
+Units held back as possibly a minor's words, never sent and never counted: license plate readers 1, health care 22,
+homelessness 54, traffic safety 61, short-term rentals 73, jobs 187. Of these, 164 are windows: until the review of
+this work a window was the one unit kind that skipped the check, and none had been sent.
 
 ## How to run it
 
@@ -167,6 +168,9 @@ Publica meetings, so it is published to the local `public` schema for the API an
 - **A side is one action.** On homelessness, "for" is a shelter, housing or service. A resident who asks for a camp to
   be cleared has no side on that, so the map never adds people who want opposite things into one colour.
 - **Comments with no clear side stay in the total**, as on the data center map.
+- **A window gets the minor check too.** A passage with no speaker turns is sent whole, so a child's age, grade or
+  school anywhere in it holds it back, as for a comment or a turn. An adult who mentions a school is held back with
+  it, which is the safe side of the rule. None of Alabama's 69 data center windows is affected.
 - **A topic that fails its topic gate shows nothing from these readings.** Showing a count of meetings from an
   on-topic answer that disagrees with the labels would be a guess.
 - **A topic that is cut into units but not read keeps its earlier map.** Without this, every one of its meetings
