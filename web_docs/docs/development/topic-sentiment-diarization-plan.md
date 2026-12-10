@@ -409,7 +409,12 @@ matches are scored separately and served only at 85% or more.
   shape first. If audio-only is refused, the test measures the video-plus-audio cost before anything else runs.
 - Meetings over 2.5 hours are sent as 2-hour slices (`processing.start_offset` / `end_offset`), so the reply stays under
   the 65,536 output-token limit. Speaker labels are joined across slices by name and role.
-- `thinking` is off. The prompt version and model are stored with every reply.
+- `thinking` is off (`thinkingBudget` 0, as in the original spec). The prompt version and model are stored with every
+  reply.
+- **Prompt context (about 500 tokens, as in the original spec):** the city or county, the meeting date, the roster of
+  the confirmed jurisdiction where we hold one, the Tier 1 topic definitions with their sub-questions (stance and
+  outcome kept on separate axes), and Jev's flagged topics as non-binding hints ("Jev flagged topic X; check whether
+  it was really discussed").
 
 **What it returns** (one JSON reply, kept whole in bronze, for the **whole meeting**):
 
@@ -418,13 +423,21 @@ matches are scored separately and served only at 85% or more.
   and never states a side the `sides` block doesn't support. A reply without a summary counts as failed and is re-run.
   This replaces the Haiku light-scan summary for every meeting the Gemini pass covers, so no meeting pays for a summary
   twice. Meetings Gemini has not reached keep their light-scan summary.
-- `turns`: start and end seconds, a speaker label, the name only if it is heard (self-introduction, chair call or roll
-  call, with which), `role` (`official`, `staff`, `public` or `unknown`) and the verbatim text.
+- `turns`: `t0` (MM:SS) and `t0_sec` (integer, for `?t=` deep links), the end second, a speaker label, the name and
+  title only if heard (self-introduction, chair call or roll call, with which), `role` (`official`, `staff`, `public`
+  or `unknown`), `topic_ids`, and the verbatim text.
 - `meeting`: the body and place it hears named, with the second each is heard, and whether it is a public meeting.
-- `items`: each agenda item or motion, with the time, citation, mover, seconder, vote tally and outcome. Outcome is
-  kept apart from side.
+- `items` (the original `decisions` block): `t0_sec`, `topic_id`, `citation` (ordinance, resolution or parcel),
+  `motion_by`, `second_by`, `official_stance`, `vote_tally` and `outcome` (`passed`, `failed`, `tabled` or
+  `no_vote`). Outcome is kept apart from side.
 - `sides`: for each Tier 1 sub-question discussed, each speaker's side (`for`, `against`, `asked_question`, `no_side`
   or `unclear`), with the second of the evidence. There is no "neutral".
+- `topic_question_answers`: for each Tier 1 sub-question discussed, the public comment side and the voting officials'
+  side kept apart, each with `t0_sec` citations, so staff and council summaries don't bleed into the public's side.
+- `missed_items_audit`: substantive debates, contested votes, budget transfers or public comment surges that fit none
+  of our topics, as candidates for the taxonomy. It costs nothing extra in the same call.
+- `newsworthy_queries`: 1 to 2 search strings for a non-routine vote, or `[]`. They are stored. The news lookup itself
+  waits for D9.
 - `possible_minor` and `individual_case` flags on turns. Flagged turns get no name and no side downstream.
 
 **Gate G13 (summary).** Every served meeting has a summary. A person checks 50 Alabama summaries against the recording:
@@ -451,7 +464,7 @@ hour, output is $0.0158 an hour, so about $0.055 for an average 74-minute meetin
 | Run | Meetings | Estimate at 21k output tokens an hour |
 | --- | --- | --- |
 | Smoke test (standard, not batch) | 1 | about $0.10 |
-| Pilot: Alabama data centers | 20 | about $1.10, cap $3 |
+| Pilot: the original spec's calibration mix | 20 (10 Tier 1 hits led by Alabama data centers, 5 other-topic hits, 5 passing-mention false positives) | about $1.10, cap $3 |
 | All Alabama data-center meetings | about 112 | about $6 |
 | Every YouTube meeting with a known length published since 2025-12-01 | 7,666 (SQL, 12-10) | about $420 |
 
