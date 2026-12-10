@@ -35,7 +35,7 @@ from typing import Any, Iterable, Iterator, Optional, Sequence
 
 from loguru import logger
 
-EXTRACTOR_VERSION = "speaker_intros/1"
+EXTRACTOR_VERSION = "speaker_intros/2"
 BRONZE_TABLE = "bronze.bronze_meeting_speaker_intro"
 
 # --------------------------------------------------------------------------------------------------------------------
@@ -85,12 +85,48 @@ PATTERNS: tuple[tuple[str, float, re.Pattern[str]], ...] = (
             re.I,
         ),
     ),
-    # The chair calling a speaker: "our next speaker is Jane Doe", "first speaker will be Jane Doe"
+    # The chair calling a speaker: "our next speaker is Jane Doe", "first speaker will be Jane Doe", "next person is
+    # Jane Doe", "next up is Joe", "our next speakers are Jane Doe, followed by ..." (#2967: the first name of a list is
+    # the speaker called now).
     (
         "next_speaker",
         0.5,
         re.compile(
-            rf"\b(?:next|first|last|final)\s+speaker\s+(?:is|will\s+be|we\s+have\s+is|i\s+have\s+is)[,:]?\s+{_NAME}",
+            rf"\b(?:next|first|last|final)\s+(?:speakers?|person|commenter|caller|card|up)\s+"
+            rf"(?:is|are|will\s+be|(?:that\s+)?(?:we|i)\s+have(?:\s+is)?)[,:]?\s+{_NAME}",
+            re.I,
+        ),
+    ),
+    # #2967: the chair addressing the person called by name: "Jane Doe, you have three minutes", "I see Jane Doe has
+    # her hand up", "Jane Doe, please unmute", "Jane Doe, followed by John Roe" (the first of a list). Only after a
+    # sentence break or ">>", and only a first and last name, so it can't swallow the words before it or take a lone
+    # surname.
+    (
+        "next_speaker",
+        0.5,
+        re.compile(
+            rf"[.!?>]\s*(?P<name>{_TOK}[ \t]+{_TOK})[,.]?\s+"
+            r"(?:you\s+(?:have|'ll\s+have|will\s+have)\s+(?:two|three|four|five|[2-5])\s+minutes"
+            r"|please\s+unmute|followed\s+by)\b",
+            re.I,
+        ),
+    ),
+    (
+        "next_speaker",
+        0.5,
+        re.compile(rf"\bi\s+see\s+{_NAME}\s+(?:has|have)\s+(?:his|her|their)\s+hand\s+(?:up|raised)", re.I),
+    ),
+    # #2967: a self-introduction with no "and I live": "Hi, I'm Jane Doe.", "Good evening, I am Jane Doe", or "I'm Jane
+    # Doe" right at a ">>" speaker change. The mart keeps the name only when its first word is a known given name, so
+    # "I'm sorry" or "I'm here" never becomes a name.
+    (
+        "i_am_name",
+        0.6,
+        re.compile(
+            # Between the greeting and "I'm" only a short address ("everyone", "Mayor and council"), never "name"
+            # ("hi, my name's Tasha and I'm against ..." is my_name_is, not a name "against").
+            rf"(?:\b(?:hi|hello|hey|good\s+(?:evening|morning|afternoon))\b(?:(?!name)[^.!?>]){{0,60}}?[,.!]?\s+|>>\s*)"
+            rf"(?:i'm|i’m|i\s+am)\s+{_FILLER}{_NAME}",
             re.I,
         ),
     ),
@@ -103,7 +139,8 @@ ANCHORS: dict[str, tuple[tuple[str, ...], int, int]] = {
     "i_am_live": (("live", "resid"), 140, 20),
     "this_is_from": (("this",), 2, 160),
     "greeting_name": (("good",), 2, 180),
-    "next_speaker": (("speaker",), 12, 160),
+    "next_speaker": (("speaker", "next", "minutes", "unmute", "followed", "hand"), 60, 160),
+    "i_am_name": (("i'm", "i’m", "i am"), 90, 60),
 }
 
 
@@ -166,6 +203,30 @@ STOPWORDS = frozenset(
 # Words with these endings are verbs, adverbs or adjectives in this position ("my name is spelled wrong", "I'm
 # disgusted", "listed twice"), not names.
 _NOT_A_NAME_SUFFIX = re.compile(r"(?:ed|ly|ing|ful|ous|ness)$")
+# #2967: first names that end that way all the same. Without them "my name is Kelly" or "Fred" was dropped.
+_SUFFIX_FIRST_NAMES = frozenset(
+    """
+    kelly emily holly molly sally shelly kimberly beverly stanley bradley lily polly dolly billy willy wesley
+    ted fred ned jed ed reed
+    """.split()
+)
+# After the first word only a gerund or adjective ends the name ("Jane Doe speaking", "Jane Doe grateful"); a surname
+# such as Reilly, Daly or Kelly stays.
+_NOT_A_SURNAME_SUFFIX = re.compile(r"(?:ing|ful|ous|ness)$")
+
+
+def _suffix_filter(tokens: tuple[str, ...]) -> tuple[str, ...]:
+    """The name tokens with the verb/adverb guard applied (#2967); empty when the first word isn't a name."""
+    if not tokens or (_NOT_A_NAME_SUFFIX.search(tokens[0]) and tokens[0] not in _SUFFIX_FIRST_NAMES):
+        return ()
+    if re.search(r"['’]s$", tokens[0]):
+        return ()  # "hi, I'm Jeanette's aunt", "I'm where's": a possessive, not a name
+    kept = [tokens[0]]
+    for t in tokens[1:]:
+        if _NOT_A_SURNAME_SUFFIX.search(t):
+            break
+        kept.append(t)
+    return tuple(kept)
 
 # Said by the speaker in the words after the introduction: suppress the name (minors and students are never named).
 _MINOR_RE = re.compile(
@@ -282,6 +343,7 @@ def find_intros(video_id: str, raw_text: str, segments: Any = None) -> list[Spea
             matches.extend(rx.finditer(raw_text, max(0, k - before), min(n, k + after)))
         for m in matches:
             title, tokens = clean_name_tokens(m.group("name"))
+            tokens = _suffix_filter(tokens)
             if not tokens:
                 continue
             if pattern_id in ("this_is_from", "greeting_name") and len(tokens) != 2:
@@ -292,8 +354,6 @@ def find_intros(video_id: str, raw_text: str, segments: Any = None) -> list[Spea
                 continue
             if pattern_id == "i_am_live" and len(tokens) < 2:
                 # "I'm frustrated and I live here": a feeling, not a name.
-                continue
-            if any(_NOT_A_NAME_SUFFIX.search(t) for t in tokens):
                 continue
             offset = m.start()
             # End of the last kept name token (the matched group can run on into "and", "here", ...).
@@ -316,7 +376,16 @@ def find_intros(video_id: str, raw_text: str, segments: Any = None) -> list[Spea
                 start_seconds=_seconds_at(seg_map, offset),
                 end_seconds=_end_seconds_at(seg_map, name_end),
             )
-    return sorted(found.values(), key=lambda r: (r.char_offset, r.pattern_id))
+    # #2967: "Hello, I am Carla Mendez, a resident of ..." is one introduction. When a stronger self-introduction names
+    # the same first name close by, the looser i_am_name row is dropped.
+    strong = [r for r in found.values() if r.pattern_id in ("my_name_is", "i_am_live", "this_is_from", "greeting_name")]
+    rows = [
+        r
+        for r in found.values()
+        if r.pattern_id != "i_am_name"
+        or not any(abs(s.char_offset - r.char_offset) <= 150 and s.name_tokens[0] == r.name_tokens[0] for s in strong)
+    ]
+    return sorted(rows, key=lambda r: (r.char_offset, r.pattern_id))
 
 
 # --------------------------------------------------------------------------------------------------------------------

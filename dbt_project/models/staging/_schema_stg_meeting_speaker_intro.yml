@@ -15,7 +15,7 @@ models:
         data_tests:
           - not_null
           - accepted_values:
-              values: ['my_name_is', 'i_am_live', 'this_is_from', 'greeting_name', 'next_speaker']
+              values: ['my_name_is', 'i_am_live', 'i_am_name', 'this_is_from', 'greeting_name', 'next_speaker']
       - name: name_tokens
         description: "Name words as heard (private)."
       - name: name_token_count
