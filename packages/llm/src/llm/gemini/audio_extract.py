@@ -1,0 +1,710 @@
+"""Gemini audio pass on whole meetings (#3042, plan #3040 section 4c).
+
+One request per meeting to ``gemini-3.1-flash-lite``: the public YouTube URL at a very low frame rate
+(``processing.fps = 0.05``, frames plus audio), so Google reads the video itself and we download nothing.
+
+Probed 2026-12-10 on Athens AL 2026-04-27 (eNWbpVhnGDk): the audio-only layer (``content_layers = ["audio"]``) on a
+YouTube URL is accepted but the model gets no usable audio and INVENTS a transcript (scripture, "the world of space").
+The default layers at 1 fps cost about 91 tokens a second; at fps 0.05 about 28 a second, with the transcript matching
+the captions word for word and timestamps within a second. So this module never sends ``content_layers``. The reply is the
+whole meeting's diarized transcript plus a required short summary, the body and place heard, items and outcomes, and
+sides on the Tier 1 sub-questions. It is kept whole, so later topics are reread from text, never from audio again
+(owner, 2026-12-10: pay once per meeting).
+
+Subcommands:
+
+    python -m llm.gemini.audio_extract smoke --video-id eNWbpVhnGDk --cap-usd 0.50
+
+``smoke`` sends one interactive request through the Interactions API in background mode and polls it, so a long
+meeting doesn't depend on one connection staying open (a synchronous 92-minute request was cut off on 2026-12-10). It refuses to run when the estimate is over ``--cap-usd``, tries the keys
+``GEMINI_API_KEY_1..7`` in order (an out-of-credit key answers 402 and is not charged), saves the raw reply and the
+parsed JSON under ``data/cache/gemini_audio/<video_id>/``, logs usage with ``llm.usage.calls.record_llm_call`` and
+prints tokens, cost and the checks. ``submit``, ``collect`` and ``load`` (batch, bronze) come next in #3042.
+
+Every paid run needs the owner's yes and a cap (AGENTS.md "GPU and paid compute"). Full names stay in bronze and the
+cache; served data applies "First L." (AGENTS.md "Privacy and data ethics").
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import sys
+import time
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+import httpx
+from loguru import logger
+
+MODEL = "gemini-3.1-flash-lite"
+PROMPT_VERSION = "audio-v1"
+INTERACTIONS_URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
+
+# Verified 2026-12-10 (aistudio.google.com/docs/pricing): USD per 1M tokens. A YouTube URL is billed as the "video"
+# modality, at the text / image / video rate.
+FPS = 0.05
+VIDEO_TOKENS_PER_SECOND = 29  # measured: 1,699 tokens for 60 s at fps 0.05 (2026-12-10)
+PRICES = {
+    "interactive": {"video_in": 0.25, "text_in": 0.25, "out": 1.50},
+    "batch": {"video_in": 0.125, "text_in": 0.125, "out": 0.75},
+}
+# Output per audio-hour is not measured yet; the pasted plan assumed 21k. Estimate high until the smoke test measures it.
+EST_OUTPUT_TOKENS_PER_HOUR = 30_000
+EST_PROMPT_TOKENS = 2_500
+MAX_SLICE_SECONDS = int(2.5 * 3600)
+
+REQUIRED_KEYS = (
+    "summary",
+    "turns",
+    "meeting",
+    "items",
+    "topic_question_answers",
+    "sides",
+    "missed_items_audit",
+    "newsworthy_queries",
+)
+
+# Tier 1 (owner, 2026-12-10). Sub-questions come from the registry; health care and jobs use the section 4a list
+# until issue 27 adds them to the registry. Reused ones point at their owning topic's slug.
+TIER1_TOPICS = (
+    "data-centers",
+    "license-plate-readers",
+    "short-term-rentals",
+    "homelessness-and-shelters",
+    "traffic-safety",
+    "access-to-health-care",
+    "jobs-and-workforce",
+)
+PLANNED_SUBQUESTIONS: dict[str, list[tuple[str, str]]] = {
+    "access-to-health-care": [
+        (
+            "access-to-health-care.treatment-siting",
+            "allow an addiction treatment, methadone or recovery facility at the proposed location",
+        ),
+        ("water-fluoridation.p1-fluoridate", "fluoridate community drinking water"),
+        (
+            "access-to-health-care.crisis-response",
+            "send mental health clinicians to crisis calls, instead of or alongside police",
+        ),
+        (
+            "access-to-health-care.harm-reduction",
+            "allow or fund syringe services, naloxone distribution or other harm-reduction programs",
+        ),
+    ],
+    "jobs-and-workforce": [
+        (
+            "local-taxation.abatement",
+            "approve the named local tax abatement or tax incentive",
+        ),
+        (
+            "jobs-and-workforce.clawbacks",
+            "require job, wage or local-hire targets, with clawbacks, in incentive deals",
+        ),
+        (
+            "jobs-and-workforce.labor-standards",
+            "require prevailing wage, local hiring or a project labor agreement on public or subsidized projects",
+        ),
+        (
+            "jobs-and-workforce.job-training",
+            "fund a local job training, apprenticeship or reskilling program, including AI reskilling",
+        ),
+    ],
+}
+
+
+def tier1_subquestions() -> list[tuple[str, str, str]]:
+    """(topic, slug, 'for' verb phrase) for every Tier 1 sub-question."""
+    from llm.typesafe.propositions import PROPOSITIONS
+
+    out: list[tuple[str, str, str]] = []
+    for topic in TIER1_TOPICS:
+        if topic in PLANNED_SUBQUESTIONS:
+            out.extend(
+                (topic, slug, verb) for slug, verb in PLANNED_SUBQUESTIONS[topic]
+            )
+            continue
+        for prop in PROPOSITIONS.get(topic, ()):
+            out.append((topic, prop.slug, prop.verb_phrase))
+    return out
+
+
+def build_prompt(
+    *,
+    place: str,
+    state: str,
+    meeting_date: str,
+    roster: list[str],
+    jev_hints: list[str],
+) -> str:
+    subqs = tier1_subquestions()
+    topics = "\n".join(f"- {t}" for t in TIER1_TOPICS)
+    questions = "\n".join(
+        f'- {slug} [{topic}]: "for" means for: {verb}' for topic, slug, verb in subqs
+    )
+    roster_txt = ", ".join(roster) if roster else "none on file (do not guess names)"
+    hints = ", ".join(jev_hints) if jev_hints else "none"
+    return f"""You are transcribing and analysing the audio of a public local government meeting.
+Place: {place}, {state}. Meeting date: {meeting_date}.
+Known officials of this government (use only to spell names you actually hear): {roster_txt}.
+A cheap classifier flagged these topics (non-binding hints; check whether they were really discussed): {hints}.
+
+Topics in scope:
+{topics}
+
+Sub-questions (each has a fixed direction; "for" always means for the phrase):
+{questions}
+
+Rules:
+- Transcribe the WHOLE meeting as speaker turns, verbatim. Timestamps are from the start of the audio.
+- A name is given only if it is heard (self-introduction, the chair calling the speaker, or roll call); say which in
+  name_basis. Otherwise name is null. Never guess a name or a role. Role is official, staff, public or unknown.
+- Side is read per sub-question: for, against, asked_question, no_side or unclear. There is no "neutral".
+  Read sides only for the sub-questions listed above.
+- Keep outcome (what the body decided) separate from sides (what speakers argued).
+- Never infer a health condition, religion, immigration status or other sensitive trait. If a speaker describes their
+  own illness or personal case, set individual_case true. If a speaker may be a minor or a student, set possible_minor
+  true.
+- summary is REQUIRED: a plain-words title of at most 12 words, and 2 to 3 sentences on what the meeting decided and
+  what the public raised. Name no member of the public. State no side that the sides block does not support.
+
+Return ONLY one JSON object, no markdown fences, with exactly these keys:
+{{
+ "summary": {{"title": str, "text": str}},
+ "meeting": {{"body_heard": str|null, "body_heard_sec": int|null, "place_heard": str|null, "place_heard_sec": int|null,
+              "is_public_meeting": bool}},
+ "turns": [{{"t0": "MM:SS or H:MM:SS", "t0_sec": int, "t1_sec": int, "speaker_label": "S1", "name": str|null,
+             "name_basis": "self_intro"|"chair_call"|"roll_call"|null, "role": "official"|"staff"|"public"|"unknown",
+             "topic_ids": [str], "text": str, "possible_minor": bool, "individual_case": bool}}],
+ "items": [{{"t0_sec": int, "topic_id": str|null, "citation": str|null, "motion_by": str|null, "second_by": str|null,
+             "official_stance": str|null, "vote_tally": str|null, "outcome": "passed"|"failed"|"tabled"|"no_vote"}}],
+ "topic_question_answers": [{{"proposition_slug": str, "public_side": str, "officials_side": str,
+                              "evidence_sec": [int]}}],
+ "sides": [{{"proposition_slug": str, "speaker_label": str, "side": str, "evidence_sec": int}}],
+ "missed_items_audit": [{{"t0_sec": int, "what": str, "why_it_matters": str}}],
+ "newsworthy_queries": [str]
+}}"""
+
+
+def estimate_cost(seconds: float, mode: str = "interactive") -> float:
+    p = PRICES[mode]
+    hours = seconds / 3600
+    audio = seconds * VIDEO_TOKENS_PER_SECOND * p["video_in"] / 1e6
+    text = EST_PROMPT_TOKENS * p["text_in"] / 1e6
+    out = hours * EST_OUTPUT_TOKENS_PER_HOUR * p["out"] / 1e6
+    return round(audio + text + out, 4)
+
+
+def _api_keys() -> list[tuple[str, str]]:
+    keys = []
+    for i in range(1, 8):
+        value = os.environ.get(f"GEMINI_API_KEY_{i}")
+        if value:
+            keys.append((f"GEMINI_API_KEY_{i}", value))
+    return keys
+
+
+def _find_usage(raw: Any) -> dict[str, Any]:
+    """Pull token counts out of whatever usage block the reply has (Interactions or generateContent shape)."""
+    found: dict[str, Any] = {}
+
+    def walk(obj: Any) -> None:
+        if isinstance(obj, dict):
+            for k, v in obj.items():
+                lk = k.lower()
+                if ("token" in lk or "modality" in lk) and not isinstance(
+                    v, (dict, list)
+                ):
+                    found.setdefault(k, v)
+                elif lk in ("usage", "usagemetadata", "usage_metadata"):
+                    found["_block"] = v
+                walk(v)
+        elif isinstance(obj, list):
+            for x in obj:
+                walk(x)
+
+    walk(raw)
+    return found
+
+
+def _find_text(raw: Any) -> str:
+    """Concatenate every model text part in the reply."""
+    texts: list[str] = []
+
+    def walk(obj: Any, parent_key: str = "") -> None:
+        if isinstance(obj, dict):
+            if (
+                obj.get("type") in ("text", None)
+                and isinstance(obj.get("text"), str)
+                and parent_key != "input"
+            ):
+                texts.append(obj["text"])
+            for k, v in obj.items():
+                if k != "input":
+                    walk(v, k)
+        elif isinstance(obj, list):
+            for x in obj:
+                walk(x, parent_key)
+
+    walk(raw)
+    return "\n".join(texts)
+
+
+def parse_reply(text: str) -> dict[str, Any]:
+    cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", text.strip())
+    start, end = cleaned.find("{"), cleaned.rfind("}")
+    if start < 0 or end < 0:
+        raise ValueError("no JSON object in the reply")
+    return json.loads(cleaned[start : end + 1])
+
+
+def check_reply(data: dict[str, Any], duration_seconds: float | None) -> list[str]:
+    """Schema and sanity checks. An empty list means the reply passes."""
+    problems = [f"missing key: {k}" for k in REQUIRED_KEYS if k not in data]
+    summary = data.get("summary") or {}
+    if not (isinstance(summary, dict) and summary.get("title") and summary.get("text")):
+        problems.append("summary is required (title and text)")
+    turns = data.get("turns") or []
+    if not turns:
+        problems.append("no turns")
+    if turns and duration_seconds:
+        last = max((t.get("t1_sec") or t.get("t0_sec") or 0) for t in turns)
+        if last < 0.8 * duration_seconds:
+            problems.append(
+                f"turns end at {last}s of {int(duration_seconds)}s: transcript may be cut short"
+            )
+    for side in data.get("sides") or []:
+        if side.get("side") not in (
+            "for",
+            "against",
+            "asked_question",
+            "no_side",
+            "unclear",
+        ):
+            problems.append(f"bad side value: {side.get('side')}")
+            break
+    return problems
+
+
+def _cache_dir(video_id: str) -> Path:
+    root = Path(
+        os.environ.get("OPEN_NAVIGATOR_ROOT", Path(__file__).resolve().parents[5])
+    )
+    d = root / "data" / "cache" / "gemini_audio" / video_id
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def run_smoke(ns: argparse.Namespace) -> int:
+    seconds = ns.minutes * 60
+    if seconds > MAX_SLICE_SECONDS:
+        logger.error(
+            "Meeting is {:.0f} min; smoke test takes one slice of at most 150 min",
+            ns.minutes,
+        )
+        return 2
+    est = estimate_cost(seconds, "interactive")
+    logger.info(
+        "Estimate for {:.0f} min at interactive prices: ${:.3f} (cap ${:.2f})",
+        ns.minutes,
+        est,
+        ns.cap_usd,
+    )
+    if est > ns.cap_usd:
+        logger.error(
+            "Estimate ${:.3f} is over the cap ${:.2f}; not sending", est, ns.cap_usd
+        )
+        return 2
+
+    prompt = build_prompt(
+        place=ns.place,
+        state=ns.state,
+        meeting_date=ns.date,
+        roster=ns.roster or [],
+        jev_hints=ns.jev_hint or [],
+    )
+    body = {
+        "model": MODEL,
+        "background": True,
+        "input": [
+            {
+                "type": "video",
+                "uri": f"https://www.youtube.com/watch?v={ns.video_id}",
+                "processing": {"type": "static", "fps": FPS},
+            },
+            {"type": "text", "text": prompt},
+        ],
+    }
+    out_dir = _cache_dir(ns.video_id)
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    (out_dir / f"{PROMPT_VERSION}-{stamp}-request.json").write_text(
+        json.dumps(body, indent=1)
+    )
+
+    keys = _api_keys()
+    if not keys:
+        logger.error("No GEMINI_API_KEY_1..7 in the environment")
+        return 2
+    raw: Any = None
+    used_key = None
+    latency = None
+    for name, key in keys:
+        t0 = time.monotonic()
+        resp = httpx.post(
+            INTERACTIONS_URL,
+            headers={"x-goog-api-key": key, "Content-Type": "application/json"},
+            json=body,
+            timeout=900,
+        )
+        latency = time.monotonic() - t0
+        if resp.status_code == 402 or (
+            resp.status_code == 429 and "credit" in resp.text.lower()
+        ):
+            logger.warning(
+                "{}: no credit ({}), trying the next key", name, resp.status_code
+            )
+            continue
+        if resp.status_code != 200:
+            (out_dir / f"{PROMPT_VERSION}-{stamp}-error.json").write_text(resp.text)
+            logger.error("{}: HTTP {}: {}", name, resp.status_code, resp.text[:600])
+            return 1
+        raw = _poll(resp.json(), key, out_dir / f"{PROMPT_VERSION}-{stamp}-poll.json")
+        latency = time.monotonic() - t0
+        used_key = name
+        break
+    if raw is None:
+        logger.error("Every key refused for lack of credit")
+        return 1
+
+    (out_dir / f"{PROMPT_VERSION}-{stamp}-raw.json").write_text(
+        json.dumps(raw, indent=1)
+    )
+    usage = _find_usage(raw)
+    text = _find_text(raw)
+    try:
+        data = parse_reply(text)
+        problems = check_reply(data, seconds)
+        (out_dir / f"{PROMPT_VERSION}-{stamp}-reply.json").write_text(
+            json.dumps(data, indent=1, ensure_ascii=False)
+        )
+    except (ValueError, json.JSONDecodeError) as err:
+        data, problems = {}, [f"reply did not parse: {err}"]
+
+    in_tok = _first_int(
+        usage,
+        "total_input_tokens",
+        "input_tokens",
+        "promptTokenCount",
+        "prompt_token_count",
+    )
+    out_tok = _first_int(
+        usage,
+        "total_output_tokens",
+        "output_tokens",
+        "candidatesTokenCount",
+        "candidates_token_count",
+    )
+    think_tok = _first_int(
+        usage, "total_thought_tokens", "thoughtsTokenCount", "thoughts_token_count"
+    )
+    p = PRICES["interactive"]
+    cost = None
+    if in_tok is not None and out_tok is not None:
+        cost = round(
+            in_tok * p["video_in"] / 1e6
+            + (out_tok + (think_tok or 0)) * p["out"] / 1e6,
+            4,
+        )
+    try:
+        from llm.usage.calls import LLMCallUsage, record_llm_call
+
+        record_llm_call(
+            provider="gemini",
+            model=MODEL,
+            usage=LLMCallUsage(
+                input_token_count=in_tok,
+                output_token_count=out_tok,
+                thinking_token_count=think_tok,
+                latency_seconds=latency,
+                attempt_count=1,
+            ),
+            is_ok=not problems,
+            error_type=None if not problems else "check_failed",
+            api_mode="interactive",
+            stage="audio_extract",
+            video_id=ns.video_id,
+        )
+    except Exception as err:  # noqa: BLE001 - usage logging must never lose the paid reply
+        logger.warning("Usage row not written: {}", err)
+
+    report = {
+        "video_id": ns.video_id,
+        "model": MODEL,
+        "prompt_version": PROMPT_VERSION,
+        "key": used_key,
+        "minutes": ns.minutes,
+        "estimate_usd": est,
+        "input_tokens": in_tok,
+        "output_tokens": out_tok,
+        "thinking_tokens": think_tok,
+        "cost_usd_audio_rate": cost,
+        "latency_seconds": round(latency or 0, 1),
+        "usage_raw": usage,
+        "problems": problems,
+        "turns": len(data.get("turns") or []),
+        "named_turns": sum(1 for t in data.get("turns") or [] if t.get("name")),
+        "roles": _count(data.get("turns") or [], "role"),
+        "sides": len(data.get("sides") or []),
+        "items": len(data.get("items") or []),
+        "summary": data.get("summary"),
+        "cache_dir": str(out_dir),
+    }
+    (out_dir / f"{PROMPT_VERSION}-{stamp}-report.json").write_text(
+        json.dumps(report, indent=1, ensure_ascii=False)
+    )
+    print(json.dumps(report, indent=1, ensure_ascii=False))
+    if problems:
+        logger.warning("Checks failed: {}", problems)
+        return 1
+    logger.success("Smoke test passed: {} turns, cost ${}", report["turns"], cost)
+    return 0
+
+
+def _poll(
+    first: dict[str, Any],
+    key: str,
+    trace: Path,
+    *,
+    every: float = 10,
+    limit: float = 1800,
+) -> Any:
+    """Poll a background interaction until it finishes; the last state is written to ``trace``."""
+    state = first
+    waited = 0.0
+    while (
+        state.get("status") in ("in_progress", "queued", "pending") and waited < limit
+    ):
+        time.sleep(every)
+        waited += every
+        r = httpx.get(
+            f"{INTERACTIONS_URL}/{state['id']}",
+            headers={"x-goog-api-key": key},
+            timeout=60,
+        )
+        r.raise_for_status()
+        state = r.json()
+        trace.write_text(
+            json.dumps({k: v for k, v in state.items() if k != "steps"}, indent=1)
+        )
+        logger.info("Interaction {} after {:.0f}s", state.get("status"), waited)
+    if state.get("status") != "completed":
+        raise RuntimeError(
+            f"interaction ended as {state.get('status')!r} after {waited:.0f}s"
+        )
+    return state
+
+
+def _first_int(d: dict[str, Any], *names: str) -> int | None:
+    for n in names:
+        v = d.get(n)
+        if isinstance(v, (int, float)) or (isinstance(v, str) and v.isdigit()):
+            return int(v)
+    block = d.get("_block")
+    if isinstance(block, dict):
+        return _first_int(
+            {k: v for k, v in block.items() if not isinstance(v, (dict, list))}, *names
+        )
+    return None
+
+
+def _count(rows: list[dict[str, Any]], key: str) -> dict[str, int]:
+    out: dict[str, int] = {}
+    for r in rows:
+        out[str(r.get(key))] = out.get(str(r.get(key)), 0) + 1
+    return out
+
+
+TRANSCRIBE_PROMPT = """Transcribe ALL speech in this clip of a public local government meeting, verbatim, as speaker turns.
+Place: {place}, {state}. Meeting date: {date}. Known officials (only to spell names you hear): {roster}.
+Write one line per turn, nothing else, in this exact format:
+H:MM:SS | speaker label | role | name | text
+- The timestamp is from the START OF THE FULL VIDEO, not the clip (this clip starts at {start}).
+- speaker label: S1, S2 ... for distinct voices.
+- role: official, staff, public or unknown. Never guess.
+- name: only if heard (self-introduction, the chair calling them, roll call); else -.
+- text: every word, verbatim. Do not summarise or skip anything. If a stretch has no speech, skip it silently.
+If you cannot hear any speech in the clip, write exactly: NO_AUDIO"""
+
+
+def run_transcribe(ns: argparse.Namespace) -> int:
+    """Pass A: the whole meeting as verbatim turns, in slices (pay once; analysis reads this text later)."""
+    seconds = int(ns.minutes * 60)
+    slice_len = int(ns.slice_minutes * 60)
+    p = PRICES["interactive"]
+    est = (
+        seconds * VIDEO_TOKENS_PER_SECOND * p["video_in"] / 1e6
+        + (seconds / 3600) * 40_000 * p["out"] / 1e6
+    )
+    logger.info(
+        "Estimate for {:.0f} min: ${:.3f} (cap ${:.2f})", ns.minutes, est, ns.cap_usd
+    )
+    if est > ns.cap_usd:
+        logger.error("Estimate over the cap; not sending")
+        return 2
+    keys = dict(_api_keys())
+    key = keys.get(ns.key)
+    if not key:
+        logger.error("{} is not set", ns.key)
+        return 2
+    out_dir = _cache_dir(ns.video_id)
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    lines: list[str] = []
+    tot_in = tot_out = 0
+    for start in range(0, seconds, slice_len):
+        end = min(start + slice_len, seconds)
+        h, m, sec = start // 3600, (start % 3600) // 60, start % 60
+        prompt = TRANSCRIBE_PROMPT.format(
+            place=ns.place,
+            state=ns.state,
+            date=ns.date,
+            roster=", ".join(ns.roster or []) or "none on file",
+            start=f"{h}:{m:02d}:{sec:02d}",
+        )
+        body = {
+            "model": MODEL,
+            "background": True,
+            "generation_config": {"max_output_tokens": 65536},
+            "input": [
+                {
+                    "type": "video",
+                    "uri": f"https://www.youtube.com/watch?v={ns.video_id}",
+                    "processing": {
+                        "type": "static",
+                        "fps": FPS,
+                        "start_offset": f"{start}s",
+                        "end_offset": f"{end}s",
+                    },
+                },
+                {"type": "text", "text": prompt},
+            ],
+        }
+        r = httpx.post(
+            INTERACTIONS_URL,
+            headers={"x-goog-api-key": key, "Content-Type": "application/json"},
+            json=body,
+            timeout=120,
+        )
+        if r.status_code != 200:
+            logger.error(
+                "slice {}-{}: HTTP {}: {}", start, end, r.status_code, r.text[:400]
+            )
+            return 1
+        raw = _poll(r.json(), key, out_dir / f"transcribe-{stamp}-poll.json")
+        (out_dir / f"transcribe-{stamp}-{start:05d}-raw.json").write_text(
+            json.dumps(raw, indent=1)
+        )
+        text = "\n".join(
+            c.get("text", "")
+            for step in raw.get("steps", [])
+            if step.get("type") == "model_output"
+            for c in step.get("content") or []
+        )
+        u = raw.get("usage") or {}
+        tot_in += int(u.get("total_input_tokens") or 0)
+        tot_out += int(u.get("total_output_tokens") or 0) + int(
+            u.get("total_thought_tokens") or 0
+        )
+        n = sum(1 for ln in text.splitlines() if ln.count("|") >= 4)
+        logger.info(
+            "slice {}-{}s: {} turns, in={} out={}",
+            start,
+            end,
+            n,
+            u.get("total_input_tokens"),
+            u.get("total_output_tokens"),
+        )
+        lines.extend(ln for ln in text.splitlines() if ln.strip())
+    cost = round(tot_in * p["video_in"] / 1e6 + tot_out * p["out"] / 1e6, 4)
+    (out_dir / f"transcribe-{stamp}.txt").write_text("\n".join(lines))
+    try:
+        from llm.usage.calls import LLMCallUsage, record_llm_call
+
+        record_llm_call(
+            provider="gemini",
+            model=MODEL,
+            usage=LLMCallUsage(input_token_count=tot_in, output_token_count=tot_out),
+            is_ok=True,
+            api_mode="interactive",
+            stage="audio_transcribe",
+            video_id=ns.video_id,
+        )
+    except Exception as err:  # noqa: BLE001 - usage logging must never lose the paid reply
+        logger.warning("Usage row not written: {}", err)
+    words = sum(len(ln.split("|", 4)[-1].split()) for ln in lines if ln.count("|") >= 4)
+    print(
+        json.dumps(
+            {
+                "video_id": ns.video_id,
+                "turns": len(lines),
+                "words": words,
+                "input_tokens": tot_in,
+                "output_tokens": tot_out,
+                "cost_usd": cost,
+                "file": str(out_dir / f"transcribe-{stamp}.txt"),
+            },
+            indent=1,
+        )
+    )
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(
+        prog="python -m llm.gemini.audio_extract", description=__doc__.split("\n\n")[0]
+    )
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    s = sub.add_parser(
+        "smoke", help="one interactive request for one meeting, with a cost cap"
+    )
+    s.add_argument("--video-id", required=True)
+    s.add_argument(
+        "--minutes",
+        type=float,
+        required=True,
+        help="meeting length, for the estimate and the cap",
+    )
+    s.add_argument("--place", required=True)
+    s.add_argument("--state", required=True)
+    s.add_argument("--date", required=True)
+    s.add_argument(
+        "--roster", nargs="*", help="names of officials of the confirmed jurisdiction"
+    )
+    s.add_argument(
+        "--jev-hint", nargs="*", help="topics Jev flagged (non-binding hints)"
+    )
+    s.add_argument("--cap-usd", type=float, required=True)
+    t = sub.add_parser(
+        "transcribe", help="pass A: verbatim turns for the whole meeting, in slices"
+    )
+    t.add_argument("--video-id", required=True)
+    t.add_argument("--minutes", type=float, required=True)
+    t.add_argument("--slice-minutes", type=float, default=30)
+    t.add_argument("--place", required=True)
+    t.add_argument("--state", required=True)
+    t.add_argument("--date", required=True)
+    t.add_argument("--roster", nargs="*")
+    t.add_argument("--key", default="GEMINI_API_KEY_1")
+    t.add_argument("--cap-usd", type=float, required=True)
+    ns = ap.parse_args(argv)
+    if ns.cmd == "smoke":
+        return run_smoke(ns)
+    if ns.cmd == "transcribe":
+        return run_transcribe(ns)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
