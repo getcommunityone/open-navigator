@@ -151,6 +151,7 @@ function render(
   chrome: boolean,
   extra: Partial<TopicPlaces> = {},
   unitReadings: DataCenterUnitReadingsResponse = NO_UNIT_READINGS,
+  unitWindow: 'quarter' | 'year' | 'all' = 'quarter',
 ) {
   const qc = new QueryClient()
   qc.setQueryData(['us-atlas-counties-albers'], topo)
@@ -165,7 +166,8 @@ function render(
   } satisfies TopicPlaces)
   qc.setQueryData(['data-centers', 'site-points', 'AL'], [])
   qc.setQueryData(['data-centers', 'positions', 'by-place', 'AL'], { available: true, by_state: [], by_place: [], ...positions })
-  qc.setQueryData(['data-centers', 'unit-readings', 'AL'], unitReadings)
+  // #3036: cached per period, as `fetchWidening` returns it. No `?window=` in the link: the past 3 months.
+  qc.setQueryData(['topics', 'data-centers', 'unit-readings', 'AL', 'quarter'], { data: unitReadings, requested: 'quarter', window: unitWindow, widened: unitWindow !== 'quarter' })
   return renderToStaticMarkup(
     <QueryClientProvider client={qc}>
       <MemoryRouter>
@@ -280,18 +282,19 @@ describe('TopicCountyMap from the unit readings (#3006)', () => {
       by_place: [unitPlace('01001', { discussion_meetings: 4, public_comments: 40, comments_against: 30, comments_for: 4, comments_unclear: 6 })],
     }
     const html = render([place('01001')], older, true, {}, busy)
-    expect(html).toContain('The public mostly opposed data centers: 30 of 40 public comments')
+    // #3036: no `?window=` in the link, so the counts are the past 3 months and the title says so.
+    expect(html).toContain('The public mostly opposed data centers in the past 3 months: 30 of 40 public comments')
   })
 
   it('says meetings and public comments as separate counts, with the summary on its own line', () => {
     const html = render([place('01001')], older, true, {}, unit)
-    expect(html).toContain('5 meetings where data centers came up. 9 public comments: 6 against, 1 for, 2 with no clear side.')
+    expect(html).toContain('5 meetings where data centers came up in the past 3 months. 9 public comments: 6 against, 1 for, 2 with no clear side.')
     expect(html).toContain('Reported in Open Publica’s AI summary: 3 comments (2 against).')
   })
 
   it('says what is left out and what is not covered', () => {
     const html = render([place('01001')], older, true, {}, unit)
-    expect(html).toContain('2 more meetings used the words, but we could not confirm they were about data centers')
+    expect(html).toContain('2 more meetings in the past 3 months used the words, but we could not confirm they were about data centers')
     // The unplaced meeting is said once, by the map's own note.
     expect(html).toContain('data-unplaced="1"')
     expect(html).toContain('Not covered: industrial development boards, utility boards and state bodies. School board meetings are left out on purpose.')
@@ -307,5 +310,35 @@ describe('TopicCountyMap from the unit readings (#3006)', () => {
     const html = render([place('01001')], older, true)
     expect(html).not.toContain('data-testid="unit-reading-notes"')
     expect(html).toContain(`fill="${BOX_COLORS.for}"`)
+    // The period switch belongs to the unit readings: the older map counts all time and has none.
+    expect(html).not.toContain('data-window-switch')
+  })
+
+  it('has one period switch, pressed on the period the map shows (#3036)', () => {
+    const html = render([place('01001')], older, true, {}, unit)
+    expect(html).toContain('data-window-switch="quarter"')
+    expect(html).toMatch(/aria-pressed="true"[^>]*data-window="quarter"/)
+    expect(html).toMatch(/aria-pressed="false"[^>]*data-window="year"/)
+    expect(html).toContain('Past 3 months')
+    expect(html).toContain('Past year')
+    expect(html).toContain('All time')
+    expect(html).not.toContain('data-testid="unit-reading-widened"')
+  })
+
+  it('says so when the past 3 months held nothing and the past year is shown', () => {
+    const html = render([place('01001')], older, true, {}, unit, 'year')
+    expect(html).toContain('Nothing in the past 3 months — showing the past year.')
+    // The switch, the counts and the left-out line all name the period that is drawn, not the one asked for.
+    expect(html).toContain('data-window-switch="year"')
+    expect(html).toMatch(/aria-pressed="true"[^>]*data-window="year"/)
+    expect(html).toContain('5 meetings where data centers came up in the past year.')
+    expect(html).not.toContain('in the past 3 months.')
+  })
+
+  it('leaves the period unsaid for all time', () => {
+    const html = render([place('01001')], older, true, {}, unit, 'all')
+    expect(html).toContain('showing all time.')
+    expect(html).toContain('5 meetings where data centers came up. 9 public comments')
+    expect(html).toContain('2 more meetings used the words')
   })
 })

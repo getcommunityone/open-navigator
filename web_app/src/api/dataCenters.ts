@@ -493,20 +493,30 @@ export async function fetchDataCenterUnitReadings(params: { state: string }): Pr
   )
 }
 
-/** #3025: the same counts for any topic the unit readings cover (`GET /api/topics/{slug}/unit-readings`). */
+/**
+ * #3025, #3036: the same counts for any topic the unit readings cover, data centers included, for one period
+ * (`GET /api/topics/{slug}/unit-readings?window=`). `available` says whether the state has unit readings at any time;
+ * the counts and places cover `window` only, so a period with no meeting has zero counts and no places.
+ */
 export interface TopicUnitReadingsResponse extends DataCenterUnitReadingsResponse {
   topic_slug: string
   topic_id?: number | null
+  /** The period counted, by the day of the meeting: `quarter` (the past 92 days), `year` or `all`. */
+  window?: string
+  /** The first day of the period; null for all time. */
+  since?: string | null
 }
 
-export async function fetchTopicUnitReadings(params: { topic: string; state: string }): Promise<TopicUnitReadingsResponse> {
+export async function fetchTopicUnitReadings(params: { topic: string; state: string; window?: string }): Promise<TopicUnitReadingsResponse> {
   return withSpan(
     'topics.unit-readings.load',
     async (span) => {
-      const res = await api.get<TopicUnitReadingsResponse>(`/topics/${encodeURIComponent(params.topic)}/unit-readings`, { params: { state: params.state } })
+      const res = await api.get<TopicUnitReadingsResponse>(`/topics/${encodeURIComponent(params.topic)}/unit-readings`, {
+        params: { state: params.state, ...(params.window ? { window: params.window } : {}) },
+      })
       span.setAttribute('topics.unit_readings.available', res.data?.available === true)
       return res.data
     },
-    { 'topics.topic_slug': params.topic, 'topics.state_code': params.state },
+    { 'topics.topic_slug': params.topic, 'topics.state_code': params.state, 'topics.window': params.window ?? '' },
   )
 }

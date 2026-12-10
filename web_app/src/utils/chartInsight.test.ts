@@ -98,4 +98,16 @@ describe('pickInsight for a map', () => {
     const t = pickInsight({ subject: 'animal shelters', place: 'Alabama', totalMeetings: 449, officials: { meetings: 12 } }, { map: true })
     expect(t.title).toBe('Animal shelters came up in 449 meetings in Alabama')
   })
+  it('says the period the counts cover, and leaves all time unsaid (#3036)', () => {
+    const base3: InsightInput = { subject: 'short-term rentals', place: 'Alabama', totalMeetings: 12 }
+    expect(pickInsight({ ...base3, period: 'the past 3 months' }, { map: true }).title).toBe('Short-term rentals came up in 12 meetings in Alabama in the past 3 months')
+    expect(pickInsight({ ...base3, period: null }, { map: true }).title).toBe('Short-term rentals came up in 12 meetings in Alabama')
+    // A long title drops its "most in" clause, never the period.
+    const long = pickInsight({ ...base3, period: 'the past 3 months', topPlaces: ['Baldwin County', 'Jefferson County'] }, { map: true }).title
+    expect(long).toBe('Short-term rentals came up in 12 meetings in Alabama in the past 3 months')
+    const lean = pickInsight({ ...base3, period: 'the past year', lean: { unit: 'comments', against: 15, for: 5, other: 7 } }, { map: true })
+    expect(lean.title).toBe('More of the public opposed short-term rentals than supported it in the past year: 15 of 27 public comments (56%)')
+    expect(lean.support).toBe('15 of 27 public comments were against in the past year.')
+    expect(pickInsight({ subject: 'short-term rentals', place: 'Alabama', totalMeetings: 0, period: 'the past 3 months' }, { map: true }).title).toBe('Short-term rentals meetings · Alabama · the past 3 months')
+  })
 })

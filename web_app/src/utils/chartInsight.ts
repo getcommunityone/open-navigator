@@ -38,6 +38,11 @@ export interface InsightInput {
   /** The most-cited concern in the opposing or heated turns; `of` is how many such turns were read. Never a guess. */
   concern?: { label: string; count: number; of: number; basis: 'opposing' | 'heated' | 'objections' }
   topPlaces?: string[]
+  /**
+   * #3036: the period the counts cover, inside a sentence ("the past 3 months"). A lean, volume or plain title says it;
+   * absent or null means all time and nothing is added. A size for a period, never a trend.
+   */
+  period?: string | null
 }
 
 export interface Insight {
@@ -130,14 +135,16 @@ function leanFinding(i: InsightInput): Insight | null {
   const about = i.leanSubject ?? i.subject
   // #2275: "mostly" only for a clear majority (60% or more); a closer split says what it is, with the share.
   const pct = Math.round((n / total) * 100)
+  const when = i.period ? ` in ${i.period}` : ''
   let title = pct >= 60
-    ? `The public mostly ${verb} ${about}: ${fmt(n)} of ${fmt(total)} ${noun}`
-    : `More of the public ${side === 'against' ? 'opposed' : 'supported'} ${about} than ${side === 'against' ? 'supported' : 'opposed'} it: ${fmt(n)} of ${fmt(total)} ${noun} (${pct}%)`
-  let support = `${fmt(n)} of ${fmt(total)} ${noun} ${side === 'against' ? 'were against' : 'were for'}.`
+    ? `The public mostly ${verb} ${about}${when}: ${fmt(n)} of ${fmt(total)} ${noun}`
+    : `More of the public ${side === 'against' ? 'opposed' : 'supported'} ${about} than ${side === 'against' ? 'supported' : 'opposed'} it${when}: ${fmt(n)} of ${fmt(total)} ${noun} (${pct}%)`
+  let support = `${fmt(n)} of ${fmt(total)} ${noun} ${side === 'against' ? 'were against' : 'were for'}${when}.`
   const c = i.concern
   if (side === 'against' && c && c.count >= MIN_MEETINGS && c.of > 0 && c.count / c.of >= 0.3) {
     const withCause = `${cap(i.subject)}: ${verb} in ${fmt(n)} of ${fmt(total)} ${noun}; ${c.label} leads the complaints`
-    if (withCause.length <= MAX_TITLE) title = withCause
+    // The cause title has no room for a period, so it is used only for all time.
+    if (!i.period && withCause.length <= MAX_TITLE) title = withCause
     support += ` ${cap(c.label)} is the top concern in ${fmt(c.count)} of ${fmt(c.of)} ${c.basis} turns read.`
   }
   return { kind: 'lean', title, support }
@@ -147,7 +154,8 @@ function volumeFinding(i: InsightInput): Insight | null {
   const n = i.totalMeetings ?? 0
   if (n <= 0) return null
   const where = i.topPlaces && i.topPlaces.length > 1 ? `, most in ${i.topPlaces.slice(0, 2).join(' and ')}` : ''
-  return { kind: 'volume', title: i.place === 'the United States' ? `${cap(i.subject)} came up in ${meetingsWord(n)} nationwide` : `${cap(i.subject)} came up in ${meetingsWord(n)} in ${i.place}${where}`, support: null }
+  const when = i.period ? ` in ${i.period}` : ''
+  return { kind: 'volume', title: i.place === 'the United States' ? `${cap(i.subject)} came up in ${meetingsWord(n)} nationwide${when}` : `${cap(i.subject)} came up in ${meetingsWord(n)} in ${i.place}${when}${where}`, support: null }
 }
 
 /** Shortens a title to ~90 characters by dropping its trailing clause (after ";" or ", most in"), never mid-number. */
@@ -171,7 +179,7 @@ export function pickInsight(input: InsightInput, opts: { map?: boolean } = {}): 
     const hit = f(input)
     if (hit) return { ...hit, title: fit(hit.title) }
   }
-  return { kind: 'none', title: `${cap(input.subject)} meetings · ${input.place}`, support: null }
+  return { kind: 'none', title: `${cap(input.subject)} meetings · ${input.place}${input.period ? ` · ${input.period}` : ''}`, support: null }
 }
 
 /**

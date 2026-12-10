@@ -66,6 +66,9 @@ describe('the lines under the map (#3006)', () => {
     expect(unitReadingCountsLine(counts({ discussion_meetings: 1, public_comments: 1, comments_against: 1 }))).toBe('1 meeting where data centers came up. 1 public comment: 1 against.')
     expect(unitReadingCountsLine(counts({ discussion_meetings: 2 }))).toBe('2 meetings where data centers came up. No public comment about them is on record.')
     expect(unitReadingCountsLine(counts({}))).toBeNull()
+    // #3036: the period the counts cover is said with them; all time (null) is left unsaid.
+    expect(unitReadingCountsLine(counts({ discussion_meetings: 2 }), undefined, 'the past 3 months')).toBe('2 meetings where data centers came up in the past 3 months. No public comment about them is on record.')
+    expect(unitReadingCountsLine(counts({ discussion_meetings: 1, public_comments: 1, comments_against: 1 }), undefined, 'the past year')).toBe('1 meeting where data centers came up in the past year. 1 public comment: 1 against.')
     expect(unitReadingCountsLine(null)).toBeNull()
   })
 

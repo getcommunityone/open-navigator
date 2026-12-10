@@ -180,6 +180,11 @@ interface Props {
   /** Lines said beside the map, above the layer note (#3006): the scope's counts in plain words. Shown with the side panel. */
   scopeNotes?: ReactNode
   /**
+   * #3036: the period the places count, inside a sentence ("the past 3 months"). The title and the caption say it, so the
+   * label always matches the filter. Null or absent: all time, and nothing is added.
+   */
+  period?: string | null
+  /**
    * #3006: the `speakers_*` counts are public comments from the unit readings, not speakers, so the title and notes say
    * "public comments". `unsortedComments` are the public comments whose side could not be told: they have no colour and
    * are counted in the title's total, so a share is never taken of the sorted comments alone.
@@ -228,7 +233,7 @@ const norm = (s?: string | null) => (s ?? '').trim().toLowerCase()
  * toward the county the API names (`county_geoid`); one with none is placed in the county its coordinates fall in. The page's national -> state zoom
  * is one eased flight (utils/heroZoom). United States broadens back to the national map.
  */
-export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel, byPlace, onPickState, labelledBy, passages, cardSlot = null, onDrill, onDrillStart, onTown, meetingsTopic, subject, positions, unplacedMeetings = 0, leanSubject, countsAre = 'speakers', unsortedComments = 0, chrome = true, insightExtras, positionReading = null, compareControl = null, readingNotes = null, scopeNotes = null, sites = null, sitesPending = false, layer: askedLayer = null, onLayer, cameraLayer = false, healthLayer = false, unplacedSplit = null, locationsLayer = null }: Props) {
+export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel, byPlace, onPickState, labelledBy, passages, cardSlot = null, onDrill, onDrillStart, onTown, meetingsTopic, subject, positions, unplacedMeetings = 0, leanSubject, countsAre = 'speakers', unsortedComments = 0, chrome = true, insightExtras, positionReading = null, compareControl = null, readingNotes = null, scopeNotes = null, period = null, sites = null, sitesPending = false, layer: askedLayer = null, onLayer, cameraLayer = false, healthLayer = false, unplacedSplit = null, locationsLayer = null }: Props) {
   const requestedLayer = ownLayer(askedLayer, cameraLayer ? 'cameras' : healthLayer ? 'health' : locationsLayer)
   // #2675: the homelessness story's locations are shelters, drawn with the same site marks and clusters.
   const shelterLayer = locationsLayer === 'shelters'
@@ -744,6 +749,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     // With a chosen question the lean finding names it ("mostly supported plans to adopt camping rules"), not the topic (#2123).
     leanSubject: positionReading?.question ? `plans to ${positionReading.question.trim()}` : leanSubject,
     place: stateName,
+    period,
     totalMeetings: stateMeetings,
     topPlaces: topCounties.length > 1 ? topCounties.map((c) => `${c} County`) : [],
     years: insightExtras?.years,
@@ -753,7 +759,8 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     // A Jev reading (v4 positionReading or v1 positions) counts meetings, never speakers (#2123).
     lean: speakersOf(leanSum) > 0 ? { unit: positions || positionReading ? 'meetings' : countsAre, against: leanSum.speakers_against, for: leanSum.speakers_for, other: leanSum.speakers_neutral + leanSum.speakers_question + (countsAre === 'comments' ? Math.max(0, unsortedComments) : 0) } : undefined,
   }, { map: true })
-  const title = insight.kind === 'none' ? `${subjectCap} meetings by county · ${stateName}` : insight.title
+  const periodTail = period ? ` · ${period}` : ''
+  const title = insight.kind === 'none' ? `${subjectCap} meetings by county · ${stateName}${periodTail}` : insight.title
   const caption =
     shown === 'sites'
       ? shelterLayer
@@ -761,7 +768,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
         : jobLayer
           ? `American Job Centers, U.S. Department of Labor · ${stateName}`
           : `Data center sites from open inventories, by status · ${stateName}`
-      : `${subjectCap} meetings by county · ${stateName}`
+      : `${subjectCap} meetings by county · ${stateName}${periodTail}`
   // The key (#1409): every colour and shape drawn, from the same constants the dots use.
   const anySide = stances.size > 0 || captions.size > 0 || leanCounties > 0
   const sideWords = positions

@@ -142,15 +142,26 @@ def _counts(row: dict[str, Any]) -> dict[str, int]:
     return {f: int(row.get(f) or 0) for f in COUNT_FIELDS}
 
 
-def shape_unit_readings(state_code: str, rows: list[Any] | None) -> DataCenterUnitReadingsResponse:
-    """The response for one state from its ``data_center_place_reading`` rows. ``rows`` is None when the table can't be
-    read. A state is available only when some row counts a meeting or a comment; a place is listed only when data
-    centers came up at one of its meetings."""
+def shape_unit_readings(
+    state_code: str, rows: list[Any] | None, *, any_time: bool | None = None
+) -> DataCenterUnitReadingsResponse:
+    """The response for one state from its place rows (``data_center_place_reading``, or a topic's rows for a period).
+    ``rows`` is None when the table can't be read. A state is available only when some row counts a meeting or a
+    comment; a place is listed only when the topic came up at one of its meetings.
+
+    ``any_time`` (#3036) is for rows that count a period: whether the state has unit readings at any time. When it is
+    given it decides ``available``, so a period with no meeting answers with zero counts and no places, and is never
+    mistaken for a state the readings don't cover."""
     records = [dict(r) for r in rows or []]
     if not records:
         return DataCenterUnitReadingsResponse(state_code=state_code)
     totals = {f: sum(int(r.get(f) or 0) for r in records) for f in COUNT_FIELDS}
-    if totals["discussion_meetings"] + totals["meetings_unclear"] + totals["summary_comments"] == 0:
+    has_readings = (
+        any_time
+        if any_time is not None
+        else totals["discussion_meetings"] + totals["meetings_unclear"] + totals["summary_comments"] > 0
+    )
+    if not has_readings:
         return DataCenterUnitReadingsResponse(state_code=state_code, state=records[0].get("state"))
     unplaced = next((r for r in records if r["place_key"] == UNPLACED_KEY), None)
     places = [

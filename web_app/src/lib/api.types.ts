@@ -1850,16 +1850,19 @@ export interface paths {
         };
         /**
          * Topic Unit Readings
-         * @description A state's map numbers for one topic from the unit readings: meetings where the topic came up, and public comments
-         *     about it (for, against, asked a question, no side, unclear), per government.
+         * @description A state's map numbers for one topic and one period from the unit readings: meetings where the topic came up, and
+         *     public comments about it (for, against, asked a question, no side, unclear), per government.
          *
          *     The two are separate counts. Comments reported in Open Publica's AI summary have their own line and are never
          *     added to the public comments. A meeting that matches no county is in ``unplaced`` and in no place. A speaker is
          *     counted as public only with evidence (an introduction, a chair's call or an opened comment section), and a reading
          *     below 0.8 is unclear, never neutral. What "for" and "against" mean depends on the topic.
          *
+         *     ``available`` says whether the topic has unit readings in the state at any time. The counts cover ``window`` only:
+         *     a period with no meeting has zero counts and no places.
+         *
          *     Example:
-         *         GET /api/topics/short-term-rentals/unit-readings?state=AL
+         *         GET /api/topics/short-term-rentals/unit-readings?state=AL&window=year
          */
         get: operations["topic_unit_readings_api_topics__topic_slug__unit_readings_get"];
         put?: never;
@@ -6406,6 +6409,11 @@ export interface components {
              * @description When the latest paid reading behind these counts was made.
              */
             last_read_at?: string | null;
+            /**
+             * Since
+             * @description The first day of the period; null for all time.
+             */
+            since?: string | null;
             /** State */
             state?: string | null;
             /** State Code */
@@ -6424,6 +6432,12 @@ export interface components {
             totals?: components["schemas"]["UnitReadingCounts"] | null;
             /** @description The state's meetings that match no county, and their comments. In the totals, in no place and in no county. Null when every meeting is placed. */
             unplaced?: components["schemas"]["UnitReadingCounts"] | null;
+            /**
+             * Window
+             * @description The period the counts cover, by the day of the meeting: quarter (the past 92 days), year (the past 366 days) or all (every meeting, including one with no known date).
+             * @default quarter
+             */
+            window: string;
         };
         /** TypeFacet */
         TypeFacet: {
@@ -9834,6 +9848,8 @@ export interface operations {
             query: {
                 /** @description 2-letter state code. */
                 state: string;
+                /** @description The period to count, by the day of the meeting: quarter (the default, the past 92 days), year (the past 366 days) or all. */
+                window?: string;
             };
             header?: never;
             path: {

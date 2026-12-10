@@ -193,6 +193,49 @@ Units held back as possibly a minor's words, never sent and never counted: licen
 homelessness 54, traffic safety 61, short-term rentals 73, jobs 187. Of these, 164 are windows: until the review of
 this work a window was the one unit kind that skipped the check, and none had been sent.
 
+## The period on the map
+
+Since 10 December 2026 ([#3036](https://github.com/getcommunityone/open-navigator/issues/3036), the owner's ask) a map
+drawn from the unit readings counts a period, by the day of the meeting. One switch on the map sets it:
+
+| Switch | `?window=` | Meetings counted |
+| --- | --- | --- |
+| Past 3 months (the default) | absent, or `quarter` | Dated in the past 92 days |
+| Past year | `year` | Dated in the past 366 days |
+| All time | `all` | Every meeting read, including one whose date is not known |
+
+The days are the ones the home cards use (`/api/lenses`). The map's title, the counts line beside it and the API
+response all name the period shown; all time is left unsaid. A period with no place to draw widens to the next one and
+says so ("Nothing in the past 3 months — showing the past year."), as the home cards do
+([#1877](https://github.com/getcommunityone/open-navigator/issues/1877)). The switch is then pressed on the period
+that is drawn, not the one asked for. The switch shows with the Comments layer; a locations layer is not dated.
+
+Why a period: before 2024 about half of Alabama's meetings on six of the seven topics are LocalView text with no
+timestamps, which the comment splitter can't read ([#2996](https://github.com/getcommunityone/open-navigator/issues/2996)),
+so the all-time count mixes years where a public comment can be found with years where it can't. Every recording dated
+in the past 3 months is timed.
+
+Alabama on 10 December 2026, meetings where the topic came up and public comments, by period:
+
+| Topic | Past 3 months | Past year | All time |
+| --- | --- | --- | --- |
+| Traffic safety | 17 meetings, 1 comment | 75, 7 | 325, 18 |
+| Homelessness and shelters | 13, 0 | 48, 4 | 177, 7 |
+| Short-term rentals | 12, 3 | 33, 27 | 122, 43 |
+| License plate readers | 11, 19 | 20, 22 | 31, 22 |
+| Jobs and workforce | 8, 0 | 46, 2 | 216, 4 |
+| Data centers | 7, 1 | 37, 101 | 46, 101 |
+| Access to health care | 7, 0 | 17, 0 | 88, 2 |
+
+A count for a period is a size, not a trend: nothing here says a topic is rising or falling
+([Trend measures](./trend-measures.md)). A meeting with no known date is in "All time" only. In Alabama that is 599 of
+the 2,571 topic and meeting rows, most of them LocalView recordings.
+
+The recent months are thin for a second reason, which the period does not fix: we hold a transcript for 159 of
+Alabama's YouTube recordings dated since 10 September 2026 and 152 of its Open Publica meetings. Of the topic and
+meeting pairs in those transcripts that say a topic's words, 27 are not yet in `topic_transcript_link` (it was built
+before they were loaded) and so are not on the maps.
+
 ## How to run it
 
 ```bash
@@ -230,12 +273,19 @@ run. To add a topic: add its questions to `TOPICS`, its words for the map to `un
 | Intermediate | `int_topic_reading__passage` | One row per topic, recording and passage. Holds the words; never served |
 | Intermediate | `int_topic_reading__meeting` | One row per topic and meeting: did the topic come up, and where it counts |
 | Gold | `topic_unit_reading` | One row per unit of a read meeting: what it counts as. No words, no names |
-| Gold | `topic_place_reading` | One row per topic, state and place, or `unplaced`. The map's numbers. A topic and state is here only once its units were read and its topic gate passed |
-| API | `GET /api/topics/{topic_slug}/unit-readings?state=` | The topic's totals for the state, the unplaced meetings, and one row per place |
+| Gold | `topic_place_reading` | One row per topic, state and place, or `unplaced`. The all-time numbers. A topic and state is here only once its units were read and its topic gate passed |
+| Gold | `topic_meeting_reading` | One row per topic and meeting read (#3036): its date, its place, whether the topic came up, and its comment counts. No words, no names. The map's numbers for a period are sums of these rows |
+| API | `GET /api/topics/{topic_slug}/unit-readings?state=&window=` | The topic's totals for the state and the period, the unplaced meetings, and one row per place. `window` is `quarter` (the default), `year` or `all`; the response says which, and its first day (`since`) |
 
-The bronze tables are the data center page's, with a `topic_slug` on every row. `topic_place_reading` counts Open
-Publica meetings, so it is published to the local `public` schema for the API and is empty in the Neon build, like
-`data_center_place_reading`. `GET /api/data-centers/unit-readings` is unchanged.
+The bronze tables are the data center page's, with a `topic_slug` on every row. `topic_place_reading` and
+`topic_meeting_reading` count Open Publica meetings, so they are published to the local `public` schema for the API
+and are empty in the Neon build, like `data_center_place_reading`.
+
+The API reads `topic_meeting_reading` for every period. dbt test `assert_topic_meeting_reading_adds_up_to_places`
+holds its sums to `topic_place_reading` count for count, so `window=all` is the place table's number. `available` in
+the response says whether the topic has unit readings in the state at any time; a period with no meeting answers with
+zero counts and no places, and is never taken for a state the readings don't cover. The map asks this route for every
+topic, data centers included. `GET /api/data-centers/unit-readings` is unchanged and counts all time.
 
 ## Decisions
 
@@ -254,6 +304,10 @@ Publica meetings, so it is published to the local `public` schema for the API an
   the comments' agreement while confirming most of the meetings.
 - **A topic that is cut into units but not read keeps its earlier map.** Without this, every one of its meetings
   would be "unclear" and the map would go blank until the reading ran.
+- **The past 3 months first (owner, 10 December 2026).** The map opens on the period where every recording is timed.
+  The reader widens it; the map never widens silently, and it never shows an all-time count under a period's label.
+- **A period is a sum of meetings, checked against the all-time table.** One meeting-grain table serves every period,
+  so there is no second set of counting rules to drift from the first.
 - **The topic bar's words, not new ones.** A topic's recordings are the ones its curated keywords already link. A
   recording that discusses the topic without those words is not found.
 

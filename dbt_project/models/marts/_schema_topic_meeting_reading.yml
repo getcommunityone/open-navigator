@@ -1,0 +1,127 @@
+version: 2
+
+models:
+  - name: topic_meeting_reading
+    description: >
+      #3036: the unit readings per meeting, so a topic map can count a period (the past three months, the past year,
+      all time). One row per topic_slug + video_id: a meeting read for the topic, with what the readings established
+      (discussion) and the meeting's public comment counts. The same meetings, rules and counts as
+      topic_place_reading, one step before they are added up per place: a place's row there is the sum of its meetings
+      here (test assert_topic_meeting_reading_adds_up_to_places). A meeting with no known date is in no dated period,
+      only in all time. Counts only: no words and no names. Local only (no 'serving' tag): it counts Open Publica
+      meetings.
+    config:
+      materialized: table
+      contract:
+        enforced: true
+      tags: ['marts', 'unit_readings']
+      indexes:
+        - columns: [topic_slug, state_code, meeting_date]
+    constraints:
+      - type: primary_key
+        columns: [topic_slug, video_id]
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [topic_slug, video_id]
+    columns:
+      - name: topic_slug
+        description: "The topic (curated_topics.query_id), e.g. short-term-rentals."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - relationships:
+              to: ref('curated_topics')
+              field: query_id
+      - name: topic_id
+        description: "curated_topics.topic_id of the topic."
+        data_type: integer
+      - name: video_id
+        description: "The recording: a YouTube video id, or 'openpublica:<meeting_id>' for an Open Publica meeting."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: source
+        description: "Where the recording's words come from: youtube or openpublica."
+        data_type: text
+        data_tests:
+          - accepted_values:
+              values: ['youtube', 'openpublica']
+      - name: state_code
+        description: "2-letter state code."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: state
+        description: "Full state name."
+        data_type: text
+      - name: meeting_date
+        description: "The day of the meeting; null when it is not known (a source date in the future is unknown, #472)."
+        data_type: date
+      - name: place_key
+        description: "A jurisdiction_id, or 'unplaced' when the meeting matches no county."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: jurisdiction_id
+        description: "The government; null when the meeting is unplaced."
+        data_type: text
+        data_tests:
+          - relationships:
+              to: ref('jurisdictions')
+              field: jurisdiction_id
+      - name: jurisdiction_name
+        data_type: text
+      - name: jurisdiction_type
+        data_type: text
+      - name: county_geoid
+        description: "5-digit geoid of the county the meeting counts toward; null when unplaced."
+        data_type: text
+      - name: discussion
+        description: "confirmed: the topic came up (a unit is about it at 0.8 or more). unclear: the meeting used the words, but that the topic came up is not established. not_topic: read as not about the topic."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - accepted_values:
+              values: ['confirmed', 'unclear', 'not_topic']
+      - name: public_comments
+        description: "Comments by members of the public about the topic at this meeting. Equals the five groups added up. Zero unless the meeting is confirmed."
+        data_type: integer
+      - name: comments_for
+        data_type: integer
+      - name: comments_against
+        data_type: integer
+      - name: comments_question
+        description: "Public comments that took no clear side and asked a question."
+        data_type: integer
+      - name: comments_neutral
+        description: "Public comments that raised concerns or took no position, and asked no question."
+        data_type: integer
+      - name: comments_unclear
+        description: "Public comments whose side Jev could not tell at 0.8, or whose kind's side is below the gate."
+        data_type: integer
+      - name: public_questions
+        description: "Public comments that ask a question, whatever their side (overlaps the for and against groups)."
+        data_type: integer
+      - name: passages_role_unknown_or_official
+        description: "Stretches where the topic came up and the speaker is not established as public (unknown, an official or staff)."
+        data_type: integer
+      - name: summary_comments
+        description: "Comments reported in Open Publica's AI summary of this meeting. Never part of public_comments."
+        data_type: integer
+      - name: summary_for
+        data_type: integer
+      - name: summary_against
+        data_type: integer
+      - name: summary_neutral
+        data_type: integer
+      - name: summary_unclear
+        data_type: integer
+      - name: last_read_at
+        description: "When the meeting's latest paid reading was made; null when none of its units counts."
+        data_type: timestamp with time zone

@@ -12,7 +12,10 @@ import { keepSameMap } from '../../utils/keepSameMap'
 import { useInsightYears } from '../chart/useInsightYears'
 import { useInsightHeatConcern } from '../chart/useInsightHeatConcern'
 import type { MapPassage } from './StoryDotMap'
-import { fetchDataCenterPositions, fetchDataCenterSitePoints, fetchDataCenterUnitReadings, fetchTopicUnitReadings } from '../../api/dataCenters'
+import { fetchDataCenterPositions, fetchDataCenterSitePoints, fetchTopicUnitReadings } from '../../api/dataCenters'
+import { fetchWidening, widenedNote } from '../../utils/homeWindow'
+import { isMapWindow, parseMapWindow, periodWords, withMapWindow, type MapWindow } from './mapWindow'
+import WindowSwitch from './WindowSwitch'
 import UnitReadingNotes from './UnitReadingNotes'
 import { placedUnclearComments, unitReadingPlaces, unplacedDiscussionMeetings } from './unitReadingPlaces'
 import { unitReadingWords } from './unitReadingTopics'
@@ -171,15 +174,23 @@ export default function TopicCountyMap({
     staleTime: 5 * 60_000,
     retry: 1,
   })
-  // #3006, #3025: a state with unit readings for the topic draws from them: meetings where the topic came up shade the
+  // #3006, #3025: a state with unit readings for the topic draws from them (one route for every topic, #3036): meetings where the topic came up shade the
   // counties, and public comments (public only with evidence, a side only where the reading was sure) colour them. A
   // topic the unit readings don't cover is never asked; a state without them, or a failed request, keeps the map below.
   const unitWords = unitReadingWords(topicSlug)
+  // #3036: the unit readings count a period, by the day of the meeting: the past 3 months unless the link's `?window=`
+  // asks for the past year or all time (replace, as the layer: Back leaves the page, not the period).
+  const win = parseMapWindow(params)
+  const onWindow = (w: MapWindow) => setParams((prev) => withMapWindow(prev, w), { replace: true })
+  const unitSlug = topicSlug ?? ''
   const unitReadings = useQuery({
-    // Data centers keep their first key: other views of the same state share its cached answer.
-    queryKey: isDc ? ['data-centers', 'unit-readings', stateCode] : ['topics', topicSlug ?? '', 'unit-readings', stateCode],
-    queryFn: () => (isDc ? fetchDataCenterUnitReadings({ state: stateCode }) : fetchTopicUnitReadings({ topic: topicSlug ?? '', state: stateCode })),
+    queryKey: ['topics', unitSlug, 'unit-readings', stateCode, win],
+    // A period with no place to draw widens to the next one (past 3 months, past year, all time), as the home cards do
+    // (#1877), and the map says which period it shows. A state the readings don't cover is not empty: it is asked once.
+    queryFn: () => fetchWidening(win, (w) => fetchTopicUnitReadings({ topic: unitSlug, state: stateCode, window: w }), (d) => d.available && d.by_place.length === 0),
     enabled: unitWords != null,
+    // Another period is the same map with other counts: it stays on screen (dimmed below) while the new one loads.
+    placeholderData: (prev, prevQuery) => (prevQuery?.queryKey[1] === unitSlug && prevQuery?.queryKey[3] === stateCode ? prev : undefined),
     staleTime: 5 * 60_000,
     retry: 1,
   })
@@ -189,9 +200,16 @@ export default function TopicCountyMap({
   // that note would be false when the places exist and the request only timed out.
   if (places.isError) return <MapSkeleton fit aspect={aspect} label={`Loading the map of ${scopeLabel}`} error onRetry={() => void places.refetch()} />
   const data = places.data
-  const unitRows = unitWords ? unitReadingPlaces(unitReadings.data) : null
-  if (unitRows)
+  const unitData = unitReadings.data?.data
+  const unitRows = unitWords ? unitReadingPlaces(unitData) : null
+  if (unitRows) {
+    // The period the map shows, which is the one asked for unless it held nothing and a wider one was drawn. The switch,
+    // the title and the counts all say this one.
+    const shownWindow: MapWindow = isMapWindow(unitReadings.data?.window) ? unitReadings.data.window : win
+    const period = periodWords(shownWindow)
+    const widened = unitReadings.data ? widenedNote(unitReadings.data.requested, unitReadings.data.window, unitReadings.data.widened) : null
     return (
+      <div className="transition-opacity duration-200" style={{ opacity: unitReadings.isPlaceholderData ? 0.6 : 1 }} aria-busy={unitReadings.isPlaceholderData || undefined} data-map-window={shownWindow}>
       <StoryCountyMap
         stateCode={stateCode}
         scopeCity={scopeCity}
@@ -201,9 +219,10 @@ export default function TopicCountyMap({
         // meetings include ones these readings leave out, so they are not mixed into it. For the same reason a county
         // click lists its towns but not the older meetings list (no `meetingsTopic`).
         unplacedSplit={null}
-        unplacedMeetings={unplacedDiscussionMeetings(unitReadings.data)}
+        unplacedMeetings={unplacedDiscussionMeetings(unitData)}
         countsAre="comments"
-        unsortedComments={placedUnclearComments(unitReadings.data)}
+        unsortedComments={placedUnclearComments(unitData)}
+        period={period}
         subject={subject}
         leanSubject={unitWords?.leanSubject}
         sites={topicSites(topicSlug, locations.data)}
@@ -214,9 +233,11 @@ export default function TopicCountyMap({
         healthLayer={topicSlug === HEALTH_SLUG}
         locationsLayer={isDc ? 'sites' : topicSlug === CAMERAS_SLUG ? 'cameras' : isShelters ? 'shelters' : isJobs ? 'jobs' : null}
         positionReading={null}
-        compareControl={null}
-        scopeNotes={<UnitReadingNotes data={unitReadings.data} part="counts" topicSlug={topicSlug} />}
-        readingNotes={<UnitReadingNotes data={unitReadings.data} part="method" topicSlug={topicSlug} />}
+        // The map's one menu here is the period (#3036), in the slot the Compare menu has on other maps. It shows with
+        // the Comments layer; a locations layer (sites, cameras) is not dated.
+        compareControl={<WindowSwitch window={shownWindow} onWindow={onWindow} />}
+        scopeNotes={<UnitReadingNotes data={unitData} part="counts" topicSlug={topicSlug} period={period} widened={widened} />}
+        readingNotes={<UnitReadingNotes data={unitData} part="method" topicSlug={topicSlug} period={period} />}
         passages={passages}
         cardSlot={cardSlot}
         labelledBy={labelledBy}
@@ -226,7 +247,9 @@ export default function TopicCountyMap({
         onTown={onTown}
         chrome={chrome}
       />
+      </div>
     )
+  }
   if (!data || !data.available || data.by_place.length === 0) {
     // #2229: a camera topic still has its camera locations where no meeting can be placed on a county.
     if (topicSlug === CAMERAS_SLUG) return <CameraLayerFrame stateCode={stateCode} scopeLabel={scopeLabel} controls={null} note={layerNote({ layer: 'cameras', fellBack: true })} />

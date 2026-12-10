@@ -83,11 +83,12 @@ export function placedUnclearComments(data: DataCenterUnitReadingsResponse | nul
  * or took no position, 19 with no clear side." The two counts are separate sentences and are never added. A group with
  * none is left out. "Neutral" is both of Jev's answers that are not a side: concerns only, and no position.
  */
-export function unitReadingCountsLine(t: UnitReadingCounts | null | undefined, words: UnitReadingTopicWords = DATA_CENTERS_UNIT_WORDS): string | null {
+export function unitReadingCountsLine(t: UnitReadingCounts | null | undefined, words: UnitReadingTopicWords = DATA_CENTERS_UNIT_WORDS, period: string | null = null): string | null {
   if (!t) return null
   const meetings = count(t.discussion_meetings)
   if (!meetings) return null
-  const head = `${things(meetings, 'meeting', 'meetings')} where ${words.subject} came up.`
+  // #3036: the period the counts cover ("in the past 3 months") is said with them; all time is left unsaid.
+  const head = `${things(meetings, 'meeting', 'meetings')} where ${words.subject} came up${period ? ` in ${period}` : ''}.`
   const comments = count(t.public_comments)
   if (!comments) return `${head} No public comment about ${words.plural ? 'them' : 'it'} is on record.`
   const parts = [
@@ -116,10 +117,10 @@ export function unitReadingSummaryLine(t: UnitReadingCounts | null | undefined):
  * Meetings that used the words but could not be confirmed as being about data centers: left out of the count, and said so.
  * Null with none. (Meetings matching no county are said by the map's own "couldn't be placed" note.)
  */
-export function unitReadingLeftOutLine(data: DataCenterUnitReadingsResponse | null | undefined, words: UnitReadingTopicWords = DATA_CENTERS_UNIT_WORDS): string | null {
+export function unitReadingLeftOutLine(data: DataCenterUnitReadingsResponse | null | undefined, words: UnitReadingTopicWords = DATA_CENTERS_UNIT_WORDS, period: string | null = null): string | null {
   const unclear = count(data?.totals?.meetings_unclear)
   if (!unclear) return null
-  return `${things(unclear, 'more meeting', 'more meetings')} used the words, but we could not confirm ${unclear === 1 ? 'it was' : 'they were'} about ${words.subject}, so ${unclear === 1 ? 'it is' : 'they are'} not counted.`
+  return `${things(unclear, 'more meeting', 'more meetings')}${period ? ` in ${period}` : ''} used the words, but we could not confirm ${unclear === 1 ? 'it was' : 'they were'} about ${words.subject}, so ${unclear === 1 ? 'it is' : 'they are'} not counted.`
 }
 
 /** What this map does not cover, and what is left out on purpose (#3006). */
