@@ -31,7 +31,8 @@ questions." Also: "we also need to get the body out of the jurisdiction and conf
   This reverses the 12-07 "no Gemini" rule. It works in **two passes**, after the 12-10 smoke test (section 4c):
   - **Pass 1:** `gemini-3.1-flash-lite` turns the whole meeting into a verbatim diarized transcript, from the public
     YouTube URL at one frame every 20 seconds, in 30-minute slices.
-  - **Pass 2:** a text model reads that stored transcript for the summary, votes and sides.
+  - **Pass 2:** Claude Haiku 5.5 reads that stored transcript for the summary, votes and sides (owner, 2026-12-10:
+    Claude, not Gemini, for Pass 2, on the discounted Claude credit). Sonnet 5.5 re-runs only the meetings Haiku fails.
   - Every Gemini transcript is checked against **comparison transcripts**: YouTube captions, and Open Publica where
     available. The same accuracy gates decide what reaches a map.
 - **Every topic has at least one place to map** (a locations layer, such as data center sites for data centers or
@@ -473,15 +474,20 @@ The comparison transcripts are used to:
 - **The summary can't contradict the votes.** The `outcome` shown with a summary is derived in code from the `votes`
   array, not taken from the model's prose. A summary that states an outcome different from the derived one fails G13
   and is regenerated once.
-- **Model: run both on the pilot and keep the one that scores better on G7 and G13.** Costs at about 34k in / 4k out
-  per meeting (verified prices; 3.8 Flash rates double on 2027-01-01):
+- **Model: Claude Haiku 5.5 (owner, 2026-12-10).** Pass 2 is reading and quoting from text we already hold, which
+  Haiku does well and cheaply. A meeting goes to Sonnet 5.5 only when Haiku's answer fails a check made in code: a side
+  quote not found in its turn (G7), a summary that contradicts the votes (G13), or JSON that doesn't parse. The pilot
+  reports how many meetings needed Sonnet; if it is more than 1 in 5, we look again. Costs at about 34k in / 4k out
+  per meeting (verified prices, 12-10):
 
-  | Pass 2 model | Interactive | Batch | Note |
+  | Pass 2 model | Interactive | Batch | Use |
   | --- | --- | --- | --- |
-  | `claude-haiku-5-5` | $0.0054 | $0.0027 | Paid from the Claude credit, which is used up until about Dec 29 (reported) |
-  | `gemini-3.8-flash` | $0.040 | $0.020 | Billed to a Gemini key. The pasted review's choice for fewer contradictions. |
-  | `gemini-3.1-flash-lite` | $0.0145 | $0.0073 | Contradicted itself in the one-shot test, so not used for Pass 2 |
+  | `claude-haiku-5-5` | $0.0054 | $0.0027 | Every meeting |
+  | `claude-sonnet-5-5` | $0.108 | $0.054 | Only meetings Haiku fails |
 
+  Gemini 3.8 Flash was considered and dropped: about 7 times Haiku's cost, and its rates double on 2027-01-01. Gemini
+  3.1 Flash-Lite contradicted itself in the one-shot test. If the Claude credit runs out, Pass 2 waits for it: the
+  stored Pass 1 transcript is not paid for again.
 - **Pay once:** a new topic or sub-question later re-runs only Pass 2 on stored text.
 
 ### Cost per meeting and runs
@@ -497,8 +503,8 @@ known length, SQL 12-10):
 | Pass 0 comparison transcripts (stored captions and Open Publica) | $0 | $0 |
 | Pass 1 Gemini transcript | about $0.062 | about $0.031 |
 | Pass 2 with Haiku 5.5 (about 20k in / 4k out) | about $0.004 | about $0.002 |
-| Pass 2 with Gemini 3.8 Flash (rates double on 2027-01-01) | about $0.030 | about $0.015 |
-| **Total** | **about $0.066 to $0.092** | **about $0.033 to $0.046** |
+| Sonnet 5.5 re-runs, if 1 in 10 meetings fails Haiku's checks (about $0.08 / $0.04 each) | about $0.008 | about $0.004 |
+| **Total** | **about $0.066 to $0.074** | **about $0.033 to $0.037** |
 
 Jurisdiction and body checks, mention links, legislation links and locations layers are SQL rules, at $0 in model cost.
 
@@ -507,7 +513,7 @@ Jurisdiction and body checks, mention links, legislation links and locations lay
 | Athens re-run (Pass 1 + Pass 2, interactive) | 1 | about $0.11 to $0.15 (owner-approved 12-10) |
 | Pilot: the original calibration mix (10 Tier 1 hits led by Alabama data centers, 5 other-topic hits, 5 passing-mention false positives) | 20 | about $1.50 to $2 interactive, cap $3 (owner-approved 12-10) |
 | All Alabama data-center meetings | about 112 | about $4 to $10 |
-| YouTube meetings published since 2025-12-01 | 11,286 (SQL, 12-10) | about $370 to $520 batch, or $750 to $1,040 interactive; needs its own yes |
+| YouTube meetings published since 2025-12-01 | 11,286 (SQL, 12-10) | about $370 to $420 batch, or $745 to $835 interactive; needs its own yes |
 
 Every figure is re-priced from the pilot's measured tokens before the next run.
 
