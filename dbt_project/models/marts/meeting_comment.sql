@@ -45,6 +45,8 @@ select
     f.segmenter_version::text                        as segmenter_version,
     tu.meeting_speaker_turn_id::text                 as meeting_speaker_turn_id,
     tu.meeting_speaker_id::text                      as meeting_speaker_id,
+    f.asks_question::boolean                         as asks_question,
+    (case when f.possible_minor then null else f.question_text end)::text as question_text,
     sh.stance_shape::text                            as stance_shape,
     (case when f.possible_minor then null else sh.shape_cue_text end)::text as shape_cue_text
 from f

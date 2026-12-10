@@ -411,6 +411,13 @@ export interface TopicPlaceCount {
   /** v4 (#2016): true only where this government meets the floor and the side was validated; null on a v1 topic. */
   publishable?: boolean | null
   publish_reason?: PublishReason | null
+  /** #2961: public comments on the topic here (`topic_place_comment`), each in one bucket; optional until the API serves them. */
+  meetings_with_public_comment?: number
+  comments?: number
+  comments_for?: number
+  comments_against?: number
+  comments_question?: number
+  comments_neutral?: number
 }
 
 /** A county, or the state, rolled up from `proposition_area_summary` for one topic and side (#2016). */

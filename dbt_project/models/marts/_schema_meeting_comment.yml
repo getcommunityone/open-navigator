@@ -177,6 +177,15 @@ models:
         data_type: text
         description: "The speaker (one per meeting x person; meeting_speaker_position)."
         constraints: [{type: not_null}]
+      - name: asks_question
+        data_type: boolean
+        description: >
+          True when the commenter asks a question (#2961): a sentence that starts with question wording (why, how,
+          what, will, can, does ...) and ends in "?", leaving out the chair's procedure ("any discussion on the
+          motion", "who's next") and tag questions ("..., right?"). Free rule, no model.
+      - name: question_text
+        data_type: text
+        description: "The first such question, at most 300 characters; null for a possible minor."
       - name: stance_shape
         data_type: text
         description: >
