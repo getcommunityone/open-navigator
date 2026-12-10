@@ -7,6 +7,9 @@ description: How a state's data center map counts meetings and public comments f
 
 Issue: [#3006](https://github.com/getcommunityone/open-navigator/issues/3006). First built for Alabama on 10 December 2026.
 
+The same readings for the other six topics on the topic bar, and the gates they share, are on
+[Topic unit readings](./topic-unit-readings.md) ([#3025](https://github.com/getcommunityone/open-navigator/issues/3025)).
+
 ## What it is
 
 A state's data center map answers two questions, and keeps them apart:
@@ -133,6 +136,9 @@ question, is a new paid run.
 | Gold | `data_center_unit_reading` | One row per unit of a read meeting: what it counts as. No words, no names |
 | Gold | `data_center_place_reading` | One row per state and place, or `unplaced`. The map's numbers |
 | API | `GET /api/data-centers/unit-readings?state=` | The state's totals, the unplaced meetings, and one row per place |
+
+Since #3025 the intermediate and the two gold tables select the data center rows of the shared models
+(`int_topic_reading__meeting`, `topic_unit_reading`, `topic_place_reading`). Their rows did not change.
 
 The two gold tables count Open Publica meetings, so they stay local: `data_center_place_reading` is published to the
 local `public` schema for the API and is empty in the Neon build, like `meeting_openpublica`.
