@@ -93,7 +93,8 @@ locations** (`?layer=cameras`), the same pill toggle as the data center maps.
 - **Panning and zooming:** the map asks for clusters after each pan or zoom. It asks for its view padded by half its
   size each way, so cells cut by the edge of the box stay off screen. A numbered bubble shows how many cameras are in
   that cell, and clicking it zooms in two steps. A pin is a single camera, drawn as a camera teardrop in the shape of a
-  data center site's street pin (#2954). Its card shows the brand and operator tags, which way it faces in plain words
+  data center site's street pin (#2954). Bubbles, pins, cones and the key share the maps' slate green (`SITE_INK`, the
+  data center bubbles' colour; #2976). Its card shows the brand and operator tags, which way it faces in plain words
   ("Faces south") with a small compass and the degrees under it, where it is, what it's mounted on, the date of the
   DeFlock file that listed it, a **See it in Street View** link (Google Maps at the spot, looking the way the camera
   faces; imagery can be years old) and its OpenStreetMap record. A camera whose direction isn't mapped says "Direction
