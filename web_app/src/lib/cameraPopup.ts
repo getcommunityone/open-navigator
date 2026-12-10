@@ -5,6 +5,7 @@
 
 import { compassSvg, facingDegreesLine, facingLine, streetViewUrl } from './cameraFacing'
 import { escapeHtml } from './mapPopup'
+import { CAMERA_COLOR } from '../components/stance/cameraColor'
 
 export interface CameraPopupPin {
   /** `node/123`, `way/456`: the OpenStreetMap element. */
@@ -23,8 +24,8 @@ export interface CameraPopupPin {
   last_seen?: string | null
 }
 
-/** The colour of the card's compass wedges: the camera layer's colour. */
-const INK = '#b45309'
+/** The colour of the card's compass wedges: the camera layer's colour (#2976). */
+const INK = CAMERA_COLOR
 
 function row(label: string, value: string): string {
   return (
