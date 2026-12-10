@@ -492,3 +492,21 @@ export async function fetchDataCenterUnitReadings(params: { state: string }): Pr
     { 'data_centers.state_code': params.state },
   )
 }
+
+/** #3025: the same counts for any topic the unit readings cover (`GET /api/topics/{slug}/unit-readings`). */
+export interface TopicUnitReadingsResponse extends DataCenterUnitReadingsResponse {
+  topic_slug: string
+  topic_id?: number | null
+}
+
+export async function fetchTopicUnitReadings(params: { topic: string; state: string }): Promise<TopicUnitReadingsResponse> {
+  return withSpan(
+    'topics.unit-readings.load',
+    async (span) => {
+      const res = await api.get<TopicUnitReadingsResponse>(`/topics/${encodeURIComponent(params.topic)}/unit-readings`, { params: { state: params.state } })
+      span.setAttribute('topics.unit_readings.available', res.data?.available === true)
+      return res.data
+    },
+    { 'topics.topic_slug': params.topic, 'topics.state_code': params.state },
+  )
+}

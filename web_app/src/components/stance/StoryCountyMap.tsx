@@ -185,6 +185,8 @@ interface Props {
    * are counted in the title's total, so a share is never taken of the sorted comments alone.
    */
   countsAre?: 'speakers' | 'comments'
+  /** #3025: the headline's object when the topic's sides are about an action ("allowing short-term rentals"), not the topic's name. */
+  leanSubject?: string
   unsortedComments?: number
   /** Extra real findings for the title (#1409): the topic's timeline years, heat by year, the top concern in opposing turns. */
   insightExtras?: Pick<InsightInput, 'years' | 'heatByYear' | 'concern'>
@@ -226,7 +228,7 @@ const norm = (s?: string | null) => (s ?? '').trim().toLowerCase()
  * toward the county the API names (`county_geoid`); one with none is placed in the county its coordinates fall in. The page's national -> state zoom
  * is one eased flight (utils/heroZoom). United States broadens back to the national map.
  */
-export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel, byPlace, onPickState, labelledBy, passages, cardSlot = null, onDrill, onDrillStart, onTown, meetingsTopic, subject, positions, unplacedMeetings = 0, countsAre = 'speakers', unsortedComments = 0, chrome = true, insightExtras, positionReading = null, compareControl = null, readingNotes = null, scopeNotes = null, sites = null, sitesPending = false, layer: askedLayer = null, onLayer, cameraLayer = false, healthLayer = false, unplacedSplit = null, locationsLayer = null }: Props) {
+export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel, byPlace, onPickState, labelledBy, passages, cardSlot = null, onDrill, onDrillStart, onTown, meetingsTopic, subject, positions, unplacedMeetings = 0, leanSubject, countsAre = 'speakers', unsortedComments = 0, chrome = true, insightExtras, positionReading = null, compareControl = null, readingNotes = null, scopeNotes = null, sites = null, sitesPending = false, layer: askedLayer = null, onLayer, cameraLayer = false, healthLayer = false, unplacedSplit = null, locationsLayer = null }: Props) {
   const requestedLayer = ownLayer(askedLayer, cameraLayer ? 'cameras' : healthLayer ? 'health' : locationsLayer)
   // #2675: the homelessness story's locations are shelters, drawn with the same site marks and clusters.
   const shelterLayer = locationsLayer === 'shelters'
@@ -740,7 +742,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const insight = pickInsight({
     subject: subjectWords,
     // With a chosen question the lean finding names it ("mostly supported plans to adopt camping rules"), not the topic (#2123).
-    leanSubject: positionReading?.question ? `plans to ${positionReading.question.trim()}` : undefined,
+    leanSubject: positionReading?.question ? `plans to ${positionReading.question.trim()}` : leanSubject,
     place: stateName,
     totalMeetings: stateMeetings,
     topPlaces: topCounties.length > 1 ? topCounties.map((c) => `${c} County`) : [],

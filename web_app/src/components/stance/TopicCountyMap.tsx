@@ -12,9 +12,10 @@ import { keepSameMap } from '../../utils/keepSameMap'
 import { useInsightYears } from '../chart/useInsightYears'
 import { useInsightHeatConcern } from '../chart/useInsightHeatConcern'
 import type { MapPassage } from './StoryDotMap'
-import { fetchDataCenterPositions, fetchDataCenterSitePoints, fetchDataCenterUnitReadings } from '../../api/dataCenters'
+import { fetchDataCenterPositions, fetchDataCenterSitePoints, fetchDataCenterUnitReadings, fetchTopicUnitReadings } from '../../api/dataCenters'
 import UnitReadingNotes from './UnitReadingNotes'
 import { placedUnclearComments, unitReadingPlaces, unplacedDiscussionMeetings } from './unitReadingPlaces'
+import { unitReadingWords } from './unitReadingTopics'
 import { fetchShelterPoints } from '../../api/shelters'
 import { fetchJobResourcePoints } from '../../api/jobResources'
 import { commentPlaces, mergePositionPlaces, placesHaveSides, speakerPlaces, stateSplitOf, unplacedStateSplit, v4HasSides } from './positionPlaces'
@@ -170,23 +171,25 @@ export default function TopicCountyMap({
     staleTime: 5 * 60_000,
     retry: 1,
   })
-  // #3006: a state with unit readings draws from them: meetings where data centers came up shade the counties, and public
-  // comments (public only with evidence, a side only where the reading was sure) colour them. A state without them, or a
-  // failed request, keeps the map below unchanged.
+  // #3006, #3025: a state with unit readings for the topic draws from them: meetings where the topic came up shade the
+  // counties, and public comments (public only with evidence, a side only where the reading was sure) colour them. A
+  // topic the unit readings don't cover is never asked; a state without them, or a failed request, keeps the map below.
+  const unitWords = unitReadingWords(topicSlug)
   const unitReadings = useQuery({
-    queryKey: ['data-centers', 'unit-readings', stateCode],
-    queryFn: () => fetchDataCenterUnitReadings({ state: stateCode }),
-    enabled: isDc,
+    // Data centers keep their first key: other views of the same state share its cached answer.
+    queryKey: isDc ? ['data-centers', 'unit-readings', stateCode] : ['topics', topicSlug ?? '', 'unit-readings', stateCode],
+    queryFn: () => (isDc ? fetchDataCenterUnitReadings({ state: stateCode }) : fetchTopicUnitReadings({ topic: topicSlug ?? '', state: stateCode })),
+    enabled: unitWords != null,
     staleTime: 5 * 60_000,
     retry: 1,
   })
   // #2721: a first switch to the divergence compare keeps the drawn map (dimmed) while it loads, rather than a skeleton.
-  if (places.isPending || (isDc && (dcPositions.isPending || unitReadings.isPending))) return <MapSkeleton fit aspect={aspect} label={`Loading the map of ${scopeLabel}`} />
+  if (places.isPending || (isDc && dcPositions.isPending) || (unitWords != null && unitReadings.isPending)) return <MapSkeleton fit aspect={aspect} label={`Loading the map of ${scopeLabel}`} />
   // A failed place request is an error with a retry, never the outline with "not mapped yet" (#1971):
   // that note would be false when the places exist and the request only timed out.
   if (places.isError) return <MapSkeleton fit aspect={aspect} label={`Loading the map of ${scopeLabel}`} error onRetry={() => void places.refetch()} />
   const data = places.data
-  const unitRows = isDc ? unitReadingPlaces(unitReadings.data) : null
+  const unitRows = unitWords ? unitReadingPlaces(unitReadings.data) : null
   if (unitRows)
     return (
       <StoryCountyMap
@@ -202,15 +205,18 @@ export default function TopicCountyMap({
         countsAre="comments"
         unsortedComments={placedUnclearComments(unitReadings.data)}
         subject={subject}
+        leanSubject={unitWords?.leanSubject}
         sites={topicSites(topicSlug, locations.data)}
-        sitesPending={locations.isPending}
+        sitesPending={(isDc || isShelters || isJobs) && locations.isPending}
         layer={layer}
         onLayer={onLayer}
-        locationsLayer="sites"
+        cameraLayer={topicSlug === CAMERAS_SLUG}
+        healthLayer={topicSlug === HEALTH_SLUG}
+        locationsLayer={isDc ? 'sites' : topicSlug === CAMERAS_SLUG ? 'cameras' : isShelters ? 'shelters' : isJobs ? 'jobs' : null}
         positionReading={null}
         compareControl={null}
-        scopeNotes={<UnitReadingNotes data={unitReadings.data} part="counts" />}
-        readingNotes={<UnitReadingNotes data={unitReadings.data} part="method" />}
+        scopeNotes={<UnitReadingNotes data={unitReadings.data} part="counts" topicSlug={topicSlug} />}
+        readingNotes={<UnitReadingNotes data={unitReadings.data} part="method" topicSlug={topicSlug} />}
         passages={passages}
         cardSlot={cardSlot}
         labelledBy={labelledBy}

@@ -1,9 +1,12 @@
 /**
- * #3006: a data-centers state map drawn from the unit readings (`GET /api/data-centers/unit-readings`). The readings give
- * two separate counts per government: meetings where data centers came up, and public comments about them. These helpers
+ * #3006, #3025: a topic's state map drawn from the unit readings (`GET /api/data-centers/unit-readings`, and
+ * `GET /api/topics/{slug}/unit-readings` for every other topic). The readings give two separate counts per government:
+ * meetings where the topic came up, and public comments about it. The words name data centers unless a topic's own words
+ * are passed (`unitReadingTopics.ts`). These helpers
  * turn them into the map's place rows and into the plain lines under the map. Pure, so the words are held by tests.
  */
 import type { DataCenterUnitReadingsResponse, UnitReadingCounts, UnitReadingPlace } from '../../api/dataCenters'
+import { DATA_CENTERS_UNIT_WORDS, type UnitReadingTopicWords } from './unitReadingTopics'
 
 const fmt = (n: number) => n.toLocaleString('en-US')
 const count = (n: number | null | undefined) => Math.max(0, n ?? 0)
@@ -80,13 +83,13 @@ export function placedUnclearComments(data: DataCenterUnitReadingsResponse | nul
  * or took no position, 19 with no clear side." The two counts are separate sentences and are never added. A group with
  * none is left out. "Neutral" is both of Jev's answers that are not a side: concerns only, and no position.
  */
-export function unitReadingCountsLine(t: UnitReadingCounts | null | undefined): string | null {
+export function unitReadingCountsLine(t: UnitReadingCounts | null | undefined, words: UnitReadingTopicWords = DATA_CENTERS_UNIT_WORDS): string | null {
   if (!t) return null
   const meetings = count(t.discussion_meetings)
   if (!meetings) return null
-  const head = `${things(meetings, 'meeting', 'meetings')} where data centers came up.`
+  const head = `${things(meetings, 'meeting', 'meetings')} where ${words.subject} came up.`
   const comments = count(t.public_comments)
-  if (!comments) return `${head} No public comment about them is on record.`
+  if (!comments) return `${head} No public comment about ${words.plural ? 'them' : 'it'} is on record.`
   const parts = [
     count(t.comments_against) ? `${fmt(count(t.comments_against))} against` : null,
     count(t.comments_for) ? `${fmt(count(t.comments_for))} for` : null,
@@ -113,10 +116,10 @@ export function unitReadingSummaryLine(t: UnitReadingCounts | null | undefined):
  * Meetings that used the words but could not be confirmed as being about data centers: left out of the count, and said so.
  * Null with none. (Meetings matching no county are said by the map's own "couldn't be placed" note.)
  */
-export function unitReadingLeftOutLine(data: DataCenterUnitReadingsResponse | null | undefined): string | null {
+export function unitReadingLeftOutLine(data: DataCenterUnitReadingsResponse | null | undefined, words: UnitReadingTopicWords = DATA_CENTERS_UNIT_WORDS): string | null {
   const unclear = count(data?.totals?.meetings_unclear)
   if (!unclear) return null
-  return `${things(unclear, 'more meeting', 'more meetings')} used the words, but we could not confirm ${unclear === 1 ? 'it was' : 'they were'} about data centers, so ${unclear === 1 ? 'it is' : 'they are'} not counted.`
+  return `${things(unclear, 'more meeting', 'more meetings')} used the words, but we could not confirm ${unclear === 1 ? 'it was' : 'they were'} about ${words.subject}, so ${unclear === 1 ? 'it is' : 'they are'} not counted.`
 }
 
 /** What this map does not cover, and what is left out on purpose (#3006). */
