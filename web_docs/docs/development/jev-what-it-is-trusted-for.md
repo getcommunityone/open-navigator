@@ -47,9 +47,10 @@ the failure follows from what Jev reads, and the owner chose not to build on it.
 
 ## Why the question versions did not change
 
-Each screen keys what it has already read on a `question_version` hash of its questions. All three keep hashing the
-full set, public questions included, and send only the rest. So the versions are the same as before 2026-12-10, as a
-test pins (`packages/llm/tests/test_jev_no_public_questions_3043.py`). That has two effects:
+Each screen keys what it has already read on a `question_version` hash of its questions. Every screen keeps hashing
+the full set, public questions included, and sends only the rest. The Open Publica screen hashes that same full
+`QUESTIONS` set plus its own meeting-check template. So the versions are the same as before 2026-12-10, as a test
+pins for all four (`packages/llm/tests/test_jev_no_public_questions_3043.py`). That has two effects:
 - the next run doesn't re-read, or pay again for, meetings it already screened;
 - staging (`stg_jev__transcript_proposition`) keeps their outcome and officials readings current, rather than hiding
   them behind a new version.
@@ -58,6 +59,10 @@ Rows written from 2026-12-10 simply have no public reading. The rows written bef
 everything a source gives. Whether they are served is
 [#3044](https://github.com/getcommunityone/open-navigator/issues/3044): the site stops showing them, and nothing
 stands in until the full-meeting sides are served.
+
+The paid fixture harness (`llm.typesafe.validate_propositions`) still loads the `public_presence` and
+`public_balance` fixtures and checks they are well formed. A run leaves them out before estimating, sending and
+scoring, so no money goes on a retired question.
 
 The v4 `PREAMBLE`, which tells Jev who counts as "the public", still travels in every request. Editing it would change
 every version. It costs tokens but no longer drives any answer we store.

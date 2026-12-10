@@ -15,6 +15,7 @@ from llm.typesafe import propositions as P
 from llm.typesafe import screen_propositions as sp
 from llm.typesafe import screen_transcripts as st
 from llm.typesafe import topic_lean as tl
+from llm.typesafe import validate_propositions as vp
 from llm.typesafe.client import JevResponse
 from llm.typesafe.episodes import Episode
 
@@ -25,6 +26,8 @@ PUBLIC_KEYS = ("public_presence", "public_balance", "dc_public_lean", "public_le
 # screened, and staging hides the new readings until they outnumber the old.
 PROPOSITION_VERSIONS_SHA = "574adf88137f8da1"
 DC_SCREEN_VERSION = "9ca6a89fe6e4"
+OPEN_PUBLICA_SCREEN_VERSION = "9f8ac73bdf64"
+TOPIC_LEAN_VERSIONS_SHA = "8c1d39ad87766d4a"  # every topic is also pinned one by one in test_topic_lean.py
 
 
 def _no_public(keys) -> None:
@@ -129,3 +132,34 @@ def test_topic_lean_sends_no_public_lean_and_stores_it_empty() -> None:
     row = result.row()
     assert row["public_lean"] is None and row["public_lean_probabilities"] is None
     assert row["question_version"] == tl.question_version(topic)
+
+
+def test_open_publica_and_topic_lean_versions_do_not_move() -> None:
+    assert op.QUESTION_VERSION == OPEN_PUBLICA_SCREEN_VERSION
+    vers = {slug: tl.question_version(t) for slug, t in sorted(tl.TOPICS.items())}
+    assert hashlib.sha256(json.dumps(vers).encode()).hexdigest()[:16] == TOPIC_LEAN_VERSIONS_SHA
+
+
+def test_data_center_screen_call_sends_no_public_lean_and_stores_it_empty() -> None:
+    client = _AnswersWhatIsAsked()
+    result = st.screen_transcript(client, "vid1", ["Item 4. A data center rezoning.", "The council voted 4-0."])
+    assert client.sent and all("dc_public_lean" not in q for q in client.sent)
+    assert {"dc_outcome", "dc_official_lean"} <= set(client.sent[0])
+    row = result.row()
+    assert row["dc_public_lean"] is None and row["dc_public_lean_probabilities"] is None
+    assert row["question_version"] == DC_SCREEN_VERSION
+
+
+def test_validation_harness_does_not_send_or_price_public_axes(monkeypatch, tmp_path) -> None:
+    """The paid fixture harness (validate_propositions) leaves out the retired axes before estimating and sending."""
+    sent: list[str] = []
+
+    def fake_run_live(ff, *, model=None):
+        sent.extend(i.axis for i in ff.items)
+        return {v: {} for v in vp.VARIANTS}, 0, "jev-test"
+
+    monkeypatch.setattr(vp, "run_live", fake_run_live)
+    files = vp.load_topic("pickleball")
+    assert any(i.axis == "public_presence" for i in files.items)  # the fixtures still hold them
+    assert vp.main(["--topic", "pickleball", "--max-usd", "100", "--out-dir", str(tmp_path)]) == 0
+    assert sent and not set(sent) & vp.RETIRED_AXES

@@ -175,6 +175,16 @@ class FixtureFile:
     items: list[FixtureItem] = field(default_factory=list)
 
 
+# Axes Jev is no longer asked (#3043): it can't tell who is speaking from captions. Their fixtures still load and
+# pass check_fixtures, but a run neither estimates, sends nor scores them, so no money goes on a retired question.
+RETIRED_AXES = frozenset({"public_presence", "public_balance"})
+
+
+def asked_items(ff: FixtureFile) -> FixtureFile:
+    """``ff`` without the items on :data:`RETIRED_AXES`."""
+    return FixtureFile(ff.topic, ff.question_versions, [i for i in ff.items if i.axis not in RETIRED_AXES])
+
+
 def load_fixture_file(path: Path) -> FixtureFile:
     raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     items = [
@@ -529,8 +539,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     files = {t: load_topic(t, args.fixtures_dir) for t in topics}
     bad = 0
     total = {"requests": 0, "input_tokens": 0, "usd": 0.0}
-    for t, ff in files.items():
+    for t, ff in list(files.items()):
         problems = check_fixtures(ff)
+        files[t] = asked = asked_items(ff)
+        if len(asked.items) < len(ff.items):
+            logger.info(
+                "{}: leaving out {} item(s) on {} (not asked since #3043)",
+                t, len(ff.items) - len(asked.items), ", ".join(sorted(RETIRED_AXES)),
+            )  # fmt: skip
+        ff = asked
         est = estimate(ff.items, rate)
         for k in total:
             total[k] += est[k]

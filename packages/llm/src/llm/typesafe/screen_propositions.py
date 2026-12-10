@@ -15,7 +15,8 @@ Per topic
    ``chunks`` are ever put in a request. An episode whose chunks were all dropped sends nothing.
 4. **Applicable episodes**: an episode is read for a topic when one of the topic's keywords (``civicsearch_topic``,
    as v1) is in the episode text. Its propositions are the topic's whole registry.
-5. **Questions**: ``propositions.questions_for`` (full set; ``balance`` only where turns are separable) plus
+5. **Questions**: ``propositions.questions_for`` with ``public=False`` (officials, outcome and items; no public axes
+   since #3043, as Jev can't tell who is speaking from captions) plus
    ``build_state`` per chunk. One request per chunk (an episode is at most 12 chunks of up to 100,000 characters);
    the answers of an episode's chunks are combined per axis.
 6. **Skip**: a proposition already stored for (video, episode, proposition, its ``question_version``) in
