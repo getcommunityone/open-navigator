@@ -149,6 +149,11 @@ A state with no unit readings answers `available: false`, and its map keeps what
   include ones these readings leave out, so they are not mixed into it. For the same reason a county click lists its
   towns but not the older meetings list.
 
+- **The units are cut with the version 3 speaker introductions** ([#2967](https://github.com/getcommunityone/open-navigator/issues/2967)).
+  Where a speaker says "hi, I'm …" after the chair's call, the call and the comment are two units. With the older
+  introductions one Birmingham public comment stays joined to the chair's call (488 units, not 489) and would need a
+  new reading. So this work and #2967's extractor go to `main` together.
+
 ## Not done yet
 
 - The rest of the Data Center Story still reads the older tables, so its other figures (meetings in the headline,
