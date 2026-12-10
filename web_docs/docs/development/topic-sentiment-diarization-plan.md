@@ -7,7 +7,7 @@ sidebar_label: Topic sides and speakers plan
 # Plan for accurate topic maps with sides, speakers, bodies and confirmed places
 
 **Status:** draft for the owner's decision, 2026-12-10. D1, D3 (Gemini back) and the topic scope are decided (below). Nothing else in
-section 8 starts until the owner has decided D2 and D4 to D15 (section 9). The only exception is the Stage 0 safety issues that are already open. This page replaces an external
+section 8 starts until the owner has decided D2 and D4 to D16 (section 9). The only exception is the Stage 0 safety issues that are already open. This page replaces an external
 plan the owner pasted on 2026-12-10. That plan is summarised in [Appendix A](#appendix-a-the-pasted-plan-as-received),
 and section 4 says what happens to each part of it.
 
@@ -25,12 +25,15 @@ questions." Also: "we also need to get the body out of the jurisdiction and conf
   step on what is stored (section 3, "Pay once").
 - **Health care and jobs get four sub-questions each** (section 4a). Two of the eight reuse readings that already exist
   rather than paying to read the same thing twice.
-- **Every meeting gets a short summary (owner, 2026-12-10).** It is a required field of the Gemini reply (section 4c).
+- **Every meeting gets a short summary (owner, 2026-12-10).** It is a required field of Pass 2 (section 4c), and its
+  outcome is derived from the votes in code, so the two can't contradict each other.
 - **Gemini is back (owner, 2026-12-10).** "We need to bring gemini back what we are doing is absolutely not working."
-  This reverses the 12-07 "no Gemini" rule. gemini-3.1-flash-lite, in batch, listens to the whole meeting from its public
-  YouTube URL. It returns the diarized transcript with timestamps, each speaker's role, the body and place it hears,
-  the items and outcomes, and sides on the Tier 1 sub-questions, all in one pass (Stage 3, section 4c). The text routes
-  stay as a check and a fallback. The same accuracy gates decide what reaches a map.
+  This reverses the 12-07 "no Gemini" rule. It works in **two passes**, after the 12-10 smoke test (section 4c):
+  - **Pass 1:** `gemini-3.1-flash-lite` turns the whole meeting into a verbatim diarized transcript, from the public
+    YouTube URL at one frame every 20 seconds, in 30-minute slices.
+  - **Pass 2:** a text model reads that stored transcript for the summary, votes and sides.
+  - Every Gemini transcript is checked against **comparison transcripts**: YouTube captions, and Open Publica where
+    available. The same accuracy gates decide what reaches a map.
 - **Every topic has at least one place to map** (a locations layer, such as data center sites for data centers or
   camera locations for Flock), and **each place is linked to the meetings that mention it** (section 4b).
 - **People and leaders are linked when they are mentioned, not only when they speak** (section 4b).
@@ -399,95 +402,124 @@ Examples: "Commissioner Smith's motion", "the mayor's plan", "Senator Jones wrot
 `place_kind` and 50 person mentions, from Alabama first. Bar: at least 90% for named places and people. "Mentioned near"
 matches are scored separately and served only at 85% or more.
 
-## 4c. The Gemini audio pass (owner, 2026-12-10)
+## 4c. The Gemini pass: two passes, checked against comparison transcripts (owner, 2026-12-10)
 
-**What it is.** One batch request per meeting to `gemini-3.1-flash-lite`:
+This section was rewritten after the one-meeting smoke test on 2026-12-10 (#3042). The meeting was Athens AL City
+Council, 2026-04-27 (`eNWbpVhnGDk`, 124 minutes). It cost about $0.23 in total, inside the owner's $0.50 cap. Full
+results are in the #3042 comment.
 
-- The input is the public YouTube URL with only the audio layer (`processing.content_layers` = `audio`). Google reads
-  the video from YouTube itself, so we download nothing and need no exception to YouTube's terms.
-- The docs do not say whether the audio-only layer works on a YouTube URL. A one-meeting smoke test checks the request
-  shape first. If audio-only is refused, the test measures the video-plus-audio cost before anything else runs.
-- Meetings over 2.5 hours are sent as 2-hour slices (`processing.start_offset` / `end_offset`), so the reply stays under
-  the 65,536 output-token limit. Speaker labels are joined across slices by name and role.
-- `thinking` is off (`thinkingBudget` 0, as in the original spec). The prompt version and model are stored with every
-  reply.
-- **Prompt context (about 500 tokens, as in the original spec):** the city or county, the meeting date, the roster of
-  the confirmed jurisdiction where we hold one, the Tier 1 topic definitions with their sub-questions (stance and
-  outcome kept on separate axes), and Jev's flagged topics as non-binding hints ("Jev flagged topic X; check whether
-  it was really discussed").
+### What the test proved
 
-**What it returns** (one JSON reply, kept whole in bronze, for the **whole meeting**):
-
-- `summary` (**required**, owner 12-10): a short plain-words title of at most 12 words, and 2 to 3 sentences on what
-  the meeting decided and what the public raised. It is checked against `items` and `turns`, names no private resident
-  and never states a side the `sides` block doesn't support. A reply without a summary counts as failed and is re-run.
-  This replaces the Haiku light-scan summary for every meeting the Gemini pass covers, so no meeting pays for a summary
-  twice. Meetings Gemini has not reached keep their light-scan summary.
-- `turns`: `t0` (MM:SS) and `t0_sec` (integer, for `?t=` deep links), the end second, a speaker label, the name and
-  title only if heard (self-introduction, chair call or roll call, with which), `role` (`official`, `staff`, `public`
-  or `unknown`), `topic_ids`, and the verbatim text.
-- `meeting`: the body and place it hears named, with the second each is heard, and whether it is a public meeting.
-- `items` (the original `decisions` block): `t0_sec`, `topic_id`, `citation` (ordinance, resolution or parcel),
-  `motion_by`, `second_by`, `official_stance`, `vote_tally` and `outcome` (`passed`, `failed`, `tabled` or
-  `no_vote`). Outcome is kept apart from side.
-- `sides`: for each Tier 1 sub-question discussed, each speaker's side (`for`, `against`, `asked_question`, `no_side`
-  or `unclear`), with the second of the evidence. There is no "neutral".
-- `topic_question_answers`: for each Tier 1 sub-question discussed, the public comment side and the voting officials'
-  side kept apart, each with `t0_sec` citations, so staff and council summaries don't bleed into the public's side.
-- `missed_items_audit`: substantive debates, contested votes, budget transfers or public comment surges that fit none
-  of our topics, as candidates for the taxonomy. It costs nothing extra in the same call.
-- `newsworthy_queries`: 1 to 2 search strings for a non-routine vote, or `[]`. They are stored. The news lookup itself
-  waits for D9.
-- `possible_minor` and `individual_case` flags on turns. Flagged turns get no name and no side downstream.
-
-**Gate G13 (summary).** Every served meeting has a summary. A person checks 50 Alabama summaries against the recording:
-at least 90% have no wrong fact, no invented side and no private resident's name.
-
-**Prompt rules.**
-
-- Say "unknown" rather than guess a name or role.
-- Use the roster only to spell names that are heard, and only for a confirmed jurisdiction.
-- Never infer a health condition or other sensitive trait.
-- Read sides only for the listed sub-questions, each with its fixed direction.
-
-**Pay once.** The reply holds the verbatim diarized transcript, so:
-
-- a new topic or sub-question is read later from the stored turns as text (Jev or a text model), never by sending the
-  audio again;
-- the first run covers every meeting in the window that passes the free pre-filter on any curated topic, not only Tier
-  1 meetings (section 3).
-
-**Cost (verified prices, 12-10).** Batch audio input is $0.25 per million tokens, and one hour is 115,200 tokens, so
-$0.0288 an hour. Output is $0.75 per million tokens. Output size is **not measured**. At the pasted plan's 21k tokens an
-hour, output is $0.0158 an hour, so about $0.055 for an average 74-minute meeting.
-
-| Run | Meetings | Estimate at 21k output tokens an hour |
+| Finding | Evidence (12-10) | Design rule |
 | --- | --- | --- |
-| Smoke test (standard, not batch) | 1 | about $0.10 |
-| Pilot: the original spec's calibration mix | 20 (10 Tier 1 hits led by Alabama data centers, 5 other-topic hits, 5 passing-mention false positives) | about $1.10, cap $3 |
-| All Alabama data-center meetings | about 112 | about $6 |
-| Every YouTube meeting with a known length published since 2025-12-01 | 7,666 (SQL, 12-10) | about $420 |
+| The audio-only layer on a YouTube URL invents the transcript | `content_layers: ["audio"]` was billed as video at 25 tokens/s, but returned "the word of God…" and "the world of space…" where the captions have the roll call | **Never send `content_layers` for YouTube.** A bigger model won't fix this: it is the ingestion, not the model. |
+| One frame every 20 seconds works and is cheap | `fps` 0.05: about 29 tokens/s (default 1 fps: 91). The roll call matched the captions word for word, within 1 s. | Send `processing: {type: static, fps: 0.05}`. On-screen nameplates may also be read; **unverified**. |
+| Long synchronous calls get cut off | A 92-minute synchronous request dropped after about 45 s | Use `background: true` and poll. Each 30-minute slice took 10 to 40 s. |
+| One reply asking for everything truncates and contradicts itself | 1,551 words (11% of the captions' 13,638), ending before the public hearing. It had 4 invented "for" speakers, and a summary saying "approved" while its items said "no_vote". | **Two passes** (below). A bigger model doesn't fix truncation either. |
+| Transcript-only slices are complete | 30-minute slices with `max_output_tokens` 65,536 gave 12,399 words (91%), 1,043 turns (158 public) and residents named from their own introductions, for $0.10 interactive. 339 of 408 substantive lines match a caption line. | Pass 1 asks only for verbatim turns |
+| The model can't add slice offsets reliably | Median offset from the captions was 0 to 6 s in some parts and +578 to −882 s in others | Ask for **slice-relative** `MM:SS` (00:00 to 30:00), add `slice_offset_sec` in code, and snap to caption cues where they exist |
 
-- The smoke test measures real output tokens. Every later line is re-priced from that measurement before it runs.
-- Each run states its cap and gets the owner's yes.
-- Gemini is billed to the Gemini keys, not the Claude credit. The key's credit is checked before each run (on 12-04,
-  keys 1, 3, 4, 6 and 7 were out of credit).
+### Pass 0: comparison transcripts (owner, 2026-12-10)
 
-**How we know it works.** The pilot is scored against labels a person has confirmed, side by side with the text
-routes:
+For every meeting we read, first collect every transcript we can get for the same recording, from our primary source
+and from Open Publica where available. Keep each in bronze, untouched:
 
-- G4 turns, including timestamp drift at 10, 40 and 75 minutes;
+- **YouTube captions** (`bronze_event_youtube_transcript`): stored for 301,936 videos (SQL, 12-10). Fetch any that are
+  missing under the existing caption rules (cookies before a proxy, VPN rules, one home-line retry; memory notes).
+- **Open Publica transcript and speaker numbers** (`bronze_openpublica_transcript`): 62,811 transcripts.
+  - Only 1,178 Open Publica meetings share a YouTube `video_id` with ours (SQL, 12-10). Most Open Publica video is on
+    archive.org (55,343 of 65,231 meetings), so for most meetings the two sources are different recordings.
+  - Gemini reads an archive.org video only through the Files API, which means downloading and uploading the public
+    file. That is a separate decision (D16).
+- **Minutes or agenda text** where we hold them (#1793), for outcomes.
+
+The comparison transcripts are used to:
+
+1. **Snap timestamps.** Each Gemini turn is aligned to the caption cue with the best word overlap within ±15 minutes,
+   and takes its start time.
+2. **Gate completeness.** Gemini's word count must be at least 80% of the caption words on the same recording, or the
+   slice is re-run once and then flagged.
+3. **Catch invented text.** At least 70% of substantive Gemini lines (6+ content words) must match a caption or Open
+   Publica line, or the meeting is held back.
+4. **Check speakers.** Where Open Publica speaker numbers exist for the same recording, turn changes are compared (G4).
+5. **Fall back.** A meeting Gemini can't read still has its captions and Open Publica turns for the text routes.
+
+### Pass 1: diarized transcript (Gemini, once per meeting, whole meeting)
+
+- **Model:** `gemini-3.1-flash-lite`, the public YouTube URL, `fps` 0.05, 30-minute slices
+  (`processing.start_offset` / `end_offset`), background mode, `generation_config.max_output_tokens` 65,536.
+- **Prompt:** place, date, the roster of a confirmed jurisdiction (only to spell names that are heard), and Jev's
+  flagged topics as hints. It asks only for verbatim turns, one per line: slice-relative `MM:SS` | speaker label |
+  role (`official`, `staff`, `public` or `unknown`) | name only if heard, with how | text. It asks for no analysis.
+- **Code adds:** `slice_offset_sec`, the caption-snapped `t0_sec`, and a stable `turn_id`. Speaker labels are joined
+  across slices by heard name and role. Where they can't be joined, they stay slice-local and are marked so.
+- **Stored whole in bronze.** Full names and verbatim text stay there. Before anything is served, residents become
+  "First L.", and street addresses, phone numbers and emails are stripped from text (G10). Possible minors and
+  individual cases are flagged and suppressed downstream.
+- **Cost:** measured $0.10 interactive for 124 minutes (210,587 in / 33,970 out). Batch would be about half. Whether
+  the Batch API accepts YouTube input with `processing.fps` is **unverified**: check it on the pilot's first batch.
+
+### Pass 2: analysis from the stored transcript (text only, no video)
+
+- **Input:** the stitched Pass 1 transcript, about 34k tokens for 124 minutes (measured Pass 1 output), plus the Tier 1
+  sub-questions.
+- **Output** (`response_schema`):
+  - `items` / `votes`: `t0_sec`, citation, mover, seconder, tally and outcome;
+  - `sides`: per speaker and sub-question, `for`, `against`, `asked_question`, `no_side` or `unclear` (no "neutral"),
+    each with a **required verbatim quote and its `turn_id`**. A side whose quote is not found in the stored turn is
+    dropped in code.
+  - `summary`: title and 2 to 3 sentences.
+  - `missed_items_audit` and `newsworthy_queries`.
+- **The summary can't contradict the votes.** The `outcome` shown with a summary is derived in code from the `votes`
+  array, not taken from the model's prose. A summary that states an outcome different from the derived one fails G13
+  and is regenerated once.
+- **Model: run both on the pilot and keep the one that scores better on G7 and G13.** Costs at about 34k in / 4k out
+  per meeting (verified prices; 3.8 Flash rates double on 2027-01-01):
+
+  | Pass 2 model | Interactive | Batch | Note |
+  | --- | --- | --- | --- |
+  | `claude-haiku-5-5` | $0.0054 | $0.0027 | Paid from the Claude credit, which is used up until about Dec 29 (reported) |
+  | `gemini-3.8-flash` | $0.040 | $0.020 | Billed to a Gemini key. The pasted review's choice for fewer contradictions. |
+  | `gemini-3.1-flash-lite` | $0.0145 | $0.0073 | Contradicted itself in the one-shot test, so not used for Pass 2 |
+
+- **Pay once:** a new topic or sub-question later re-runs only Pass 2 on stored text.
+
+### Cost per meeting and runs
+
+| Run | Meetings | Estimate |
+| --- | --- | --- |
+| Athens re-run (Pass 1 + Pass 2, interactive) | 1 | about $0.11 to $0.15 |
+| Pilot: the original calibration mix (10 Tier 1 hits led by Alabama data centers, 5 other-topic hits, 5 passing-mention false positives) | 20 | about $2 interactive, cap $3 (owner-approved 12-10) |
+| All Alabama data-center meetings | about 112 | about $6 to $12, re-priced from the pilot |
+| YouTube meetings published since 2025-12-01 | 11,286 (SQL, 12-10) | about $600 batch at roughly $0.055 a meeting, re-priced from the pilot; needs its own yes |
+
+### How we know it works
+
+The pilot is scored against labels a person has confirmed and against the comparison transcripts:
+
+- completeness (≥ 80% of caption words);
+- invented-text check (≥ 70% of lines matched);
+- G4 turns, with drift after snapping at 10, 40 and 75 minutes;
 - G5 role;
 - G1 and G3 place and body heard;
-- G7 sides, on the known Alabama data-center comments plus the pooled set.
+- G7 sides, with every side quote found in its turn;
+- **G13 summary:** every served meeting has one. A person checks 50 Alabama summaries against the recording. At least
+  90% must have no wrong fact, no invented side, no private resident's name, and no outcome that differs from the one
+  derived from the votes.
 
-Gemini replaces the text routes on a gate only where it scores better. A gate that neither passes stays off the map.
+A gate that neither Gemini nor the text routes pass stays off the map.
 
-**Code.** A new package CLI, `python -m llm.gemini.audio_extract`, reuses the batch plumbing in
-`llm.gemini.batch_backlog`. Its subcommands are `smoke`, `submit`, `collect` and `load`. It writes
-`bronze.bronze_meeting_audio_extract_gemini`. dbt stages the JSON into `meeting_speaker_turn`
-(`attribution_method` = `gemini_audio`), `meeting_jurisdiction_check` (`evidence_kind` = `gemini_heard`),
-`meeting_attribution`, the outcome table and `speaker_proposition_side`.
+### Code
+
+`python -m llm.gemini.audio_extract` (#3042):
+
+- `smoke` and `transcribe` exist.
+- To add:
+  - slice-relative times;
+  - `compare` (caption and Open Publica alignment, the completeness and invented-text gates);
+  - `analyze` (Pass 2, with a model flag);
+  - `submit` and `collect` (batch);
+  - `load` into `bronze.bronze_meeting_audio_extract_gemini`, plus a new `bronze.bronze_meeting_transcript_compare`.
 
 ## 4d. Cross-referencing the four types of local legislation (owner, 2026-12-10)
 
@@ -650,17 +682,39 @@ has no `source` column.
 
 ### Bronze
 
-**`bronze.bronze_meeting_audio_extract_gemini`** (new, written by `python -m llm.gemini.audio_extract load`)
+**`bronze.bronze_meeting_audio_extract_gemini`** (new, Pass 1, written by `python -m llm.gemini.audio_extract load`)
 
 - **Grain:** one row per recording, slice and prompt version.
 - **Primary key:** (`video_id`, `slice_start_seconds`, `prompt_version`, `model`).
 - **Columns:**
   - `slice_end_seconds`;
-  - `response` jsonb (the whole reply: summary, turns, meeting, items, sides and flags);
-  - `summary_title` and `summary_text` text, copied out of `response`, both `not_null` (the summary is required);
+  - `response` jsonb (the raw reply);
+  - `turns_text` (the verbatim turns, with slice-relative times);
   - `input_tokens`, `output_tokens`, `cost_usd`, `batch_job`, `status`, `extracted_at`.
-- Full names and verbatim text stay here in bronze. Served models apply "First L." and the minor and
-  individual-case suppression.
+- Full names, addresses and verbatim text stay here in bronze. Served models apply "First L.", strip addresses, phones
+  and emails, and apply the minor and individual-case suppression.
+
+**`bronze.bronze_meeting_transcript_analysis`** (new, Pass 2, written by `python -m llm.gemini.audio_extract analyze`)
+
+- **Grain:** one row per recording, analysis prompt version and model.
+- **Primary key:** (`video_id`, `analysis_version`, `model`).
+- **Columns:**
+  - `response` jsonb (items and votes, sides with quotes and `turn_id`, summary, missed items, news queries);
+  - `summary_title` and `summary_text`, both `not_null` (the summary is required);
+  - `derived_outcome` (computed in code from the votes);
+  - `input_tokens`, `output_tokens`, `cost_usd`, `analyzed_at`.
+
+**`bronze.bronze_meeting_transcript_compare`** (new, written by `python -m llm.gemini.audio_extract compare`)
+
+- **Grain:** one row per (recording, comparison source, Pass 1 run).
+- **Primary key:** (`video_id`, `compare_source`, `prompt_version`).
+- **Columns:**
+  - `compare_source`: `youtube_captions`, `openpublica` or `minutes`;
+  - `source_words`, `gemini_words`, `word_recall` numeric;
+  - `lines_checked`, `lines_matched`, `match_rate` numeric;
+  - `median_offset_seconds_before_snap`, `median_offset_seconds_after_snap`;
+  - `speaker_change_agreement` numeric (Open Publica only);
+  - `passed` boolean, `compared_at`.
 
 **`bronze.bronze_eval_label`** (new, written by `python -m llm.eval.labels load`)
 
@@ -894,7 +948,7 @@ staging model that casts the year to integer.
 Each paid issue's Done when includes "cap stated, owner's yes for the run, measured cost recorded". Each issue that
 rebuilds a mart includes "Stage 0 rebuild checklist run and recorded".
 
-1. **New** docs(web_docs): adopt this plan. *Done when* the page is merged with the owner's answers to D1 to D15
+1. **New** docs(web_docs): adopt this plan. *Done when* the page is merged with the owner's answers to D1 to D16
    written in it.
 2. **#3031** (existing) feat(usage): budget cap defaulting to $0. *Done when* a paid run with no cap refuses to start.
 3. **New** chore(ops): Stage 0 rebuild checklist, Jev balance check and Jev table backups. *Done when* the checklist
@@ -1016,6 +1070,7 @@ rebuilds a mart includes "Stage 0 rebuild checklist run and recorded".
 | D13 | Locations layers for short-term rentals and traffic safety | FARS fatal crashes for traffic safety now, because it is federal, public domain and national. Short-term rental permit lists city by city, starting where a city publishes one. |
 | D14 | People mentioned | Public-role people only, matched without a model, local coverage growing with rosters. |
 | D15 | Codified code fetching for legislation links | Only the chapters that Tier 1 ordinances and amendments touch, from the government's own site first, then a code publisher, under AGENTS.md "Public laws". |
+| D16 | Open Publica-only meetings in the Gemini pass | Hold. Their video is mostly on archive.org, so Gemini needs a download and a Files API upload. Use their own transcript and speaker numbers for now. Revisit after the YouTube pilot. |
 
 ## Appendix A. The pasted plan, as received
 
