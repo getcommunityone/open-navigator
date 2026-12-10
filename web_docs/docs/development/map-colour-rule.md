@@ -71,6 +71,11 @@ of their own and stay grey, even where the public took a side on another questio
   axis, a meeting with only teal-side readings counts teal, one with only red-side readings counts red, and one with both
   counts split. Silent and thin readings follow the usual rules. Example: a data center meeting for the project (p1,
   support: teal) and for water conditions on it (p3, restrict: red) is split, not two meetings and not a cancel-out.
+- **The card and hover words follow the legend (#2944, 2026-12-09).** Under All questions the counts are colour sides, and
+  teal can mean against the topic (on plate readers teal is "Backed limits on readers or removing them"). So the card's
+  Public and Officials rows and the county hover line name each count in the legend's short words (`tealShort`,
+  `redShort` in `web_app/src/utils/allQuestionsWords.ts`): "6 backed limits · 0 backed buying", never "6 for". With one
+  question picked they keep "for" and "against" that question.
 - **API.** `proposition=all` is a reserved value on `/api/topics/{id}/state-map`, `/places`, `/divergence`, `/meetings`,
   `/api/topics/{topic}/positions` and the caption facts; `/default-proposition` answers `all` with
   `default_reason: all_questions`. In an `all` response, `proposition` is `"all"` and for / against mean teal side / red

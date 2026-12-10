@@ -426,14 +426,17 @@ const meetingsOf = (n: number) => `${fmt(n)} ${n === 1 ? 'meeting' : 'meetings'}
  * "5 meetings read: the public was mostly for in 3 · mostly against in 1 · no clear position in 1". Where the area is not
  * publishable it says so, and "not checked yet" where the side's readings are not validated.
  */
-export function readingLine(a: AreaReading | null | undefined, side: TopicSide): string | null {
+export function readingLine(a: AreaReading | null | undefined, side: TopicSide, words?: { red: string; teal: string } | null): string | null {
+  // #2944: under All questions the counts are colour sides, so they take the legend's words (teal can mean against).
+  const forW = words?.teal ?? 'for'
+  const againstW = words?.red ?? 'against'
   if (!a || a.read <= 0) return null
   if (a.publishReason === 'not_validated') {
     return `${meetingsOf(a.read)} read, but not checked yet: the ${sideNoun(side)} readings have not been validated, so no side is shown.`
   }
   const parts = [
-    a.for > 0 ? `mostly for in ${fmt(a.for)}` : '',
-    a.against > 0 ? `mostly against in ${fmt(a.against)}` : '',
+    a.for > 0 ? `mostly ${forW} in ${fmt(a.for)}` : '',
+    a.against > 0 ? `mostly ${againstW} in ${fmt(a.against)}` : '',
     a.split > 0 ? `split in ${fmt(a.split)}` : '',
     a.silent > 0 ? `no one spoke to it in ${fmt(a.silent)}` : '',
   ].filter(Boolean)

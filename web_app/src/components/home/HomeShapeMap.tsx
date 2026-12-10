@@ -69,6 +69,7 @@ import {
   rankStrip,
   SIDE_ROW_COLORS,
   sideRows,
+  sideRowWords,
   sidedKpiFor,
   stateSided,
   stateSlotColours,
@@ -430,6 +431,8 @@ export default function HomeShapeMap(p: Props) {
   })
 
   // --- Words and numbers (all from the rows above).
+  // #2944: the card's row and hover words follow the legend (teal means against on some topics under All questions).
+  const rowWords = sideRowWords(p.positionReading?.colourWords)
   const stateLine = (code: string) => {
     const st = stanceBy.get(code)
     return stateCountsLine({ name: stateName(code), subject, meetings: meetings.get(code) ?? 0, sides: st?.readingNote ?? null, missing: hasStance ? 'no side known' : null, lean: null }).replace(/^[^:]+: /, '')
@@ -438,7 +441,7 @@ export default function HomeShapeMap(p: Props) {
   const countyLabel = (id: string) => countyName(featOfCounty(id)?.name ?? id)
   const countyLine = (id: string): string | null => {
     const m = measures.get(id)
-    if (m) return readingLine(m.reading, p.side)
+    if (m) return readingLine(m.reading, p.side, rowWords)
     const ps = placed.byCounty.get(id) ?? []
     const s = sumStances(ps)
     return speakersOf(s) > 0 ? `${fmt(s.speakers_against)} against · ${fmt(s.speakers_for)} for` : null
@@ -612,7 +615,7 @@ export default function HomeShapeMap(p: Props) {
   // The notes under the map. Never "no public comments took a side" for a state the national map coloured.
   const stateNote =
     mapState && mode === 'state'
-      ? acrossStateNote(stateName(mapState), { line: places.data?.state_area ? readingLine(areaReading(places.data.state_area), p.side) : drilledSt?.readingNote ?? null, against: Math.max(0, drilledSt?.speakers_against ?? 0), for: Math.max(0, drilledSt?.speakers_for ?? 0) })
+      ? acrossStateNote(stateName(mapState), { line: places.data?.state_area ? readingLine(areaReading(places.data.state_area), p.side, rowWords) : drilledSt?.readingNote ?? null, against: Math.max(0, drilledSt?.speakers_against ?? 0), for: Math.max(0, drilledSt?.speakers_for ?? 0) })
       : null
   const sourceNote = mapState && mode !== 'loading' && mode !== 'meetings' && !showSites ? countySourceNote(stateName(mapState), fills) : null
   const missingSites = choice.missing === 'sites' ? layerNote(choice, mapState ? stateName(mapState) : null) : null
@@ -662,11 +665,11 @@ export default function HomeShapeMap(p: Props) {
                         <dd className="flex items-center gap-2 text-stone-800">
                           <span className="inline-flex items-center gap-1">
                             <span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: SIDE_ROW_COLORS.against }} aria-hidden="true" />
-                            {r.against.toLocaleString('en-US')} against
+                            {r.against.toLocaleString('en-US')} {rowWords.red}
                           </span>
                           <span className="inline-flex items-center gap-1">
                             <span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: SIDE_ROW_COLORS.for }} aria-hidden="true" />
-                            {r.for.toLocaleString('en-US')} for
+                            {r.for.toLocaleString('en-US')} {rowWords.teal}
                           </span>
                         </dd>
                       ) : (

@@ -187,11 +187,26 @@ export default function HomeStoryMap({ topicId, mapState, onMapState, bar, squar
     warmStateMap(qc, { topicId, side: shape.side, proposition: shape.proposition }, code)
   }
 
+  // #2946: the map's header row (figures and controls) sticks right under the Back bar, so it needs the bar's real
+  // height (it wraps on a phone); measured, not a guessed rem.
+  const barRef = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const bar = barRef.current
+    const wrap = wrapRef.current
+    if (!bar || !wrap) return
+    const set = () => wrap.style.setProperty('--home-map-bar-h', `${mapState ? bar.offsetHeight : 0}px`)
+    set()
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(set)
+    ro.observe(bar)
+    return () => ro.disconnect()
+  }, [mapState])
+
   return (
     <div ref={wrapRef} style={{ position: 'relative' }} data-home-map={layer}>
       {/* One continuous map (#2420): the bar's row is always reserved, so drilling never moves the map. */}
       {/* #2451 (owner: "Back button is hidden out of view"): the bar sticks under the site header while the map is in view. */}
-      <div className={`home-map-bar md:min-h-[2.6rem]${mapState ? ' min-h-[2.9rem]' : ''}`} data-sticky-bar={mapState ? '' : undefined}>{mapState && bar}</div>
+      <div ref={barRef} className={`home-map-bar md:min-h-[2.6rem]${mapState ? ' min-h-[2.9rem]' : ''}`} data-sticky-bar={mapState ? '' : undefined}>{mapState && bar}</div>
       {layer === 'squares' ? (
         <StoryStatesMap
           {...squares}

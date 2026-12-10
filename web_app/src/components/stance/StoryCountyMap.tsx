@@ -53,7 +53,7 @@ import { pickInsight, type InsightInput } from '../../utils/chartInsight'
 import { drillThen, frameOfBounds } from '../../utils/heroZoom'
 import ChartFrame, { Swatch, type LegendItem } from '../chart/ChartFrame'
 import { splitCountyKey, withNoSideMeetings } from './countyMapKey'
-import { countyShade, keepsCountyShading, meetingsKey, meetingsNoSideKey, meetingsShade, noSideCountyFill } from '../home/shapeMeasure'
+import { countyShade, keepsCountyShading, meetingsKey, meetingsNoSideKey, meetingsShade, noSideCountyFill, sideRowWords } from '../home/shapeMeasure'
 import { rollUpCounties } from './countyRollup'
 import { drawableSites, featCentre, scaledUnit, siteKey, zoomFactor, zoomHelps, zoomSplits, zoomToBox, type MapSite, type SiteBox } from './siteMarkers'
 import { SHELTER_PRIVACY_NOTE, layerNote, ownLayer, resolveLayer, type MapLayer, type PickableLayer, type UnplacedSplit } from './mapLayer'
@@ -531,7 +531,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     const parts = (byCounty.get(id) ?? []).map((p) => `${p.jurisdiction_name ?? p.jurisdiction_id} ${fmt(p.meetings)}`)
     const ps = byCounty.get(id) ?? []
     const st = positionReading
-      ? [readingLine(readings.get(id), positionReading.side), divergenceNote(divergentCounties.get(id))].filter(Boolean).join(' ')
+      ? [readingLine(readings.get(id), positionReading.side, sideRowWords(positionReading.colourWords)), divergenceNote(divergentCounties.get(id))].filter(Boolean).join(' ')
       : positions
       ? positionLine({ state_code: id, ...sumStances(ps), silent_meetings: ps.reduce((a, p) => a + Math.max(0, p.silent_meetings ?? 0), 0) }, positions)
       : stanceLine(stances.get(id))
@@ -714,7 +714,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     .filter(([c]) => FIPS_OF_CODE[c] && FIPS_OF_CODE[c] !== '72')
     .sort((a, b) => a[1].localeCompare(b[1]))
   const stateReadMeetings = positionReading ? [...readings.values()].reduce((n, r) => n + r.read, 0) : 0
-  const stateAreaLine = positionReading?.stateArea ? readingLine(areaReading(positionReading.stateArea), positionReading.side) : null
+  const stateAreaLine = positionReading?.stateArea ? readingLine(areaReading(positionReading.stateArea), positionReading.side, sideRowWords(positionReading.colourWords)) : null
   const unplacedHere = unplaced.reduce((a, p) => a + p.meetings, 0)
   const unplacedAll = unplacedHere + Math.max(0, unplacedMeetings)
 
