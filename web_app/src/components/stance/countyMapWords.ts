@@ -8,7 +8,7 @@ const meetings = (n: number) => `${fmt(n)} ${n === 1 ? 'meeting' : 'meetings'}`
 
 /** The served counts of a place the words are built from (a subset of the map's `PlaceCount`). */
 export interface PlaceComments {
-  /** Public comments found in the meeting's captions. */
+  /** Public comments in the meeting: from its YouTube captions or Open Publica's meeting summary (#2980). */
   caption_comments?: number | null
   /** Of those, the ones whose words were words of support, and of opposition. The rest could not be sorted. */
   caption_for_cues?: number | null

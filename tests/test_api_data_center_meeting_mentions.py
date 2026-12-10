@@ -459,3 +459,14 @@ def test_card_without_bills_table_has_no_bills(get) -> None:
     assert resp.status_code == 200, resp.text
     (item,) = resp.json()["items"]
     assert item["related_bills"] == [] and item["ai_official_action"] is None
+
+
+def test_caption_by_place_counts_open_publica_comments_too():
+    """#2980: the map's comment counts per place add Open Publica's comments (meeting key 'openpublica:' || id), and
+    the YouTube-only form leaves that table out for a database without it."""
+    from api.routes.data_centers import build_caption_by_place_query
+
+    both, _ = build_caption_by_place_query("GA", None, None)
+    yt, _ = build_caption_by_place_query("GA", None, None, include_openpublica=False)
+    assert "data_center_openpublica_comment" in both and "'openpublica:' || o.meeting_id" in both
+    assert "data_center_openpublica_comment" not in yt and "FROM data_center_comment c" in yt

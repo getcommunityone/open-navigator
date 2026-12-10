@@ -119,11 +119,16 @@ class CaptionVotes(BaseModel):
 
 
 class CaptionComments(BaseModel):
-    """Public comments segmented from our own captions in scope (#1290, ``data_center_comment``), all years. Their side
-    isn't classified yet, so they never set a stance; they say people spoke where no side was counted."""
+    """Public comments on a data center item in scope, all years: segmented from our own YouTube captions (#1290,
+    ``data_center_comment``) plus Open Publica's public comments (#2980, ``data_center_openpublica_comment``; a meeting
+    in both is counted once, as YouTube). They never set a stance; they say people spoke where no side was counted."""
 
-    comments: int = Field(0, description="Public comments on a data center item found in our captions.")
+    comments: int = Field(0, description="Public comments on a data center item, both sources together.")
     governments: int = Field(0, description="Local governments those comments were made at.")
+    youtube: int = Field(0, description="#2980: of `comments`, those segmented from our YouTube captions.")
+    openpublica: int | None = Field(
+        None, description="#2980: of `comments`, those from Open Publica; null where that table isn't in this database."
+    )
 
 
 class CaptionClassifierSpeakers(BaseModel):
@@ -208,7 +213,7 @@ class TopicCaptionFacts(BaseModel):
         None, description="Recorded votes in scope (data centers only, #1289); null when no meeting in scope was reviewed."
     )
     caption_comments: CaptionComments | None = Field(
-        None, description="#1290: public comments from our captions in scope (data centers only); null when not available."
+        None, description="#1290, #2980: public comments in our meeting records in scope (YouTube captions and Open Publica; data centers only); null when not available."
     )
     classifier_speakers: CaptionClassifierSpeakers | None = Field(
         None, description="#1391: speakers' own words read by a classifier, in scope; null when not available or none read."
@@ -394,8 +399,17 @@ VOTE_SIDES_SQL = (
     "AND ($1::text IS NULL OR d.state_code = $1::text) AND ($2::text IS NULL OR " + place_name_sql("d.jurisdiction_name", "$2::text") + ")"
 )
 CAPTION_COMMENTS_SQL = (
-    "SELECT count(*)::int AS comments, count(DISTINCT c.jurisdiction_id)::int AS governments "
+    "SELECT count(*)::int AS comments, count(DISTINCT c.jurisdiction_id)::int AS governments, count(*)::int AS youtube "
     "FROM data_center_comment c "
+    "WHERE ($1::text IS NULL OR c.state_code = $1::text) AND ($2::text IS NULL OR " + place_name_sql("c.jurisdiction_name", "$2::text") + ")"
+)
+# #2980: both sources. Open Publica's table is local only, so this falls back to CAPTION_COMMENTS_SQL where it's absent.
+CAPTION_COMMENTS_BOTH_SQL = (
+    "SELECT count(*)::int AS comments, count(DISTINCT c.jurisdiction_id)::int AS governments, "
+    "count(*) FILTER (WHERE c.src = 'youtube')::int AS youtube, count(*) FILTER (WHERE c.src = 'openpublica')::int AS openpublica "
+    "FROM (SELECT y.jurisdiction_id::text AS jurisdiction_id, y.state_code, y.jurisdiction_name, 'youtube' AS src "
+    "FROM data_center_comment y UNION ALL "
+    "SELECT o.jurisdiction_id::text, o.state_code, o.jurisdiction_name, 'openpublica' FROM data_center_openpublica_comment o) c "
     "WHERE ($1::text IS NULL OR c.state_code = $1::text) AND ($2::text IS NULL OR " + place_name_sql("c.jurisdiction_name", "$2::text") + ")"
 )
 
@@ -847,7 +861,8 @@ async def topic_caption_facts(
                     await _optional(conn, "data_center_decision", VOTE_SIDES_SQL, state_code, city_like) if is_dc else None
                 )
                 comment_rows = (
-                    await _optional(conn, "data_center_comment", CAPTION_COMMENTS_SQL, state_code, city_like)
+                    (await _optional(conn, "data_center_openpublica_comment", CAPTION_COMMENTS_BOTH_SQL, state_code, city_like))
+                    or await _optional(conn, "data_center_comment", CAPTION_COMMENTS_SQL, state_code, city_like)
                     if is_dc
                     else None
                 )
@@ -935,7 +950,12 @@ async def topic_caption_facts(
     caption_comments: CaptionComments | None = None
     if comment_rows is not None:
         r = dict(comment_rows[0]) if comment_rows else {}
-        caption_comments = CaptionComments(comments=int(r.get("comments") or 0), governments=int(r.get("governments") or 0))
+        caption_comments = CaptionComments(
+            comments=int(r.get("comments") or 0),
+            governments=int(r.get("governments") or 0),
+            youtube=int(r.get("youtube") or 0),
+            openpublica=int(r["openpublica"]) if r.get("openpublica") is not None else None,
+        )
 
     lean: dict[str, Any] = {}
     if lean_rows:

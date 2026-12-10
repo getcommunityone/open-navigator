@@ -548,8 +548,8 @@ export interface TopicCaptionFacts {
   position_meetings?: number | null
   /** Meetings where both the public and officials took a position. */
   both_position_meetings?: number | null
-  /** #1290: public comments from our own captions in scope (data centers only); their side isn't classified yet. */
-  caption_comments?: { comments: number; governments: number } | null
+  /** #1290, #2980: public comments in our meeting records in scope (YouTube captions and Open Publica; data centers only); their side isn't classified yet. */
+  caption_comments?: { comments: number; governments: number; youtube?: number; openpublica?: number | null } | null
   /**
    * #1391: public speakers in scope whose own words on the topic a classifier read with confidence (low-confidence readings
    * are never served). A separate, labelled source ("speakers' own words, classifier"), never added to `speakers`.
