@@ -1,0 +1,87 @@
+version: 2
+
+models:
+  - name: patient_assistance_grant
+    description: >
+      public.patient_assistance_grant: free medicine paid by patient assistance programs (990 and 990-PF grant
+      lines classified by the patient_assistance_pattern seed), kept out of `grant` (#1074, owner decision
+      2026-12-09). One row per grant line. PK grant_id; FK grantor_master_org_id -> mdm_organization (nullable).
+      Grantee is text as filed (often a description of patients, not an organisation).
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+    constraints:
+      - type: foreign_key
+        columns: [grantor_master_org_id]
+        to: ref('mdm_organization')
+        to_columns: [master_org_id]
+    columns:
+      - name: grant_id
+        description: "Surrogate grant-line id (same hash as grant.grant_id)."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: primary_key
+        tests: [unique, not_null]
+      - name: grantor_master_org_id
+        description: "Golden org id of the grantor (FK -> mdm_organization). Nullable: set when the filer EIN has a master record."
+        data_type: text
+        tests:
+          - relationships:
+              to: ref('mdm_organization')
+              field: master_org_id
+      - name: grantor_ein
+        description: "9-digit EIN of the patient assistance program (the filer)."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: grantor_name
+        description: "Filer name as on the return."
+        data_type: text
+      - name: grantee_name
+        description: "Recipient as filed: usually a description of patients, sometimes an organisation."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: grantee_city
+        description: "Recipient city as filed."
+        data_type: text
+      - name: grantee_state_code
+        description: "Recipient 2-letter state code as filed."
+        data_type: text
+      - name: amount
+        description: "Amount in USD as filed (cash amount reported on the line)."
+        data_type: bigint
+      - name: purpose
+        description: "Purpose of the grant as filed."
+        data_type: text
+      - name: tax_year
+        description: "Filing tax year (integer)."
+        data_type: integer
+      - name: filing_form
+        description: "'990' or '990-PF'."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - accepted_values:
+              values: ['990', '990-PF']
+      - name: source_url
+        description: "URL of the underlying return XML in the GivingTuesday data lake."
+        data_type: text
+      - name: matched_rule_id
+        description: "pattern_id of the patient_assistance_pattern seed row that classified the line."
+        data_type: integer
+        constraints:
+          - type: not_null
+      - name: matched_field
+        description: "Which column the pattern read: grantee, purpose or grantor."
+        data_type: text
+      - name: matched_pattern
+        description: "The regular expression that matched."
+        data_type: text
+      - name: dbt_loaded_at
+        description: "dbt build timestamp."
+        data_type: timestamp with time zone
