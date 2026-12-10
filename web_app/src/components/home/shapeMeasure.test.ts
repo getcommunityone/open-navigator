@@ -397,6 +397,15 @@ describe('counties and states shade by real meetings (#2916)', () => {
   })
 })
 
+describe('the card’s colour words never wrap mid-phrase (#2963)', () => {
+  it('each count keeps its words on one line, and the pair may wrap as wholes', () => {
+    const src = readFileSync(join(__dirname, 'HomeShapeMap.tsx'), 'utf8')
+    const rows = src.slice(src.indexOf('data-callout-sides'), src.indexOf('not read yet'))
+    expect(rows).toMatch(/<dd className="[^"]*flex-wrap[^"]*"/)
+    expect((rows.match(/inline-flex items-center gap-1 whitespace-nowrap/g) ?? []).length).toBe(2)
+  })
+})
+
 describe('hovering a county never fades the others (#2957)', () => {
   it('the county paths carry no hover-dependent opacity', () => {
     const src = readFileSync(join(__dirname, 'HomeShapeMap.tsx'), 'utf8')
