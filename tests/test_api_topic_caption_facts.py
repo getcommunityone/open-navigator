@@ -326,11 +326,20 @@ def test_vote_sides_and_caption_comments(get):
         "FROM data_center_decision": [
             {"decisions_tallied": 12, "yes_votes": 79, "no_votes": 10, "decisions_for": 7, "decisions_against": 5, "has_side": True}
         ],
-        "FROM data_center_comment": [{"comments": 2822, "governments": 334}],
+        # #2980: both sources in one query (YouTube captions + Open Publica), matched before the YouTube-only one.
+        "FROM data_center_openpublica_comment": [{"comments": 6016, "governments": 576, "youtube": 2993, "openpublica": 3023}],
+        "FROM data_center_comment": [{"comments": 2822, "governments": 334, "youtube": 2822}],
     }
     d = get(dc_conn(routes=routes), "data-centers").json()
     assert d["votes"]["decisions_for"] == 7 and d["votes"]["decisions_against"] == 5
-    assert d["caption_comments"] == {"comments": 2822, "governments": 334}
+    assert d["caption_comments"] == {"comments": 6016, "governments": 576, "youtube": 2993, "openpublica": 3023}
+
+
+def test_caption_comments_fall_back_to_youtube_where_open_publica_is_absent(get):
+    """#2980: Open Publica's table is local only; elsewhere the count is YouTube's alone and openpublica is null."""
+    routes = {"FROM data_center_comment": [{"comments": 2822, "governments": 334, "youtube": 2822}]}
+    d = get(dc_conn(routes=routes, fail=("data_center_openpublica_comment",)), "data-centers").json()
+    assert d["caption_comments"] == {"comments": 2822, "governments": 334, "youtube": 2822, "openpublica": None}
 
 
 def test_with_sides_every_vote_count_comes_from_the_decision_mart(get):

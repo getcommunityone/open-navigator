@@ -103,6 +103,27 @@ to Neon. `event_uncontested_item` is not yet (it is `NON_SERVING` in `hosting.ne
 The rule itself is one intermediate view, `int_data_center__public_comment`. Both marts read it, so the counts and the
 quotes can never use different rules.
 
+### The public-comment count: YouTube and Open Publica (#2980)
+
+The story's public-comment count (`caption_comments` in `GET /api/topics/data-centers/caption-facts`) and the map's
+comment count per place used to read only `data_center_comment`, the comments we segment from YouTube captions. Since
+#2980 they also count `data_center_openpublica_comment`: Open Publica's public comments on a data center item.
+
+- **Which Open Publica comments count:** the same selection `data_center_meeting_position` uses for Open Publica speakers
+  (#2904). The comment is not from an official, and the comment or the vote it's linked to says a data center word
+  (`data_center_regex`).
+- **Counted once:** a meeting we also read on YouTube for data center comments is left out of the Open Publica model, so
+  it counts as its YouTube rows.
+- **No names, no text:** the model has no speaker and no comment column. It's local only (no `serving` tag), like
+  `openpublica_meeting_comment`. Where it's absent, the API counts YouTube alone and `caption_comments.openpublica` is
+  null.
+- **The response:** `caption_comments` gives `comments` (both sources), `governments`, and `youtube` and `openpublica`
+  separately. The map's for/against cue counts stay YouTube-only, since Open Publica comments have no stance shape.
+
+On the local warehouse, 9 December 2026: 2,993 YouTube comments plus 3,023 Open Publica comments make 6,016 public
+comments at 576 local governments, up from 286. Seven meetings were in both sources and count once. In California
+the count went from 52 to 522; in Georgia from 250 to 382.
+
 A meeting has a row in `data_center_meeting_position` when its recording has a passage in `data_center_meeting_mention`, or
 it has a data center decision, or it has a counted comment. Its columns are `event_meeting_id`, `video_id`, `meeting_date`,
 `jurisdiction_name`, `state_code` and `state`, the four speaker counts (`speakers_for`, `speakers_against`,

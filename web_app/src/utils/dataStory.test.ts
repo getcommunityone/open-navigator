@@ -528,7 +528,7 @@ describe('#1290: speaker figures with caption comments', () => {
   it('a dash, not 0, when our captions hold comments but no side is counted', () => {
     const f = positionFigures(res({}), al, 62)!
     for (const k of ['for', 'against', 'question']) expect(f.find((x) => x.key === k)).toMatchObject({ value: null, reason: speakerSidesNotRecorded(62) })
-    expect(speakerSidesNotRecorded(62)).toBe('62 public comments are on record in our captions here, but no speaker’s side is recorded yet.')
+    expect(speakerSidesNotRecorded(62)).toBe('62 public comments are on record in our meeting records here, but no speaker’s side is recorded yet.')
     expect(positionsCaption(res({}), al, 62)).toBe('No speaker’s side is recorded in the 24 meetings reviewed in Alabama. Votes from 1 decision with a recorded vote.')
   })
   it('0 when meetings were reviewed and nobody spoke (no comments either)', () => {

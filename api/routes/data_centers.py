@@ -1202,20 +1202,37 @@ def build_mention_by_place_query(
 
 
 def build_caption_by_place_query(
-    state_code: str, site_id: str | None, strength: str | None, exclude_no_item: bool = False
+    state_code: str,
+    site_id: str | None,
+    strength: str | None,
+    exclude_no_item: bool = False,
+    include_openpublica: bool = True,
 ) -> tuple[str, list[Any]]:
-    """Count all eligible public comments on the map's exact government and meeting set."""
+    """Count all eligible public comments on the map's exact government and meeting set.
+
+    #2980: with ``include_openpublica``, Open Publica's public comments on a data center item
+    (``data_center_openpublica_comment``, meeting key ``'openpublica:' || meeting_id``) count too. The for/against cue
+    counts stay YouTube-only (they read the segmenter's stance shape, which Open Publica comments don't have)."""
     where_sql, params = _mention_where(state_code, None, site_id, strength, exclude_no_item)
-    return (
+    youtube = (
+        "SELECT c.video_id, c.jurisdiction_id::text AS jurisdiction_id, c.stance_shape, c.shape_cue_text "
+        "FROM data_center_comment c WHERE c.possible_minor IS FALSE"
+    )
+    openpublica = (
+        " UNION ALL SELECT 'openpublica:' || o.meeting_id, o.jurisdiction_id::text, NULL::text, NULL::text "
+        "FROM data_center_openpublica_comment o"
+    )
+    sql = (
         "WITH mv AS (SELECT DISTINCT m.jurisdiction_id, m.video_id FROM data_center_meeting_mention m "
-        f"WHERE ({where_sql}) AND m.jurisdiction_id IS NOT NULL) "
+        f"WHERE ({where_sql}) AND m.jurisdiction_id IS NOT NULL), "
+        f"c AS ({youtube}{openpublica if include_openpublica else ''}) "
         "SELECT mv.jurisdiction_id, count(*)::int AS caption_comments, "
         "count(*) FILTER (WHERE c.stance_shape = 'clear_for' AND c.shape_cue_text IS NOT NULL)::int AS caption_for_cues, "
         "count(*) FILTER (WHERE c.stance_shape = 'clear_against' AND c.shape_cue_text IS NOT NULL)::int AS caption_against_cues "
-        "FROM mv JOIN data_center_comment c ON c.video_id = mv.video_id AND c.jurisdiction_id = mv.jurisdiction_id "
-        "WHERE c.possible_minor IS FALSE GROUP BY mv.jurisdiction_id",
-        params,
+        "FROM mv JOIN c ON c.video_id = mv.video_id AND c.jurisdiction_id = mv.jurisdiction_id::text "
+        "GROUP BY mv.jurisdiction_id"
     )
+    return sql, params
 
 
 def build_lean_by_place_query(
@@ -1532,7 +1549,14 @@ async def list_data_center_meeting_mentions(
                                 applied.state_code, site_clean, strength, exclude
                             )
                             try:
-                                caption_rows = await conn.fetch(caption_sql, *caption_params)
+                                try:
+                                    caption_rows = await conn.fetch(caption_sql, *caption_params)
+                                except asyncpg.exceptions.UndefinedTableError:
+                                    # #2980: Open Publica's comment table is local only; count YouTube alone elsewhere.
+                                    caption_sql, caption_params = build_caption_by_place_query(
+                                        applied.state_code, site_clean, strength, exclude, include_openpublica=False
+                                    )
+                                    caption_rows = await conn.fetch(caption_sql, *caption_params)
                                 place_comments = {str(row["jurisdiction_id"]): dict(row) for row in caption_rows}
                             except (asyncpg.exceptions.UndefinedTableError, asyncpg.exceptions.UndefinedColumnError):
                                 logger.info("data-centers: caption counts unavailable on this serving copy")

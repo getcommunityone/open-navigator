@@ -343,7 +343,7 @@ export function positionsLoaded(res: DataCenterPositionsResponse | null | undefi
  */
 /** Reviewed meetings with no counted speaker while our captions hold public comments (#1290): people spoke, sides unknown. */
 export function speakerSidesNotRecorded(comments: number): string {
-  return `${plural(comments, 'public comment')} ${comments === 1 ? 'is' : 'are'} on record in our captions here, but no speaker’s side is recorded yet.`
+  return `${plural(comments, 'public comment')} ${comments === 1 ? 'is' : 'are'} on record in our meeting records here, but no speaker’s side is recorded yet.`
 }
 
 export function positionFigures(
