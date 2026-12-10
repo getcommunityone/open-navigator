@@ -134,3 +134,37 @@ def test_possible_minor_or_school_text_is_never_sent() -> None:
     client = FakeClient({soc.SIDE_KEY: JevAnswer(type="choice", choice="for", confidence=0.8)})
     soc.run_screen(_args(), store=store, client_factory=lambda m=None: client, rate=RATE)
     assert [s["openpublica_meeting_comment_id"] for s in store.saved] == ["c2"]
+
+
+# --- #2991: "asked a question" is its own side, apart from concerns ------------------------------------------------
+
+
+def test_side_question_tells_a_question_apart_from_a_concern() -> None:
+    text = repr(soc.SIDE_QUESTION)
+    assert "asked_question" in text
+    assert "concerns_only" in text
+    # concerns no longer cover questions: the question choice does
+    assert "concerns or questions" not in text
+
+
+def test_select_sql_filters_states_and_rereads_concerns_under_a_new_version() -> None:
+    sql, params = soc.select_sql(table_exists=True, limit=50, states=["AL"], include_concerns=True)
+    assert params[-1] == 50
+    assert ["AL"] in params
+    assert soc.QUESTION_VERSION in params
+    assert "state_code = ANY" in sql
+    assert "question_version" in sql
+    assert "rule_sided" in sql
+    # without the flags: the same selection as before
+    plain, plain_params = soc.select_sql(table_exists=True, limit=50)
+    assert plain_params == [50]
+    assert "state_code = ANY" not in plain and "g.side = 'unclear'" in plain
+
+
+def test_include_concerns_asks_the_side_of_concerns_but_never_of_a_rule_for_or_against() -> None:
+    rows = [_row("c1", side="concerns_only"), _row("c2", side="for") | {"rule_sided": True},
+            _row("c3", side="no_position"), _row("c4", side="unclear")]
+    asked = {r["openpublica_meeting_comment_id"] for r, _, q, _ in soc.prepare(rows, include_concerns=True) if soc.SIDE_KEY in q}
+    assert asked == {"c1", "c3", "c4"}
+    before = {r["openpublica_meeting_comment_id"] for r, _, q, _ in soc.prepare(rows) if soc.SIDE_KEY in q}
+    assert before == {"c4"}
