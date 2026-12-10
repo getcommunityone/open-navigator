@@ -12,7 +12,9 @@ import { keepSameMap } from '../../utils/keepSameMap'
 import { useInsightYears } from '../chart/useInsightYears'
 import { useInsightHeatConcern } from '../chart/useInsightHeatConcern'
 import type { MapPassage } from './StoryDotMap'
-import { fetchDataCenterPositions, fetchDataCenterSitePoints } from '../../api/dataCenters'
+import { fetchDataCenterPositions, fetchDataCenterSitePoints, fetchDataCenterUnitReadings } from '../../api/dataCenters'
+import UnitReadingNotes from './UnitReadingNotes'
+import { unitReadingPlaces, unplacedDiscussionMeetings } from './unitReadingPlaces'
 import { fetchShelterPoints } from '../../api/shelters'
 import { fetchJobResourcePoints } from '../../api/jobResources'
 import { commentPlaces, mergePositionPlaces, placesHaveSides, speakerPlaces, stateSplitOf, unplacedStateSplit, v4HasSides } from './positionPlaces'
@@ -168,12 +170,57 @@ export default function TopicCountyMap({
     staleTime: 5 * 60_000,
     retry: 1,
   })
+  // #3006: a state with unit readings draws from them: meetings where data centers came up shade the counties, and public
+  // comments (public only with evidence, a side only where the reading was sure) colour them. A state without them, or a
+  // failed request, keeps the map below unchanged.
+  const unitReadings = useQuery({
+    queryKey: ['data-centers', 'unit-readings', stateCode],
+    queryFn: () => fetchDataCenterUnitReadings({ state: stateCode }),
+    enabled: isDc,
+    staleTime: 5 * 60_000,
+    retry: 1,
+  })
   // #2721: a first switch to the divergence compare keeps the drawn map (dimmed) while it loads, rather than a skeleton.
-  if (places.isPending || (isDc && dcPositions.isPending)) return <MapSkeleton fit aspect={aspect} label={`Loading the map of ${scopeLabel}`} />
+  if (places.isPending || (isDc && (dcPositions.isPending || unitReadings.isPending))) return <MapSkeleton fit aspect={aspect} label={`Loading the map of ${scopeLabel}`} />
   // A failed place request is an error with a retry, never the outline with "not mapped yet" (#1971):
   // that note would be false when the places exist and the request only timed out.
   if (places.isError) return <MapSkeleton fit aspect={aspect} label={`Loading the map of ${scopeLabel}`} error onRetry={() => void places.refetch()} />
   const data = places.data
+  const unitRows = isDc ? unitReadingPlaces(unitReadings.data) : null
+  if (unitRows)
+    return (
+      <StoryCountyMap
+        stateCode={stateCode}
+        scopeCity={scopeCity}
+        scopeLabel={scopeLabel}
+        byPlace={unitRows}
+        // The title follows from the unit readings alone: the years and the top concern come from other tables, whose
+        // meetings include ones these readings leave out, so they are not mixed into it. For the same reason a county
+        // click lists its towns but not the older meetings list (no `meetingsTopic`).
+        unplacedSplit={null}
+        unplacedMeetings={unplacedDiscussionMeetings(unitReadings.data)}
+        countsAre="comments"
+        unsortedComments={unitReadings.data?.totals?.comments_unclear ?? 0}
+        subject={subject}
+        sites={topicSites(topicSlug, locations.data)}
+        sitesPending={locations.isPending}
+        layer={layer}
+        onLayer={onLayer}
+        locationsLayer="sites"
+        positionReading={null}
+        compareControl={null}
+        scopeNotes={<UnitReadingNotes data={unitReadings.data} part="counts" />}
+        readingNotes={<UnitReadingNotes data={unitReadings.data} part="method" />}
+        passages={passages}
+        cardSlot={cardSlot}
+        labelledBy={labelledBy}
+        onPickState={onPickState}
+        onDrill={onDrill}
+        onDrillStart={onDrillStart}
+        onTown={onTown}
+        chrome={chrome}
+      />
+    )
   if (!data || !data.available || data.by_place.length === 0) {
     // #2229: a camera topic still has its camera locations where no meeting can be placed on a county.
     if (topicSlug === CAMERAS_SLUG) return <CameraLayerFrame stateCode={stateCode} scopeLabel={scopeLabel} controls={null} note={layerNote({ layer: 'cameras', fellBack: true })} />

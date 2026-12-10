@@ -7,7 +7,7 @@ import { mergePositionPlaces, placesHaveSides, speakerPlaces, stateHasRecord, st
 import { layerNote, resolveLayer, unplacedSplitNote } from './mapLayer'
 import { BOX_COLORS } from '../home/storyColors'
 import type { TopicPlaces } from '../../api/topics'
-import type { DataCenterPositionPlace, DataCenterPositionsResponse, PositionStateCount } from '../../api/dataCenters'
+import type { DataCenterPositionPlace, DataCenterPositionsResponse, DataCenterUnitReadingsResponse, PositionStateCount, UnitReadingCounts } from '../../api/dataCenters'
 
 // Test stand-ins shaped like the API rows, not warehouse figures.
 const place = (id: string, over: Partial<TopicPlaces['by_place'][number]> = {}): TopicPlaces['by_place'][number] => ({
@@ -142,7 +142,16 @@ const topo = {
   },
 }
 
-function render(byPlace: TopicPlaces['by_place'], positions: Partial<DataCenterPositionsResponse>, chrome: boolean, extra: Partial<TopicPlaces> = {}) {
+// #3006: a state with no unit readings, as every state but the ones read so far answers.
+const NO_UNIT_READINGS: DataCenterUnitReadingsResponse = { state_code: 'AL', available: false, by_place: [] }
+
+function render(
+  byPlace: TopicPlaces['by_place'],
+  positions: Partial<DataCenterPositionsResponse>,
+  chrome: boolean,
+  extra: Partial<TopicPlaces> = {},
+  unitReadings: DataCenterUnitReadingsResponse = NO_UNIT_READINGS,
+) {
   const qc = new QueryClient()
   qc.setQueryData(['us-atlas-counties-albers'], topo)
   qc.setQueryData(['topic-story', 99, 'places', 'AL', 'public', ''], {
@@ -156,6 +165,7 @@ function render(byPlace: TopicPlaces['by_place'], positions: Partial<DataCenterP
   } satisfies TopicPlaces)
   qc.setQueryData(['data-centers', 'site-points', 'AL'], [])
   qc.setQueryData(['data-centers', 'positions', 'by-place', 'AL'], { available: true, by_state: [], by_place: [], ...positions })
+  qc.setQueryData(['data-centers', 'unit-readings', 'AL'], unitReadings)
   return renderToStaticMarkup(
     <QueryClientProvider client={qc}>
       <MemoryRouter>
@@ -225,5 +235,77 @@ describe('TopicCountyMap on a drilled data-centers state (#2400)', () => {
   it('says the split on a v4 state where neither the readings nor the speakers can be placed', () => {
     const html = render([place('01001', { lean_meetings: 1, publishable: false })], national, false, { reading: 'v4', by_county: [] })
     expect(html).toContain('Across Alabama: 6 against, 9 for; not yet placed on towns.')
+  })
+})
+
+// Test stand-ins shaped like GET /api/data-centers/unit-readings, not warehouse figures.
+const noCounts: UnitReadingCounts = {
+  discussion_meetings: 0, discussion_meetings_youtube: 0, discussion_meetings_openpublica: 0, meetings_unclear: 0, meetings_with_public_comment: 0,
+  public_comments: 0, comments_for: 0, comments_against: 0, comments_question: 0, comments_neutral: 0, comments_unclear: 0, public_questions: 0,
+  passages_role_unknown_or_official: 0, summary_comments: 0, summary_for: 0, summary_against: 0, summary_neutral: 0, summary_unclear: 0,
+}
+const unitPlace = (id: string, over: Partial<UnitReadingCounts>): DataCenterUnitReadingsResponse['by_place'][number] => ({
+  ...noCounts, ...over, jurisdiction_id: id, jurisdiction_name: `County ${id}`, jurisdiction_type: 'county', geoid: id, county_geoid: id,
+})
+
+describe('TopicCountyMap from the unit readings (#3006)', () => {
+  const unit: DataCenterUnitReadingsResponse = {
+    state_code: 'AL',
+    state: 'Alabama',
+    available: true,
+    totals: { ...noCounts, discussion_meetings: 5, meetings_unclear: 2, public_comments: 9, comments_against: 6, comments_for: 1, comments_unclear: 2, summary_comments: 3, summary_against: 2 },
+    unplaced: { ...noCounts, discussion_meetings: 1 },
+    by_place: [
+      unitPlace('01001', { discussion_meetings: 3, public_comments: 8, comments_against: 6, comments_unclear: 2 }),
+      unitPlace('01003', { discussion_meetings: 1, public_comments: 1, comments_for: 1 }),
+    ],
+  }
+  // The older counts say the opposite, so the test shows which source the map drew.
+  const older = { by_state: [st('AL', { speakers_for: 9, meetings: 3 })], by_place: [pos('01001', { speakers_for: 9 })] }
+
+  it('colours the counties from the unit readings, not the older speaker counts', () => {
+    const html = render([place('01001'), place('01003')], older, true, {}, unit)
+    expect(html).toContain(`fill="${BOX_COLORS.against}"`)
+    expect(html).not.toContain('data-testid="outline"')
+    expect(html).not.toContain('data-testid="compare-menu"')
+    expect(html).not.toContain('not yet placed on towns')
+    // No lighter colour is drawn for public comments, so the key doesn't list one.
+    expect(html).not.toContain('Lighter: fewer than')
+  })
+
+  it('titles the map from the public comments, counting the ones with no clear side in the total', () => {
+    const busy: DataCenterUnitReadingsResponse = {
+      ...unit,
+      totals: { ...noCounts, discussion_meetings: 4, public_comments: 40, comments_against: 30, comments_for: 4, comments_unclear: 6 },
+      by_place: [unitPlace('01001', { discussion_meetings: 4, public_comments: 40, comments_against: 30, comments_for: 4, comments_unclear: 6 })],
+    }
+    const html = render([place('01001')], older, true, {}, busy)
+    expect(html).toContain('The public mostly opposed data centers: 30 of 40 public comments')
+  })
+
+  it('says meetings and public comments as separate counts, with the summary on its own line', () => {
+    const html = render([place('01001')], older, true, {}, unit)
+    expect(html).toContain('5 meetings where data centers came up. 9 public comments: 6 against, 1 for, 2 with no clear side.')
+    expect(html).toContain('Reported in Open Publica’s AI summary: 3 comments (2 against).')
+  })
+
+  it('says what is left out and what is not covered', () => {
+    const html = render([place('01001')], older, true, {}, unit)
+    expect(html).toContain('2 more meetings used the words, but we could not confirm they were about data centers')
+    // The unplaced meeting is said once, by the map's own note.
+    expect(html).toContain('data-unplaced="1"')
+    expect(html).toContain('Not covered: industrial development boards, utility boards and state bodies. School board meetings are left out on purpose.')
+  })
+
+  it('draws even when the topic places are empty', () => {
+    const html = render([], older, true, {}, unit)
+    expect(html).not.toContain('data-testid="outline"')
+    expect(html).toContain('data-testid="unit-reading-counts"')
+  })
+
+  it('keeps the older map for a state with no unit readings', () => {
+    const html = render([place('01001')], older, true)
+    expect(html).not.toContain('data-testid="unit-reading-notes"')
+    expect(html).toContain(`fill="${BOX_COLORS.for}"`)
   })
 })

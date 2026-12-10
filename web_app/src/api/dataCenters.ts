@@ -423,3 +423,72 @@ export async function fetchDataCenterCommentMetrics(params: {
     return res.data
   })
 }
+
+// --- unit readings (#3006): a state's map numbers from the reading of each comment, turn and passage -------------------
+// Written by hand to match `DataCenterUnitReadingsResponse` in api/routes/data_center_unit_readings.py.
+
+/** Counts for a place, the unplaced meetings or the whole state. Meetings and public comments are separate counts. */
+export interface UnitReadingCounts {
+  /** Meetings where data centers came up. Each meeting once, whichever source it came from. */
+  discussion_meetings: number
+  discussion_meetings_youtube: number
+  discussion_meetings_openpublica: number
+  /** Meetings where it is not established that data centers came up; not in `discussion_meetings`. */
+  meetings_unclear: number
+  meetings_with_public_comment: number
+  /** Comments by members of the public about data centers: the five `comments_*` groups added up. */
+  public_comments: number
+  comments_for: number
+  comments_against: number
+  /** No clear side, and asked a question. */
+  comments_question: number
+  /** Raised concerns or took no position, and asked no question. */
+  comments_neutral: number
+  /** The side could not be told. Never shown as neutral. */
+  comments_unclear: number
+  /** Public comments that ask a question, whatever their side. */
+  public_questions: number
+  passages_role_unknown_or_official: number
+  /** Comments reported in Open Publica's AI summary. Never part of `public_comments`. */
+  summary_comments: number
+  summary_for: number
+  summary_against: number
+  summary_neutral: number
+  summary_unclear: number
+}
+
+export interface UnitReadingPlace extends UnitReadingCounts {
+  jurisdiction_id: string
+  jurisdiction_name?: string | null
+  jurisdiction_type?: string | null
+  geoid?: string | null
+  county_geoid?: string | null
+  latitude?: number | null
+  longitude?: number | null
+  first_meeting_date?: string | null
+  last_meeting_date?: string | null
+}
+
+export interface DataCenterUnitReadingsResponse {
+  state_code?: string | null
+  state?: string | null
+  /** False when the state has no unit readings: the map then keeps what it drew before. */
+  available: boolean
+  totals?: UnitReadingCounts | null
+  /** The state's meetings that match no county: in the totals, in no place. */
+  unplaced?: UnitReadingCounts | null
+  by_place: UnitReadingPlace[]
+  last_read_at?: string | null
+}
+
+export async function fetchDataCenterUnitReadings(params: { state: string }): Promise<DataCenterUnitReadingsResponse> {
+  return withSpan(
+    'data-centers.unit-readings.load',
+    async (span) => {
+      const res = await api.get<DataCenterUnitReadingsResponse>('/data-centers/unit-readings', { params: { state: params.state } })
+      span.setAttribute('data_centers.unit_readings.available', res.data?.available === true)
+      return res.data
+    },
+    { 'data_centers.state_code': params.state },
+  )
+}

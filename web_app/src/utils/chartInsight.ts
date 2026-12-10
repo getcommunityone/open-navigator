@@ -31,7 +31,8 @@ export interface InsightInput {
   /** Meetings where officials sided against the public, of the meetings read (read may be unknown). */
   officials?: { meetings: number; read?: number | null }
   /** The public's lean: counts of speakers or of meetings read. */
-  lean?: { unit: 'speakers' | 'meetings'; against: number; for: number; other: number }
+  /** `comments` (#3006): public comments from the unit readings; `other` then holds every comment that is neither for nor against. */
+  lean?: { unit: 'speakers' | 'meetings' | 'comments'; against: number; for: number; other: number }
   /** What the lean finding is about when it is narrower than `subject`: a chosen question's words (#2123). */
   leanSubject?: string
   /** The most-cited concern in the opposing or heated turns; `of` is how many such turns were read. Never a guess. */
@@ -119,9 +120,9 @@ function leanFinding(i: InsightInput): Insight | null {
   const l = i.lean
   if (!l) return null
   const total = l.against + l.for + l.other
-  const enough = l.unit === 'speakers' ? total >= MIN_SPEAKERS : total >= MIN_MEETINGS
+  const enough = l.unit === 'meetings' ? total >= MIN_MEETINGS : total >= MIN_SPEAKERS
   if (!enough) return null
-  const noun = l.unit === 'speakers' ? 'speakers' : 'meetings where the public spoke'
+  const noun = l.unit === 'speakers' ? 'speakers' : l.unit === 'comments' ? 'public comments' : 'meetings where the public spoke'
   const side = l.against >= l.for ? 'against' : 'for'
   const n = side === 'against' ? l.against : l.for
   if (n / total < 0.5) return null

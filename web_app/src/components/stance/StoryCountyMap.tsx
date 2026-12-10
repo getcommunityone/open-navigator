@@ -177,6 +177,15 @@ interface Props {
   compareControl?: ReactNode
   /** What the map is filtered to and why (#2038): shown with the map's notes. */
   readingNotes?: ReactNode
+  /** Lines said beside the map, above the layer note (#3006): the scope's counts in plain words. Shown with the side panel. */
+  scopeNotes?: ReactNode
+  /**
+   * #3006: the `speakers_*` counts are public comments from the unit readings, not speakers, so the title and notes say
+   * "public comments". `unsortedComments` are the public comments whose side could not be told: they have no colour and
+   * are counted in the title's total, so a share is never taken of the sorted comments alone.
+   */
+  countsAre?: 'speakers' | 'comments'
+  unsortedComments?: number
   /** Extra real findings for the title (#1409): the topic's timeline years, heat by year, the top concern in opposing turns. */
   insightExtras?: Pick<InsightInput, 'years' | 'heatByYear' | 'concern'>
   /** Data center sites to mark (#2212): diamonds by status, keyed and credited. Absent on other topics. */
@@ -217,7 +226,7 @@ const norm = (s?: string | null) => (s ?? '').trim().toLowerCase()
  * toward the county the API names (`county_geoid`); one with none is placed in the county its coordinates fall in. The page's national -> state zoom
  * is one eased flight (utils/heroZoom). United States broadens back to the national map.
  */
-export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel, byPlace, onPickState, labelledBy, passages, cardSlot = null, onDrill, onDrillStart, onTown, meetingsTopic, subject, positions, unplacedMeetings = 0, chrome = true, insightExtras, positionReading = null, compareControl = null, readingNotes = null, sites = null, sitesPending = false, layer: askedLayer = null, onLayer, cameraLayer = false, healthLayer = false, unplacedSplit = null, locationsLayer = null }: Props) {
+export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel, byPlace, onPickState, labelledBy, passages, cardSlot = null, onDrill, onDrillStart, onTown, meetingsTopic, subject, positions, unplacedMeetings = 0, countsAre = 'speakers', unsortedComments = 0, chrome = true, insightExtras, positionReading = null, compareControl = null, readingNotes = null, scopeNotes = null, sites = null, sitesPending = false, layer: askedLayer = null, onLayer, cameraLayer = false, healthLayer = false, unplacedSplit = null, locationsLayer = null }: Props) {
   const requestedLayer = ownLayer(askedLayer, cameraLayer ? 'cameras' : healthLayer ? 'health' : locationsLayer)
   // #2675: the homelessness story's locations are shelters, drawn with the same site marks and clusters.
   const shelterLayer = locationsLayer === 'shelters'
@@ -740,7 +749,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     concern: insightExtras?.concern,
     officials: officialsMeetings > 0 ? { meetings: officialsMeetings } : undefined,
     // A Jev reading (v4 positionReading or v1 positions) counts meetings, never speakers (#2123).
-    lean: speakersOf(leanSum) > 0 ? { unit: positions || positionReading ? 'meetings' : 'speakers', against: leanSum.speakers_against, for: leanSum.speakers_for, other: leanSum.speakers_neutral + leanSum.speakers_question } : undefined,
+    lean: speakersOf(leanSum) > 0 ? { unit: positions || positionReading ? 'meetings' : countsAre, against: leanSum.speakers_against, for: leanSum.speakers_for, other: leanSum.speakers_neutral + leanSum.speakers_question + (countsAre === 'comments' ? Math.max(0, unsortedComments) : 0) } : undefined,
   }, { map: true })
   const title = insight.kind === 'none' ? `${subjectCap} meetings by county · ${stateName}` : insight.title
   const caption =
@@ -767,7 +776,8 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     : [
     ...(scopeCity ? [{ key: 'focus', label: `${scopeCity}’s county`, color: '#0f172a', shape: 'hatch' as const }] : []),
     // #2449: For, Against, Neither (grey); no graded meeting greys, plum or empty row.
-    ...countyReadingKey({}).filter((i) => anySide || i.key === 'unknown').map((i) => ({ ...i, label: i.key === 'unknown' && !anySide ? `Meetings on ${subjectWords}` : i.key === 'for' ? sideWords.for : i.key === 'against' ? sideWords.against : i.label })),
+    // #3006: public comments are drawn in the full side colour only, so the key has no lighter row for them.
+    ...countyReadingKey({}).filter((i) => (anySide || i.key === 'unknown') && !(countsAre === 'comments' && i.key === 'lighter')).map((i) => ({ ...i, label: i.key === 'unknown' && !anySide ? `Meetings on ${subjectWords}` : i.key === 'for' ? sideWords.for : i.key === 'against' ? sideWords.against : i.label })),
     ...(rings.some((g) => isSchoolDistrict(g.place)) ? [{ key: 'school', label: SCHOOL_RING_LABEL, color: HOUSE_THEME.ramp[5] ?? '#0f766e', shape: 'box' as const }] : []),
   ]
   // The grey rows wait in "How to read this map" when sides are drawn (#1840, #2207): the v4 question maps always draw sides.
@@ -880,7 +890,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
           className="stance-map-svg"
           data-map="county"
           data-grid-complete=""
-          aria-label={`Map of ${stateName}'s counties, colored by ${positions ? 'a reading of its meetings' : 'the side speakers took'} where that is known and otherwise shaded by meetings where ${what} came up (the story is scoped to ${scopeLabel}). ${listed.length} ${listed.length === 1 ? 'county has' : 'counties have'} at least one.${leanCounties ? ` ${leanCounties} ${leanCounties === 1 ? 'county is' : 'counties are'} tinted light red where a reading of the meetings found the public mostly opposed.` : ''}${disagreeCounties.size ? ` ${disagreeCounties.size} ${disagreeCounties.size === 1 ? 'county is' : 'counties are'} where a reading of the meetings found officials sided against the public (see the data table).` : ''}`}
+          aria-label={`Map of ${stateName}'s counties, colored by ${positions ? 'a reading of its meetings' : countsAre === 'comments' ? 'the side public comments took' : 'the side speakers took'} where that is known and otherwise shaded by meetings where ${what} came up (the story is scoped to ${scopeLabel}). ${listed.length} ${listed.length === 1 ? 'county has' : 'counties have'} at least one.${leanCounties ? ` ${leanCounties} ${leanCounties === 1 ? 'county is' : 'counties are'} tinted light red where a reading of the meetings found the public mostly opposed.` : ''}${disagreeCounties.size ? ` ${disagreeCounties.size} ${disagreeCounties.size === 1 ? 'county is' : 'counties are'} where a reading of the meetings found officials sided against the public (see the data table).` : ''}`}
           {...keyNav.svgProps}
         >
           <NotCheckedPattern period={Math.max(0.6 / siteZoomBy, step * 0.55)} />
@@ -1013,6 +1023,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
           Across {stateName}: {stateAreaLine}
         </p>
       )}
+      {scopeNotes}
       {note && (
         <p className="stance-note" data-layer-note={shown}>
           {note}
@@ -1053,7 +1064,9 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
               : captions.size > 0
                 ? COMMENT_NOTE
                 : stances.size > 0
-                ? `The colors count ${fmt(speakersTotal)} ${speakersTotal === 1 ? 'speaker' : 'speakers'} in ${fmt(stances.size)} ${stances.size === 1 ? 'county' : 'counties'}; other counties show only how many meetings there were.`
+                ? countsAre === 'comments'
+                  ? `The colors count ${fmt(speakersTotal)} public ${speakersTotal === 1 ? 'comment' : 'comments'} in ${fmt(stances.size)} ${stances.size === 1 ? 'county' : 'counties'}; other counties show only how many meetings there were.`
+                  : `The colors count ${fmt(speakersTotal)} ${speakersTotal === 1 ? 'speaker' : 'speakers'} in ${fmt(stances.size)} ${stances.size === 1 ? 'county' : 'counties'}; other counties show only how many meetings there were.`
                 : `No speaker’s side is known in ${stateName} yet.`}
             {leans.size > 0
               ? ` ${READING_NOTE}`
