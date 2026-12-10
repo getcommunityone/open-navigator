@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { DataCenterUnitReadingsResponse, UnitReadingCounts } from '../../api/dataCenters'
-import { hasUnitReadings, unitReadingCountsLine, unitReadingLeftOutLine, unitReadingPlaces, unitReadingSummaryLine, unplacedDiscussionMeetings } from './unitReadingPlaces'
+import { hasUnitReadings, placedUnclearComments, unitReadingCountsLine, unitReadingLeftOutLine, unitReadingPlaces, unitReadingSummaryLine, unplacedDiscussionMeetings } from './unitReadingPlaces'
 
 const zero: UnitReadingCounts = {
   discussion_meetings: 0, discussion_meetings_youtube: 0, discussion_meetings_openpublica: 0, meetings_unclear: 0, meetings_with_public_comment: 0,
@@ -38,6 +38,17 @@ describe('unitReadingPlaces (#3006)', () => {
     expect(a.lean_meetings).toBe(0)
   })
 
+  it('counts the comments with no clear side over the placed meetings only, as the map\'s share does', () => {
+    // Two more unclear comments belong to a meeting that matches no county: they are in the totals, not on the map.
+    const withUnplaced = response({
+      totals: counts({ discussion_meetings: 4, public_comments: 8, comments_for: 1, comments_against: 2, comments_question: 1, comments_neutral: 1, comments_unclear: 3 }),
+      unplaced: counts({ discussion_meetings: 1, public_comments: 2, comments_unclear: 2 }),
+    })
+    expect(placedUnclearComments(withUnplaced)).toBe(1)
+    expect(placedUnclearComments(response({ available: false, by_place: [] }))).toBe(0)
+    expect(placedUnclearComments(null)).toBe(0)
+  })
+
   it('gives a comment with no clear side no colour', () => {
     const [a] = unitReadingPlaces(response())!
     expect(a.speakers_for + a.speakers_against + a.speakers_question + a.speakers_neutral).toBe(5)
@@ -47,7 +58,7 @@ describe('unitReadingPlaces (#3006)', () => {
 describe('the lines under the map (#3006)', () => {
   it('says meetings and public comments as two separate counts', () => {
     expect(unitReadingCountsLine(response().totals)).toBe(
-      '3 meetings where data centers came up. 6 public comments: 2 against, 1 for, 1 asked a question, 1 took no side, 1 with no clear side.',
+      '3 meetings where data centers came up. 6 public comments: 2 against, 1 for, 1 asked a question, 1 raised concerns or took no position, 1 with no clear side.',
     )
   })
 

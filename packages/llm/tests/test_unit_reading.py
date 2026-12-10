@@ -109,3 +109,13 @@ def test_the_choices_are_the_staging_tests() -> None:
 
     assert options("who") == accepted("who")
     assert options("side") == accepted("side")
+
+
+def test_the_cap_holds_every_attempt_that_may_have_been_billed() -> None:
+    # The client retries inside one call and doesn't report how often, so an answered request holds its reported
+    # tokens plus the estimate for each earlier attempt, and a failed one holds every attempt.
+    assert ur.MAX_ATTEMPTS >= 2
+    assert ur.held_tokens(1000, 1200) == 1000 + 1200 * (ur.MAX_ATTEMPTS - 1)
+    assert ur.held_tokens(None, 1200) == 1200 * ur.MAX_ATTEMPTS
+    assert ur.failed_tokens(1200) == 1200 * ur.MAX_ATTEMPTS
+    assert ur.held_tokens(1000, 1200) > 1000

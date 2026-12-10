@@ -36,7 +36,7 @@ guesses a speaker, a side, a vote, a governing body or a county.
 | **Each meeting once** | A meeting found on YouTube and in Open Publica, or on two YouTube channels of one city, is one meeting. The copies are compared by their wording, within three days of each other. |
 | **Each stretch once** | Every unit has one kind, and no two units of a meeting overlap in time. |
 | **Held back** | School board meetings, student events, another state's recording filed under ours, and recordings that aren't meetings (recaps, highlights, news conferences) are not read. |
-| **Minors** | A unit that may be a minor's words is never sent and never counted. |
+| **Minors** | A unit that may be a minor's words is never sent and never counted. The check reads everything that would be sent (the unit and its context), so an adult who mentions a school is held back too. |
 | **Unplaced** | A meeting that matches no county is counted for the state, in no place and in no county. |
 
 ### The five unit kinds
@@ -64,8 +64,9 @@ at 0.8 or more and the label was sure. Side is compared on units labelled as pub
 | window | 5 | not asked | not asked | 0 | Presence only |
 
 The samples are small. A person's review of the 60 labels, or a larger labelled set, replaces the seed's rows. The
-question version and model the gate was measured for are in the seed, and a test fails if the questions are reworded
-without a new gate.
+question version and model the gate was measured for are in the seed. The mart joins a reading to the gate on its own
+question version and model, so a reworded question or a new model publishes nothing until it has its own row, and a
+test fails if the questions are reworded without a new gate.
 
 ## Alabama, 10 December 2026
 
@@ -74,12 +75,15 @@ Read from the local warehouse after the build. The counts change when the tables
 - 146 recordings mentioned a data center. 74 were read: 51 from YouTube and 23 from Open Publica. The rest were held
   back: 28 had no data center item, 21 were another state's, 14 weren't meetings, 7 were a second copy of a meeting
   already read, and 2 were school board meetings.
-- Of the 74 read, data centers came up at **46**. At 8, the words meant a server room or software. At 20, it could not
+- Of the 74 read, data centers came up at **46**. At 7, the words meant a server room or software. At 21, it could not
   be confirmed, so they aren't counted.
 - **101 public comments**: 72 against, 3 for, 6 asked a question, 20 with no clear side.
 - 11 more comments are reported in Open Publica's AI summary (7 against), counted separately.
-- One meeting matched no county. It is one of the 20 that could not be confirmed.
+- One meeting matched no county. It is one of the 21 that could not be confirmed.
 - 497 units were read for $0.025.
+- 12 units are held back as possibly a minor's words. Seven of them were sent in that first run, before the check
+  was widened from the start of a unit to all of it. None was counted as a public comment, and they are not in the
+  marts.
 
 ## What is not covered
 
@@ -119,7 +123,7 @@ question, is a new paid run.
 | Bronze | `bronze_meeting_reading_meeting` | One row per meeting and topic, with why it is read or held back |
 | Bronze | `bronze_meeting_reading_unit` | One row per unit. Holds the words; never served |
 | Bronze | `bronze_meeting_unit_reading_jev` | One row per unit text, question version and model |
-| Seed | `unit_reading_gate` | One row per topic and unit kind: the agreement with the labels |
+| Seed | `unit_reading_gate` | One row per topic, unit kind, question version and model: the agreement with the labels |
 | Intermediate | `int_data_center_reading__meeting` | One row per meeting: did data centers come up, and where it counts |
 | Gold | `data_center_unit_reading` | One row per unit of a read meeting: what it counts as. No words, no names |
 | Gold | `data_center_place_reading` | One row per state and place, or `unplaced`. The map's numbers |

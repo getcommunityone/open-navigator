@@ -27,6 +27,11 @@ seeds:
         asks_agreed: integer
         labelled_on: date
         labels_reviewed: boolean
+    data_tests:
+      # One row per topic, unit kind, question version and model: data_center_unit_reading joins on all four, so a
+      # second row for the same four would count every unit of that kind twice.
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [topic_slug, unit_kind, question_version, model]
     columns:
       - name: topic_slug
         tests: [not_null]

@@ -29,8 +29,13 @@
 */
 
 with gate as (
+    -- One row per unit kind, question version and model: a reading is held to the agreement measured for the very
+    -- questions and model that produced it. A reworded question or a new model has no row, so it publishes nothing
+    -- until it is compared with the labels.
     select
         g.unit_kind,
+        g.question_version,
+        g.model,
         (g.role_compared >= 5 and g.role_agreed::numeric / nullif(g.role_compared, 0) >= 0.85) as publish_role,
         (g.side_compared >= 3 and g.side_agreed::numeric / nullif(g.side_compared, 0) >= 0.85
             and g.side_swaps = 0)                                                               as publish_side
@@ -62,7 +67,8 @@ read as (
         on m.video_id = u.video_id and m.status = 'read'
     left join {{ ref('stg_jev__meeting_unit_reading') }} as r
         on r.video_id = u.video_id and r.start_key = u.start_key and r.sent_text_sha256 = u.sent_text_sha256
-    left join gate as g on g.unit_kind = u.unit_kind
+    left join gate as g
+        on g.unit_kind = u.unit_kind and g.question_version = r.question_version and g.model = r.model
 ),
 
 ruled as (

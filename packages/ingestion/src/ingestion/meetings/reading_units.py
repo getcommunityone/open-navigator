@@ -85,6 +85,8 @@ MIN_TURN_BREAKS = 5  # fewer ">>" than this and the captions don't really mark t
 PASSAGE_SLACK_SECONDS = 5.0
 SAME_MEETING_OVERLAP = 0.2
 SAME_MEETING_DAYS = 3
+# With no date on one side, the wording alone has to say it is the same meeting, so the bar is higher.
+SAME_MEETING_OVERLAP_UNDATED = 0.5
 
 
 #: Videos that are about a meeting but are not one. The earlier Jev screen's meeting kind is used too.
@@ -229,7 +231,10 @@ def _start_key(seconds: float | None, fallback: str) -> str:
 
 
 def _possible_minor(text: str, context_before: str) -> bool:
-    return bool(_MINOR_RE.search(context_before[-200:] + " " + text[:500]))
+    """A child's age, grade or school anywhere in what would be sent (the context and the whole unit), not only near
+    its start: a student may say so late. This also holds back an adult who mentions a school, which is the safe
+    side of the rule."""
+    return bool(_MINOR_RE.search(context_before + " " + text))
 
 
 def _token_index_at_time(tokens: Sequence[Token], seconds: float) -> int:
@@ -630,6 +635,12 @@ def assert_no_overlap(units: Sequence[Unit]) -> None:
     for a, b in itertools.pairwise(timed):
         if a.end_seconds > b.start_seconds + 1e-6:
             raise ValueError(f"{a.video_id}: {a.unit_kind} {a.start_key} overlaps {b.unit_kind} {b.start_key}")
+    for w in units:
+        if w.unit_kind != "window" or w.start_seconds is None:
+            continue
+        for u in timed:
+            if u.start_seconds <= w.start_seconds <= u.end_seconds:
+                raise ValueError(f"{w.video_id}: window {w.start_key} starts inside {u.unit_kind} {u.start_key}")
     keys = [(u.unit_kind, u.start_key, u.text_sha256) for u in units]
     if len(keys) != len(set(keys)):
         raise ValueError(f"{units[0].video_id}: a unit key repeats")
@@ -762,7 +773,7 @@ def _place_groups(meetings: Sequence[Meeting]) -> list[list[Meeting]]:
         keys = [k for k in (m.jurisdiction_id and f"id:{m.jurisdiction_id}",
                             m.jurisdiction_name and f"name:{m.jurisdiction_name.strip().lower()}") if k]
         if not keys:
-            continue
+            keys = ["place:none"]  # no place at all: still compared with each other, so one meeting is not two
         found = sorted({group_of[k] for k in keys if k in group_of})
         if found:
             index = found[0]
@@ -789,9 +800,10 @@ def mark_same_meetings(meetings: Sequence[Meeting]) -> None:
     The same meeting reaches us twice in two ways: from YouTube and from Open Publica, and from two YouTube channels
     of one city. Sources date it a day or two apart (an upload date against the meeting's own date), so a record is
     compared with every kept meeting of the same place within SAME_MEETING_DAYS, and it is the wording that decides:
-    the same date with different words is two meetings.
+    the same date with different words is two meetings. A record with no date is compared with every kept meeting of
+    its place, at the higher SAME_MEETING_OVERLAP_UNDATED.
     """
-    for members in _place_groups([m for m in meetings if m.status == "read" and m.meeting_date]):
+    for members in _place_groups([m for m in meetings if m.status == "read"]):
         if len(members) < 2:
             continue
         ranked = sorted(
@@ -802,10 +814,12 @@ def mark_same_meetings(meetings: Sequence[Meeting]) -> None:
         for m in ranked:
             match: tuple[Meeting, float] | None = None
             for k in kept:
-                if abs((m.meeting_date - k.meeting_date).days) > SAME_MEETING_DAYS:
+                dated = m.meeting_date is not None and k.meeting_date is not None
+                if dated and abs((m.meeting_date - k.meeting_date).days) > SAME_MEETING_DAYS:
                     continue
                 overlap = text_overlap(m.text, k.text)
-                if overlap >= SAME_MEETING_OVERLAP and (match is None or overlap > match[1]):
+                needed = SAME_MEETING_OVERLAP if dated else SAME_MEETING_OVERLAP_UNDATED
+                if overlap >= needed and (match is None or overlap > match[1]):
                     match = (k, overlap)
             if match:
                 m.status, m.same_meeting_as, m.same_meeting_overlap = "duplicate", match[0].video_id, round(match[1], 3)

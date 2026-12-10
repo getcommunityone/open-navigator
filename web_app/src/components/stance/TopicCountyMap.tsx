@@ -14,7 +14,7 @@ import { useInsightHeatConcern } from '../chart/useInsightHeatConcern'
 import type { MapPassage } from './StoryDotMap'
 import { fetchDataCenterPositions, fetchDataCenterSitePoints, fetchDataCenterUnitReadings } from '../../api/dataCenters'
 import UnitReadingNotes from './UnitReadingNotes'
-import { unitReadingPlaces, unplacedDiscussionMeetings } from './unitReadingPlaces'
+import { placedUnclearComments, unitReadingPlaces, unplacedDiscussionMeetings } from './unitReadingPlaces'
 import { fetchShelterPoints } from '../../api/shelters'
 import { fetchJobResourcePoints } from '../../api/jobResources'
 import { commentPlaces, mergePositionPlaces, placesHaveSides, speakerPlaces, stateSplitOf, unplacedStateSplit, v4HasSides } from './positionPlaces'
@@ -200,7 +200,7 @@ export default function TopicCountyMap({
         unplacedSplit={null}
         unplacedMeetings={unplacedDiscussionMeetings(unitReadings.data)}
         countsAre="comments"
-        unsortedComments={unitReadings.data?.totals?.comments_unclear ?? 0}
+        unsortedComments={placedUnclearComments(unitReadings.data)}
         subject={subject}
         sites={topicSites(topicSlug, locations.data)}
         sitesPending={locations.isPending}

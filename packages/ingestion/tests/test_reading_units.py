@@ -19,7 +19,9 @@ def unit(kind: str, start: float | None, end: float | None, text: str = "words a
     return ru.Unit(video_id="vid", unit_kind=kind, start_seconds=start, end_seconds=end, unit_text=text, start_key=key, **kw)
 
 
-def meeting(video_id: str, source: str, day: date, text: str, *, jid: str | None = "town_1", name: str | None = "Town") -> ru.Meeting:
+def meeting(
+    video_id: str, source: str, day: date | None, text: str, *, jid: str | None = "town_1", name: str | None = "Town"
+) -> ru.Meeting:
     return ru.Meeting(
         video_id=video_id, source=source, meeting_id=None, jurisdiction_id=jid, jurisdiction_name=name,
         meeting_date=day, meeting_title=None, text=text, transcript_chars=len(text),
@@ -118,6 +120,45 @@ def test_same_words_far_apart_or_in_another_place_are_two_meetings() -> None:
     elsewhere = meeting("yt_c", "youtube", date(2025, 7, 1), WORDS_A_AGAIN, jid="town_2", name="Other Town")
     ru.mark_same_meetings([first, later, elsewhere])
     assert {m.status for m in (first, later, elsewhere)} == {"read"}
+
+
+def test_a_meeting_with_no_date_is_matched_on_wording_alone_at_a_higher_bar() -> None:
+    dated = meeting("yt_a", "youtube", date(2025, 7, 14), WORDS_A)
+    undated_copy = meeting("yt_b", "youtube", None, WORDS_A_AGAIN)
+    undated_other = meeting("yt_c", "youtube", None, WORDS_B)
+    ru.mark_same_meetings([undated_copy, undated_other, dated])
+    assert (dated.status, undated_copy.status, undated_other.status) == ("read", "duplicate", "read")
+    assert undated_copy.same_meeting_as == "yt_a"
+
+    # A third of the words in common is the same meeting with dates a day apart, and not without a date.
+    partly = " ".join(f"alpha{i}" for i in range(140)) + " " + " ".join(f"charlie{i}" for i in range(260))
+    assert ru.SAME_MEETING_OVERLAP < ru.text_overlap(partly, WORDS_A) < ru.SAME_MEETING_OVERLAP_UNDATED
+    near, first = meeting("yt_d", "youtube", date(2025, 7, 15), partly), meeting("yt_a", "youtube", date(2025, 7, 14), WORDS_A)
+    ru.mark_same_meetings([near, first])
+    assert sorted((near.status, first.status)) == ["duplicate", "read"]
+    no_date, first = meeting("yt_e", "youtube", None, partly), meeting("yt_a", "youtube", date(2025, 7, 14), WORDS_A)
+    ru.mark_same_meetings([no_date, first])
+    assert (no_date.status, first.status) == ("read", "read")
+
+
+def test_meetings_with_no_place_are_still_compared_with_each_other() -> None:
+    a = meeting("yt_a", "youtube", date(2025, 7, 14), WORDS_A + " and more words to make this the longer record", jid=None, name=None)
+    b = meeting("openpublica:9", "openpublica", date(2025, 7, 15), WORDS_A_AGAIN, jid=None, name=None)
+    ru.mark_same_meetings([b, a])
+    assert (a.status, b.status) == ("read", "duplicate")
+
+
+def test_a_child_or_student_said_anywhere_in_what_is_sent_holds_the_unit_back() -> None:
+    late = "we live two miles from the site and the noise never stops. " * 20 + "I am a junior at Central High School"
+    assert len(late) > 1000 and ru._possible_minor(late, "")
+    assert ru._possible_minor("we oppose the rezoning", "I'm 15 years old. " + "the chair thanked the last speaker. " * 12)
+    assert not ru._possible_minor("we oppose the data center rezoning near our homes", "the chair called the next speaker")
+
+
+def test_a_window_that_starts_inside_a_unit_is_refused() -> None:
+    with pytest.raises(ValueError, match="starts inside"):
+        ru.assert_no_overlap([unit("comment", 0.0, 40.0), unit("window", 20.0, None)])
+    ru.assert_no_overlap([unit("comment", 0.0, 40.0), unit("window", 55.0, None)])
 
 
 def test_a_held_back_meeting_is_never_the_kept_copy() -> None:

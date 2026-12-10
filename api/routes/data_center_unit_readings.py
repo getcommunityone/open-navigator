@@ -118,7 +118,9 @@ class DataCenterUnitReadingsResponse(BaseModel):
         "then absent, not zero, and the map keeps what it drew before.",
     )
     totals: UnitReadingCounts | None = Field(
-        None, description="The state's counts: every place plus the unplaced meetings. Null when not available."
+        None,
+        description="The state's counts: every place plus the unplaced meetings. This includes a place where a meeting "
+        "only used the words (meetings_unclear), which has no row in by_place. Null when not available.",
     )
     unplaced: UnitReadingCounts | None = Field(
         None,
@@ -127,7 +129,8 @@ class DataCenterUnitReadingsResponse(BaseModel):
     )
     by_place: list[UnitReadingPlace] = Field(
         default_factory=list,
-        description="One row per government with at least one meeting where data centers came up.",
+        description="One row per government with at least one meeting where data centers came up. A government whose "
+        "meetings could not be confirmed as about data centers is counted in the totals' meetings_unclear only.",
     )
     last_read_at: datetime | None = Field(None, description="When the latest paid reading behind these counts was made.")
 

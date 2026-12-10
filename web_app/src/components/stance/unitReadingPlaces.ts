@@ -67,8 +67,18 @@ export function unplacedDiscussionMeetings(data: DataCenterUnitReadingsResponse 
 }
 
 /**
- * "46 meetings where data centers came up. 101 public comments: 72 against, 3 for, 6 asked a question, 1 took no side,
- * 19 with no clear side." The two counts are separate sentences and are never added. A group with none is left out.
+ * Public comments with no clear side in the places the map draws. The map's title takes its share over the placed
+ * comments, so this leaves out any comment of a meeting that matches no county (those are in `totals` only).
+ */
+export function placedUnclearComments(data: DataCenterUnitReadingsResponse | null | undefined): number {
+  if (!hasUnitReadings(data)) return 0
+  return data.by_place.reduce((sum, p) => sum + count(p.comments_unclear), 0)
+}
+
+/**
+ * "46 meetings where data centers came up. 101 public comments: 72 against, 3 for, 6 asked a question, 1 raised concerns
+ * or took no position, 19 with no clear side." The two counts are separate sentences and are never added. A group with
+ * none is left out. "Neutral" is both of Jev's answers that are not a side: concerns only, and no position.
  */
 export function unitReadingCountsLine(t: UnitReadingCounts | null | undefined): string | null {
   if (!t) return null
@@ -81,7 +91,7 @@ export function unitReadingCountsLine(t: UnitReadingCounts | null | undefined): 
     count(t.comments_against) ? `${fmt(count(t.comments_against))} against` : null,
     count(t.comments_for) ? `${fmt(count(t.comments_for))} for` : null,
     count(t.comments_question) ? `${fmt(count(t.comments_question))} asked a question` : null,
-    count(t.comments_neutral) ? `${fmt(count(t.comments_neutral))} took no side` : null,
+    count(t.comments_neutral) ? `${fmt(count(t.comments_neutral))} raised concerns or took no position` : null,
     count(t.comments_unclear) ? `${fmt(count(t.comments_unclear))} with no clear side` : null,
   ].filter(Boolean)
   return `${head} ${things(comments, 'public comment', 'public comments')}: ${parts.join(', ')}.`

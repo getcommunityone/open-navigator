@@ -3457,7 +3457,7 @@ export interface components {
             available: boolean;
             /**
              * By Place
-             * @description One row per government with at least one meeting where data centers came up.
+             * @description One row per government with at least one meeting where data centers came up. A government whose meetings could not be confirmed as about data centers is counted in the totals' meetings_unclear only.
              */
             by_place?: components["schemas"]["UnitReadingPlace"][];
             /**
@@ -3469,7 +3469,7 @@ export interface components {
             state?: string | null;
             /** State Code */
             state_code?: string | null;
-            /** @description The state's counts: every place plus the unplaced meetings. Null when not available. */
+            /** @description The state's counts: every place plus the unplaced meetings. This includes a place where a meeting only used the words (meetings_unclear), which has no row in by_place. Null when not available. */
             totals?: components["schemas"]["UnitReadingCounts"] | null;
             /** @description The state's meetings that match no county, and their comments. In the totals, in no place and in no county. Null when every meeting is placed. */
             unplaced?: components["schemas"]["UnitReadingCounts"] | null;

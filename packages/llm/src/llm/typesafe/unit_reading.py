@@ -22,7 +22,8 @@ leaves those meetings out and marks those units not readable).
 
 Cost. Jev bills input tokens only. ``--dry-run`` prints the units to read and a token estimate. ``--max-usd`` is a
 hard cap that includes everything this stage has already spent (``bronze.bronze_llm_call``) and counts every request
-as if each attempt were billed: the run stops before a batch that could pass the cap.
+as if each attempt were billed, an answered request's possible earlier attempts included: the run stops before a
+batch that could pass the cap. So a run with no retries stops at about half the cap; set the cap with that in mind.
 
     python -m llm.typesafe.unit_reading --state AL --dry-run
     python -m llm.typesafe.unit_reading --state AL --unit-ids-file labelled_units.txt --max-usd 2.00
@@ -227,6 +228,18 @@ UPSERT_SQL = f"""
 """
 
 
+def held_tokens(reported: int | None, estimate: int) -> int:
+    """Tokens held against the cap for one answered request: what Jev reported, plus the estimate for every earlier
+    attempt the client may have made (it retries inside one call and doesn't say how often). The cap then holds even
+    if Jev bills a failed attempt."""
+    return (reported or estimate) + estimate * (MAX_ATTEMPTS - 1)
+
+
+def failed_tokens(estimate: int) -> int:
+    """Tokens held against the cap for a request that failed: every attempt, as if each had been billed."""
+    return estimate * MAX_ATTEMPTS
+
+
 def ask(client: JevClient, job: Job) -> JevResponse:
     with llm_call_context(stage=STAGE, video_id=job.video_id):
         return client.system_one(state=job.state, questions=job.questions)
@@ -258,7 +271,13 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
             cur.execute("SELECT to_regclass(%s)", (TABLE,))
             done: set[tuple[str, str, str]] = set()
             if cur.fetchone()[0]:
-                cur.execute(f"SELECT video_id, start_key, sent_text_sha256 FROM {TABLE} WHERE question_version = %s", (version,))
+                # With --model, only that model's readings count as done (a prefix: "jev-1" covers "jev-1.14.0").
+                # Without it, a unit read by any model is never sent again.
+                cur.execute(
+                    f"SELECT video_id, start_key, sent_text_sha256 FROM {TABLE} "
+                    "WHERE question_version = %s AND (%s = '' OR model LIKE %s || '%%')",
+                    (version, args.model or "", args.model or ""),
+                )
                 done = {tuple(r) for r in cur.fetchall()}
             cur.execute(SPENT_SQL, (STAGE,))
             spent_tokens = int(cur.fetchone()[0])
@@ -274,6 +293,9 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         est_tokens = sum(j.est_tokens for j in jobs)
         cap = float(args.max_usd)
         spent = spent_tokens * rate / 1_000_000
+        # What the cap is checked against. It runs ahead of ``spent`` (what Jev reported) by every attempt that may
+        # have been billed without being reported.
+        held = spent
         summary: dict[str, Any] = {
             "question_version": version, "units_in_scope": len(rows), "already_read": len(rows) - len(jobs) - mismatched,
             "text_hash_mismatch_skipped": mismatched, "to_read": len(jobs),
@@ -294,8 +316,11 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
             for start in range(0, len(jobs), batch):
                 chunk = jobs[start : start + batch]
                 worst = sum(j.est_tokens for j in chunk) * MAX_ATTEMPTS * rate / 1_000_000
-                if spent + worst > cap:
-                    summary["stopped"] = f"budget: ${spent:.4f} spent, next batch could add ${worst:.4f}, cap ${cap}"
+                if held + worst > cap:
+                    summary["stopped"] = (
+                        f"budget: ${spent:.4f} reported, ${held:.4f} held against the cap, "
+                        f"next batch could add ${worst:.4f}, cap ${cap}"
+                    )
                     logger.error("Stopping before the cap: {}", summary["stopped"])
                     break
                 futures = [pool.submit(ask, client, j) for j in chunk]
@@ -305,7 +330,8 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
                         resp = fut.result()
                     except JevError as exc:
                         # A failed request is counted as if it had been billed, so the cap holds whatever Jev charges.
-                        spent += j.est_tokens * MAX_ATTEMPTS * rate / 1_000_000
+                        spent += failed_tokens(j.est_tokens) * rate / 1_000_000
+                        held += failed_tokens(j.est_tokens) * rate / 1_000_000
                         summary["failed"] += 1
                         if exc.status_code in STOP_STATUSES:
                             stop = exc
@@ -318,11 +344,13 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
                     summary["read"] += 1
                     summary["input_tokens"] += resp.input_tokens or j.est_tokens
                     spent += (resp.input_tokens or j.est_tokens) * rate / 1_000_000
+                    held += held_tokens(resp.input_tokens, j.est_tokens) * rate / 1_000_000
                 if stop is not None:
                     summary["stopped"] = f"Jev {stop.status_code}: {stop}"
                     logger.error("Stopping cleanly: {}", stop)
                     break
         summary["spent_after_usd"] = round(spent, 4)
+        summary["held_against_cap_usd"] = round(held, 4)
         logger.success("{}", json.dumps({k: summary[k] for k in ("read", "failed", "input_tokens", "spent_after_usd", "stopped")}))
         return summary
     finally:
