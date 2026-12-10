@@ -240,7 +240,7 @@ class Warehouse(Protocol):
     def jurisdiction(self, jurisdiction_id: str) -> Optional[dict[str, Any]]: ...
     def websites(self, jurisdiction_id: str) -> list[dict[str, Any]]: ...
     def governments_with_websites(
-        self, types: Sequence[str], states: Sequence[str], resurvey: bool, limit: int = 0
+        self, types: Sequence[str], states: Sequence[str], resurvey: bool, limit: int = 0, retry_failed: bool = False
     ) -> list[dict[str, Any]]: ...
 
 
@@ -263,7 +263,8 @@ SELECTABLE_TYPES = ("municipality", "county", "school_district", "township")
 
 
 def selection_sql(
-    types: Sequence[str], states: Sequence[str], resurvey: bool, limit: int = 0, table_exists: bool = True
+    types: Sequence[str], states: Sequence[str], resurvey: bool, limit: int = 0, table_exists: bool = True,
+    retry_failed: bool = False,
 ) -> tuple[str, list[Any]]:
     """SQL + params for every government of ``types`` (in ``states``, if given) that has a website.
 
@@ -285,7 +286,10 @@ def selection_sql(
         "WHERE w.jurisdiction_id = j.jurisdiction_id AND w.website_url IS NOT NULL)"
     )
     if not resurvey and table_exists:
-        where.append(f"NOT EXISTS (SELECT 1 FROM {TABLE} m WHERE m.jurisdiction_id = j.jurisdiction_id)")
+        # --retry-failed: a site that timed out or had no address last time is read again.
+        # A blocked site (403, 429, bot check) is not: that means stop (AGENTS.md, Scraping).
+        failed = " AND COALESCE(m.website_status, '') NOT IN ('unreachable', 'missing')" if retry_failed else ""
+        where.append(f"NOT EXISTS (SELECT 1 FROM {TABLE} m WHERE m.jurisdiction_id = j.jurisdiction_id{failed})")
     sql = (
         f"SELECT {', '.join('j.' + c.strip() for c in _JURISDICTION_COLS.split(','))} "
         f"FROM intermediate.int_jurisdictions j WHERE {' AND '.join(where)} ORDER BY j.state_code, j.jurisdiction_id"
@@ -364,10 +368,12 @@ class PgWarehouse:
         )
 
     def governments_with_websites(
-        self, types: Sequence[str], states: Sequence[str], resurvey: bool, limit: int = 0
+        self, types: Sequence[str], states: Sequence[str], resurvey: bool, limit: int = 0, retry_failed: bool = False
     ) -> list[dict[str, Any]]:
         row = self._one("SELECT to_regclass(%s) AS t", (TABLE,))
-        sql, params = selection_sql(types, states, resurvey, limit, table_exists=bool(row and row.get("t")))
+        sql, params = selection_sql(
+            types, states, resurvey, limit, table_exists=bool(row and row.get("t")), retry_failed=retry_failed
+        )
         return self._all(sql, params)
 
     def websites(self, jurisdiction_id: str) -> list[dict[str, Any]]:
@@ -764,16 +770,30 @@ _SCHOOL_QUALIFIERS = re.compile(
     r"\s+(city|county|independent|consolidated|community|unified|public|area|regional|local|special|municipal)$",
     re.I,
 )
+# After a district's name: "Schools", "Public Schools", "School District", "Board of Education", "ISD".
+# City and county are left out on purpose: "Marshall County Schools" is not "Marshall City Schools" (#3046).
 _SCHOOL_WORDS = (
-    r"(?:(?:public|city|county|independent|consolidated|community|unified|area|regional|local) )*"
+    r"(?:(?:public|independent|consolidated|community|unified|area|regional|local) )*"
     r"(?:schools?|school district|isd|usd|board of education)"
 )
+# Trailing district numbers and codes: "District 625", "#1", "No. 3", "R-1", "49-5", "C-2".
+_SCHOOL_NUMBER = re.compile(r"(?:\s+(?:no\.?|number|#)?\s*#?[a-z]?-?\d[\w-]*)+$", re.I)
+_SCHOOL_UNIT = re.compile(r"\s+(?:community unit|unit)$", re.I)
+
+
+def _plain(text: str) -> str:
+    return " ".join(re.sub(r"[^a-z0-9#]+", " ", text.lower()).split())
 
 
 def _core_name(gov: Government) -> str:
     name = gov.name.strip()
     if gov.jurisdiction_type == "school_district":
-        return _SCHOOL_SUFFIX.sub("", name).strip()
+        name = _SCHOOL_NUMBER.sub("", name).strip()
+        prev = None
+        while prev != name:
+            prev = name
+            name = _SCHOOL_UNIT.sub("", _SCHOOL_SUFFIX.sub("", name)).strip()
+        return name
     if gov.jurisdiction_type == "county":
         name = re.sub(r"\s+(county|parish|borough|census area|municipality)$", "", name, flags=re.I)
     return name
@@ -787,16 +807,7 @@ def names_government(text: str, gov: Government) -> bool:
     core = re.escape(" ".join(_core_name(gov).lower().split()))
     low = " ".join(text.lower().split())
     if gov.jurisdiction_type == "school_district":
-        # "Albertville City Schools", "Marshall County School District", "Board of Education of Marshall County".
-        cores = {core, re.escape(" ".join(_SCHOOL_QUALIFIERS.sub("", _core_name(gov)).lower().split()))}
-        return any(
-            c
-            and (
-                re.search(rf"\b{c} {_SCHOOL_WORDS}\b", low)
-                or re.search(rf"\b(?:school district|schools|board of education) of {c}\b", low)
-            )
-            for c in cores
-        )
+        return _names_school_district(text, gov)
     if gov.jurisdiction_type == "county":
         return bool(re.search(rf"\b{core} (county|parish)\b(?!\s+(school|schools|board of education))", low))
     not_school = r"(?!\s+(school|schools|isd|unified|public schools|board of education))"
@@ -804,6 +815,31 @@ def names_government(text: str, gov: Government) -> bool:
         re.search(rf"\b({_GOV_WORDS}) of {core}\b{not_school}", low)
         or re.search(rf"\b{core},? ({_GOV_WORDS})\b{not_school}", low)
     )
+
+
+def _names_school_district(text: str, gov: Government) -> bool:
+    """"Albertville City Schools", "Marshall County School District", "Board of Education of Marshall County".
+
+    The district's own full name always counts ("Independent School District 625"). A name
+    that carries a qualifier ("Albertville City") also matches its bare place name, but only
+    as "Albertville Schools" / "Albertville School District" / "Albertville Board of
+    Education", never followed by another qualifier, so a city district never takes the
+    county district's page or channel, or the other way round (#3046).
+    """
+    plain = _plain(text)
+    full = _plain(gov.name)
+    if full and re.search(rf"(?<![a-z0-9]){re.escape(full)}(?![a-z0-9])", plain):
+        return True
+    core_name = _core_name(gov)
+    core = re.escape(_plain(core_name))
+    if not core:
+        return False
+    if re.search(rf"\b{core} {_SCHOOL_WORDS}\b", plain) or re.search(
+        rf"\b(?:school district|schools|board of education) of {core}\b", plain
+    ):
+        return True
+    bare = re.escape(_plain(_SCHOOL_QUALIFIERS.sub("", core_name)))
+    return bool(bare and bare != core and re.search(rf"\b{bare} (?:schools|school district|board of education)\b", plain))
 
 
 def names_state(text: str, gov: Government) -> bool:
@@ -874,9 +910,7 @@ async def probe_vendor_hosts(gov: Government, fetcher: Fetcher) -> list[MeetingS
 
 
 def youtube_query(gov: Government) -> str:
-    if gov.jurisdiction_type == "school_district":
-        return f"{gov.name} {gov.state}"
-    if gov.jurisdiction_type == "county":
+    if gov.jurisdiction_type in ("county", "school_district"):
         return f"{gov.name} {gov.state}"
     return f"City of {gov.name} {gov.state}"
 
@@ -1012,7 +1046,9 @@ async def survey_government(gov: Government, websites: Sequence[str], fetcher: F
                     pages_read += 1
                     sources += detect_meeting_sources(sub.html, sub.final_url)
         result = GovernmentResult(gov, used, status, reason, pages_read, sources)
-    if result.website_status != "ok":
+    # Vendor slugs are built from the place name, so for a school district they reach the
+    # city's portal; a city agenda that mentions the district would then pass (#3046).
+    if result.website_status != "ok" and gov.jurisdiction_type != "school_district":
         result.sources += await probe_vendor_hosts(gov, fetcher)
     result.sources = merge_sources(result.sources)
     logger.info(
@@ -1171,7 +1207,8 @@ async def run(args: argparse.Namespace, wh: Warehouse) -> dict[str, Any]:
     if types:
         seen = {g.jurisdiction_id for g in governments}
         rows = wh.governments_with_websites(
-            types, parse_csv(getattr(args, "states", None)), bool(getattr(args, "resurvey", False)), args.limit
+            types, parse_csv(getattr(args, "states", None)), bool(getattr(args, "resurvey", False)), args.limit,
+            retry_failed=bool(getattr(args, "retry_failed", False)),
         )
         governments += [g for g in map(_government, rows) if g.jurisdiction_id not in seen]
     if args.limit:
@@ -1202,8 +1239,10 @@ async def run(args: argparse.Namespace, wh: Warehouse) -> dict[str, Any]:
             results += chunk
             rows += chunk_rows
             if args.apply:
-                written = wh.write_rows(chunk_rows)  # type: ignore[attr-defined]
+                # History first: a crash before the rows are saved leaves these governments
+                # unskipped, so the next run reads them again rather than losing their history.
                 wh.record_history(chunk)  # type: ignore[attr-defined]
+                written = wh.write_rows(chunk_rows)  # type: ignore[attr-defined]
                 logger.success(
                     "Upserted {} rows into {} ({}/{} governments)", written, TABLE, len(results), len(governments)
                 )
@@ -1228,6 +1267,9 @@ def build_parser() -> argparse.ArgumentParser:
                    f"({', '.join(SELECTABLE_TYPES)}); governments already in {TABLE} are skipped")
     p.add_argument("--states", help="with --types, only these state codes, comma-separated (e.g. AL,GA)")
     p.add_argument("--resurvey", action="store_true", help="with --types, include governments already surveyed")
+    p.add_argument("--retry-failed", action="store_true",
+                   help="with --types, read again governments whose site was unreachable or missing last time "
+                   "(never blocked ones)")
     p.add_argument("--youtube-search", type=int, default=0, metavar="N",
                    help="at most N YouTube Data API channel searches (100 units each; default 0)")
     p.add_argument("--apply", action="store_true", help=f"write {TABLE} (dry run by default)")

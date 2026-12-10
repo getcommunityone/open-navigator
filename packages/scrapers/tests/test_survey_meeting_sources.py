@@ -374,7 +374,7 @@ def test_run_selects_unsurveyed_governments_by_type(tmp_path):
     import asyncio
 
     class Wh(FakeWarehouse):
-        def governments_with_websites(self, types, states, resurvey, limit=0):
+        def governments_with_websites(self, types, states, resurvey, limit=0, retry_failed=False):
             self.calls.append((list(types), list(states), resurvey, limit))
             return [{"jurisdiction_id": "x_school_district_1", "name": "X School District", "state_code": "AL",
                      "jurisdiction_type": "school_district"}]
@@ -412,7 +412,7 @@ def test_run_with_batch_saves_after_each_batch(tmp_path, monkeypatch):
             self.writes: list = []
             self.history: list = []
 
-        def governments_with_websites(self, types, states, resurvey, limit=0):
+        def governments_with_websites(self, types, states, resurvey, limit=0, retry_failed=False):
             return [{"jurisdiction_id": f"town_{i}", "name": f"Town {i}", "state_code": "AL",
                      "jurisdiction_type": "municipality"} for i in range(5)]
 
@@ -464,3 +464,53 @@ def test_school_district_channel_accepts_school_words_but_not_fan_pages():
     assert sms.accept_youtube_channel("Albertville City Schools", "", d) is False  # no state: not provable
     assert sms.accept_youtube_channel("Albertville City Schools Alabama", "", d)
     assert not sms.accept_youtube_channel("Albertville City Schools Alabama Fan News", "", d)
+
+
+def test_numbered_school_districts_match_their_own_name():
+    """A district's own full name always counts, numbers and codes included (#3046 review)."""
+    for name, text in [
+        ("Independent School District 625", "Independent School District 625"),
+        ("Albany County School District #1", "Albany County School District #1 - Home"),
+        ("Jefferson County School District R-1", "Jefferson County Schools"),
+        ("Sioux Falls School District 49-5", "Sioux Falls School District"),
+        ("Washington Community Unit School District 1", "Washington Community Schools"),
+    ]:
+        assert sms.names_government(text, _gov(name, "school_district", "XX", "State")), (name, text)
+
+
+def test_school_district_never_takes_the_other_qualifier():
+    """A county district doesn't take the city district's page or channel, or the other way round."""
+    county = _gov("Marshall County School District", "school_district", "AL", "Alabama")
+    assert sms.names_government("Marshall County Schools", county)
+    assert sms.names_government("Marshall Schools", county)
+    assert not sms.names_government("Marshall City Schools", county)
+    assert not sms.names_government("Marshall Public Schools", county)
+    assert not sms.accept_youtube_channel("Marshall City Schools Alabama", "", county)
+    plain = _gov("Columbia School District", "school_district", "GA", "Georgia")
+    assert not sms.accept_youtube_channel("Columbia County Schools GA", "", plain)
+
+
+def test_selection_retry_failed_reads_unreachable_and_missing_but_never_blocked():
+    sql, _ = sms.selection_sql(["municipality"], [], resurvey=False, retry_failed=True)
+    assert "NOT IN ('unreachable', 'missing')" in sql and "blocked" not in sql
+    plain_sql, _ = sms.selection_sql(["municipality"], [], resurvey=False)
+    assert "unreachable" not in plain_sql
+
+
+def test_school_district_skips_vendor_probes(monkeypatch):
+    """Vendor slugs come from the place name, so for a district they reach the city's portal."""
+    import asyncio
+
+    called: list = []
+
+    async def fake_probe(gov, fetcher):
+        called.append(gov.jurisdiction_id)
+        return []
+
+    monkeypatch.setattr(sms, "probe_vendor_hosts", fake_probe)
+    d = _gov("Springfield Public Schools", "school_district", "OR", "Oregon")
+    asyncio.run(sms.survey_government(d, [], fetcher=None, max_pages=0))
+    assert called == []
+    c = _gov("Springfield", "municipality", "OR", "Oregon")
+    asyncio.run(sms.survey_government(c, [], fetcher=None, max_pages=0))
+    assert called == [c.jurisdiction_id]

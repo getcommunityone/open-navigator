@@ -175,9 +175,16 @@ python -m scrapers.discovery.survey_meeting_sources --types school_district --st
   that stops part way loses everything; use `--batch 200` for big runs.
 - A government that already has a row in `bronze.bronze_jurisdiction_meeting_source` is skipped, so a stopped run is
   restarted by running the same command. A government surveyed with nothing found has a `none` row, so it counts as
-  surveyed. `--resurvey` includes them again.
-- School district names are checked as "X Schools", "X School District" or "Board of Education of X". A city or
-  county check still rejects school pages, so a district's page is never taken for the city's.
+  surveyed. `--resurvey` includes them again. `--retry-failed` reads again only the ones whose site timed out or had
+  no address last time. It never re-reads a blocked site (403, 429, bot check), because that means stop.
+- History is saved before the batch's rows, so a run that stops between the two reads those governments again rather
+  than losing their history.
+- School district names are checked as "X Schools", "X School District" or "Board of Education of X", and the
+  district's own full name always counts ("Independent School District 625"). "Marshall County School District"
+  accepts "Marshall Schools" but never "Marshall City Schools", so a city district and a county district of the same
+  place never take each other's pages. A city or county check still rejects school pages.
+- School districts skip the vendor-host probes (`<slug>.legistar.com` ...). Those slugs come from the place name, so
+  for a district they reach the city's portal.
 - Scraping rules are unchanged: identified as `open-navigator`, one request at a time per host, a 403, 429 or bot
   check stops that host, and there is no YouTube search unless `--youtube-search N` is given.
 - It records, per government, each meeting platform its site links to (`jurisdiction_id`, `jurisdiction_type`,
