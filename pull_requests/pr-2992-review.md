@@ -5,7 +5,7 @@ title: "feat(batch-jobs): Last N days window for every step, with a count before
 author: jcbowyer
 reviewed_at: 2026-12-10
 reviewer: github-actions
-head_sha: 387a25e1b9de6c6de1f5498646b1b39b9113eb6a
+head_sha: 3536ef59bb84cd9fb9dc0ed6a42a0a3f8ea53d11
 verdict: approve
 ---
 
@@ -24,6 +24,7 @@ Automated review (#648) for PR #2992 on `feat/2988-batch-days-window`. Heuristic
 - `packages/llm/src/llm/gemini/meeting_transcript_policy.py`
 - `packages/scrapers/scripts/youtube_run_priority_states_last_n.sh`
 - `packages/scrapers/src/scrapers/youtube/backfill_jurisdiction_transcripts.py`
+- `pull_requests/pr-2992-review.md`
 - `tests/test_batch_job_days_window_2988.py`
 - `web_app/src/api/batchJobs.ts`
 - `web_app/src/components/batch/LaunchWindowControls.tsx`
@@ -35,7 +36,7 @@ Automated review (#648) for PR #2992 on `feat/2988-batch-days-window`. Heuristic
 
 ## CI Status
 
-See the PR checks on `387a25e1b9de`.
+See the PR checks on `3536ef59bb84`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
