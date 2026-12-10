@@ -5,6 +5,10 @@ description: Proposition-based design for reading public and official positions 
 
 # Jev topic positions: design v4
 
+:::warning Changed 2026-12-10 (#3043)
+The screen no longer asks the `public_presence` or `public_balance` questions; `question_version` is unchanged. Who spoke and which side the public took come from the full-meeting Gemini + Claude pass (#3042). Jev reads captions with no speaker names, so it can't tell a resident from an official. See [Jev: what it is trusted for](./jev-what-it-is-trusted-for.md). Readings already stored stay in bronze; whether they're served is [#3044](https://github.com/getcommunityone/open-navigator/issues/3044).
+:::
+
 **Status:** adopted 2026-12-04 by the owner, after three outside reviews. Build tracked in epic [#1788](https://github.com/getcommunityone/open-navigator/issues/1788). Nothing has been run or billed yet. It replaces the v1 per-topic reading described in [topic meeting lean](./topic-meeting-lean.md).
 
 ## Reviewer brief (kept for the record)
