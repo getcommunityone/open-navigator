@@ -213,7 +213,7 @@ class TopicCaptionFacts(BaseModel):
         None, description="Recorded votes in scope (data centers only, #1289); null when no meeting in scope was reviewed."
     )
     caption_comments: CaptionComments | None = Field(
-        None, description="#1290: public comments from our captions in scope (data centers only); null when not available."
+        None, description="#1290, #2980: public comments in our meeting records in scope (YouTube captions and Open Publica; data centers only); null when not available."
     )
     classifier_speakers: CaptionClassifierSpeakers | None = Field(
         None, description="#1391: speakers' own words read by a classifier, in scope; null when not available or none read."

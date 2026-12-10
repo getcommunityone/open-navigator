@@ -6,8 +6,9 @@
       * is not from an official (is_official), and
       * says a data center word itself, or is linked to a vote whose outcome does (data_center_regex), the same
         selection data_center_meeting_position uses for its Open Publica speakers (#2904);
-      * comes from a meeting we did NOT already read on YouTube for data center comments: a recording in both sources
-        is counted once, as its YouTube row (data_center_comment).
+      * comes from a meeting we did NOT already read on YouTube (a data center passage in
+        int_data_center_transcript__passage, as the map's meeting set uses, or a data_center_comment row): a recording
+        in both sources is counted once, as its YouTube reading.
     PK : data_center_openpublica_comment_id (= openpublica_meeting_comment_id)
     FK : meeting_id -> meeting_openpublica
 
@@ -17,10 +18,12 @@
 
 {%- set dc_regex = data_center_regex() %}
 
+-- The same count-once rule as the map's meeting set (int_data_center_openpublica__passage): a meeting whose YouTube
+-- recording we read for data centers stays a YouTube meeting, whether or not it has YouTube comment rows.
 with youtube_videos as (
-    select distinct video_id
-    from {{ ref('data_center_comment') }}
-    where video_id is not null
+    select video_id from {{ ref('int_data_center_transcript__passage') }} where video_id is not null
+    union
+    select video_id from {{ ref('data_center_comment') }} where video_id is not null
 ),
 
 picked as (

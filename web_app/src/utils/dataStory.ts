@@ -349,7 +349,7 @@ export function speakerSidesNotRecorded(comments: number): string {
 export function positionFigures(
   res: DataCenterPositionsResponse | null | undefined,
   scope?: StoryScope | null,
-  /** #1290: public comments in our captions in scope; with some and no counted speaker, the speaker figures are a dash. */
+  /** #1290, #2980: public comments in our meeting records in scope (YouTube captions and Open Publica); with some and no counted speaker, the speaker figures are a dash. */
   captionComments?: number | null,
 ): PositionFigure[] | null {
   if (!positionsLoaded(res)) return null
@@ -359,7 +359,7 @@ export function positionFigures(
   const reviewed = t.meetings_reviewed ?? 0
   const vote = (v: number | null) => (tallies > 0 && v != null ? v : null)
   // Reviewed meetings with no speaker found are a real 0 (#1059); "not recorded" only when nothing was reviewed.
-  // 0 only when nobody spoke (#1290): comments in our captions mean people did, with no side recorded yet: a dash.
+  // 0 only when nobody spoke (#1290): comments in our meeting records mean people did, with no side recorded yet: a dash.
   const spokeUncounted = !c && reviewed > 0 && (captionComments ?? 0) > 0
   const sp = (v: number | undefined) => (c ? (v ?? 0) : reviewed > 0 && !spokeUncounted ? 0 : null)
   const spReason = c

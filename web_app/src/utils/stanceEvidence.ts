@@ -29,7 +29,7 @@ export interface RecordedEvidence {
   /** #1290: decisions whose vote went for / against the topic (dbt `vote_side`); null when the server can't say. */
   decisionsFor: number | null
   decisionsAgainst: number | null
-  /** #1290: public comments from our captions in scope (side not classified yet); null when not available. */
+  /** #1290, #2980: public comments in our meeting records in scope (YouTube captions and Open Publica; side not classified yet); null when not available. */
   captionComments: number | null
   /** #1330: meetings with any recorded position (public or official), and with both; null when the reading isn't loaded. */
   positionMeetings: number | null
