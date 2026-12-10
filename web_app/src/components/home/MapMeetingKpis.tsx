@@ -46,13 +46,19 @@ export function countyKpiCount(ready: boolean, countyId: string | null, byCounty
   return byCounty.get(countyId) ?? 0
 }
 
+/** #2961 (owner: "if these are health care meetings we need to say so"): the first number's label names the topic. */
+export function topicKpiLabel(subject: string, label: string): string {
+  const topic = subject.trim()
+  return topic && /^meetings\b/.test(label) ? `${topic} ${label}` : label
+}
+
 export default function MapMeetingKpis({ kpis, subject }: { kpis: MapKpis; subject: string }) {
   return (
     // #2706: one row always, so a long county name never pushes the map down; its label shortens instead.
     <span className="flex flex-nowrap items-end gap-x-8" data-map-kpis="" title={`${kpis.words}, where ${subject} came up`}>
       <span className="inline-flex shrink-0 flex-col" data-kpi="first">
         <span className="text-3xl font-bold leading-none text-stone-900" data-kpi-value="">{fmt(kpis.first.count)}</span>
-        <span className="mt-1 text-sm font-normal text-stone-700" data-kpi-label="">{kpis.first.label}</span>
+        <span className="mt-1 text-sm font-normal text-stone-700" data-kpi-label="">{topicKpiLabel(subject, kpis.first.label)}</span>
       </span>
       <span className="inline-flex min-w-0 flex-col" data-kpi="second">
         <span className="text-3xl font-bold leading-none text-stone-900" data-kpi-value="">{fmt(kpis.second.count)}</span>

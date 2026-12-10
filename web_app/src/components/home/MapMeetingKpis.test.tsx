@@ -80,3 +80,11 @@ describe('the sided KPI never wraps, so the map never jumps on hover (#2917)', (
     expect(kpiPlaceName('state', null, 'North Carolina')).toBe('North Carolina')
   })
 })
+
+describe('the first number names the topic (#2961)', () => {
+  it('says "health care meetings in Virginia", not just "meetings in Virginia"', () => {
+    const h = renderToStaticMarkup(<MapMeetingKpis subject="health care" kpis={drilledKpis({ stateName: 'Virginia', stateCount: 50, countyName: null, countyCount: null })} />)
+    expect(h).toContain('health care meetings in Virginia')
+    expect(renderToStaticMarkup(<MapMeetingKpis subject="health care" kpis={nationalKpis(900, null, null)} />)).toContain('health care meetings nationwide')
+  })
+})
