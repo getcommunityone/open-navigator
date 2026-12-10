@@ -1,66 +1,22 @@
 ---
 pr: 2962
 branch: feat/2954-camera-facing-cones
-title: "feat(cameras): show which way a camera faces, a camera pin and a Street View card"
-author: jcbowyer
-reviewed_at: 2026-12-10
-reviewer: github-actions
-head_sha: 590d4e51558ca859ea124b4790a24f4781bc5aff
-verdict: approve
+verdict: approve-with-nits
 ---
+# Review: PR #2962, camera facing cones, camera pin and card (#2954)
 
-# PR Review: feat(cameras): show which way a camera faces, a camera pin and a Street View card
+**Checked against the rules**
+- No fabricated data: the cone bearings are DeFlock's mapped directions. A camera with no direction gets no cone and the card says "Direction not mapped". The cone's reach and width are a drawing, and the map key says so.
+- UX simple first: plain words up front ("Faces south"), with the degrees in grey under them. The cones appear only at street zoom, in the layer's one colour; no teal, so they aren't read as a for/against colour.
+- Data: the column is transformed in dbt (`facing_degrees`), the contract is enforced, the range test passes and the ODCS contract is regenerated. Local build: 146,250 of 148,125 cameras have a direction, 10,044 face several ways.
+- Legend: every shape drawn (pin, group bubble, cone) is in `CAMERA_KEY`.
+- Docs: `deflock-alpr-cameras.md` is updated.
+- Privacy: cameras are public infrastructure and no person is named. The Street View link only links out; nothing is fetched from Google.
 
-## Summary
+**Checked in a browser** (branch API on 8011, site on 5181): cones point true at street level in Birmingham. The card shows the facing, place and listing date, and a working Street View link. A card that opened at the edge closed when the pan redrew the layer; that is fixed in 59a333f, and the card now stays open.
 
-Automated review (#648) for PR #2962 on `feat/2954-camera-facing-cones`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+**Nits**
+- A north-facing cone is partly hidden under its teardrop pin, whose head sits above the point.
+- `CameraLayerFrame.tsx` exports a constant alongside a component; this react-refresh warning was already there.
 
-## Scope of Change
-
-- `api/routes/alpr_camera_points.py`
-- `dbt_project/contracts/alpr_camera.odcs.yaml`
-- `dbt_project/models/marts/_schema_alpr_camera.yml`
-- `dbt_project/models/marts/alpr_camera.sql`
-- `tests/test_api_alpr_camera_points.py`
-- `web_app/src/api/alprCameras.ts`
-- `web_app/src/components/stance/CameraClusterMap.tsx`
-- `web_app/src/components/stance/CameraLayerFrame.tsx`
-- `web_app/src/components/stance/cameraPin.ts`
-- `web_app/src/lib/api.types.ts`
-- `web_app/src/lib/cameraFacing.test.ts`
-- `web_app/src/lib/cameraFacing.ts`
-- `web_app/src/lib/cameraPopup.test.ts`
-- `web_app/src/lib/cameraPopup.ts`
-- `web_docs/docs/data-sources/deflock-alpr-cameras.md`
-
-## CI Status
-
-See the PR checks on `590d4e51558c`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
-
-## Findings
-
-### 🔴 Blocking (Critical)
-
-None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+No blocking findings.
