@@ -162,7 +162,7 @@ A state with no unit readings answers `available: false`, and its map keeps what
 - The older data center tables still count recordings these readings hold back: other governments' recordings
   ([#3008](https://github.com/getcommunityone/open-navigator/issues/3008)), recap and news videos ([#3009](https://github.com/getcommunityone/open-navigator/issues/3009)), a meeting uploaded twice ([#3010](https://github.com/getcommunityone/open-navigator/issues/3010)), two school
   board recordings ([#3011](https://github.com/getcommunityone/open-navigator/issues/3011)) and server-room mentions ([#3012](https://github.com/getcommunityone/open-navigator/issues/3012)).
-- The home page's county layer still reads the older counts.
+- The home page's county layer still reads the older counts ([#3018](https://github.com/getcommunityone/open-navigator/issues/3018)).
 - Officials' votes are not part of these readings.
 - Paid speaker readings made before these units are keyed by a speaker id that changes with the speaker's name
   ([#3015](https://github.com/getcommunityone/open-navigator/issues/3015)). Unit readings are keyed by the words sent, so they don't have that problem.
