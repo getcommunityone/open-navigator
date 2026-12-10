@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -578,6 +579,189 @@ def pipeline_report_states(
         return []
 
 
+HELD_SOURCES = ("youtube", "localview", "openpublica")
+"""Where a held transcript came from (#3005): captions we fetched, LocalView's, Open Publica's."""
+
+_VIDEO_STATE_SQL = """
+    LEFT JOIN bronze.bronze_event_youtube y ON y.video_id = v.video_id
+    LEFT JOIN bronze.bronze_events_localview lv ON lv.datasource_id = v.video_id AND y.video_id IS NULL
+"""
+"""A video's state (#3005): bronze_event_youtube, else LocalView (datasource_id is the YouTube id)."""
+
+_VIDEO_SCOPE_SQL = """
+    COALESCE(NULLIF(y.state_code, ''), NULLIF(lv.state_code, ''), '??') AS st
+"""
+
+_VIDEO_FILTER_SQL = """
+    WHERE (%s::text[] IS NULL OR y.jurisdiction_id = ANY(%s))
+      AND (%s::text[] IS NULL OR COALESCE(NULLIF(y.state_code, ''), NULLIF(lv.state_code, '')) = ANY(%s))
+"""
+"""A jurisdiction Filter matches only bronze_event_youtube rows: LocalView carries no jurisdiction_id (#683)."""
+
+
+_SLOW_COUNTS_TTL_S = 120.0
+_slow_counts_cache: Dict[tuple, tuple] = {}
+
+
+def _cached_counts(fn: Any) -> Any:
+    """Hold a slow whole-table count for two minutes (#3005): the page polls every few seconds while a run is live,
+    and these totals (hundreds of thousands of transcripts and readings) move slowly. An empty result isn't held."""
+
+    def wrapper(conn: Any, jid_filter: Optional[List[str]], state_filter: Optional[List[str]]) -> Any:
+        key = (fn.__name__, tuple(sorted(jid_filter)) if jid_filter is not None else None,
+               tuple(sorted(state_filter)) if state_filter is not None else None)
+        hit = _slow_counts_cache.get(key)
+        now = time.monotonic()
+        if hit and now - hit[0] < _SLOW_COUNTS_TTL_S:
+            return hit[1]
+        value = fn(conn, jid_filter, state_filter)
+        if value:
+            _slow_counts_cache[key] = (now, value)
+        return value
+
+    wrapper.__name__ = fn.__name__
+    wrapper.__wrapped__ = fn  # type: ignore[attr-defined]
+    return wrapper
+
+
+def _iso_ts(v: Any) -> str:
+    return v.isoformat() if v is not None else ""
+
+
+@_cached_counts
+def _held_transcripts_by_state(
+    conn: Any, jid_filter: Optional[List[str]], state_filter: Optional[List[str]]
+) -> Dict[str, Dict[str, Any]]:
+    """Transcripts held per state, by source (#3005). Empty on a database without these tables."""
+    out: Dict[str, Dict[str, Any]] = {}
+
+    def rec(st: str) -> Dict[str, Any]:
+        return out.setdefault(st, {"youtube": 0, "localview": 0, "openpublica": 0, "last_at": ""})
+
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                f"""
+                -- held_transcripts (#3005)
+                SELECT {_VIDEO_SCOPE_SQL},
+                    COUNT(*) FILTER (WHERE v.transcript_source = 'localview')::int AS localview,
+                    COUNT(*) FILTER (WHERE v.transcript_source <> 'localview'
+                                     AND v.transcript_source !~ '^(tombstone|excluded)')::int AS youtube,
+                    MAX(COALESCE(v.last_updated, v.created_at)) AS last_at
+                FROM bronze.bronze_event_youtube_transcript v
+                {_VIDEO_STATE_SQL}
+                {_VIDEO_FILTER_SQL}
+                GROUP BY 1
+                """,
+                (jid_filter, jid_filter, state_filter, state_filter),
+            )
+            for st, localview, youtube, last_at in cur.fetchall():
+                r = rec(str(st))
+                r["localview"] += int(localview or 0)
+                r["youtube"] += int(youtube or 0)
+                r["last_at"] = max(r["last_at"], _iso_ts(last_at))
+    except Exception as exc:
+        conn.rollback()
+        logger.debug("held transcripts unavailable: %s", exc)
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                -- held_openpublica (#3005)
+                SELECT COALESCE(NULLIF(x.state_code, ''), '??') AS st, COUNT(*)::int, MAX(ot.fetched_at)
+                FROM bronze.bronze_openpublica_transcript ot
+                JOIN bronze.bronze_openpublica_meeting m ON m.meeting_id = ot.meeting_id
+                JOIN gold.openpublica_jurisdiction_crosswalk x ON x.government_id = m.government_id
+                WHERE ot.status = 'ok'
+                  AND NOT EXISTS (SELECT 1 FROM bronze.bronze_event_youtube_transcript t
+                                  WHERE t.video_id = m.video_id)
+                  AND (%s::text[] IS NULL OR x.jurisdiction_id = ANY(%s))
+                  AND (%s::text[] IS NULL OR x.state_code = ANY(%s))
+                GROUP BY 1
+                """,
+                (jid_filter, jid_filter, state_filter, state_filter),
+            )
+            for st, n, last_at in cur.fetchall():
+                r = rec(str(st))
+                r["openpublica"] += int(n or 0)
+                r["last_at"] = max(r["last_at"], _iso_ts(last_at))
+    except Exception as exc:
+        conn.rollback()
+        logger.debug("Open Publica transcripts unavailable: %s", exc)
+    return out
+
+
+@_cached_counts
+def _readings_by_state(
+    conn: Any, jid_filter: Optional[List[str]], state_filter: Optional[List[str]]
+) -> Dict[str, Dict[str, Any]]:
+    """Meetings with a reading per state (#3005): a Jev screen, topic lean or proposition, or a lite Part 1 stamp."""
+    out: Dict[str, Dict[str, Any]] = {}
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                f"""
+                -- analysis_readings (#3005)
+                WITH r AS (
+                    SELECT video_id, MAX(screened_at)::timestamp AS at, true AS jev
+                      FROM bronze.bronze_transcript_proposition_jev GROUP BY video_id
+                    UNION ALL
+                    SELECT video_id, MAX(screened_at)::timestamp, true
+                      FROM bronze.bronze_transcript_topic_lean_jev GROUP BY video_id
+                    UNION ALL
+                    SELECT video_id, MAX(screened_at)::timestamp, true
+                      FROM bronze.bronze_transcript_screen_jev GROUP BY video_id
+                    UNION ALL
+                    SELECT video_id, policy_analysis_at, false
+                      FROM bronze.bronze_event_youtube WHERE policy_analysis_at IS NOT NULL
+                ),
+                v AS (SELECT video_id, MAX(at) AS at, bool_or(jev) AS jev FROM r GROUP BY video_id)
+                SELECT {_VIDEO_SCOPE_SQL},
+                    COUNT(*)::int AS done,
+                    COUNT(*) FILTER (WHERE v.jev)::int AS jev,
+                    MAX(v.at) AS last_at
+                FROM v
+                {_VIDEO_STATE_SQL}
+                {_VIDEO_FILTER_SQL}
+                GROUP BY 1
+                """,
+                (jid_filter, jid_filter, state_filter, state_filter),
+            )
+            for st, done, jev, last_at in cur.fetchall():
+                out[str(st)] = {"done": int(done or 0), "jev": int(jev or 0), "last_at": _iso_ts(last_at)}
+    except Exception as exc:
+        conn.rollback()
+        logger.debug("analysis readings unavailable: %s", exc)
+    return out
+
+
+@_cached_counts
+def _openpublica_places_by_state(
+    conn: Any, jid_filter: Optional[List[str]], state_filter: Optional[List[str]]
+) -> Dict[str, int]:
+    """Places whose meetings come from Open Publica, which needs no YouTube channel (#3005)."""
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                -- openpublica_places (#3005)
+                SELECT x.state_code, COUNT(DISTINCT x.jurisdiction_id)::int
+                FROM gold.openpublica_jurisdiction_crosswalk x
+                WHERE x.jurisdiction_id IS NOT NULL AND COALESCE(x.state_code, '') <> ''
+                  AND EXISTS (SELECT 1 FROM bronze.bronze_openpublica_meeting m WHERE m.government_id = x.government_id)
+                  AND (%s::text[] IS NULL OR x.jurisdiction_id = ANY(%s))
+                  AND (%s::text[] IS NULL OR x.state_code = ANY(%s))
+                GROUP BY 1
+                """,
+                (jid_filter, jid_filter, state_filter, state_filter),
+            )
+            return {str(st): int(n) for st, n in cur.fetchall()}
+    except Exception as exc:
+        conn.rollback()
+        logger.debug("Open Publica places unavailable: %s", exc)
+        return {}
+
+
 def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, Any]:
     """
     Long-format per-state pipeline coverage from the bronze per-event stamps.
@@ -807,6 +991,18 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
     except Exception:
         conn.rollback()  # transcript table absent — coverage degrades to zeros
 
+    # Every transcript we hold, by source (#3005): YouTube captions we fetched, LocalView's, and Open Publica's
+    # (an Open Publica meeting that is also a YouTube transcript counts once). And every meeting with a reading:
+    # a Jev screen / topic lean / proposition, or a lite Part 1 stamp. A video's state comes from
+    # bronze_event_youtube, else LocalView. LocalView carries no jurisdiction_id, so a jurisdiction Filter leaves
+    # it out rather than inflating the cohort (#683).
+    held_by_state = _held_transcripts_by_state(conn, jid_filter, state_filter)
+    readings_by_state = _readings_by_state(conn, jid_filter, state_filter)
+    op_places_by_state = _openpublica_places_by_state(conn, jid_filter, state_filter)
+    for st, n in op_places_by_state.items():
+        rec = discover_by_state.setdefault(st, {"total": 0, "done": 0, "last_at": "", "breakdown": {}})
+        rec["breakdown"]["openpublica"] = {"entity": "openpublica", "total": n, "done": n}
+
     def _discover_row(scope: str, disc: Optional[Dict[str, Any]]) -> Dict[str, Any]:
         d = disc or {"total": 0, "done": 0, "last_at": "", "breakdown": {}}
         bd = d.get("breakdown") or {}
@@ -817,7 +1013,7 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
                 "total": int(bd[e]["total"]),
                 "failed": max(0, int(bd[e]["total"]) - int(bd[e]["done"])),
             }
-            for e in DISCOVER_ENTITIES
+            for e in (*DISCOVER_ENTITIES, "openpublica")
             if e in bd
         ]
         return {
@@ -831,6 +1027,8 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
         rec: Dict[str, Any],
         disc: Optional[Dict[str, Any]],
         tx: Dict[str, Any],
+        held: Optional[Dict[str, Any]] = None,
+        reads: Optional[Dict[str, Any]] = None,
     ) -> List[Dict[str, Any]]:
         ok = int(rec["vids_ok"])
         fail = int(rec["vids_fail"])
@@ -850,8 +1048,27 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
         tx_done = int(tx.get("done", 0))
         tx_total = max(int(tx.get("total", 0)), tx_done)
         tx_last = tx.get("last_at") or ""
-        analyses_light = int(rec["analyses_light"])
+        lite_stamps = int(rec["analyses_light"])
         reports_light = int(rec["reports_light"])
+        # Transcripts held (#3005): every source. Still to fetch = attempted YouTube videos with none yet.
+        h = held or {}
+        held_n = sum(int(h.get(k, 0)) for k in HELD_SOURCES)
+        tx_missing = max(0, tx_total - tx_done)
+        tx_breakdown = [
+            {"entity": k, "done": int(h.get(k, 0)), "total": int(h.get(k, 0)), "failed": 0}
+            for k in HELD_SOURCES if int(h.get(k, 0)) > 0
+        ]
+        if held_n:
+            tx_done, tx_total = held_n, held_n + tx_missing
+            tx_last = max(tx_last, h.get("last_at") or "")
+        # Analysis light (#3005): meetings with a Jev reading or a lite Part 1 stamp.
+        rd = reads or {}
+        analyses_light = max(int(rd.get("done", 0)), lite_stamps)
+        la_l = max(la_l or "", rd.get("last_at") or "")
+        an_breakdown = [
+            {"entity": "jev", "done": int(rd.get("jev", 0)), "total": int(rd.get("jev", 0)), "failed": 0},
+            {"entity": "lite", "done": lite_stamps, "total": lite_stamps, "failed": 0},
+        ] if rd else []
         analyses_full = int(rec["analyses_full"])
         reports_full = int(rec["reports_full"])
         return [
@@ -859,12 +1076,14 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
             {"scope": scope, "stage": "videos", "done": ok, "total": attempted,
              "failed": fail, "last_at": lv},
             {"scope": scope, "stage": "transcripts", "done": tx_done, "total": tx_total,
-             "failed": fail, "last_at": tx_last or lv},
+             "failed": fail, "last_at": tx_last or lv,
+             **({"breakdown": tx_breakdown} if tx_breakdown else {})},
             {"scope": scope, "stage": "analyses_light", "done": analyses_light,
              "total": max(tx_done, analyses_light),
-             "failed": int(rec["analysis_light_err"]), "last_at": la_l},
+             "failed": int(rec["analysis_light_err"]), "last_at": la_l,
+             **({"breakdown": an_breakdown} if an_breakdown else {})},
             {"scope": scope, "stage": "reports_light", "done": reports_light,
-             "total": max(analyses_light, reports_light),
+             "total": max(lite_stamps, reports_light),
              "failed": int(rec["report_light_err"]), "last_at": lr_l},
             {"scope": scope, "stage": "analyses_full", "done": analyses_full,
              "total": max(tx_done, analyses_full),
@@ -935,7 +1154,22 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
         st for st, tx in tx_by_state.items()
         if int(tx.get("done", 0)) > 0 or int(tx.get("total", 0)) > 0
     }
+    candidate_states |= {st for st, h in held_by_state.items() if any(h.get(k) for k in HELD_SOURCES)}
+    candidate_states |= {st for st, r in readings_by_state.items() if r.get("done")}
     candidate_states.discard("??")
+
+    # The ALL rollup takes every state's held transcripts and readings, the state-less ones included.
+    held_all: Dict[str, Any] = {k: 0 for k in HELD_SOURCES}
+    held_all["last_at"] = ""
+    for h in held_by_state.values():
+        for k in HELD_SOURCES:
+            held_all[k] += int(h.get(k, 0))
+        held_all["last_at"] = _max_iso(held_all["last_at"], h.get("last_at") or "")
+    reads_all: Dict[str, Any] = {"done": 0, "jev": 0, "last_at": ""}
+    for r in readings_by_state.values():
+        reads_all["done"] += int(r.get("done", 0))
+        reads_all["jev"] += int(r.get("jev", 0))
+        reads_all["last_at"] = _max_iso(reads_all["last_at"], r.get("last_at") or "")
 
     for st in sorted(candidate_states):
         rec = yt_by_state.get(st, dict(_zero_rec))
@@ -948,7 +1182,9 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
         tx_totals["total"] += int(tx.get("total", 0))
         tx_totals["last_at"] = _max_iso(tx_totals["last_at"], tx.get("last_at") or "")
         states.append(st)
-        rows.extend(_stage_rows(st, rec, discover_by_state.get(st), tx))
+        rows.extend(
+            _stage_rows(st, rec, discover_by_state.get(st), tx, held_by_state.get(st), readings_by_state.get(st))
+        )
 
     disc_all: Dict[str, Any] = {"total": 0, "done": 0, "last_at": "", "breakdown": {}}
     for st in states:
@@ -968,7 +1204,11 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
     # so the headline reflects the whole candidate set.
     tx_totals["total"] += tx_unknown_total
     tx_totals["done"] += tx_unknown_done
-    rows = _stage_rows("ALL", {**totals, **last}, disc_all, tx_totals) + rows
+    rows = _stage_rows(
+        "ALL", {**totals, **last}, disc_all, tx_totals,
+        held_all if any(held_all[k] for k in HELD_SOURCES) else None,
+        reads_all if reads_all["done"] else None,
+    ) + rows
     out["states"] = sorted(states)
     out["rows"] = rows
     out["timing"] = _stage_timing(conn)
