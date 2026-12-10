@@ -52,13 +52,14 @@ Most meetings used to be grey "no position": the public didn't comment on a data
 
 - **`excluded_no_item`**: Jev's `dc_outcome` is `no_data_center_item` (the keyword hit was IT equipment, a records
   "data center", a passing remark), the meeting has no served reading (`public_against` and
-  `officials_sided_against_public` both false), **and** the screen covered every matched passage of the meeting
-  (`passages_covered` ≥ its passages in `data_center_meeting_mention`). Such meetings leave the data center maps, the
-  meeting list, the counts and the hero totals. **Today it is false for every row**: #1145 found the screen read only
-  the first chunk or so of each transcript (1.45 chunks per meeting on average), so "no item" from a partial read is
-  not trusted. For example, Albuquerque City Council (2026-11-02) scored `no_data_center_item` from one chunk while
-  a resident condemned "AI data centers" at 1:22:10. The model reads `passages_covered` as soon as the passage-aware
-  re-screen (#1145) adds it to `stg_jev__transcript_screen`, and starts excluding then; no code change is needed.
+  `officials_sided_against_public` both false), **and** the screen read the whole meeting: every chunk of the
+  transcript (`chunks_screened` ≥ `chunk_count` in `stg_jev__transcript_screen`, #2987), or every matched passage
+  (`passages_covered`, if the passage-aware re-screen of #1145 ever adds it). Such meetings leave the data center maps,
+  the meeting list, the counts and the hero totals. A partial read still never excludes: #1145 found the screen once
+  read only the first chunk or so of long transcripts, and Albuquerque City Council (2026-11-02) scored
+  `no_data_center_item` from one chunk while a resident condemned "AI data centers" at 1:22:10. Until 9 Dec 2026 the
+  flag waited on `passages_covered` and was false for every row; #2987 found that every "no item" reading then on
+  file had read the whole transcript, so it switched the flag on for whole reads.
 - **`official_action`**: where the public didn't comment (`public_lean = 'no_public_comment_on_data_center'`), what
   officials did with the item:
   - `for`: approved, and Jev read it as a specific project (`project_approved_p` ≥ 0.3, the same cut as the
@@ -82,6 +83,13 @@ then a lighter tint of Spoke for (approved a project), and the rest grey. The le
 the two tints are explained in a note under the map (no "(AI reading)" in visible labels, #1277: the method note names
 the classifier), named in the hover line, and listed in the data table. The state's county map keeps the #1549 colour
 for counties whose only reading is the officials' own.
+
+### Counts after #2987 (local warehouse, 2026-12-09)
+
+| | Before | After |
+|---|---|---|
+| Data center meetings with a reading, national (all states) | 2,863 | 2,225 kept, 638 no item (whole transcript read) |
+| Alabama | 146 | 112 kept, 34 no item; 57 of the 112 have a public or officials' side |
 
 ### Counts (local warehouse, 2026-11-26)
 

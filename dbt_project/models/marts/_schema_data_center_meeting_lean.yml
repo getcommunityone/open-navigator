@@ -155,7 +155,8 @@ unit_tests:
                  'mostly_supported'::text as dc_public_lean, 0.9::numeric as dc_public_lean_p,
                  'mostly_supportive'::text as dc_official_lean, 0.9::numeric as dc_official_lean_p,
                  'approved'::text as dc_outcome, 0.9::numeric as dc_outcome_p, 0.9::numeric as dc_project_approved_p,
-                 'v1'::text as question_version, '2026-01-01 00:00:00+00'::timestamptz as screened_at
+                 'v1'::text as question_version, '2026-01-01 00:00:00+00'::timestamptz as screened_at,
+                 1::integer as chunk_count, 1::integer as chunks_screened
       - input: ref('data_center_meeting_mention')
         format: sql
         rows: |
