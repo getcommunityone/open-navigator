@@ -5,7 +5,7 @@ title: "fix(llm): Jev stops asking whether and how the public spoke"
 author: jcbowyer
 reviewed_at: 2026-12-10
 reviewer: github-actions
-head_sha: 90c2a9bb01f3654a47b94a80a2e9094c9d9f99c4
+head_sha: cbe0eec62300419274febe2327e5b6f413f573ce
 verdict: approve
 ---
 
@@ -23,9 +23,11 @@ Automated review (#648) for PR #3045 on `fix/3043-jev-no-public-questions`. Heur
 - `packages/llm/src/llm/typesafe/screen_propositions.py`
 - `packages/llm/src/llm/typesafe/screen_transcripts.py`
 - `packages/llm/src/llm/typesafe/topic_lean.py`
+- `packages/llm/src/llm/typesafe/validate_propositions.py`
 - `packages/llm/tests/test_jev_no_public_questions_3043.py`
 - `packages/llm/tests/test_openpublica_jev_screen.py`
 - `packages/llm/tests/test_topic_lean.py`
+- `pull_requests/pr-3045-review.md`
 - `web_docs/docs/development/data-center-meeting-lean.md`
 - `web_docs/docs/development/jev-topic-positions-design.md`
 - `web_docs/docs/development/jev-what-it-is-trusted-for.md`
@@ -33,7 +35,7 @@ Automated review (#648) for PR #3045 on `fix/3043-jev-no-public-questions`. Heur
 
 ## CI Status
 
-See the PR checks on `90c2a9bb01f3`.
+See the PR checks on `cbe0eec62300`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
