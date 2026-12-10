@@ -1003,3 +1003,88 @@ def test_one_slow_lookup_does_not_pause_the_others(monkeypatch):
     assert asyncio.run(seo_detail.detail_meta("/meetings/1")) is None
     assert asyncio.run(seo_detail.detail_meta("/meetings/2")) is not None
     assert calls == ["1", "2"]
+
+
+# ---------------------------------------------------------------------------
+# Person pages (#2224): indexed only for a public official on the record
+# ---------------------------------------------------------------------------
+
+OFFICIAL_ID = "ocd-membership/00000000-0000-0000-0000-000000000001"
+
+
+def _role_lookup(monkeypatch, rows):
+    """Stub the warehouse with a person_government lookup: ``rows`` maps person_id to its row."""
+    calls = []
+
+    class Conn:
+        async def fetchrow(self, sql, *args):
+            calls.append((sql, args))
+            return rows.get(args[0])
+
+    class Pool:
+        def acquire(self):
+            class Ctx:
+                async def __aenter__(self):
+                    return Conn()
+
+                async def __aexit__(self, *a):
+                    return False
+
+            return Ctx()
+
+    async def get_pool():
+        return Pool()
+
+    import api.routes.search_postgres as sp
+
+    monkeypatch.setattr(seo_detail, "_fetch_detail", _REAL_FETCH_DETAIL)
+    monkeypatch.setattr(sp, "get_db_pool", get_pool)
+    return calls
+
+
+_REAL_FETCH_DETAIL = seo_detail._fetch_detail
+
+
+def test_person_page_without_the_warehouse_is_noindex():
+    # Unknown role (no lookup yet, or the warehouse is down): not indexed.
+    assert seo.route_meta("/person/abc").robots == "noindex, follow"
+    assert seo.route_meta(f"/person/{OFFICIAL_ID}").robots == "noindex, follow"
+
+
+def test_person_page_of_a_public_official_is_indexed(monkeypatch, built_index):
+    calls = _role_lookup(
+        monkeypatch, {OFFICIAL_ID: {"person_id": OFFICIAL_ID, "title": "Mayor"}}
+    )
+    encoded = "/person/ocd-membership%2F00000000-0000-0000-0000-000000000001"
+    h = _head(_get("/api/spa-shell", headers={"X-Original-URI": encoded}).text)
+    assert h.meta["robots"] == "index, follow"
+    assert calls and "person_government" in calls[0][0]
+    assert calls[0][1] == (OFFICIAL_ID,)
+
+
+def test_person_page_of_a_private_or_unknown_person_is_noindex(
+    monkeypatch, built_index
+):
+    calls = _role_lookup(monkeypatch, {})
+    h = _head(
+        _get(
+            "/api/spa-shell", headers={"X-Original-URI": "/person/resident-uid-1"}
+        ).text
+    )
+    assert h.meta["robots"] == "noindex, follow"
+    assert calls[0][1] == ("resident-uid-1",)
+
+
+def test_person_page_stays_noindex_when_the_role_lookup_fails(built_index):
+    # The autouse fixture makes every lookup fail: the default for a person is noindex.
+    h = _head(_get("/api/spa-shell", headers={"X-Original-URI": "/person/abc"}).text)
+    assert h.meta["robots"] == "noindex, follow"
+
+
+def test_person_meta_builder():
+    assert seo_detail.person_meta("/person/x", None).robots == "noindex, follow"
+    assert (
+        seo_detail.person_meta("/person/x", {"person_id": "x"}).robots
+        == "index, follow"
+    )
+    assert seo_detail.PERSON_ROLE_SQL.count("person_government") == 1

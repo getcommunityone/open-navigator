@@ -11,7 +11,9 @@ Google saw about 137k pages with one title, and none of them was in a sitemap. T
 
 Every value comes from a warehouse row. A value that's missing is left out of the title, never filled in. A record
 that doesn't exist, and a meeting whose title marks a student event (AGENTS.md, "Minors and students"), gets
-``noindex`` and stays out of the sitemap. Person pages are not listed here: private residents are never indexed.
+``noindex`` and stays out of the sitemap. Person pages are in no sitemap, and a person page is indexed only when the
+person is a public official on the record, a row in ``public.person_government`` (``person_meta``, #2224); anyone else,
+or a role that can't be read, gets ``noindex``: private residents are never indexed.
 """
 
 from __future__ import annotations
@@ -30,6 +32,8 @@ from loguru import logger
 
 from api.headline import HEADLINE_COLS, headline_join
 from api.seo import (
+    DEFAULT_DESCRIPTION,
+    DEFAULT_TITLE,
     SITE_NAME,
     SITEMAP_MAX_URLS,
     STATE_NAMES,
@@ -368,6 +372,16 @@ def bill_meta(row: Mapping[str, Any]) -> RouteMeta:
     )
 
 
+def person_meta(path: str, official: Mapping[str, Any] | None) -> RouteMeta:
+    """A person page's meta (#2224): ``index`` only for a public official on the record (``official`` is their
+    ``person_government`` row); a private resident or an unknown person gets ``noindex``. The title stays the site
+    default, as before."""
+    robots = "index, follow" if official else "noindex, follow"
+    return RouteMeta(
+        DEFAULT_TITLE, DEFAULT_DESCRIPTION, f"{site_url()}{path}", robots=robots
+    )
+
+
 # ---------------------------------------------------------------------------
 # Warehouse lookups (the same public tables the detail endpoints read)
 # ---------------------------------------------------------------------------
@@ -450,6 +464,23 @@ BILL_SQL = f"""
     LIMIT 1
 """
 
+# The person page's own lookup (api/routes/people.py): an elected or appointed official is a person_government row,
+# keyed by the OCD membership id. On the public schema that's the only person table, so no row means not an official.
+PERSON_ROLE_SQL = """
+    SELECT o.person_id, o.title
+    FROM person_government o
+    WHERE o.person_id = $1
+"""
+
+_PERSON_ID = re.compile(r"/person/(.{1,300})", re.DOTALL)
+
+
+def parse_person(path: str) -> str | None:
+    """The person id of ``/person/<id>`` (the id may hold slashes: ``ocd-membership/<uuid>``); None otherwise."""
+    m = _PERSON_ID.fullmatch(path)
+    return m.group(1) if m else None
+
+
 # (prefix, id pattern). Meeting ids are integers (``/api/meeting/{event_meeting_id}``); the rest are text keys.
 _DETAIL_ROUTES = {
     "meetings": re.compile(r"[1-9][0-9]{0,17}"),
@@ -473,6 +504,8 @@ async def _fetch_detail(kind: str, rid: str, path: str) -> RouteMeta:
 
     pool = await get_db_pool()
     async with pool.acquire() as conn:
+        if kind == "person":
+            return person_meta(path, await conn.fetchrow(PERSON_ROLE_SQL, rid))
         if kind == "meetings":
             row = await conn.fetchrow(MEETING_SQL, int(rid))
             return meeting_meta(dict(row)) if row else not_found_meta(path)
@@ -499,7 +532,10 @@ async def detail_meta(path: str) -> RouteMeta | None:
     several failures in a row pause lookups briefly."""
     parsed = parse_detail(path)
     if parsed is None:
-        return None
+        person_id = parse_person(path)
+        if person_id is None:
+            return None
+        parsed = ("person", person_id)
     now = time.monotonic()
     hit = _detail_cache.get(path)
     ttl = (
