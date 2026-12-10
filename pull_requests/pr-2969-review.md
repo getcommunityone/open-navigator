@@ -5,7 +5,7 @@ title: "fix(map): the card's colour words stay on one line"
 author: jcbowyer
 reviewed_at: 2026-12-10
 reviewer: github-actions
-head_sha: b1b7d923292a9e70403e75c6e3452a3a9c9b9176
+head_sha: 37c57013d8d068bec114f28ef56e52c5016db93e
 verdict: approve
 ---
 
@@ -18,12 +18,13 @@ Automated review (#648) for PR #2969 on `fix/2963-card-words-nowrap`. Heuristic 
 
 ## Scope of Change
 
+- `pull_requests/pr-2969-review.md`
 - `web_app/src/components/home/HomeShapeMap.tsx`
 - `web_app/src/components/home/shapeMeasure.test.ts`
 
 ## CI Status
 
-See the PR checks on `b1b7d923292a`.
+See the PR checks on `37c57013d8d0`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
