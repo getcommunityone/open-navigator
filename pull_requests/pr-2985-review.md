@@ -4,9 +4,9 @@ branch: fix/2984-publish-dc-openpublica-comment
 title: "fix(data-centers): publish data_center_openpublica_comment to local public so the story and map count Open Publica comments"
 author: jcbowyer
 reviewed_at: 2026-12-10
-reviewer: github-actions
+reviewer: coordinator (manual read of the full diff) and github-actions
 head_sha: bb213d1c4ae466eb8cc0243a3b47c422ea41f12b
-verdict: approve
+verdict: approve-with-nits
 ---
 
 # PR Review: fix(data-centers): publish data_center_openpublica_comment to local public so the story and map count Open Publica comments
@@ -50,6 +50,15 @@ None from automated heuristics.
 
 None from automated heuristics.
 
+## Coordinator read (manual)
+- **Scans:** no secrets; no numbers in a served path (the figures are in the PR body and docs, measured locally); the
+  served table has no name or text column; nothing deleted. Neon gets `where false`, so nothing new leaves the machine.
+- **Correctness:** the three macro entries mirror `meeting_openpublica` (launch-state filter, served list, Neon body).
+  Locally the view exists and the caption-facts endpoint returns 6,005 comments at 576 governments.
+- **Contracts:** ODCS/ODPS regenerated; `pytest packages/datamodels/tests` 38 passed.
+- 🔵 Nit: no test asserts the Neon body stays empty; it follows the existing `meeting_openpublica` pattern, which has
+  none either.
+
 ## Verdict
 
-**approve**
+**approve-with-nits**
