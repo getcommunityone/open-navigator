@@ -95,6 +95,28 @@ This follows [Privacy and data ethics](privacy-and-data-ethics.md) and
 - No sensitive trait is attached to a name. The role is "Resident", an official's title, or nothing.
 - The "Is this you?" hide and remove requests (#1064) will need to suppress these names too, once that store exists.
 
+## Two people with the same name (#3002)
+
+"First L." makes John Smith and John Stevens both "John S.". So we count people by a key, never by the name shown.
+
+- `meeting_comment.speaker_key` is one per person per meeting. It comes from the whole name heard in the introduction,
+  but it's built from where that person first spoke, so no part of the surname is in the key. A comment with no name
+  takes `meeting_speaker_id`. Count people with `count(DISTINCT speaker_key)`.
+- `meeting_comment.same_name_number` is 1, 2 ... in order of first appearance among people in the meeting who share a
+  "First L.". The topic "What was said" list shows the second as "John S. (2nd speaker)". Nothing more of the surname
+  is shown.
+- The data center passages count speakers by `data_center_public_comment.speaker_id` for the same reason.
+  That column itself is a full-name slug, which is filed as #3003.
+- Captions spell one person several ways ("Jeff Kittelson", "Jeff Ketelson"), so two heard names are one person
+  unless both have a surname and the surnames differ in at least 60% of their letters (edit distance over the longer
+  surname). On 2026-12-09, 50 of the 255 same-"First L." pairs stayed apart under that rule, nearly all different
+  people ("Price" and "Phelps"). An exact-name key had split all 255, most of them one person misheard.
+- `meeting_speaker_id` is unchanged. It still merges two "John S." in a meeting, but the restored speaker stance
+  readings are joined on it, so it stays as it is until they can be re-keyed.
+- A comment with no introduction gets no candidate name from an earlier intro when two people with the same first name
+  introduced themselves in that 180-second window. The candidate is never served. On 2026-12-09 this applied to 10 of
+  the 1,218 comments with a candidate.
+
 ## Coverage on the local warehouse (2026-11-27)
 
 The extractor ran over the 18,090 transcripts behind story-map quotes (`--story-passages`). It found 51,221

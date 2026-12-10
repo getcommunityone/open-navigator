@@ -422,6 +422,15 @@ _SCHOOL_TITLE_RE = (
     r"|board\s+of\s+trustees.*school|student)"
 )
 
+_SPEAKER_LABEL_SQL = (
+    "c.speaker_display_name || CASE WHEN c.same_name_number > 1 THEN ' (' || c.same_name_number"
+    " || CASE WHEN c.same_name_number % 100 IN (11, 12, 13) THEN 'th' WHEN c.same_name_number % 10 = 1 THEN 'st'"
+    " WHEN c.same_name_number % 10 = 2 THEN 'nd' WHEN c.same_name_number % 10 = 3 THEN 'rd' ELSE 'th' END"
+    " || ' speaker)' ELSE '' END"
+)
+"""A commenter's name as shown (#3002): "First L.", and where a second person in the same meeting has the same "First L.",
+"John S. (2nd speaker)", so two people stay two without showing more of the surname. People are counted by speaker_key."""
+
 _SAID_CTE_TMPL = f"""
     WITH scoped AS (
         SELECT l.* FROM topic_transcript_link l
@@ -437,8 +446,8 @@ _SAID_CTE_TMPL = f"""
     ),
     com AS (
         SELECT c.video_id,
-               count(DISTINCT c.speaker_display_name)::int AS commenter_count,
-               (array_agg(c.speaker_display_name ORDER BY c.comment_index, c.speaker_display_name))[1:12] AS commenters
+               count(DISTINCT c.speaker_key)::int AS commenter_count,
+               (array_agg({_SPEAKER_LABEL_SQL} ORDER BY c.comment_index, c.speaker_display_name))[1:12] AS commenters
         FROM meeting_comment c
         JOIN scoped sc ON sc.video_id = c.video_id
         LEFT JOIN jurisdictions j ON j.jurisdiction_id = c.jurisdiction_id
@@ -532,18 +541,23 @@ _SAID_COUNTS_TAIL = """
 
 
 
-def said_sql(side: Optional[TopicSide] = None, proposition: Optional[str] = None) -> tuple[str, str]:
+def said_sql(
+    side: Optional[TopicSide] = None, proposition: Optional[str] = None, legacy: bool = False
+) -> tuple[str, str]:
     """(items SQL, counts SQL) for the "What was said" list. ``side`` None = the v1 topic_meeting_lean reading; a side
     reads the v4 readings of ONE ``proposition`` (a slug already checked against the topic) for that side."""
     if side is not None and proposition is None:
         raise ValueError("a v4 reading needs the proposition")
-    return _said_sql_cached(side, proposition)
+    return _said_sql_cached(side, proposition, legacy)
 
 
 @functools.lru_cache(maxsize=256)
-def _said_sql_cached(side: Optional[TopicSide], proposition: Optional[str]) -> tuple[str, str]:
+def _said_sql_cached(side: Optional[TopicSide], proposition: Optional[str], legacy: bool = False) -> tuple[str, str]:
     lean = _LEAN_V1_CTE if side is None or proposition is None else _lean_v4_cte(side, proposition)
     cte = _SAID_CTE_TMPL.replace("@@LEAN@@", lean)
+    if legacy:
+        # a serving copy published before #3002 has no speaker_key / same_name_number: count by name as before
+        cte = cte.replace("c.speaker_key", "c.speaker_display_name").replace(_SPEAKER_LABEL_SQL, "c.speaker_display_name")
     return cte + _SAID_ITEMS_TAIL, cte + _SAID_COUNTS_TAIL
 
 
@@ -627,12 +641,20 @@ def said_position(
     return None, None, None
 
 
+_SAME_NAME_RE = re.compile(r"^(.*\S)\s+\((\d{1,3}(?:st|nd|rd|th)) speaker\)$")
+"""The "(2nd speaker)" label _SPEAKER_LABEL_SQL adds to a second person with the same "First L." (#3002)."""
+
+
 def commenter_names(raw: Optional[List[Any]], limit: int = 3, exclude: Optional[str] = None) -> List[str]:
     """Distinct commenter names in speaking order, each cut to "First L." at most again here (AGENTS.md, Privacy). The
     quoted passage's own speaker (`exclude`) is left out, as the card names them already."""
     out: List[str] = []
     for n in raw or []:
-        name, _ = speaker_fields({"speaker_display_name": n, "speaker_kind": "resident"})
+        m = _SAME_NAME_RE.match(n or "")
+        base, nth = (m.group(1), m.group(2)) if m else (n, None)
+        name, _ = speaker_fields({"speaker_display_name": base, "speaker_kind": "resident"})
+        if name and nth:
+            name = f"{name} ({nth} speaker)"
         if name and name != exclude and name not in out:
             out.append(name)
         if len(out) >= limit:
@@ -770,17 +792,27 @@ async def list_topic_meetings(
                         choice = None if topic_id == VIRAL_TOPIC_ID else await readings.resolve_proposition(
                             conn, topic_id, proposition, state_code=state_code, city_like=city_like
                         )
-                        items_sql, counts_sql = said_sql(side, choice.slug) if choice else said_sql(None)
-                        # The counts (and the total) are the scope's: read with the first page; later pages count only.
-                        counts_row = (
-                            await fetchrow_tier_aware(conn, counts_sql, topic_id, state_code, city_like, what="topic meetings")
-                            if offset == 0
-                            else {"total": await conn.fetchval(_TOPIC_MEETINGS_COUNT_SQL, topic_id, state_code, city_like)}
-                        )
-                        said_rows = await fetch_tier_aware(
-                            conn, items_sql, topic_id, state_code, city_like, limit, offset, order,
-                            what="topic meetings",
-                        )
+                        async def read_said(legacy: bool) -> tuple[Any, List[Any]]:
+                            items_sql, counts_sql = said_sql(side if choice else None, choice.slug if choice else None, legacy)
+                            # The counts (and the total) are the scope's: read with the first page; later pages count.
+                            counts_row = (
+                                await fetchrow_tier_aware(
+                                    conn, counts_sql, topic_id, state_code, city_like, what="topic meetings"
+                                )
+                                if offset == 0
+                                else {"total": await conn.fetchval(_TOPIC_MEETINGS_COUNT_SQL, topic_id, state_code, city_like)}
+                            )
+                            rows = await fetch_tier_aware(
+                                conn, items_sql, topic_id, state_code, city_like, limit, offset, order,
+                                what="topic meetings",
+                            )
+                            return counts_row, rows
+
+                        try:
+                            counts_row, said_rows = await read_said(False)
+                        except asyncpg.exceptions.UndefinedColumnError as e:
+                            logger.warning("topic meetings: serving copy lacks speaker_key ({}); counting by name", e)
+                            counts_row, said_rows = await read_said(True)
                     urls = await said_meeting_urls(conn, [r["video_id"] for r in said_rows])
                     items = [said_meeting({**dict(r), "meeting_url": urls.get(r["video_id"])}) for r in said_rows]
                     with_recordings(items, await openpublica_recordings(conn, [i.video_id for i in items]))

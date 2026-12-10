@@ -86,6 +86,17 @@ schema:
     logicalType: string
     physicalType: text
     description: '"First L." from the self-introduction; null when unknown or for a possible minor.'
+  - id: same_name_number
+    name: same_name_number
+    logicalType: integer
+    physicalType: int
+    description: Where two different people in one meeting share a speaker_display_name (John Smith and John Stevens are both "John S."), 1, 2 ... in order of first appearance (#3002), so a page can say "John S. (2nd speaker)" without showing more of the surname. Null when there is no name.
+  - id: speaker_key
+    name: speaker_key
+    logicalType: string
+    physicalType: text
+    description: 'Counts people (#3002): one per person per meeting, by the whole name heard in their introduction, so two "John S." are two keys. Built from where the person first spoke, never from the name itself. A comment with no name takes meeting_speaker_id. Count people with count(DISTINCT speaker_key), never by speaker_display_name.'
+    required: true
   - id: is_public_comment
     name: is_public_comment
     logicalType: boolean

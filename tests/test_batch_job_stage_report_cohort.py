@@ -57,6 +57,9 @@ class _RecordingCursor:
         sql, params = self.calls[-1]
         cohort_filtered = _params_filtered(params)
         ok = self._filtered_yt_ok if cohort_filtered else self._national_yt_ok
+        # Held transcripts / readings / Open Publica places (#3005): covered in their own test.
+        if "(#3005)" in sql:
+            return []
         # Videos stage aggregate (stamps).
         if "AS vids_ok" in sql and "bronze_event_youtube" in sql:
             return [_yt_row("AL", ok), _yt_row("TX", 0 if cohort_filtered else 50)]
@@ -161,3 +164,80 @@ def test_transcripts_sql_uses_youtube_not_events_union(monkeypatch: pytest.Monke
     assert tx_sql, "expected a transcripts query"
     assert all("int_events_union" not in s for s in tx_sql)
     assert any("transcript_download_at IS NOT NULL" in s for s in tx_sql)
+
+
+# --- #3005: every transcript source, Jev readings, Open Publica places ----------------------------------------------
+
+
+class _SourcesCursor(_RecordingCursor):
+    def fetchall(self) -> list:
+        sql, _ = self.calls[-1]
+        ts = datetime(2026, 12, 9, 22, 0)
+        if "-- held_transcripts" in sql:
+            return [("AL", 100, 20, ts), ("??", 5, 0, ts)]
+        if "-- held_openpublica" in sql:
+            return [("AL", 30, ts)]
+        if "-- analysis_readings" in sql:
+            return [("AL", 80, 45, datetime(2026, 12, 9, 23, 0))]
+        if "-- openpublica_places" in sql:
+            return [("AL", 7)]
+        return super().fetchall()
+
+
+@pytest.fixture(autouse=True)
+def _clear_slow_counts():
+    from api.batch_jobs import batch_job_db
+
+    batch_job_db._slow_counts_cache.clear()
+    yield
+    batch_job_db._slow_counts_cache.clear()
+
+
+def _all_row(report: dict, stage: str) -> dict:
+    return next(r for r in report["rows"] if r["scope"] == "ALL" and r["stage"] == stage)
+
+
+def test_transcripts_count_every_source_once():
+    cur = _SourcesCursor(filtered_yt_ok=0, national_yt_ok=10)
+    with _mock_conn(cur) as conn:
+        report = pipeline_stage_report(conn, cohort=None)
+    tx = _all_row(report, "transcripts")
+    # LocalView 100 + 5 state-less, YouTube captions 20, Open Publica 30
+    assert {b["entity"]: b["done"] for b in tx["breakdown"]} == {"youtube": 20, "localview": 105, "openpublica": 30}
+    assert tx["done"] == 155
+    assert tx["total"] >= tx["done"]  # plus attempted YouTube videos still without a transcript
+    assert tx["last_at"].startswith("2026-12-09T22")
+    al = next(r for r in report["rows"] if r["scope"] == "AL" and r["stage"] == "transcripts")
+    assert al["done"] == 150
+
+
+def test_analysis_light_counts_jev_readings_and_lite_stamps():
+    cur = _SourcesCursor(filtered_yt_ok=0, national_yt_ok=10)
+    with _mock_conn(cur) as conn:
+        report = pipeline_stage_report(conn, cohort=None)
+    an = _all_row(report, "analyses_light")
+    assert an["done"] == 80  # meetings with a Jev reading or a lite stamp, each once
+    assert {b["entity"]: b["done"] for b in an["breakdown"]} == {"jev": 45, "lite": 60}  # lite = AL 10 + TX 50 stamps
+    assert an["last_at"].startswith("2026-12-09T23")
+    # reports light stays over the lite Part 1 stamps it is built from
+    assert _all_row(report, "reports_light")["total"] == 60
+
+
+def test_discover_shows_openpublica_places_beside_the_channel_count():
+    cur = _SourcesCursor(filtered_yt_ok=0, national_yt_ok=10)
+    with _mock_conn(cur) as conn:
+        report = pipeline_stage_report(conn, cohort=None)
+    disc = _all_row(report, "discover")
+    assert {b["entity"]: b["done"] for b in disc["breakdown"]}.get("openpublica") == 7
+    assert disc["done"] == 0  # Open Publica places don't count as a found channel
+
+
+def test_jurisdiction_filter_reaches_the_new_counts(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr("api.batch_jobs.cohorts.data_center_jurisdiction_ids", lambda _conn: {"county_01001"})
+    cur = _SourcesCursor(filtered_yt_ok=3, national_yt_ok=10)
+    with _mock_conn(cur) as conn:
+        pipeline_stage_report(conn, cohort="data_centers")
+    tagged = [c for c in cur.calls if "(#3005)" in c[0]]
+    assert len(tagged) == 4
+    for sql, params in tagged:
+        assert params[0] == ["county_01001"] or set(params[0]) == {"county_01001"}, sql

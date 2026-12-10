@@ -1762,11 +1762,23 @@ export default function BatchJobStatusPage() {
             const entityShort: Record<string, string> = {
               counties: 'Co',
               municipalities: 'Mun',
+              openpublica: 'OP',
             }
             const entityLabel: Record<string, string> = {
               counties: 'Counties',
               municipalities: 'Municipalities (cities/towns)',
+              openpublica: 'Open Publica places (no channel needed)',
             }
+            // Count-only lines (#3005): where Transcripts come from, and which reading Analysis light counts.
+            const sourceLabel: Record<string, string> = {
+              youtube: 'YouTube captions',
+              localview: 'LocalView',
+              openpublica: 'Open Publica',
+              jev: 'Jev reading',
+              lite: 'Lite Part 1',
+            }
+            // A breakdown entry that is a count of its own, not a share of the stage's total.
+            const countOnly = (stage: string, entity: string) => stage !== 'discover' || entity === 'openpublica'
             // Which runnable step each stage's "Run" button kicks off.
             const stageStep: Record<string, string> = {
               discover: 'discover',
@@ -1796,6 +1808,8 @@ export default function BatchJobStatusPage() {
               drill: (() => void) | null
               failTitle: string
               inRunAll?: boolean
+              /** Words after the count when it isn't a failure (#3005), shown in grey. */
+              notFailed?: string
             }
             const defs: Def[] = [
               {
@@ -1805,8 +1819,9 @@ export default function BatchJobStatusPage() {
                 sub: 'channel discovery + load — scrape sites / search YouTube, then catalog matches',
                 pill: true,
                 drill: openDiscoverMisses,
-                failTitle: 'Jurisdictions still missing a YouTube channel — tap to see which',
+                failTitle: 'Places with no YouTube channel found yet — tap to see which',
                 inRunAll: true,
+                notFailed: 'no channel yet',
               },
               {
                 n: 1,
@@ -1821,7 +1836,7 @@ export default function BatchJobStatusPage() {
                 n: 2,
                 stage: 'transcripts',
                 unit: 'videos',
-                sub: 'YouTube caption attempts in this Filter (not LocalView/CivicSearch)',
+                sub: 'every transcript held in this Filter: YouTube captions, LocalView and Open Publica',
                 pill: true,
                 drill: openReasons('transcripts'),
                 failTitle: 'Videos with no usable transcript — tap to see why',
@@ -1831,7 +1846,7 @@ export default function BatchJobStatusPage() {
                 n: 3,
                 stage: 'analyses_light',
                 unit: 'videos',
-                sub: 'lite Part 1 stamps ÷ transcripts in this Filter (not deep Part 1 / full)',
+                sub: 'meetings with a Jev reading or a lite Part 1 stamp ÷ transcripts in this Filter',
                 pill: true,
                 drill: openReasons('analyses_light'),
                 failTitle: 'Analysis errors (bronze policy_analysis_error) — tap to see them',
@@ -2285,9 +2300,20 @@ export default function BatchJobStatusPage() {
                         <div className="mt-1.5">
                           <ProgressBar pct={pct} />
                         </div>
-                        {st.stage === 'discover' && (r?.breakdown?.length ?? 0) > 0 ? (
+                        {(r?.breakdown?.length ?? 0) > 0 ? (
                           <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-slate-500">
-                            {r!.breakdown!.map((b) => (
+                            {r!.breakdown!.map((b) =>
+                              countOnly(st.stage, b.entity) ? (
+                                <span
+                                  key={b.entity}
+                                  title={`${(st.stage === 'discover' ? entityLabel : sourceLabel)[b.entity] ?? b.entity}: ${formatCompactNumber(b.done)}`}
+                                >
+                                  <span className="font-medium text-slate-600">
+                                    {(st.stage === 'discover' ? entityLabel : sourceLabel)[b.entity] ?? b.entity}
+                                  </span>{' '}
+                                  <span className="tabular-nums text-slate-400">{formatCompactNumber(b.done)}</span>
+                                </span>
+                              ) : (
                               <span
                                 key={b.entity}
                                 title={`${entityLabel[b.entity] ?? b.entity}: ${formatCompactNumber(b.done)} of ${formatCompactNumber(b.total)} with a channel`}
@@ -2300,12 +2326,24 @@ export default function BatchJobStatusPage() {
                                   {formatCompactNumber(b.done)}/{formatCompactNumber(b.total)}
                                 </span>
                               </span>
-                            ))}
+                              ),
+                            )}
                           </div>
                         ) : null}
                       </div>
                       <div className="text-right">
-                        {failed > 0 ? (
+                        {failed > 0 && st.notFailed ? (
+                          <button
+                            type="button"
+                            onClick={st.drill ?? undefined}
+                            disabled={!st.drill}
+                            title={st.failTitle}
+                            className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-semibold text-slate-600 hover:bg-slate-100"
+                          >
+                            {formatCompactNumber(failed)}{' '}
+                            <span className="font-normal text-slate-500">{st.notFailed}</span>
+                          </button>
+                        ) : failed > 0 ? (
                           st.drill ? (
                             <button
                               type="button"
@@ -2606,10 +2644,16 @@ export default function BatchJobStatusPage() {
                                           <span className="text-slate-500">
                                             {entityShort[b.entity] ?? b.entity}
                                           </span>{' '}
-                                          {fmtPct(b.done, b.total)}{' '}
-                                          <span className="text-slate-300">
-                                            {formatCompactNumber(b.done)}/{formatCompactNumber(b.total)}
-                                          </span>
+                                          {countOnly(s, b.entity) ? (
+                                            formatCompactNumber(b.done)
+                                          ) : (
+                                            <>
+                                              {fmtPct(b.done, b.total)}{' '}
+                                              <span className="text-slate-300">
+                                                {formatCompactNumber(b.done)}/{formatCompactNumber(b.total)}
+                                              </span>
+                                            </>
+                                          )}
                                         </div>
                                       ))}
                                     </div>

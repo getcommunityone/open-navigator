@@ -443,7 +443,7 @@
         'word_count, source, created_at from gold.event_meeting_document',
     'meeting_comment':
         'select meeting_comment_id, video_id, meeting_date, jurisdiction_id, jurisdiction_name, state_code, state, '
-        'comment_index, speaker_display_name, is_public_comment, possible_minor, topic_ids '
+        'comment_index, speaker_display_name, same_name_number, speaker_key, is_public_comment, possible_minor, topic_ids '
         'from gold.meeting_comment '
         'where is_public_comment and not coalesce(possible_minor, false) and speaker_display_name is not null '
         'and cardinality(topic_ids) > 0 '

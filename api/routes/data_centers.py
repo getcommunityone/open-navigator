@@ -1328,7 +1328,7 @@ _NORM_EVIDENCE = "lower(regexp_replace(regexp_replace(m.evidence, '</?mark>', ''
 MENTION_SPEAKER_SQL = (
     "SELECT m.data_center_meeting_mention_id, "
     "min(c.speaker_display_name) AS speaker_display_name, min(c.speaker_role) AS speaker_role, "
-    "count(DISTINCT c.speaker_display_name)::int AS speakers "
+    "count(DISTINCT c.speaker_id)::int AS speakers "
     "FROM data_center_meeting_mention m "
     "JOIN data_center_public_comment c ON c.video_id = m.video_id "
     "WHERE m.data_center_meeting_mention_id = ANY($1::text[]) "
@@ -1337,7 +1337,8 @@ MENTION_SPEAKER_SQL = (
     "GROUP BY m.data_center_meeting_mention_id"
 )
 """Who said the quoted words (#1124), only where the record says so: a public comment from the same recording, with a
-name, whose whole verbatim quote (20+ characters) is inside the passage's excerpt. No timing guess, no fuzzy match."""
+name, whose whole verbatim quote (20+ characters) is inside the passage's excerpt. No timing guess, no fuzzy match.
+`speakers` counts people by speaker_id, never by the "First L." shown: John Smith and John Stevens are two (#3002)."""
 
 MENTION_INTRO_SPEAKER_SQL = (
     "SELECT s.data_center_meeting_mention_id, s.speaker_kind, s.speaker_display_name, s.speaker_role "
