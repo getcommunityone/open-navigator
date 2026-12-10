@@ -58,8 +58,9 @@ describe('pickCaption (p) position, in the topic words (#1200)', () => {
     expect(captionText(c, 'short-term rentals')).toBe(
       'America mostly wants limits on short-term rentals.',
     )
-    expect(c.basis).toMatch(/^Most meetings wanted limits on short-term rentals: 304 of 436 where the public spoke\. Of 2,880 meetings read nationwide, the public spoke on short-term rentals in 436/)
-    expect(c.basis).toMatch(/In 2,444 it didn't speak on it\./)
+    expect(c.basis).toMatch(/^Most meetings wanted limits on short-term rentals: 304 of 436 where the public spoke\. The public spoke on short-term rentals in 436 of 2,880 meetings read nationwide/)
+    // #2965: the public is never "it".
+    expect(c.basis).not.toMatch(/ it didn't|on it\./)
     expect(captionSubhead(c, 'short-term-rentals', nat)).toMatch(/read from each meeting's transcript/)
   })
 
@@ -168,7 +169,7 @@ describe('pickCaption (p) position, in the topic words (#1200)', () => {
   it('readings in off-list labels are not called "not read yet" in a conclusion basis (#1204)', () => {
     const f = facts({ against: 40, for: 5, split: 5, silent: 100 }, nat, { meetings: 300, lean_meetings: 170 })
     const c = pickCaption('pickleball', f, nat)
-    expect(c.basis).toMatch(/20 meetings more have a reading in labels this page can't show yet\. 130 meetings not read yet\./)
+    expect(c.basis).toMatch(/20 meetings more have a reading this page can't show yet\. 130 of 300 aren't read yet\./)
   })
 
   it('a failed reading (null) adds no "no reading yet" claim', () => {
@@ -258,8 +259,8 @@ describe('pickCaption with side=all names both the public and officials (#2085)'
     expect(c.kind).toBe('position')
     expect(c.allSides).toBe(true)
     expect(c.basis).toContain('172 of 343 where the public or officials took a side.')
-    expect(c.basis).toContain('Of 8,581 meetings read nationwide, the public or officials took a side on homelessness in 343')
-    expect(c.basis).toContain('In 8,238 neither took a side.')
+    expect(c.basis).toContain('The public or officials took a side on homelessness in 343 of 8,581 meetings read nationwide')
+    expect(c.basis).not.toContain('In 8,238')
     expect(c.basis).not.toContain('where the public spoke')
     expect(c.basis).not.toContain("it didn't speak on it")
     expect(captionSubhead(c, 'homelessness', nat)).toBe(
@@ -279,7 +280,7 @@ describe('pickCaption with side=all names both the public and officials (#2085)'
     expect(cp.allSides).toBeUndefined()
     expect(cp.council).toBeUndefined()
     expect(cp.basis).toContain('138 of 245 where the public spoke.')
-    expect(cp.basis).toContain("In 8,336 it didn't speak on it.")
+    expect(cp.basis).not.toMatch(/ it didn't|on it\./)
     expect(captionSubhead(cp, 'homelessness', nat)).toBe(
       "How the public leaned on homelessness at local meetings, read from each meeting's transcript.",
     )
@@ -298,8 +299,8 @@ describe('pickCaption with side=all names both the public and officials (#2085)'
     expect(c.council).toBe(true)
     expect(c.allSides).toBeUndefined()
     expect(c.basis).toContain('138 of 245 where voting officials took a side.')
-    expect(c.basis).toContain('Of 8,581 meetings read nationwide, voting officials took a side on homelessness in 245')
-    expect(c.basis).toContain('In 8,336 no voting official took a side.')
+    expect(c.basis).toContain('Voting officials took a side on homelessness in 245 of 8,581 meetings read nationwide')
+    expect(c.basis).not.toContain('In 8,336')
     expect(c.basis).not.toMatch(/the public|it didn't speak/)
     expect(captionSubhead(c, 'homelessness', nat)).toBe(
       "How voting officials leaned on homelessness at local meetings, read from each meeting's transcript.",
@@ -337,7 +338,7 @@ describe('pickCaption with side=all names both the public and officials (#2085)'
       oh,
     )
     expect(splitC.basis).toMatch(/^The public and officials were mixed on Flock and license plate readers in the 13 meetings where either took a side\. /)
-    expect(splitC.basis).toContain('In 30 neither took a side.')
+    expect(splitC.basis).toMatch(/The public or officials took a side on .+ in 13 of 43 meetings read /)
 
     const thinC = pickCaption(
       'guns',
@@ -372,7 +373,7 @@ describe('pickCaption with side=all names both the public and officials (#2085)'
     const c = pickCaption('homelessness', f, nat)
     expect(c.kind).toBe('position')
     expect(c.basis).toContain('The public or officials mostly supported homelessness in 172 of 343 meetings where either took a side.')
-    expect(c.basis).toContain('Of 8,581 meetings read nationwide, the public or officials took a side on homelessness in 343 (172 for, 138 against and both sides spoke at 33).')
+    expect(c.basis).toContain('The public or officials took a side on homelessness in 343 of 8,581 meetings read nationwide: 172 for, 138 against and 33 split.')
     expect(c.basis).not.toMatch(/public mostly/i)
   })
 
@@ -449,7 +450,7 @@ describe('a split title names the chosen question (#2133)', () => {
   it('the counts say for/against once, not the whole question again (#2123)', () => {
     const f = facts({ for: 41, against: 40, split: 12, silent: 1929 }, nat, { topic: 'homelessness', meetings: 2022, reading: 'v4', side: 'public' })
     const c = pickCaption('homelessness', f, nat, site)
-    expect(c.basis).toContain('(41 for, 40 against and both sides spoke at 12)')
+    expect(c.basis).toContain(': 41 for, 40 against and 12 split.')
   })
 })
 
