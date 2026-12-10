@@ -27,7 +27,10 @@ export interface CameraPopupPin {
 const INK = '#b45309'
 
 function row(label: string, value: string): string {
-  return `<div class="camera-popup__row"><span class="camera-popup__label">${label}</span><span>${value}</span></div>`
+  return (
+    `<div class="camera-popup__row" style="display:flex;gap:10px;justify-content:space-between;border-top:1px solid #e2e8f0;padding:3px 0">` +
+    `<span class="camera-popup__label" style="color:#64748b">${label}</span><span style="text-align:right">${value}</span></div>`
+  )
 }
 
 function where(pin: CameraPopupPin): string | null {
@@ -63,6 +66,7 @@ export function cameraPopupHtml(pin: CameraPopupPin): string {
     (place ? row('Where', place) : '') +
     (pin.mount_type ? row('Mounted on', escapeHtml(pin.mount_type.replace(/_/g, ' '))) : '') +
     (seen ? row('Listed', `DeFlock file of ${seen}`) : '') +
+    (place || pin.mount_type || seen ? '<div style="height:6px"></div>' : '') +
     (sv
       ? `<a class="camera-popup__street" href="${sv}" target="_blank" rel="noopener noreferrer">See it in Street View ↗</a>` +
         `<div style="font-size:11px;color:#64748b">${facing ? 'Opens Google Maps here, looking the way the camera faces. ' : ''}Imagery can be years old.</div>`

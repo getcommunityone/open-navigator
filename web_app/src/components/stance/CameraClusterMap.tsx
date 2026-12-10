@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { MapContainer, TileLayer, useMap, useMapEvents } from 'react-leaflet'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import L from 'leaflet'
@@ -30,7 +30,7 @@ export { countLabel } from './clusterMapMath'
 
 const pinIcon = () =>
   L.divIcon({ className: 'camera-pin-icon', html: cameraPinHtml(CAMERA_COLOR), iconSize: [PIN_W, PIN_H], iconAnchor: [PIN_W / 2, PIN_H - 1], popupAnchor: [0, -PIN_H] })
-const CONE_STYLE = { color: CAMERA_COLOR, weight: 1, opacity: 0.8, fillColor: CAMERA_COLOR, fillOpacity: 0.25, interactive: false } as const
+const CONE_STYLE = { color: CAMERA_COLOR, weight: 1.5, opacity: 0.9, fillColor: CAMERA_COLOR, fillOpacity: 0.35, interactive: false } as const
 const clusterIcon = (count: number) => roundCluster(count, CAMERA_COLOR)
 /** The largest bubble is 48 px; closer than that, two bubbles merge. */
 const MIN_GAP_PX = 48
@@ -55,10 +55,14 @@ function ServerClusters({ stateCode, onData }: { stateCode: string | null; onDat
     placeholderData: keepPreviousData,
   })
   useEffect(() => onData(q.data, q.isError), [q.data, q.isError, onData])
+  // The camera whose card is open. Opening a card can pan the map, the pan refetches and redraws the layer, and the redraw
+  // would close the card: so a redraw reopens it on the same camera, and only the reader closing it forgets it.
+  const openId = useRef<string | null>(null)
   useEffect(() => {
     const d = q.data
     if (!d) return
     const layer = L.layerGroup()
+    let reopen: L.Marker | null = null
     const pin = pinIcon()
     // Bubbles closer than a bubble's width merge, so neighbouring grid cells never overlap on screen. At street level
     // the server sends each camera on its own and nothing merges, so cameras at one corner can each be opened.
@@ -88,8 +92,14 @@ function ServerClusters({ stateCode, onData }: { stateCode: string | null; onDat
               state_code: c.state_code ?? null,
               last_seen: c.last_seen ?? null,
             }),
-          MAP_POPUP_OPTIONS,
+          // a card reopened after a redraw doesn't pan again, so the redraw doesn't loop
+          { ...MAP_POPUP_OPTIONS, autoPan: openId.current !== c.id },
         )
+        m.on('popupopen', () => (openId.current = c.id))
+        m.on('popupclose', () => {
+          if (openId.current === c.id) openId.current = null
+        })
+        if (openId.current === c.id) reopen = m
         layer.addLayer(m)
       } else {
         const m = L.marker([p.lat, p.lon], { icon: clusterIcon(p.count), title: `${p.count.toLocaleString('en-US')} cameras`, keyboard: false })
@@ -100,7 +110,10 @@ function ServerClusters({ stateCode, onData }: { stateCode: string | null; onDat
       }
     }
     layer.addTo(map)
+    reopen?.openPopup()
     return () => {
+      // a redraw isn't the reader closing the card: drop the handlers before the card closes with its layer
+      layer.eachLayer((l) => l.off('popupclose').off('popupopen'))
       layer.remove()
     }
   }, [map, q.data, view])
