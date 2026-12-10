@@ -16,6 +16,13 @@
                         state commission, "Voters") is left out: we don't guess its place.
       sitingradar       the upcoming CSV, data center sector only. The place is its
                         `jurisdiction` ("Village of Chesaning" -> Chesaning), with census_geoid.
+      datacentersatlas  the hearings page, used with the publisher's permission (#2570, #2948), not
+                        CC BY. The loader splits each listing's where-line: `place` is its first
+                        part ("Limerick Township, Montgomery County, Pennsylvania" -> Limerick
+                        Township), "City of X" -> X; a listing that names only a state (a utility
+                        commission) has no place and is left out. The body is the listing's title
+                        as given; the URL is the official notice it cites. Credit: "Data Centers
+                        Atlas" with a link to https://datacentersatlas.com/hearings/.
     Only each tracker's latest file counts: a record it has since dropped is no longer a lead.
 
     source_kind is 'official' only when the cited URL's host is a government host: .gov, a
@@ -89,14 +96,33 @@ sr as (
       and coalesce(record->>'sectors', '') ~ '(^|\|)data_center(\||$)'
 ),
 
+dca as (
+    select
+        tracker,
+        record_id,
+        attribution,
+        fetched_at,
+        case when record->>'date' ~ '^\d{4}-\d{2}-\d{2}$' then (record->>'date')::date end   as meeting_date,
+        upper(btrim(record->>'state_code'))                                                 as state_code,
+        nullif(btrim(record->>'title'), '')                                                 as body_name,
+        nullif(btrim(record->>'title'), '')                                                 as topic,
+        nullif(btrim(record->>'source_url'), '')                                            as source_url,
+        null::text                                                                          as census_geoid,
+        nullif(regexp_replace(btrim(record->>'place'), '^(City|Town|Village|Borough) of ', ''), '') as jurisdiction_name
+    from raw
+    where tracker = 'datacentersatlas'
+),
+
 unioned as (
     select * from dcf
     union all
     select * from sr
+    union all
+    select * from dca
 )
 
 select
-    (case tracker when 'datacenterfights' then 'dcf-' else 'sr-' end || record_id)::text   as lead_id,
+    (case tracker when 'datacenterfights' then 'dcf-' when 'datacentersatlas' then 'dca-' else 'sr-' end || record_id)::text   as lead_id,
     tracker::text                                                                           as tracker,
     record_id::text                                                                         as record_id,
     meeting_date::date                                                                      as meeting_date,

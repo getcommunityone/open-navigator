@@ -12,13 +12,13 @@ models:
       are left out rather than guessed.
     columns:
       - name: lead_id
-        description: "'dcf-' or 'sr-' plus the tracker's record id. Primary key."
+        description: "'dcf-', 'sr-' or 'dca-' plus the tracker's record id. Primary key."
         tests: [unique, not_null]
       - name: tracker
-        description: "datacenterfights or sitingradar."
+        description: "datacenterfights, sitingradar or datacentersatlas (#2948)."
         tests:
           - accepted_values:
-              values: ['datacenterfights', 'sitingradar']
+              values: ['datacenterfights', 'sitingradar', 'datacentersatlas']
       - name: record_id
         description: "The tracker's own id."
       - name: meeting_date
@@ -73,6 +73,9 @@ unit_tests:
           union all select 'sitingradar', '1', 'f', 'X', '2026-11-25', '{"event_date":"2026-12-01","state":"MI","jurisdiction":"Village of Chesaning","body":"Village Council","sectors":"data_center","census_geoid":"2615140","source_url":"https://www.mipublicnotices.com/#/?noticeId=x"}'::jsonb
           union all select 'sitingradar', '2', 'f', 'X', '2026-11-25', '{"event_date":"2026-12-01","state":"MI","jurisdiction":"Washington Township","body":"Planning Commission","sectors":"wind","source_url":"https://x.gov/"}'::jsonb
           union all select 'sitingradar', '3', 'f', 'X', '2026-11-25', '{"event_date":"2027-01-12","state":"MI","jurisdiction":"Banks Township","body":"Planning Commission","sectors":"battery_storage|data_center","source_url":"https://bankstownshipmi.gov/x"}'::jsonb
+          union all select 'datacentersatlas', 'hearing:cochise', 'f', 'X', '2026-12-09', '{"date":"2026-12-09","place":"Cochise County","state_code":"AZ","title":"Cochise County SU26-22 data center hearing","source_url":"https://www.cochise.az.gov/1014/Data-Centers"}'::jsonb
+          union all select 'datacentersatlas', 'hearing:limerick', 'f', 'X', '2026-12-09', '{"date":"2026-12-10","place":"Limerick Township","state_code":"PA","title":"Limerick planning commission appearance","source_url":"https://www.limerickpa.org/437/x"}'::jsonb
+          union all select 'datacentersatlas', 'hearing:iurc', 'f', 'X', '2026-12-09', '{"date":"2027-03-11","place":null,"state_code":"IN","title":"IURC rehearing","source_url":"https://www.in.gov/iurc/x.pdf"}'::jsonb
     expect:
       rows:
         - {lead_id: dcf-a, jurisdiction_name: Hazle Township, source_kind: tracker}
@@ -83,3 +86,5 @@ unit_tests:
         - {lead_id: dcf-k, jurisdiction_name: Kings Mountain City, source_kind: tracker}
         - {lead_id: sr-1, jurisdiction_name: Chesaning, source_kind: tracker}
         - {lead_id: sr-3, jurisdiction_name: Banks Township, source_kind: official}
+        - {lead_id: 'dca-hearing:cochise', jurisdiction_name: Cochise County, source_kind: official}
+        - {lead_id: 'dca-hearing:limerick', jurisdiction_name: Limerick Township, source_kind: tracker}

@@ -1446,15 +1446,21 @@ Counts quoted below are what each source states about itself on that date, not f
 **What they do:** A map of data center projects with a hearings list that links official notices.
 
 - **Website:** https://datacentersatlas.com/hearings/
-- **How we reference them:** Ask first. The site says: "No new reuse license is granted."
-- **License / use:** none granted for its compilation. Part of its inventory is adapted from Compute Atlas (CC BY 4.0).
+- **How we reference them:** Lead source, with permission. On 2026-12-09 Shaun Wilson granted us use of the hearing list
+  (#2570): "Yes, go ahead and use the hearing list: the dates, governments, hearing bodies and links to the official
+  notices. All I ask is a credit to Data Centers Atlas with a link to https://datacentersatlas.com/hearings/ wherever the
+  listings appear." Loaded as hearing leads by `python -m ingestion.data_centers.load_hearing_tracker_leads --tracker
+  datacentersatlas` (#2948).
+- **Credit (required wherever a listing appears):** "Data Centers Atlas" linked to https://datacentersatlas.com/hearings/.
+- **Not covered:** the rest of the site (its news page, project map and summaries) and its sister site How You Are Tracked.
+  The site says: "No new reuse license is granted." Ask before using any of them.
 
 ```bibtex
 @misc{datacentersatlas,
  author = {{Shaun Wilson Designs}},
  title = {Data Centers Atlas},
- url = {https://datacentersatlas.com/},
- note = {No reuse license granted; reference only.}
+ url = {https://datacentersatlas.com/hearings/},
+ note = {Hearing list used with permission (2026-12-09); credit Data Centers Atlas with a link.}
 }
 ```
 
