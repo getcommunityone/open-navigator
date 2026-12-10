@@ -136,3 +136,22 @@ who can't tell the two slate greens apart still reads every status. Still no tea
 (`BUILDING_INK` #B45309, shared with its building outline), operating without is slate (#354F52), under construction is
 blue (`CONSTRUCTION_INK` #2563EB), and planned is white with a slate edge. A test keeps all four distinct and off the
 for and against colours (`BOX_COLORS`).
+
+## Counties with no side shade by their meetings (#2952, 2026-12-09)
+
+Owner, 2026-12-09, on Alabama data centers (140 meetings in 20 counties, sides in 3): "a map where 95% of our meetings
+have nothing is worthless." Before this, a drilled state with any sided county painted every other county one grey,
+whether it had 38 meetings or none, so a few sides hid the rest. The meetings shading of #2916 applied only when no
+county anywhere had a side.
+
+Now on a drilled state's Comments map (home and story), each county shows one thing:
+
+1. **Teal or red** where its own meetings took a side, as set out above.
+2. **Else a blue ramp by its real meetings on the topic**, scaled to the busiest such county in the state. This includes
+   a county with a reading where no side leads. The ramp is `NO_SIDE_RAMP`
+   (`web_app/src/components/home/shapeMeasure.ts`), built from the house light blue `#7FA6D6`, so it never reads as
+   the stance teal or red.
+3. **Else the plain base:** no meetings found.
+
+The key names the ramp with its range ("Meetings on data centers, no side taken: 1 to 38") in place of the grey
+"Unknown" row (`withNoSideMeetings`, `meetingsNoSideKey`). With no side anywhere, the #2916 view is unchanged.
