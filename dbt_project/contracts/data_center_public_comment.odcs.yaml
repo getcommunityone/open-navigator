@@ -98,7 +98,7 @@ schema:
     name: speaker_id
     logicalType: string
     physicalType: text
-    description: The speaker's slug from the extraction.
+    description: 'Opaque speaker key (#3003): md5 of the meeting and the extraction''s slug. Tells two people in a meeting apart (two "John S." are two keys); never the name itself.'
     required: true
   - id: speaker_role
     name: speaker_role
