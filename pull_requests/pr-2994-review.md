@@ -5,7 +5,7 @@ title: "feat(comments): \"asked a question\" is its own comment side, apart from
 author: jcbowyer
 reviewed_at: 2026-12-10
 reviewer: github-actions
-head_sha: 16daef382d9614a2502120203b3ec58a8a76a65f
+head_sha: 8950f7cfd7fdb1791847f13297e019b3e7067afb
 verdict: approve
 ---
 
@@ -18,6 +18,7 @@ Automated review (#648) for PR #2994 on `feat/2991-asked-question-side`. Heurist
 
 ## Scope of Change
 
+- `dbt_project/contracts/data_center_openpublica_comment.odcs.yaml`
 - `dbt_project/models/marts/_schema_data_center_openpublica_comment.yml`
 - `dbt_project/models/marts/_schema_openpublica_vote_comment.yml`
 - `dbt_project/models/marts/data_center_meeting_position.sql`
@@ -25,11 +26,12 @@ Automated review (#648) for PR #2994 on `feat/2991-asked-question-side`. Heurist
 - `dbt_project/models/marts/openpublica_meeting_comment.sql`
 - `packages/llm/src/llm/typesafe/screen_openpublica_comments.py`
 - `packages/llm/tests/test_screen_openpublica_comments.py`
+- `pull_requests/pr-2994-review.md`
 - `web_docs/docs/development/openpublica-votes-and-comments.md`
 
 ## CI Status
 
-See the PR checks on `16daef382d96`.
+See the PR checks on `8950f7cfd7fd`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
