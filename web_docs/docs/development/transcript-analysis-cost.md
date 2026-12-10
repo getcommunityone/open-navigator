@@ -230,6 +230,22 @@ a run's `python -m llm.usage.report` rows against the DeepSeek and Gemini ones (
 `--model` and `--part-2-model` to `llm.gemini.meeting_transcript_policy`. An empty `LIGHT_MODEL=` means the Gemini
 default. A light run on a Claude or DeepSeek model needs no Gemini key.
 
+## Checking a run first with `--dry-run` (#2688)
+
+`--dry-run` never calls a model and never writes a file, in either mode:
+
+- With `--from-bronze` it lists the videos the run would analyze.
+- With `--video-id` it prints the video, its meeting date and title, the model, and the analysis file a real run
+  would write (`02_analysis/<date>_<title>.json`).
+
+A dry run also skips the API key check, because the Gemini key check is itself a small model call. `--part-2-only`
+does not honour `--dry-run` yet.
+
+In `--video-id` mode, `--title` and `--event-date` are optional. When either is left out, it is read from the video's
+bronze row (`event_youtube_with_jurisdiction`), so the analysis file is named by meeting date and title rather than
+`unknown-date_untitled.json`. A flag you pass wins over the bronze value. If the lookup fails (no database, or no row
+for that video), the run logs a warning and goes on with the flags it has.
+
 ## Not done
 
 - Gemma 4 has no paid price: Google offers it on the free tier only. DeepSeek's prices are filled in, by peak and off-peak hours (#328), but no DeepSeek run has been measured.

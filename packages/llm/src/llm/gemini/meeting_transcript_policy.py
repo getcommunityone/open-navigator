@@ -1833,7 +1833,9 @@ def run_pipeline(args: argparse.Namespace) -> None:
     if _conflict:
         raise SystemExit(_conflict)
 
-    needs_api = not args.transcript_only
+    # A dry run never calls a model, so it skips the key check too (the Gemini probe is a real call, #2688).
+    # --part-2-only does not honour --dry-run yet, so it keeps the check.
+    needs_api = not args.transcript_only and not (args.dry_run and not args.part_2_only)
     api_key = ""
     if needs_api and uses_no_gemini_key(args.model, args.part_2_model):
         # DeepSeek and Anthropic keys are resolved inside call_gemini_text; probing a Gemini key
@@ -1991,6 +1993,27 @@ def run_pipeline(args: argparse.Namespace) -> None:
     if not video_id:
         raise SystemExit("Pass --video-id or use --from-bronze")
 
+    video = single_video_row(args, jurisdiction_id, video_id)
+    if args.dry_run:
+        planned = _planned_analysis_path(args, video, state_code, tier)
+        print(
+            f"Dry run: would analyze {video.video_id}  event_date={video.event_date or '?'}  "
+            f"title={video.title or '?'}  model={(args.model or default_flash_lite_model()).strip()}"
+        )
+        print(f"  analysis file: {planned}")
+        return
+
+    process_one_video(
+        video, args, speaker_hints=speaker_hints, known=known, api_key=api_key
+    )
+
+
+def single_video_row(args: argparse.Namespace, jurisdiction_id: str, video_id: str) -> VideoRow:
+    """The ``--video-id`` row: ``--title`` / ``--event-date`` when given, else the bronze row's (#2688).
+
+    Without a title and date the analysis is saved as ``unknown-date_untitled.json``, which later steps
+    can't place. A failed lookup (no database, no row) keeps the flags and logs a warning.
+    """
     video = VideoRow(
         video_id=video_id,
         video_url=f"https://www.youtube.com/watch?v={video_id}",
@@ -2000,9 +2023,41 @@ def run_pipeline(args: argparse.Namespace) -> None:
         audio_file_path=None,
         jurisdiction_id=jurisdiction_id,
     )
-    process_one_video(
-        video, args, speaker_hints=speaker_hints, known=known, api_key=api_key
+    if args.title and args.event_date:
+        return video
+    try:
+        rows = fetch_videos(
+            _database_url(args.database_url or None), jurisdiction_id, video_id=video_id, limit=1
+        )
+    except Exception as exc:  # noqa: BLE001 - a missing lookup must not stop a single-video run
+        logger.warning("No bronze row lookup for {} ({}); using --title / --event-date", video_id, exc)
+        return video
+    if not rows:
+        logger.warning("No bronze row for {} in {}; using --title / --event-date", video_id, jurisdiction_id)
+        return video
+    row = rows[0]
+    return replace(
+        row,
+        title=args.title or row.title,
+        event_date=args.event_date or row.event_date,
+        jurisdiction_id=jurisdiction_id,
     )
+
+
+def _planned_analysis_path(
+    args: argparse.Namespace, video: VideoRow, state_code: str | None, tier: str
+) -> Path:
+    """Where ``save_transcript_policy_output`` would write the analysis, without creating any folder."""
+    from llm.gemini.transcript_cache_paths import analysis_dir, media_filename
+
+    folder = analysis_dir(
+        Path(args.output_dir).resolve(),
+        video.jurisdiction_id,
+        state_code=state_code,
+        channel_id=video.channel_id,
+        video_id=video.video_id,
+    )
+    return _with_tier_suffix(folder / media_filename(video.title or "", video.event_date, suffix=".json"), tier)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -2107,7 +2162,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--dry-run",
         action="store_true",
-        help="With --from-bronze: list videos that would run, no fetch/API",
+        help="List what would run (with --from-bronze: the videos; with --video-id: the video and "
+        "its planned analysis file). No model call, no file written (#2688).",
     )
     parser.add_argument(
         "--stop-on-error",
