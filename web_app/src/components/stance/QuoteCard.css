@@ -348,6 +348,21 @@ div.qcard-media {
     z-index: 20;
     box-shadow: 0 16px 36px rgba(28, 25, 23, 0.18);
   }
+  /* #3179: the card never runs past the bottom of the screen. The slot measures the room under it (--map-card-room, set by
+     HomeStoryDrill); the video and its details keep their size and the passage scrolls inside the card. */
+  .map-card-slot .map-hover-card.qcard--mmq {
+    display: flex;
+    flex-direction: column;
+    max-height: var(--map-card-room, none);
+  }
+  .map-card-slot .qcard--mmq .qcard-mmq-top {
+    flex: none;
+  }
+  .map-card-slot .qcard--mmq .qcard-mmq-quote {
+    min-height: 2.6em;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
 }
 .qcard--compact .qcard-where,
 .qcard--compact .qcard-meeting,
@@ -533,23 +548,23 @@ div.qcard-media {
   border-radius: 6px;
   overflow: hidden;
 }
-/* #3089: the same box when the meeting has no recording: plain, light, and it says so. */
-.qcard--mmq .qcard-mmq-top .qcard-media--none {
+/* #3179: no recording, no box. The details take the card's width and a small grey note says there is no video. */
+.qcard--mmq .qcard-mmq-top.is-novideo {
+  padding-top: 8px;
+}
+.qcard--mmq .qcard-novideo {
   display: flex;
-  flex-direction: column;
+  width: fit-content;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
-  background: #f5f5f4;
-  border: 1px dashed #d6d3d1;
-  color: #78716c;
+  gap: 4px;
+  margin: 4px 0 0;
   font-size: 12px;
   font-weight: 600;
-  text-align: center;
-  cursor: default;
+  color: #78716c;
 }
-.qcard--mmq .qcard-mmq-top .qcard-media--none::after {
-  content: none;
+.qcard--mmq .qcard-novideo svg {
+  width: 14px;
+  height: 14px;
 }
 .qcard--mmq .qcard-mmq-meta {
   flex: 1;

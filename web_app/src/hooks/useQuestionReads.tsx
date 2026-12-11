@@ -4,7 +4,8 @@ import { useQuery } from '@tanstack/react-query'
 import { fetchQuestionReadings, type TopicQuestionReadings } from '../api/questionReadings'
 import QuestionMenu from '../components/stance/QuestionMenu'
 import ReadsSummary from '../components/home/ReadsSummary'
-import { readsBasis, readsHeadline, readsNationalPlace, readsStance } from '../components/home/questionReads'
+import { nationalSidesKpi, readsBasis, readsHeadline, readsNationalPlace, readsStance, type SidesKpi } from '../components/home/questionReads'
+import { restrictsTopic } from '../utils/propositionColor'
 import type { StateStance } from '../components/home/StoryStatesMap'
 
 /** The URL parameter of the question the map shows: the one the topic stories already use (#2080). */
@@ -30,6 +31,11 @@ export interface HomeReads {
   shape: ShapeReads
   /** The question shown (`all` or a slug), null while loading. */
   question: string | null
+  /**
+   * #3179: the national map's sides row for the left column: the national totals, or the hovered state's own row (`code`
+   * and its name). Null under All questions and while the reads load.
+   */
+  sides: (code: string | null, name: string | null) => SidesKpi | null
 }
 
 const statusOf = (e: unknown): number | undefined => (e as { response?: { status?: number } } | null)?.response?.status
@@ -110,6 +116,9 @@ export function useQuestionReads({ topic, subject, mapState, sp, setSp }: { topi
     </>
   )
   const stance = useMemo(() => readsStance(nationalData, subject), [nationalData, subject])
+  // #3179: the same question and colours as the map (a restrict question draws "for" red).
+  const restrict = restrictsTopic(comparable ? question : null)
+  const sides = useCallback((code: string | null, name: string | null) => nationalSidesKpi(nationalData, code, name, restrict), [nationalData, restrict])
   return {
     stance,
     loading: scoped.isLoading || (Boolean(question) && national.isLoading && !nationalData),
@@ -117,5 +126,6 @@ export function useQuestionReads({ topic, subject, mapState, sp, setSp }: { topi
     control,
     shape: { data: stateData, subject, menu },
     question,
+    sides,
   }
 }

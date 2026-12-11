@@ -333,20 +333,23 @@ describe('QuoteCard layout="media-meta-quote" (#2609)', () => {
     expect(card({ speakerName: null, role: '  ' })).toContain('Speaker not named in the record:')
   })
 
-  it('a card with no video keeps the layout and says there is no video, with no stand-in picture (#3089)', () => {
+  it('a card with no video draws no empty video box, only a small "No video" note with the details (#3179)', () => {
     const html = card({ videoId: null })
     expect(html).toContain('data-layout="media-meta-quote"')
     expect(html).toContain('data-no-video=""')
-    expect(html).toContain('No video of this meeting')
+    expect(html).toContain('No video')
+    expect(html).not.toContain('No video of this meeting')
+    expect(html).not.toContain('qcard-media')
+    expect(html).toContain('is-novideo')
     expect(html).not.toContain('<img')
     expect(html).not.toContain('<iframe')
     expect(card()).not.toContain('data-no-video')
   })
 
-  it('a counts card with no quote keeps the same empty video box (#3089)', () => {
+  it('a counts card with no quote has the note and its counts, no empty video box (#3179)', () => {
     const html = renderToStaticMarkup(<QuoteCard layout="media-meta-quote" compact counts="California · 1,194 meetings" place="" quote="" />)
     expect(html).toContain('data-no-video=""')
-    expect(html).toContain('No video to show')
+    expect(html).not.toContain('qcard-media')
     expect(html).toContain('California · 1,194 meetings')
     expect(html).not.toContain('data-quote')
   })

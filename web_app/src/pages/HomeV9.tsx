@@ -153,6 +153,33 @@ html { scroll-behavior: smooth; }
 .v9 .home-topic-company-quote { margin: 8px 0 0; padding-left: 10px; border-left: 2px solid #0f766e; font-size: 13.5px; font-style: italic; line-height: 1.45; color: #44403c; overflow-wrap: anywhere; }
 .v9 .home-topic-company-quote footer { font-style: normal; font-size: 12px; color: #78716c; margin-top: 4px; }
 .v9 .home-topic-company-quote a { color: #0f766e; }
+/* #3179 (owner: "the youtube meeting to show up higher on the left and not cut off the bottom content"): on a short laptop
+   screen the left column tightens (a smaller headline, a compact Start, closer gaps), so the hover card under the numbers
+   card starts higher. Nothing is dropped: every row stays (#2630). */
+@media (min-width: 768px) and (max-height: 1000px) {
+  .v9 .home-stories { padding-top: 10px; }
+  .v9 .home-story-headline { font-size: clamp(26px, min(3.2vw, 4.7vh), 46px); margin: 2px 0 4px; }
+  .v9 .home-story-headline.is-long { font-size: clamp(22px, min(2.5vw, 4vh), 36px); }
+  .v9 .home-story-subhead { font-size: 15px; line-height: 1.4; }
+  .v9 .home-story-basis { margin-top: 4px; }
+  /* "How we counted" (closed) sits at the right of Start's row, not on a line of its own; open, it takes the full width. */
+  .v9 .home-story-text > details.story-basis-more:not([open]) { float: right; margin: 16px 0 0 12px; }
+  .v9 .home-story-actions { margin-top: 6px; padding-top: 4px; padding-bottom: calc(4px + env(safe-area-inset-bottom, 0px)); }
+  .v9 a.home-story-start { padding: 7px 18px; font-size: 15px; }
+  .v9 .map-kpi-slot { clear: both; }
+  .v9 .map-kpi-slot:not(:empty) { margin-top: 6px; }
+  /* The meeting counts: the first label has two columns' room, so each label holds one line. */
+  .v9 [data-map-kpis="column"] [data-kpi="first"] { grid-column: span 2 / span 2; }
+  .v9 [data-map-kpis="column"] [data-kpi-value] { font-size: 1.25rem; }
+  .v9 [data-map-kpis="column"] [data-kpi-label] { margin-top: 2px; min-height: 0; -webkit-line-clamp: 1; line-clamp: 1; }
+  .v9 [data-sides-kpi] { margin-top: 4px; padding-top: 3px; }
+  .v9 .home-kpi-rows.is-grid { margin-top: 4px; padding-top: 3px; }
+  .v9 .home-kpi-rows.is-grid .home-kpi-row { padding: 1px 0; }
+  .v9 .home-kpi-whose { margin-bottom: 1px; }
+  .v9 .map-card-slot .map-hover-card { margin-top: 6px; }
+  .v9 .map-card-slot .qcard--mmq .qcard-mmq-top .qcard-media { flex-basis: 42%; width: 42%; }
+}
+}
 @media (max-width: 860px) {
   .v9 .home-story-card, .v9 .home-story-card[data-scope-level] { grid-template-columns: minmax(0, 1fr); }
   .v9 .home-story-actions { flex-direction: column; }

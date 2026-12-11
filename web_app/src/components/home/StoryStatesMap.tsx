@@ -64,7 +64,7 @@ import { officialsMeetingsFor } from './officialsCount'
 import ChartFrame, { Swatch, type LegendItem } from '../chart/ChartFrame'
 import { splitCountyKey, withNoSideMeetings } from '../stance/countyMapKey'
 import { meetingsNoSideKey, noSideCountyFill } from './shapeMeasure'
-import { readsDrawnKey } from './questionReads'
+import { readsDrawnKey, type SidesKpi } from './questionReads'
 import { cardCountsLine, stateCountsLine } from './stateCountsLine'
 import { coverageCase, coverageCaseLine } from '../../utils/coverageCase'
 import { useStateCoverage } from '../../hooks/useStateCoverage'
@@ -209,6 +209,8 @@ interface Props {
   cardSlot?: HTMLElement | null
   /** #3107: the home page's left panel top: the count title shows there on a wide screen, and the map keeps it for screen readers. */
   kpiSlot?: HTMLElement | null
+  /** #3179: the sides row under the counts in `kpiSlot`: the national totals, or the hovered state's (null: none drawn). */
+  sides?: ((code: string | null, name: string | null) => SidesKpi | null) | null
   /**
    * Zoom to one state (#1285): the place the story speaks for is a state or a city in it. Only that state is drawn, on a
    * finer grid; `pin` marks the asked city at its real coordinates, and `note` says why there is no pin.
@@ -419,7 +421,7 @@ const StateBox = memo(function StateBox(p: StateBoxProps) {
   )
 })
 
-export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, stanceLoading = false, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, positionReading = null, compareControl = null, readsMode = false, survey = null, readingNotes = null, strongVerbNote = null, cardSlot: cardSlotProp = null, kpiSlot = null, zoom = null, insightExtras, officialsTotal, siteLayer = false, shelterLayer = false, jobLayer = false, cameraLayer = false, healthLayer = false, onMapState, plainDrill = false, onStateHover, phoneTitleHidden = false }: Props) {
+export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, stanceLoading = false, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, positionReading = null, compareControl = null, readsMode = false, survey = null, readingNotes = null, strongVerbNote = null, cardSlot: cardSlotProp = null, kpiSlot = null, sides = null, zoom = null, insightExtras, officialsTotal, siteLayer = false, shelterLayer = false, jobLayer = false, cameraLayer = false, healthLayer = false, onMapState, plainDrill = false, onStateHover, phoneTitleHidden = false }: Props) {
   // The home page's place for the card, else a story screen's (#1768).
   const cardSlot = useMapCardSlot(cardSlotProp)
   const byMeetings = stanceUnit === 'meetings'
@@ -1144,7 +1146,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
       </div>
       </ChartFrame>
       {cardSlot && cardShown ? createPortal(cardShown, cardSlot) : null}
-      {kpisInColumn && countKpis && <MapKpisInColumn slot={kpiSlot} kpis={countKpis} subject={subjectPlural} />}
+      {kpisInColumn && countKpis && <MapKpisInColumn slot={kpiSlot} kpis={countKpis} subject={subjectPlural} sides={sides ? sides(hoverState, hoverState ? stateName(hoverState) : null) : null} />}
 
       {/* Not a live region: it changes on every pointer move. Keyboard and screen readers use the data table. */}
       {/* #2518: with nothing hovered the line (a count and a hover hint) is not drawn; the legend and the card say it. */}
