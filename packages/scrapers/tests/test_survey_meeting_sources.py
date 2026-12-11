@@ -10,6 +10,7 @@ from typing import Any, Optional
 import httpx
 import pytest
 
+from scrapers.discovery import page_links as pl
 from scrapers.discovery import survey_meeting_sources as sms
 from scrapers.discovery.meeting_source_fingerprints import (
     challenge_reason,
@@ -419,7 +420,7 @@ def test_run_with_batch_saves_after_each_batch(tmp_path, monkeypatch):
             return [{"jurisdiction_id": f"town_{i}", "name": f"Town {i}", "state_code": "AL",
                      "jurisdiction_type": "municipality"} for i in range(5)]
 
-        def write_rows(self, rows):
+        def write_rows(self, rows, link_rows=()):
             self.writes.append(sorted({r["jurisdiction_id"] for r in rows}))
             return len(rows)
 
@@ -792,3 +793,282 @@ def test_vendor_probe_fails_fast_with_no_direct_retry(monkeypatch):
     page = asyncio.run(go())
     assert page.outcome == "unreachable"
     assert retried == []
+
+
+# --- page links: officials, directory, bodies, legislation, code (#3051) -----------
+
+# (url, link text, expected kind) from CivicPlus, Granicus govAccess, Revize, WordPress and Wix menus.
+_POSITIVE_LINKS = [
+    # CivicPlus
+    ("https://www.cityofexample.org/179/Mayor", "Mayor", "officials"),
+    ("https://www.cityofexample.org/180/City-Council", "City Council", "officials"),
+    ("https://www.cityofexample.org/Directory.aspx", "Staff Directory", "directory"),
+    ("https://www.cityofexample.org/Directory.aspx?did=9", "", "directory"),
+    ("https://www.cityofexample.org/143/Boards-Commissions", "Boards & Commissions", "bodies"),
+    ("https://www.cityofexample.org/301/Ordinances", "Ordinances and Resolutions", "legislation"),
+    ("https://library.municode.com/tx/example", "Municipal Code", "code"),
+    # Granicus govAccess
+    ("https://www.examplecounty.gov/government/elected_officials/index.php", "Elected Officials", "officials"),
+    ("https://www.examplecounty.gov/government/board_of_commissioners.php", "Board of Commissioners", "officials"),
+    ("https://www.examplecounty.gov/departments/directory.php", "Department Directory", "directory"),
+    ("https://www.examplecounty.gov/government/committees.php", "Committees", "bodies"),
+    ("https://examplecounty.legistar.com/Legislation.aspx", "Legislation", "legislation"),
+    ("https://codelibrary.amlegal.com/codes/example/latest/overview", "County Code", "code"),
+    # Revize
+    ("https://www.townofexample.org/government/town_council.php", "Town Council Members", "officials"),
+    ("https://www.townofexample.org/government/select_board", "Select Board", "officials"),
+    ("https://www.townofexample.org/government/staff_directory", "Contact Directory", "directory"),
+    ("https://www.townofexample.org/government/planning_commission", "Planning Commission", "bodies"),
+    ("https://ecode360.com/EX1234", "Code of Ordinances", "code"),
+    # WordPress
+    ("https://exampleville.org/city-council/", "City Council", "officials"),
+    ("https://exampleville.org/government/mayor/", "Office of the Mayor", "officials"),
+    ("https://exampleville.org/staff-directory/", "Staff Directory", "directory"),
+    ("https://exampleville.org/boards-and-commissions/", "Boards and Commissions", "bodies"),
+    ("https://exampleville.org/legislation/", "Legislation", "legislation"),
+    ("https://exampleville.org/government/municipal-code/", "Municipal Code of Ordinances", "code"),
+    ("https://exampleville.elaws.us/code/coor", "Online Code", "code"),
+    ("https://www.codepublishing.com/WA/Example/", "City Code", "code"),
+    # Wix
+    ("https://www.exampletown.com/council-members", "Council Members", "officials"),
+    ("https://www.exampletown.com/school-board", "Board of Education Members", "officials"),
+    ("https://www.exampletown.com/commissions", "Commissions", "bodies"),
+    ("https://www.exampletown.com/ordinances", "Town Ordinances", "legislation"),
+    ("https://www.exampletown.com/resolutions", "Resolutions", "legislation"),
+]
+
+_NEGATIVE_LINKS = [
+    ("https://www.cityofexample.org/CivicAlerts.aspx", "News Flash"),
+    ("https://www.cityofexample.org/news/mayor-announces-budget", "Mayor Announces Budget"),
+    ("https://www.cityofexample.org/Jobs.aspx", "Employment Opportunities"),
+    ("https://www.cityofexample.org/careers", "Careers"),
+    ("https://www.cityofexample.org/FormCenter/Contact-Us-3/Contact-the-Mayor-12", "Contact the Mayor"),
+    ("https://www.cityofexample.org/contact-us", "Contact Us"),
+    ("https://www.cityofexample.org/pay-bill", "Pay a Bill"),
+    ("https://www.cityofexample.org/utility-billing", "Utility Billing"),
+    ("https://www.cityofexample.org/AgendaCenter", "Council Agendas and Minutes"),
+    ("https://www.cityofexample.org/calendar.aspx", "City Calendar"),
+    ("https://www.cityofexample.org/council-meetings", "Council Meetings"),
+    ("https://www.facebook.com/cityofexamplecouncil", "City Council on Facebook"),
+    ("https://twitter.com/mayorexample", "Mayor on Twitter"),
+    ("https://www.instagram.com/examplecity", "Instagram"),
+    ("https://www.cityofexample.org/apply-boards-commissions", "Apply for Boards and Commissions"),
+    ("https://www.cityofexample.org/code-enforcement", "Municipal Code Enforcement"),
+    ("https://www.cityofexample.org/business-directory", "Business Directory"),
+    ("https://www.cityofexample.org/files/ordinance-2024-01.pdf", "Ordinance 2024-01"),
+    ("https://examplecity.granicus.com/ViewPublisher.php?view_id=2", "Council Meeting Videos"),
+    ("mailto:mayor@cityofexample.org", "Email the Mayor"),
+    ("https://exampleville.org/2026/03/04/2026-town-council-members/", "Read More"),
+    ("https://exampleville.org/greater-arts-council", "Greater Arts Council"),
+]
+
+
+@pytest.mark.parametrize("url,text,kind", _POSITIVE_LINKS)
+def test_classify_link_positive(url, text, kind):
+    assert pl.classify_link(url, text) == kind
+
+
+@pytest.mark.parametrize("url,text", _NEGATIVE_LINKS)
+def test_classify_link_negative(url, text):
+    assert pl.classify_link(url, text) is None
+
+
+def test_every_kind_has_a_positive_example():
+    assert {k for _, _, k in _POSITIVE_LINKS} == set(pl.KINDS)
+
+
+_CIVICPLUS_HOME = """
+<ul id="menu">
+ <li><a href="/179/Mayor">Mayor</a></li>
+ <li><a href="/180/City-Council">City Council</a></li>
+ <li><a href="/Directory.aspx"><span>Staff Directory</span></a></li>
+ <li><a href="/143/Boards-Commissions">Boards &amp; Commissions</a></li>
+ <li><a href="https://library.municode.com/tx/example">Municipal Code</a></li>
+ <li><a href="/CivicAlerts.aspx">News Flash</a></li>
+ <li><a href="https://www.facebook.com/example">Facebook</a></li>
+ <li><a href="/AgendaCenter">Agendas and Minutes</a></li>
+ <li><a href="#top">Top</a></li>
+</ul>
+"""
+
+
+def test_extract_page_links_resolves_urls_and_records_page_and_text():
+    links = pl.extract_page_links(
+        f"<html><body>{_CIVICPLUS_HOME}</body></html>", "https://www.cityofexample.org/", "https://www.cityofexample.org/"
+    )
+    by_kind = {lk.kind: lk for lk in links}
+    assert set(by_kind) == {"officials", "directory", "bodies", "code"}
+    assert {lk.url for lk in links if lk.kind == "officials"} == {
+        "https://www.cityofexample.org/179/Mayor", "https://www.cityofexample.org/180/City-Council"}
+    assert by_kind["directory"].link_text == "Staff Directory"
+    assert by_kind["directory"].found_on == "https://www.cityofexample.org/"
+    assert by_kind["code"].same_site is False and by_kind["bodies"].same_site is True
+
+
+def test_select_links_caps_per_kind_and_prefers_same_site_then_short_paths():
+    def mk(kind, url, same=True):
+        return pl.PageLink(kind, url, "t", "https://a.gov/", same)
+
+    links = [mk("officials", f"https://a.gov/council/{'x' * i}") for i in range(15)]
+    links += [mk("officials", "https://other.org/c", same=False)]
+    chosen = [lk for lk in pl.select_links(links) if lk.kind == "officials"]
+    assert len(chosen) == pl.MAX_PER_KIND
+    assert "https://other.org/c" not in {lk.url for lk in chosen}
+    assert chosen[0].url == "https://a.gov/council/"
+    # code is usually off-site, so it is not pushed behind same-site links
+    code = [mk("code", "https://a.gov/very/long/path/code", True), mk("code", "https://library.municode.com/x", False)]
+    assert pl.select_links(code)[0].url == "https://library.municode.com/x"
+
+
+def test_survey_government_saves_links_from_the_pages_it_reads():
+    def handler(req: httpx.Request) -> httpx.Response:
+        if req.url.path == "/robots.txt":
+            return httpx.Response(404)
+        if req.url.path == "/":
+            return _html(_CIVICPLUS_HOME + '<a href="/meetings">Meetings</a>')
+        if req.url.path == "/meetings":
+            return _html('<a href="/legislation">Legislation</a><a href="/ordinances">Ordinances</a>')
+        return _html()
+
+    async def go():
+        f, _ = _fetcher(handler)
+        try:
+            return await sms.survey_government(_gov("Smalltown"), ["https://smalltown.org/"], f, max_pages=2)
+        finally:
+            await f.close()
+
+    result = asyncio.run(go())
+    kinds = {(lk.kind, lk.url.rsplit("/", 1)[-1]) for lk in result.links}
+    assert ("legislation", "legislation") in kinds and ("legislation", "ordinances") in kinds
+    assert ("officials", "Mayor") in kinds and ("code", "example") in kinds
+    assert next(lk for lk in result.links if lk.url.endswith("/legislation")).found_on == "https://smalltown.org/meetings"
+    assert sms.link_counts([result])["legislation"] == 2
+    assert result.pages_read >= 2
+
+
+def test_link_rows_match_the_bronze_contract_and_summary_counts_them():
+    gov = _gov("Abilene")
+    when = datetime(2026, 12, 10, tzinfo=timezone.utc)
+    link = pl.PageLink("officials", "https://abilenetx.gov/council", "City Council", "https://abilenetx.gov/", True)
+    r = sms.GovernmentResult(gov, "https://abilenetx.gov/", "ok", None, 1, [], links=[link])
+    assert sms.link_rows([r], when) == [{
+        "jurisdiction_id": "abilene_1", "jurisdiction_type": "municipality", "state_code": "TX", "kind": "officials",
+        "url": "https://abilenetx.gov/council", "link_text": "City Council", "found_on": "https://abilenetx.gov/",
+        "surveyed_at": when,
+    }]
+    summary = sms.summarize([r], [])
+    assert summary["page_links_by_kind"] == {
+        "officials": 1, "directory": 0, "bodies": 0, "legislation": 0, "code": 0}
+    assert summary["governments_with_links_by_kind"]["officials"] == 1
+    assert sms.link_counts_text([r]).startswith("officials 1, directory 0")
+
+
+class _FakeCursor:
+    def __init__(self, log: list) -> None:
+        self.log = log
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def execute(self, sql, params=None):
+        self.log.append((" ".join(sql.split()), params))
+
+
+class _FakeConn:
+    def __init__(self) -> None:
+        self.log: list = []
+        self.autocommit = True
+        self.committed = False
+
+    def cursor(self):
+        return _FakeCursor(self.log)
+
+    def commit(self):
+        self.committed = True
+
+    def rollback(self):
+        pass
+
+
+_LINK_REPLACE_SQL = "DELETE FROM bronze.bronze_jurisdiction_page_link WHERE jurisdiction_id = ANY(%s)"
+
+
+def _meeting_row(jid: str) -> dict:
+    return {"jurisdiction_id": jid, "geoid": "1", "state_code": "TX", "jurisdiction_type": "municipality",
+            "platform": "none", "url": "", "media": None, "found_on": None, "website_status": "ok",
+            "data_center_site_id": None, "surveyed_at": datetime(2026, 12, 10, tzinfo=timezone.utc)}
+
+
+def test_write_rows_replaces_a_governments_links_in_the_same_transaction(monkeypatch):
+    import psycopg2.extras
+
+    inserts: list = []
+    monkeypatch.setattr(
+        psycopg2.extras, "execute_values", lambda cur, sql, rows: inserts.append((" ".join(sql.split()), rows))
+    )
+    wh = object.__new__(sms.PgWarehouse)
+    wh._conn = _FakeConn()
+    link = {"jurisdiction_id": "a_1", "jurisdiction_type": "municipality", "state_code": "TX", "kind": "code",
+            "url": "https://library.municode.com/tx/a", "link_text": "Municipal Code", "found_on": "https://a.gov/",
+            "surveyed_at": datetime(2026, 12, 10, tzinfo=timezone.utc)}
+    assert wh.write_rows([_meeting_row("a_1")], [link]) == 1
+    sql = [s for s, _ in wh._conn.log]
+    assert any("CREATE TABLE IF NOT EXISTS bronze.bronze_jurisdiction_page_link" in s
+               and "PRIMARY KEY (jurisdiction_id, kind, url)" in s
+               and "CHECK (kind IN ('officials', 'directory', 'bodies', 'legislation', 'code'))" in s for s in sql)
+    assert [(s, p) for s, p in wh._conn.log if s.startswith(_LINK_REPLACE_SQL[:50])] == [
+        (_LINK_REPLACE_SQL, (["a_1"],))]
+    # meeting rows are replaced before the links; both are inserted before the one commit
+    assert sql.index(next(s for s in sql if s.startswith("DELETE FROM bronze.bronze_jurisdiction_meeting_source"))) \
+        < sql.index(_LINK_REPLACE_SQL)
+    heads = [s for s, _ in inserts]
+    assert heads[0].startswith("INSERT INTO bronze.bronze_jurisdiction_meeting_source")
+    assert heads[1].startswith("INSERT INTO bronze.bronze_jurisdiction_page_link")
+    assert "ON CONFLICT (jurisdiction_id, kind, url) DO UPDATE" in heads[1]
+    assert wh._conn.committed
+
+
+def test_write_rows_clears_old_links_even_when_nothing_new_was_found(monkeypatch):
+    import psycopg2.extras
+
+    monkeypatch.setattr(psycopg2.extras, "execute_values", lambda *a, **k: None)
+    wh = object.__new__(sms.PgWarehouse)
+    wh._conn = _FakeConn()
+    wh.write_rows([_meeting_row("b_1")])
+    assert (_LINK_REPLACE_SQL, (["b_1"],)) in wh._conn.log
+
+
+def test_run_saves_links_with_the_batch_and_reports_counts(tmp_path, monkeypatch):
+    import argparse
+
+    saved: list = []
+
+    class Wh(FakeWarehouse):
+        def governments_with_websites(self, types, states, resurvey, limit=0, retry_failed=False):
+            return [{"jurisdiction_id": "t_1", "name": "T", "state_code": "AL", "jurisdiction_type": "municipality"}]
+
+        def write_rows(self, rows, link_rows=()):
+            saved.append((len(rows), [r["kind"] for r in link_rows]))
+            return len(rows)
+
+        def record_history(self, results):
+            pass
+
+    link = pl.PageLink("bodies", "https://t.gov/boards", "Boards", "https://t.gov/", True)
+
+    async def fake_survey(gov, websites, fetcher, max_pages):
+        return sms.GovernmentResult(gov, "https://t.gov/", "ok", None, 1, [], links=[link])
+
+    monkeypatch.setattr(sms, "survey_government", fake_survey)
+    args = argparse.Namespace(
+        data_center_sites=False, jurisdiction_id=None, types="municipality", states="AL", resurvey=False,
+        limit=0, batch=1, concurrency=1, timeout=1.0, no_browser=True, max_pages=1, youtube_search=0,
+        apply=True, report_dir=str(tmp_path),
+    )
+    summary = asyncio.run(sms.run(args, Wh()))
+    assert saved == [(1, ["bodies"])]
+    assert summary["page_links_by_kind"]["bodies"] == 1
+    assert len(list(tmp_path.glob("survey_*_links.csv"))) == 1

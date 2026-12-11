@@ -1,0 +1,193 @@
+"""Classify a government website's links by what they lead to, by rules in code (#3051).
+
+The meeting-source survey already reads each government's homepage and meeting pages. The
+same links also say where the government lists its officials, staff, boards, local laws and
+municipal code, so they are saved during that one visit instead of a second crawl. The kind
+comes from the link text and the URL only. No model is called and no extra page is read.
+
+Kinds:
+
+* ``officials``    mayor, council, commissioners, supervisors, elected officials, school board members
+* ``directory``    staff or department directory (CivicPlus ``Directory.aspx``)
+* ``bodies``       boards and commissions, committees, planning commission
+* ``legislation``  ordinances, resolutions, legislation search (Legistar ``Legislation.aspx``)
+* ``code``         municipal or county code (Municode, American Legal, eCode360, Code Publishing, ...)
+
+Links that are really news, jobs, forms, bill payment, agendas and minutes (already meeting
+sources), calendars or social media match nothing.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Iterable
+from dataclasses import dataclass
+from urllib.parse import urljoin, urlsplit
+
+from bs4 import BeautifulSoup
+
+from scrapers.discovery.meeting_source_fingerprints import classify_url, same_site
+
+KINDS = ("officials", "directory", "bodies", "legislation", "code")
+MAX_PER_KIND = 10
+MAX_TEXT = 200
+
+_CODE_HOSTS = (
+    "library.municode.com", "municode.com", "codelibrary.amlegal.com", "amlegal.com", "ecode360.com",
+    "codepublishing.com", "elaws.us", "library.qcode.us", "qcode.us", "sterlingcodifiers.com",
+    "openlawlib.org", "openlaw.org", "generalcode.com",
+)
+_SOCIAL_HOSTS = (
+    "facebook.com", "fb.com", "twitter.com", "x.com", "instagram.com", "linkedin.com", "nextdoor.com",
+    "tiktok.com", "pinterest.com", "youtube.com", "youtu.be", "flickr.com", "vimeo.com",
+)
+_SKIP_EXTENSIONS = (
+    ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".jpg", ".jpeg", ".png", ".gif", ".svg",
+    ".zip", ".mp3", ".mp4", ".ics",
+)
+
+# Words that make a link something else, even when it also names a council or a board.
+_NEGATIVE = re.compile(
+    r"\b(news|newsletters?|press|releases?|jobs?|careers?|employment|hiring|openings?|vacanc(?:y|ies)|"
+    r"contact (?:us|the|form)|contactus|pay|payments?|bills?|billing|utilit(?:y|ies)|calendars?|events?|"
+    r"agendas?|minutes|meetings?|videos?|watch|livestream|live stream|packets?|"
+    r"apply|applications?|forms?|register|registration|donate|volunteer|subscribe|sign ?up|login|log in|"
+    r"proclamations?|faq|search results|privacy|accessibility|sitemap|"
+    r"arts council|youth council|student council|garden club|proposed|public notices?)\b",
+    re.IGNORECASE,
+)
+
+_DATED_POST = re.compile(r"^/(?:19|20)\d\d/\d\d/")
+
+_CODE_TEXT = re.compile(
+    r"\bcode of (?:ordinances|laws)\b|\b(?:municipal|city|town|county|village|borough|township|codified|"
+    r"revised|zoning) code(?! enforcement)\b|\bcodified ordinances\b|\bmunicode\b|\becode ?360\b|"
+    r"\bamerican legal\b|\bcode publishing\b|\bopen law library\b",
+    re.IGNORECASE,
+)
+_LEGISLATION = re.compile(
+    r"\bordinances?\b|\bresolutions?\b|\blegislation\b|\blegislative (?:search|history|actions?|records?)\b|"
+    r"\blocal laws\b",
+    re.IGNORECASE,
+)
+_DIRECTORY = re.compile(
+    r"\b(?:staff|employee|department|departments|contact|personnel|phone|city|county|town|village|"
+    r"government) directory\b|\bdirectory (?:of|for) (?:staff|departments|employees|city|county)\b|"
+    r"\bdirectory aspx\b|^directory$",
+    re.IGNORECASE,
+)
+_BODIES = re.compile(
+    r"\bboards?,? (?:and |& )?commissions?\b|\bcommissions? (?:and|&) (?:boards?|committees?)\b|"
+    r"\bcommittees?\b|\badvisory (?:boards?|committees?|commissions?|councils?)\b|"
+    r"\bplanning (?:commission|board)\b|\bzoning (?:commission|board)\b|\bboard of adjustment\b|"
+    r"\bboards\b|\bcommissions\b",
+    re.IGNORECASE,
+)
+_OFFICIALS = re.compile(
+    r"\bmayors?\b|\b(?:city|town|village|common|borough|county|township) (?:council|commission(?:ers?)?|board)\b|"
+    r"\bcouncil ?(?:members?|persons?|man|woman)\b|\bcouncil\b|\bcommissioners?\b|\bboard of (?:commissioners|"
+    r"supervisors|selectmen|trustees|aldermen|education)\b|\bselect ?board\b|\bselectmen\b|"
+    r"\bsupervisors\b|\bcounty executive\b|\belected (?:officials?|leaders?|representatives?)\b|"
+    r"\b(?:board|school board|trustees) members?\b|\bschool board\b|\bboard of trustees\b|\btrustees\b|"
+    r"\baldermen\b|\balderpersons?\b|\bgoverning body\b",
+    re.IGNORECASE,
+)
+
+
+@dataclass(frozen=True)
+class PageLink:
+    kind: str
+    url: str
+    link_text: str
+    found_on: str
+    same_site: bool
+
+
+def _slug(url: str) -> str:
+    path = urlsplit(url).path
+    return re.sub(r"[-_/.+]|%20|%2f", " ", path.lower()).strip()
+
+
+def _host(url: str) -> str:
+    host = (urlsplit(url).hostname or "").lower()
+    return host.removeprefix("www.")
+
+
+def _host_in(host: str, names: Iterable[str]) -> bool:
+    return any(host == n or host.endswith("." + n) for n in names)
+
+
+def classify_link(url: str, text: str) -> str | None:
+    """The kind of page ``url`` (with link ``text``) leads to, or ``None``."""
+    if not url.lower().startswith(("http://", "https://")):
+        return None
+    host = _host(url)
+    path = urlsplit(url).path.lower()
+    if _host_in(host, _SOCIAL_HOSTS) or path.endswith(_SKIP_EXTENSIONS):
+        return None
+    if _DATED_POST.search(path):
+        return None  # a WordPress news post (/2026/03/04/...), not a section of the site
+    if _host_in(host, _CODE_HOSTS):
+        return "code"
+    text = " ".join(text.split()).lower()
+    slug = _slug(url)
+    if _CODE_TEXT.search(text) or _CODE_TEXT.search(slug):
+        return None if _NEGATIVE.search(text) else "code"
+    if classify_url(url) and "legislation" not in path:
+        return None  # a meeting platform: already recorded as a meeting source
+    # A Legistar legislation search is legislation even though the host is a meeting platform.
+    legistar_legislation = "legistar.com" in host and "legislation" in path
+    hay = f"{text} | {slug}"
+    if _NEGATIVE.search(text) or (_NEGATIVE.search(slug) and not legistar_legislation):
+        return None
+    if legistar_legislation or _LEGISLATION.search(hay):
+        return "legislation"
+    if _DIRECTORY.search(text) or _DIRECTORY.search(slug):
+        return "directory"
+    if _BODIES.search(hay):
+        return "bodies"
+    if _OFFICIALS.search(hay):
+        return "officials"
+    return None
+
+
+def extract_page_links(html: str, page_url: str, site_url: str) -> list[PageLink]:
+    """Every classifiable link on one page (not yet ranked or capped)."""
+    found: dict[tuple[str, str], PageLink] = {}
+    for node in BeautifulSoup(html, "html.parser").find_all("a"):
+        href = node.get("href")
+        if not isinstance(href, str) or not href.strip() or href.startswith(("mailto:", "tel:", "javascript:", "#")):
+            continue
+        url = urljoin(page_url, href.strip()).split("#", 1)[0]
+        if url.rstrip("/") == page_url.rstrip("/"):
+            continue
+        text = " ".join(node.get_text(" ", strip=True).split())
+        if not text:
+            text = " ".join(str(node.get("title") or node.get("aria-label") or "").split())
+        kind = classify_link(url, text)
+        if kind is None:
+            continue
+        key = (kind, url)
+        existing = found.get(key)
+        if existing is None or (not existing.link_text and text):
+            found[key] = PageLink(kind, url, text[:MAX_TEXT], page_url, same_site(url, site_url))
+    return list(found.values())
+
+
+def select_links(links: Iterable[PageLink], per_kind: int = MAX_PER_KIND) -> list[PageLink]:
+    """Best ``per_kind`` links of each kind: the government's own site first (not for ``code``,
+    which is usually off-site), then shorter paths."""
+    unique: dict[tuple[str, str], PageLink] = {}
+    for link in links:
+        unique.setdefault((link.kind, link.url), link)
+    out: list[PageLink] = []
+    for kind in KINDS:
+        group = [lk for lk in unique.values() if lk.kind == kind]
+
+        def rank(lk: PageLink, kind: str = kind) -> tuple[int, int, int, str]:
+            off_site = 0 if kind == "code" else int(not lk.same_site)
+            parts = urlsplit(lk.url)
+            return (off_site, len((parts.path or "/").rstrip("/")), len(parts.query), lk.url)
+
+        out += sorted(group, key=rank)[:per_kind]
+    return out
