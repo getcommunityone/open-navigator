@@ -283,10 +283,22 @@ def test_a_failed_recall_reads_again_on_sonnet_and_keeps_its_answer(tmp_path):
 
 
 def test_a_failed_recall_with_no_escalate_fails_and_is_not_loadable(tmp_path):
-    stored(tmp_path)
+    # The stored read already gave this resident a side, so the short read adds no one (#3266) and still fails.
+    folder = stored(tmp_path)
+    before = {**PREVIOUS, "sides_kept": [{"speaker_label": "s1:S2", "side": "against", "role": "public"}]}
+    (folder / "pass2-v1-20261210T110000Z-report.json").write_text(json.dumps(before))
     args = ns(no_escalate=True)
     assert p2.run_sides(args, ask=FakeAsk([reply(S2)]), audio_root=tmp_path) == 1
     assert args.result["passed"] is False and args.result["sides_recall"] < 0.8
+
+
+def test_a_short_recall_that_adds_residents_is_kept(tmp_path):
+    # #3266: the stored read gave no resident a side; the short read gives one, so it is kept and says why.
+    stored(tmp_path)
+    args = ns(no_escalate=True)
+    assert p2.run_sides(args, ask=FakeAsk([reply(S2)]), audio_root=tmp_path) == 0
+    assert args.result["passed"] is True and args.result["recall_short"] is True
+    assert args.result["sides_recall"] < 0.8
 
 
 def test_nothing_is_sent_over_the_cap(tmp_path):

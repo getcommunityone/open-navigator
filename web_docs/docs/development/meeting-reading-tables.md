@@ -52,6 +52,13 @@ python -m llm.claude.meeting_pass2 sides --video-id <id> --from-stored --cap-usd
 - **Fails below 80%.** A read under `MIN_SIDES_RECALL` (0.8), with a window that could not be read, or with more than a
   fifth of the quoted sides failing the quote check, fails its checks and is read again once on Sonnet (the failed-check
   route; `--no-escalate` turns that off). A failed report is not loaded.
+- **Kept when short only on recall but better (#3266).** After the Sonnet re-read, a read whose only problem is recall
+  under 80% still passes when it gives more residents a side (for, against or asked_question) than the read it replaces.
+  Every side in it passed the quote check, so loading it adds checked quotes and loses none. The report sets
+  `recall_short: true` and says why in `notes`. Any other problem still fails it. `python -m llm.claude.meeting_pass2
+  keep-short --video-id <id>` applies the same rule to a stored report with no model call. On the first run (10 AL
+  meetings, 2026-12-11) it kept u2u5LVKGJPk (5 → 37 residents), AqiDrz7i1Mg (3 → 14) and 2NdCe_zpqJU (2 → 3), and left
+  eNWbpVhnGDk on its older read (8 against 7).
 - **Report.** The new `pass2-v2-<stamp>-report.json` keeps `summary`, `meeting`, `items`, `votes`, `outcomes` and
   `missed_items_audit` from the newest earlier report (`sides_from` names it) and replaces `sides_kept` and
   `sides_dropped`. Flags from both reads are kept. It adds `sides_recall`, `topic_speakers`, `side_speakers`,
