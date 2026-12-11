@@ -1,0 +1,91 @@
+version: 2
+
+models:
+  - name: topic_summary_link
+    description: >
+      public.topic_summary_link (#3265) — one row per (topic_id, video_id): a curated topic that Open Publica's stored
+      meeting summary names, for an Open Publica meeting that topic_transcript_link does not already tie to the topic.
+      Kept apart from topic_transcript_link on purpose: it is for topic meeting lists only and must never count in a
+      share, a trend or a map (it would let Open Publica coverage inflate shares, CLAUDE.md "Trends Are Shares").
+      Same column names and types as topic_transcript_link (minus start_seconds) so the API can UNION them.
+      evidence_passage never comes from the summary's public-comment sections.
+    config:
+      materialized: table
+      tags: ['marts', 'civic', 'meeting-browse', 'topic', 'openpublica']
+      contract:
+        enforced: true
+    columns:
+      - name: topic_summary_link_id
+        description: "Primary key: md5(topic_id || '|' || video_id)."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: primary_key
+        data_tests: [unique, not_null]
+      - name: topic_id
+        description: "FK -> civicsearch_topic.topic_id. Curated topics only."
+        data_type: integer
+        constraints:
+          - type: not_null
+          - type: foreign_key
+            to: ref('civicsearch_topic')
+            to_columns: [topic_id]
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('civicsearch_topic')
+                field: topic_id
+      - name: video_id
+        description: "'openpublica:' || meeting_id, the key Open Publica meetings use in topic_transcript_link and topic_meeting_lean."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests: [not_null]
+      - name: meeting_id
+        description: "FK -> meeting_openpublica.meeting_id."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: foreign_key
+            to: ref('meeting_openpublica')
+            to_columns: [meeting_id]
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('meeting_openpublica')
+                field: meeting_id
+      - name: event_title
+        data_type: text
+      - name: event_date
+        description: "Meeting date (meeting_openpublica.meeting_date)."
+        data_type: date
+      - name: state_code
+        description: "2-letter state code. Never null: unplaced meetings are dropped."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests: [not_null]
+      - name: state
+        description: "Full state name."
+        data_type: text
+      - name: city
+        description: "Jurisdiction name when the jurisdiction is a city or town; NULL otherwise."
+        data_type: text
+      - name: jurisdiction_name
+        data_type: text
+      - name: video_url
+        description: "Open Publica's video URL, else its meeting page."
+        data_type: text
+      - name: n_keyword_hits
+        description: "Count of distinct topic phrases found in the summary."
+        data_type: integer
+        constraints:
+          - type: not_null
+        data_tests: [not_null]
+      - name: evidence_passage
+        description: >
+          Verbatim summary excerpt with matched words in <mark>…</mark>, cut from the summary without its
+          public-comment, hearing, testimony and open-forum sections. NULL when the topic appears only there.
+        data_type: text
