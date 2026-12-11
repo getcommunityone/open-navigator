@@ -11,6 +11,11 @@
 # reports as served from its cache. `valid_until` is the last day a rate applies:
 # a call after it shows no cost until the new rate is added (#333).
 #
+# `cache_write_usd_per_1m` (Claude only, #3097) is the rate for input tokens the API reports as written to the
+# prompt cache: 1.25 times the input rate for the default 5-minute lifetime (2 times for the 1-hour one, not used),
+# from the Claude API prompt-caching reference read on 2026-12-10. Where it is absent, `llm.claude.meeting_pass2`
+# prices a write at twice the input rate, so a missing rate errs high.
+#
 # Gemini rates: Google's Gemini API pricing page, paid tier, per 1M tokens, the
 # text / image / video rate (audio costs more and isn't priced here), read on
 # 2026-11-14 (#266). `cached_input_usd_per_1m` is the page's "context caching
@@ -28,8 +33,8 @@ models:
   claude-haiku-5-5:
     source: https://platform.claude.com/docs/en/about-claude/pricing
     read_date: "2026-11-24"
-    interactive: {input_usd_per_1m: 0.10, cached_input_usd_per_1m: 0.01, output_usd_per_1m: 0.50}
-    batch: {input_usd_per_1m: 0.05, cached_input_usd_per_1m: 0.005, output_usd_per_1m: 0.25}
+    interactive: {input_usd_per_1m: 0.10, cached_input_usd_per_1m: 0.01, cache_write_usd_per_1m: 0.125, output_usd_per_1m: 0.50}
+    batch: {input_usd_per_1m: 0.05, cached_input_usd_per_1m: 0.005, cache_write_usd_per_1m: 0.0625, output_usd_per_1m: 0.25}
   # Claude Sonnet 5.5: $2 / $10 per 1M tokens, cache reads $0.10, batch at half (the 50 percent
   # discount on every rate), from the Claude API reference's model table read on 2026-12-10
   # (table dated 2026-11-03). Used only to re-run meetings whose Haiku Pass 2 fails the code
@@ -37,8 +42,8 @@ models:
   claude-sonnet-5-5:
     source: https://platform.claude.com/docs/en/about-claude/pricing
     read_date: "2026-12-10"
-    interactive: {input_usd_per_1m: 2.00, cached_input_usd_per_1m: 0.10, output_usd_per_1m: 10.00}
-    batch: {input_usd_per_1m: 1.00, cached_input_usd_per_1m: 0.05, output_usd_per_1m: 5.00}
+    interactive: {input_usd_per_1m: 2.00, cached_input_usd_per_1m: 0.10, cache_write_usd_per_1m: 2.50, output_usd_per_1m: 10.00}
+    batch: {input_usd_per_1m: 1.00, cached_input_usd_per_1m: 0.05, cache_write_usd_per_1m: 1.25, output_usd_per_1m: 5.00}
   gemini-2.5-flash:
     source: https://ai.google.dev/gemini-api/docs/pricing
     read_date: "2026-11-14"
