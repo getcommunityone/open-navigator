@@ -351,3 +351,20 @@ def test_usage_row_records_key_name_and_tier_never_the_value(env):
     from llm.usage import load_bronze
 
     assert {"api_key_name", "api_key_tier"} <= set(load_bronze.LLM_CALL_COLUMNS)
+
+
+def test_free_key_above_seven_is_read_and_goes_first(monkeypatch):
+    """Key 8 is the owner's free key (2026-12-11): slots run to 10, and a free key 8 comes before paid key 1."""
+    monkeypatch.setenv("GEMINI_API_KEY_8", "free-eight")
+    monkeypatch.setenv("GEMINI_KEY_TIER_8", "free")
+    monkeypatch.setenv("GEMINI_API_KEY_10", "paid-ten")
+    names = [k.name for k in keys.ordered_keys()]
+    # The fixture gives 1 paid, 2 untagged, 3 free, 5 free.
+    assert names == [
+        "GEMINI_API_KEY_3",
+        "GEMINI_API_KEY_5",
+        "GEMINI_API_KEY_8",
+        "GEMINI_API_KEY_1",
+        "GEMINI_API_KEY_2",
+        "GEMINI_API_KEY_10",
+    ]

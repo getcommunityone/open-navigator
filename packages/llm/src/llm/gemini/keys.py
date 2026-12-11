@@ -1,6 +1,6 @@
 """One order for every Gemini API key: free keys first each day, then paid ones (#3127).
 
-Keys are ``GEMINI_API_KEY_1..7`` in the environment. ``GEMINI_KEY_TIER_n`` tags a key ``free`` or ``paid``; a key
+Keys are ``GEMINI_API_KEY_1..10`` in the environment. ``GEMINI_KEY_TIER_n`` tags a key ``free`` or ``paid``; a key
 with no tag counts as ``paid``. :func:`ordered_keys` lists the free keys then the paid ones, each group in number
 order. A key that has run out is set aside with :func:`mark_exhausted` until a time, and the set-aside is kept in
 ``data/cache/gemini_key_state.json`` so separate processes on the same day agree. :func:`available_keys` is the
@@ -23,7 +23,7 @@ from zoneinfo import ZoneInfo
 
 from loguru import logger
 
-KEY_COUNT = 7
+KEY_COUNT = 10
 PACIFIC = ZoneInfo("America/Los_Angeles")
 STATE_FILE_ENV = "GEMINI_KEY_STATE_FILE"
 
@@ -209,7 +209,7 @@ def all_set_aside_message(now: datetime | None = None) -> str:
     """One plain line for when no key is left: which keys, why, and until when."""
     aside = set_aside(now)
     if not aside:
-        return "No Gemini API key is configured (GEMINI_API_KEY_1..7)."
+        return "No Gemini API key is configured (GEMINI_API_KEY_1..10)."
     parts = [
         f"{n} ({e['reason']}, until {e['until']})" for n, e in sorted(aside.items())
     ]

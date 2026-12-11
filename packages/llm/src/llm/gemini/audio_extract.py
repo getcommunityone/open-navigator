@@ -17,7 +17,7 @@ Subcommands:
 
 ``smoke`` sends one interactive request through the Interactions API in background mode and polls it, so a long
 meeting doesn't depend on one connection staying open (a synchronous 92-minute request was cut off on 2026-12-10). It refuses to run when the worst case (the video at the audio rate and the full output cap) is over ``--cap-usd``, tries the keys
-``GEMINI_API_KEY_1..7`` in order (an out-of-credit key answers 402 and is not charged), saves the raw reply and the
+``GEMINI_API_KEY_1..10`` in order (an out-of-credit key answers 402 and is not charged), saves the raw reply and the
 parsed JSON under ``data/cache/gemini_audio/<video_id>/``, logs usage with ``llm.usage.calls.record_llm_call`` and
 prints tokens, cost and the checks. ``transcribe`` writes the verbatim turns in 30-minute slices, ``compare`` snaps
 them to the YouTube captions, and ``analyze`` (Pass 2, on Claude, ``llm.claude.meeting_pass2``) reads them for the
@@ -495,7 +495,7 @@ def run_smoke(ns: argparse.Namespace) -> int:
     from llm.gemini import keys as key_state
 
     if not _api_keys():
-        logger.error("No GEMINI_API_KEY_1..7 in the environment")
+        logger.error("No GEMINI_API_KEY_1..10 in the environment")
         return 2
     tiers = {k.name: k.tier for k in key_state.ordered_keys()}
     raw: Any = None
