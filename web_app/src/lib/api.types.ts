@@ -1699,6 +1699,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/meeting/by-video/{video_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Meeting By Video
+         * @description The meeting page for one recording (#3090), so ``/meetings/video/:videoId`` can redirect to ``/meetings/:id``.
+         *
+         *     404 when no ``event_meeting`` holds the recording: the video-only page stays.
+         */
+        get: operations["get_meeting_by_video_api_meeting_by_video__video_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/meeting/{event_meeting_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Meeting
+         * @description Return one meeting (+ its decisions and financial items). 404 if absent.
+         */
+        get: operations["get_meeting_api_meeting__event_meeting_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/meeting/{video_id}/transcript": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Meeting Transcript
+         * @description Return the timed transcript for a meeting recording so the client can render
+         *     clickable cues that seek the embedded player.
+         *
+         *     Returns has_transcript=false with an empty segment list (HTTP 200) when no
+         *     transcript row exists — the player still embeds, just without cues.
+         */
+        get: operations["get_meeting_transcript_api_meeting__video_id__transcript_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/nonprofits": {
         parameters: {
             query?: never;
@@ -1949,6 +2015,34 @@ export interface paths {
          * @description Get status of a running workflow.
          */
         get: operations["get_workflow_status_api_workflow__workflow_id__status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/{full_path}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Serve React App
+         * @description Serve a real static file if one exists, else the React app (SPA routing).
+         *
+         *     Top-level public assets (e.g. /pdf/*, /communityone_logo.svg,
+         *     /robots.txt, /wikimedia/*) live in static_dir but are not under the
+         *     mounted /assets or /data trees. Without this file check they fall through
+         *     to index.html, so the browser loads the SPA into e.g. an <iframe
+         *     src="/pdf/..."> and React Router renders the NotFound (404) page instead
+         *     of the file. Vite's dev server serves these from public/ at the root, so
+         *     the gap only shows in production.
+         */
+        get: operations["serve_react_app__full_path__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4232,6 +4326,18 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /**
+         * HeadlineDecision
+         * @description One decision from the AI headline: what was decided and how it came out.
+         *
+         *     ``outcome`` is one of approved | denied | tabled | continued | discussed | unclear.
+         */
+        HeadlineDecision: {
+            /** Headline */
+            headline?: string | null;
+            /** Outcome */
+            outcome?: string | null;
+        };
         /** HealthCenterClusters */
         HealthCenterClusters: {
             /**
@@ -5026,6 +5132,115 @@ export interface components {
              */
             verified: number;
         };
+        /**
+         * MeetingByVideo
+         * @description The meeting page for one recording (#3090): ``/meetings/video/:videoId`` redirects to it.
+         */
+        MeetingByVideo: {
+            /** Event Meeting Id */
+            event_meeting_id: number;
+            /** Video Id */
+            video_id: string;
+        };
+        /** MeetingDecision */
+        MeetingDecision: {
+            /** Event Decision Id */
+            event_decision_id: string;
+            /** Headline */
+            headline?: string | null;
+            /** Outcome */
+            outcome?: string | null;
+            /** Primary Theme */
+            primary_theme?: string | null;
+        };
+        /** MeetingDetail */
+        MeetingDetail: {
+            /** Body Name */
+            body_name?: string | null;
+            /** C1 Event Id */
+            c1_event_id?: string | null;
+            /**
+             * Decisions
+             * @default []
+             */
+            decisions: components["schemas"]["MeetingDecision"][];
+            /**
+             * Documents
+             * @default []
+             */
+            documents: components["schemas"]["MeetingDocument"][];
+            /** Event Meeting Id */
+            event_meeting_id: number;
+            /**
+             * Financial Items
+             * @default []
+             */
+            financial_items: components["schemas"]["MeetingFinancialItem"][];
+            /**
+             * Has Agenda
+             * @default false
+             */
+            has_agenda: boolean;
+            /**
+             * Has Minutes
+             * @default false
+             */
+            has_minutes: boolean;
+            /** Headline Decisions */
+            headline_decisions?: components["schemas"]["HeadlineDecision"][] | null;
+            /** Headline Source */
+            headline_source?: "ai_headline" | null;
+            /** Headline Summary */
+            headline_summary?: string | null;
+            /** Headline Title */
+            headline_title?: string | null;
+            /** Jurisdiction Name */
+            jurisdiction_name?: string | null;
+            /** Jurisdiction Type */
+            jurisdiction_type?: string | null;
+            /** Meeting Date */
+            meeting_date?: string | null;
+            /** Meeting Type */
+            meeting_type?: string | null;
+            provenance?: components["schemas"]["Provenance"] | null;
+            /** State */
+            state?: string | null;
+            /** State Code */
+            state_code?: string | null;
+            summary?: components["schemas"]["MeetingSummary"] | null;
+            /**
+             * Transcript Kind
+             * @default captions
+             * @enum {string}
+             */
+            transcript_kind: "speaker_turns" | "captions";
+            /** Video Id */
+            video_id?: string | null;
+        };
+        /** MeetingDocument */
+        MeetingDocument: {
+            /** Body Name */
+            body_name?: string | null;
+            /** Doc Date */
+            doc_date?: string | null;
+            /** Document Type */
+            document_type: string;
+            /** Document Url */
+            document_url: string;
+        };
+        /** MeetingFinancialItem */
+        MeetingFinancialItem: {
+            /** Amount */
+            amount?: number | null;
+            /** Amount Type */
+            amount_type?: string | null;
+            /** Event Description */
+            event_description?: string | null;
+            /** Event Financial Item Id */
+            event_financial_item_id: string;
+            /** Financial Item Id */
+            financial_item_id?: string | null;
+        };
         /** MeetingKindOverrideIn */
         MeetingKindOverrideIn: {
             /** Note */
@@ -5097,6 +5312,50 @@ export interface components {
             source: "transcript" | "meta";
             /** Total */
             total: number;
+        };
+        /**
+         * MeetingSummary
+         * @description The one summary the meeting page shows under the video (#3090).
+         *
+         *     Picked in this order: ``claude_pass2`` (the checked Claude reading, #3076; not filled yet), else
+         *     ``event_meeting`` (``event_meeting.meeting_summary``, the AI summary of the recording), else ``openpublica``
+         *     (Open Publica's AI summary of the same recording). ``model`` and ``made_at`` are what the source recorded,
+         *     null when it recorded none. The whole object is null when no source has a summary: nothing is made up.
+         */
+        MeetingSummary: {
+            /** Made At */
+            made_at?: string | null;
+            /** Model */
+            model?: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "claude_pass2" | "event_meeting" | "openpublica";
+            /** Text */
+            text: string;
+        };
+        /**
+         * MeetingTranscript
+         * @description Timed transcript for a meeting recording, keyed by YouTube video_id.
+         */
+        MeetingTranscript: {
+            /** Has Transcript */
+            has_transcript: boolean;
+            /** Language */
+            language?: string | null;
+            /**
+             * Segment Count
+             * @default 0
+             */
+            segment_count: number;
+            /**
+             * Segments
+             * @default []
+             */
+            segments: components["schemas"]["TranscriptCue"][];
+            /** Video Id */
+            video_id: string;
         };
         /**
          * PayrollJobs
@@ -5299,6 +5558,25 @@ export interface components {
             unit: string;
             /** Value */
             value: number;
+        };
+        /** Provenance */
+        Provenance: {
+            /** Analyses For Meeting */
+            analyses_for_meeting?: number | null;
+            /** Generated At */
+            generated_at?: string | null;
+            /** Model */
+            model?: string | null;
+            /** Prompt Name */
+            prompt_name?: string | null;
+            /** Prompt Version */
+            prompt_version?: string | null;
+            /** Tier */
+            tier?: string | null;
+            /** Transcript Source */
+            transcript_source?: string | null;
+            /** Video Url */
+            video_url?: string | null;
         };
         /** PublicService */
         PublicService: {
@@ -6742,6 +7020,16 @@ export interface components {
              *     }
              */
             unplaced: components["schemas"]["ReadCounts"];
+        };
+        /**
+         * TranscriptCue
+         * @description A single timed transcript line. `start` is seconds from the video start.
+         */
+        TranscriptCue: {
+            /** Start */
+            start: number;
+            /** Text */
+            text: string;
         };
         /** TypeFacet */
         TypeFacet: {
@@ -9632,6 +9920,101 @@ export interface operations {
             };
         };
     };
+    get_meeting_by_video_api_meeting_by_video__video_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description YouTube video id of the meeting recording */
+                video_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingByVideo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_meeting_api_meeting__event_meeting_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_meeting_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_meeting_transcript_api_meeting__video_id__transcript_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description YouTube video id of the meeting recording */
+                video_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingTranscript"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     search_nonprofits_api_nonprofits_get: {
         parameters: {
             query?: {
@@ -10085,6 +10468,37 @@ export interface operations {
             header?: never;
             path: {
                 workflow_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    serve_react_app__full_path__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                full_path: string;
             };
             cookie?: never;
         };
