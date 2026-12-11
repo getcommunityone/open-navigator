@@ -157,6 +157,10 @@ describe('Official votes: coloured by outcome, never by side', () => {
     expect(v).toMatchObject({ item: 'Data center ordinance (ZAC 1)', outcome: 'Passed, 7 to 0', movers: 'Moved by Mr. Way', meeting_href: '/meetings/video/abc?t=3111' })
     expect(w).toMatchObject({ outcome: 'Passed (no tally heard)', movers: null, meeting_href: '/meetings/video/def' })
   })
+  it('opens an Open Publica vote on its own meeting page (#3217)', () => {
+    const [v] = voteEvidence({ votes: [{ video_id: 'openpublica:6a5d54cd', item_title: 'Rezoning', result: 'passed', start_seconds: 600 }] })
+    expect(v!.meeting_href).toBe('/meetings/openpublica/6a5d54cd?t=600')
+  })
 })
 
 describe('Officials vs. public', () => {

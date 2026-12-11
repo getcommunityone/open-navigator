@@ -15,6 +15,7 @@
 import type { ReadArea, ReadCounts, ReadQuote, TopicQuestionReadings } from '../../api/questionReadings'
 import type { LegendItem } from '../chart/ChartFrame'
 import { DIVERGENCE_COLORS } from './readingKey'
+import { readMeetingHref } from '../../lib/meetingHref'
 import type { SidesKpi } from './questionReads'
 import type { StateStance } from './StoryStatesMap'
 
@@ -381,7 +382,7 @@ export function voteEvidence(a: Pick<ReadArea, 'votes'> | null | undefined): Vot
       movers: movers ? movers.charAt(0).toUpperCase() + movers.slice(1) : null,
       jurisdiction_name: v.jurisdiction_name ?? null,
       start_seconds: v.start_seconds ?? null,
-      meeting_href: id ? `/meetings/video/${encodeURIComponent(id)}${v.start_seconds != null ? `?t=${v.start_seconds}` : ''}` : null,
+      meeting_href: readMeetingHref(id, v.start_seconds),
     }
   })
 }

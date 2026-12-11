@@ -12,6 +12,7 @@ import type { StateStance } from './StoryStatesMap'
 import type { LegendItem } from '../chart/ChartFrame'
 import { POSITION_FLOOR, READING_WORDS, readingColor, readingFill, readingSquareCounts, readingThin, shownFill, type AreaReading } from './readingKey'
 import { shareBasis } from './shapeMeasure'
+import { readMeetingHref } from '../../lib/meetingHref'
 
 const fmt = (n: number) => n.toLocaleString('en-US')
 const meetingsWord = (n: number) => `${fmt(n)} ${n === 1 ? 'meeting' : 'meetings'}`
@@ -269,9 +270,7 @@ export function readsPassages(area: Pick<ReadArea, 'quotes'> | null | undefined)
     speaker_display_name: q.speaker_display ?? null,
     speaker_group: q.speaker_group ?? null,
     jurisdiction_name: q.jurisdiction_name ?? null,
-    meeting_href: q.video_id?.trim()
-      ? `/meetings/video/${encodeURIComponent(q.video_id.trim())}${q.start_seconds != null ? `?t=${q.start_seconds}` : ''}`
-      : null,
+    meeting_href: readMeetingHref(q.video_id, q.start_seconds),
   }))
 }
 

@@ -53,7 +53,7 @@ schema:
     name: video_url
     logicalType: string
     physicalType: text
-    description: Link to the source recording; null for a non-YouTube source.
+    description: 'Link to the source recording: the YouTube watch URL, or for an openpublica:<id> meeting its OpenPublica recording (archive.org copy, else the government''s page; #3217).'
   - id: summary_title
     name: summary_title
     logicalType: string
@@ -83,7 +83,7 @@ schema:
     name: jurisdiction_id
     logicalType: string
     physicalType: text
-    description: The government the recording is attached to (FK to jurisdictions); null when none.
+    description: 'The government the recording is attached to (FK to jurisdictions): meeting_video_jurisdiction, or meeting_openpublica for an openpublica:<id> meeting (#3217); null when none.'
     relationships:
     - type: foreignKey
       to: jurisdictions.odcs.yaml#/schema/jurisdictions/properties/jurisdiction_id
