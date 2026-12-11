@@ -44,3 +44,15 @@ def test_no_document_platform_youtube_only():
 def test_unreachable():
     cls, _ = _classify(agenda_docs=0, website_status="unreachable", platforms=set())
     assert cls == "unreachable"
+
+
+def test_blocked_note_shows_http_status_and_reason():
+    _, notes = _classify(
+        agenda_docs=0, website_status="blocked", platforms=set(), http_status=403, reason="http_403"
+    )
+    assert "HTTP 403" in notes and "reason=http_403" in notes
+
+
+def test_blocked_note_says_not_recorded_without_columns():
+    _, notes = _classify(agenda_docs=0, website_status="blocked", platforms=set())
+    assert "not recorded" in notes
