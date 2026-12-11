@@ -128,19 +128,102 @@ def _get(client: httpx.Client, url: str, **kw: Any) -> httpx.Response:
     raise AssertionError("unreachable")
 
 
+#: A download archive.org drops part way resumes from the byte it reached, at most this many times (#3231).
+MAX_RESUMES = 3
+RESUME_WAIT_S = 15
+#: Downloaded audio shorter than this share of the length archive.org lists for the file is incomplete (#3231).
+MIN_LENGTH_SHARE = 0.95
+#: ...and audio shorter than this share of the meeting's listed minutes (a looser check: listed lengths can be off).
+MIN_LISTED_SHARE = 0.8
+
+
 def _stream_to(client: httpx.Client, url: str, dest: Path) -> Path:
-    """Stream ``url`` to ``dest`` (one request; 403/429 handled as in :func:`_get`)."""
-    for attempt in (1, 2):
-        with client.stream("GET", url) as resp:
-            wait = _refusal(resp, url, attempt)
-            if wait is None:
-                resp.raise_for_status()
-                with dest.open("wb") as fh:
-                    for chunk in resp.iter_bytes(1 << 20):
+    """Stream ``url`` to ``dest``: one request at a time, 403/429 handled as in :func:`_get`. A connection the host drops
+    part way is resumed from the last byte with an HTTP Range request, after a wait, at most :data:`MAX_RESUMES` times;
+    the file must end at the size the host announced."""
+    written = 0
+    total: int | None = None
+    resumes = 0
+    attempt = 1
+    fh = dest.open("wb")
+    try:
+        while True:
+            headers = {"Range": f"bytes={written}-"} if written else {}
+            try:
+                with client.stream("GET", url, headers=headers) as resp:
+                    wait = _refusal(resp, url, attempt)
+                    if wait is not None:
+                        attempt += 1
+                        time.sleep(wait)
+                        continue
+                    resp.raise_for_status()
+                    if written and resp.status_code != 206:
+                        fh.close()  # the host ignored the range: start the file over
+                        fh = dest.open("wb")
+                        written = 0
+                    if total is None and not written:
+                        length = resp.headers.get("content-length")
+                        total = int(length) if length and length.isdigit() else None
+                    for chunk in (
+                        resp.iter_bytes()
+                    ):  # as received, so a drop loses nothing already sent
                         fh.write(chunk)
+                        written += len(chunk)
+                if total is not None and written < total:
+                    raise httpx.RemoteProtocolError(
+                        f"ended at {written} of {total} bytes"
+                    )
                 return dest
-        time.sleep(wait)
-    raise AssertionError("unreachable")
+            except (
+                httpx.RemoteProtocolError,
+                httpx.ReadError,
+                httpx.ReadTimeout,
+            ) as err:
+                if resumes >= MAX_RESUMES:
+                    raise RuntimeError(
+                        f"download incomplete after {resumes} resumes: {err}"
+                    ) from err
+                resumes += 1
+                logger.warning(
+                    "{} dropped at {:,} bytes ({}); resuming in {}s ({} of {})",
+                    urlparse(url).hostname,
+                    written,
+                    err,
+                    RESUME_WAIT_S * resumes,
+                    resumes,
+                    MAX_RESUMES,
+                )
+                time.sleep(RESUME_WAIT_S * resumes)
+    finally:
+        fh.close()
+
+
+def archive_length_seconds(value: Any) -> float | None:
+    """archive.org's ``length`` of a file ("2963.27", "49:23" or "1:02:03") in seconds, or ``None``."""
+    if value in (None, ""):
+        return None
+    try:
+        parts = [float(x) for x in str(value).split(":")]
+    except ValueError:
+        return None
+    secs = 0.0
+    for x in parts:
+        secs = secs * 60 + x
+    return secs or None
+
+
+def check_complete(
+    path: Path, expected_seconds: float | None, share: float, what: str
+) -> None:
+    """Raise when the audio at ``path`` is shorter than ``share`` of ``expected_seconds``: a download that stopped
+    early is never transcribed as if it were the whole meeting (#3231)."""
+    if not expected_seconds:
+        return
+    got = probe_seconds(path)
+    if got is not None and got < share * expected_seconds:
+        raise RuntimeError(
+            f"download incomplete: the audio is {got:.0f} s, {what} is {expected_seconds:.0f} s"
+        )
 
 
 def check_media_url(client: httpx.Client, url: str) -> None:
@@ -185,6 +268,18 @@ def _run(cmd: Sequence[str]) -> None:
         )
 
 
+RECONNECT_ARGS = (
+    "-reconnect",
+    "1",
+    "-reconnect_streamed",
+    "1",
+    "-reconnect_on_network_error",
+    "1",
+    "-reconnect_delay_max",
+    "30",
+)
+
+
 def audio_from_url(url: str, dest: Path) -> Path:
     """The audio track of a remote recording, read by ffmpeg with the video dropped (one connection, our UA)."""
     _run(
@@ -196,6 +291,8 @@ def audio_from_url(url: str, dest: Path) -> Path:
             "-y",
             "-user_agent",
             USER_AGENT,
+            # a dropped connection resumes the same stream, with growing waits, instead of ending the file early
+            *RECONNECT_ARGS,
             "-i",
             url,
             *SLICE_ARGS,
@@ -224,10 +321,14 @@ def download_audio(
         headers={"User-Agent": USER_AGENT}, follow_redirects=True, timeout=120
     )
 
-    def through_ffmpeg(url: str) -> Path:
+    def through_ffmpeg(url: str, expected: float | None = None) -> Path:
         check_media_url(client, url)
         logger.info("Reading the audio track of {}", url)
-        return audio_from_url(url, dest_dir / "audio.mp3")
+        out = audio_from_url(url, dest_dir / "audio.mp3")
+        check_complete(
+            out, expected, MIN_LENGTH_SHARE, "archive.org's length for the recording"
+        )
+        return out
 
     try:
         item = archive_identifier(media_url)
@@ -246,14 +347,31 @@ def download_audio(
                     pick["name"],
                     pick.get("size"),
                 )
-                return _stream_to(
+                out = _stream_to(
                     client, url, dest_dir / ("source" + Path(pick["name"]).suffix)
                 )
+                check_complete(
+                    out,
+                    archive_length_seconds(pick.get("length")),
+                    MIN_LENGTH_SHARE,
+                    "archive.org's length for it",
+                )
+                return out
             logger.info(
                 "archive.org item {} has no audio derivative: reading the recording's audio track",
                 item,
             )
-            return through_ffmpeg(media_url)
+            original = next(
+                (
+                    f
+                    for f in files
+                    if f.get("name") == Path(urlparse(media_url).path).name
+                ),
+                None,
+            )
+            return through_ffmpeg(
+                media_url, archive_length_seconds((original or {}).get("length"))
+            )
         if not fallback_url:
             raise RuntimeError(
                 f"archive.org has no copy of {item} and no government recording was given"
@@ -383,6 +501,7 @@ class MeetingAudio:
         fallback_url: str | None = None,
         download: Callable[..., Path] = download_audio,
         files: Any = None,
+        listed_seconds: float | None = None,
     ) -> None:
         self.media_url = media_url
         self.work_dir = work_dir
@@ -392,6 +511,7 @@ class MeetingAudio:
         self._files = files
         self.path: Path | None = None
         self.seconds: float | None = None
+        self.listed_seconds = listed_seconds
         #: True while a slice's request is sent and unresolved: its upload is then kept (it expires after 48 hours),
         #: since the background interaction may still be reading it.
         self.in_flight = False
@@ -402,6 +522,15 @@ class MeetingAudio:
                 self.media_url, self.work_dir, fallback_url=self.fallback_url
             )
             self.seconds = probe_seconds(self.path)
+            listed = self.listed_seconds
+            if (
+                listed
+                and self.seconds is not None
+                and self.seconds < MIN_LISTED_SHARE * listed
+            ):
+                raise RuntimeError(
+                    f"download incomplete: the audio is {self.seconds:.0f} s, the meeting is listed at {listed:.0f} s"
+                )
             logger.info(
                 "Audio ready: {} ({} s)",
                 self.path.name,

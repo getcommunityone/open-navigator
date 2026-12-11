@@ -1122,7 +1122,11 @@ def _transcribe(ns: argparse.Namespace, media: dict[str, Any]) -> int:
         from llm.gemini.openpublica_audio import MeetingAudio
 
         audio = media["audio"] = MeetingAudio(
-            ns.media_url, out_dir / "_audio", key, fallback_url=getattr(ns, "fallback_url", None)
+            ns.media_url,
+            out_dir / "_audio",
+            key,
+            fallback_url=getattr(ns, "fallback_url", None),
+            listed_seconds=seconds,  # a download far shorter than the listed meeting is incomplete (#3231)
         )
         tokens_per_second = AUDIO_TOKENS_PER_SECOND
 
