@@ -151,13 +151,23 @@ def dedupe_meetings(meetings: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return out
 
 
-def over_worst_case_jobs() -> list[str]:
-    """Jobs whose collected slice cost more than its reserved worst case at the video token rate now in the code.
+def _is_over(outcome: str) -> bool:
+    return outcome == "saved_over_worst_case" or outcome.startswith("failed_over_worst_case")
 
-    The reservation rate (``VIDEO_TOKENS_PER_SECOND``) was too low for those jobs, and a new submit would reserve at the
-    same too-low rate, so the cap could be passed. Raising the rate in ``audio_extract`` (above the one the job was
-    submitted at) clears it."""
-    bad: list[str] = []
+
+def _is_no_usage(outcome: str) -> bool:
+    return outcome == "saved_no_usage" or outcome.startswith("failed_no_usage")
+
+
+def over_worst_case_requirements() -> dict[str, float]:
+    """``{job id: token rate needed}`` for jobs with a collected slice over its worst case, while the code's
+    ``VIDEO_TOKENS_PER_SECOND`` is still below that need.
+
+    The reservation rate was too low for those jobs, and a new submit would reserve at the same too-low rate, so the cap
+    could be passed. A job clears only when the constant reaches the highest rate the job observed (``observed_rate``,
+    stored at collect). A job flagged on cost alone (its observed rate under the rate it was sent at) clears once the
+    constant is raised above the rate it was sent at."""
+    bad: dict[str, float] = {}
     for f in sorted(jobs_dir().glob("*.json")):
         try:
             m = json.loads(f.read_text())
@@ -165,10 +175,40 @@ def over_worst_case_jobs() -> list[str]:
             continue
         if not isinstance(m, dict) or "slices" not in m:
             continue
-        over = any(v == "saved_over_worst_case" for v in (m.get("results") or {}).values())
-        if over and float(m.get("video_tokens_per_second", 0)) >= ae.VIDEO_TOKENS_PER_SECOND:
-            bad.append(f.stem)
+        over = any(_is_over(v) for v in (m.get("results") or {}).values())
+        if not over:
+            continue
+        sent_at = float(m.get("video_tokens_per_second", 0))
+        observed = float(m.get("observed_rate") or 0)
+        if observed > sent_at:
+            if ae.VIDEO_TOKENS_PER_SECOND < observed:
+                bad[f.stem] = observed
+        elif ae.VIDEO_TOKENS_PER_SECOND <= sent_at:
+            bad[f.stem] = sent_at + 1
     return bad
+
+
+def over_worst_case_jobs() -> list[str]:
+    """Ids of the jobs :func:`over_worst_case_requirements` names."""
+    return list(over_worst_case_requirements())
+
+
+def observed_rate(usage: dict[str, Any], seconds: int) -> float:
+    """Input tokens a second of video a reply was billed for, after the prompt allowance (the reservation's formula)."""
+    if seconds <= 0:
+        return 0.0
+    return max(0.0, (usage["total_input_tokens"] - ae.SLICE_PROMPT_TOKENS_MAX) / seconds)
+
+
+def outstanding_slice(video_id: str, start: int) -> Path | None:
+    """The still-reserved ``*-batch-pending.json`` of a slice an earlier job holds (``requests > 0``), if any."""
+    for f in sorted(ae._cache_dir(video_id).glob(f"transcribe-*-{start:05d}-batch-pending.json")):
+        try:
+            if int(json.loads(f.read_text()).get("requests") or 0) > 0:
+                return f
+        except (OSError, ValueError, AttributeError):
+            return f  # unreadable: cannot prove it is settled, so treat it as outstanding
+    return None
 
 
 def plan_requests(
@@ -194,6 +234,10 @@ def plan_requests(
         for start in range(0, seconds, slice_len):
             end = min(start + slice_len, seconds)
             if ae.saved_slice(out_dir, start) is not None:
+                continue
+            held = outstanding_slice(m["video_id"], start)
+            if held is not None:
+                logger.warning("{} slice {}s is already in a batch job ({}); not sent again", m["video_id"], start, held.name)
                 continue
             req = build_request(m, start, end, max_out)
             prompt = req["request"]["contents"][0]["parts"][1]["text"]
@@ -227,11 +271,12 @@ def plan_requests(
 def run_submit(ns: argparse.Namespace) -> int:
     """Create one batch job for the Pass 1 slices of a meeting list. Exit codes: 0 job created (or dry run); 2 nothing to send."""
     ae.gemini_rates(API_MODE)  # raises when prices.yaml has no sourced batch rate: never guess a price
-    bad = over_worst_case_jobs()
+    bad = over_worst_case_requirements()
     if bad:
         logger.error(
             "Refusing to submit: job(s) {} had a slice cost over its worst case, so reservations at "
-            "VIDEO_TOKENS_PER_SECOND={} are too low. Raise it in audio_extract first", ", ".join(bad), ae.VIDEO_TOKENS_PER_SECOND,
+            "VIDEO_TOKENS_PER_SECOND={} are too low. Raise it in audio_extract to at least {:.1f} first",
+            ", ".join(bad), ae.VIDEO_TOKENS_PER_SECOND, max(bad.values()),
         )
         return 5
     meetings = dedupe_meetings(json.loads(Path(ns.meetings).read_text()))
@@ -344,63 +389,105 @@ def stitch_meeting(
     return result
 
 
+def _explicit_error(line: str) -> bool:
+    """Whether a result line is a request-level ``error`` row (nothing was generated), not just a missing response."""
+    try:
+        row = json.loads(line)
+    except ValueError:
+        return False
+    return isinstance(row, dict) and bool(row.get("error"))
+
+
+def _has_usage(usage: dict[str, Any]) -> bool:
+    return bool(usage["total_input_tokens"])
+
+
 def collect_lines(manifest: dict[str, Any], lines: list[str], stamp: str) -> dict[str, str]:
     """Save every result line of an ended job. Returns ``{slice key: outcome}``; idempotent (a key with an outcome in
-    the manifest is skipped, and a rerun's reply has the same id so ``spent_on_disk`` counts it once)."""
+    the manifest is skipped, and a rerun's reply has the same id so ``spent_on_disk`` counts it once).
+
+    A reservation is released only when what the slice cost is on disk (a saved reply with usage, or an ended state
+    with usage) or the request itself errored (an ``error`` row: nothing was generated). Anything else that may have
+    been billed keeps its reservation: a reply with no usage block (``saved_no_usage``), an empty response with no
+    usage (``failed_no_usage``), a result line with neither response nor error. A key that comes back twice has its
+    later lines' usage saved under their own ids, so a second billed reply is counted, never dropped.
+    Also stores ``manifest["observed_rate"]``, the highest input tokens a second of video any reply was billed for."""
     results: dict[str, str] = dict(manifest.get("results") or {})
     max_out = ae.slice_max_output_tokens(int(manifest["slice_len"]))
+    seen_now: dict[str, int] = {}
+    rate = float(manifest.get("observed_rate") or 0)
     for line in lines:
         parsed = bb.parse_result_line(line)
         if parsed is None:
             continue
         key, text, response, error = parsed
         info = manifest["slices"].get(key)
-        if info is None or key in results:
+        if info is None:
+            logger.warning("Result line for unknown key {!r} ignored", key)
             continue
+        seen_now[key] = seen_now.get(key, 0) + 1
         out_dir = ae._cache_dir(info["video_id"])
         start = info["start"]
         usage = normalize_usage(response)
+        if key in results or seen_now[key] > 1:
+            # a repeat: its usage may be billed too, so save it under its own id; never settle or overwrite anything
+            if response and _has_usage(usage):
+                n = seen_now[key]
+                extra = {"id": f"batch:{manifest['job_id']}:{key}:repeat{n}", "status": "incomplete", "api_mode": API_MODE, "usage": usage}
+                (out_dir / f"transcribe-{stamp}-{start:05d}-repeat{n}-ended.json").write_text(json.dumps(extra, indent=1))
+            logger.error("{} slice {}s: result line repeated; its usage is counted but nothing else changes", info["video_id"], start)
+            continue
+        seconds = info["end"] - start
         cost = ae.gemini_usage_cost(usage, API_MODE) if response else 0.0
+        reserved_in = info.get("reserved_input_tokens")
+        if reserved_in is None:  # a manifest from before the input check: rebuild it from the rate it was sent at
+            reserved_in = seconds * float(manifest.get("video_tokens_per_second") or ae.VIDEO_TOKENS_PER_SECOND) + ae.SLICE_PROMPT_TOKENS_MAX
+        if _has_usage(usage):
+            rate = max(rate, observed_rate(usage, seconds))
+        over = _has_usage(usage) and (usage["total_input_tokens"] > reserved_in or cost > info["worst_usd"])
+        if over:
+            logger.error(
+                "{} slice {}s read {} input tokens (reserved {}) and cost ${:.4f} (worst case ${:.4f}): "
+                "check VIDEO_TOKENS_PER_SECOND",
+                info["video_id"], start, usage["total_input_tokens"], int(reserved_in), cost, info["worst_usd"],
+            )
         if text is not None:
             raw = saved_reply(manifest["job_id"], key, text, response or {})
             # saved before the reservation is settled: a crash between the two counts it twice, never not at all
             (out_dir / f"transcribe-{stamp}-{start:05d}-raw.json").write_text(json.dumps(raw, indent=1))
-            reserved_in = info.get("reserved_input_tokens")
-            if reserved_in is None:  # a manifest from before the input check: rebuild it from the rate it was sent at
-                reserved_in = (info["end"] - start) * float(
-                    manifest.get("video_tokens_per_second") or ae.VIDEO_TOKENS_PER_SECOND
-                ) + ae.SLICE_PROMPT_TOKENS_MAX
-            if not usage["total_input_tokens"]:
-                # no usage came back, so the cost is unknown: keep the reservation (counted at the worst case)
+            raw_usage = (response or {}).get("usageMetadata") or (response or {}).get("usage_metadata") or {}
+            no_output_count = (
+                raw_usage.get("candidatesTokenCount") is None and raw_usage.get("candidates_token_count") is None
+            )
+            if not _has_usage(usage) or no_output_count:
+                # the cost is unknown or under-priced (no input count, or text with no output count): keep the reservation
                 results[key] = "saved_no_usage"
                 logger.error(
-                    "{} slice {}s: reply has no usageMetadata; its worst case ${:.4f} stays counted",
+                    "{} slice {}s: reply has incomplete usageMetadata; its worst case ${:.4f} stays counted",
                     info["video_id"], start, info["worst_usd"],
                 )
             else:
                 _settle(info.get("pending_file"))
-                results[key] = "saved"
-            if usage["total_input_tokens"] > reserved_in and results[key] == "saved":
-                logger.error(
-                    "{} slice {}s read {} input tokens, over the {} reserved: check VIDEO_TOKENS_PER_SECOND",
-                    info["video_id"], start, usage["total_input_tokens"], int(reserved_in),
-                )
-                results[key] = "saved_over_worst_case"
-            if cost > info["worst_usd"]:
-                logger.error(
-                    "{} slice {}s cost ${:.4f}, over its worst case ${:.4f}: check VIDEO_TOKENS_PER_SECOND",
-                    info["video_id"], start, cost, info["worst_usd"],
-                )
-                results[key] = "saved_over_worst_case"
+                results[key] = "saved_over_worst_case" if over else "saved"
             if usage["total_output_tokens"] + usage["total_thought_tokens"] >= max_out:
                 logger.warning("{} slice {}s wrote the output cap: its transcript may be cut short", info["video_id"], start)
         else:
-            if response and usage["total_input_tokens"]:
+            if response is not None and _has_usage(usage):
                 # answered but empty (a safety stop, the output cap with no text): billed, so keep what it cost
                 ended = {"id": f"batch:{manifest['job_id']}:{key}", "status": "incomplete", "api_mode": API_MODE, "usage": usage}
                 (out_dir / f"transcribe-{stamp}-{start:05d}-ended.json").write_text(json.dumps(ended, indent=1))
-            _settle(info.get("pending_file"))  # an errored request is not billed
-            results[key] = f"failed: {error}"
+                _settle(info.get("pending_file"))
+                results[key] = f"failed_over_worst_case: {error}" if over else f"failed: {error}"
+            elif _explicit_error(line):
+                _settle(info.get("pending_file"))  # an errored request generated nothing and is not billed
+                results[key] = f"failed: {error}"
+            else:
+                # a response (or a bare line) with no usage: it may have been generated and billed, so the worst case stays
+                results[key] = f"failed_no_usage: {error}"
+                logger.error(
+                    "{} slice {}s: {} with no usage; its worst case ${:.4f} stays counted",
+                    info["video_id"], start, error, info["worst_usd"],
+                )
             logger.error("{} slice {}s: {}", info["video_id"], start, error)
         try:
             from llm.usage.calls import LLMCallUsage, record_llm_call
@@ -419,6 +506,7 @@ def collect_lines(manifest: dict[str, Any], lines: list[str], stamp: str) -> dic
             logger.warning("Usage row not written: {}", err)
     for key in manifest["slices"]:
         results.setdefault(key, "pending")
+    manifest["observed_rate"] = round(rate, 3)
     return results
 
 
@@ -470,10 +558,10 @@ def run_collect(ns: argparse.Namespace) -> int:
     logger.success("Job {}: {} of {} slices saved, {} meetings stitched", ns.job, saved, len(manifest["slices"]), len(stitched))
     print(json.dumps({"job": ns.job, "slices_saved": saved, "slices": len(manifest["slices"]),
                       "stitched": stitched, "spent_on_disk_usd": spent}, indent=1))
-    if "saved_over_worst_case" in manifest["results"].values():
+    if any(_is_over(v) for v in manifest["results"].values()):
         logger.error("Job {}: a slice cost over its worst case; submit is refused until the token rate is raised", ns.job)
         return 5
-    if "saved_no_usage" in manifest["results"].values():
+    if any(_is_no_usage(v) for v in manifest["results"].values()):
         logger.error("Job {}: a reply came back with no usage; its worst case stays counted, check the Google console", ns.job)
         return 6
     return 0

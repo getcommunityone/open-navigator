@@ -203,3 +203,39 @@ Worth doing in the same pass:
 - Make the verification run send the first 30 minutes of longer meetings, so it tests the offsets (🟡 4).
 
 Once these are in and Backend Tests is green, the PR can merge. The verification run still waits on the owner's yes.
+
+## Fixes (round 3), 2026-12-10
+
+Each finding was reproduced with fakes before the change (no Gemini or Claude call, no real submit). Code in
+`packages/llm/src/llm/gemini/audio_batch.py`, tests in `packages/llm/src/llm/gemini/tests/test_audio_batch.py`.
+
+- **🔴 1, empty response with no usage settled at $0: real, fixed.** Reproduced: `finishReason: MAX_TOKENS`, no parts, no
+  `usageMetadata` gave `spent_on_disk` 0.0 against a $0.0379 reservation. Now `collect_lines` settles a non-text line only
+  when its cost is on disk (response with input tokens, saved to `-ended.json`) or it is an explicit request-level
+  `error` row. Otherwise the slice is `failed_no_usage` (reservation kept) and `collect` exits 6. Tests: empty response
+  without usage keeps the worst case; with usage it is priced and settled; an `error` row settles.
+- **🟡 1, any raise lifts the block: real, fixed.** `collect` stores `observed_rate` (input tokens minus the prompt
+  allowance, per second, highest over slices). `submit` stays refused until `VIDEO_TOKENS_PER_SECOND` reaches it, and
+  the refusal prints the rate. A job flagged on cost alone (observed under the sent rate) still clears on any raise above
+  the sent rate, since a rate cannot fix it otherwise. Test: 45 a second observed, constant 30 stays blocked, 46 clears.
+- **🟡 2, `Closes` to `Refs`: real**, PR body edited to `Refs #3098`.
+- **🟡 3, second submit re-sends in-flight slices: real, fixed.** `plan_requests` skips (and logs) a slice that has a
+  `*-batch-pending.json` with `requests > 0`, or an unreadable one. Consequence to know: a `failed_no_usage` slice stays
+  held until its reservation is cleared by hand (see nit 3, still no release command).
+- **🟡 4, verification run can't show offsets: real**, plan doc now says to use meetings over 30 minutes with `minutes: 30`
+  and to check the reported input.
+- **🔵 1, plan doc outcomes: done.** **🔵 4, text with no output count: done**, treated as `saved_no_usage` (kept).
+  **🔵 2 and 3** (crash between create_job and manifest write; a release command) left: they need a design call and are
+  safe in the cap direction.
+
+Self-audit, same class of bug, also fixed:
+- A result line with neither `response` nor `error` was settled as "errored". It now keeps its reservation.
+- A `key` repeated in the results file was skipped, so a second billed reply was dropped. Its usage is now saved under
+  its own id (`...:repeatN`, `-repeatN-ended.json`), counted once, and nothing is settled or overwritten twice.
+- A billed empty response (usage present) that is over its reserved input or worst case was not flagged. It is now
+  `failed_over_worst_case` (exit 5, submit blocked).
+- An unknown key in the results is logged instead of silently ignored.
+Checked and left as is: duplicate `video_id` in the meetings list (deduped in submit and planning), idempotent re-collect
+(`collected` flag and per-key results), `normalize_usage` on snake_case metadata.
+
+Tests: `pytest packages/llm` 799 passed; ruff clean on the changed files.

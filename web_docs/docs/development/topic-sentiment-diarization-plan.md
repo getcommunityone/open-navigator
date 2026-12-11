@@ -506,10 +506,13 @@ The comparison transcripts are used to:
   `transcribe-<stamp>-<start>-raw.json` with `api_mode: batch` (`spent_on_disk` prices it at the batch rate), and a job
   that ends without results keeps its reservations. On the 199 slices of the 60 measured meetings, Pass 1 cost $6.76
   interactive, so $3.38 at the batch rate (both rates in `prices.yaml`). **Verification run: waiting on the owner's
-  yes.** It sends one slice per meeting (2 meetings, cap $0.20), because the 29 video tokens a second behind every
+  yes.** It sends the first 30-minute slice of two meetings longer than 30 minutes (`minutes: 30` in the list, cap $0.20), so the
+  reported input shows whether `start_offset` and `end_offset` are honoured (about 1,800 seconds of tokens, not the whole video), because the 29 video tokens a second behind every
   worst case was measured on the Interactions API, not on the batch path. `--cap-usd` holds when the real batch usage is
-  at or under that reservation; `collect` exits 5 if a slice cost more, and `submit` then refuses until the rate in
-  `audio_extract` is raised. A meeting listed twice is sent once. The run records here whether YouTube URL input is accepted in batch and what it
+  at or under that reservation; `collect` exits 5 if a slice cost more or read more input tokens than reserved, and
+  `submit` then refuses until `VIDEO_TOKENS_PER_SECOND` in `audio_extract` reaches the highest rate the job observed (stored
+  as `observed_rate`, printed in the refusal). A reply or empty response that came back with no usage keeps its worst case
+  and `collect` exits 6. A slice still held by an unsettled job is not sent again. A meeting listed twice is sent once. The run records here whether YouTube URL input is accepted in batch and what it
   is billed. If accepted, `batch` switches to submit and collect by default; if not, this section says so and the code
   stays interactive.
 

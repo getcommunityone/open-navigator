@@ -197,7 +197,7 @@ def test_a_duplicate_video_id_is_sent_and_reserved_once(env, tmp_path):
     worst = ae.slice_worst_usd(1800, ae.slice_max_output_tokens(1800), "batch")
     assert ae.spent_on_disk(["vidB"]) == pytest.approx(worst, abs=1e-4)
     slices, _, _ = ab.plan_requests([MEETINGS[1], MEETINGS[1]], 5.0, 1800)
-    assert len(slices) == 1
+    assert slices == []  # the slice is held by the outstanding job, and the duplicate entry adds nothing
 
 
 def test_a_slice_over_its_worst_case_fails_collect_and_blocks_submit(env, tmp_path):
@@ -208,12 +208,15 @@ def test_a_slice_over_its_worst_case_fails_collect_and_blocks_submit(env, tmp_pa
     assert manifest["results"]["vidB:0"] == "saved_over_worst_case"
     assert _submit(tmp_path, 5.0, meetings=[MEETINGS[0]]) == 5
     assert len(env.created) == 1  # no second job
-    # raising the rate above the one the job was submitted at lifts the block
-    ae.VIDEO_TOKENS_PER_SECOND += 1
+    # a small raise below the observed rate (400 a second) does not lift the block; reaching it does
+    old = ae.VIDEO_TOKENS_PER_SECOND
     try:
+        ae.VIDEO_TOKENS_PER_SECOND = old + 1
+        assert ab.over_worst_case_jobs() != []
+        ae.VIDEO_TOKENS_PER_SECOND = 401
         assert ab.over_worst_case_jobs() == []
     finally:
-        ae.VIDEO_TOKENS_PER_SECOND -= 1
+        ae.VIDEO_TOKENS_PER_SECOND = old
 
 
 def test_input_rate_over_reserved_is_flagged_even_with_small_output(env, tmp_path):
@@ -238,3 +241,98 @@ def test_a_reply_with_no_usage_stays_counted_at_its_worst_case(env, tmp_path):
     manifest = json.loads(next(tmp_path.glob("2*.json")).read_text())
     assert manifest["results"]["vidB:0"] == "saved_no_usage"
     assert ae.spent_on_disk(["vidB"]) == pytest.approx(worst, abs=1e-4)
+
+
+def _job(tmp_path):
+    return next(tmp_path.glob("2*.json")).stem
+
+
+def _worst():
+    return ae.slice_worst_usd(1800, ae.slice_max_output_tokens(1800), "batch")
+
+
+def test_an_empty_response_with_no_usage_keeps_its_reservation(env, tmp_path):
+    assert _submit(tmp_path, 5.0, meetings=[MEETINGS[1]]) == 0
+    env.results = json.dumps({
+        "key": "vidB:0",
+        "response": {"candidates": [{"content": {"parts": []}, "finishReason": "MAX_TOKENS"}]},
+    }).encode()
+    assert ab.run_collect(argparse.Namespace(job=_job(tmp_path))) == 6
+    manifest = json.loads(next(tmp_path.glob("2*.json")).read_text())
+    assert manifest["results"]["vidB:0"].startswith("failed_no_usage")
+    assert ae.spent_on_disk(["vidB"]) == pytest.approx(_worst(), abs=1e-4)
+
+
+def test_a_request_error_row_is_settled_and_a_bare_line_is_not(env, tmp_path):
+    assert _submit(tmp_path, 5.0, meetings=[MEETINGS[1]]) == 0
+    env.results = json.dumps({"key": "vidB:0", "error": {"message": "bad request"}}).encode()
+    assert ab.run_collect(argparse.Namespace(job=_job(tmp_path))) == 0
+    assert ae.spent_on_disk(["vidB"]) == 0.0
+
+
+def test_a_result_line_with_no_response_and_no_error_keeps_its_reservation(env, tmp_path):
+    assert _submit(tmp_path, 5.0, meetings=[MEETINGS[1]]) == 0
+    env.results = json.dumps({"key": "vidB:0"}).encode()
+    assert ab.run_collect(argparse.Namespace(job=_job(tmp_path))) == 6
+    assert ae.spent_on_disk(["vidB"]) == pytest.approx(_worst(), abs=1e-4)
+
+
+def test_an_empty_response_with_usage_is_priced_and_settled(env, tmp_path):
+    assert _submit(tmp_path, 5.0, meetings=[MEETINGS[1]]) == 0
+    env.results = json.dumps({
+        "key": "vidB:0",
+        "response": {
+            "candidates": [{"content": {"parts": []}, "finishReason": "MAX_TOKENS"}],
+            "usageMetadata": {"promptTokenCount": 51000, "candidatesTokenCount": 0, "thoughtsTokenCount": 30000},
+        },
+    }).encode()
+    assert ab.run_collect(argparse.Namespace(job=_job(tmp_path))) == 0
+    spent = ae.spent_on_disk(["vidB"])
+    assert 0 < spent < _worst()
+
+
+def test_text_with_no_output_count_keeps_the_reservation(env, tmp_path):
+    assert _submit(tmp_path, 5.0, meetings=[MEETINGS[1]]) == 0
+    env.results = json.dumps({
+        "key": "vidB:0",
+        "response": {
+            "candidates": [{"content": {"parts": [{"text": "00:05 | S1 | official | - | Hi."}]}}],
+            "usageMetadata": {"promptTokenCount": 51000},
+        },
+    }).encode()
+    assert ab.run_collect(argparse.Namespace(job=_job(tmp_path))) == 6
+    assert ae.spent_on_disk(["vidB"]) >= _worst() - 1e-4
+
+
+def test_a_repeated_result_line_counts_its_usage_and_settles_nothing_twice(env, tmp_path):
+    assert _submit(tmp_path, 5.0, meetings=[MEETINGS[1]]) == 0
+    env.results = (_result_line("vidB:0") + "\n" + _result_line("vidB:0", text="again")).encode()
+    assert ab.run_collect(argparse.Namespace(job=_job(tmp_path))) == 0
+    one = ae.gemini_usage_cost(ab.normalize_usage(json.loads(_result_line("vidB:0"))["response"]), "batch")
+    assert ae.spent_on_disk(["vidB"]) == pytest.approx(2 * one, abs=1e-3)
+    raw = [json.loads(f.read_text()) for f in (tmp_path / "videos" / "vidB").glob("*-raw.json")]
+    assert len(raw) == 1 and "again" not in json.dumps(raw)
+
+
+def test_submit_stays_blocked_until_the_constant_reaches_the_observed_rate(env, tmp_path):
+    assert _submit(tmp_path, 5.0, meetings=[MEETINGS[1]]) == 0
+    env.results = _result_line("vidB:0", video=45, out=8500).encode()
+    assert ab.run_collect(argparse.Namespace(job=_job(tmp_path))) == 5
+    manifest = json.loads(next(tmp_path.glob("2*.json")).read_text())
+    assert manifest["observed_rate"] == pytest.approx(45, abs=0.5)
+    old = ae.VIDEO_TOKENS_PER_SECOND
+    try:
+        ae.VIDEO_TOKENS_PER_SECOND = 30
+        assert ab.over_worst_case_jobs() != []
+        assert _submit(tmp_path, 5.0, meetings=[MEETINGS[0]]) == 5
+        ae.VIDEO_TOKENS_PER_SECOND = 46
+        assert ab.over_worst_case_jobs() == []
+    finally:
+        ae.VIDEO_TOKENS_PER_SECOND = old
+
+
+def test_a_slice_in_an_outstanding_job_is_not_sent_again(env, tmp_path):
+    assert _submit(tmp_path, 5.0, meetings=[MEETINGS[1]]) == 0
+    assert _submit(tmp_path, 5.0, meetings=[MEETINGS[1]]) == 2  # nothing left to send
+    assert len(env.created) == 1
+    assert ae.spent_on_disk(["vidB"]) == pytest.approx(_worst(), abs=1e-4)
