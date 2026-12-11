@@ -215,3 +215,12 @@ shows" placement in the #3197 decision above; the rest of that decision stands.
 - **Phones.** No hover card, so nothing changes.
 - **Code.** `MapQuoteControls.tsx` (`cardPosition`, `pointInWrap`, `useRestedPlace`), `StoryStatesMap.tsx`,
   `HomeShapeMap.tsx`; tests in `MapQuoteControls.test.tsx`.
+
+## Decision (11 Dec 2026, #3275): the line over the map keeps its height
+
+The plain-words line over a topic map (`ReadsSummary`) changes with the place under the pointer. When its height changed
+too (one line for "Butler County: No meetings … yet.", two for "Morgan County: The public took no side on …"), the map
+moved 19 px under a still mouse, onto a neighbouring county whose line had the other length, and back: the owner saw the
+map "gyrate". The line now reserves two lines, and once a longer line has needed more it never gets shorter, so the map
+can move once at most and never back. Anything new drawn above a map follows the same rule: its height doesn't depend on
+the place under the pointer.
