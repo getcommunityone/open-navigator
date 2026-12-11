@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, expect, it, vi } from 'vitest'
 import HomeOutcomesScroller, { HomeKpiRows } from './HomeOutcomesScroller'
+import { setHoverPlace } from './homePlaceHover'
 
 // #2484: the strip's ballot measure, news and location cards. Each read is seeded in the query cache (or put in its error
 // state, or left unseeded for "Loading..."), so the markup is exactly what that state draws.
@@ -160,6 +161,21 @@ describe('HomeKpiRows (the drilled map card)', () => {
     expect(html).toContain('href="/stories/data-centers?state=AL&amp;screen=overview#news"')
     for (const e of ['Meetings', 'Votes', 'State bills', 'Ballot measures', 'News', 'Data center sites']) expect(html).toContain(e)
   })
+
+  it('the home text column draws every row as a grid; the drilled card keeps plain rows (#3089, #2630)', () => {
+    const draw = (layout?: 'grid') =>
+      renderToStaticMarkup(
+        <QueryClientProvider client={new QueryClient()}>
+          <MemoryRouter>
+            <HomeKpiRows topic="data-centers" subject="data centers" stateCode="AL" city={null} label="Alabama" dataCenterStory layout={layout} />
+          </MemoryRouter>
+        </QueryClientProvider>,
+      )
+    const grid = draw('grid')
+    expect(grid).toContain('class="home-kpi-rows is-grid"')
+    for (const e of ['Coming up', 'Meetings', 'Votes', 'State bills', 'Ballot measures', 'News', 'Data center sites']) expect(grid).toContain(e)
+    expect(draw()).toContain('class="home-kpi-rows"')
+  })
 })
 
 describe('row links (#2594)', () => {
@@ -243,5 +259,51 @@ describe('topics a source was never built for (#2633)', () => {
       expect(s['Coming up'].num).toBe('—')
       expect(s['State bills'].num).toBe('3')
     })
+  })
+})
+
+// #3068: one card, one place. At rest the rows are the page's place; a county under the pointer swaps the heading and every
+// row to that county: its own meetings, "—" for each figure it has none of (never the state's number).
+describe('one place card (#3068)', () => {
+  const rows = () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retryOnMount: false } } })
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>
+          <HomeKpiRows topic="data-centers" subject="data centers" stateCode="AL" city={null} label="Alabama" dataCenterStory />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    const heading = /data-kpi-whose="">\s*What happens next · ([^<]*)</.exec(html)?.[1] ?? ''
+    const out: Record<string, string> = {}
+    for (const m of html.matchAll(/<span class="home-kpi-num"[^>]*>([^<]*)<\/span><span class="home-kpi-text"><span class="home-kpi-eyebrow">([^<]*)<\/span>/g)) out[m[2]] = m[1]
+    return { heading, out, html }
+  }
+
+  it('idle: the heading names the state and its rows are the state figures', () => {
+    setHoverPlace(null)
+    const r = rows()
+    expect(r.heading).toBe('Alabama')
+    expect(r.out['Coming up']).toBe('1')
+    expect(r.out['State bills']).toBe('2')
+    expect(r.out['Votes']).toBe('4')
+  })
+
+  it('a county under the pointer: its name, its own meetings, and a dash for every figure it has none of', () => {
+    setHoverPlace({ kind: 'county', name: 'Jefferson County, Alabama', meetings: 7 })
+    const r = rows()
+    setHoverPlace(null)
+    expect(r.heading).toBe('Jefferson County, Alabama')
+    expect(r.out['Meetings']).toBe('7')
+    for (const k of ['Coming up', 'Votes', 'State bills', 'Ballot measures', 'News', 'Data center sites']) expect(r.out[k]).toBe('—')
+    expect(Object.keys(r.out)).toHaveLength(7)
+    expect(r.html).not.toMatch(/public|opposed|backed|no one spoke/i)
+  })
+
+  it('a county whose meetings are not known yet shows a dash, not the state count', () => {
+    setHoverPlace({ kind: 'county', name: 'Jefferson County, Alabama', meetings: null })
+    const r = rows()
+    setHoverPlace(null)
+    expect(r.out['Meetings']).toBe('—')
   })
 })

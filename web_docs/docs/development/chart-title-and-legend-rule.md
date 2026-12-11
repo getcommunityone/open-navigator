@@ -24,6 +24,11 @@ Rule from the owner (#1409): "We always need a colour legend to indicate what th
 - `web_app/src/components/chart/ChartFrame.tsx`: `title` and `legend` are required TypeScript props. Every map and chart is drawn inside it
   (DOM hooks `[data-chart-frame]`, `[data-chart-title]`, `[data-chart-legend]`).
 - `web_app/src/components/chart/ChartFrame.test.tsx` (vitest) renders each chart with fixture data and asserts a title and a legend.
+- `web_app/src/components/stance/StoryCountyMap.legend.test.tsx` (vitest, #3014) renders the story's state county map in its
+  speaker mode and its reading mode and checks that every legend row's colour fills at least one county. The "Lighter: fewer
+  than 5 meetings took a side" row shows only on a map that draws that lighter colour: the home map's drilled counties
+  (`countySolid`) do, the story county map (`countyShade`, a side always in full colour) does not, so its key leaves the row out
+  (`countyReadingKey({ lighter: false })`).
 - `web_app/e2e/chart-legends.check.mjs` (Playwright) opens the home page (national, Florida, Alabama; data centers and short-term rentals)
   and story screens at Pixel 7 and 1440 wide, and asserts that every chart `<svg>`/`<canvas>` has a visible title and a legend that fits.
 

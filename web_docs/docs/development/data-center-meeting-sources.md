@@ -155,3 +155,84 @@ python -m scrapers.discovery.survey_meeting_sources --jurisdiction-id abilene_48
 
 `--apply` replaces the rows of each government in the run. A government with nothing found gets one row with
 `platform = 'none'`, so its website status stays on record.
+
+## Survey everyone (#3046)
+
+The same survey runs over every city, town, county and school district that has a website (read from
+`intermediate.int_jurisdiction_websites`), not only the governments around data centers:
+
+```bash
+# dry run on a few: prints who was selected and what was found, writes only the report
+python -m scrapers.discovery.survey_meeting_sources --types municipality,county,school_district --states AL --limit 3
+# the full run, home connection, no YouTube calls, saved every 200 governments
+python -m scrapers.discovery.survey_meeting_sources --types municipality,township,county,school_district --batch 200 --apply
+# some states, or read governments again that were already surveyed
+python -m scrapers.discovery.survey_meeting_sources --types school_district --states AL,GA --resurvey --apply
+```
+
+- `--types` takes `municipality`, `county`, `school_district` and `township` (towns are `township`). `--states` narrows it by state code.
+- `--batch N` saves every N governments. Without it, a run saves once at the end, so a run over thousands of sites
+  that stops part way loses everything; use `--batch 200` for big runs.
+- A government that already has a row in `bronze.bronze_jurisdiction_meeting_source` is skipped, so a stopped run is
+  restarted by running the same command. A government surveyed with nothing found has a `none` row, so it counts as
+  surveyed. `--resurvey` includes them again. `--retry-failed` reads again only the ones whose site timed out or had
+  no address last time. It never re-reads a blocked site (403, 429, bot check), because that means stop.
+- History is saved before the batch's rows, so a run that stops between the two reads those governments again rather
+  than losing their history.
+- School district names are checked as "X Schools", "X School District" or "Board of Education of X", and the
+  district's own full name always counts ("Independent School District 625"). "Marshall County School District"
+  accepts "Marshall Schools" but never "Marshall City Schools", so a city district and a county district of the same
+  place never take each other's pages. A city or county check still rejects school pages.
+- School districts skip the vendor-host probes (`<slug>.legistar.com` ...). Those slugs come from the place name, so
+  for a district they reach the city's portal.
+- Scraping rules (#3048): the survey reads each host's robots.txt as `open-navigator` before any other request.
+  - Every request says who we are: `User-Agent: open-navigator/1.0 (+https://github.com/getcommunityone/open-navigator; public meeting index)`, never a browser's identity.
+  - Vendor-host probes (`<slug>.legistar.com` ...) are guesses, so they get a 6 s timeout and no direct-egress retry.
+  - Results are saved in the order governments finish (`--batch N` at a time), so one slow site never holds up the others.
+  - Measured 2026-12-10 (100 RI and DE governments, `--concurrency 32 --no-browser`, dry run): about 2,000 to 2,500 governments an hour once running, so about 16 hours for all ~36,000. 15 of the 100 were blocked (403, 429 or bot check) and left alone.
+  - A **non-government host** (`.org`, `.com`, `.net`, `k12` ...) is not fetched where robots.txt disallows it. A
+    disallowed homepage records `website_status = 'robots_disallowed'` and the government's other addresses are not
+    tried; a disallowed sub-page is skipped. `--retry-failed` never re-reads `robots_disallowed` (nor `blocked`).
+    A robots.txt that can't be fetched is not a disallow, but nothing is read from that host this run (`unreachable`).
+  - A **government host** (`.gov`, `.mil`, state or local `.us`; `is_government_host`) skips the Disallow check
+    (AGENTS.md, #2736) but its Crawl-delay is still honoured.
+  - A **public meeting vendor** (`*.legistar.com`, Granicus ...) whose robots.txt admits only named search engines
+    is read the same way as in `scrapers.platforms.http` (`robots_allows`). The vendor-host probes use the same fetcher,
+    so they are robots-checked and paced too.
+  - **One request at a time per host**, across every government in the run, at least 2 s apart or the host's
+    Crawl-delay when longer (robots.txt, the page and any browser render all count). Two governments on one host
+    queue behind each other. A 403, 429 or bot check stops that host, a connection failure gets the one direct-egress
+    retry, and there is no YouTube search unless `--youtube-search N` is given.
+  - **Throughput.** Pacing is per host, so different hosts run in parallel: a request waits for its host's gap before
+    it takes a concurrency slot. `--concurrency` defaults to 32 governments at once (the HTTP client allows 64
+    connections; the browser stays at 2). Each saved batch logs governments done, the rate per hour and an ETA.
+- It records, per government, each meeting platform its site links to (`jurisdiction_id`, `jurisdiction_type`,
+  `platform`, `url`, `media`, `found_on`) in the existing table.
+
+## Officials, boards and legislation links (#3051)
+
+The survey already reads each government's homepage and meeting pages, so in the same visit it also keeps the links
+that lead to the government's officials, staff directory, boards, local laws and municipal code. That avoids a second
+crawl of ~36,000 sites. No extra page is read, and no model is called: the kind comes from the link text and the URL
+(`scrapers.discovery.page_links`).
+
+| Kind | What it leads to | Examples |
+|---|---|---|
+| `officials` | mayor, council, commissioners, elected officials, board of education members | "City Council", "Elected Officials", `/mayor` |
+| `directory` | staff or department directory | "Staff Directory", CivicPlus `Directory.aspx` |
+| `bodies` | boards and commissions, committees | "Boards & Commissions", "Planning Commission" |
+| `legislation` | ordinances, resolutions, legislation search | "Ordinances", Legistar `Legislation.aspx` |
+| `code` | municipal or county code | Municode, American Legal, eCode360, Code Publishing, `*.elaws.us`, "Code of Ordinances" |
+
+- **Not saved:** news, jobs, "contact us" forms, paying a bill, applications, calendars, agendas and minutes (already
+  meeting sources), meeting videos, social media, and PDF or image files.
+- **At most 10 links per kind per government**, the government's own site first and shorter paths first. `code`
+  links are usually off-site (Municode, American Legal), so they are not pushed behind same-site links.
+- **Table `bronze.bronze_jurisdiction_page_link`**, one row per government x kind x url: `jurisdiction_id`,
+  `jurisdiction_type`, `state_code`, `kind` (check: `officials`, `directory`, `bodies`, `legislation`, `code`), `url`,
+  `link_text`, `found_on`, `surveyed_at`. Primary key `(jurisdiction_id, kind, url)`.
+- `--apply` writes the links in the same transaction as the meeting-source rows, and a government's earlier links are
+  replaced when it is surveyed again (also when the new survey finds none).
+- The summary, the printed report, each batch's progress line and `survey_<stamp>_links.csv` in the report directory
+  give link counts by kind. The rules are rules, not a judgement: a few links will be misfiled (for example a
+  "Council" link that is a youth council), so treat the table as a list of candidate pages to read next.

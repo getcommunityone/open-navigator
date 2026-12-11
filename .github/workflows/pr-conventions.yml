@@ -135,6 +135,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           # After auto-review push, head.sha in the event may be stale — fetch the branch tip.
+          # Fetch it from the repository that holds the head branch: a fork PR's branch exists only
+          # in the fork, so fetching github.head_ref from upstream failed before the checker ran (#2640).
+          repository: ${{ github.event.pull_request.head.repo.full_name }}
           ref: ${{ github.head_ref }}
           fetch-depth: 1
           token: ${{ secrets.GITHUB_TOKEN }}

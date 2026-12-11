@@ -84,6 +84,20 @@ def test_the_workflow_runs_auto_review_then_conventions():
     assert "[skip review]" in wf
 
 
+def test_the_conventions_checkout_reads_a_fork_prs_branch_from_the_fork():
+    """A fork PR's branch exists only in the fork; fetching it from upstream failed the job before the checker ran (#2640)."""
+    import yaml
+
+    wf = yaml.safe_load((ROOT / ".github" / "workflows" / "pr-conventions.yml").read_text(encoding="utf-8"))
+    job = wf["jobs"]["pr-conventions"]
+    checkout = next(s for s in job["steps"] if str(s.get("uses", "")).startswith("actions/checkout"))
+    assert checkout["with"]["repository"] == "${{ github.event.pull_request.head.repo.full_name }}"
+    assert checkout["with"]["ref"] == "${{ github.head_ref }}"
+    # The gate still runs when auto-review is skipped, which it always is for a fork.
+    assert job["if"] == "always()"
+    assert "head.repo.full_name == github.repository" in wf["jobs"]["auto-review"]["if"]
+
+
 def test_agents_md_states_the_rule_and_claude_md_imports_it():
     agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
     for part in PARTS:
@@ -213,3 +227,35 @@ def test_bold_phrase_inside_a_bullet_is_not_a_section_label(pc):
 def test_bold_label_at_line_start_still_counts(pc):
     body = "**Problem:** wrong.\n**Done when:** fixed.\n**Contract:** none.\n**Read first:** a file.\n"
     assert pc.missing_parts(body) == []
+
+
+FORK_PR = {
+    "created_at": "2026-12-01T00:00:00Z",
+    "number": 300,
+    "head": {"ref": "feat/300-money-sankey", "repo": {"full_name": "contributor/open-navigator"}},
+    "base": {"repo": {"full_name": "getcommunityone/open-navigator"}},
+    "body": "Closes #300",
+}
+
+
+def test_main_passes_a_fork_pr_with_branch_issue_and_review_file(pc, tmp_path, monkeypatch):
+    # The fork's checkout carries the review file the contributor committed (#2640).
+    review = tmp_path / "pull_requests" / "pr-300-review.md"
+    review.parent.mkdir(parents=True)
+    review.write_text("---\nverdict: approve-with-nits\n---\n# ok\n", encoding="utf-8")
+    monkeypatch.setenv("GITHUB_WORKSPACE", str(tmp_path))
+    assert run_main(pc, tmp_path, monkeypatch, FORK_PR, issue=issue(FULL)) == 0
+
+
+def test_main_fails_a_fork_pr_without_a_review_file_and_says_so(pc, tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("GITHUB_WORKSPACE", str(tmp_path))
+    assert run_main(pc, tmp_path, monkeypatch, FORK_PR, issue=issue(FULL)) == 1
+    out = capsys.readouterr().out
+    assert "pull_requests/pr-300-review.md" in out
+
+
+def test_main_fails_a_fork_pr_whose_branch_names_no_issue(pc, tmp_path, monkeypatch, capsys):
+    pr = {**FORK_PR, "head": {**FORK_PR["head"], "ref": "main"}}
+    monkeypatch.setenv("GITHUB_WORKSPACE", str(tmp_path))
+    assert run_main(pc, tmp_path, monkeypatch, pr, issue=issue(FULL)) == 1
+    assert "<type>/<issue>-<slug>" in capsys.readouterr().out

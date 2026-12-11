@@ -30,6 +30,15 @@ models:
     read_date: "2026-11-24"
     interactive: {input_usd_per_1m: 0.10, cached_input_usd_per_1m: 0.01, output_usd_per_1m: 0.50}
     batch: {input_usd_per_1m: 0.05, cached_input_usd_per_1m: 0.005, output_usd_per_1m: 0.25}
+  # Claude Sonnet 5.5: $2 / $10 per 1M tokens, cache reads $0.10, batch at half (the 50 percent
+  # discount on every rate), from the Claude API reference's model table read on 2026-12-10
+  # (table dated 2026-11-03). Used only to re-run meetings whose Haiku Pass 2 fails the code
+  # checks (#3042).
+  claude-sonnet-5-5:
+    source: https://platform.claude.com/docs/en/about-claude/pricing
+    read_date: "2026-12-10"
+    interactive: {input_usd_per_1m: 2.00, cached_input_usd_per_1m: 0.10, output_usd_per_1m: 10.00}
+    batch: {input_usd_per_1m: 1.00, cached_input_usd_per_1m: 0.05, output_usd_per_1m: 5.00}
   gemini-2.5-flash:
     source: https://ai.google.dev/gemini-api/docs/pricing
     read_date: "2026-11-14"
@@ -40,6 +49,17 @@ models:
     read_date: "2026-11-14"
     interactive: {input_usd_per_1m: 0.10, cached_input_usd_per_1m: 0.01, output_usd_per_1m: 0.40}
     batch: {input_usd_per_1m: 0.05, cached_input_usd_per_1m: 0.01, output_usd_per_1m: 0.20}
+  # gemini-3.1-flash-lite: aistudio.google.com/docs/pricing and the model page, read on 2026-12-10 (#3042).
+  # `input_usd_per_1m` is the text / image / video rate; `audio_input_usd_per_1m` is the audio rate ($0.50 per 1M
+  # interactive, $0.25 batch). The usage report and the dbt seed use only the first, so audio-heavy calls are
+  # under-priced there. llm.gemini.audio_extract reads both from here and prices each input modality itself. The
+  # Interactions API reports a YouTube URL's tokens as one "video" count (frames and soundtrack together, about 28 a
+  # second at fps 0.05, mostly the soundtrack), so the audio pass prices "video" tokens at the audio rate: an upper bound.
+  gemini-3.1-flash-lite:
+    source: https://aistudio.google.com/docs/pricing
+    read_date: "2026-12-10"
+    interactive: {input_usd_per_1m: 0.25, audio_input_usd_per_1m: 0.50, cached_input_usd_per_1m: null, output_usd_per_1m: 1.50}
+    batch: {input_usd_per_1m: 0.125, audio_input_usd_per_1m: 0.25, cached_input_usd_per_1m: null, output_usd_per_1m: 0.75}
   gemini-3.5-flash-lite:
     source: https://ai.google.dev/gemini-api/docs/pricing
     read_date: "2026-11-14"

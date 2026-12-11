@@ -37,6 +37,7 @@ from loguru import logger
 
 from llm.typesafe.client import JevClient, JevError, JevResponse, noul
 from llm.typesafe.screen_transcripts import (
+    ASKED,
     CHARS_PER_TOKEN,
     DEFAULT_CHUNK_CHARS,
     DEFAULT_MAX_CHUNKS,
@@ -157,7 +158,8 @@ def right_meeting_question(title: str | None, body: str | None, place: str) -> d
 
 
 def questions_for(title: str | None, body: str | None, place: str) -> dict[str, dict[str, Any]]:
-    return {**QUESTIONS, "right_meeting": right_meeting_question(title, body, place)}
+    # ASKED, not QUESTIONS: no question on how the public leaned (#3043). QUESTIONS still sets the version.
+    return {**ASKED, "right_meeting": right_meeting_question(title, body, place)}
 
 
 @dataclass

@@ -40,7 +40,14 @@ def test_a_public_route_answer_is_served_from_memory_the_second_time(
         calls["n"] += 1
         return {"n": calls["n"]}
 
-    probe_route = m.app.router.routes[-1]
+    # ``@app.get`` appends the route. When a built SPA is present (api/static/index.html,
+    # e.g. after `npm run build` or in the Databricks image) main.py registers the greedy
+    # ``/{full_path:path}`` catch-all last, and it answers every unmatched /api/* path
+    # with 404, shadowing a route appended after it (#2883). Move the probe to the front
+    # so it matches first whatever the build state; the middleware stack is unchanged.
+    probe_route = m.app.router.routes.pop()
+    assert probe_route.path == "/api/topics/__cache_probe_2383"
+    m.app.router.routes.insert(0, probe_route)
     try:
         _check_probe(m.app)
     finally:

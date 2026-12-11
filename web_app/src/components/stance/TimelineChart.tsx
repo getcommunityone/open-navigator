@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { Link } from 'react-router-dom'
+import { internalMeetingUrl } from '../../lib/meetingHref'
 import { createPortal } from 'react-dom'
 import { useQuery } from '@tanstack/react-query'
 import { pickDisplay } from '../../utils/displayFit'
@@ -95,11 +97,14 @@ function MilestoneCard({ m, asked }: { m: TimelineMilestone; asked: boolean }) {
         {m.source === 'ai_reading'
           ? `What officials did with the item, as an AI (Jev) read the meeting transcript; not an official record.`
           : 'The bill as recorded by the state legislature (Open States).'}{' '}
-        {m.url && (
-          <a href={m.url} target="_blank" rel="noopener noreferrer">
-            {m.kind === 'bill_enacted' ? 'Open the bill' : 'Watch the meeting'} ↗
-          </a>
-        )}
+        {m.url &&
+          (m.kind === 'bill_enacted' ? (
+            <a href={m.url} target="_blank" rel="noopener noreferrer">
+              Open the bill ↗
+            </a>
+          ) : (
+            internalMeetingUrl(m.url) && <Link to={internalMeetingUrl(m.url) as string}>Open the meeting</Link>
+          ))}
       </p>
     </div>
   )

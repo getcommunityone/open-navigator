@@ -92,6 +92,13 @@ as text rather than a foreign key for the same reason.
 **Nothing is published or emailed automatically.** Every edit is stored `pending` and shown on the site only after the
 owner approves it. Approving edits and reviewing pending claims is an owner task; there is no screen for it yet.
 
+## Search engines (#2224)
+
+A person page (`/person/<id>`) is indexed by search engines only when the person is a public official on the record:
+an elected or appointed role in `public.person_government`, the table the page itself reads. Every other person page,
+and any page whose role can't be read at the time, is served with `noindex, follow`. Person pages are in no sitemap.
+A private resident's page is never indexed. How the check works: [SEO and sitelinks](../operations/seo-sitelinks.md).
+
 ## Public commitments
 
 - A **Corrections and removals** page, linked from every quote, says what we store about speakers and how to change it.

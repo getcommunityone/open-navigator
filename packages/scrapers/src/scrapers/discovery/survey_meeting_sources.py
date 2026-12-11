@@ -5,6 +5,8 @@ address) and the county, reads each government's website, and records every
 meeting platform the site links to (YouTube, Granicus, Swagit, Legistar, CivicPlus
 Agenda Center, ...), with the URL, the media it carries and the page it was on.
 
+robots.txt is honoured on every non-government host (``robots_disallowed``), a government's own host
+keeps only its Crawl-delay, and each host gets one request at a time, at least 2 s apart (#3048).
 Bot protection is respected, never worked around. A site that answers 403/429 or
 a challenge page is recorded as ``blocked`` and left alone. The only retry is the
 VPN-aware one in :mod:`scrapers.discovery.scrape_http`, and only for ordinary
@@ -20,6 +22,10 @@ Usage::
     python -m scrapers.discovery.survey_meeting_sources --data-center-sites            # dry run
     python -m scrapers.discovery.survey_meeting_sources --data-center-sites --apply --youtube-search 40
     python -m scrapers.discovery.survey_meeting_sources --jurisdiction-id abilene_4801000
+
+The same pages' links to officials, staff directories, boards, local legislation and municipal
+code are classified by rules in code (:mod:`scrapers.discovery.page_links`, no model) and saved
+in ``bronze.bronze_jurisdiction_page_link`` (#3051), in the same transaction.
 
 ``--apply`` creates ``bronze.bronze_jurisdiction_meeting_source`` and replaces the
 rows of each government surveyed in the run (others are left alone). A
@@ -40,8 +46,10 @@ from collections import Counter
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Iterable, Optional, Protocol, Sequence
+import time
+from typing import Any, Awaitable, Callable, Iterable, Optional, Protocol, Sequence, TypeVar
 from urllib.parse import urlsplit
+from urllib.robotparser import RobotFileParser
 
 import httpx
 from loguru import logger
@@ -56,12 +64,17 @@ from scrapers.discovery.meeting_source_fingerprints import (
     meeting_page_links,
     merge_sources,
 )
+from scrapers.discovery.page_links import KINDS as LINK_KINDS
+from scrapers.discovery.page_links import PageLink, extract_page_links, select_links
 from scrapers.discovery.scrape_http import (
     is_scrape_transport_or_vpn_failure,
     make_scrape_async_client,
 )
+from scrapers.platforms.http import parse_robots, robots_allows, robots_crawl_delay
+from scrapers.state_directories.crawl import is_government_host
 
 TABLE = "bronze.bronze_jurisdiction_meeting_source"
+LINK_TABLE = "bronze.bronze_jurisdiction_page_link"
 NONE_PLATFORM = "none"
 # Platforms the pipeline already reads (so "readers to build" leaves them out).
 PLATFORMS_ALREADY_READ = frozenset({
@@ -71,12 +84,19 @@ PLATFORMS_ALREADY_READ = frozenset({
     "vimeo",
 })
 
-# One ordinary desktop browser user agent, sent the same way on every request.
-USER_AGENT = (
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-    "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-)
+# We say who we are on every request, never a browser's identity (AGENTS.md, Scraping; #3048).
+USER_AGENT = "open-navigator/1.0 (+https://github.com/getcommunityone/open-navigator; public meeting index)"
 MAX_HTML_BYTES = 3_000_000
+# The robots.txt product token we are known by, and the least time between two requests to one host (#3048).
+ROBOTS_AGENT = "open-navigator"
+MIN_HOST_INTERVAL_S = 2.0
+# Vendor-host probes are guesses (most slugs don't exist), so they get a short timeout and
+# no direct-egress retry: a dead guess costs seconds, not 40 s (#3048).
+PROBE_TIMEOUT_S = 6.0
+# Governments surveyed at once. Pacing is per host, so different hosts run in parallel (#3048).
+DEFAULT_CONCURRENCY = 32
+MAX_CONNECTIONS = 64
+_T = TypeVar("_T")
 YOUTUBE_SEARCH_URL = "https://www.googleapis.com/youtube/v3/search"
 
 STATE_NAMES: dict[str, str] = {
@@ -239,6 +259,9 @@ class Warehouse(Protocol):
     def county_for_zip(self, zip_code: str) -> Optional[dict[str, Any]]: ...
     def jurisdiction(self, jurisdiction_id: str) -> Optional[dict[str, Any]]: ...
     def websites(self, jurisdiction_id: str) -> list[dict[str, Any]]: ...
+    def governments_with_websites(
+        self, types: Sequence[str], states: Sequence[str], resurvey: bool, limit: int = 0, retry_failed: bool = False
+    ) -> list[dict[str, Any]]: ...
 
 
 def warehouse_dsn() -> str:
@@ -254,6 +277,48 @@ def warehouse_dsn() -> str:
 
 
 _JURISDICTION_COLS = "jurisdiction_id, geoid, name, jurisdiction_type, state_code, state, lsad"
+
+
+SELECTABLE_TYPES = ("municipality", "county", "school_district", "township")
+
+
+def selection_sql(
+    types: Sequence[str], states: Sequence[str], resurvey: bool, limit: int = 0, table_exists: bool = True,
+    retry_failed: bool = False,
+) -> tuple[str, list[Any]]:
+    """SQL + params for every government of ``types`` (in ``states``, if given) that has a website.
+
+    Websites come from ``intermediate.int_jurisdiction_websites`` (the table ``websites()`` reads).
+    Governments that already have a row in ``TABLE`` are skipped unless ``resurvey``; a survey that
+    found nothing writes a ``none`` row, so it counts as surveyed. ``table_exists`` False (first run)
+    drops the skip clause.
+    """
+    unknown = sorted(set(types) - set(SELECTABLE_TYPES))
+    if not types or unknown:
+        raise ValueError(f"--types must be some of {', '.join(SELECTABLE_TYPES)}; got {list(types)}")
+    where = ["j.jurisdiction_type = ANY(%s)"]
+    params: list[Any] = [list(types)]
+    if states:
+        where.append("j.state_code = ANY(%s)")
+        params.append([x.upper() for x in states])
+    where.append(
+        "EXISTS (SELECT 1 FROM intermediate.int_jurisdiction_websites w "
+        "WHERE w.jurisdiction_id = j.jurisdiction_id AND w.website_url IS NOT NULL)"
+    )
+    if not resurvey and table_exists:
+        # --retry-failed: a site that timed out or had no address last time is read again.
+        # A blocked site (403, 429, bot check) is not: that means stop (AGENTS.md, Scraping).
+        # Neither is one whose robots.txt disallows us (a non-government host, #3048).
+        failed = " AND COALESCE(m.website_status, '') NOT IN ('unreachable', 'missing')" if retry_failed else ""
+        where.append(f"NOT EXISTS (SELECT 1 FROM {TABLE} m WHERE m.jurisdiction_id = j.jurisdiction_id{failed})")
+    sql = (
+        f"SELECT {', '.join('j.' + c.strip() for c in _JURISDICTION_COLS.split(','))} "
+        f"FROM intermediate.int_jurisdictions j WHERE {' AND '.join(where)} ORDER BY j.state_code, j.jurisdiction_id"
+    )
+    if limit and limit > 0:
+        sql += " LIMIT %s"
+        params.append(int(limit))
+    return sql, params
 
 
 class PgWarehouse:
@@ -323,6 +388,15 @@ class PgWarehouse:
             (jurisdiction_id,),
         )
 
+    def governments_with_websites(
+        self, types: Sequence[str], states: Sequence[str], resurvey: bool, limit: int = 0, retry_failed: bool = False
+    ) -> list[dict[str, Any]]:
+        row = self._one("SELECT to_regclass(%s) AS t", (TABLE,))
+        sql, params = selection_sql(
+            types, states, resurvey, limit, table_exists=bool(row and row.get("t")), retry_failed=retry_failed
+        )
+        return self._all(sql, params)
+
     def websites(self, jurisdiction_id: str) -> list[dict[str, Any]]:
         rows = self._all(
             "SELECT website_url, domain_name, website_source, agency FROM intermediate.int_jurisdiction_websites "
@@ -341,19 +415,20 @@ class PgWarehouse:
             )
         return rows
 
-    def write_rows(self, rows: Sequence[dict[str, Any]]) -> int:
-        """Create the bronze table if needed and write ``rows``.
+    def write_rows(self, rows: Sequence[dict[str, Any]], link_rows: Sequence[dict[str, Any]] = ()) -> int:
+        """Create the bronze tables if needed and write ``rows`` and ``link_rows``.
 
         A run is a snapshot of each government it surveyed: that government's earlier
         rows are replaced (so a source that is gone, or a wrong one, doesn't linger),
         then the new rows are upserted, all in one transaction. Governments not in this
-        run keep their rows.
+        run keep their rows. The page links (#3051) are replaced the same way, in the same
+        transaction, for every government in ``rows``.
         """
         import psycopg2.extras
 
         self._conn.autocommit = False
         try:
-            written = self._write_rows(rows, psycopg2.extras)
+            written = self._write_rows(rows, psycopg2.extras, link_rows)
             self._conn.commit()
             return written
         except Exception:
@@ -362,7 +437,7 @@ class PgWarehouse:
         finally:
             self._conn.autocommit = True
 
-    def _write_rows(self, rows: Sequence[dict[str, Any]], extras: Any) -> int:
+    def _write_rows(self, rows: Sequence[dict[str, Any]], extras: Any, link_rows: Sequence[dict[str, Any]] = ()) -> int:
         with self._conn.cursor() as cur:
             cur.execute("CREATE SCHEMA IF NOT EXISTS bronze")
             cur.execute(
@@ -385,7 +460,24 @@ class PgWarehouse:
                 )
                 """
             )
-            if not rows:
+            cur.execute(
+                f"""
+                CREATE TABLE IF NOT EXISTS {LINK_TABLE} (
+                    jurisdiction_id   text        NOT NULL,
+                    jurisdiction_type text,
+                    state_code        text,
+                    kind              text        NOT NULL,
+                    url               text        NOT NULL,
+                    link_text         text,
+                    found_on          text,
+                    surveyed_at       timestamptz NOT NULL DEFAULT now(),
+                    CONSTRAINT bronze_jurisdiction_page_link_pkey PRIMARY KEY (jurisdiction_id, kind, url),
+                    CONSTRAINT bronze_jurisdiction_page_link_kind_chk
+                        CHECK (kind IN ('officials', 'directory', 'bodies', 'legislation', 'code'))
+                )
+                """
+            )
+            if not rows and not link_rows:
                 return 0
             cols = [
                 "jurisdiction_id", "geoid", "state_code", "jurisdiction_type", "platform", "url", "media",
@@ -393,20 +485,34 @@ class PgWarehouse:
             ]
             surveyed = sorted({r["jurisdiction_id"] for r in rows})
             cur.execute(f"DELETE FROM {TABLE} WHERE jurisdiction_id = ANY(%s)", (surveyed,))
-            extras.execute_values(
-                cur,
-                f"INSERT INTO {TABLE} ({', '.join(cols)}) VALUES %s "
-                "ON CONFLICT (jurisdiction_id, platform, url) DO UPDATE SET "
-                + ", ".join(f"{c} = EXCLUDED.{c}" for c in cols if c not in ("jurisdiction_id", "platform", "url")),
-                [tuple(r[c] for c in cols) for r in rows],
-            )
+            if rows:
+                extras.execute_values(
+                    cur,
+                    f"INSERT INTO {TABLE} ({', '.join(cols)}) VALUES %s "
+                    "ON CONFLICT (jurisdiction_id, platform, url) DO UPDATE SET "
+                    + ", ".join(f"{c} = EXCLUDED.{c}" for c in cols if c not in ("jurisdiction_id", "platform", "url")),
+                    [tuple(r[c] for c in cols) for r in rows],
+                )
+            # A government's earlier links go, even when this survey found none.
+            linked = sorted(set(surveyed) | {r["jurisdiction_id"] for r in link_rows})
+            cur.execute(f"DELETE FROM {LINK_TABLE} WHERE jurisdiction_id = ANY(%s)", (linked,))
+            if link_rows:
+                lcols = ["jurisdiction_id", "jurisdiction_type", "state_code", "kind", "url", "link_text",
+                         "found_on", "surveyed_at"]
+                extras.execute_values(
+                    cur,
+                    f"INSERT INTO {LINK_TABLE} ({', '.join(lcols)}) VALUES %s "
+                    "ON CONFLICT (jurisdiction_id, kind, url) DO UPDATE SET "
+                    + ", ".join(f"{c} = EXCLUDED.{c}" for c in lcols if c not in ("jurisdiction_id", "kind", "url")),
+                    [tuple(r[c] for c in lcols) for r in link_rows],
+                )
         return len(rows)
 
     def record_history(self, results: Sequence["GovernmentResult"]) -> None:
         """Date what the survey found in ``bronze_jurisdiction_meeting_source_history`` (#1824).
 
         The current table above is still rewritten as before. A government whose own site
-        could not be read (blocked, unreachable, missing) and gave no source is left alone.
+        could not be read (blocked, robots_disallowed, unreachable, missing) and gave no source is left alone.
         """
         from scrapers.discovery.meeting_source_history import FoundSource, MeetingSourceHistory
 
@@ -599,31 +705,63 @@ class Page:
     final_url: str
     status_code: int
     html: str
-    outcome: str  # ok | blocked | unreachable
+    outcome: str  # ok | blocked | robots_disallowed | unreachable
     reason: Optional[str] = None
 
 
 class Fetcher:
-    """Polite page fetcher: bounded concurrency, timeouts, no bot-block evasion."""
+    """Polite page fetcher: robots.txt, one request at a time per host, no bot-block evasion (#3048).
 
-    def __init__(self, concurrency: int = 4, timeout_s: float = 20.0, use_browser: bool = True) -> None:
+    - A non-government host's robots.txt is read first (as ``open-navigator``); a disallowed URL is
+      not fetched and comes back as ``robots_disallowed``. A government's own host (``.gov``, ``.mil``,
+      state or local ``.us``) skips the Disallow check (AGENTS.md, #2736) but its Crawl-delay is honoured.
+      A public meeting vendor that admits only search engines is read by the ``PoliteClient`` rule.
+      A robots.txt that cannot be fetched at all is not a disallow, but nothing is read from a
+      non-government host this time (``unreachable``, ``robots_unreachable``).
+    - Requests to one host are serialised, across every government in the run, at least
+      ``MIN_HOST_INTERVAL_S`` apart (or the host's Crawl-delay when longer).
+    """
+
+    def __init__(
+        self,
+        concurrency: int = DEFAULT_CONCURRENCY,
+        timeout_s: float = 20.0,
+        use_browser: bool = True,
+        *,
+        client: Optional[httpx.AsyncClient] = None,
+        min_interval_s: float = MIN_HOST_INTERVAL_S,
+        clock: Callable[[], float] = time.monotonic,
+        sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+    ) -> None:
         self._sem = asyncio.Semaphore(concurrency)
         self._timeout = timeout_s
         self._use_browser = use_browser
-        self._client = make_scrape_async_client(
-            timeout=timeout_s, headers={"User-Agent": USER_AGENT, "Accept-Language": "en-US,en;q=0.9"}
+        self._client = client or make_scrape_async_client(
+            timeout=timeout_s,
+            headers={"User-Agent": USER_AGENT, "Accept-Language": "en-US,en;q=0.9"},
+            limits=httpx.Limits(max_connections=MAX_CONNECTIONS, max_keepalive_connections=MAX_CONNECTIONS // 2),
         )
+        self._min_interval = min_interval_s
+        self._clock = clock
+        self._sleep = sleep
+        self._host_locks: dict[str, asyncio.Lock] = {}
+        self._last_request: dict[str, float] = {}
+        self._robots: dict[str, Optional[RobotFileParser]] = {}  # None: robots.txt unreachable
+        self._robots_locks: dict[str, asyncio.Lock] = {}
+        self._crawl_delay: dict[str, float] = {}
         self._pw: Any = None
         self._browser: Any = None
         self._browser_lock = asyncio.Lock()
         self._browser_sem = asyncio.Semaphore(2)
         self._browser_broken = False
 
-    async def _get(self, url: str) -> httpx.Response:
+    async def _get(self, url: str, probe: bool = False) -> httpx.Response:
         try:
+            if probe:
+                return await self._client.get(url, timeout=PROBE_TIMEOUT_S)
             return await self._client.get(url)
         except Exception as exc:
-            if not is_scrape_transport_or_vpn_failure(exc=exc):
+            if probe or not is_scrape_transport_or_vpn_failure(exc=exc):
                 raise
             # Ordinary connection failure: one retry outside the VPN/proxy. Never for an HTTP status.
             async with make_scrape_async_client(
@@ -631,12 +769,62 @@ class Fetcher:
             ) as direct:
                 return await direct.get(url)
 
-    async def fetch(self, url: str) -> Page:
-        async with self._sem:
+    async def _paced(self, host: str, call: Callable[[], Awaitable[_T]]) -> _T:
+        """Run ``call`` as the only request to ``host``, after the host's minimum gap."""
+        async with self._host_locks.setdefault(host, asyncio.Lock()):
+            gap = max(self._min_interval, self._crawl_delay.get(host, 0.0))
+            last = self._last_request.get(host)
+            if last is not None:
+                wait = gap - (self._clock() - last)
+                if wait > 0:
+                    await self._sleep(wait)
             try:
-                resp = await self._get(url)
-            except Exception as exc:  # noqa: BLE001 - every failure is an outcome to record
-                return Page(url, url, 0, "", "unreachable", f"{type(exc).__name__}: {exc}"[:200])
+                return await call()
+            finally:
+                self._last_request[host] = self._clock()
+
+    async def _robots_for(self, url: str, probe: bool = False) -> Optional[RobotFileParser]:
+        """The host's parsed robots.txt, read once (paced). None when it could not be fetched."""
+        parts = urlsplit(url)
+        origin = f"{parts.scheme or 'https'}://{(parts.netloc or '').lower()}"
+        host = (parts.hostname or "").lower()
+        async with self._robots_locks.setdefault(origin, asyncio.Lock()):
+            if origin not in self._robots:
+                robots_url = f"{origin}/robots.txt"
+                try:
+                    resp = await self._paced(host, lambda: self._get(robots_url, probe))
+                except Exception as exc:  # noqa: BLE001 - robots.txt that cannot be read tells us nothing
+                    logger.info("robots.txt unreachable at {} ({!r}); not treated as a disallow", origin, exc)
+                    self._robots[origin] = None
+                else:
+                    parser = parse_robots(robots_url, resp.status_code, resp.text)
+                    self._robots[origin] = parser
+                    self._crawl_delay[host] = robots_crawl_delay(parser, ROBOTS_AGENT)
+            return self._robots[origin]
+
+    async def fetch(self, url: str, probe: bool = False) -> Page:
+        """One page. ``probe``: a guessed vendor URL, fetched with a short timeout and no retry."""
+        host = (urlsplit(url).hostname or "").lower()
+        parser = await self._robots_for(url, probe)
+        if not is_government_host(host):
+            if parser is None:
+                return Page(url, url, 0, "", "unreachable", "robots_unreachable")
+            if not robots_allows(parser, url, ROBOTS_AGENT):
+                return Page(url, url, 0, "", "robots_disallowed", "robots_txt_disallows")
+        # Wait for the host first, then for a concurrency slot, so a queue on one host
+        # does not use up the slots other governments need. The render below is a second
+        # request to the same host, so it stays inside the pacing.
+        return await self._paced(host, lambda: self._fetch_paced(url, probe))
+
+    async def _fetch_paced(self, url: str, probe: bool = False) -> Page:
+        async with self._sem:
+            return await self._fetch_one(url, probe)
+
+    async def _fetch_one(self, url: str, probe: bool = False) -> Page:
+        try:
+            resp = await self._get(url, probe)
+        except Exception as exc:  # noqa: BLE001 - every failure is an outcome to record
+            return Page(url, url, 0, "", "unreachable", f"{type(exc).__name__}: {exc}"[:200])
         final_url = str(resp.url)
         ctype = resp.headers.get("content-type", "").lower()
         html = resp.text[:MAX_HTML_BYTES] if ("html" in ctype or not ctype) else ""
@@ -702,10 +890,45 @@ _NOT_GOVERNMENT_WORDS = re.compile(
     r"university|college|historical|museum|realtor|real estate|fan|fans|radio|tv news)\b",
     re.I,
 )
+# Same list without the school words: a school district's own channel is named with them (#3046).
+_NOT_SCHOOL_DISTRICT_WORDS = re.compile(
+    r"\b(chamber|news|church|library|police|sheriff|fire|tourism|visit|"
+    r"university|college|historical|museum|realtor|real estate|fan|fans|radio|tv news)\b",
+    re.I,
+)
+_SCHOOL_SUFFIX = re.compile(
+    r"\s+(school district|schools district|public schools|schools|school|isd|usd|"
+    r"independent school district|unified school district|board of education)$",
+    re.I,
+)
+_SCHOOL_QUALIFIERS = re.compile(
+    r"\s+(city|county|independent|consolidated|community|unified|public|area|regional|local|special|municipal)$",
+    re.I,
+)
+# After a district's name: "Schools", "Public Schools", "School District", "Board of Education", "ISD".
+# City and county are left out on purpose: "Marshall County Schools" is not "Marshall City Schools" (#3046).
+_SCHOOL_WORDS = (
+    r"(?:(?:public|independent|consolidated|community|unified|area|regional|local) )*"
+    r"(?:schools?|school district|isd|usd|board of education)"
+)
+# Trailing district numbers and codes: "District 625", "#1", "No. 3", "R-1", "49-5", "C-2".
+_SCHOOL_NUMBER = re.compile(r"(?:\s+(?:no\.?|number|#)?\s*#?[a-z]?-?\d[\w-]*)+$", re.I)
+_SCHOOL_UNIT = re.compile(r"\s+(?:community unit|unit)$", re.I)
+
+
+def _plain(text: str) -> str:
+    return " ".join(re.sub(r"[^a-z0-9#]+", " ", text.lower()).split())
 
 
 def _core_name(gov: Government) -> str:
     name = gov.name.strip()
+    if gov.jurisdiction_type == "school_district":
+        name = _SCHOOL_NUMBER.sub("", name).strip()
+        prev = None
+        while prev != name:
+            prev = name
+            name = _SCHOOL_UNIT.sub("", _SCHOOL_SUFFIX.sub("", name)).strip()
+        return name
     if gov.jurisdiction_type == "county":
         name = re.sub(r"\s+(county|parish|borough|census area|municipality)$", "", name, flags=re.I)
     return name
@@ -718,6 +941,8 @@ def names_government(text: str, gov: Government) -> bool:
     """
     core = re.escape(" ".join(_core_name(gov).lower().split()))
     low = " ".join(text.lower().split())
+    if gov.jurisdiction_type == "school_district":
+        return _names_school_district(text, gov)
     if gov.jurisdiction_type == "county":
         return bool(re.search(rf"\b{core} (county|parish)\b(?!\s+(school|schools|board of education))", low))
     not_school = r"(?!\s+(school|schools|isd|unified|public schools|board of education))"
@@ -725,6 +950,31 @@ def names_government(text: str, gov: Government) -> bool:
         re.search(rf"\b({_GOV_WORDS}) of {core}\b{not_school}", low)
         or re.search(rf"\b{core},? ({_GOV_WORDS})\b{not_school}", low)
     )
+
+
+def _names_school_district(text: str, gov: Government) -> bool:
+    """"Albertville City Schools", "Marshall County School District", "Board of Education of Marshall County".
+
+    The district's own full name always counts ("Independent School District 625"). A name
+    that carries a qualifier ("Albertville City") also matches its bare place name, but only
+    as "Albertville Schools" / "Albertville School District" / "Albertville Board of
+    Education", never followed by another qualifier, so a city district never takes the
+    county district's page or channel, or the other way round (#3046).
+    """
+    plain = _plain(text)
+    full = _plain(gov.name)
+    if full and re.search(rf"(?<![a-z0-9]){re.escape(full)}(?![a-z0-9])", plain):
+        return True
+    core_name = _core_name(gov)
+    core = re.escape(_plain(core_name))
+    if not core:
+        return False
+    if re.search(rf"\b{core} {_SCHOOL_WORDS}\b", plain) or re.search(
+        rf"\b(?:school district|schools|board of education) of {core}\b", plain
+    ):
+        return True
+    bare = re.escape(_plain(_SCHOOL_QUALIFIERS.sub("", core_name)))
+    return bool(bare and bare != core and re.search(rf"\b{bare} (?:schools|school district|board of education)\b", plain))
 
 
 def names_state(text: str, gov: Government) -> bool:
@@ -782,9 +1032,12 @@ def vendor_page_matches(html: str, probe_url: str, gov: Government) -> bool:
 
 
 async def probe_vendor_hosts(gov: Government, fetcher: Fetcher) -> list[MeetingSource]:
+    """Probe the vendors' own hosts. The probes go to different hosts, so they run together;
+    the Fetcher still paces and robots-checks each host (#3048)."""
+    urls = vendor_probe_urls(gov)
+    pages = await asyncio.gather(*(fetcher.fetch(url, probe=True) for url in urls))
     found: list[MeetingSource] = []
-    for url in vendor_probe_urls(gov):
-        page = await fetcher.fetch(url)
+    for url, page in zip(urls, pages):
         if page.outcome != "ok" or not page.html:
             continue
         hit = classify_url(page.final_url)  # a redirect to the vendor's own site is not a portal
@@ -795,7 +1048,7 @@ async def probe_vendor_hosts(gov: Government, fetcher: Fetcher) -> list[MeetingS
 
 
 def youtube_query(gov: Government) -> str:
-    if gov.jurisdiction_type == "county":
+    if gov.jurisdiction_type in ("county", "school_district"):
         return f"{gov.name} {gov.state}"
     return f"City of {gov.name} {gov.state}"
 
@@ -803,7 +1056,8 @@ def youtube_query(gov: Government) -> str:
 # Words an official government channel title may carry besides its name and state.
 _CHANNEL_FILLER = frozenset(
     "the of city town village borough township county parish government gov govt tv gtv official channel "
-    "municipal live video videos media meetings council commission commissioners board boc bocc cable access".split()
+    "municipal live video videos media meetings council commission commissioners board boc bocc cable access "
+    "school schools district isd usd public education".split()
 )
 
 
@@ -825,7 +1079,8 @@ def accept_youtube_channel(title: str, description: str, gov: Government) -> boo
     Society, a health department or a fan page of the same place is rejected. The
     state must be in the title, or in a description that calls the channel official.
     """
-    if _NOT_GOVERNMENT_WORDS.search(title) or not names_government(title, gov):
+    blocked = _NOT_SCHOOL_DISTRICT_WORDS if gov.jurisdiction_type == "school_district" else _NOT_GOVERNMENT_WORDS
+    if blocked.search(title) or not names_government(title, gov):
         return False
     if _title_residue(title, gov):
         return False
@@ -894,12 +1149,13 @@ async def youtube_channel_search(
 class GovernmentResult:
     government: Government
     website_url: Optional[str]
-    website_status: str  # ok | blocked | unreachable | missing
+    website_status: str  # ok | blocked | robots_disallowed | unreachable | missing
     website_reason: Optional[str]
     pages_read: int
     sources: list[MeetingSource]
     youtube_searched: bool = False
     youtube_search_failed: bool = False
+    links: list[PageLink] = field(default_factory=list)
 
 
 async def survey_government(gov: Government, websites: Sequence[str], fetcher: Fetcher, max_pages: int) -> GovernmentResult:
@@ -913,23 +1169,27 @@ async def survey_government(gov: Government, websites: Sequence[str], fetcher: F
             if page.outcome == "ok":
                 status, reason, home = "ok", page.reason, page
                 break
-            if page.outcome == "blocked":
-                status, reason = "blocked", page.reason
-                break  # respect the block; don't try the government's other addresses
+            if page.outcome in ("blocked", "robots_disallowed"):
+                status, reason = page.outcome, page.reason
+                break  # respect the block / robots.txt; don't try the government's other addresses
             reason = page.reason
         sources: list[MeetingSource] = []
+        found_links: list[PageLink] = []
         pages_read = 0
         if home is not None:
             pages_read = 1
             sources += detect_meeting_sources(home.html, home.final_url)
+            found_links += extract_page_links(home.html, home.final_url, home.final_url)
             for link in meeting_page_links(home.html, home.final_url, home.final_url, limit=max_pages):
-                await asyncio.sleep(0.3)
-                sub = await fetcher.fetch(link)
+                sub = await fetcher.fetch(link)  # paced per host by the Fetcher; a robots-disallowed link is skipped
                 if sub.outcome == "ok" and sub.html:
                     pages_read += 1
                     sources += detect_meeting_sources(sub.html, sub.final_url)
-        result = GovernmentResult(gov, used, status, reason, pages_read, sources)
-    if result.website_status != "ok":
+                    found_links += extract_page_links(sub.html, sub.final_url, home.final_url)
+        result = GovernmentResult(gov, used, status, reason, pages_read, sources, links=select_links(found_links))
+    # Vendor slugs are built from the place name, so for a school district they reach the
+    # city's portal; a city agenda that mentions the district would then pass (#3046).
+    if result.website_status != "ok" and gov.jurisdiction_type != "school_district":
         result.sources += await probe_vendor_hosts(gov, fetcher)
     result.sources = merge_sources(result.sources)
     logger.info(
@@ -941,7 +1201,7 @@ async def survey_government(gov: Government, websites: Sequence[str], fetcher: F
 
 def youtube_search_order(results: Sequence[GovernmentResult]) -> list[GovernmentResult]:
     """Governments without a video source: nothing found first (blocked sites first), then documents-only."""
-    status_rank = {"blocked": 0, "unreachable": 1, "missing": 2, "ok": 3}
+    status_rank = {"blocked": 0, "robots_disallowed": 0, "unreachable": 1, "missing": 2, "ok": 3}
     pending = [r for r in results if not any(s.platform in VIDEO_PLATFORMS for s in r.sources)]
     return sorted(pending, key=lambda r: (bool(r.sources), status_rank.get(r.website_status, 9), r.government.jurisdiction_id))
 
@@ -995,6 +1255,35 @@ def bronze_rows(results: Sequence[GovernmentResult], surveyed_at: datetime) -> l
     return rows
 
 
+def link_rows(results: Sequence[GovernmentResult], surveyed_at: datetime) -> list[dict[str, Any]]:
+    """One row per government x kind x url for ``bronze_jurisdiction_page_link`` (#3051)."""
+    rows: list[dict[str, Any]] = []
+    for r in results:
+        gov = r.government
+        for lk in r.links:
+            rows.append({
+                "jurisdiction_id": gov.jurisdiction_id,
+                "jurisdiction_type": gov.jurisdiction_type,
+                "state_code": gov.state_code,
+                "kind": lk.kind,
+                "url": lk.url,
+                "link_text": lk.link_text,
+                "found_on": lk.found_on,
+                "surveyed_at": surveyed_at,
+            })
+    return rows
+
+
+def link_counts(results: Sequence[GovernmentResult]) -> dict[str, int]:
+    """Saved links per kind, every kind listed (zero included)."""
+    counts: Counter[str] = Counter(lk.kind for r in results for lk in r.links)
+    return {k: counts.get(k, 0) for k in LINK_KINDS}
+
+
+def link_counts_text(results: Sequence[GovernmentResult]) -> str:
+    return ", ".join(f"{k} {n}" for k, n in link_counts(results).items())
+
+
 def summarize(results: Sequence[GovernmentResult], matches: Sequence[SiteMatch]) -> dict[str, Any]:
     per_platform: Counter[str] = Counter()
     for r in results:
@@ -1002,6 +1291,7 @@ def summarize(results: Sequence[GovernmentResult], matches: Sequence[SiteMatch])
             per_platform[platform] += 1
     nothing = [r for r in results if not r.sources]
     blocked = [r for r in results if r.website_status == "blocked"]
+    robots_disallowed = [r for r in results if r.website_status == "robots_disallowed"]
     return {
         "sites": len(matches),
         "sites_city_unmatched": [asdict(m) for m in matches if m.city_status in ("unmatched", "unparsed")],
@@ -1017,6 +1307,13 @@ def summarize(results: Sequence[GovernmentResult], matches: Sequence[SiteMatch])
         "blocked": [
             f"{r.government.name}, {r.government.state_code}: {r.website_url} ({r.website_reason})" for r in blocked
         ],
+        "robots_disallowed": [
+            f"{r.government.name}, {r.government.state_code}: {r.website_url}" for r in robots_disallowed
+        ],
+        "page_links_by_kind": link_counts(results),
+        "governments_with_links_by_kind": {
+            k: sum(any(lk.kind == k for lk in r.links) for r in results) for k in LINK_KINDS
+        },
         "youtube_searches": sum(r.youtube_searched for r in results),
         "youtube_searches_failed": [
             f"{r.government.name}, {r.government.state_code}" for r in results if r.youtube_search_failed
@@ -1026,7 +1323,8 @@ def summarize(results: Sequence[GovernmentResult], matches: Sequence[SiteMatch])
 
 
 def write_report(results: Sequence[GovernmentResult], matches: Sequence[SiteMatch], summary: dict[str, Any],
-                 rows: Sequence[dict[str, Any]], out_dir: Path, stamp: str) -> tuple[Path, Path]:
+                 rows: Sequence[dict[str, Any]], out_dir: Path, stamp: str,
+                 links: Sequence[dict[str, Any]] = ()) -> tuple[Path, Path]:
     out_dir.mkdir(parents=True, exist_ok=True)
     json_path = out_dir / f"survey_{stamp}.json"
     csv_path = out_dir / f"survey_{stamp}.csv"
@@ -1043,6 +1341,7 @@ def write_report(results: Sequence[GovernmentResult], matches: Sequence[SiteMatc
                 "youtube_searched": r.youtube_searched,
                 "youtube_search_failed": r.youtube_search_failed,
                 "sources": [asdict(s) for s in r.sources],
+                "links": [asdict(lk) for lk in r.links],
             }
             for r in results
         ],
@@ -1054,6 +1353,12 @@ def write_report(results: Sequence[GovernmentResult], matches: Sequence[SiteMatc
         writer = csv.DictWriter(fh, fieldnames=cols)
         writer.writeheader()
         writer.writerows(rows)
+    link_cols = ["jurisdiction_id", "jurisdiction_type", "state_code", "kind", "url", "link_text", "found_on",
+                 "surveyed_at"]
+    with (out_dir / f"survey_{stamp}_links.csv").open("w", newline="") as fh:
+        writer = csv.DictWriter(fh, fieldnames=link_cols)
+        writer.writeheader()
+        writer.writerows(links)
     return json_path, csv_path
 
 
@@ -1065,7 +1370,24 @@ def print_summary(results: Sequence[GovernmentResult], summary: dict[str, Any]) 
               f"{r.website_status:<12} {plats}")
     print(f"\nGovernments surveyed: {summary['governments']}  website status: {summary['website_status']}")
     print(f"Governments per platform: {summary['governments_per_platform']}")
-    print(f"No source found: {len(summary['governments_with_no_source'])}  blocked: {len(summary['blocked'])}")
+    print(f"Page links saved, by kind: {summary['page_links_by_kind']}  "
+          f"governments with each: {summary['governments_with_links_by_kind']}")
+    print(f"No source found: {len(summary['governments_with_no_source'])}  blocked: {len(summary['blocked'])}  "
+          f"robots disallowed: {len(summary['robots_disallowed'])}")
+
+
+def parse_csv(value: Optional[str]) -> list[str]:
+    return [v.strip() for v in (value or "").split(",") if v.strip()]
+
+
+def progress_line(done: int, total: int, started: float, now: float) -> str:
+    """``done/total governments, N/hour, ETA H h M min`` for the batch log (#3048)."""
+    elapsed = max(now - started, 1e-9)
+    rate = done / elapsed * 3600
+    if done <= 0 or rate <= 0:
+        return f"{done}/{total} governments, rate unknown"
+    eta_min = (total - done) / rate * 60
+    return f"{done}/{total} governments, {rate:,.0f}/hour, ETA {int(eta_min // 60)} h {int(eta_min % 60)} min"
 
 
 async def run(args: argparse.Namespace, wh: Warehouse) -> dict[str, Any]:
@@ -1080,6 +1402,14 @@ async def run(args: argparse.Namespace, wh: Warehouse) -> dict[str, Any]:
             logger.warning("Unknown jurisdiction_id {}", jid)
         elif all(g.jurisdiction_id != jid for g in governments):
             governments.append(_government(row))
+    types = parse_csv(getattr(args, "types", None))
+    if types:
+        seen = {g.jurisdiction_id for g in governments}
+        rows = wh.governments_with_websites(
+            types, parse_csv(getattr(args, "states", None)), bool(getattr(args, "resurvey", False)), args.limit,
+            retry_failed=bool(getattr(args, "retry_failed", False)),
+        )
+        governments += [g for g in map(_government, rows) if g.jurisdiction_id not in seen]
     if args.limit:
         governments = governments[: args.limit]
     logger.info("Surveying {} governments", len(governments))
@@ -1091,26 +1421,64 @@ async def run(args: argparse.Namespace, wh: Warehouse) -> dict[str, Any]:
         async with gov_sem:
             return await survey_government(gov, rank_websites(wh.websites(gov.jurisdiction_id), gov), fetcher, args.max_pages)
 
-    try:
-        results = list(await asyncio.gather(*(one(g) for g in governments)))
-    finally:
-        await fetcher.close()
     out_dir = Path(args.report_dir) if args.report_dir else repo_root() / "data" / "cache" / "data_center_survey"
     cache = YouTubeSearchCache(out_dir / "youtube_search_cache.json")
-    await run_youtube_searches(results, args.youtube_search, os.getenv("YOUTUBE_API_KEY"), cache)
+    youtube_left = args.youtube_search
+    # --batch N saves every N governments, so a run over thousands of sites that stops
+    # part way keeps what it surveyed, and the next run skips those (#3046).
+    batch = int(getattr(args, "batch", 0) or 0) or max(1, len(governments))
+    results: list[GovernmentResult] = []
+    rows: list[dict[str, Any]] = []
+    all_link_rows: list[dict[str, Any]] = []
+    started = time.monotonic()
+    async def save(chunk: list[GovernmentResult]) -> None:
+        nonlocal youtube_left
+        searched = await run_youtube_searches(chunk, youtube_left, os.getenv("YOUTUBE_API_KEY"), cache)
+        youtube_left = max(0, youtube_left - (searched or 0))
+        now = datetime.now(timezone.utc)
+        chunk_rows = bronze_rows(chunk, now)
+        chunk_links = link_rows(chunk, now)
+        results.extend(chunk)
+        rows.extend(chunk_rows)
+        all_link_rows.extend(chunk_links)
+        logger.info("Progress: {}; links so far: {}",
+                    progress_line(len(results), len(governments), started, time.monotonic()),
+                    link_counts_text(results))
+        if args.apply:
+            # History first: a crash before the rows are saved leaves these governments
+            # unskipped, so the next run reads them again rather than losing their history.
+            wh.record_history(chunk)  # type: ignore[attr-defined]
+            written = wh.write_rows(chunk_rows, chunk_links)  # type: ignore[attr-defined]
+            logger.success(
+                "Upserted {} rows into {} and {} links into {} ({}/{} governments)",
+                written, TABLE, len(chunk_links), LINK_TABLE, len(results), len(governments),
+            )
+
+    # Results are saved in the order governments finish, so one slow site never holds up
+    # the batch: the other slots keep working and every N finished are written (#3048).
+    tasks = [asyncio.ensure_future(one(g)) for g in governments]
+    pending: list[GovernmentResult] = []
+    try:
+        for fut in asyncio.as_completed(tasks):
+            pending.append(await fut)
+            if len(pending) >= batch:
+                chunk, pending = pending, []
+                await save(chunk)
+        if pending:
+            await save(pending)
+    finally:
+        for t in tasks:
+            t.cancel()
+        await fetcher.close()
 
     surveyed_at = datetime.now(timezone.utc)
-    rows = bronze_rows(results, surveyed_at)
     summary = summarize(results, matches)
     print_summary(results, summary)
-    json_path, csv_path = write_report(results, matches, summary, rows, out_dir, surveyed_at.strftime("%Y%m%dT%H%M%SZ"))
+    json_path, csv_path = write_report(results, matches, summary, rows, out_dir, surveyed_at.strftime("%Y%m%dT%H%M%SZ"),
+                                    all_link_rows)
     logger.success("Report written: {} and {}", json_path, csv_path)
-    if args.apply:
-        written = wh.write_rows(rows)  # type: ignore[attr-defined]
-        logger.success("Upserted {} rows into {}", written, TABLE)
-        wh.record_history(results)  # type: ignore[attr-defined]
-    else:
-        logger.info("Dry run: {} rows not written (use --apply)", len(rows))
+    if not args.apply:
+        logger.info("Dry run: {} rows and {} links not written (use --apply)", len(rows), len(all_link_rows))
     return summary
 
 
@@ -1118,22 +1486,33 @@ def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0], formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--data-center-sites", action="store_true", help="survey the governments around every US data center site")
     p.add_argument("--jurisdiction-id", action="append", help="survey this jurisdiction (repeatable)")
+    p.add_argument("--types", help=f"survey every government of these types with a website, comma-separated "
+                   f"({', '.join(SELECTABLE_TYPES)}); governments already in {TABLE} are skipped")
+    p.add_argument("--states", help="with --types, only these state codes, comma-separated (e.g. AL,GA)")
+    p.add_argument("--resurvey", action="store_true", help="with --types, include governments already surveyed")
+    p.add_argument("--retry-failed", action="store_true",
+                   help="with --types, read again governments whose site was unreachable or missing last time "
+                   "(never blocked ones)")
     p.add_argument("--youtube-search", type=int, default=0, metavar="N",
                    help="at most N YouTube Data API channel searches (100 units each; default 0)")
     p.add_argument("--apply", action="store_true", help=f"write {TABLE} (dry run by default)")
     p.add_argument("--max-pages", type=int, default=10, help="meeting-ish pages to read per site besides the homepage")
-    p.add_argument("--concurrency", type=int, default=4)
+    p.add_argument("--concurrency", type=int, default=DEFAULT_CONCURRENCY)
     p.add_argument("--timeout", type=float, default=20.0, help="seconds per request")
     p.add_argument("--no-browser", action="store_true", help="never render JavaScript-built pages in a browser")
     p.add_argument("--limit", type=int, default=0, help="survey only the first N governments")
+    p.add_argument("--batch", type=int, default=0, metavar="N",
+                   help="with --apply, save every N governments (default 0: once, at the end); use 200 for big runs")
     p.add_argument("--report-dir", help="report folder (default data/cache/data_center_survey under the repo root)")
     return p
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     args = build_parser().parse_args(argv)
-    if not args.data_center_sites and not args.jurisdiction_id:
-        build_parser().error("give --data-center-sites or --jurisdiction-id")
+    if not args.data_center_sites and not args.jurisdiction_id and not args.types:
+        build_parser().error("give --data-center-sites, --jurisdiction-id or --types")
+    if args.types and set(parse_csv(args.types)) - set(SELECTABLE_TYPES):
+        build_parser().error(f"--types must be some of {', '.join(SELECTABLE_TYPES)}")
     try:
         from dotenv import load_dotenv
 

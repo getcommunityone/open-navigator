@@ -1,4 +1,5 @@
 import { Link, useParams } from 'react-router-dom'
+import { internalMeetingUrl } from '../lib/meetingHref'
 import { useQuery } from '@tanstack/react-query'
 import { PlayCircleIcon } from '@heroicons/react/24/outline'
 import api from '../lib/api'
@@ -162,10 +163,10 @@ export default function BodyDetail() {
                           <Link to={`/meetings/${mt.event_meeting_id}`} className="hover:underline">
                             {mt.meeting_title || b.body_name}
                           </Link>
-                        ) : mt.video_url ? (
-                          <a href={mt.video_url} target="_blank" rel="noopener noreferrer" className="hover:underline">
+                        ) : internalMeetingUrl(mt.video_url) ? (
+                          <Link to={internalMeetingUrl(mt.video_url) as string} className="hover:underline">
                             {mt.meeting_title || b.body_name}
-                          </a>
+                          </Link>
                         ) : (
                           mt.meeting_title || b.body_name
                         )}

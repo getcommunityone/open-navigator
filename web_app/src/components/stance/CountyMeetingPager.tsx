@@ -1,4 +1,5 @@
 import { useRef, useState, type KeyboardEvent, type TouchEvent } from 'react'
+import { meetingPageHref } from '../../lib/meetingHref'
 import { useQuery } from '@tanstack/react-query'
 import { fetchTopicPlaceMeetings, type TopicPlaceMeeting } from '../../api/topics'
 import { excerptAroundMark } from '../../lib/highlight'
@@ -101,13 +102,13 @@ export function CountyMeetingPagerView({ stateCode, countyName, placeName = null
           quote={excerptAroundMark(m.snippet ?? '', PAGER_EXCERPT_CHARS)}
           meeting={m.meeting_title}
           speakerName={speaker}
-          role={speaker ? (m.speaker_role ?? null) : null}
+          role={m.speaker_role ?? null}
           videoId={m.youtube_id ?? null}
           startSeconds={m.start_seconds ?? null}
           url={internal ? null : m.url}
           inlineVideo="click"
           speakerFirst
-          analysisUrl={internal ? m.url : null}
+          analysisUrl={internal ? m.url : meetingPageHref({ youtubeId: m.youtube_id, url: m.url, startSeconds: m.start_seconds })}
         >
           {m.url && !internal && (
             <p className="qcard-analysis">

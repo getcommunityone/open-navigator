@@ -2678,6 +2678,39 @@ sources:
           - name: answers
             description: "Jev's per-chunk answers (probabilities only)."
           - name: screened_at
+      - name: bronze_meeting_pass2
+        description: >
+          One Claude Pass 2 read of a meeting (#3042), the report JSON as written, loaded from
+          data/cache/gemini_audio/<video_id>/pass2-*-report.json by llm.claude.load_pass2 (#3076). PK (video_id,
+          prompt_version, run_at). Names stay whole here; privacy is applied where data is served.
+        loaded_at_field: loaded_at
+        columns:
+          - name: video_id
+          - name: prompt_version
+          - name: run_at
+          - name: report
+          - name: passed
+          - name: model
+          - name: cost_usd
+          - name: transcript_id
+          - name: source_file
+          - name: loaded_at
+      - name: bronze_meeting_pass2_turn
+        description: >
+          The Pass 1 transcript turns Pass 2 read, numbered T1, T2 ... in time order exactly as Pass 2 numbered them
+          (llm.claude.load_pass2, #3076). PK (video_id, transcript_id, turn_id). Heard names stay whole here.
+        loaded_at_field: loaded_at
+        columns:
+          - name: video_id
+          - name: transcript_id
+          - name: turn_id
+          - name: turn_no
+          - name: speaker_label
+          - name: role
+          - name: speaker_name
+          - name: start_seconds
+          - name: turn_text
+          - name: loaded_at
       - name: bronze_proposition_validation
         description: >
           The #1792 known-answer harness result per (proposition, axis, question_version, generated_at), loaded from

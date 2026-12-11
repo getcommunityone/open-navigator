@@ -1907,6 +1907,7 @@ def questions_for(
     balance: bool,
     full: bool = True,
     item_names: Mapping[str, str] | None = None,
+    public: bool = True,
 ) -> tuple[dict[str, dict[str, Any]], dict[str, str]]:
     """The Jev questions for one passage covering many propositions at once (design 1.9).
 
@@ -1919,13 +1920,19 @@ def questions_for(
     ``no_item`` / ``unclear`` / ``item_present``. ``item_names`` maps a proposition slug to the item named by the paid
     meeting analysis (1.8), so only the matching proposition names it. The shared rules in :data:`PREAMBLE` and each
     proposition's exclusions and worked examples travel once in the passage state (:func:`build_state`), not here.
+
+    ``public=False`` leaves out ``public_presence`` and ``public_balance``. The paid screen always passes it (#3043):
+    Jev reads captions with no speaker names, so it can't tell a resident from an official, and on Athens, AL it said
+    the public did not speak while nine residents took sides. Who spoke and which side they took come from the
+    full-meeting Gemini + Claude pass instead (#3042). The default stays ``True`` because :func:`question_version`
+    hashes the full set: the stored versions, and the outcome and officials readings filed under them, don't change.
     """
     questions: dict[str, dict[str, Any]] = {}
     key_to_slug: dict[str, str] = {}
     for n, prop in enumerate(props, start=1):
         key_to_slug[str(n)] = prop.slug
         phrase = _phrase(prop, item_names)
-        if full:
+        if full and public:
             questions[f"{n}.public_presence"] = choice(
                 f"Public comment on proposition {n}: {phrase}.",
                 _public_presence(phrase, prop.item),
@@ -1935,6 +1942,7 @@ def questions_for(
                     f"Balance of public comment that took a side on proposition {n}: {phrase}.",
                     _public_balance(phrase),
                 )
+        if full:
             questions[f"{n}.officials"] = choice(
                 f"The elected officials on proposition {n}: {phrase}.",
                 _officials(phrase),

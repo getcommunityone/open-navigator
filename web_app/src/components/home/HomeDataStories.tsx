@@ -285,7 +285,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
         startSeconds: m.start_seconds ?? null,
         // Only when the record attributes the quoted words to a person (#1124): "First L." and the recorded role.
         speakerName: m.speaker_display_name ?? null,
-        role: m.speaker_display_name ? (m.speaker_role ?? null) : null,
+        role: m.speaker_role ?? null,
         summary: m.meeting_summary ?? null,
         analysisUrl: scopedMeetingHref(m.meeting_url, { state: stateCode ?? null, city: scope.city }),
         relatedBills: m.related_bills ?? null,
@@ -321,7 +321,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
   }
   // #2857: every topic uses the compact KPI rows on a wide screen, as data centers does (#2712), so the hover card below them
   // stays in the first screen. The tall card grid pushed the playing video out of sight.
-  const factsColumn = <HomeKpiRows {...factsProps} />
+  const factsColumn = <HomeKpiRows {...factsProps} layout="grid" />
 
   return (
     <section id="data-stories" aria-label="Data stories" className="home-stories" style={{ scrollMarginTop: 'calc(var(--site-header-h, 104px) - 32px)' }}>
@@ -364,7 +364,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
             </div>
             {/* #2631: the numbers card first, then the hover card (the slot) below it. */}
             {/* #2712 (owner): on the national page the facts are compact rows, like the drilled card, so the map leads. */}
-            {!phone && !mapState && <HomeKpiRows {...factsProps} />}
+            {!phone && !mapState && <HomeKpiRows {...factsProps} layout="grid" />}
             <HomeStoryDrill
               slotRef={setCardSlot}
             />
