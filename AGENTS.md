@@ -128,6 +128,20 @@ When you design or change anything a person sees, simplicity and usability come 
   - A polish round may restyle the card, but it may not remove the card or its rows. Fixing a layout problem by dropping
     them breaks this rule.
 
+## Admin pages live in agile-navigator
+
+The owner moved admin functionality to the private repo
+[getcommunityone/agile-navigator](https://github.com/getcommunityone/agile-navigator) (#3125, its epic #14, AN-7).
+This repo is public. Private operations records and the pages that run on them don't belong here.
+
+- **Change admin pages there.** Build a new admin page, `/admin` route or feature of an existing admin page in
+  agile-navigator, never here (owner, 2026-12-11, #3248).
+- **Move a page before you change it.** If the page you need is still here, move it first under its own AN-7
+  sub-issue, then change it there. This repo only removes it, in a matching pull request.
+- **Private records stay out.** Data requests, API access requests, tech grants, keys and balances, and donations go
+  in the `agile_navigator` database. They never go in this repo's issues, docs or files, and that includes their
+  drafts and images.
+
 ## Privacy and data ethics
 
 Citizens' privacy comes first. Every agent follows these rules, the minimum the law requires and the standard we hold
