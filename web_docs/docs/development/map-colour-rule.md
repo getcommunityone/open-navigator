@@ -220,3 +220,22 @@ On `/?state=AL`, data centers, the card said "107 meetings in Alabama where data
   county): "The map counts 107 meetings on data centers in Alabama, the ones whose transcripts name it. Not every meeting
   read is among them: our reading can find data centers in a meeting that count leaves out." The national ⓘ states the
   reads only (`readsBasis`, `web_app/src/components/home/questionReads.ts`).
+
+## The left column's sides row (#3179, 2026-12-11)
+
+Owner, 2026-12-11: "we need some kind of kpi for the counts that are green and red on the left based on what is selected
+national or state". Under the meeting counts at the top of the home page's left panel (wide screens), a row gives the
+meetings where the public took a side on the question shown: "Meetings we read in Alabama where the public spoke: 1 for it,
+2 against it, 2 both ways".
+
+- **The same counts as the plain words over the map.** It reads the same `question-readings` answer
+  (`useQuestionReads`): the national totals with nothing pointed at (named by the states read, as the headline is), the
+  hovered state's own row on the national map, the drilled state's totals, and the hovered county's row on a drilled map.
+  Pointing changes only the reading (#2630). Helpers: `sidesKpi`, `nationalSidesKpi` in
+  `web_app/src/components/home/questionReads.ts`; the row is `SidesKpiRow.tsx`.
+- **The map's colours.** For and against carry the swatches the map draws them in (`readingColor`, full colour), so on a
+  restrict question "for" is red. Both ways has no swatch: the map does not colour a split.
+- **Nothing made up.** Under All questions there is no row (the map draws no side either); while the reads load there is
+  none; a place with no meeting read shows "No meetings read in California yet" and "—", never 0.
+- The measure, the source and what isn't read yet stay behind the ⓘ on the line over the map.
+

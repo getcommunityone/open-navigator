@@ -96,6 +96,8 @@ export function buildTopicMapProps(i: TopicMapInput): { squares: SquaresProps; s
     readingNotes: r?.readingNotes,
     cardSlot: i.cardSlot,
     kpiSlot: i.kpiSlot ?? null,
+    // #3179: the left column's sides row, from the same reads the map colours with.
+    sides: reads?.sides ?? null,
   }
   const shape: ShapeProps = {
     topicSlug: i.slug,

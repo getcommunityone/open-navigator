@@ -83,6 +83,60 @@ export function readsStance(d: TopicQuestionReadings | null | undefined, subject
   return out
 }
 
+/**
+ * #3179 (owner, 11 Dec 2026: "some kind of kpi for the counts that are green and red on the left based on what is selected
+ * national or state"): the left column's sides row. The meetings where the public took a side on the question shown, for
+ * only, against only, or both ways, for one place: the national reads' totals, a hovered state's row, the drilled state's
+ * totals or a hovered county's row. They are the same counts the plain-words line over the map prints (`readsHeadline`,
+ * `readsAreaLine`), coloured with the map's own swatches (`readingColor`: on a restrict question "for" is red).
+ */
+export interface SidesKpi {
+  /** The place the counts are for ("Alabama", "Jefferson County"). */
+  place: string
+  /** True when at least one meeting there was read; false: the counts are unknown ("—"), never 0. */
+  read: boolean
+  for: number | null
+  against: number | null
+  both: number | null
+  /** The map's colour for "for" and for "against" on this question. */
+  forColor: string
+  againstColor: string
+  /** The row as one sentence, for its title and screen readers. */
+  words: string
+}
+
+/**
+ * The sides row for one place, or null where there is nothing to show: under All questions (the questions point different
+ * ways, so the map draws no side either) and while the reads are not in. A place with no meeting read gets "—", not 0.
+ */
+export function sidesKpi(o: { place: string; counts: Partial<ReadCounts> | null | undefined; comparable: boolean; restrict: boolean }): SidesKpi | null {
+  if (!o.comparable) return null
+  const c = o.counts
+  const read = (c?.meetings_read ?? 0) > 0
+  const n = (v: number | null | undefined) => (read ? Math.max(0, v ?? 0) : null)
+  const k = { for: n(c?.public_for), against: n(c?.public_against), both: n(c?.public_both) }
+  const words = read
+    ? `In the meetings we read in ${o.place}, the public spoke for it in ${fmt(k.for!)}, against it in ${fmt(k.against!)} and both ways in ${fmt(k.both!)}.`
+    : `We haven't read any meetings in ${o.place} yet.`
+  return {
+    place: o.place,
+    read,
+    ...k,
+    forColor: readingColor('for', false, o.restrict),
+    againstColor: readingColor('against', false, o.restrict),
+    words,
+  }
+}
+
+/** The national map's sides row: the reads' totals, or the hovered state's own row (none read there: "—"). */
+export function nationalSidesKpi(d: TopicQuestionReadings | null | undefined, hoverCode: string | null, hoverName: string | null, restrict: boolean): SidesKpi | null {
+  if (!d?.available || d.area_level !== 'state') return null
+  const comparable = d.sides_comparable === true
+  if (!hoverCode) return sidesKpi({ place: readsNationalPlace(d), counts: d.totals, comparable, restrict })
+  const area = (d.areas ?? []).find((a) => a.area_id === hoverCode)
+  return sidesKpi({ place: area?.name ?? hoverName ?? hoverCode, counts: area ?? null, comparable, restrict })
+}
+
 /** "the public spoke for it in 1, against it in 2 and both ways in 2" (only the parts that are there). */
 function sidesWords(c: ReadCounts): string {
   const parts = [

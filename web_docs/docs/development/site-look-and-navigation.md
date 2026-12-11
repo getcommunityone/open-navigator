@@ -113,6 +113,27 @@ reads, in both views: the headline, Start, then the meeting-count pair (`MapMeet
   its rows as the national rows.
 - On a phone nothing changes: the pair stays the map's hidden title, and the rows are the strip under the story.
 
+## Decision (11 Dec 2026, #3179): the hover card higher, never cut off, and a sides row under the counts
+
+Owner, 11 Dec 2026, on a short laptop screen (about 1229x543): "we still need the youtube meeting to show up higher on the
+left and not cut off the bottom content and we need some kind of kpi for the counts that are green and red on the left based
+on what is selected national or state". Every row of the numbers card stays (#2630); the hover card stays under it.
+
+- **A tighter column on a screen up to 1000px tall** (`HomeV9.tsx`): a smaller headline (scaled by the screen's height), a
+  compact Start, closed "How we counted" at the right of Start's row instead of on its own line, one-line count labels (the
+  first label has two columns' room), and closer gaps. At 1280x600 the card now starts at 397px (was 556px), at 1280x800
+  at 452px (was 556px), at 1440x900 at 462px (was 568px).
+- **The lead sentence under the subhead moves behind "How we counted" on a wide screen** (`BasisLine foldLead`): on a state
+  it said the state's meeting count, the number the counts at the top of the panel already show (#3176). Nothing is dropped;
+  a phone keeps the line, since it has no counts in a panel.
+- **The card never runs past the bottom of the screen.** The slot measures the room under it (`--map-card-room`,
+  `HomeStoryDrill`, at least 140px); the video and its details keep their size and the passage scrolls inside the card.
+- **No video, no box** (AGENTS.md "No colour without data"). A meeting with no recording shows its place, meeting and link
+  with a small "No video" note; the empty "No video of this meeting" box of #3089 is gone, so the card is short.
+- **The sides row** (`SidesKpiRow`, under the meeting counts): the meetings where the public spoke for it, against it and
+  both ways on the question shown, with the map's swatches. Its rule and its numbers are in
+  [Map colour rule, #3179](map-colour-rule.md#the-left-columns-sides-row-3179-2026-12-11).
+
 ## Decision (10 Dec 2026, #3134): no Meetings row in "What happens next"
 
 With the meeting count at the top of the left panel (#3107), the Meetings row under it said the same number again. The owner

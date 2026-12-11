@@ -87,7 +87,7 @@ import {
 import type { PlaceCount } from '../stance/StoryCountyMap'
 import type { ShapeReads } from '../../hooks/useQuestionReads'
 import ReadsSummary from './ReadsSummary'
-import { readsAreaLine, readsBasis, readsCountyReadings, readsDrawnKey, readsHeadline, readsPassages } from './questionReads'
+import { readsAreaLine, readsBasis, readsCountyReadings, readsDrawnKey, readsHeadline, readsPassages, sidesKpi } from './questionReads'
 import { areaMeasure } from './shapeMeasure'
 
 const AR = COUNTRY_FRAME[2] / COUNTRY_FRAME[3]
@@ -696,6 +696,11 @@ export default function HomeShapeMap(p: Props) {
         basis={readsBasis({ place: readCountyId ? countyLabel(readCountyId) : stateName(mapState), subject, counts: readCountyCounts ?? readsData.totals, mapMeetings: readMapMeetings, comparable: readsComparable, questionLabel: readsData.question_label })}
       />
     ) : null
+  // #3179: the sides row under the counts, the same counts as the line over the map: the state's, or the hovered county's.
+  const sidesNow =
+    p.reads && mapState && readsData?.available
+      ? sidesKpi({ place: readCountyId ? countyLabel(readCountyId) : stateName(mapState), counts: readCountyCounts ?? readsData.totals, comparable: readsComparable, restrict })
+      : null
   // #3107 (owner): on a wide screen with the left panel's slot, the counts sit at the top of the panel (as on the national
   // map) and the title row above the map is for screen readers only, so the map moves up.
   const kpisInColumn = !phone && Boolean(p.kpiSlot)
@@ -938,7 +943,7 @@ export default function HomeShapeMap(p: Props) {
       {phone && (slot ? cardSlotPortal(slot, calloutNode) : calloutNode)}
       {calloutInColumn && cardSlotPortal(slot, calloutNode)}
       {cardSlotPortal(slot, cardShown)}
-      {kpisInColumn && <MapKpisInColumn slot={p.kpiSlot} kpis={mapKpis} subject={subject} />}
+      {kpisInColumn && <MapKpisInColumn slot={p.kpiSlot} kpis={mapKpis} subject={subject} sides={sidesNow} />}
       {/* #2518: the hover hint is not drawn (the card and the key say it); a touch screen keeps its one tap line. */}
       {touch && (
         <p className="mt-1 text-sm leading-snug text-stone-700" aria-live="off">
