@@ -466,8 +466,9 @@ def test_an_interaction_that_ends_incomplete_is_saved_and_priced(tmp_path, monke
     fake = EndsIncomplete(out_tokens=None)
     _fake_env(monkeypatch, tmp_path, fake)
     ns = _transcribe_ns(30, cap=10)
-    with pytest.raises(ae.InteractionEnded):
-        ae.run_transcribe(ns)
+    # its bill is over the slice's worst case, so it is the over-worst-case stop (#3084), not a plain failure
+    assert ae.run_transcribe(ns) == 4
+    assert ns.result["over_worst_case_slice_second"] == 0
     assert ns.unconfirmed_usd == pytest.approx(0)
     assert not list(tmp_path.glob("*-pending.json"))  # settled at its real cost
     assert len(list(tmp_path.glob("transcribe-*-00000-ended.json"))) == 1
@@ -660,3 +661,75 @@ def test_standalone_analyze_counts_what_the_video_already_cost(tmp_path, monkeyp
     )  # no spent_before_usd: the CLI path
     assert ae.run_analyze(ns) == 2
     assert calls == []
+
+
+# --- cost-cap edges (#3084) -------------------------------------------------------------------------------------
+
+
+class _FrozenDatetime:
+    """``datetime`` stand-in whose ``now`` is always the same second."""
+
+    @staticmethod
+    def now(tz=None):
+        from datetime import datetime as real
+
+        return real(2026, 12, 10, 12, 0, 0, tzinfo=tz)
+
+
+def test_two_runs_in_the_same_second_keep_both_pending_files(tmp_path, monkeypatch):
+    import pytest
+
+    monkeypatch.setattr(ae, "datetime", _FrozenDatetime)
+    worst = ae.slice_worst_usd(1800, ae.slice_max_output_tokens(1800))
+    for _ in range(2):  # two crashed runs: each leaves its first slice pending
+        fake = TimeoutOnFirstPoll(out_tokens=None)
+        _fake_env(monkeypatch, tmp_path, fake)
+        with pytest.raises(RuntimeError):
+            ae.run_transcribe(_transcribe_ns(60, cap=10))
+    assert len(list(tmp_path.glob("transcribe-*-00000-pending.json"))) == 2
+    assert ae.spent_on_disk(["v1"]) == pytest.approx(2 * worst, abs=1e-4)
+
+
+class EndedOverWorst(FakeGemini):
+    """Every slice ends incomplete, with a bill far over its reserved worst case."""
+
+    def poll(self, first, key, trace, **kw):
+        raise ae.InteractionEnded(
+            {
+                "id": first["id"],
+                "status": "failed",
+                "usage": {
+                    "total_input_tokens": 50_000_000,
+                    "input_tokens_by_modality": [{"modality": "video", "tokens": 50_000_000}],
+                    "total_output_tokens": 10,
+                    "total_thought_tokens": 0,
+                },
+            },
+            5,
+        )
+
+
+def test_an_incomplete_slice_over_its_worst_case_stops_with_exit_4(tmp_path, monkeypatch):
+    fake = EndedOverWorst(out_tokens=None)
+    _fake_env(monkeypatch, tmp_path, fake)
+    ns = _transcribe_ns(120, cap=1000)
+    assert ae.run_transcribe(ns) == 4
+    assert ns.result["over_worst_case_slice_second"] == 0
+    assert len(fake.posts) == 1  # nothing was sent after it
+    assert list(tmp_path.glob("transcribe-*-00000-ended.json"))
+    assert ae.spent_on_disk(["v1"]) > 1.0  # the real cost is counted
+
+
+def test_smoke_counts_spend_already_on_disk_against_the_cap(tmp_path, monkeypatch):
+    import argparse
+
+    monkeypatch.setattr(ae, "_cache_dir", lambda vid: tmp_path)
+    monkeypatch.setattr(ae, "_api_keys", lambda: [("GEMINI_API_KEY_1", "k")])
+    sent = []
+    monkeypatch.setattr(ae.httpx, "post", lambda url, **kw: sent.append(1))
+    ae.PendingRequests(tmp_path / "transcribe-OLD-00000-pending.json", 4.95).sent()
+    ns = argparse.Namespace(
+        video_id="v1", minutes=10, place="Athens", state="AL", date="2026-04-27", roster=[], jev_hint=[], cap_usd=5.0
+    )
+    assert ae.run_smoke(ns) == 2
+    assert sent == []
