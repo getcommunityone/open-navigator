@@ -158,9 +158,10 @@ _BODY_SQL = """
     WHERE g.governing_body_id = $1
 """
 
+# #2943: the row's own recording wins; a YouTube link is built only for a YouTube-shaped id, never for 'openpublica:<id>'.
 _MEETINGS_SQL = """
     SELECT meeting_body_id, meeting_title, meeting_date, video_id,
-           COALESCE(video_url, CASE WHEN video_id IS NOT NULL
+           COALESCE(video_url, CASE WHEN video_id ~ '^[A-Za-z0-9_-]+$'
                                     THEN 'https://www.youtube.com/watch?v=' || video_id END) AS video_url,
            event_meeting_id
     FROM public.meeting_body

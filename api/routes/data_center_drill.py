@@ -33,6 +33,7 @@ from pydantic import BaseModel, Field
 from api.routes.data_center_comments import _where as comment_where
 from api.routes.data_centers import JobClaimScope, build_scope, jump_url, place_match
 from api.routes.search_postgres import get_db_pool
+from api.topic_readings import youtube_watch_url
 from api.privacy_redaction import SNIPPET_FIELDS, TEXT_FIELDS, redact_response
 
 router = APIRouter(prefix="/data-centers", tags=["data-centers"])
@@ -372,7 +373,8 @@ def shape_comment(row: dict[str, Any]) -> CaptionComment:
             state_code=row.get("state_code"),
             meeting_date=row.get("meeting_date"),
         )
-    url = f"https://www.youtube.com/watch?v={video_id}" if video_id else None
+    # #2943: youtube_watch_url is None for an 'openpublica:<id>' meeting (no YouTube page), so no jump link is built.
+    url = youtube_watch_url(video_id)
     row["jump_url"] = jump_url(url, row.get("start_seconds")) if url else None
     return CaptionComment(**row)
 
@@ -476,6 +478,7 @@ def build_disagreement_queries(scope: JobClaimScope, limit: int, offset: int) ->
         # #2904: an Open Publica meeting (video_id 'openpublica:<id>') links to the recording its mention rows carry.
         "CASE WHEN l.video_id LIKE 'openpublica:%' THEN (SELECT m.video_url FROM data_center_meeting_mention m "
         "WHERE m.video_id = l.video_id AND m.video_url IS NOT NULL LIMIT 1) "
+        # #2943: the YouTube branch below only sees ids that are not 'openpublica:...' (guarded by the first WHEN).
         "WHEN l.video_id IS NOT NULL THEN 'https://www.youtube.com/watch?v=' || l.video_id END AS video_url "
         f"FROM data_center_meeting_lean l WHERE {where_sql} "
         "ORDER BY l.meeting_date DESC NULLS LAST, l.video_id "
