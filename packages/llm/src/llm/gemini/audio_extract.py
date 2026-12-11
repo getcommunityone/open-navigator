@@ -482,7 +482,7 @@ def run_smoke(ns: argparse.Namespace) -> int:
     (out_dir / f"{PROMPT_VERSION}-{stamp}-raw.json").write_text(
         json.dumps(raw, indent=1)
     )
-    pending.settled()
+    pending.settled(interaction_id=raw.get("id") if isinstance(raw, dict) else None)
     usage = _find_usage(raw)
     text = _find_text(raw)
     try:
@@ -646,7 +646,12 @@ class PendingRequests:
     or the API refused it. Whatever is left, after a timed-out poll, a dropped POST that was retried, a crash or a
     reboot, :func:`spent_on_disk` counts at the worst case, so a rerun can't pay for the same request again out of the
     same cap. A Claude call has nothing on disk that prices it until the Pass 2 report is written, so it is settled
-    with its cost (``paid_usd``), which stays in the file until the report is saved and :meth:`clear` drops it."""
+    with its cost (``paid_usd``), which stays in the file until the report is saved and :meth:`clear` drops it.
+
+    ``interaction_ids`` lists only the requests the API named that are not settled yet. Settling a request removes its
+    id, so a dropped POST that was retried (sent twice, one id) keeps the dropped one counted at its worst case after
+    the retry's reply is saved: nothing can prove it wasn't billed. :func:`pending_on_disk` skips a listed id whose
+    reply is saved (a crash between saving the reply and settling), never a settled one."""
 
     def __init__(self, path: Path, worst_usd: float) -> None:
         self.path = path
@@ -687,17 +692,21 @@ class PendingRequests:
             self.interaction_ids.append(str(interaction_id))
             self._save()
 
-    def settled(self, paid_usd: float = 0.0) -> None:
+    def settled(self, paid_usd: float = 0.0, interaction_id: Any = None) -> None:
         """One request is accounted for: its reply or final state is saved, or the API refused it.
 
-        ``paid_usd`` is what it cost when nothing else on disk records that yet (a Claude call before its report)."""
+        ``paid_usd`` is what it cost when nothing else on disk records that yet (a Claude call before its report).
+        ``interaction_id`` is the settled request's id, when the API named it: it leaves the unsettled list."""
         self.requests = max(self.requests - 1, 0)
+        if interaction_id and str(interaction_id) in self.interaction_ids:
+            self.interaction_ids.remove(str(interaction_id))
         self.paid_usd += max(float(paid_usd or 0), 0.0)
         self._save()
 
     def clear(self) -> None:
         """Everything here is now recorded elsewhere (the Pass 2 report is saved): drop the file."""
         self.requests, self.paid_usd = 0, 0.0
+        self.interaction_ids = []
         self._save()
 
 
@@ -972,9 +981,13 @@ def run_transcribe(ns: argparse.Namespace) -> int:
     crash or a reboot still counts in :func:`spent_on_disk` on the next run. ``ns.unconfirmed_usd`` holds the same
     amount for this run.
 
-    Exit codes: 0 the whole meeting; 1 a slice was refused (HTTP error); 2 nothing sent (no key); 4 stopped at the cap.
-    On 4 the slices already paid for are saved, the partial transcript is written, and a rerun reuses them (their
-    cost counts against the rerun's cap, so raise ``--cap-usd`` to finish)."""
+    A slice whose real cost is over its reserved worst case (more than ``VIDEO_TOKENS_PER_SECOND``) stops the run
+    after that slice is saved: the later reservations would be too low for the cap to hold.
+
+    Exit codes: 0 the whole meeting; 1 a slice was refused (HTTP error); 2 nothing sent (no key); 4 stopped at the cap,
+    or after a slice that cost more than its worst case (``over_worst_case_slice_second``). On 4 the slices already
+    paid for are saved, the partial transcript is written, and a rerun reuses them (their cost counts against the
+    rerun's cap, so raise ``--cap-usd`` to finish)."""
     seconds = int(ns.minutes * 60)
     slice_len = int(ns.slice_minutes * 60)
     max_out = slice_max_output_tokens(slice_len)
@@ -1006,6 +1019,7 @@ def run_transcribe(ns: argparse.Namespace) -> int:
     tot_in = tot_out = 0
     run_cost = 0.0
     stopped_at = None
+    over_worst_at: int | None = None
 
     def committed() -> float:
         return spent_before + run_cost + ns.unconfirmed_usd
@@ -1108,7 +1122,7 @@ def run_transcribe(ns: argparse.Namespace) -> int:
                     )
                     run_cost += gemini_usage_cost(err.state.get("usage") or {})
                     ns.unconfirmed_usd -= worst
-                    pending.settled()
+                    pending.settled(interaction_id=err.state.get("id") or first.get("id"))
                 # Still running at the poll limit, or the poll failed: its worst case stays counted, on disk too.
                 if not video_ended_before(start, end, seconds, lines):
                     raise
@@ -1130,16 +1144,19 @@ def run_transcribe(ns: argparse.Namespace) -> int:
                 json.dumps(raw, indent=1)
             )
             ns.unconfirmed_usd -= worst
-            pending.settled()
+            pending.settled(interaction_id=raw.get("id") or first.get("id"))
             run_cost += cost
             if cost > worst:
-                logger.warning(
-                    "slice {}-{}s cost ${:.4f}, over its worst case ${:.4f}: check VIDEO_TOKENS_PER_SECOND",
+                # The worst case rests on VIDEO_TOKENS_PER_SECOND; a slice over it means every later reservation is
+                # too low and the cap no longer holds, so stop after saving this slice.
+                logger.error(
+                    "slice {}-{}s cost ${:.4f}, over its worst case ${:.4f}: stopping (check VIDEO_TOKENS_PER_SECOND)",
                     start,
                     end,
                     cost,
                     worst,
                 )
+                over_worst_at = start
         if reused is not None:
             (out_dir / f"transcribe-{stamp}-{start:05d}-raw.json").write_text(
                 json.dumps(raw, indent=1)
@@ -1172,6 +1189,10 @@ def run_transcribe(ns: argparse.Namespace) -> int:
                 text, start, slice_no=start // slice_len + 1, slice_len=slice_len
             )
         )
+        if over_worst_at is not None:
+            if end < seconds:
+                stopped_at = end
+            break
     cost = round(run_cost, 4)
     (out_dir / f"transcribe-{stamp}.txt").write_text("\n".join(lines))
     try:
@@ -1181,8 +1202,14 @@ def run_transcribe(ns: argparse.Namespace) -> int:
             provider="gemini",
             model=MODEL,
             usage=LLMCallUsage(input_token_count=tot_in, output_token_count=tot_out),
-            is_ok=stopped_at is None,
-            error_type=None if stopped_at is None else "stopped_at_cap",
+            is_ok=stopped_at is None and over_worst_at is None,
+            error_type=(
+                "slice_over_worst_case"
+                if over_worst_at is not None
+                else None
+                if stopped_at is None
+                else "stopped_at_cap"
+            ),
             api_mode="interactive",
             stage="audio_transcribe",
             video_id=ns.video_id,
@@ -1199,11 +1226,12 @@ def run_transcribe(ns: argparse.Namespace) -> int:
         "cost_usd": cost,
         "complete": stopped_at is None,
         "stopped_at_cap_before_second": stopped_at,
+        "over_worst_case_slice_second": over_worst_at,
         "file": str(out_dir / f"transcribe-{stamp}.txt"),
     }
     (out_dir / f"transcribe-{stamp}.json").write_text(json.dumps(ns.result, indent=1))
     print(json.dumps(ns.result, indent=1))
-    return 0 if stopped_at is None else 4
+    return 0 if stopped_at is None and over_worst_at is None else 4
 
 
 def run_restitch(ns: argparse.Namespace) -> int:
@@ -1378,7 +1406,8 @@ def run_batch(ns: argparse.Namespace) -> int:
             logger.error("{}: transcribe stopped: {}", m["video_id"], err)
             code = 9
         if code == 4:
-            row["status"] = "stopped_at_cap"
+            over = (getattr(t_ns, "result", None) or {}).get("over_worst_case_slice_second")
+            row["status"] = "stopped_over_worst_case" if over is not None else "stopped_at_cap"
             spent = spent_on_disk(ids)
             done.append(row)
             out_path.write_text(json.dumps(done, indent=1))
@@ -1422,7 +1451,8 @@ def run_batch(ns: argparse.Namespace) -> int:
             effort="medium",
             no_escalate=False,
             # Claude may use whatever the batch has left: the per-meeting figure above is only an estimate
-            cap_usd=round(ns.cap_usd - spent_on_disk(ids), 4),
+            cap_usd=ns.cap_usd,
+            spent_before_usd=spent_on_disk(ids),
         )
         code = run_analyze(a_ns)
         report = getattr(a_ns, "result", None) or {}
@@ -1653,6 +1683,10 @@ def _claude_attempt(
 def run_analyze(ns: argparse.Namespace) -> int:
     """Pass 2: summary, items, votes and quoted sides from a stored Pass 1 transcript, on Claude (owner, 2026-12-10).
 
+    The worst case (both calls at the output cap) plus what is already spent must fit under ``--cap-usd``:
+    ``ns.spent_before_usd`` when the caller gives it (a batch's :func:`spent_on_disk`), else :func:`spent_on_disk` for
+    this video, so standalone ``--cap-usd`` is the video's total, Gemini slices and earlier reports included.
+
     Exit codes: 0 passed the checks; 1 paid, but the final answer failed the checks; 2 nothing was sent (no turns,
     over the cap, prompt too long, or the API refused before any call); 3 an API error stopped the run after it began
     (the report says which attempts were paid)."""
@@ -1700,16 +1734,22 @@ def run_analyze(ns: argparse.Namespace) -> int:
     worst = p2.estimate_usd(ns.model, tokens) + (
         0 if ns.no_escalate else p2.estimate_usd(p2.ESCALATION_MODEL, tokens)
     )
+    spent_before = getattr(ns, "spent_before_usd", None)
+    if spent_before is None:
+        spent_before = spent_on_disk([ns.video_id])
+    spent_before = float(spent_before)
     logger.info(
-        "{} turns, {:,} prompt tokens; worst case ${:.4f} at {:,} output tokens a call, with escalation (cap ${:.2f})",
+        "{} turns, {:,} prompt tokens; worst case ${:.4f} at {:,} output tokens a call, with escalation "
+        "(cap ${:.2f}, ${:.4f} already spent)",
         len(turns),
         tokens,
         worst,
         p2.MAX_OUTPUT_TOKENS,
         ns.cap_usd,
+        spent_before,
     )
-    if worst > ns.cap_usd:
-        logger.error("Worst-case estimate over the cap; not sending")
+    if spent_before + worst > ns.cap_usd:
+        logger.error("Worst-case estimate plus what is already spent is over the cap; not sending")
         return 2
 
     out_dir = _cache_dir(ns.video_id)

@@ -332,6 +332,8 @@ def test_a_dropped_request_stays_counted_and_the_retry_must_fit(tmp_path, monkey
     assert len(fake.posts) == 2
     assert ns.unconfirmed_usd == pytest.approx(worst)  # the dropped request is still counted
     assert ns.result["cost_usd"] + ns.unconfirmed_usd <= ns.cap_usd
+    # and on disk, for the next meeting of a batch or a rerun: the retry's reply plus the dropped one's worst case
+    assert ae.spent_on_disk(["v1"]) == pytest.approx(ns.result["cost_usd"] + worst, abs=1e-4)
 
 
 def test_batch_holds_the_cap_on_real_spend(tmp_path, monkeypatch):
@@ -347,7 +349,7 @@ def test_batch_holds_the_cap_on_real_spend(tmp_path, monkeypatch):
     analyzed = []
 
     def fake_analyze(ns):
-        analyzed.append(ns.cap_usd)
+        analyzed.append((ns.cap_usd, ns.spent_before_usd))
         ns.result = {"cost_usd": 0.0, "model_used": p2.DEFAULT_MODEL}
         return 0
 
@@ -372,8 +374,8 @@ def test_batch_holds_the_cap_on_real_spend(tmp_path, monkeypatch):
     assert [r["status"] for r in rows] == ["passed", "stopped_at_cap"]
     assert len(fake.posts) == 7  # four for the first meeting, three for the second
     assert ae.spent_on_disk([m["video_id"] for m in meetings]) <= cap
-    # Claude is handed only what the real spend left (the first meeting's four slices)
-    assert analyzed == [pytest.approx(cap - ae.spent_on_disk(["m0"]), abs=1e-4)]
+    # Claude is held to the batch cap with the real spend counted (the first meeting's four slices)
+    assert analyzed == [(cap, pytest.approx(ae.spent_on_disk(["m0"]), abs=1e-4))]
 
 
 # --- reservations on disk (review refutation, 12-10): a request that may be billed is counted across runs ----------
@@ -586,3 +588,75 @@ def test_a_claude_call_that_fails_with_no_usage_is_counted_at_its_worst_case(tmp
     monkeypatch.setattr("llm.claude.text_client.call_claude_analysis", refused)
     a = ae._claude_attempt(None, p2.DEFAULT_MODEL, "s", "u", [], set(), ns, tmp_path / "r.txt", 40_000)
     assert a["cost_estimated"] is False and a["cost_usd"] is None  # refused with a status: not run, not billed
+
+
+# --- review round 4 (12-10): a dropped-and-retried request stays counted; over-worst slices stop; analyze counts disk
+
+
+def test_a_dropped_post_stays_counted_after_the_retry_is_settled(tmp_path, monkeypatch):
+    import json as _json
+
+    import pytest
+
+    monkeypatch.setattr(ae, "_cache_dir", lambda vid: tmp_path)
+    worst = 0.07
+    usage = {"total_input_tokens": 1_000_000, "total_output_tokens": 0}
+    slice_cost = ae.gemini_usage_cost(usage)
+    pending = ae.PendingRequests(tmp_path / "transcribe-A-00000-pending.json", worst)
+    pending.sent()  # the first POST drops after it may have been billed
+    pending.sent()  # the retry
+    pending.started("X")
+    (tmp_path / "transcribe-A-00000-raw.json").write_text(_json.dumps({"id": "X", "status": "completed", "usage": usage}))
+    # before settling (a crash here): the saved reply is not counted twice, and the dropped one still counts
+    assert ae.spent_on_disk(["v1"]) == pytest.approx(slice_cost + worst, abs=1e-4)
+    pending.settled(interaction_id="X")
+    rec = _json.loads(pending.path.read_text())
+    assert rec["requests"] == 1 and rec["interaction_ids"] == []
+    assert ae.spent_on_disk(["v1"]) == pytest.approx(slice_cost + worst, abs=1e-4)
+
+
+def test_a_slice_over_its_worst_case_stops_the_run(tmp_path, monkeypatch):
+    class OverWorst(FakeGemini):
+        def poll(self, first, key, trace, **kw):
+            raw = super().poll(first, key, trace, **kw)
+            raw["usage"]["total_input_tokens"] *= 10  # 283 tokens a second: far over VIDEO_TOKENS_PER_SECOND
+            for m in raw["usage"]["input_tokens_by_modality"]:
+                m["tokens"] *= 10
+            return raw
+
+    fake = OverWorst(out_tokens=9_000)
+    _fake_env(monkeypatch, tmp_path, fake)
+    ns = _transcribe_ns(90, cap=100)
+    assert ae.run_transcribe(ns) == 4
+    assert len(fake.posts) == 1  # stopped after the first slice, which is saved
+    assert ns.result["over_worst_case_slice_second"] == 0
+    assert ns.result["stopped_at_cap_before_second"] == 1800 and ns.result["complete"] is False
+    assert len(list(tmp_path.glob("transcribe-*-00000-raw.json"))) == 1
+    assert ns.result["turns"] == 1  # the paid slice's text is in the partial transcript
+
+
+def test_standalone_analyze_counts_what_the_video_already_cost(tmp_path, monkeypatch):
+    import argparse
+    import json as _json
+
+    import anthropic
+    from llm.claude import meeting_pass2 as p2
+
+    monkeypatch.setattr(ae, "_cache_dir", lambda vid: tmp_path)
+    monkeypatch.setattr(anthropic, "Anthropic", lambda **kw: object())
+    monkeypatch.setattr("llm.claude.text_client.guard_prompt_length", lambda *a, **k: 40_000)
+    calls = []
+    monkeypatch.setattr(ae, "_claude_attempt", lambda *a, **k: calls.append(a) or {})
+    worst = p2.estimate_usd(p2.DEFAULT_MODEL, 40_000) + p2.estimate_usd(p2.ESCALATION_MODEL, 40_000)
+    transcript = tmp_path / "t.txt"
+    transcript.write_text("5 | S1 | official | - | Hello there.")
+    # Gemini slices already possibly billed for this video leave less than the Claude worst case
+    (tmp_path / "transcribe-OLD-00000-pending.json").write_text(
+        _json.dumps({"worst_usd_per_request": 1.0 - worst / 2, "requests": 1, "interaction_ids": []})
+    )
+    ns = argparse.Namespace(
+        video_id="v1", transcript=str(transcript), place="Athens", state="AL", date="2026-04-27",
+        model=p2.DEFAULT_MODEL, effort="medium", no_escalate=False, cap_usd=1.0,
+    )  # no spent_before_usd: the CLI path
+    assert ae.run_analyze(ns) == 2
+    assert calls == []

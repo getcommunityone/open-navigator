@@ -232,7 +232,10 @@ def test_wrong_shape_is_a_parse_failure_not_a_crash():
         TURNS,
         SLUGS,
     )
-    assert check.needs_escalation() == ["summary is required (title and text)"]
+    assert check.needs_escalation() == [
+        "votes is not a list (got dict)",
+        "summary is required (title and text)",
+    ]
     nested = p2.check_answer(
         json.dumps(
             {"summary": {"title": "t", "text": "x", "stated_outcomes": "I1 passed"}}
@@ -438,3 +441,46 @@ def test_a_result_the_tally_confirms_or_fills_is_fine(vote, outcome):
 def test_motion_failed_on_a_winning_tally_escalates_the_answer():
     reasons = p2.check_answer(_vote_answer(5, 2, "motion failed"), TURNS, SLUGS).needs_escalation()
     assert any("'motion failed' is not one of" in r for r in reasons)
+
+
+# --- review round 4 (12-10): votes of the wrong shape or that disagree are problems, never passed silently ---------
+
+
+def test_two_votes_on_one_item_that_disagree_escalate_and_leave_it_unclear():
+    data = json.loads(answer(votes=[
+        {"item_id": "I1", "turn_id": "T3", "ayes": 5, "nays": 1, "result": "passed"},
+        {"item_id": "I1", "turn_id": "T3", "ayes": 1, "nays": 5, "result": "failed"},
+    ]))
+    outcomes, notes = p2.derive_outcomes(data)
+    assert outcomes == {"I1": "unclear"}
+    assert notes == ["I1: 2 votes disagree (passed, failed)"]
+    assert "I1: 2 votes disagree (passed, failed)" in p2.check_answer(json.dumps(data), TURNS, SLUGS).needs_escalation()
+
+
+def test_two_votes_on_one_item_that_agree_are_fine():
+    data = json.loads(answer(votes=[
+        {"item_id": "I1", "turn_id": "T3", "ayes": 5, "nays": 1, "result": "passed"},
+        {"item_id": "I1", "turn_id": "T3", "ayes": 6, "nays": 0, "result": "passed"},
+    ]))
+    assert p2.derive_outcomes(data) == ({"I1": "passed"}, [])
+    assert p2.check_answer(json.dumps(data), TURNS, SLUGS).needs_escalation() == []
+
+
+def test_a_vote_that_is_not_an_object_escalates():
+    data = json.loads(answer(votes=[
+        {"item_id": "I1", "turn_id": "T3", "ayes": 5, "nays": 1, "result": "passed"},
+        "I1 passed 5-1",
+    ]))
+    outcomes, notes = p2.derive_outcomes(data)
+    assert outcomes == {"I1": "passed"}
+    assert notes == ["vote 2 is not an object (got str)"]
+    assert p2.check_answer(json.dumps(data), TURNS, SLUGS).needs_escalation() == ["vote 2 is not an object (got str)"]
+
+
+def test_votes_given_as_a_dict_escalate():
+    data = json.loads(answer(votes={"I1": {"turn_id": "T3", "ayes": 5, "nays": 1, "result": "passed"}}))
+    outcomes, notes = p2.derive_outcomes(data)
+    assert outcomes == {"I1": "no_vote"}  # nothing in the dict is read
+    assert notes == ["votes is not a list (got dict)"]
+    reasons = p2.check_answer(json.dumps(data), TURNS, SLUGS).needs_escalation()
+    assert "votes is not a list (got dict)" in reasons

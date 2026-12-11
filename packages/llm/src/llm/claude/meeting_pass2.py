@@ -14,7 +14,8 @@ The checks are made in code, never by asking a model:
   unclear result is filled from it (more ayes than nays passes); a stated passed or failed it contradicts, a stated
   result outside OUTCOMES, or a stated no_vote is a contradiction; tabled, continued and withdrawn stand when their
   motion's tally carries and are a contradiction when it doesn't. A count that is given but isn't a number is a
-  problem. A vote on an item the answer doesn't list is a problem. The summary lists the outcome it states for each
+  problem. A vote on an item the answer doesn't list is a problem, and so are ``votes`` that isn't a list, a vote that
+  isn't an object, and two votes on one item that disagree (the item is then ``unclear``). The summary lists the outcome it states for each
   item it mentions; a stated outcome that differs from the derived one is a contradiction.
 - **Required summary.** A title and text, both non-empty.
 
@@ -388,8 +389,10 @@ def derive_outcome(vote: dict[str, Any]) -> tuple[str, str | None]:
 def derive_outcomes(data: dict[str, Any]) -> tuple[dict[str, str], list[str]]:
     """item_id -> derived outcome for every listed item; items with no vote are no_vote.
 
-    Also returns the problems: a result that contradicts its tally, and a vote on an item the answer doesn't list
-    (it is left out of the outcomes, so a summary claim about it is caught as an unknown item)."""
+    Also returns the problems, each of which escalates: a result that contradicts its tally; a vote on an item the
+    answer doesn't list (it is left out of the outcomes, so a summary claim about it is caught as an unknown item);
+    ``votes`` that isn't a list (a dict keyed by item, say: nothing in it is read); a vote that isn't an object; and two
+    votes on one item whose outcomes differ (the item's outcome is then ``unclear``, never one of the two picked)."""
     outcomes = {
         str(i.get("item_id")): "no_vote"
         for i in _as_list(data.get("items"))
@@ -397,17 +400,28 @@ def derive_outcomes(data: dict[str, Any]) -> tuple[dict[str, str], list[str]]:
     }
     listed = set(outcomes)
     notes = []
-    for vote in _as_list(data.get("votes")):
+    votes = data.get("votes")
+    if votes is not None and not isinstance(votes, list):
+        notes.append(f"votes is not a list (got {type(votes).__name__})")
+    by_item: dict[str, list[str]] = {}
+    for n, vote in enumerate(_as_list(votes)):
         if not isinstance(vote, dict):
+            notes.append(f"vote {n + 1} is not an object (got {type(vote).__name__})")
             continue
         item = str(vote.get("item_id"))
         if item not in listed:
             notes.append(f"vote on {item}, which is not in items")
             continue
         outcome, note = derive_outcome(vote)
-        outcomes[item] = outcome
+        by_item.setdefault(item, []).append(outcome)
         if note:
             notes.append(f"{vote.get('item_id')}: {note}")
+    for item, found in by_item.items():
+        if len(set(found)) > 1:
+            notes.append(f"{item}: {len(found)} votes disagree ({', '.join(found)})")
+            outcomes[item] = "unclear"
+        else:
+            outcomes[item] = found[0]
     return outcomes, notes
 
 
@@ -455,7 +469,8 @@ class Pass2Check:
     sides_kept: list[dict[str, Any]] = field(default_factory=list)
     sides_dropped: list[dict[str, Any]] = field(default_factory=list)
     outcomes: dict[str, str] = field(default_factory=dict)
-    #: Problems with the votes: a result that contradicts its tally, a vote on an unlisted item. Each escalates.
+    #: Problems with the votes: a result that contradicts its tally, a vote on an unlisted item, votes that aren't a
+    #: list, a vote that isn't an object, or two votes on one item that disagree. Each escalates.
     outcome_notes: list[str] = field(default_factory=list)
     summary_problems: list[str] = field(default_factory=list)
     parse_error: str | None = None

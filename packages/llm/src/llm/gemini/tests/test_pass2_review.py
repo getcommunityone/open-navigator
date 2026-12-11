@@ -253,3 +253,62 @@ def test_names_and_contacts_the_second_rule_leaked_are_cut(quote, expected):
 )
 def test_ordinary_text_the_wider_rules_must_leave_alone(quote):
     assert pr.private_quote(quote, "public", None) == quote
+
+
+# --- review round 4 (12-10): a name opening the quote with none heard, and a one-word heard name as a first name ---
+
+
+@pytest.mark.parametrize(
+    ("quote", "expected"),
+    [
+        ("Jane Doe, I'm against this.", "Jane D., I'm against this."),
+        ("Jane Doe. I live here.", "Jane D. I live here."),
+        ("Jane Q. Doe: we object to the rezoning.", "Jane D.: we object to the rezoning."),
+        ('"Jane Doe, I oppose this."', '"Jane D., I oppose this."'),
+        ("Yes, Jane Doe, I'm against this.", "Yes, Jane D., I'm against this."),
+        ("Um, okay. Jane Doe. I live here.", "Um, okay. Jane D. I live here."),
+        ("LaShonda Núñez, I've lived here 30 years. Núñez is my name.", "LaShonda N., I've lived here 30 years. N. is my name."),
+    ],
+)
+def test_a_full_name_opening_the_quote_is_cut_with_no_name_heard(quote, expected):
+    assert pr.shorten_names(quote) == expected
+    assert pr.private_quote(quote, "public", None) == expected
+    assert pr.private_quote(quote, "official", None) == quote  # an official's own words keep the name
+    assert pr.private_quote(quote, "staff", "-") == quote
+
+
+@pytest.mark.parametrize(
+    "quote",
+    [
+        "City Council, please vote no.",
+        "Tuscaloosa County. That is our home.",
+        "Good evening, I oppose this.",
+        "Mr. Chairman, I oppose this.",
+        "Madam Chair, members of the council.",
+        "Thank you. I oppose this.",
+        "Black Warrior River. It matters.",
+        "Data Centers, they are loud.",
+        "Public Works, please fix the road.",
+        "Alabama Power, you have to answer.",
+        "Right now, nobody is listening.",
+        "Okay, Tuscaloosa County, listen.",
+        "Yes, Mr. Chairman, I do.",
+        "Jane, I mean it.",  # one word: a first name alone is allowed
+        "I oppose this, Jane Doe.",  # not the opening: no introduction here
+    ],
+)
+def test_capitalised_openings_that_are_not_people_are_left_alone(quote):
+    assert pr.shorten_names(quote) == quote
+
+
+def test_a_one_word_heard_name_is_a_first_name():
+    assert pr.shorten_names("Hi, Jane Doe is my neighbour and Doe agrees.", "Jane") == (
+        "Hi, Jane D. is my neighbour and D. agrees."
+    )
+    assert pr.shorten_names("Like I said, jane Q. Doe was there.", "Jane") == "Like I said, jane D. was there."
+    # already cut by the opening rule: the heard first name is left whole later in the quote
+    assert pr.shorten_names("Jane Doe. Jane has lived here.", "Jane") == "Jane D. Jane has lived here."
+    # a place after the first name is not a surname
+    assert pr.shorten_names("We live off Jane Street.", "Jane") == "We live off Jane Street."
+    # heard after a title, the one word is a surname, as before
+    assert pr.shorten_names("Mr. Etter spoke. Etter agreed.", "Mr. Etter") == "Mr. E. spoke. E. agreed."

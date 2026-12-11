@@ -463,6 +463,14 @@ The comparison transcripts are used to:
   usage (one did: an `incomplete` slice wrote 65,532 tokens under the old 65,536 cap, $0.12, and before this fix was on disk only in a poll
   trace, which real spend on disk now also reads). A standalone `transcribe` counts the video's earlier spend against
   `--cap-usd`, and `smoke` cuts the video at `--minutes` with `end_offset`, as its worst case assumes.
+- **A dropped request stays counted (12-10, #3080 review round 4).** The pending file lists only the interaction ids
+  not yet settled, and settling a reply removes its id. A POST that dropped and was retried (sent twice, one id)
+  therefore leaves the dropped request at its worst case on disk after the retry's reply is saved, for good: nothing
+  can prove it wasn't billed. A slice whose real cost is over its reserved worst case (more than 29 video tokens a
+  second) stops the run after that slice is saved (exit 4, `over_worst_case_slice_second`; a batch marks the meeting
+  `stopped_over_worst_case` and stops), because every later reservation would be too low. A standalone `analyze`
+  counts the video's spend on disk against `--cap-usd`, as `transcribe` does; a batch hands it the whole cap and the
+  batch's spend.
 - **Claude calls are held on disk too (12-10, #3080 review).** Each Pass 2 call writes a `pass2-…-<model>-pending.json`
   at its worst case (the prompt plus the 16,000-token output cap) before it goes out, settles it with its cost when the
   call ends, and drops it once the report is saved. A kill during the Sonnet re-run therefore leaves the paid Haiku
@@ -506,10 +514,15 @@ The comparison transcripts are used to:
   supermajority vote or a chair's tie-break is therefore reviewed, never kept on the model's word. Tabled, continued
   and withdrawn stand as stated. A vote on an item the answer doesn't list is also a problem. Re-checked offline on the
   60 saved answers (pilot, Athens, Alabama): none contradicts its tally, so no stored result changes.
+- **Votes of the wrong shape (12-10, #3080 review round 4).** `votes` that isn't a list (a dict keyed by item), a vote
+  that isn't an object, and two votes on one item whose outcomes differ are each a problem that escalates; the item
+  with disagreeing votes is `unclear`, never one of the two picked. Re-checked offline on the 72 saved answers: one
+  (a Haiku answer, `lyDaKVSvZD8`, item I8: unclear and passed) has disagreeing votes and would now go to Sonnet.
 - **Review page names.** In quotes from anyone but officials and staff, a self-introduced full name ("my name is Jane
   Doe", "I'm Jane Doe", "Good evening, Jane Doe from ...", "Mr. Chairman, Jane Doe, ...", "Jane Doe, 123 ...", "Jane
-  Doe speaking"), a name the speaker gives someone else ("my neighbor Jane Doe"), and the turn's heard name become
-  "First L."; a child's full name and a spelled-out name are removed, and so are 7-digit phone numbers and "I live at
+  Doe speaking"), a full name that opens the quote before a comma, full stop or colon ("Jane Doe, I'm against this.",
+  heard name or not), a name the speaker gives someone else ("my neighbor Jane Doe"), and the turn's heard name become
+  "First L." A one-word heard name is a first name: "Jane" heard makes "Jane Doe" "Jane D.", not "J. Doe". A child's full name and a spelled-out name are removed, and so are 7-digit phone numbers and "I live at
   1234 Elm". It is a pattern rule (`shorten_names` lists the patterns), so an unusual introduction can still get
   through. Topic chips use the names in `curated_topics.csv`.
 - **Model: Claude Haiku 5.5 (owner, 2026-12-10).** Pass 2 is reading and quoting from text we already hold, which

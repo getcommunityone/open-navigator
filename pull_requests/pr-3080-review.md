@@ -228,6 +228,13 @@ no run was started. Three verifiers then re-checked the head at 43aaca694 agains
 | privacy | yes | A bare full name at the start of a quote (or after yes/um/okay) leaks when no name was heard; a one-word heard name exposes the surname |
 | outcome-and-labels | yes | Conflicting duplicate votes on one item, and a non-object or dict `votes`, pass with no note |
 
+### Round 4: the three gaps (2026-12-10)
+| Gap | Fix | Test |
+|---|---|---|
+| cost-cap | `PendingRequests` lists only unsettled ids; `settled(interaction_id=...)` removes the settled one, so a dropped-and-retried POST stays at its worst case on disk for good. A slice over its reserved worst case stops the run after it is saved (exit 4; batch status `stopped_over_worst_case`). Standalone `analyze` counts `spent_on_disk([video_id])`; a batch hands it the whole cap and its spend | `test_a_dropped_post_stays_counted_after_the_retry_is_settled`, `test_a_slice_over_its_worst_case_stops_the_run`, `test_standalone_analyze_counts_what_the_video_already_cost`, and the dropped-request and batch tests now check the disk |
+| privacy | A full name (optional middle initial) opening a non-official's quote, after an optional filler word, before `,` `.` or `:` is cut to "First L." with no heard name needed; a one-word heard name is a first name ("Jane Doe" -> "Jane D."), still a surname after a title | the round-4 tests in `test_pass2_review.py`, with false positives (City Council, Tuscaloosa County, Mr. Chairman, Data Centers, Public Works) and official/staff quotes unchanged. On the 193 kept quotes on disk (104 shown), none changes: no real quote opens with a capitalised pair, and the one one-word heard name isn't followed by a surname |
+| outcome-and-labels | `votes` not a list, a vote not an object, and two votes on one item that disagree each record a problem and escalate; disagreeing votes leave the item `unclear` | four new tests in `test_meeting_pass2.py`. Offline on 72 saved answers: one Haiku answer (`lyDaKVSvZD8`, I8: unclear vs passed) would now escalate |
+
 ## Verdict
 approve-with-nits (updated 2026-12-10, after the fixes above). Merging still adds code only: nothing is served and no
 paid run starts. Findings 2, 5 and 6 and all four nits are fixed. Findings 1, 3 and 4 are mostly fixed, but each still
