@@ -88,7 +88,7 @@ cd open-navigator
 ```bash
 # Terminal 1 - Backend
 source venv/bin/activate
-uvicorn api.app:app --reload
+uvicorn api.main:app --reload
 
 # Terminal 2 - Frontend
 cd frontend
@@ -160,7 +160,7 @@ The main configuration file for Databricks Apps:
 ```yaml
 command:
  - "uvicorn"
- - "api.app:app"
+ - "api.main:app"
  - "--host"
  - "0.0.0.0"
  - "--port"

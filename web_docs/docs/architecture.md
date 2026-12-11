@@ -170,7 +170,7 @@ cd frontend && npm run build
 - `frontend/src/pages/Opportunities.tsx` - Opportunity tracker
 
 ### API
-- `api/app.py` - Databricks Apps entry point
+- `api/main.py` - the served FastAPI app (hosted site, `Dockerfile.app`, API types export)
 - `api/main.py` - Standalone mode
 - `agents/` - Multi-agent system
 - `discovery/` - Data ingestion
