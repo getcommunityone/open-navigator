@@ -51,3 +51,11 @@ None from automated heuristics.
 ## Verdict
 
 **approve**
+
+## Coordinator review
+
+- Read the one-line change. `sharePlaceLabel` now gets `scope.cityLabel || scope.city`, which is the same canonical-city fallback the scope label uses (#2175). Before the response arrives, `cityLabel` is empty, so the typed city still shows. Queries and URLs are unchanged.
+- I checked what the agent found: the other place strings already go through `storyScopeLabel` or `cityName` after PR #3168. That leaves only the loading placeholders on the typed city, which is what the issue asks for.
+- The test covers lowercase typed input before and after the response, and checks that the query city is unchanged. 1797/1797 vitest tests pass, and `tsc` is clean.
+
+Verdict: approve.
