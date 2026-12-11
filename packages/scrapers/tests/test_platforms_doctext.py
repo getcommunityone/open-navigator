@@ -243,3 +243,21 @@ def test_polite_fetcher_missing_location_and_redirect_hop_429() -> None:
     # Second city redirecting to the already-stopped CDN does not hit cdn.example again.
     assert f2.get(b) is None
     assert c2.calls == [a, cdn, b]
+
+
+def test_default_run_reads_every_platform_not_just_five(monkeypatch) -> None:
+    """#3180: with no --platform, no platform filter is applied, so CivicWeb, eScribe, IQM2 ... agendas are read too."""
+    seen: dict = {}
+
+    def fake_run(**kw):
+        seen.update(kw)
+        return 0, 0
+
+    monkeypatch.setattr(doctext, "run", fake_run)
+    monkeypatch.setattr(doctext, "_resolve_dsn", lambda: "postgresql://local/test")
+    doctext.main([])
+    assert tuple(seen["platforms"]) == ()
+    sql = doctext.build_select_sql(with_platforms=False)
+    assert "m.platform = ANY" not in sql
+    for p in ("civicweb", "escribe", "iqm2", "primegov", "novusagenda", "municode_meetings", "cablecast"):
+        assert p in doctext.PLATFORMS

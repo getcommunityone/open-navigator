@@ -51,7 +51,13 @@ from scrapers.net.direct import get_with_direct_fallback
 from scrapers.suiteone.doctext import _DDL, _TEXT_TABLE, _UA, _UPSERT, extract_pdf_text
 from scrapers.suiteone.scrape import _resolve_dsn
 
-PLATFORMS: tuple[str, ...] = ("legistar", "granicus", "civicplus_agenda_center", "swagit", "civicclerk")
+# #3180: every platform whose meetings land in bronze_platform_meeting with document links. The default run reads them
+# all; it used to read only the first five, so CivicWeb, eScribe, IQM2, PrimeGov, NovusAGENDA, Municode Meetings and
+# Cablecast agendas were linked but never read. The document is fetched and sniffed the same way whatever the platform.
+PLATFORMS: tuple[str, ...] = (
+    "legistar", "granicus", "civicplus_agenda_center", "swagit", "civicclerk",
+    "civicweb", "escribe", "iqm2", "primegov", "novusagenda", "municode_meetings", "cablecast",
+)
 DOC_TYPES: tuple[str, ...] = ("agenda", "minutes")
 BLOCK_STATUSES: frozenset[int] = frozenset({403, 429})
 REDIRECT_STATUSES: frozenset[int] = frozenset({301, 302, 303, 307, 308})
@@ -351,7 +357,7 @@ def main(argv: list[str] | None = None) -> int:
 
     processed, with_text = run(
         dsn=args.dsn or _resolve_dsn(),
-        platforms=args.platform or PLATFORMS,
+        platforms=args.platform or (),  # no --platform: every platform (no filter), #3180
         limit=args.limit,
         min_interval=args.min_interval,
         dry_run=args.dry_run,

@@ -59,6 +59,24 @@ The first command re-reads the last 60 days, so an agenda amended after it was f
 already landed and unchanged are skipped. Report the meetings found (and the newest meeting date) and the texts
 extracted. If CivicClerk answers 403 or 429, stop this step and report it; don't retry harder.
 
+## 1b. Upcoming meetings from every known meeting portal (#3180)
+
+"Coming up" on the home page needs meetings dated today or later, with their agendas. Read every known meeting portal
+(`bronze_jurisdiction_meeting_source`, on a platform that has a reader) for the last 14 days and everything scheduled,
+then read the new agendas' text:
+
+```bash
+nohup .venv/bin/python -m scrapers.platforms.run --known-sources --since "$(date -d '-14 days' +%F)" --apply \
+  > logs/nightly-portals-$(date +%F).log 2>&1 &
+# when it finishes:
+nohup .venv/bin/python -m scrapers.platforms.doctext --min-interval 1 > logs/nightly-doctext-$(date +%F).log 2>&1 &
+```
+
+The first command needs `SURVEY_DATABASE_URL` (or `OPEN_NAVIGATOR_DATABASE_URL`) set to the local warehouse; never a
+Neon URL. It takes about 3 hours for ~1,400 portals, one request at a time per host. A portal that answers 403 or 429 is
+recorded as blocked and not retried. Report the summary's `upcoming_meetings`, `upcoming_with_agenda_url`,
+`upcoming_governments` and the portals by status. Step 4's `tag:serving` build rebuilds `topic_upcoming` from them.
+
 ## 2. Data center sites (Epoch AI, CC BY 4.0)
 
 ```bash
@@ -357,6 +375,7 @@ Then say whether https://www.communityone.com/data-centers?state=AL&city=Tuscalo
 A few lines, plain words, full links:
 
 - one line per step: what ran and the counts;
+- upcoming meetings found, how many have an agenda, and the places they're in (step 1b);
 - news: the GDELT files read and the stories kept, or why it read none;
 - YouTube blocks, and what to fix (cookies, VPN, Webshare);
 - Gemini cost or the count of videos analyzed;
