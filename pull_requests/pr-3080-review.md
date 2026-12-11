@@ -235,11 +235,33 @@ no run was started. Three verifiers then re-checked the head at 43aaca694 agains
 | privacy | A full name (optional middle initial) opening a non-official's quote, after an optional filler word, before `,` `.` or `:` is cut to "First L." with no heard name needed; a one-word heard name is a first name ("Jane Doe" -> "Jane D."), still a surname after a title | the round-4 tests in `test_pass2_review.py`, with false positives (City Council, Tuscaloosa County, Mr. Chairman, Data Centers, Public Works) and official/staff quotes unchanged. On the 193 kept quotes on disk (104 shown), none changes: no real quote opens with a capitalised pair, and the one one-word heard name isn't followed by a surname |
 | outcome-and-labels | `votes` not a list, a vote not an object, and two votes on one item that disagree each record a problem and escalate; disagreeing votes leave the item `unclear` | four new tests in `test_meeting_pass2.py`. Offline on 72 saved answers: one Haiku answer (`lyDaKVSvZD8`, I8: unclear vs passed) would now escalate |
 
+### Final gaps (2026-12-10)
+Fixed in this round (6f9bfc615, all 1087 tests pass offline on fakes, no paid call, no run):
+- **Cost cap (finding 1).** `PendingRequests` lists only unsettled ids, so a dropped-and-retried POST stays counted
+  at its worst case once the retry settles. A slice over its reserved worst case stops the run (exit 4, batch status
+  `stopped_over_worst_case`). Standalone `analyze` counts the video's earlier spend. The verifier ran 384 fake-API
+  runs over every drop pattern of the first 6 POSTs, plus crash and rerun cases: the cap held in all of them and
+  `spent_on_disk` never fell below the bill. Not refuted.
+- **Privacy on the review page (finding 3).** A full name opening a non-official's quote is cut to "First L." with no
+  heard name needed, and a one-word heard name is treated as a first name. The common shapes are closed; on the 193
+  kept quotes on disk nothing changes. Refuted only on rarer shapes (minor).
+- **Outcomes (finding 4).** A `votes` that is not a list, a vote that is not an object, and two votes on one item that
+  disagree each record a problem and escalate; the item becomes `unclear`. Refuted only on documentation (minor).
+
+Left for follow-up, each an `action-item` issue linked here:
+- #3082 rarer name shapes the review-page cut misses (no punctuation, dash, middle name, suffix, title, possessive,
+  heard-name forms) and titles or stock phrases it cuts by mistake (privacy verdict, minor).
+- #3083 say why two real outcomes on one item (amendment then main motion) go to Sonnet and review; `lyDaKVSvZD8`
+  I8 waits on the owner for a paid rerun (outcomes verdict, minor).
+- #3084 cost-cap edges not reachable with real timing: same-second rerun overwrites the pending file, an incomplete
+  slice skips the worst-case stop, the stop does not hold across a rerun, `smoke` ignores earlier spend (cost-cap
+  verdict, not refuted, minor).
+- #3085 served quotes from public speakers need a name filter in dbt before `public` in #3076's marts. The regex on
+  the review page is for a local page only and is not enough for a served path.
+
+No blocking refutation remains: every verifier verdict is minor, and nothing in this PR is served or starts a paid run.
+
 ## Verdict
-approve-with-nits (updated 2026-12-10, after the fixes above). Merging still adds code only: nothing is served and no
-paid run starts. Findings 2, 5 and 6 and all four nits are fixed. Findings 1, 3 and 4 are mostly fixed, but each still
-has a confirmed gap (see the re-check table):
-- the pending-id bug in `PendingRequests.settled()` (finding 1) must be fixed before the next paid batch;
-- the opening-name and one-word heard-name leaks (finding 3) must be fixed before the review page is shared;
-- the duplicate or malformed vote notes (finding 4) can follow.
-Fix each on this branch before merge, or open an `action-item` issue for it and link it from the PR.
+approve-with-nits (updated 2026-12-10, final round at 6f9bfc615). All findings are fixed or reduced to minor gaps,
+and each gap left has an `action-item` issue (#3082, #3083, #3084, #3085). Merging adds code only: nothing is served
+and no paid run starts. #3085 must land with #3076, before any Pass 2 quote reaches `public`.
