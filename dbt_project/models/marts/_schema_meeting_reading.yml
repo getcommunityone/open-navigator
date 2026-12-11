@@ -524,16 +524,18 @@ models:
       - name: text
         description: >
           The turn text the public view serves (#3085 name filter): contact details removed, heard private names cut
-          to "First L."; null when held back.
+          to "First L.", and since #3191 the words the filter can't prove safe replaced by "[name]"; null when held back.
         data_type: text
       - name: text_filter
         description: >
-          What the name filter did: official (an official or staff turn), kept, cut (a heard name shortened to
-          "First L."), held_back (a capitalised word or run the filter cannot prove safe, or no text; text null).
+          What the name filter did: redacted (#3191; the words the filter could not prove safe are served as "[name]",
+          the rest of the turn kept; any role), official (an official or staff turn, nothing redacted), kept, cut (a heard
+          name shortened to "First L."), held_back (the filter can't tell which words are the name, the redacted text
+          fails the check again, or no text; text null).
         data_type: text
         constraints:
           - type: not_null
-        tests: [{accepted_values: {values: ['official', 'kept', 'cut', 'held_back']}}]
+        tests: [{accepted_values: {values: ['official', 'kept', 'cut', 'redacted', 'held_back']}}]
       - name: jurisdiction_id
         description: "The government the recording is attached to (FK to jurisdictions); null when none."
         data_type: text

@@ -5,7 +5,8 @@
 -- are never served. The allowlist is the real Alabama one, the meeting's body is "Tuscaloosa City Council", the roster
 -- and heard official names are Sam Smith. Heard private names: Jane Doe.
 -- A row returned is a leak (a held-back turn that would be served, served text that still holds the name, a private
--- speaker shown by full name), a plain civic turn held back wrongly, or a role mapped wrongly.
+-- speaker shown by full name), a plain civic turn held back wrongly, or a role mapped wrongly. Since #3191 the served
+-- text is the redacted one: a turn that may not be served whole must come out redacted or held back, never unchanged.
 
 with {{ mr_state_allow_ctes() }},
 
@@ -79,13 +80,25 @@ judged as (
         (
             nullif(trim(coalesce(r.turn_text, '')), '') is null
             or {{ mr_turn_text_unsafe('r.cut_text', "r.role in ('official', 'staff')", 'r.words', 'r.extra', 'r.names', "'Tuscaloosa City Council'") }}
-        ) as unsafe
+        ) as unsafe,
+        -- the text the mart serves since #3191: the doubtful name words become "[name]" (null: held back whole)
+        case when nullif(trim(coalesce(r.turn_text, '')), '') is not null then
+            {{ mr_turn_text_redact('r.cut_text', "r.role in ('official', 'staff')", 'r.words', 'r.extra', 'r.names', "'Tuscaloosa City Council'") }}
+        end as served,
+        -- the mart passes official_words (safe words || official extras, built once per meeting): same result
+        case when nullif(trim(coalesce(r.turn_text, '')), '') is not null then
+            {{ mr_turn_text_redact('r.cut_text', "r.role in ('official', 'staff')", 'r.words', 'r.extra', 'r.names', "'Tuscaloosa City Council'", 'r.words || r.extra') }}
+        end as served_mart
     from run as r
 )
 
 select case_name, cut_text, unsafe, role, display
 from judged
 where (not unsafe and cut_text ilike '%' || must_not_contain || '%' and must_not_contain <> 'zzz')
+   or (served is not null and must_not_contain <> 'zzz' and served ilike '%' || must_not_contain || '%')
+   or (must_be_served and served is distinct from cut_text)
+   or served is distinct from served_mart
+   or (not must_be_served and nullif(trim(coalesce(turn_text, '')), '') is not null and served is not distinct from cut_text)
    or (unsafe and must_be_served)
    or (not unsafe and not must_be_served)
    or role is distinct from want_role

@@ -113,12 +113,12 @@ schema:
     name: text
     logicalType: string
     physicalType: text
-    description: 'The turn text the public view serves (#3085 name filter): contact details removed, heard private names cut to "First L."; null when held back.'
+    description: 'The turn text the public view serves (#3085 name filter): contact details removed, heard private names cut to "First L.", and since #3191 the words the filter can''t prove safe replaced by "[name]"; null when held back.'
   - id: text_filter
     name: text_filter
     logicalType: string
     physicalType: text
-    description: 'What the name filter did: official (an official or staff turn), kept, cut (a heard name shortened to "First L."), held_back (a capitalised word or run the filter cannot prove safe, or no text; text null).'
+    description: 'What the name filter did: redacted (#3191; the words the filter could not prove safe are served as "[name]", the rest of the turn kept; any role), official (an official or staff turn, nothing redacted), kept, cut (a heard name shortened to "First L."), held_back (the filter can''t tell which words are the name, the redacted text fails the check again, or no text; text null).'
     required: true
     quality:
     - type: library
@@ -128,6 +128,7 @@ schema:
         - official
         - kept
         - cut
+        - redacted
         - held_back
       mustBe: 0
       dimension: conformity
