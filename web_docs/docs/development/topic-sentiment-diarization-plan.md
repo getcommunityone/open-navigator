@@ -462,8 +462,14 @@ The comparison transcripts are used to:
   next run. A slice that ends without completing has its final state saved as `…-ended.json` and is priced from its
   usage (one did: an `incomplete` slice wrote 65,532 tokens under the old 65,536 cap, $0.12, and before this fix was on disk only in a poll
   trace, which real spend on disk now also reads). A standalone `transcribe` counts the video's earlier spend against
-  `--cap-usd`, and `smoke` cuts the video at `--minutes` with `end_offset`, as its worst case assumes. A Claude call
-  that fails with no usage, unless the API refused it with a status, is counted at its worst case.
+  `--cap-usd`, and `smoke` cuts the video at `--minutes` with `end_offset`, as its worst case assumes.
+- **Claude calls are held on disk too (12-10, #3080 review).** Each Pass 2 call writes a `pass2-…-<model>-pending.json`
+  at its worst case (the prompt plus the 16,000-token output cap) before it goes out, settles it with its cost when the
+  call ends, and drops it once the report is saved. A kill during the Sonnet re-run therefore leaves the paid Haiku
+  call and the Sonnet worst case counted for the next run. The client sends with `max_retries=0`: only a request the
+  API refused with an error status before any output (429 or 5xx) is retried, which costs nothing. A call that fails
+  with no usage is counted at its worst case, and that includes an error event in the middle of a streamed reply,
+  which the SDK raises as a status error on the 200 response.
 - **Pricing.** Rates come from `llm/usage/prices.yaml` only. The Interactions API reports a YouTube URL's input as one
   `video` count (frames and soundtrack together; no `audio` count in any of the 199 saved replies), and at `fps` 0.05
   it is nearly all soundtrack, so `video` tokens are priced at the audio rate ($0.50 per million interactive), the
@@ -501,8 +507,11 @@ The comparison transcripts are used to:
   and withdrawn stand as stated. A vote on an item the answer doesn't list is also a problem. Re-checked offline on the
   60 saved answers (pilot, Athens, Alabama): none contradicts its tally, so no stored result changes.
 - **Review page names.** In quotes from anyone but officials and staff, a self-introduced full name ("my name is Jane
-  Doe", "I'm Jane Doe", "this is Jane Doe", "Jane Doe, 123 ...") and the turn's heard name become "First L.". Topic
-  chips use the names in `curated_topics.csv`.
+  Doe", "I'm Jane Doe", "Good evening, Jane Doe from ...", "Mr. Chairman, Jane Doe, ...", "Jane Doe, 123 ...", "Jane
+  Doe speaking"), a name the speaker gives someone else ("my neighbor Jane Doe"), and the turn's heard name become
+  "First L."; a child's full name and a spelled-out name are removed, and so are 7-digit phone numbers and "I live at
+  1234 Elm". It is a pattern rule (`shorten_names` lists the patterns), so an unusual introduction can still get
+  through. Topic chips use the names in `curated_topics.csv`.
 - **Model: Claude Haiku 5.5 (owner, 2026-12-10).** Pass 2 is reading and quoting from text we already hold, which
   Haiku does well and cheaply. A meeting goes to Sonnet 5.5 only when Haiku's answer fails a check made in code: a side
   quote not found in its turn (G7), a summary that contradicts the votes (G13), or JSON that doesn't parse. The pilot

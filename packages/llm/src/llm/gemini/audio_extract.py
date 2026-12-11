@@ -640,31 +640,34 @@ class InteractionEnded(RuntimeError):
 
 
 class PendingRequests:
-    """Requests sent for one slice that may have been billed and have no saved reply yet, kept on disk.
+    """Requests that may have been billed and have no saved reply yet, kept on disk (Gemini slices, Claude calls).
 
-    The file is written before the request goes out and removed once each request is settled: its reply (or final
-    state) is saved, or the API refused it. Whatever is left, after a timed-out poll, a dropped POST that was retried,
-    a crash or a reboot, :func:`spent_on_disk` counts at the worst case, so a rerun can't pay for the same slice again
-    out of the same cap."""
+    The file is written before the request goes out. A request is settled once its reply (or final state) is saved,
+    or the API refused it. Whatever is left, after a timed-out poll, a dropped POST that was retried, a crash or a
+    reboot, :func:`spent_on_disk` counts at the worst case, so a rerun can't pay for the same request again out of the
+    same cap. A Claude call has nothing on disk that prices it until the Pass 2 report is written, so it is settled
+    with its cost (``paid_usd``), which stays in the file until the report is saved and :meth:`clear` drops it."""
 
     def __init__(self, path: Path, worst_usd: float) -> None:
         self.path = path
         self.worst_usd = worst_usd
         self.requests = 0
+        self.paid_usd = 0.0
         self.interaction_ids: list[str] = []
 
     @property
     def usd(self) -> float:
-        return self.requests * self.worst_usd
+        return self.requests * self.worst_usd + self.paid_usd
 
     def _save(self) -> None:
-        if self.requests > 0:
+        if self.requests > 0 or self.paid_usd > 0:
             self.path.write_text(
                 json.dumps(
                     {
                         "worst_usd_per_request": self.worst_usd,
                         "requests": self.requests,
                         "interaction_ids": self.interaction_ids,
+                        "paid_usd": round(self.paid_usd, 6),
                         "usd": round(self.usd, 6),
                     },
                     indent=1,
@@ -684,9 +687,17 @@ class PendingRequests:
             self.interaction_ids.append(str(interaction_id))
             self._save()
 
-    def settled(self) -> None:
-        """One request is accounted for: its reply or final state is saved, or the API refused it."""
+    def settled(self, paid_usd: float = 0.0) -> None:
+        """One request is accounted for: its reply or final state is saved, or the API refused it.
+
+        ``paid_usd`` is what it cost when nothing else on disk records that yet (a Claude call before its report)."""
         self.requests = max(self.requests - 1, 0)
+        self.paid_usd += max(float(paid_usd or 0), 0.0)
+        self._save()
+
+    def clear(self) -> None:
+        """Everything here is now recorded elsewhere (the Pass 2 report is saved): drop the file."""
+        self.requests, self.paid_usd = 0, 0.0
         self._save()
 
 
@@ -1241,7 +1252,8 @@ def _gemini_saved_states(out_dir: Path) -> list[Path]:
 
 
 def pending_on_disk(video_ids: Sequence[str], seen: set[str] | None = None) -> float:
-    """Dollars of requests that may have been billed with no saved reply (``*-pending.json``), each at its worst case.
+    """Dollars of requests that may have been billed with no saved reply (``*-pending.json``), each at its worst case,
+    plus Claude calls settled with their cost (``paid_usd``) whose Pass 2 report isn't saved yet.
 
     A request whose interaction id is in ``seen`` (its reply was saved but the file not yet settled) is not counted."""
     total = 0.0
@@ -1252,6 +1264,7 @@ def pending_on_disk(video_ids: Sequence[str], seen: set[str] | None = None) -> f
                 ids = [i for i in rec.get("interaction_ids") or [] if i in (seen or set())]
                 left = max(int(rec.get("requests") or 0) - len(ids), 0)
                 total += left * float(rec.get("worst_usd_per_request") or 0)
+                total += float(rec.get("paid_usd") or 0)  # a settled Claude call, report not yet written
             except (OSError, ValueError, TypeError) as err:
                 # an unreadable reservation can't be priced, and a cap never guesses low: refuse to go on
                 raise RuntimeError(f"unreadable pending request file {f}: {err}") from err
@@ -1510,6 +1523,25 @@ def run_compare(ns: argparse.Namespace) -> int:
     return 0 if metrics["passed"] else 1
 
 
+#: Statuses a Claude request is retried on. Each was refused before any output (not billed), so a retry adds nothing to
+#: what the call can cost. The client is built with ``max_retries=0``: the SDK's own retries would also resend after
+#: a dropped connection or a timeout, which may have been billed, and nothing here would count them.
+CLAUDE_RETRY_STATUSES = frozenset({429, 500, 502, 503, 504, 529})
+CLAUDE_RETRIES = 2
+CLAUDE_RETRY_WAIT_S = 10.0
+
+
+def _refused_before_output(err: BaseException) -> bool:
+    """True when the API refused a request with an HTTP error status, before any output (not billed).
+
+    An ``error`` event inside a streamed reply (``overloaded_error`` part way through an answer) is raised by the SDK
+    as an ``APIStatusError`` too, but on the 200 response the stream came on: tokens may have been generated, so it is
+    not a refusal."""
+    import anthropic
+
+    return isinstance(err, anthropic.APIStatusError) and getattr(err, "status_code", None) != 200
+
+
 def _claude_attempt(
     client: Any,
     model: str,
@@ -1520,6 +1552,7 @@ def _claude_attempt(
     ns: argparse.Namespace,
     reply_path: Path,
     prompt_tokens: int = 0,
+    pending: PendingRequests | None = None,
 ) -> dict:
     """One Pass 2 call on Claude and its code checks.
 
@@ -1527,10 +1560,13 @@ def _claude_attempt(
     never lost. A bad answer (refusal, cut off, empty, wrong shape) doesn't raise: the checks say what failed. An API
     error (credit, auth, network, rate limit) is returned in ``api_error`` for the caller to stop on.
 
-    A call that failed with no usage may still have been billed (a stream dropped mid-answer), unless the API
-    refused it with a status (402, 429, 5xx: not run). It is then counted at its worst case
-    (``estimate_usd(model, prompt_tokens)``, ``cost_estimated``), so the report, and ``spent_on_disk`` after it,
-    never record $0 for it."""
+    A request the API refused with an error status (402, 429, 5xx, before any output) was not run and costs nothing;
+    a 429 or 5xx is retried up to ``CLAUDE_RETRIES`` times. Any other failure with no usage may have been billed (a
+    stream dropped or an error event mid-answer) and is counted at its worst case (``estimate_usd(model,
+    prompt_tokens)``, ``cost_estimated``), so the report, and ``spent_on_disk`` after it, never record $0 for it.
+
+    ``pending`` holds the request on disk at its worst case while it is out, and is settled with its cost once the
+    call ends, so a crash or kill before the report is written still leaves it counted (:func:`spent_on_disk`)."""
     import anthropic
 
     from llm.claude import meeting_pass2 as p2
@@ -1539,27 +1575,50 @@ def _claude_attempt(
 
     text, usage, error, api_error = "", None, None, None
     refused = False
-    try:
-        result = call_claude_analysis(
-            model=model,
-            system=system,
-            user_text=user_text,
-            max_tokens=p2.MAX_OUTPUT_TOKENS,
-            effort=ns.effort,
-            cache=False,
-            client=client,
-        )
-        text, usage = result.text, result.usage
-    except anthropic.APIError as err:
-        api_error = f"{type(err).__name__}: {getattr(err, 'message', err)}"
-        error = api_error
-        refused = isinstance(err, anthropic.APIStatusError)
-    except Exception as err:  # noqa: BLE001 - refusal, truncation or empty answer: record it and let the checks fail
-        error = f"{type(err).__name__}: {err}"
-        usage = getattr(err, "usage", None)
-        text = getattr(err, "text", "") or ""
+    for try_no in range(CLAUDE_RETRIES + 1):
+        if pending is not None:
+            pending.sent()
+        refused = False
+        try:
+            result = call_claude_analysis(
+                model=model,
+                system=system,
+                user_text=user_text,
+                max_tokens=p2.MAX_OUTPUT_TOKENS,
+                effort=ns.effort,
+                cache=False,
+                client=client,
+            )
+            text, usage = result.text, result.usage
+        except anthropic.APIError as err:
+            api_error = f"{type(err).__name__}: {getattr(err, 'message', err)}"
+            error = api_error
+            refused = _refused_before_output(err)
+            if refused and pending is not None:
+                pending.settled()  # refused: not run, not billed
+            if (
+                refused
+                and getattr(err, "status_code", None) in CLAUDE_RETRY_STATUSES
+                and try_no < CLAUDE_RETRIES
+            ):
+                logger.warning("{} refused ({}); retrying", model, api_error)
+                time.sleep(CLAUDE_RETRY_WAIT_S * (try_no + 1))
+                text, usage, error, api_error = "", None, None, None
+                continue
+        except Exception as err:  # noqa: BLE001 - refusal, truncation or empty answer: record it and let the checks fail
+            error = f"{type(err).__name__}: {err}"
+            usage = getattr(err, "usage", None)
+            text = getattr(err, "text", "") or ""
+        break
     if text:
         reply_path.write_text(text)
+    cost = p2.cost_usd(model, usage)
+    estimated = cost is None and error is not None and not refused
+    if estimated:
+        cost = p2.estimate_usd(model, prompt_tokens)
+    if pending is not None and not refused:
+        # its cost now (actual, or worst case when unknown): stays on disk until the report records it
+        pending.settled(cost if cost is not None else pending.worst_usd)
     try:
         record_llm_call(
             provider="anthropic",
@@ -1578,10 +1637,6 @@ def _claude_attempt(
         if not error
         else p2.Pass2Check(parsed=False, parse_error=error)
     )
-    cost = p2.cost_usd(model, usage)
-    estimated = cost is None and error is not None and not refused
-    if estimated:
-        cost = p2.estimate_usd(model, prompt_tokens)
     return {
         "model": model,
         "text": text,
@@ -1624,10 +1679,11 @@ def run_analyze(ns: argparse.Namespace) -> int:
         meeting_date=ns.date,
         transcript=p2.render_transcript(turns),
     )
-    client = anthropic.Anthropic(max_retries=2)
+    # no SDK retries on the paid call (see CLAUDE_RETRY_STATUSES); counting tokens is free, so it may retry
+    client = anthropic.Anthropic(max_retries=0)
     try:
         tokens = guard_prompt_length(
-            client,
+            anthropic.Anthropic(max_retries=2),
             model=ns.model,
             system=system,
             user_text=user_text,
@@ -1659,10 +1715,17 @@ def run_analyze(ns: argparse.Namespace) -> int:
     out_dir = _cache_dir(ns.video_id)
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
 
+    held: list[PendingRequests] = []
+
     def attempt(model: str) -> dict:
         reply = out_dir / f"{p2.PROMPT_VERSION}-{stamp}-{model}-reply.txt"
+        pending = PendingRequests(
+            out_dir / f"{p2.PROMPT_VERSION}-{stamp}-{model}-pending.json",
+            p2.estimate_usd(model, tokens),
+        )
+        held.append(pending)
         return _claude_attempt(
-            client, model, system, user_text, turns, slugs, ns, reply, tokens
+            client, model, system, user_text, turns, slugs, ns, reply, tokens, pending
         )
 
     attempts = [attempt(ns.model)]
@@ -1719,6 +1782,8 @@ def run_analyze(ns: argparse.Namespace) -> int:
     }
     report_path = out_dir / f"{p2.PROMPT_VERSION}-{stamp}-report.json"
     report_path.write_text(json.dumps(report, indent=1, ensure_ascii=False))
+    for pending in held:  # the report now records every attempt's cost
+        pending.clear()
     ns.result = report
     brief = {
         k: report[k]

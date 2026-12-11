@@ -185,3 +185,71 @@ def test_collect_shortens_a_public_speakers_name_and_keeps_an_officials(
         "My name is Tracy E. and I am against this",
     ]
     assert all(s["topic"] == "Data centers" for s in rec["sides"])
+
+
+@pytest.mark.parametrize(
+    ("quote", "expected"),
+    [
+        # privacy refutation (12-10): greetings and openings before a name, with no heard name for the turn
+        ("Good evening, Jane Doe from Cottondale.", "Good evening, Jane D. from Cottondale."),
+        ("Jane Doe from District 4.", "Jane D. from District 4."),
+        ("Hi everybody, Jane Doe, I've lived in Northport 30 years.",
+         "Hi everybody, Jane D., I've lived in Northport 30 years."),
+        ("Mr. Chairman, Jane Doe, I oppose this.", "Mr. Chairman, Jane D., I oppose this."),
+        ("Good evening. Jane Doe. I oppose the rezoning.", "Good evening. Jane D. I oppose the rezoning."),
+        ("Name: Jane Doe.", "Name: Jane D."),
+        ("Name, Jane Doe. Address, 12 Elm Street.", "Name, Jane D. Address, [address removed]."),
+        ("Hello Jane Doe from Northport.", "Hello Jane D. from Northport."),
+        # other introductions
+        ("Hi, Jane Doe speaking.", "Hi, Jane D. speaking."),
+        ("I go by Jane Doe.", "I go by Jane D."),
+        ("They call me Jane Doe.", "They call me Jane D."),
+        ("Jane Doe is my name.", "Jane D. is my name."),
+        ("My name is Jane, and my last name is Doe.", "My name is Jane, and my last name is D."),
+        # a name before an address joined by more than a comma
+        ("Jane Doe. 1234 Elm Street.", "Jane D. [address removed]."),
+        ("Jane Doe; 1234 Elm Street.", "Jane D.; [address removed]."),
+        ("Jane Doe of 1234 Elm Street.", "Jane D. of [address removed]."),
+        ("Jane Doe at 1234 Elm Street.", "Jane D. at [address removed]."),
+        ("Jane Doe - 1234 Elm Street.", "Jane D. - [address removed]."),
+        # a surname repeated after the cut name
+        ("I'm Jane Doe, J. Doe.", "I'm Jane D., J. D."),
+        ("I'm Jane Doe and Ms. Doe is me.", "I'm Jane D. and Ms. D. is me."),
+        # other private people a speaker names; a child's full name goes whole
+        ("My neighbor Jane Doe agrees.", "My neighbor Jane D. agrees."),
+        ("My husband John Doe and I oppose it.", "My husband John D. and I oppose it."),
+        ("My son John Doe goes to Central.", "My son [name removed] goes to Central."),
+        # contact details
+        ("I live at 1234 Elm.", "I live at [address removed]."),
+        ("I live at 45 Riverside.", "I live at [address removed]."),
+        ("call me at 555-1234", "call me at [phone removed]"),
+        ("J-A-N-E D-O-E", "[spelled name removed]"),
+    ],
+)
+def test_names_and_contacts_the_second_rule_leaked_are_cut(quote, expected):
+    assert pr.private_quote(quote, "public", None) == expected
+
+
+@pytest.mark.parametrize(
+    "quote",
+    [
+        "I go to Holy Spirit Catholic Church every week.",
+        "This is Holy Spirit Catholic Church",
+        "This is Public Comment time",
+        "I'm Pro Life",
+        "I am Black Lives Matter.",
+        "This is Christmas Eve.",
+        "I'm with Catholic Charities.",
+        "This is Wednesday Night Bible study.",
+        "Last year 300 Main Street businesses closed",
+        "Section 12 Main Street plan",
+        "Resolution 123-2024 passed.",
+        "Thank you, Mayor Marks.",
+        "Good evening, Commissioners. I oppose this.",
+        "Good evening, Tuscaloosa County.",
+        "Hi, I'm with the Sierra Club.",
+        "I live on Elm Street.",
+    ],
+)
+def test_ordinary_text_the_wider_rules_must_leave_alone(quote):
+    assert pr.private_quote(quote, "public", None) == quote
