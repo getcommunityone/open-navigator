@@ -67,6 +67,70 @@
 {%- endmacro %}
 
 
+{#- Calendar and caption words (#3187). These are never on the allowlist: April, May and June are given names. They are
+    safe only inside a date or time, decided per token in mr_unsafe_capitals, and a safe one is taken out of the check
+    (it ends a run like a comma). -#}
+{% macro mr_month_words() -%}
+{{ return(['january','february','march','april','may','june','july','august','september','october','november','december']) }}
+{%- endmacro %}
+
+{% macro mr_weekday_words() -%}
+{{ return(['monday','tuesday','wednesday','thursday','friday','saturday','sunday']) }}
+{%- endmacro %}
+
+{#- Words that may stand capitalised right before a date month ("Since May 5th", "On April 28th"). None is a name; each is
+    safe only in that place. -#}
+{% macro mr_date_lead_words() -%}
+{{ return(['on','in','of','by','from','to','at','as','for','this','today','tonight','now','since','until','till',
+  'through','before','after','last','next','every','each','during','starting','beginning','ending','effective']) }}
+{%- endmacro %}
+
+{#- Abbreviated titles: a month after "Mrs." is a surname ("Mrs. May 5 times"), not a date. -#}
+{% macro mr_title_abbrev_words() -%}
+{{ return(['mr','mrs','ms','miss','mx','dr','rev','fr','st','hon','prof','sen','rep','gov','lt','sgt','capt','col','gen','jr','sr']) }}
+{%- endmacro %}
+
+{#- Spelled day ordinals, lower case, that may follow a month ("May first"). -#}
+{% macro mr_ordinal_words() -%}
+{%- set units = ['first','second','third','fourth','fifth','sixth','seventh','eighth','ninth'] -%}
+{%- set out = units + ['tenth','eleventh','twelfth','thirteenth','fourteenth','fifteenth','sixteenth','seventeenth',
+  'eighteenth','nineteenth','twentieth','thirtieth','thirty-first'] -%}
+{%- for u in units -%}{%- do out.append('twenty-' ~ u) -%}{%- endfor -%}
+{{ return(out) }}
+{%- endmacro %}
+
+{#- The only words a bracketed or parenthesised caption tag may hold ("[Music]", "(Applause)", "[Speaking Spanish]").
+    A bracket with any other word in it ("[Jane Doe]") is not a tag and is checked like the rest of the quote. Words that
+    are also surnames (Cross, Talk, End, Sound, Static, Gavel ...) are left out on purpose. A few left in (Music,
+    Silence, Cheers) are rare surnames: they stay safe only because a tag inside a quote becomes mr_tag_mark(), which
+    never makes the word before it a sentence opener. Keep that guard if this changes. -#}
+{% macro mr_caption_tag_words() -%}
+{{ return(['music','musical','playing','plays','applause','applauding','clapping','laughter','laughing','laughs',
+  'cheering','cheers','inaudible','unintelligible','indistinct','crosstalk','chatter','silence','foreign','speaking',
+  'spanish','language','coughing','coughs','beeping','upbeat','instrumental','singing','no','audio','and']) }}
+{%- endmacro %}
+
+{#- The mark a caption tag inside a quote becomes in the check text (a private-use character, never served). -#}
+{% macro mr_tag_mark() -%}chr(57352){%- endmacro %}
+
+{#- The text the capitals check reads (never served): caption tags taken out, and "9:41 A.M." written "9:41 AM".
+    A tag that opens the quote is dropped, so the words after it are read as the quote's start ("[Music] Welcome
+    everyone."). Any other tag becomes mr_tag_mark(), which the check skips when it groups runs, so the words on both
+    sides still join into one run ("Jane [Applause] Doe" is held back), and which is not a lower-case word, so the word
+    before it never becomes a safe sentence opener ("Jane (Inaudible) said" stays held back, review of #3187).
+    Dropping the dots of A.M. can only make a following word fail its sentence-opener test, never pass it. -#}
+{% macro mr_check_text(expr) -%}
+{%- set tagw = mr_caption_tag_words() | join('|') -%}
+{%- set p_tag -%}(?:\[|\()\s*(?:{{ tagw }})(?:[\s,&/-]+(?:{{ tagw }}))*\s*(?:\]|\)){%- endset -%}
+{%- set p_lead_tag -%}^\s*(?:{{ p_tag }}\s*)+{%- endset -%}
+{%- set p_ampm -%}([0-9]\s*[AaPp])\.\s?([Mm])\.?{%- endset -%}
+regexp_replace(regexp_replace(regexp_replace({{ expr }},
+  '{{ p_lead_tag }}', '', 'i'),
+  '{{ p_tag }}', ' ' || {{ mr_tag_mark() }} || ' ', 'gi'),
+  '{{ p_ampm }}', '\1\2', 'g')
+{%- endmacro %}
+
+
 {#- Contact details out of a quote: email, phone, street address. -#}
 {% macro mr_scrub(expr) -%}
 {%- set p_email -%}[[:alnum:]._%+-]+@[[:alnum:].-]+\.[[:alpha:]]{2,}{%- endset -%}
@@ -123,6 +187,9 @@ regexp_replace({{ e11 }}, '(\s[[:upper:]]\.)\.+', '\1', 'g')
           "Virginia Washington" fails (two state names, no proof); "Margaret Allen District" fails (margaret allen is
           not a government); "Tuscaloosa City Council" passes (tuscaloosa is a government).
     Commas, colons, semicolons, dashes, digits, brackets, slashes, ampersands and quotes all end a run, and a word before one is not sentence-initial-safe ("Mary, I live ...").
+    Dates, times and caption tags (#3187): the check reads mr_check_text(expr) (caption tags such as "[Music]" taken out),
+    and a month inside a date, AM/PM after a clock time and a capitalised ordinal suffix are out of the check (see the
+    cal CTE); a tag inside the quote is a mark that does not split a run. A month that is not provably in a date is checked like any other word, so "April Jones" is held back.
 -#}
 {% macro mr_unsafe_capitals(expr, words, names, place_text, name_words=none) -%}
 {%- set nw = name_words if name_words else 'array[]::text[]' -%}
@@ -136,20 +203,70 @@ regexp_replace({{ e11 }}, '(\s[[:upper:]]\.)\.+', '\1', 'g')
 {%- set strongproof = mr_run_proof_words() | reject('in', mr_street_proof_words()) | map('tojson') | join(',') | replace('"', "'") -%}
 {%- set civic = (mr_civic_words() + mr_run_proof_words()) | map('tojson') | join(',') | replace('"', "'") -%}
 {%- set phrases = mr_civic_phrases() | map('tojson') | join(',') | replace('"', "'") -%}
+{%- set month_list = mr_month_words() | map('tojson') | join(',') | replace('"', "'") -%}
+{%- set weekday_list = mr_weekday_words() | map('tojson') | join(',') | replace('"', "'") -%}
+{%- set lead_list = mr_date_lead_words() | map('tojson') | join(',') | replace('"', "'") -%}
+{%- set title_list = mr_title_abbrev_words() | map('tojson') | join(',') | replace('"', "'") -%}
+{%- set ordinal_list = mr_ordinal_words() | map('tojson') | join(',') | replace('"', "'") -%}
 exists (
     with tok as (
         select _m.t[1] as w, _m.i
-        from regexp_matches({{ expr }}, '{{ tokpat }}', 'g') with ordinality as _m(t, i)
+        from regexp_matches({{ mr_check_text(expr) }}, '{{ tokpat }}', 'g') with ordinality as _m(t, i)
     ),
     nb as (
         select _t.i, _t.w,
-               lag(_t.w) over (order by _t.i)  as prev_w,
-               lead(_t.w) over (order by _t.i) as next_w
+               lag(_t.w) over (order by _t.i)     as prev_w,
+               lag(_t.w, 2) over (order by _t.i)  as prev2_w,
+               lead(_t.w) over (order by _t.i)    as next_w,
+               -- position counting no caption-tag mark, so a tag never splits a run
+               count(*) filter (where _t.w <> {{ mr_tag_mark() }}) over (order by _t.i) as j
         from tok as _t
+    ),
+    -- dates and times (#3187). A month is a date only when (1) a day number, ordinal or year follows it ("April 28th",
+    -- "May 5", "April 2026", "May first"), or a weekday stands right before it and only punctuation or the end follows
+    -- ("Tuesday, April."); and (2) nothing before it can be a first name it completes: the quote opens with it, or the
+    -- token before is a lower-case word, a mark other than . ! ?, a sentence end not after a title ("Mrs. May 5" fails),
+    -- a weekday or a date lead word ("Since May 5th"). "April Jones said", "Thank you, May Smith", "Florence May 5"
+    -- and "On Friday May Washington" stay held back. AM or PM is a time only right after a digit and before no capital
+    -- but a weekday. An ordinal suffix written in capitals ("28TH") after a digit is part of the number.
+    cal as (
+        select
+            _n.*,
+            (
+                _n.w ~ '^[[:upper:]]'
+                and lower(_n.w) = any(array[{{ month_list }}])
+                and (
+                    _n.next_w ~ '^[0-9]$'
+                    or _n.next_w = any(array[{{ ordinal_list }}])
+                    or (
+                        (lower(_n.prev_w) = any(array[{{ weekday_list }}])
+                         or (_n.prev_w = ',' and lower(_n.prev2_w) = any(array[{{ weekday_list }}])))
+                        and (_n.next_w is null or _n.next_w ~ '^[.!?,;:]$')
+                    )
+                )
+                and (
+                    _n.prev_w is null
+                    or _n.prev_w ~ '^[[:lower:]]'
+                    or (_n.prev_w !~ '^[[:alpha:]]' and _n.prev_w !~ '^[.!?]$' and _n.prev_w <> {{ mr_tag_mark() }})
+                    or (_n.prev_w ~ '^[.!?]$' and coalesce(lower(_n.prev2_w), '') <> all(array[{{ title_list }}]))
+                    or lower(_n.prev_w) = any(array[{{ weekday_list }}, {{ lead_list }}])
+                )
+            ) as is_date_month,
+            (
+                _n.w ~ '^[AP][Mm]$'
+                and _n.prev_w ~ '^[0-9]$'
+                and (_n.next_w is null or _n.next_w !~ '^[[:upper:]]' or lower(_n.next_w) = any(array[{{ weekday_list }}]))
+            ) as is_clock,
+            (_n.w ~ '^(?:S[Tt]|N[Dd]|R[Dd]|T[Hh])$' and _n.prev_w ~ '^[0-9]$') as is_ordinal_suffix
+        from nb as _n
+    ),
+    cal_next as (
+        select _c.*, coalesce(lead(_c.is_date_month) over (order by _c.i), false) as next_is_date_month
+        from cal as _c
     ),
     word as (
         select
-            _n.i, _n.w,
+            _n.i, _n.j, _n.w,
             lower(regexp_replace(_n.w, '{{ strip }}', '')) as lw,
             (
                 select coalesce(bool_and(lower(regexp_replace(_p.part, '{{ strip }}', '')) = any({{ words }})), false)
@@ -157,12 +274,18 @@ exists (
                 where _p.part ~ '^[[:upper:]]'
             ) as in_allow,
             (lower(regexp_replace(_n.w, '{{ strip }}', '')) = any(coalesce({{ nw }}, array[]::text[]))) as in_name,
-            ((_n.prev_w is null or _n.prev_w ~ '^[.!?]$') and coalesce(_n.next_w ~ '^[[:lower:]]', false) and _n.w !~ '-') as opens_ok
-        from nb as _n
+            (
+                ((_n.prev_w is null or _n.prev_w ~ '^[.!?]$') and coalesce(_n.next_w ~ '^[[:lower:]]', false) and _n.w !~ '-')
+                -- a date lead word right before a date month ("Since May 5th")
+                or (_n.next_is_date_month and lower(_n.w) = any(array[{{ lead_list }}]))
+            ) as opens_ok
+        from cal_next as _n
         where _n.w ~ '^[[:upper:]]' and _n.w !~ '^I(?:(?:''|’)(?:m|ve|ll|d))?$'
+          -- a date month, a clock AM/PM or an ordinal suffix is out of the check and ends a run (#3187)
+          and not (_n.is_date_month or _n.is_clock or _n.is_ordinal_suffix)
     ),
     islands as (
-        select _w.*, _w.i - row_number() over (order by _w.i) as grp from word as _w
+        select _w.*, _w.j - row_number() over (order by _w.i) as grp from word as _w
     ),
     run as (
         select
