@@ -2115,6 +2115,7 @@ def _submit_stage(
     effort: str,
     cap_usd: float,
     no_escalate: bool,
+    run_video_ids: Sequence[str] | None = None,
 ) -> str | None:
     """Reserve each item's worst case, create one batch and write its manifest; the batch id, or ``None`` if none.
 
@@ -2127,7 +2128,9 @@ def _submit_stage(
 
     system = p2.build_system_blocks(tier1_subquestions())
     ids = [i["video_id"] for i in items]
-    spent = spent_on_disk(ids)
+    # The cap is the whole run's: meetings that finished in an earlier stage still count.
+    run_ids = list(dict.fromkeys([*(run_video_ids or []), *ids]))
+    spent = spent_on_disk(run_ids)
     stamp = _run_stamp()
     sent: list[dict[str, Any]] = []
     for item in items:
@@ -2162,6 +2165,7 @@ def _submit_stage(
         "effort": effort,
         "cap_usd": cap_usd,
         "no_escalate": no_escalate,
+        "run_video_ids": run_ids,
         "prompt_version": p2.PROMPT_VERSION,
         "items": {i["video_id"]: {k: v for k, v in i.items() if k != "left_out"} for i in sent},
         "left_out": {i["video_id"]: i["left_out"] for i in items if i.get("left_out")},
@@ -2362,6 +2366,7 @@ def run_collect_analyze_batch(ns: argparse.Namespace) -> int:
         next_id = _submit_stage(
             anthropic.Anthropic(max_retries=0), sendable, stage=manifest["stage"] + 1,
             effort=manifest["effort"], cap_usd=cap, no_escalate=no_escalate,
+            run_video_ids=manifest.get("run_video_ids") or list(manifest["items"]),
         )
         for f, sent in zip(follow, sendable, strict=True):
             if sent.get("left_out"):  # no room under the cap: finish with what was paid for

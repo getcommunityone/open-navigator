@@ -486,3 +486,26 @@ def test_an_escalation_that_would_pass_the_cap_is_not_sent(batch):
     r = report(batch)
     assert r["stopped_at_cap"] and not r["passed"]
     assert ae.spent_on_disk(["v1"]) <= first + 0.01
+
+
+def test_a_follow_up_batch_counts_the_whole_runs_spend_against_the_cap(batch, tmp_path):
+    """Two meetings; v1 already has $0.50 on disk and finishes in stage 1, v2 fails checks and escalates. The Sonnet
+    follow-up must be checked against v1's spend too, so the cap holds (review of #3109, blocking 1)."""
+    from llm.claude import meeting_pass2 as p2
+
+    for v in ("v1", "v2"):
+        (tmp_path / v).mkdir()
+        (tmp_path / v / "transcribe-1-snapped.txt").write_text(TRANSCRIPT)
+    batch.mp.setattr(ae, "_cache_dir", lambda vid: tmp_path / vid)
+    (tmp_path / "v1" / "pass2-old-report.json").write_text(json.dumps({"cost_usd": 0.5}))
+    vids = tmp_path / "two.json"
+    vids.write_text(json.dumps([{"video_id": v, "place": "A", "state": "AL", "date": "2026-04-27"} for v in ("v1", "v2")]))
+    prefix = min(2_000, sum(len(b["text"]) for b in p2.build_system_blocks(ae.tier1_subquestions())) // 2)
+    h = p2.estimate_usd(p2.DEFAULT_MODEL, 2_000, "batch", cache_write_tokens=prefix)
+    cap = 0.5 + 2 * h + 0.001  # room for both Haiku requests, none for a Sonnet follow-up
+    assert ae.main(["analyze-batch", "--videos", str(vids), "--cap-usd", str(cap)]) == 0
+    bid = batch.fake.created[0][0]
+    batch.fake.outcomes[bid] = {"v1": ok_result("v1", GOOD), "v2": ok_result("v2", BAD)}
+    assert collect(batch, bid) == 0
+    assert len(batch.fake.created) == 1  # the Sonnet follow-up did not fit under the cap, so none was sent
+    assert ae.spent_on_disk(["v1", "v2"]) <= cap

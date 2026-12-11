@@ -177,3 +177,11 @@ follow-up stage counts the whole run against the cap.
 **request-changes.** Fix blocking 1 first: count the whole run's spend when a follow-up batch is checked against
 `--cap-usd`, and add the multi-meeting regression test. Should-fix 1 can land with it or as an action-item. The nits
 are optional. The interactive path, the pricing and the escalation-reason changes are ready as they are.
+
+## Fixes (2026-12-10)
+
+- **Blocking 1 (verified, fixed).** `_submit_stage` now takes `run_video_ids` and checks `spent_on_disk` over the whole
+  run, not just the meetings in the current stage. The manifest stores `run_video_ids` and `collect-analyze-batch`
+  passes it on to every follow-up stage (older manifests fall back to their own items). Regression test
+  `test_a_follow_up_batch_counts_the_whole_runs_spend_against_the_cap` (two meetings, v1 with $0.50 on disk, v2
+  escalating) fails without the fix and passes with it. `llm/claude/tests`: 83 passed.
