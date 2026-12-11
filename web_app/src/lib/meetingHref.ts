@@ -43,3 +43,19 @@ export function internalMeetingUrl(url: string | null | undefined): string | und
   }
   return meetingPageHref({ url, startSeconds: start })
 }
+
+/**
+ * The in-app link of a read meeting's quote or vote (#3217): an Open Publica meeting ('openpublica:<id>', read from its own
+ * recording) opens /meetings/openpublica/:id, whose page shows the recording and source links; any other id opens
+ * /meetings/video/:videoId, whose player is YouTube's. The quoted second rides along as ?t=. Null without an id.
+ */
+export function readMeetingHref(videoId: string | null | undefined, startSeconds?: number | null): string | null {
+  const id = videoId?.trim()
+  if (!id) return null
+  const t = startSeconds != null ? `?t=${startSeconds}` : ''
+  if (id.startsWith('openpublica:')) {
+    const op = id.slice('openpublica:'.length)
+    return op ? `/meetings/openpublica/${encodeURIComponent(op)}${t}` : null
+  }
+  return `/meetings/video/${encodeURIComponent(id)}${t}`
+}

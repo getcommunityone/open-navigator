@@ -456,6 +456,31 @@ The comparison transcripts are used to:
   slices, and any request that may have been billed without a reply (a dropped POST that was retried, a timed-out
   poll), each at its worst case. If the sum would pass the cap, the run stops before sending, keeps the slices already
   paid for and writes the partial transcript; a rerun reuses them. A batch stops at that meeting.
+- **OpenPublica recordings (#3217, 2026-12-11).** A meeting OpenPublica holds with no YouTube copy (`video_id`
+  `openpublica:<meeting_id>`) is read from its archive.org copy (`bronze_openpublica_meeting.video_url`). Its batch
+  entry is `{"video_id": "openpublica:<id>", "media_url", "place", "state", "date", "minutes"}`, plus `fallback_url`
+  (the government's Granicus or CivicClerk page) read only when archive.org has no copy.
+  `llm.gemini.openpublica_audio` downloads only the audio, politely: the item's smallest MP3 derivative from the
+  archive.org metadata API, under the `open-navigator` name, one request at a time; a 403, or a second 429, stops
+  the whole batch. A file ffmpeg reads remotely is checked first (same 403/429 rule; an HTML page or JSON is refused).
+  ffmpeg cuts it into the same 30-minute slices (mono 16 kHz MP3), each slice is uploaded through the Gemini Files
+  API and sent as an `audio` input with the same prompt, output cap and cost accounting, and the upload and the local
+  audio are deleted when the run ends (an upload whose request is still unresolved is kept; it expires in 48 hours). The audio is billed at 32 tokens a second, so a slice's worst case uses that
+  rate (`AUDIO_TOKENS_PER_SECOND`), not the 29 a second of a YouTube video. The YouTube path is unchanged.
+  A simple duplicate guard reads a meeting once, until #3218's `meeting_key` matching replaces it. OpenPublica's
+  dates are often wrong, so `python -m llm.gemini.openpublica_audio meetings --scores <side_vote_score.jsonl>
+  --topic-id <id> --out <file>` looks for a read YouTube meeting (a `passed`/`failed_checks` row in a progress file)
+  of the same place within 3 days of any date the meeting carries (its listed date, OpenPublica's, the spoken date,
+  the date in its title), then compares the spoken lines: the share of the shorter transcript's 6-word runs found in
+  the other (OpenPublica's transcript against the YouTube copy's Pass 1 transcript). At 0.15 or more the meeting is
+  `duplicate` and the batch skips it as `skipped_duplicate`; at 0.03 or less against every copy in the window it is
+  `unique`; anything else, or no text to compare, is `unclear` and is read last, so only when the cap allows. A date
+  alone never skips a meeting. On the 22 Alabama data-center meetings (12-11) the copies scored 0.68 to 0.75 and
+  every other pair under 0.01. One same-date YouTube meeting was a different meeting (overlap 0) while the real copy
+  was dated a day later, and one copy was missed by the exact date (the YouTube copy is dated March 4, OpenPublica
+  March 3). `load_pass2` loads them under `openpublica:<id>`;
+  `meeting_reading` places them on the government `meeting_openpublica` lists and gives the recording URL as
+  `video_url`, and the map's quote and vote links open `/meetings/openpublica/:id`, not the YouTube player.
 - **Reservations live on disk (12-10, #3080 review).** Each request is written to a `transcribe-…-pending.json` file
   before it is sent and settled once its reply or final state is saved, or the API refuses it. Real spend on disk
   counts what is left at its worst case, so a timed-out poll, a dropped POST, a crash or a reboot still counts on the
@@ -675,6 +700,7 @@ A gate that neither Gemini nor the text routes pass stays off the map.
   (see "Pass 2 cost levers" below).
 - `batch`: transcribe, compare and analyze a list of meetings under one cost cap. A rerun skips finished meetings and
   reuses saved slices, and the cap counts real spend already on disk.
+  An entry with `media_url` is an OpenPublica recording (#3217, see Pass 1 above).
 - `python -m llm.gemini.pass2_review` writes a review page of meeting moments with video links.
 
 Runs so far: the 20-meeting pilot ($2.84), Athens ($0.23) and 39 Alabama 2026 data-center meetings (39 passed, $3.63).

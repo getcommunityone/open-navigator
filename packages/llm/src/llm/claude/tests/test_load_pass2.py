@@ -57,3 +57,29 @@ def test_same_transcript_loaded_once_for_two_runs(tmp_path):
     _write(tmp_path, "20261210T235906Z")
     reports, turns, _ = lp.collect(tmp_path, include_failed=False)
     assert len(reports) == 2 and len(turns) == 2
+
+
+def test_an_openpublica_meeting_loads_under_its_openpublica_id(tmp_path):
+    """#3217: a meeting read from its OpenPublica recording keeps video_id 'openpublica:<id>', the id the scorer and the
+    marts use, from its report to its turns."""
+    vid = "openpublica:6a5d54cd439b9faf41408925"
+    d = tmp_path / vid
+    d.mkdir()
+    (d / "transcribe-1.txt").write_text(TRANSCRIPT)
+    (d / "pass2-v1-20261211T101500Z-report.json").write_text(
+        json.dumps(
+            {
+                "video_id": vid,
+                "prompt_version": "pass2-v1",
+                "transcript": f"/elsewhere/{vid}/transcribe-1.txt",
+                "passed": True,
+                "model_used": "claude-haiku-5-5",
+                "cost_usd": 0.01,
+            }
+        )
+    )
+    reports, turns, problems = lp.collect(tmp_path, include_failed=False)
+    assert problems == []
+    assert [r["video_id"] for r in reports] == [vid]
+    assert reports[0]["source_file"] == f"{vid}/pass2-v1-20261211T101500Z-report.json"
+    assert {t["video_id"] for t in turns} == {vid} and len(turns) == 2

@@ -3,7 +3,10 @@
     (video_id, prompt_version): the newest report whose code checks passed (stg_meeting_pass2.is_latest_passed).
 
     A meeting is placed on a government through meeting_video_jurisdiction (the attribution every topic map uses); one
-    that has none keeps null jurisdiction_id, state_code and state. The place_heard the model heard in the transcript
+    that has none keeps null jurisdiction_id, state_code and state. A meeting read from its OpenPublica recording
+    (video_id 'openpublica:<meeting_id>', #3217) has no YouTube attribution, so it is placed on the government
+    meeting_openpublica lists it under, and its video_url is the recording it was read from (the archive.org copy, else
+    the government's own page). The place_heard the model heard in the transcript
     is kept beside it, and not used to place the meeting.
 
     SOURCE: every row carries video_id and video_url (the recording it was read from) and loaded_at (when the report
@@ -17,6 +20,16 @@ with latest as (
     select * from {{ ref('stg_meeting_pass2') }} where is_latest_passed
 ),
 
+-- #3217: the OpenPublica meetings read from their own recording ('openpublica:' ids never come from YouTube)
+openpublica as (
+    select
+        'openpublica:' || o.meeting_id                                     as video_id,
+        o.jurisdiction_id,
+        coalesce(nullif(trim(o.video_url), ''), nullif(trim(o.source_url), '')) as recording_url
+    from {{ ref('meeting_openpublica') }} as o
+    where 'openpublica:' || o.meeting_id in (select video_id from latest)
+),
+
 place as (
     select
         m.video_id,
@@ -25,6 +38,14 @@ place as (
         j.state_name as state
     from {{ ref('meeting_video_jurisdiction') }} as m
     join {{ ref('jurisdictions') }} as j on j.jurisdiction_id = m.jurisdiction_id
+    union all
+    select
+        o.video_id,
+        j.jurisdiction_id,
+        j.state_code,
+        j.state_name as state
+    from openpublica as o
+    join {{ ref('jurisdictions') }} as j on j.jurisdiction_id = o.jurisdiction_id
 ),
 
 turns as (
@@ -36,7 +57,7 @@ turns as (
 select
     l.video_id::text                                                       as video_id,
     l.prompt_version::text                                                 as prompt_version,
-    case when l.video_id like 'openpublica:%' then null
+    case when l.video_id like 'openpublica:%' then op.recording_url
          else 'https://www.youtube.com/watch?v=' || l.video_id end::text   as video_url,
     l.summary_title::text                                                  as summary_title,
     l.summary_text::text                                                   as summary_text,
@@ -57,4 +78,5 @@ select
     l.loaded_at::timestamptz                                               as loaded_at
 from latest as l
 left join place as p on p.video_id = l.video_id
+left join openpublica as op on op.video_id = l.video_id
 left join turns as t on t.video_id = l.video_id and t.transcript_id = l.transcript_id

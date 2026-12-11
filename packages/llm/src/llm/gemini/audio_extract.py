@@ -56,6 +56,9 @@ FPS = 0.05
 # Measured: 1,699 tokens for 60 s at fps 0.05 (2026-12-10); every full 30-minute slice of the Alabama run reported
 # exactly 50,941 video tokens (28.3 a second), so 29 is an upper bound for the input of a slice.
 VIDEO_TOKENS_PER_SECOND = 29
+#: An audio file (an OpenPublica recording uploaded through the Files API, #3217) is billed at 32 tokens a second of
+#: audio (ai.google.dev/gemini-api/docs/audio, "Technical details"), so its slices' worst case uses this rate.
+AUDIO_TOKENS_PER_SECOND = 32
 # Output per audio-hour is not measured yet; the pasted plan assumed 21k. Estimate high until the smoke test measures it.
 EST_OUTPUT_TOKENS_PER_HOUR = 30_000
 EST_PROMPT_TOKENS = 2_500
@@ -137,13 +140,15 @@ def slice_worst_usd(
     mode: str = "interactive",
     *,
     prompt_tokens: int = SLICE_PROMPT_TOKENS_MAX,
+    tokens_per_second: int = VIDEO_TOKENS_PER_SECOND,
 ) -> float:
     """The most one transcribe slice can cost: its video at the audio rate, the prompt (``prompt_tokens``, at least
     :data:`SLICE_PROMPT_TOKENS_MAX`), and the full output cap. The cap check adds this before each request, so the
-    cap holds even when every slice writes to the limit."""
+    cap holds even when every slice writes to the limit. An uploaded audio slice (#3217) passes
+    ``tokens_per_second=AUDIO_TOKENS_PER_SECOND``."""
     rates = gemini_rates(mode)
     return (
-        (slice_seconds * VIDEO_TOKENS_PER_SECOND + max(prompt_tokens, SLICE_PROMPT_TOKENS_MAX))
+        (slice_seconds * tokens_per_second + max(prompt_tokens, SLICE_PROMPT_TOKENS_MAX))
         * rates["audio_input_usd_per_1m"]
         / 1e6
         + max_output_tokens * rates["output_usd_per_1m"] / 1e6
@@ -410,11 +415,16 @@ def check_reply(data: dict[str, Any], duration_seconds: float | None) -> list[st
     return problems
 
 
-def _cache_dir(video_id: str) -> Path:
+def _audio_root() -> Path:
+    """``data/cache/gemini_audio``: one folder per meeting, and the batch meetings and progress files."""
     root = Path(
         os.environ.get("OPEN_NAVIGATOR_ROOT", Path(__file__).resolve().parents[5])
     )
-    d = root / "data" / "cache" / "gemini_audio" / video_id
+    return root / "data" / "cache" / "gemini_audio"
+
+
+def _cache_dir(video_id: str) -> Path:
+    d = _audio_root() / video_id
     d.mkdir(parents=True, exist_ok=True)
     return d
 
@@ -1034,6 +1044,25 @@ def video_ended_before(
 
 
 def run_transcribe(ns: argparse.Namespace) -> int:
+    """Pass 1 for one meeting (see :func:`_transcribe`). A meeting given with ``ns.media_url`` (an OpenPublica
+    recording on archive.org, #3217) has its audio downloaded, cut into the same slices, uploaded through the Gemini
+    Files API and sent as audio; every upload and the local audio are deleted when the run ends, however it ends.
+    Without ``media_url`` the YouTube path runs exactly as before."""
+    media: dict[str, Any] = {"audio": None, "cleanups": []}
+    try:
+        return _transcribe(ns, media)
+    finally:
+        _run_cleanups(media["cleanups"])
+        if media["audio"] is not None:
+            media["audio"].close()
+
+
+def _run_cleanups(cleanups: list[Callable[[], None]]) -> None:
+    while cleanups:
+        cleanups.pop()()
+
+
+def _transcribe(ns: argparse.Namespace, media: dict[str, Any]) -> int:
     """Pass A: the whole meeting as verbatim turns, in slices (pay once; analysis reads this text later).
 
     The cap holds in the worst case. Before each slice is sent, its worst case (:func:`slice_worst_usd`: the video at
@@ -1087,11 +1116,32 @@ def run_transcribe(ns: argparse.Namespace) -> int:
     run_cost = 0.0
     stopped_at = None
     over_worst_at: int | None = None
+    audio = None
+    tokens_per_second = VIDEO_TOKENS_PER_SECOND
+    if getattr(ns, "media_url", None):
+        from llm.gemini.openpublica_audio import MeetingAudio
+
+        audio = media["audio"] = MeetingAudio(
+            ns.media_url, out_dir / "_audio", key, fallback_url=getattr(ns, "fallback_url", None)
+        )
+        tokens_per_second = AUDIO_TOKENS_PER_SECOND
 
     def committed() -> float:
         return spent_before + run_cost + ns.unconfirmed_usd
 
+    if audio is not None:
+        # Download only when a slice will be sent: not when every slice is saved already (a rerun), nor when the cap
+        # stops before the first one. Then the file's real length replaces the listed estimate, so no slice starts
+        # past the end.
+        unsaved = [s for s in range(0, seconds, slice_len) if saved_slice(out_dir, s) is None]
+        first_worst = slice_worst_usd(min(slice_len, seconds), max_out, tokens_per_second=tokens_per_second)
+        if unsaved and committed() + first_worst <= ns.cap_usd:
+            audio.fetch()
+            if audio.seconds:
+                seconds = int(audio.seconds) + (0 if float(audio.seconds).is_integer() else 1)
+
     for start in range(0, seconds, slice_len):
+        _run_cleanups(media["cleanups"])  # the previous slice's upload and local cut, once its request has ended
         end = min(start + slice_len, seconds)
         prompt = transcribe_prompt(ns.place, ns.state, ns.date, ns.roster, end - start)
         body = {
@@ -1108,7 +1158,9 @@ def run_transcribe(ns: argparse.Namespace) -> int:
                         "start_offset": f"{start}s",
                         "end_offset": f"{end}s",
                     },
-                },
+                }
+                if audio is None
+                else None,  # the uploaded slice, filled in once the cap check has passed
                 {"type": "text", "text": prompt},
             ],
         }
@@ -1122,6 +1174,7 @@ def run_transcribe(ns: argparse.Namespace) -> int:
                 end - start,
                 max_out,
                 prompt_tokens=max(SLICE_PROMPT_TOKENS_MAX, len(prompt.encode("utf-8"))),
+                tokens_per_second=tokens_per_second,
             )
             if committed() + worst > ns.cap_usd:
                 logger.warning(
@@ -1134,6 +1187,9 @@ def run_transcribe(ns: argparse.Namespace) -> int:
                 )
                 stopped_at = start
                 break
+            if audio is not None:
+                body["input"][0], cleanup = audio.slice_input(start, end)
+                media["cleanups"].append(cleanup)
 
             pending = PendingRequests(
                 out_dir / f"transcribe-{stamp}-{start:05d}-pending.json", worst
@@ -1170,6 +1226,8 @@ def run_transcribe(ns: argparse.Namespace) -> int:
                 return 1
             first = r.json()
             pending.started(first.get("id"))
+            if audio is not None:
+                audio.in_flight = True  # its upload is kept until the request resolves
             try:
                 raw = _poll(
                     first, key, out_dir / f"transcribe-{stamp}-{start:05d}-poll.json"
@@ -1184,6 +1242,8 @@ def run_transcribe(ns: argparse.Namespace) -> int:
                     run_cost += gemini_usage_cost(err.state.get("usage") or {})
                     ns.unconfirmed_usd -= worst
                     pending.settled(interaction_id=err.state.get("id") or first.get("id"))
+                    if audio is not None:
+                        audio.in_flight = False
                     ended_cost = gemini_usage_cost(err.state.get("usage") or {})
                     if ended_cost > worst:
                         # Same stop as a completed slice over its worst case: the per-second assumption is wrong.
@@ -1221,6 +1281,8 @@ def run_transcribe(ns: argparse.Namespace) -> int:
             )
             ns.unconfirmed_usd -= worst
             pending.settled(interaction_id=raw.get("id") or first.get("id"))
+            if audio is not None:
+                audio.in_flight = False
             run_cost += cost
             if cost > worst:
                 # The worst case rests on VIDEO_TOKENS_PER_SECOND; a slice over it means every later reservation is
@@ -1305,6 +1367,8 @@ def run_transcribe(ns: argparse.Namespace) -> int:
         "over_worst_case_slice_second": over_worst_at,
         "file": str(out_dir / f"transcribe-{stamp}.txt"),
     }
+    if audio is not None:
+        ns.result["media_url"] = ns.media_url  # the recording it was read from (#3217)
     (out_dir / f"transcribe-{stamp}.json").write_text(json.dumps(ns.result, indent=1))
     print(json.dumps(ns.result, indent=1))
     return 0 if stopped_at is None and over_worst_at is None else 4
@@ -1436,6 +1500,11 @@ def run_batch(ns: argparse.Namespace) -> int:
     and ``run_analyze`` gets only what is left. A meeting stopped at the cap stops the batch. A meeting whose transcript fails the caption check is still analysed and marked, so
     the result can be looked at. A ``stopped_over_worst_case`` row does not hold across a rerun: the meeting runs again
     with the same ``VIDEO_TOKENS_PER_SECOND``, so fix that constant before rerunning. Progress is written to ``--out`` after every meeting, so a stopped run loses nothing.
+
+    An OpenPublica meeting (#3217) is ``{"video_id": "openpublica:<id>", "media_url", "place", "state", "date",
+    "minutes"}`` (optionally ``fallback_url``, the government's own recording): its audio is downloaded and uploaded
+    (``llm.gemini.openpublica_audio``). One with a YouTube copy on the same place and date, read already (a
+    ``passed``/``failed_checks`` row in a progress file here) or in the same list, is skipped: the YouTube copy is read.
     """
     from llm.claude import meeting_pass2 as p2
 
@@ -1458,12 +1527,30 @@ def run_batch(ns: argparse.Namespace) -> int:
         # highest side-or-vote score first (#3203); the scorer's skips are dropped, unscored meetings go last
         meetings = side_vote_score.rank_meetings(meetings, side_vote_score.load_rows(ns.ranked))
         logger.info("Ranked: reading {} of {} meetings, highest score first", len(meetings), n)
+    duplicates: list[dict[str, Any]] = []
+    if any(str(m["video_id"]).startswith("openpublica:") for m in meetings):
+        from llm.gemini.openpublica_audio import (
+            order_by_duplicate_guard,
+            read_youtube_meetings,
+        )
+
+        meetings, dropped, unclear = order_by_duplicate_guard(meetings, read_youtube_meetings(_audio_root()))
+        for m in dropped:
+            yt = m["duplicate_check"].get("youtube_id")
+            logger.info("{} {} {}: read once, from its YouTube copy {}", m["video_id"], m["place"], m["date"], yt)
+            duplicates.append({**m, "status": "skipped_duplicate", "duplicate_of": yt, "cost_usd": 0.0})
+        for m in unclear:
+            logger.info("{} {} {}: may be a copy of {}; read last, if the cap allows", m["video_id"], m["place"],
+                        m["date"], m["duplicate_check"].get("youtube_id"))
     out_path = Path(ns.out)
     done: list[dict[str, Any]] = (
         json.loads(out_path.read_text()) if out_path.exists() else []
     )
     # A meeting that didn't finish runs again; its saved slices are reused and counted again there, so drop its row
     done = [d for d in done if d.get("status") in ("passed", "failed_checks")]
+    if duplicates:
+        done += [d for d in duplicates if d["video_id"] not in {x["video_id"] for x in done}]
+        out_path.write_text(json.dumps(done, indent=1))
     finished = {d["video_id"] for d in done}
     ids = [m["video_id"] for m in meetings]
     # What the list has really cost, read from the saved replies, not from the rows: a meeting whose transcription
@@ -1477,8 +1564,9 @@ def run_batch(ns: argparse.Namespace) -> int:
         if m["video_id"] in finished:
             continue
         secs = m["minutes"] * 60
+        tps = AUDIO_TOKENS_PER_SECOND if m.get("media_url") else VIDEO_TOKENS_PER_SECOND
         gem = (
-            secs * VIDEO_TOKENS_PER_SECOND * p["audio_input_usd_per_1m"] / 1e6
+            secs * tps * p["audio_input_usd_per_1m"] / 1e6
             + (secs / 3600) * 40_000 * p["output_usd_per_1m"] / 1e6
         )
         # about 6-7 prompt tokens a second of meeting (Athens: 45k for 124 min; Birmingham: 86k for 210 min)
@@ -1511,9 +1599,25 @@ def run_batch(ns: argparse.Namespace) -> int:
             cap_usd=ns.cap_usd,
             spent_before_usd=spent,
         )
+        if m.get("media_url"):  # an OpenPublica recording (#3217); YouTube meetings never carry these
+            t_ns.media_url = m["media_url"]
+            t_ns.fallback_url = m.get("fallback_url")
         try:
             code = run_transcribe(t_ns)
-        except (httpx.HTTPError, RuntimeError, ValueError) as err:
+        except RuntimeError as err:
+            from llm.gemini.openpublica_audio import DownloadRefused
+
+            if not isinstance(err, DownloadRefused):
+                logger.error("{}: transcribe stopped: {}", m["video_id"], err)
+                code = 9
+            else:
+                # a 403 or a repeated 429 means stop, not move on to the next file on the same host (AGENTS.md)
+                row["status"] = "download_refused"
+                done.append(row)
+                out_path.write_text(json.dumps(done, indent=1))
+                logger.error("{}: {}; stopping the batch", m["video_id"], err)
+                return 1
+        except (httpx.HTTPError, ValueError) as err:
             logger.error("{}: transcribe stopped: {}", m["video_id"], err)
             code = 9
         if code == 4:
@@ -1594,6 +1698,7 @@ def run_batch(ns: argparse.Namespace) -> int:
                 "meetings": len(done),
                 "spent_usd": spent,
                 "possibly_billed_usd": round(pending_on_disk(ids), 4),
+                "skipped_duplicates": len(duplicates),
                 "out": str(out_path),
             },
             indent=1,
@@ -2575,6 +2680,11 @@ def main(argv: list[str] | None = None) -> int:
     t.add_argument("--roster", nargs="*")
     t.add_argument("--key", default="GEMINI_API_KEY_1")
     t.add_argument("--cap-usd", type=float, required=True)
+    t.add_argument(
+        "--media-url",
+        help="an OpenPublica recording (archive.org) to download and send as audio, for a video id with no YouTube copy (#3217)",
+    )
+    t.add_argument("--fallback-url", help="the government's own recording, read only when archive.org has no copy")
     c = sub.add_parser(
         "compare",
         help="pass 0 checks: snap a stored transcript to captions, report recall and match rate",
