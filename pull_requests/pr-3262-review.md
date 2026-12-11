@@ -113,6 +113,8 @@ Run locally:
 - dbt: the builds of `int_meeting_copy__overlap`, `meeting_source_map`, `recorded_meeting_year` and `topic_meeting_year` pass, including both unit tests and `assert_topic_meetings_within_recorded`.
 - `dbt ls --select <model>+` checked downstream. `recorded_meeting_year` feeds only `topic_place_reading`; `topic_meeting_year` feeds nothing.
 
+CI's first run failed Backend Tests: `tests/db/test_student_event_exclusions_2030.py` renders `topic_meeting_year` against temp tables, and the new `meeting_source_map` ref had no temp table. Fixed: the test now creates it and checks that an OpenPublica copy of a student event is left out as well. The test body was re-run locally on temp tables only and passes.
+
 Not covered: a behaviour test of `CANDIDATES_SQL` against a throwaway database.
 
 ## Verdict
