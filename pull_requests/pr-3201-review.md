@@ -53,3 +53,9 @@ None from automated heuristics.
 ## Verdict
 
 **approve**
+
+## Coordinator review (2026-12-11 08:4x CST)
+
+Finished the overnight build after the session ended mid-way. The change is 20 lines of app code: `ChartPanel` draws `pageData` when given and disables its own query, so the headline and the chart read one object and change in one commit. Loading, error and empty states map one to one (`loading`, `error`, data null to undefined, which chartSpec treats as empty), so no state shows invented numbers. The new test fails on the old code (it would show the generic "Chart" label). Measured against production builds of main and this branch in Chromium, Firefox and WebKit: the headline changed after the chart in 7 of 12 runs on main and 0 of 18 here. The remaining iPhone-profile width changes in Firefox and WebKit happen on main too and are filed as #3200.
+
+Coordinator verdict: approve.
