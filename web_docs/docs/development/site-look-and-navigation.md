@@ -120,7 +120,7 @@ reads, in both views: the headline, Start, then the meeting-count pair (`MapMeet
 With the meeting count at the top of the left panel (#3107), the Meetings row under it said the same number again. The owner
 dropped it: "what happens next was always supposed to be upcoming meetings". The rows are now Coming up, Votes, State bills,
 Ballot measures, News, and Data center sites or Cameras where the topic has them (the rows AGENTS.md keeps, #2630). The
-phone strip loses the row too; a phone's headline already gives the count. On a county, every row is "—", and the county's
+phone strip loses the row too; on a phone the count is in the story text above the map (the headline or the line under Start, #2740). On a county, every row is "—", and the county's
 meetings are the second count at the top of the panel.
 
 ## Decision (8 Dec 2026, #2719): a drilled state is the home page's place
