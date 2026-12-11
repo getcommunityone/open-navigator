@@ -545,7 +545,10 @@ def test_smoke_cuts_the_video_at_the_minutes_its_worst_case_assumes(tmp_path, mo
     import httpx
 
     monkeypatch.setattr(ae, "_cache_dir", lambda vid: tmp_path)
-    monkeypatch.setattr(ae, "_api_keys", lambda: [("GEMINI_API_KEY_1", "k")])
+    for i in range(1, 8):
+        monkeypatch.delenv(f"GEMINI_API_KEY_{i}", raising=False)
+    monkeypatch.setenv("GEMINI_API_KEY_1", "k")
+    monkeypatch.setenv("GEMINI_KEY_STATE_FILE", str(tmp_path / "key_state.json"))
     sent = []
 
     def refuse(url, **kw):
