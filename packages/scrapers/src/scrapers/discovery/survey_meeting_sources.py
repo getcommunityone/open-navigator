@@ -5,6 +5,8 @@ address) and the county, reads each government's website, and records every
 meeting platform the site links to (YouTube, Granicus, Swagit, Legistar, CivicPlus
 Agenda Center, ...), with the URL, the media it carries and the page it was on.
 
+robots.txt is honoured on every non-government host (``robots_disallowed``), a government's own host
+keeps only its Crawl-delay, and each host gets one request at a time, at least 2 s apart (#3048).
 Bot protection is respected, never worked around. A site that answers 403/429 or
 a challenge page is recorded as ``blocked`` and left alone. The only retry is the
 VPN-aware one in :mod:`scrapers.discovery.scrape_http`, and only for ordinary
@@ -40,8 +42,10 @@ from collections import Counter
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Iterable, Optional, Protocol, Sequence
+import time
+from typing import Any, Awaitable, Callable, Iterable, Optional, Protocol, Sequence, TypeVar
 from urllib.parse import urlsplit
+from urllib.robotparser import RobotFileParser
 
 import httpx
 from loguru import logger
@@ -60,6 +64,8 @@ from scrapers.discovery.scrape_http import (
     is_scrape_transport_or_vpn_failure,
     make_scrape_async_client,
 )
+from scrapers.platforms.http import parse_robots, robots_allows, robots_crawl_delay
+from scrapers.state_directories.crawl import is_government_host
 
 TABLE = "bronze.bronze_jurisdiction_meeting_source"
 NONE_PLATFORM = "none"
@@ -77,6 +83,13 @@ USER_AGENT = (
     "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
 )
 MAX_HTML_BYTES = 3_000_000
+# The robots.txt product token we are known by, and the least time between two requests to one host (#3048).
+ROBOTS_AGENT = "open-navigator"
+MIN_HOST_INTERVAL_S = 2.0
+# Governments surveyed at once. Pacing is per host, so different hosts run in parallel (#3048).
+DEFAULT_CONCURRENCY = 32
+MAX_CONNECTIONS = 64
+_T = TypeVar("_T")
 YOUTUBE_SEARCH_URL = "https://www.googleapis.com/youtube/v3/search"
 
 STATE_NAMES: dict[str, str] = {
@@ -288,6 +301,7 @@ def selection_sql(
     if not resurvey and table_exists:
         # --retry-failed: a site that timed out or had no address last time is read again.
         # A blocked site (403, 429, bot check) is not: that means stop (AGENTS.md, Scraping).
+        # Neither is one whose robots.txt disallows us (a non-government host, #3048).
         failed = " AND COALESCE(m.website_status, '') NOT IN ('unreachable', 'missing')" if retry_failed else ""
         where.append(f"NOT EXISTS (SELECT 1 FROM {TABLE} m WHERE m.jurisdiction_id = j.jurisdiction_id{failed})")
     sql = (
@@ -459,7 +473,7 @@ class PgWarehouse:
         """Date what the survey found in ``bronze_jurisdiction_meeting_source_history`` (#1824).
 
         The current table above is still rewritten as before. A government whose own site
-        could not be read (blocked, unreachable, missing) and gave no source is left alone.
+        could not be read (blocked, robots_disallowed, unreachable, missing) and gave no source is left alone.
         """
         from scrapers.discovery.meeting_source_history import FoundSource, MeetingSourceHistory
 
@@ -652,20 +666,50 @@ class Page:
     final_url: str
     status_code: int
     html: str
-    outcome: str  # ok | blocked | unreachable
+    outcome: str  # ok | blocked | robots_disallowed | unreachable
     reason: Optional[str] = None
 
 
 class Fetcher:
-    """Polite page fetcher: bounded concurrency, timeouts, no bot-block evasion."""
+    """Polite page fetcher: robots.txt, one request at a time per host, no bot-block evasion (#3048).
 
-    def __init__(self, concurrency: int = 4, timeout_s: float = 20.0, use_browser: bool = True) -> None:
+    - A non-government host's robots.txt is read first (as ``open-navigator``); a disallowed URL is
+      not fetched and comes back as ``robots_disallowed``. A government's own host (``.gov``, ``.mil``,
+      state or local ``.us``) skips the Disallow check (AGENTS.md, #2736) but its Crawl-delay is honoured.
+      A public meeting vendor that admits only search engines is read by the ``PoliteClient`` rule.
+      A robots.txt that cannot be fetched at all is not a disallow, but nothing is read from a
+      non-government host this time (``unreachable``, ``robots_unreachable``).
+    - Requests to one host are serialised, across every government in the run, at least
+      ``MIN_HOST_INTERVAL_S`` apart (or the host's Crawl-delay when longer).
+    """
+
+    def __init__(
+        self,
+        concurrency: int = DEFAULT_CONCURRENCY,
+        timeout_s: float = 20.0,
+        use_browser: bool = True,
+        *,
+        client: Optional[httpx.AsyncClient] = None,
+        min_interval_s: float = MIN_HOST_INTERVAL_S,
+        clock: Callable[[], float] = time.monotonic,
+        sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+    ) -> None:
         self._sem = asyncio.Semaphore(concurrency)
         self._timeout = timeout_s
         self._use_browser = use_browser
-        self._client = make_scrape_async_client(
-            timeout=timeout_s, headers={"User-Agent": USER_AGENT, "Accept-Language": "en-US,en;q=0.9"}
+        self._client = client or make_scrape_async_client(
+            timeout=timeout_s,
+            headers={"User-Agent": USER_AGENT, "Accept-Language": "en-US,en;q=0.9"},
+            limits=httpx.Limits(max_connections=MAX_CONNECTIONS, max_keepalive_connections=MAX_CONNECTIONS // 2),
         )
+        self._min_interval = min_interval_s
+        self._clock = clock
+        self._sleep = sleep
+        self._host_locks: dict[str, asyncio.Lock] = {}
+        self._last_request: dict[str, float] = {}
+        self._robots: dict[str, Optional[RobotFileParser]] = {}  # None: robots.txt unreachable
+        self._robots_locks: dict[str, asyncio.Lock] = {}
+        self._crawl_delay: dict[str, float] = {}
         self._pw: Any = None
         self._browser: Any = None
         self._browser_lock = asyncio.Lock()
@@ -684,12 +728,61 @@ class Fetcher:
             ) as direct:
                 return await direct.get(url)
 
-    async def fetch(self, url: str) -> Page:
-        async with self._sem:
+    async def _paced(self, host: str, call: Callable[[], Awaitable[_T]]) -> _T:
+        """Run ``call`` as the only request to ``host``, after the host's minimum gap."""
+        async with self._host_locks.setdefault(host, asyncio.Lock()):
+            gap = max(self._min_interval, self._crawl_delay.get(host, 0.0))
+            last = self._last_request.get(host)
+            if last is not None:
+                wait = gap - (self._clock() - last)
+                if wait > 0:
+                    await self._sleep(wait)
             try:
-                resp = await self._get(url)
-            except Exception as exc:  # noqa: BLE001 - every failure is an outcome to record
-                return Page(url, url, 0, "", "unreachable", f"{type(exc).__name__}: {exc}"[:200])
+                return await call()
+            finally:
+                self._last_request[host] = self._clock()
+
+    async def _robots_for(self, url: str) -> Optional[RobotFileParser]:
+        """The host's parsed robots.txt, read once (paced). None when it could not be fetched."""
+        parts = urlsplit(url)
+        origin = f"{parts.scheme or 'https'}://{(parts.netloc or '').lower()}"
+        host = (parts.hostname or "").lower()
+        async with self._robots_locks.setdefault(origin, asyncio.Lock()):
+            if origin not in self._robots:
+                robots_url = f"{origin}/robots.txt"
+                try:
+                    resp = await self._paced(host, lambda: self._get(robots_url))
+                except Exception as exc:  # noqa: BLE001 - robots.txt that cannot be read tells us nothing
+                    logger.info("robots.txt unreachable at {} ({!r}); not treated as a disallow", origin, exc)
+                    self._robots[origin] = None
+                else:
+                    parser = parse_robots(robots_url, resp.status_code, resp.text)
+                    self._robots[origin] = parser
+                    self._crawl_delay[host] = robots_crawl_delay(parser, ROBOTS_AGENT)
+            return self._robots[origin]
+
+    async def fetch(self, url: str) -> Page:
+        host = (urlsplit(url).hostname or "").lower()
+        parser = await self._robots_for(url)
+        if not is_government_host(host):
+            if parser is None:
+                return Page(url, url, 0, "", "unreachable", "robots_unreachable")
+            if not robots_allows(parser, url, ROBOTS_AGENT):
+                return Page(url, url, 0, "", "robots_disallowed", "robots_txt_disallows")
+        # Wait for the host first, then for a concurrency slot, so a queue on one host
+        # does not use up the slots other governments need. The render below is a second
+        # request to the same host, so it stays inside the pacing.
+        return await self._paced(host, lambda: self._fetch_paced(url))
+
+    async def _fetch_paced(self, url: str) -> Page:
+        async with self._sem:
+            return await self._fetch_one(url)
+
+    async def _fetch_one(self, url: str) -> Page:
+        try:
+            resp = await self._get(url)
+        except Exception as exc:  # noqa: BLE001 - every failure is an outcome to record
+            return Page(url, url, 0, "", "unreachable", f"{type(exc).__name__}: {exc}"[:200])
         final_url = str(resp.url)
         ctype = resp.headers.get("content-type", "").lower()
         html = resp.text[:MAX_HTML_BYTES] if ("html" in ctype or not ctype) else ""
@@ -897,9 +990,12 @@ def vendor_page_matches(html: str, probe_url: str, gov: Government) -> bool:
 
 
 async def probe_vendor_hosts(gov: Government, fetcher: Fetcher) -> list[MeetingSource]:
+    """Probe the vendors' own hosts. The probes go to different hosts, so they run together;
+    the Fetcher still paces and robots-checks each host (#3048)."""
+    urls = vendor_probe_urls(gov)
+    pages = await asyncio.gather(*(fetcher.fetch(url) for url in urls))
     found: list[MeetingSource] = []
-    for url in vendor_probe_urls(gov):
-        page = await fetcher.fetch(url)
+    for url, page in zip(urls, pages):
         if page.outcome != "ok" or not page.html:
             continue
         hit = classify_url(page.final_url)  # a redirect to the vendor's own site is not a portal
@@ -1011,7 +1107,7 @@ async def youtube_channel_search(
 class GovernmentResult:
     government: Government
     website_url: Optional[str]
-    website_status: str  # ok | blocked | unreachable | missing
+    website_status: str  # ok | blocked | robots_disallowed | unreachable | missing
     website_reason: Optional[str]
     pages_read: int
     sources: list[MeetingSource]
@@ -1030,9 +1126,9 @@ async def survey_government(gov: Government, websites: Sequence[str], fetcher: F
             if page.outcome == "ok":
                 status, reason, home = "ok", page.reason, page
                 break
-            if page.outcome == "blocked":
-                status, reason = "blocked", page.reason
-                break  # respect the block; don't try the government's other addresses
+            if page.outcome in ("blocked", "robots_disallowed"):
+                status, reason = page.outcome, page.reason
+                break  # respect the block / robots.txt; don't try the government's other addresses
             reason = page.reason
         sources: list[MeetingSource] = []
         pages_read = 0
@@ -1040,8 +1136,7 @@ async def survey_government(gov: Government, websites: Sequence[str], fetcher: F
             pages_read = 1
             sources += detect_meeting_sources(home.html, home.final_url)
             for link in meeting_page_links(home.html, home.final_url, home.final_url, limit=max_pages):
-                await asyncio.sleep(0.3)
-                sub = await fetcher.fetch(link)
+                sub = await fetcher.fetch(link)  # paced per host by the Fetcher; a robots-disallowed link is skipped
                 if sub.outcome == "ok" and sub.html:
                     pages_read += 1
                     sources += detect_meeting_sources(sub.html, sub.final_url)
@@ -1060,7 +1155,7 @@ async def survey_government(gov: Government, websites: Sequence[str], fetcher: F
 
 def youtube_search_order(results: Sequence[GovernmentResult]) -> list[GovernmentResult]:
     """Governments without a video source: nothing found first (blocked sites first), then documents-only."""
-    status_rank = {"blocked": 0, "unreachable": 1, "missing": 2, "ok": 3}
+    status_rank = {"blocked": 0, "robots_disallowed": 0, "unreachable": 1, "missing": 2, "ok": 3}
     pending = [r for r in results if not any(s.platform in VIDEO_PLATFORMS for s in r.sources)]
     return sorted(pending, key=lambda r: (bool(r.sources), status_rank.get(r.website_status, 9), r.government.jurisdiction_id))
 
@@ -1121,6 +1216,7 @@ def summarize(results: Sequence[GovernmentResult], matches: Sequence[SiteMatch])
             per_platform[platform] += 1
     nothing = [r for r in results if not r.sources]
     blocked = [r for r in results if r.website_status == "blocked"]
+    robots_disallowed = [r for r in results if r.website_status == "robots_disallowed"]
     return {
         "sites": len(matches),
         "sites_city_unmatched": [asdict(m) for m in matches if m.city_status in ("unmatched", "unparsed")],
@@ -1135,6 +1231,9 @@ def summarize(results: Sequence[GovernmentResult], matches: Sequence[SiteMatch])
         "governments_with_no_source": [f"{r.government.name}, {r.government.state_code} ({r.website_status})" for r in nothing],
         "blocked": [
             f"{r.government.name}, {r.government.state_code}: {r.website_url} ({r.website_reason})" for r in blocked
+        ],
+        "robots_disallowed": [
+            f"{r.government.name}, {r.government.state_code}: {r.website_url}" for r in robots_disallowed
         ],
         "youtube_searches": sum(r.youtube_searched for r in results),
         "youtube_searches_failed": [
@@ -1184,11 +1283,22 @@ def print_summary(results: Sequence[GovernmentResult], summary: dict[str, Any]) 
               f"{r.website_status:<12} {plats}")
     print(f"\nGovernments surveyed: {summary['governments']}  website status: {summary['website_status']}")
     print(f"Governments per platform: {summary['governments_per_platform']}")
-    print(f"No source found: {len(summary['governments_with_no_source'])}  blocked: {len(summary['blocked'])}")
+    print(f"No source found: {len(summary['governments_with_no_source'])}  blocked: {len(summary['blocked'])}  "
+          f"robots disallowed: {len(summary['robots_disallowed'])}")
 
 
 def parse_csv(value: Optional[str]) -> list[str]:
     return [v.strip() for v in (value or "").split(",") if v.strip()]
+
+
+def progress_line(done: int, total: int, started: float, now: float) -> str:
+    """``done/total governments, N/hour, ETA H h M min`` for the batch log (#3048)."""
+    elapsed = max(now - started, 1e-9)
+    rate = done / elapsed * 3600
+    if done <= 0 or rate <= 0:
+        return f"{done}/{total} governments, rate unknown"
+    eta_min = (total - done) / rate * 60
+    return f"{done}/{total} governments, {rate:,.0f}/hour, ETA {int(eta_min // 60)} h {int(eta_min % 60)} min"
 
 
 async def run(args: argparse.Namespace, wh: Warehouse) -> dict[str, Any]:
@@ -1230,6 +1340,7 @@ async def run(args: argparse.Namespace, wh: Warehouse) -> dict[str, Any]:
     batch = int(getattr(args, "batch", 0) or 0) or max(1, len(governments))
     results: list[GovernmentResult] = []
     rows: list[dict[str, Any]] = []
+    started = time.monotonic()
     try:
         for start in range(0, len(governments), batch):
             chunk = list(await asyncio.gather(*(one(g) for g in governments[start : start + batch])))
@@ -1238,6 +1349,7 @@ async def run(args: argparse.Namespace, wh: Warehouse) -> dict[str, Any]:
             chunk_rows = bronze_rows(chunk, datetime.now(timezone.utc))
             results += chunk
             rows += chunk_rows
+            logger.info("Progress: {}", progress_line(len(results), len(governments), started, time.monotonic()))
             if args.apply:
                 # History first: a crash before the rows are saved leaves these governments
                 # unskipped, so the next run reads them again rather than losing their history.
@@ -1274,7 +1386,7 @@ def build_parser() -> argparse.ArgumentParser:
                    help="at most N YouTube Data API channel searches (100 units each; default 0)")
     p.add_argument("--apply", action="store_true", help=f"write {TABLE} (dry run by default)")
     p.add_argument("--max-pages", type=int, default=10, help="meeting-ish pages to read per site besides the homepage")
-    p.add_argument("--concurrency", type=int, default=4)
+    p.add_argument("--concurrency", type=int, default=DEFAULT_CONCURRENCY)
     p.add_argument("--timeout", type=float, default=20.0, help="seconds per request")
     p.add_argument("--no-browser", action="store_true", help="never render JavaScript-built pages in a browser")
     p.add_argument("--limit", type=int, default=0, help="survey only the first N governments")

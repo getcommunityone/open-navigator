@@ -96,6 +96,8 @@ def _classify(
         if readable_docs:
             note += f"; survey found readable docs={sorted(readable_docs)} (vendor/YouTube path)"
         return "blocked", note
+    if website_status == "robots_disallowed":
+        return "robots_disallowed", "website_status=robots_disallowed (robots.txt, #3048)"
     if website_status == "unreachable":
         return "unreachable", "website_status=unreachable"
     if unread and not readable_docs:
