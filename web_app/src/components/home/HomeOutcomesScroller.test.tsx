@@ -161,6 +161,21 @@ describe('HomeKpiRows (the drilled map card)', () => {
     expect(html).toContain('href="/stories/data-centers?state=AL&amp;screen=overview#news"')
     for (const e of ['Meetings', 'Votes', 'State bills', 'Ballot measures', 'News', 'Data center sites']) expect(html).toContain(e)
   })
+
+  it('the home text column draws every row as a grid; the drilled card keeps plain rows (#3089, #2630)', () => {
+    const draw = (layout?: 'grid') =>
+      renderToStaticMarkup(
+        <QueryClientProvider client={new QueryClient()}>
+          <MemoryRouter>
+            <HomeKpiRows topic="data-centers" subject="data centers" stateCode="AL" city={null} label="Alabama" dataCenterStory layout={layout} />
+          </MemoryRouter>
+        </QueryClientProvider>,
+      )
+    const grid = draw('grid')
+    expect(grid).toContain('class="home-kpi-rows is-grid"')
+    for (const e of ['Coming up', 'Meetings', 'Votes', 'State bills', 'Ballot measures', 'News', 'Data center sites']) expect(grid).toContain(e)
+    expect(draw()).toContain('class="home-kpi-rows"')
+  })
 })
 
 describe('row links (#2594)', () => {

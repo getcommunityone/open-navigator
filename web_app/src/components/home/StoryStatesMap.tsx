@@ -770,7 +770,8 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
           {opener}
         </QuoteCard>
       ) : (
-        <QuoteCard className="map-hover-card" compact counts={cardCounts} place="" quote="">
+        // #3089: in the wide slot the counts card keeps the video box (empty, saying so), so the card holds its shape.
+        <QuoteCard className="map-hover-card" compact layout={cardSlot ? 'media-meta-quote' : undefined} counts={cardCounts} place="" quote="">
           {opener}
         </QuoteCard>
       )

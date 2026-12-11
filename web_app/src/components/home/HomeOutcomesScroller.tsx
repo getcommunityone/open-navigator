@@ -32,6 +32,8 @@ interface Props {
   column?: boolean
   /** The meeting count the page's scope line already prints (#2518): the Meetings row with that same count is not drawn again. */
   hideMeetingsCount?: number | null
+  /** #3089: the home text column's rows sit three to a line, so the hover card's video under them stays in the first screen. */
+  layout?: 'grid'
 }
 
 const fmt = (n: number) => n.toLocaleString('en-US')
@@ -315,7 +317,7 @@ export function HomeKpiRows(props: Props) {
   const { cards, failed, retryFailed, scope, label } = useHomeKpiCards(props)
   const showLocations = useShowLocations()
   return (
-    <div className="home-kpi-rows" data-home-kpis="" aria-label={`What happens next, ${label}`}>
+    <div className={`home-kpi-rows${props.layout === 'grid' ? ' is-grid' : ''}`} data-home-kpis="" aria-label={`What happens next, ${label}`}>
       {/* #3068: the rows are the place the heading names: the state (or nation) at rest, the pointed-at county or state otherwise. */}
       <p className="home-kpi-whose" data-kpi-whose="">
         What happens next · {label}
