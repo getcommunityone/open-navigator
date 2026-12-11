@@ -1,0 +1,27 @@
+topic_query_id,proposition_slug,label,display_order
+data-centers,data-centers.p1-approve-project,approve the named data center project,1
+data-centers,data-centers.p2-siting,allow a data center at the proposed location or district,2
+data-centers,data-centers.p3-mitigation,"require water or power mitigation, or industrial utility rates, for the data center",3
+license-plate-readers,license-plate-readers.p1-procure,"buy, renew or expand license plate readers",1
+license-plate-readers,license-plate-readers.p2-limits,adopt data retention or sharing limits for license plate reader data,2
+license-plate-readers,license-plate-readers.p3-remove,remove license plate readers,3
+short-term-rentals,short-term-rentals.p1-permit,approve the named short-term rental permit,1
+short-term-rentals,short-term-rentals.p2-operating-rules,adopt tighter short-term rental operating rules,2
+short-term-rentals,short-term-rentals.p3-moratorium-cap,adopt a moratorium or cap on short-term rentals,3
+homelessness-and-shelters,homelessness-and-shelters.p1-continue-existing,"continue or renew existing homeless shelter, housing or services at the current level",1
+homelessness-and-shelters,homelessness-and-shelters.p2-add-new-capacity,"fund or add new shelter, housing or service capacity for people experiencing homelessness",2
+homelessness-and-shelters,homelessness-and-shelters.p3-camping-rules,adopt or tighten rules on public camping or encampments,3
+homelessness-and-shelters,homelessness-and-shelters.p4-clear-encampment,clear or close a specific encampment,4
+homelessness-and-shelters,homelessness-and-shelters.p5-site,"approve the proposed location for a homeless shelter, service site or housing project",5
+traffic-safety,traffic-safety.p1-install-measure,"install the requested or proposed street safety measure (crosswalk, signal, stop sign, traffic calming or school zone)",1
+traffic-safety,traffic-safety.p2-lower-speed-limit,lower a speed limit,2
+traffic-safety,traffic-safety.p3-safety-plan,adopt a safety plan or program (Vision Zero or a safety action plan),3
+traffic-safety,traffic-safety.p4-location-design,approve the proposed location or design of a safety measure,4
+access-to-health-care,access-to-health-care.treatment-siting,"allow an addiction treatment, methadone or recovery facility at the proposed location",1
+access-to-health-care,water-fluoridation.p1-fluoridate,fluoridate community drinking water,2
+access-to-health-care,access-to-health-care.crisis-response,"send mental health clinicians to crisis calls, instead of or alongside police",3
+access-to-health-care,access-to-health-care.harm-reduction,"allow or fund syringe services, naloxone distribution or other harm-reduction programs",4
+jobs-and-workforce,local-taxation.abatement,approve the named local tax abatement or tax incentive,1
+jobs-and-workforce,jobs-and-workforce.clawbacks,"require job, wage or local-hire targets, with clawbacks, in incentive deals",2
+jobs-and-workforce,jobs-and-workforce.labor-standards,"require prevailing wage, local hiring or a project labor agreement on public or subsidized projects",3
+jobs-and-workforce,jobs-and-workforce.job-training,"fund a local job training, apprenticeship or reskilling program, including AI reskilling",4

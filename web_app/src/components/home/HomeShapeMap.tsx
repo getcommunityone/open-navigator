@@ -85,6 +85,10 @@ import {
   isSideless,
 } from './shapeMeasure'
 import type { PlaceCount } from '../stance/StoryCountyMap'
+import type { ShapeReads } from '../../hooks/useQuestionReads'
+import ReadsSummary from './ReadsSummary'
+import { readsAreaLine, readsBasis, readsCountyReadings, readsDrawnKey, readsHeadline, readsPassages } from './questionReads'
+import { areaMeasure } from './shapeMeasure'
 
 const AR = COUNTRY_FRAME[2] / COUNTRY_FRAME[3]
 /** #2605: the numbers card over the map (`md:w-56`, 224 px), its `right-2` offset (8 px) and an 8 px gap. */
@@ -148,6 +152,9 @@ interface Props {
   /** #3107: the home page's left panel top: the meeting counts show there on a wide screen, and the map keeps them for screen readers. */
   kpiSlot?: HTMLElement | null
   siteLayer?: boolean
+  /** #3077: the checked Claude meeting reads for the drilled state: the counties are coloured, described and quoted from
+   *  them, never from Jev (#3044). */
+  reads?: ShapeReads | null
   /** #2431: the topic's slug; only data centers read the speaker positions and show sites. */
   topicSlug?: string
   /** #2431: a license plate reader topic offers its camera locations layer. */
@@ -221,6 +228,8 @@ export default function HomeShapeMap(p: Props) {
     hideTimer.current = null
   }
   const hideSoon = () => {
+    // #3077: a tap has no "leave": on a touch screen the tapped county stays chosen until another is tapped.
+    if (touch) return
     keepCard()
     hideTimer.current = setTimeout(() => setHover(null), 400)
   }
@@ -304,9 +313,15 @@ export default function HomeShapeMap(p: Props) {
     return { byCounty, rings }
   }, [placeRows, countyFeats])
   const mine = useMemo(() => (mapState ? scopeMark(p.scopeCity, placed.byCounty, placed.rings) : null), [mapState, p.scopeCity, placed])
+  // #3077: the drilled state's reads, for the state the map shows (null while another state's answer is still in).
+  const readsData = p.reads?.data && p.reads.data.state_code === shownState ? p.reads.data : null
+  const readsArea = useMemo(() => new Map((readsData?.areas ?? []).map((a) => [a.area_id, a] as const)), [readsData])
+  const readsComparable = readsData?.sides_comparable === true
   const measures = useMemo<Map<string, AreaMeasure>>(
     () =>
-      v4
+      p.reads
+        ? new Map([...readsCountyReadings(readsData)].map(([id, r]) => [id, areaMeasure(r, 'exclude')] as const))
+        : v4
         ? countyMeasures({
             byCounty: places.data?.by_county,
             placesByCounty: new Map([...placed.byCounty].map(([id, ps]) => [id, ps as unknown as PlaceReadingFields[]])),
@@ -315,7 +330,7 @@ export default function HomeShapeMap(p: Props) {
             neutral: p.neutral,
           })
         : new Map(),
-    [v4, places.data, placed, p.compare, p.officialsValidated, p.neutral],
+    [p.reads, readsData, v4, places.data, placed, p.compare, p.officialsValidated, p.neutral],
   )
   const countyColours = useMemo(() => {
     const out = new Map<string, string[]>()
@@ -448,6 +463,10 @@ export default function HomeShapeMap(p: Props) {
       : null,
   )
   const countyLine = (id: string): string | null => {
+    if (p.reads) {
+      const a = readsArea.get(id)
+      return a ? readsAreaLine(a, readsComparable, subject) : null
+    }
     const m = measures.get(id)
     if (m) return readingLine(m.reading, p.side, rowWords)
     const ps = placed.byCounty.get(id) ?? []
@@ -525,15 +544,20 @@ export default function HomeShapeMap(p: Props) {
   const countyPassageQ = useQuery({
     queryKey: ['topic-story', topicId, 'county-passages', shownState ?? '', passageCounty ?? '', p.side, p.proposition ?? '', passageNames.join('|')],
     queryFn: () => loadCountyPassages(topicId, shownState ?? '', passageNames, { side: p.side, proposition: p.proposition }),
-    enabled: Boolean(shownState && passageCounty && passageNames.length),
+    enabled: Boolean(!p.reads && shownState && passageCounty && passageNames.length),
     staleTime: 5 * 60_000,
   })
+  // #3077: with the reads, the county's card steps through its own quotes from the reads (each opens our meeting page at
+  // the quoted second); never a passage tagged with Jev's reading.
+  const readPassages = useMemo(() => (p.reads && passageCounty ? readsPassages(readsArea.get(passageCounty)) : []), [p.reads, passageCounty, readsArea])
   // #2975: Previous and Next step through the county's passages; a new county or reading starts at its best one.
-  const passages = countyPassageQ.data ?? []
+  const passages: unknown[] = p.reads ? readPassages : (countyPassageQ.data ?? [])
   const [step, setStep] = useState(0)
-  useEffect(() => setStep(0), [countyPassageQ.data])
+  useEffect(() => setStep(0), [countyPassageQ.data, readPassages])
   const cardCounty = inSlot ? passageCounty : hoverCounty && passageCounty === hoverCounty ? passageCounty : null
-  const countyPassage = cardCounty ? passages[Math.min(step, Math.max(0, passages.length - 1))] ?? null : null
+  const pickedPassage = cardCounty ? passages[Math.min(step, Math.max(0, passages.length - 1))] ?? null : null
+  const countyPassage = p.reads ? null : (pickedPassage as NonNullable<typeof countyPassageQ.data>[number] | null)
+  const readPassage = p.reads ? (pickedPassage as (typeof readPassages)[number] | null) : null
   const [sound, setSound] = useState(() => {
     try {
       return sessionStorage.getItem(CARD_SOUND_KEY) === '1'
@@ -552,16 +576,8 @@ export default function HomeShapeMap(p: Props) {
     })
   const inlineVideo = keyNav.keyed || prefersStillMedia() ? 'click' : 'autoplay'
   const cardCounts = hoverCode ? cardCountsLine({ name: stateName(hoverCode), subject, meetings: meetings.get(hoverCode) ?? 0, sides: stanceBy.get(hoverCode)?.readingNote ?? null, missing: null, lean: null }) : null
-  const card = stateQuote ? (
-    <QuoteCard className="map-hover-card" compact speakerFirst layout={slot ? 'media-meta-quote' : undefined} counts={cardCounts} inlineVideo={inlineVideo} place={stateQuote.place} date={stateQuote.date} quote={slot ? stateQuote.text : excerptAroundMark(stateQuote.text, MAP_CARD_EXCERPT_CHARS)} side={stateQuote.side} speakerName={stateQuote.speakerName} role={stateQuote.role} item={stateQuote.item} meeting={stateQuote.meeting} stanceNote={stateQuote.stanceNote ?? null} videoId={resolveVideoId(stateQuote.videoId, stateQuote.url)} startSeconds={stateQuote.startSeconds ?? startFromUrl(stateQuote.url)} url={stateQuote.url}>
-      {hoverCode && !mapState ? (
-        <button type="button" className="map-hover-open folio-link-btn" onClick={() => drill(hoverCode)}>
-          {keyNav.keyed ? `Press Enter to see ${stateName(hoverCode)}'s counties` : `Click ${stateName(hoverCode)} to see its counties`} <span aria-hidden="true">→</span>
-        </button>
-      ) : null}
-    </QuoteCard>
-  ) : countyPassage ? (
-    <QuoteCard className="map-hover-card" compact speakerFirst layout={slot ? 'media-meta-quote' : undefined} inlineVideo={inlineVideo} place={[countyPassage.jurisdiction_name ?? countyPassage.city, countyPassage.state_code].filter(Boolean).join(', ')} date={countyPassage.date} quote={slot ? countyPassage.excerpt ?? '' : excerptAroundMark(countyPassage.excerpt ?? '', MAP_CARD_EXCERPT_CHARS)} meeting={countyPassage.title} stanceNote={quoteStanceNote(p.topicSlug, subject, countyPassage.public_stance)} videoId={resolveVideoId(countyPassage.youtube_id ?? countyPassage.video_id, countyPassage.video_url)} startSeconds={countyPassage.start_seconds ?? startFromUrl(countyPassage.video_url)} url={countyPassage.video_url} speakerName={countyPassage.speaker_display_name ?? null} role={countyPassage.speaker_display_name ? countyPassage.speaker_role ?? null : null} sound={sound}>
+  const cardControls = (hasVideo: boolean) => (
+    <>
       {inSlot ? (
         <div className="map-card-controls" role="group" aria-label="Quotes from this county">
           {passages.length > 1 ? (
@@ -577,13 +593,30 @@ export default function HomeShapeMap(p: Props) {
               </button>
             </>
           ) : null}
-          {inlineVideo === 'autoplay' && resolveVideoId(countyPassage.youtube_id ?? countyPassage.video_id, countyPassage.video_url) ? (
+          {inlineVideo === 'autoplay' && hasVideo ? (
             <button type="button" className="map-card-btn map-card-sound" aria-pressed={sound} onClick={toggleSound}>
               <span aria-hidden="true">{sound ? '🔊' : '🔇'}</span> {sound ? 'Turn sound off' : 'Turn sound on'}
             </button>
           ) : null}
         </div>
       ) : null}
+    </>
+  )
+  const card = stateQuote ? (
+    <QuoteCard className="map-hover-card" compact speakerFirst layout={slot ? 'media-meta-quote' : undefined} counts={cardCounts} inlineVideo={inlineVideo} place={stateQuote.place} date={stateQuote.date} quote={slot ? stateQuote.text : excerptAroundMark(stateQuote.text, MAP_CARD_EXCERPT_CHARS)} side={stateQuote.side} speakerName={stateQuote.speakerName} role={stateQuote.role} item={stateQuote.item} meeting={stateQuote.meeting} stanceNote={stateQuote.stanceNote ?? null} videoId={resolveVideoId(stateQuote.videoId, stateQuote.url)} startSeconds={stateQuote.startSeconds ?? startFromUrl(stateQuote.url)} url={stateQuote.url}>
+      {hoverCode && !mapState ? (
+        <button type="button" className="map-hover-open folio-link-btn" onClick={() => drill(hoverCode)}>
+          {keyNav.keyed ? `Press Enter to see ${stateName(hoverCode)}'s counties` : `Click ${stateName(hoverCode)} to see its counties`} <span aria-hidden="true">→</span>
+        </button>
+      ) : null}
+    </QuoteCard>
+  ) : countyPassage ? (
+    <QuoteCard className="map-hover-card" compact speakerFirst layout={slot ? 'media-meta-quote' : undefined} inlineVideo={inlineVideo} place={[countyPassage.jurisdiction_name ?? countyPassage.city, countyPassage.state_code].filter(Boolean).join(', ')} date={countyPassage.date} quote={slot ? countyPassage.excerpt ?? '' : excerptAroundMark(countyPassage.excerpt ?? '', MAP_CARD_EXCERPT_CHARS)} meeting={countyPassage.title} stanceNote={quoteStanceNote(p.topicSlug, subject, countyPassage.public_stance)} videoId={resolveVideoId(countyPassage.youtube_id ?? countyPassage.video_id, countyPassage.video_url)} startSeconds={countyPassage.start_seconds ?? startFromUrl(countyPassage.video_url)} url={countyPassage.video_url} speakerName={countyPassage.speaker_display_name ?? null} role={countyPassage.speaker_display_name ? countyPassage.speaker_role ?? null : null} sound={sound}>
+      {cardControls(Boolean(resolveVideoId(countyPassage.youtube_id ?? countyPassage.video_id, countyPassage.video_url)))}
+    </QuoteCard>
+  ) : readPassage ? (
+    <QuoteCard className="map-hover-card" compact speakerFirst layout={slot ? 'media-meta-quote' : undefined} inlineVideo={inlineVideo} place={[readPassage.jurisdiction_name, shownState].filter(Boolean).join(', ')} quote={slot ? readPassage.excerpt : excerptAroundMark(readPassage.excerpt, MAP_CARD_EXCERPT_CHARS)} side={readPassage.side} speakerName={readPassage.speaker_display_name} videoId={resolveVideoId(readPassage.youtube_id, readPassage.video_url)} startSeconds={readPassage.start_seconds} url={readPassage.video_url} analysisUrl={readPassage.meeting_href} sound={sound}>
+      {cardControls(Boolean(resolveVideoId(readPassage.youtube_id, readPassage.video_url)))}
     </QuoteCard>
   ) : null
   const quoteCardShown = card && (
@@ -627,9 +660,11 @@ export default function HomeShapeMap(p: Props) {
   const nationalPlain = showSites && !mapState
   const siteMarks = showSites ? siteList.flatMap((site) => { const pt = albersPoint(site.longitude, site.latitude); return pt ? [{ site, x: pt[0], y: pt[1] }] : [] }) : []
   const siteBubbles = nationalPlain ? stateSiteBubbles(siteMarks.map((m) => m.site), (c) => { const f = featByCode.get(c); return f ? featCentre(f) : null }, 12) : []
-  const fullKey: LegendItem[] = p.positionReading
+  const fullKey0: LegendItem[] = p.positionReading
     ? countyReadingKey({ divergence: p.positionReading.divergence, question: p.positionReading.question, restrict, colourWords: p.positionReading.colourWords })
     : countyReadingKey({ restrict })
+  // #3077: with the reads, a drilled state's key names only the side colours its counties are drawn in.
+  const fullKey: LegendItem[] = p.reads && mapState && mode === 'counties' ? readsDrawnKey(fullKey0, new Set(countyFeats.map((f) => countyFill(f.id))), restrict) : fullKey0
   const anySide = Boolean(p.positionReading) || (stance ?? []).some((s) => speakersOf(s) > 0)
   const focusKey: LegendItem[] = mine && !showSites ? [{ key: 'focus', label: `${p.scopeCity}’s county`, color: '#0f172a', shape: 'box' }] : []
   const { key: baseLegend, reading: readingKey } = meetingsView ? { key: [...focusKey, ...meetingsKey(subject, mapState ? maxCountyMeetings : maxMeetings)], reading: [] as LegendItem[] } : nationalPlain ? { key: siteBubbles.length ? [STATE_BUBBLE_KEY] : [], reading: [] as LegendItem[] } : showSites ? { key: siteKey(siteMarks.map((m) => m.site)), reading: [] as LegendItem[] } : withNoSideMeetings(splitCountyKey([...focusKey, ...fullKey], anySide), mapState && mode === 'counties' ? meetingsNoSideKey(subject, noSideMax) : [])
@@ -648,6 +683,17 @@ export default function HomeShapeMap(p: Props) {
     ? drilledKpis({ stateName: stateName(mapState), stateCount: meetings.get(mapState) ?? null, countyName: kpiCounty ? countyLabel(kpiCounty) : null, countyCount: countyKpiCount(placesReady, kpiCounty, countyMeetings) })
     : nationalKpis(byState ? byState.reduce((a, s) => a + Math.max(0, s.meetings), 0) : null, titleState ? stateName(titleState) : null, titleState ? meetings.get(titleState) ?? 0 : null)
   const title = <MapMeetingKpis subject={subject} kpis={mapKpis} />
+  // #3077: the plain-words line over the drilled map from the reads: the state's, or the county under the pointer's, with its ⓘ.
+  const readCountyId = p.reads && hover?.kind === 'county' ? hover.id : null
+  const readCountyArea = readCountyId ? readsArea.get(readCountyId) : undefined
+  const readCountyCounts = readCountyId ? { ...(readCountyArea ?? { meetings_read: 0 }), meetings_found: readCountyArea?.meetings_found ?? countyMeetings.get(readCountyId) ?? 0 } : null
+  const readsSummary =
+    p.reads && mapState && readsData?.available ? (
+      <ReadsSummary
+        text={readCountyId ? `${countyLabel(readCountyId)}: ${countyLine(readCountyId) ?? `No meetings on ${subject} read here yet.`}` : readsHeadline({ place: stateName(mapState), subject, counts: readsData.totals, comparable: readsComparable })}
+        basis={readsBasis({ place: readCountyId ? countyLabel(readCountyId) : stateName(mapState), subject, counts: readCountyCounts ?? readsData.totals, comparable: readsComparable, questionLabel: readsData.question_label })}
+      />
+    ) : null
   // #3107 (owner): on a wide screen with the left panel's slot, the counts sit at the top of the panel (as on the national
   // map) and the title row above the map is for screen readers only, so the map moves up.
   const kpisInColumn = !phone && Boolean(p.kpiSlot)
@@ -734,6 +780,7 @@ export default function HomeShapeMap(p: Props) {
             {p.cameraLayer && <LayerSwitch layer={choice.layer} onLayer={onLayer} locations="cameras" />}
             {p.healthLayer && <LayerSwitch layer={choice.layer} onLayer={onLayer} locations="health" />}
             {!showSites && p.compareControl}
+            {!showSites && readsSummary}
           </>
         }
       >

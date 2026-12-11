@@ -1,0 +1,29 @@
+version: 2
+
+seeds:
+  - name: pass2_question
+    config:
+      column_types:
+        topic_query_id: text
+        proposition_slug: text
+        label: text
+        display_order: integer
+    description: >
+      The sub-questions the Claude meeting read (Pass 2, #3042) asks, one row per question, under the Tier 1 topic it is
+      asked for (#3077). Generated from llm.gemini.audio_extract.tier1_subquestions() by
+      `python -m llm.claude.question_seed --write`; never edit by hand (a test fails when it drifts). A slug can carry
+      another topic's prefix (local-taxation.abatement is asked under jobs-and-workforce), so this seed, not the slug,
+      says which topic a question belongs to. Served by the topic_question mart.
+    columns:
+      - name: topic_query_id
+        description: "The curated topic's query_id (civicsearch_topic.query_id) the question is asked under."
+        tests: [not_null]
+      - name: proposition_slug
+        description: "The sub-question slug Pass 2 answers (PK)."
+        tests: [unique, not_null]
+      - name: label
+        description: "What 'for' means: the question's verb phrase, the words the map's Question menu shows."
+        tests: [not_null]
+      - name: display_order
+        description: "Order of the question within its topic, from 1."
+        tests: [not_null]

@@ -36,7 +36,7 @@ That's it!
 ```bash
 # Terminal 1 - Backend
 source venv/bin/activate
-uvicorn api.app:app --reload
+uvicorn api.main:app --reload
 # http://localhost:8001
 
 # Terminal 2 - Frontend (hot reload!)

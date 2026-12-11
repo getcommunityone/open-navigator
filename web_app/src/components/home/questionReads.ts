@@ -1,0 +1,240 @@
+// The home topic map's Comments layer from the checked Claude meeting reads (#3077), never Jev (#3044). Pure: the API's
+// counts in, the shared colour rule's inputs and the plain words out, so the rule and the words are tested without a map.
+//
+// The colour rule is the one every map uses (readingKey.readingFill, map-colour-rule.md): an area is teal or red only where
+// its meetings were read and the public took a side on the question shown; with fewer than POSITION_FLOOR such meetings, and
+// all on one side, the colour is lighter; a split stays uncoloured. Every other area is shaded by its meetings found.
+
+import type { ReadArea, ReadCounts, ReadQuote, TopicQuestionReadings } from '../../api/questionReadings'
+import type { TopicCaptionFacts } from '../../api/topics'
+import type { StateStance } from './StoryStatesMap'
+import type { LegendItem } from '../chart/ChartFrame'
+import { POSITION_FLOOR, READING_WORDS, readingColor, readingFill, readingSquareCounts, readingThin, shownFill, type AreaReading } from './readingKey'
+
+const fmt = (n: number) => n.toLocaleString('en-US')
+const meetingsWord = (n: number) => `${fmt(n)} ${n === 1 ? 'meeting' : 'meetings'}`
+
+/** Meetings where the public took a side on the question: for only, against only, or both ways. */
+export const sidedMeetings = (c: Pick<ReadCounts, 'public_for' | 'public_against' | 'public_both'>): number =>
+  Math.max(0, c.public_for ?? 0) + Math.max(0, c.public_against ?? 0) + Math.max(0, c.public_both ?? 0)
+
+/**
+ * One area's reads as the shared rule's input. `read` is the meetings read; for / against / split are the meetings where
+ * the public took only that side / both. The reads are checked (every quote verbatim in the transcript), so they are
+ * publishable; the floors in readingFill still decide full colour, lighter colour or none.
+ */
+export function readsAreaReading(c: ReadCounts): AreaReading {
+  const read = Math.max(0, c.meetings_read ?? 0)
+  const f = Math.max(0, c.public_for ?? 0)
+  const a = Math.max(0, c.public_against ?? 0)
+  const both = Math.max(0, c.public_both ?? 0)
+  return { read, for: f, against: a, split: both, silent: Math.max(0, read - f - a - both), publishable: true, publishReason: null }
+}
+
+/** The side an area is drawn with, or null (shaded by its meetings). Only one question at a time can colour a side. */
+export function readsFill(c: ReadCounts, comparable: boolean): 'for' | 'against' | null {
+  if (!comparable) return null
+  const f = shownFill(readsAreaReading(c))
+  return f === 'for' || f === 'against' ? f : null
+}
+
+/** The drilled state's counties that carry a reading of their own (county geoid -> reading). Empty under All questions. */
+export function readsCountyReadings(d: TopicQuestionReadings | null | undefined): Map<string, AreaReading> {
+  const out = new Map<string, AreaReading>()
+  if (!d?.available || !d.sides_comparable || d.area_level !== 'county') return out
+  for (const a of d.areas ?? []) if ((a.meetings_read ?? 0) > 0) out.set(a.area_id, readsAreaReading(a))
+  return out
+}
+
+/**
+ * The national map's `stance` prop from the reads by state (the shape `topicStanceForMap` gives a v4 reading): undefined while
+ * none is loaded and where no state is coloured (All questions, or no state's public took a side), so the map shades states by
+ * their meetings; one entry per read state otherwise.
+ */
+export function readsStance(d: TopicQuestionReadings | null | undefined, subject: string): StateStance[] | undefined {
+  if (!d) return undefined
+  if (!d.available || !d.sides_comparable || d.area_level !== 'state') return undefined
+  // #3077 ("One thing at a time"): with no state coloured, the national map shades every state by its meetings instead.
+  if (!(d.areas ?? []).some((a) => readsFill(a, true) != null)) return undefined
+  const out: StateStance[] = []
+  for (const a of d.areas ?? []) {
+    const r = readsAreaReading(a)
+    if (r.read <= 0) continue
+    const fill = shownFill(r)
+    const sided = fill != null
+    out.push({
+      state_code: a.area_id,
+      meetings: a.meetings_found ?? 0,
+      speakers_for: sided ? r.for : 0,
+      speakers_against: sided ? r.against : 0,
+      speakers_neutral: sided ? r.split : 0,
+      speakers_question: 0,
+      silent_meetings: r.silent,
+      disagreement_meetings: 0,
+      readingFill: fill,
+      readingThin: readingThin(r),
+      readingSquares: readingSquareCounts(r, 'exclude'),
+      readingNote: readsAreaLine(a, true, subject),
+      readingDivergent: false,
+      readingNotChecked: false,
+    })
+  }
+  return out
+}
+
+/** "the public spoke for it in 1, against it in 2 and both ways in 2" (only the parts that are there). */
+function sidesWords(c: ReadCounts): string {
+  const parts = [
+    (c.public_for ?? 0) > 0 ? `for it in ${fmt(c.public_for!)}` : '',
+    (c.public_against ?? 0) > 0 ? `against it in ${fmt(c.public_against!)}` : '',
+    (c.public_both ?? 0) > 0 ? `both ways in ${fmt(c.public_both!)}` : '',
+  ].filter(Boolean)
+  if (parts.length <= 1) return parts.join('')
+  return `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`
+}
+
+/** An area's hover line, from its own reads: what was read and what sides the public took. Never a guess. */
+export function readsAreaLine(c: ReadCounts, comparable: boolean, subject: string): string {
+  // The meetings read count every read at these governments, whatever it was about (each read answers every question),
+  // so the plain words give the sides only; the ⓘ gives how many were read and found (#3077).
+  if ((c.meetings_read ?? 0) <= 0) return "We haven't read any meetings here yet."
+  const sided = sidedMeetings(c)
+  if (sided <= 0) return comparable ? 'The public took no side on this question in the meetings we read here.' : `The public took no side on any question on ${subject} in the meetings we read here.`
+  if (!comparable) return `The public took a side on a question on ${subject} in ${meetingsWord(sided)} we read here.`
+  return `In the meetings we read here, the public spoke ${sidesWords(c)}.`
+}
+
+/**
+ * The plain-words headline over the map (AGENTS.md "Plain words up front"): what the reads show for the place. It claims a
+ * lean only where the shared rule would colour the place in full (at least POSITION_FLOOR meetings where the public took a
+ * side, and more than half on one side); below that it says the plain count and that it is too few to say.
+ */
+export function readsHeadline(o: { place: string; subject: string; counts: ReadCounts | null | undefined; comparable: boolean }): string {
+  const text = headlineText(o)
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
+/** The place the national map's reads speak for: the states read, by name (up to three), never "the United States". */
+export function readsNationalPlace(d: TopicQuestionReadings | null | undefined): string {
+  const names = (d?.areas ?? []).filter((a) => (a.meetings_read ?? 0) > 0).map((a) => a.name ?? a.area_id)
+  if (names.length === 0) return 'the United States'
+  if (names.length <= 3) return names.length === 1 ? names[0]! : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+  return `the ${names.length} states we read`
+}
+
+function headlineText(o: { place: string; subject: string; counts: ReadCounts | null | undefined; comparable: boolean }): string {
+  const c = o.counts
+  const read = c?.meetings_read ?? 0
+  if (!c || read <= 0) return `We haven't read any meetings on ${o.subject} in ${o.place} yet.`
+  const sided = sidedMeetings(c)
+  const inRead = `in the meetings we read in ${o.place}`
+  if (!o.comparable) {
+    return sided > 0
+      ? `${inRead}, the public took a side on a question on ${o.subject} in ${fmt(sided)}. Pick a question to see which way.`
+      : `${inRead}, the public took no side on any question on ${o.subject}.`
+  }
+  if (sided <= 0) return `${inRead}, the public took no side on this question.`
+  const spoke = `the public spoke ${sidesWords(c)}`
+  if (sided < POSITION_FLOOR) return `${inRead}, ${spoke}. Too few to say which way ${o.place} leans.`
+  const fill = readingFill(readsAreaReading(c))
+  if (fill === 'for') return `Most ${o.place} meetings where the public took a side were for it: ${fmt(c.public_for ?? 0)} of ${fmt(sided)}.`
+  if (fill === 'against') return `Most ${o.place} meetings where the public took a side were against it: ${fmt(c.public_against ?? 0)} of ${fmt(sided)}.`
+  return `${o.place} is split: in the meetings we read, ${spoke}.`
+}
+
+/** What the ⓘ says (one sentence per bullet): what was read, what a side is, how the colours work, the source and the gap. */
+export function readsBasis(o: { place: string; subject: string; counts: Partial<Pick<ReadCounts, 'meetings_read' | 'meetings_found'>> | null | undefined; comparable: boolean; questionLabel?: string | null }): string {
+  const read = o.counts?.meetings_read ?? 0
+  const found = o.counts?.meetings_found ?? 0
+  const lines = [
+    `Read so far: ${meetingsWord(read)} at the governments in ${o.place} where ${o.subject} came up. That is every meeting read there, whatever it was about, because each read answers every question on ${o.subject}.`,
+    `Found: our transcripts tie ${meetingsWord(found)} in ${o.place} to ${o.subject}. Meetings not read yet are not in the sides.`,
+    o.comparable && o.questionLabel
+      ? `A side is a member of the public speaking for or against the question shown ("for" means for: ${o.questionLabel}); a meeting where the public spoke both ways counts as both.`
+      : `Under All questions the questions point different ways (for one can be against another), so the map shows meetings, not sides; pick a question to see sides.`,
+    `A county or state is coloured only where its meetings were read and the public took a side; with fewer than ${POSITION_FLOOR} such meetings, all one way, the colour is lighter, and a split is not coloured.`,
+    `Every other one is shaded by its meetings found on ${o.subject}, light to dark; one with none stays plain.`,
+    `Source: our meeting recordings, transcribed by Gemini and read by Claude; every side's quote is checked word for word against the transcript.`,
+    `The counts are from one load of the reads, not a trend.`,
+  ]
+  return lines.join(' ')
+}
+
+/** A county's quotes as the hover card's passages: verbatim, with the second they start at and our meeting page there. */
+export interface ReadPassage {
+  video_id: string
+  youtube_id: string | null
+  video_url: string | null
+  start_seconds: number | null
+  excerpt: string
+  side: 'for' | 'against'
+  speaker_display_name: string | null
+  jurisdiction_name: string | null
+  /** Our meeting page at the quoted second (#3069). */
+  meeting_href: string
+}
+
+const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/
+
+export function readsPassages(area: Pick<ReadArea, 'quotes'> | null | undefined): ReadPassage[] {
+  return (area?.quotes ?? []).map((q: ReadQuote) => ({
+    video_id: q.video_id,
+    youtube_id: YOUTUBE_ID.test(q.video_id) ? q.video_id : null,
+    video_url: q.video_url ?? null,
+    start_seconds: q.start_seconds ?? null,
+    excerpt: q.quote,
+    side: q.side,
+    speaker_display_name: q.speaker_display ?? null,
+    jurisdiction_name: q.jurisdiction_name ?? null,
+    meeting_href: `/meetings/video/${encodeURIComponent(q.video_id)}${q.start_seconds != null ? `?t=${q.start_seconds}` : ''}`,
+  }))
+}
+
+/**
+ * #3077 (CLAUDE.md, ChartFrame rule: the legend names only the colours drawn): the county key's side rows kept only where a
+ * county is drawn in that colour. The "Lighter" row becomes one row per lighter colour drawn, naming its side.
+ */
+export function readsDrawnKey(items: readonly LegendItem[], drawn: ReadonlySet<string>, restrict: boolean): LegendItem[] {
+  const lightFor = readingColor('for', true, restrict)
+  const lightAgainst = readingColor('against', true, restrict)
+  return items.flatMap((it): LegendItem[] => {
+    if (it.key === 'for' || it.key === 'against') return drawn.has(readingColor(it.key, false, restrict)) ? [it] : []
+    if (it.key === 'lighter') {
+      // One row per lighter colour drawn, saying which side it is (for a restrict question for is drawn red).
+      return [
+        ...(drawn.has(lightFor) ? [{ ...it, key: 'lighter-for', label: READING_WORDS.leanFor, color: lightFor }] : []),
+        ...(drawn.has(lightAgainst) ? [{ ...it, key: 'lighter-against', label: READING_WORDS.leanAgainst, color: lightAgainst }] : []),
+      ]
+    }
+    return [it]
+  })
+}
+
+/**
+ * The caption facts with every Jev transcript reading taken out (#3077, #3044): the public's lean, presence and silence,
+ * the officials' positions, the disagreement counts, the wider scopes' readings and the classifier's speaker sides. What
+ * is left are counts from our own records (meetings, counted speakers, recorded votes, public comments), so the home
+ * card's caption never claims a side from a reading the owner retired. Used as the caption query's `select`, so the
+ * shared cache entry is untouched.
+ */
+export function withoutJevReadings<T extends TopicCaptionFacts | null | undefined>(facts: T): T {
+  if (!facts) return facts
+  return {
+    ...facts,
+    lean_meetings: null,
+    public_against_meetings: null,
+    public_against_states: null,
+    public_for_meetings: null,
+    public_split_meetings: null,
+    public_silent_meetings: null,
+    disagreement_meetings: null,
+    disagreement_states: null,
+    official_against_meetings: null,
+    official_for_meetings: null,
+    official_divided_meetings: null,
+    position_meetings: null,
+    both_position_meetings: null,
+    classifier_speakers: null,
+    wider: null,
+  }
+}

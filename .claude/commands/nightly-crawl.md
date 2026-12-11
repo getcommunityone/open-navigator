@@ -231,6 +231,18 @@ If a model or an error-severity test fails, **stop before publishing**. Report t
 and open a `bug` issue (AGENTS.md) unless tonight's data obviously caused it. Warn-severity tests are fine; give
 their count.
 
+Then the topic links, in this order and in one run (#3050). The selector above doesn't reach them, so until
+2026-12-10 they ran only by hand, and the served links fell 897,514 behind the topic tagger. Both are incremental
+(#2510): a quiet night scans only the new transcripts. The build runs
+`assert_topic_transcript_link_covers_keyword_topic`, which fails if the served links miss any tagged meeting:
+
+```bash
+cd dbt_project && .venv_dbt/bin/dbt build --select int_topic_keyword_hash int_transcript_keyword_topic \
+  topic_transcript_link
+```
+
+A failure here is handled like the rebuild above: stop before publishing, report the node and its error line.
+
 Check the trending-terms privacy guards before publishing (`trending_term` and `trending_term_evidence` are not rebuilt
 in the selector above, so if `int_trending_term__candidate` moved ahead of them, they must not be published stale; #1751):
 

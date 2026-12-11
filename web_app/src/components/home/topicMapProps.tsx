@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { HomeKpiRows } from './HomeOutcomesScroller'
 import type { ShapeProps, SquaresProps } from './HomeStoryMap'
 import type { TopicReading } from '../../hooks/useTopicReading'
+import type { HomeReads } from '../../hooks/useQuestionReads'
 import type { TopicPositions } from '../../utils/topicPositions'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 
@@ -31,6 +32,9 @@ export interface TopicMapInput {
   kpiSlot?: HTMLElement | null
   href: (code: string) => string
   strongVerbNote: string | null
+  /** #3077: the checked Claude meeting reads (Question menu, colours, headline). When given they replace `reading`: the home
+   *  map never shows Jev's public readings (#3044). */
+  reads?: HomeReads
   /** The topic's reading (side, compare, stance); absent: grey by meetings. */
   reading?: Pick<TopicReading, 'positionReading' | 'side' | 'compare' | 'choice' | 'officialsValidated' | 'divergence' | 'propositionParam' | 'compareControl' | 'readingNotes' | 'stance' | 'stanceQ' | 'survey' | 'surveyPending'>
   positions?: TopicPositions
@@ -44,8 +48,12 @@ export interface TopicMapInput {
 }
 
 export function buildTopicMapProps(i: TopicMapInput): { squares: SquaresProps; shape: ShapeProps } {
-  const r = i.reading
-  const stance = r?.stance && r.stance.length > 0 ? r.stance : undefined
+  const reads = i.reads
+  const r = reads ? undefined : i.reading
+  // #3077: with the reads, [] (nothing coloured) is kept, so the map shades by meetings instead of waiting for a reading.
+  const stance = reads ? reads.stance : r?.stance && r.stance.length > 0 ? r.stance : undefined
+  const stanceLoading = reads ? reads.loading : r?.stanceQ.isLoading ?? false
+  const positionReading = reads ? reads.positionReading : r?.positionReading
   const siteLayer = i.slug === 'data-centers'
   const cameraLayer = i.slug === 'license-plate-readers'
   const healthLayer = i.slug === HEALTH_SLUG
@@ -76,12 +84,14 @@ export function buildTopicMapProps(i: TopicMapInput): { squares: SquaresProps; s
     // The data center card has always spoken in the squares' own default subject ("a data center"); keep its wording.
     subject: siteLayer ? undefined : i.subject,
     stance,
-    stanceLoading: (r?.stanceQ.isLoading ?? false) || (r?.surveyPending ?? false),
-    officialsTotal: i.officialsTotal ?? null,
+    stanceLoading: stanceLoading || (r?.surveyPending ?? false),
+    officialsTotal: reads ? null : i.officialsTotal ?? null,
     stanceUnit: 'meetings',
     positions: i.positions,
-    positionReading: r?.positionReading,
-    compareControl: r?.compareControl,
+    positionReading,
+    // #3112: while Survey is chosen, the survey map and its Compare menu take the map, reads mode included (#3158).
+    compareControl: r?.survey ? r.compareControl : reads ? reads.control : r?.compareControl,
+    readsMode: Boolean(reads) && !r?.survey,
     survey: r?.survey ?? null,
     readingNotes: r?.readingNotes,
     cardSlot: i.cardSlot,
@@ -98,19 +108,20 @@ export function buildTopicMapProps(i: TopicMapInput): { squares: SquaresProps; s
     byState: i.byState,
     quotes: i.quotes,
     stance,
-    stanceLoading: (r?.stanceQ.isLoading ?? false) || (r?.surveyPending ?? false),
+    stanceLoading: stanceLoading || (r?.surveyPending ?? false),
     subject: i.subject,
     positions: i.positions,
-    positionReading: r?.positionReading,
+    positionReading,
     side: r?.side ?? 'public',
-    compare: r?.compare ?? 'all',
+    compare: reads ? 'public' : r?.compare ?? 'all',
     neutral: r?.choice.neutral ?? 'exclude',
     officialsValidated: r?.officialsValidated ?? false,
     divergence: r?.divergence,
     proposition: r?.propositionParam,
-    compareControl: r?.compareControl,
+    compareControl: r?.survey ? r.compareControl : reads ? reads.shape.menu : r?.compareControl,
     survey: r?.survey ?? null,
     readingNotes: r?.readingNotes,
+    reads: reads?.shape,
     strongVerbNote: i.strongVerbNote,
     highlight: i.highlight,
     cardSlot: i.cardSlot,

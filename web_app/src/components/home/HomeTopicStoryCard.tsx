@@ -6,9 +6,10 @@ import BasisLine from '../stance/BasisLine'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchTopicCaptionFacts, fetchTopicStates } from '../../api/topics'
-import { useTopicReading } from '../../hooks/useTopicReading'
+import { useQuestionReads } from '../../hooks/useQuestionReads'
+import { withoutJevReadings } from './questionReads'
 import { DEFAULT_SIDE } from './readingKey'
-import { quoteStanceNote, topicPositions } from '../../utils/topicPositions'
+import { topicPositions } from '../../utils/topicPositions'
 import { storyScopeLabel, type StoryScope } from '../../utils/dataStory'
 import { prefetchStoryScope, useStoryScope } from '../../hooks/useStoryScope'
 import { CAPTION_COPY, captionSubhead, captionText, isLongTitle, pickCaption, storyStartLabel, strongVerbNote } from '../../utils/storyCaption'
@@ -19,7 +20,6 @@ import { useMapDrill } from '../../hooks/useMapDrill'
 import type { StateQuote } from './StoryStatesMap'
 import HomeStoryMap from './HomeStoryMap'
 import { buildTopicMapProps } from './topicMapProps'
-import { stanceFromPublicLean } from '../../utils/mapQuote'
 import { useInsightYears } from '../chart/useInsightYears'
 import { useInsightHeatConcern } from '../chart/useInsightHeatConcern'
 import HomeStoryTitle, { type TopicControl, HomeStorySubhead } from './HomeStoryTitle'
@@ -73,13 +73,14 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
     staleTime: 5 * 60_000,
     retry: 1,
   })
-  // The same readings and Compare menu as the story page (#2038, #2042, #2077): the map, its key and the headline's counts
-  // read one side and proposition, carried in the address.
+  // #3077: the map reads the checked Claude meeting reads (useQuestionReads, below), never Jev's (#3044); the caption keeps
+  // its own default facts.
   const [sp, setSp] = useSearchParams()
-  const reading = useTopicReading({ topicId: def.topicId, sp, setSp })
   const facts = useQuery({
-    queryKey: ['caption-facts', def.slug, scope.stateCode ?? '', scope.city ?? '', ...(reading.side !== DEFAULT_SIDE || reading.propositionParam ? [reading.side, reading.propositionParam ?? ''] : [])],
-    queryFn: () => fetchTopicCaptionFacts(def.slug, scope.stateCode, scope.city, { side: reading.side, ...(reading.propositionParam ? { proposition: reading.propositionParam } : {}) }),
+    queryKey: ['caption-facts', def.slug, scope.stateCode ?? '', scope.city ?? ''],
+    queryFn: () => fetchTopicCaptionFacts(def.slug, scope.stateCode, scope.city, { side: DEFAULT_SIDE }),
+    // #3077: no Jev reading reaches the caption (#3044); it says what our own records show.
+    select: withoutJevReadings,
     staleTime: 5 * 60_000,
     retry: 1,
   })
@@ -89,12 +90,10 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
       if (!m.state_code || !m.excerpt) continue
       const q: StateQuote = {
         place: [m.jurisdiction_name ?? m.city, m.state_code].filter(Boolean).join(', '),
-        band: stanceFromPublicLean(m.public_stance),
         text: m.excerpt,
         date: m.date ?? null,
         meeting: m.title ?? null,
-        // Where the public stood at the quoted meeting (#1230): the API picks a meeting where it took a side first.
-        stanceNote: quoteStanceNote(def.slug, CAPTION_COPY[def.slug]?.topic ?? def.subject.toLowerCase(), m.public_stance),
+        // #3077: no "where the public stood" line: that was Jev's reading of the meeting (#3044).
         url: m.video_url ?? null,
         videoId: m.youtube_id ?? m.video_id ?? null,
         // Where the topic first comes up in the recording (#2727): the card plays from there; null without timed captions.
@@ -113,7 +112,7 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
       out.set(scope.stateCode, (out.get(scope.stateCode) ?? []).filter((x) => x.place.toLowerCase().startsWith(c)))
     }
     return out
-  }, [states.data, def.slug, def.subject, scope.city, scope.stateCode])
+  }, [states.data, scope.city, scope.stateCode])
   const caption = pickCaption(def.slug, facts.data, scope)
   const title = captionText(caption, topicNoun)
   // Start opens the story past its cover (#1222).
@@ -127,6 +126,7 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
   // #2719: a drilled state is the page's place, so `scope` follows it; the way out of a drill is always the drill's own end,
   // which brings back the place the page had before.
   const mapOnly = mapDrill.state != null
+  const reads = useQuestionReads({ topic: def.slug, subject: topicNoun.toLowerCase(), mapState: mapState ?? null, sp, setSp })
   const mapToCountry = () => (scope.stateCode && !mapOnly ? onPlaceApply?.(null, null) : mapDrill.open(null))
 
   return (
@@ -196,7 +196,7 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
               kpiSlot,
               href: (code) => `/stories/${encodeURIComponent(def.slug)}?state=${encodeURIComponent(code)}&screen=overview`,
               strongVerbNote: strongVerbNote(def.slug),
-              reading,
+              reads,
               positions,
               insightExtras: { years: natYears, ...natHeatConcern },
               // The count for the scope in effect, the one the card's paragraph prints (#1760).

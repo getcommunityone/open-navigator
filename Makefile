@@ -129,12 +129,12 @@ test:
 
 run: build-web_app
 	@echo "🚀 Starting application (production mode)..."
-	@. .venv/bin/activate && uvicorn api.app:app --host 0.0.0.0 --port 8000
+	@. .venv/bin/activate && uvicorn api.main:app --host 0.0.0.0 --port 8000
 
 dev:
 	@echo "🔧 Starting backend with auto-reload..."
 	@echo "📡 Backend running at http://localhost:8000"
-	@. .venv/bin/activate && uvicorn api.app:app --reload
+	@. .venv/bin/activate && uvicorn api.main:app --reload
 
 dev-web_app:
 	@echo "⚛️  Starting dashboard dev server..."
@@ -164,7 +164,7 @@ dev-full:
 	@echo "📡 Dashboard: http://localhost:5173"
 	@echo "📡 Docs:      http://localhost:3000 (run 'make dev-docs' in another terminal)"
 	@echo ""
-	@. .venv/bin/activate && uvicorn api.app:app --reload & \
+	@. .venv/bin/activate && uvicorn api.main:app --reload & \
 	cd web_app && npm run dev
 
 deploy-databricks:

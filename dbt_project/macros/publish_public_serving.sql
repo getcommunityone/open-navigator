@@ -353,7 +353,7 @@
     'meeting_video_jurisdiction',
     'meeting_openpublica', 'data_center_openpublica_comment',
     'proposition_meeting_reading', 'proposition_place_summary', 'proposition_area_summary',
-    'meeting_reading', 'meeting_reading_vote', 'meeting_reading_side', 'topic_place_reading',
+    'meeting_reading', 'meeting_reading_vote', 'meeting_reading_side', 'topic_place_reading', 'topic_question',
     'meeting_video_kind',
     'student_event_video',
     'recorded_meeting_year',

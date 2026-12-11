@@ -161,3 +161,36 @@ Now on a drilled state's Comments map (home and story), each county shows one th
 
 The key names the ramp with its range ("Meetings on data centers, no side taken: 1 to 38") in place of the grey
 "Unknown" row (`withNoSideMeetings`, `meetingsNoSideKey`). With no side anywhere, the #2916 view is unchanged.
+
+## Home topic maps read the checked Claude reads (#3077, 2026-12-11)
+
+Owner, 2026-12-10: "I want the maps to make sense for Alabama" and "I don't see the new questions here". The home topic
+maps (`HomeTopicStoryCard`, `HomeDataStories`, `HomeCandidateTopicCard`) now take their Comments layer from the Claude
+meeting reads (`/api/topics/{topic}/question-readings`, [Meeting reading tables](meeting-reading-tables.md)), not from
+Jev.
+
+- **Question menu on all 7 Tier 1 topics.** The menu lists the topic's questions from `topic_question` plus All
+  questions, and keeps the choice in the URL as `proposition`. It opens on the question where the public took a side in
+  the most meetings in the state, else on All questions.
+- **Colour only where the public took a side on the question shown.** The same rule as above, with the read meetings as
+  input: 5 or more meetings where the public took a side and a majority one way is full colour; 1 to 4, all one way, is
+  the lighter tint; a split is not coloured. Under All questions nothing is coloured, because one question's for can be
+  another's against.
+- **Everything else is the meetings shading** of #2952: counties (states, on the national map) light to dark by their
+  meetings found on the topic; none stays plain.
+- **The key names only what is drawn.** For and against rows show only when a county has that full colour, and the
+  lighter row names its side ("Lighter: 1–4 meetings took a side, all for") (`readsDrawnKey`).
+- **Plain words over the map** say what the reads show: a lean only with 5 or more sided meetings and a majority
+  ("Most Alabama meetings where the public took a side were for it: 8 of 8"); below that the plain count and "Too few to
+  say which way Alabama leans"; a split is called split. Hovering a county gives its own line and quotes, each opening
+  our meeting page at the quoted second.
+- **The ⓘ** gives the meetings read and the meetings found, what a side is, how the colours work, and the source:
+  recordings transcribed by Gemini and read by Claude, every quote checked word for word against the transcript.
+
+`meetings_read` is every meeting read at the governments where the topic came up, whatever the meeting was about, so
+it can be larger than the meetings our transcripts found on the topic; the plain words therefore give only the sides,
+and the ⓘ says what each count is. The card's caption above the map reads the caption facts with every Jev reading
+taken out (`withoutJevReadings`: public lean, presence and silence, officials' positions, disagreement, wider scopes,
+classifier sides), so it says only what our own records count (meetings, counted speakers, votes); the rest of the site
+is #3044.
+

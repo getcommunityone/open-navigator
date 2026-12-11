@@ -37,6 +37,7 @@ cd dbt_project && dbt build --profiles-dir . --select stg_meeting_pass2 stg_meet
 | `meeting_reading_vote` | an item the body voted on | `(video_id, item_id)` |
 | `meeting_reading_side` | a speaker's side on a sub-question | `meeting_reading_side_id` = md5(video_id, slug, turn_id, speaker_label) |
 | `topic_place_reading` | topic, sub-question (or `all`), government | `topic_place_reading_id` |
+| `topic_question` | a sub-question Pass 2 asks, under its topic (#3077) | `(topic_id, proposition_slug)` |
 
 Every mart row carries `video_id` and `video_url` (the source recording) and `loaded_at` (freshness), plus `state_code`
 and `state`. Foreign keys: to `meeting_reading`, `civicsearch_topic` and `jurisdictions`.
@@ -94,6 +95,36 @@ of `topic_place_reading` (20 of the 60 loaded on 2026-12-10).
 `recorded_meetings` is all recorded meetings there; `meets_floor` is 20 recorded and 3 discussed. The counts belong to one
 load and are not a period: do not rank or compare them as raw counts (CLAUDE.md, "Trends Are Shares").
 Votes are on the `all` row only. Where an item has two votes, the earlier one is kept.
+
+## Which topic a question belongs to (#3077)
+
+`topic_question` lists the sub-questions Pass 2 asks for the 7 Tier 1 topics, in order: Homelessness and shelters 5,
+Traffic safety 4, Access to health care 4, Jobs and workforce 4, Data centers 3, License plate readers 3, Short-term
+rentals 3. It is built from the seed `dbt_project/seeds/pass2_question.csv`, which
+`python -m llm.claude.question_seed --write` writes from `tier1_subquestions()` in `llm.gemini.audio_extract`; the
+seed's test (`packages/llm/tests/test_question_seed.py`) fails when the registry changes and the seed doesn't.
+
+A question can carry another topic's prefix: `local-taxation.abatement` is asked under Jobs and workforce, and
+`water-fluoridation.p1-fluoridate` under Access to health care. `topic_place_reading` files each side under the topic
+the question is asked under (from `topic_question`), so a topic's `all` row covers every question its menu lists. Every
+Tier 1 topic has `all` rows where its meetings were read, with or without a side.
+
+## Home map endpoint (#3077)
+
+`GET /api/topics/{topic}/question-readings?state=&question=` (`api/routes/topic_question_readings.py`) serves the home
+topic map's Comments layer and its Question menu:
+
+- `questions`: the topic's questions from `topic_question` (`slug`, `label`).
+- `question`: the asked slug or `all`; with none asked, the question where the public took a side in the most meetings
+  in scope (`default_reason` `most_sides`), else `all` (`no_sides`). A slug from another topic is a 422.
+- `areas`: one row per county of `state` (a county government under its geoid, a city or town under the county
+  `jurisdiction_county_crosswalk` gives it), or one row per state without `state`. Each has `meetings_read`,
+  `meetings_found` (from `topic_place_meeting`), `public_for`, `public_against`, `public_both` (meetings), speaker
+  counts, the governments read, and up to 5 served quotes from `meeting_reading_side` with `start_seconds`.
+- `totals`, `unplaced` (governments with no county), `sides_comparable` (false under `all`: the questions point
+  different ways, so nothing is coloured), `loaded_at`.
+
+It never reads Jev. While the tables are only local, a serving copy without them returns `available: false`.
 
 ## Free gate before the paid read (#3099)
 

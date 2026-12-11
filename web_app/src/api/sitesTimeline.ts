@@ -9,7 +9,7 @@ import { withSpan } from '../instrumentation'
 type Schemas = components['schemas']
 export type SitesTimelineResponse = Schemas['SitesTimelineResponse']
 export type TimelineSite = Schemas['TimelineSite']
-export type TimelineYear = Schemas['TimelineYear']
+export type TimelineYear = Schemas['api__routes__data_center_sites_timeline__TimelineYear']
 export type RecordedGovernment = Schemas['RecordedGovernment']
 export type RecordedCoverageResponse = Schemas['RecordedCoverageResponse']
 

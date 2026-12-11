@@ -147,6 +147,7 @@ NON_SERVING = frozenset(
         "meeting_reading_side",
         "meeting_reading_vote",
         "topic_place_reading",
+        "topic_question",
         "grant",
         "mdm_organization",
         "mdm_organization_nonprofit",
