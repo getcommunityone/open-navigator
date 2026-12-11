@@ -123,8 +123,9 @@ topic map's Comments layer and its Question menu:
   in scope (`default_reason` `most_sides`), else `all` (`no_sides`). A slug from another topic is a 422.
 - `areas`: one row per county of `state` (a county government under its geoid, a city or town under the county
   `jurisdiction_county_crosswalk` gives it), or one row per state without `state`. Each has `meetings_read`,
-  `meetings_found` (from `topic_place_meeting`, or `topic_place_reading.meetings_discussed` where the meetings were read, so read <= found), `public_for`, `public_against`, `public_both` (meetings), speaker
-  counts, the governments read, and up to 5 served quotes from `meeting_reading_side` with `start_seconds`.
+  `meetings_found` (from `topic_place_meeting`, or `topic_place_reading.meetings_discussed` where the meetings were
+  read, so read is never more than found), `public_for`, `public_against`, `public_both` (meetings), speaker counts,
+  the governments read, and up to 5 served quotes from `meeting_reading_side` with `start_seconds`.
 - `totals`, `unplaced` (governments with no county), `sides_comparable` (false under `all`: the questions point
   different ways, so nothing is coloured), `loaded_at`.
 
