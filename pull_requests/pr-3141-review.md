@@ -4,30 +4,30 @@ branch: perf/3098-gemini-batch-submit-collect
 title: "perf(llm): Gemini Pass 1 through the Batch API, submit and collect (#3098)"
 author: jcbowyer
 reviewed_at: 2026-12-10
-reviewer: coordinator (agent /pr-review, second pass after fix commit c3d238c58)
-head_sha: c3d238c587d044a16ac6b845ac9c88401a9723c6
+reviewer: coordinator (agent /pr-review, third pass after fix commit 1d0763ce8)
+head_sha: 1d0763ce80845643adc6233bb9ea0ec0ddd07631
 verdict: request-changes
 ---
 
 # PR Review: perf(llm): Gemini Pass 1 through the Batch API, submit and collect (#3098)
 
 ## Summary
-The PR adds `llm.gemini.audio_batch`, which `python -m llm.gemini.audio_extract submit` and `collect` call. It sends
-Pass 1 slices through the Gemini Batch API with the same prompt (`transcribe_prompt`, now shared), 30-minute slices and
-slice reuse as `transcribe`. Each slice's worst case is reserved before the job exists. Prices come only from
-`prices.yaml`, and the tests use fakes. Commit c3d238c58 fixes both blocking findings of the first review: duplicate
-meetings are dropped, and a slice over its worst case now fails `collect` and blocks `submit`.
+The PR adds `llm.gemini.audio_batch`, which `python -m llm.gemini.audio_extract submit` and `collect` call. These
+commands send Pass 1 slices through the Gemini Batch API with the same prompt (`transcribe_prompt`, now shared),
+30-minute slices and slice reuse as `transcribe`. Each slice's worst case at the batch rate is reserved on disk before
+the job exists, and prices come only from `prices.yaml`.
 
-Working through the cost paths again, I found two more ways around the cap, both reproduced with fakes:
-- The new submit block looks at a slice's **total** cost. Unused output headroom hides an input-token rate up to about
-  2.4 times the reserved one, so the block doesn't fire. The next job then reserves at the low rate.
-- A reply with no usage block is counted as $0, so `spent_on_disk` under-counts. The same reply also skips the new
-  block.
+Commit 1d0763ce8 fixes both blocking findings of the second review, and I checked both with fakes:
+- A slice whose input tokens pass its reserved input is flagged, even when its total cost is under the worst case.
+- A saved reply with no usage keeps its reservation.
 
-Both fixes are a few lines in `collect_lines`. Verdict: **request-changes**.
+The same missing-usage hole is still open in the failure branch. A response that comes back with no text and no
+`usageMetadata` (for example a `MAX_TOKENS` stop whose only parts are thoughts) is settled at $0, so `spent_on_disk`
+under-counts a slice that was billed. I reproduced this with fakes. It breaks the rule that `spent_on_disk` never
+under-counts, so the verdict is **request-changes**. The fix is a few lines.
 
 ## Scope of Change
-- Files changed: 4 (+716 / -10), not counting this review file
+- Files changed: 4 (+780 / -10), not counting this review file
 - Areas touched: packages (`llm`), web_docs
 - Commits:
   - 0aaeb7266 perf(llm): Gemini Pass 1 through the Batch API, submit and collect (#3098)
@@ -35,187 +35,171 @@ Both fixes are a few lines in `collect_lines`. Verdict: **request-changes**.
   - 3e4afb0e7 docs(pr-3141): auto-write rubric review [skip review] (CI bot)
   - 533221681 docs(pr-3141): rubric review, request changes on batch cost paths
   - c3d238c58 fix(llm): batch submit dedupes meetings and refuses after a slice passes its worst case (#3098)
-- Range reviewed: `ea1353607..c3d238c58`. The branch is level with `origin/main` (no new main commits).
+  - 229eb841c docs(pr-3141): second review, request changes on input-rate and missing-usage cost paths
+  - 1d0763ce8 fix(llm): batch collect flags input over the reserved rate and keeps no-usage replies at worst case (#3098)
+- Range reviewed: `ea1353607..1d0763ce8`. The merge base is the current `origin/main` head.
 
-## CI Status (on c3d238c58)
+## CI Status (on 1d0763ce8)
 | Check | Status |
 |---|---|
 | Frontend Build (TypeScript + Vite) | pass |
 | Documentation Build (Docusaurus) | pass |
 | Backend Tests (Python) | pending when this review was written |
-| API Types (OpenAPI -> TypeScript) | pass |
+| API Types (OpenAPI -> TypeScript) | pending when this review was written |
 | PR conventions (linked issue) | pass |
-| CodeQL (actions, js-ts, python) | pass |
+| CodeQL | actions and js-ts pass, python pending |
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
-- **Secrets:** clean. The key is read by name (`GEMINI_API_KEY_1`) through `ae._api_keys()`. No value appears in the
-  diff.
+- **Secrets:** clean. The key is read by name (`GEMINI_API_KEY_1`) through `ae._api_keys()`, and no key value appears
+  in the diff.
 - **Fabricated data in a served path:** clean. Nothing changes in `api/` or `web_app/`. The plan doc's figures ($6.76
-  interactive, $3.38 batch, 199 slices) match the first review's recount from the saved replies under `on-3042`.
+  interactive, $3.38 batch, 199 slices) match the recount the first review made from the saved replies under
+  `on-3042`.
 - **Personal data:** clean. The fixtures name only a public place (Athens, AL).
 - **Destructive or bulky data changes:** clean. Nothing deletes `data/cache/`, and no cache files are committed.
 
 ## Strengths
-- **Prices come only from `prices.yaml`.** The `gemini-3.1-flash-lite` batch row (0.125 / 0.25 audio / 0.75, sourced,
-  read 2026-12-10) is exactly half the interactive one. `gemini_rates("batch")` raises when that row is missing, and a
-  test covers it.
-- **Saves and settles happen in the right order.** Reservations are written before `create_job`. A reply is saved
-  before its reservation is settled. An empty reply that was still billed keeps its usage in `-ended.json`. A job that
-  ends without results keeps its reservations.
-- **Create failures are handled.** A 4xx releases the reservations. Any other error keeps them.
-- **The first review's fixes hold:**
-  - `dedupe_meetings` runs in both `run_submit` and `plan_requests`.
-  - `collect` exits 5, and `submit` refuses with exit 5 while a manifest at the current token rate has an over-worst
-    slice.
-  - Both fixes are tested.
-- **Collect can run twice.** Reply ids are stable and `spent_on_disk` de-duplicates by id.
-- **The worst case covers the prompt.** It uses the prompt's UTF-8 byte length when that is above
-  `SLICE_PROMPT_TOKENS_MAX`, which bounds the prompt's tokens from above.
-- **Per-slice cost implies the cap.** Each meeting goes in only if the sum of its worst cases fits. So if every slice
-  costs no more than its worst case, the job stays under `--cap-usd`. The per-slice check is the right invariant, and
-  the findings below are about what it measures.
+- **Prices come only from `prices.yaml`.**
+  - The `gemini-3.1-flash-lite` batch row (0.125 / 0.25 audio / 0.75, source and read date 2026-12-10) is exactly half
+    the interactive row. A test checks this.
+  - `gemini_rates("batch")` raises when the row is missing, and `run_submit` calls it first. A test covers this.
+  - `audio_batch.py` contains no price literal.
+- **The second review's fixes hold:**
+  - `reserved_input_tokens` is stored per slice at submit. `collect_lines` marks a slice whose
+    `total_input_tokens` is above it as `saved_over_worst_case` (`audio_batch.py:383-388`), and that blocks submit.
+  - A text reply with no usage is not settled (`:373-379`), so `spent_on_disk` counts it at its worst case. `collect`
+    exits 6.
+  - Both fixes have tests.
+- **Older manifests are handled safely.** For a manifest written before the input check, the reserved input is
+  rebuilt with `SLICE_PROMPT_TOKENS_MAX` and no prompt-bytes term. That can only flag more often, never less.
+- **Saves and settles happen in the right order.**
+  - Reservations are written before `create_job`, and a reply is saved before its reservation is settled.
+  - A 4xx refusal on create releases the reservations. Any other error keeps them.
+  - A job that ends without results keeps its reservations.
+  - Running collect twice neither pays nor counts twice: reply ids are stable and `spent_on_disk` de-duplicates by id.
+- **Same request as `transcribe`.** The generation config (`max_output_tokens` only) and the fps and offsets match the
+  interactive body, so the batch and interactive worst cases describe the same request.
 
 ## Findings
 
 ### 🔴 Blocking (Critical)
 
-1. **The submit block measures total slice cost, so a too-low input-token rate gets through and the next job can pass
-   `--cap-usd`.** `packages/llm/src/llm/gemini/audio_batch.py:356, 363-368` (the check) and `:154-171` (the block
-   that reads it).
-   - **Why it matters:**
-     - The worst case is the reserved input (`(end-start) × VIDEO_TOKENS_PER_SECOND` + prompt) plus the full output
-       cap. It holds for any output only while the input rate holds.
-     - Real slices write about 8.5k of the 32,768 output tokens (median, 199 slices). That leaves about $0.018 of
-       output headroom per slice.
-     - So an input rate up to about 2.4 times 29 tokens a second costs less than the worst case in total. The slice is
-       marked `saved`, `collect` exits 0, and `submit` is not blocked.
-   - **Why the rate is likely to differ:**
-     - 29 tokens a second was measured on the Interactions API (`processing: static`).
-     - The batch request uses the `generateContent` path (`file_data` plus `video_metadata`). That path's
-       documentation counts audio at about 32 tokens a second, plus frame tokens.
-   - **Path:**
-     1. The verification run comes back at 45 tokens a second with ordinary output, and nothing is flagged.
-     2. The owner submits the 60-meeting list. Every slice is reserved at $0.0379.
-     3. One dense slice writes to its output cap and costs $0.0449, and the cap is passed.
-   - **Verified with fakes:** a scratch test, not committed. Submit vidB, then collect a reply with 45 tokens a second
-     and 8,500 output tokens. `collect` returns 0 and `over_worst_case_jobs()` is `[]`. The same input with 32,768
-     output tokens costs $0.04485, against a reserved worst case of $0.03788.
-   - **Fix:**
-     - In `collect_lines`, also mark the slice `saved_over_worst_case` (or a new `saved_over_input_rate` that
-       `over_worst_case_jobs` also reads) when `usage["total_input_tokens"]` is above the reserved input. The reserved
-       input is `(end - start) * manifest["video_tokens_per_second"] + max(prompt bytes, SLICE_PROMPT_TOKENS_MAX)`,
-       and the manifest can store it per slice at submit.
-     - Add a test with 45 tokens a second and ordinary output that expects exit 5 and a blocked submit.
-
-2. **A saved reply with no usage block counts as $0. `spent_on_disk` under-counts, and the reply also skips the new
-   block.** `audio_batch.py:89-109` (`normalize_usage` returns zeros), `:356-368`.
+1. **An empty response with no usage block is settled at $0, so `spent_on_disk` under-counts a billed slice.**
+   `packages/llm/src/llm/gemini/audio_batch.py:397-404`.
    - **What happens:**
-     - When the result line has text but no `usageMetadata`, the reply is saved with zero usage and its reservation is
-       settled.
-     - `spent_on_disk` then prices that slice at $0.
-     - The cost is 0, so it is never over the worst case and the block from 🔴 1 can't fire either.
-   - **Why this is now blocking:**
-     - The first review rated it 🟡. But no batch result line has come back from the real service yet, and the cost
-       rule is that `spent_on_disk` never under-counts.
-     - With 🔴 1 fixed, this is the only remaining way for a billed slice to drop out of the count.
-   - **Verified with fakes:** a scratch test, not committed. Collect a valid reply with `usageMetadata` removed.
-     `collect` returns 0, the meeting is stitched, and `spent_on_disk(["vidB"])` is `0.0`.
+     - `bb.parse_result_line` returns `text=None` with the `response` attached when a response has no non-thought
+       text (`batch_backlog.py:151-153`).
+     - The `else` branch writes `-ended.json` only when `usage["total_input_tokens"]` is non-zero. Then it calls
+       `_settle` in every case, so the reservation goes even when nothing priced the request.
+     - The code comment says "an errored request is not billed". That holds for a request-level `error` row, where
+       `response` is `None`. It doesn't hold for a response that ran to `MAX_TOKENS` or was stopped for safety: that
+       response was generated and billed.
+   - **Why it's blocking:** this is the same missing-usage case the second review found (🔴 2), now in the failure
+     branch. Commit 1d0763ce8 closed it only for replies that carry text. The cost rule is that `spent_on_disk` never
+     under-counts, and no batch result line has come back from the real service yet.
+   - **Verified with fakes** (a scratch test, not committed):
+     1. Submit vidB.
+     2. Collect the line `{"key": "vidB:0", "response": {"candidates": [{"content": {"parts": []}, "finishReason": "MAX_TOKENS"}]}}`.
+     3. `collect` returns 0, the result is `failed: empty response (MAX_TOKENS)`, and `spent_on_disk(["vidB"])` is
+        `0.0`. The reserved worst case was $0.0379.
    - **Fix:**
-     - When `text is not None` and `usage["total_input_tokens"] == 0`, keep the slice counted at its worst case. Either
-       leave the pending file unsettled, or settle with `paid_usd=info["worst_usd"]`. Note that `paid_usd` is cleared
-       only by a Pass 2 report, so choose deliberately.
-     - Mark it `saved_without_usage` so `collect` exits non-zero, log an error, and add a test.
+     - In the `else` branch, settle only when `response is None` (a request-level error) or when the usage was saved
+       to `-ended.json`.
+     - When a response came back with no input tokens, keep the reservation, mark the slice `failed_no_usage`, log an
+       error, and make `run_collect` exit 6 for it as for `saved_no_usage`.
+     - Add a test with the line above that expects `spent_on_disk` to equal the slice's worst case.
 
 ### 🟡 Should fix (Important, non-blocking)
 
-1. **`Closes #3098` would close the issue with 2 of its 3 Done-when lines still open.** PR body.
-   - Lines 2 (the verification run) and 3 (`batch` switching to submit and collect by default) wait on the owner.
-   - AGENTS.md says to use `Refs #<issue>` for one part of a larger issue.
-   - The fix commit left this unchanged.
+1. **Any increase to `VIDEO_TOKENS_PER_SECOND` lifts the submit block, even one still below the observed rate.**
+   `audio_batch.py:169`. (This was 🔵 1 in the second review. The new input check makes it matter more.)
+   - **Why:** `over_worst_case_jobs` clears a job once the constant is above the rate the job was sent at, by any
+     amount. The docstring and plan doc say only "raise it".
+   - **Path to passing the cap:**
+     1. The verification run reports 45 tokens a second, and `collect` exits 5.
+     2. Someone raises the constant from 29 to 30, and the block lifts.
+     3. The next job reserves at 30 a second while it reads at 45, so a job of many slices can pass `--cap-usd`.
+   - **Verified with fakes:** after a collect at 45 tokens a second, setting the constant to 30 makes
+     `over_worst_case_jobs()` return `[]`, and a second submit creates a job.
+   - **Fix:**
+     - At collect, store each slice's observed rate in the manifest: (input tokens − prompt allowance) ÷ slice
+       seconds.
+     - Keep a job blocked until the constant is at least the highest rate it observed.
+     - Print that rate in the refusal message.
+2. **`Closes #3098` would close the issue with 2 of its 3 Done-when lines still open.** PR body. (Carried from both
+   earlier reviews, still unchanged.)
+   - Lines 2 and 3 wait on the owner's yes. AGENTS.md says to use `Refs #<issue>` for one part of a larger issue.
    - **Fix:** change the body to `Refs #3098`.
-
-2. **A second `submit` while a job is in flight sends the same slices again.** `audio_batch.py:196`.
-   - `plan_requests` skips a slice only when `saved_slice` finds a reply. A slice that has an outstanding
-     `*-batch-pending.json` is planned and sent again.
-   - The cost is counted (both reservations are on disk), so the cap holds. But a batch job can take up to 24 hours,
-     and re-running submit to check whether it went through pays twice.
-   - **Verified with fakes:** two `submit` calls for vidB, with no collect between them, created 2 jobs.
-   - **Fix:** skip, and log, any slice whose `transcribe-*-<start>-batch-pending.json` still shows `requests > 0`, the
-     way `batch_backlog` keeps in-flight videos spoken for (`is_in_flight`).
-
-3. **The verification run as written can't show whether `start_offset` and `end_offset` are honoured.**
-   `web_docs/docs/development/topic-sentiment-diarization-plan.md:509`.
-   - "One slice per meeting" on meetings of 30 minutes or less gives the same bill whether the offsets are applied or
-     not.
-   - If batch ignores them, every slice of a multi-slice meeting is billed for the whole video. A 100-minute meeting
-     would then cost about $0.05 a slice against $0.0379 reserved, so the first full job would pass the cap.
-   - **Fix:** say the run uses meetings longer than 30 minutes, with `minutes: 30` in the list so only the first slice
-     goes. Also check that the reported video tokens come to about 1,800 × the token rate, not the whole video.
+3. **A second `submit` while a job is in flight sends the same slices again.** `audio_batch.py:196`. (Carried, still
+   unchanged.)
+   - `plan_requests` skips a slice only when it has a saved reply, not when it has an outstanding
+     `*-batch-pending.json`.
+   - The cap holds, because both reservations are counted. But a re-run made to check on a job that is still running
+     pays twice.
+   - **Verified with fakes:** two `submit` calls for vidB create 2 jobs, and `spent_on_disk` comes to $0.0758.
+   - **Fix:** skip, and log, a slice whose `transcribe-*-<start>-batch-pending.json` still has `requests > 0`, as
+     `batch_backlog.is_in_flight` does for its videos.
+4. **The verification run as written can't show whether `start_offset` and `end_offset` are honoured.**
+   `web_docs/docs/development/topic-sentiment-diarization-plan.md:509`. (Carried, still unchanged.)
+   - One slice of a meeting of 30 minutes or less costs the same whether batch applies the offsets or not.
+   - **Fix:** use meetings longer than 30 minutes, with `minutes: 30` in the list so only the first slice is sent.
+     Then check that the reported input comes to about 1,800 × the token rate and not the whole video. The new input
+     flag would catch a whole-video bill, but only after a job has paid for it.
 
 ### 🔵 Nits / suggestions (Minor)
 
-1. **Any increase to the constant lifts the submit block.** `over_worst_case_jobs` (`:169`) clears once
-   `VIDEO_TOKENS_PER_SECOND` is above the job's stored rate, even by 1. Store the observed rate (input tokens ÷ slice
-   seconds) in the manifest and require the constant to reach it.
-2. **The job name is lost if the process crashes between `create_job` and the manifest write.**
-   `run_submit:269-301`. The reservations stay counted, which is safe, but nothing can collect the job. Write the
-   manifest (with `job_name: null`) before `create_job` and fill the name in afterwards.
-3. **Kept reservations have no clearing command.** Nothing clears them after a job ends without results or a key is
-   missing, short of deleting files by hand. A `release --job <id>` step, run after checking the console, would help.
-   (Carried from the first review.)
-4. **The all-reused case doesn't stitch.** When every slice is already saved, `submit` exits 2 and writes no stitched
-   transcript. A hint to run `restitch` would help. (Carried from the first review.)
+1. **The plan doc leaves out the new outcomes.** Section 4c says only that `collect` exits 5 when a slice "cost more".
+   It should also name the input-over-reserved flag (exit 5) and a reply with no usage (exit 6, worst case kept).
+2. **The job name is lost if the process crashes between `create_job` and the manifest write.** `run_submit:274-308`.
+   The reservations stay counted, which is safe, but nothing can collect the job. (Carried.)
+3. **Kept reservations have no clearing command.** `saved_no_usage` slices now add to this. A `release --job <id>`
+   step, run after checking the console, would help. (Carried.)
+4. **A usage block with an input count but no `candidatesTokenCount` prices output at 0.** `normalize_usage:104-108`.
+   This is unlikely, but the input check can't catch it. The `saved_no_usage` rule could also apply when the reply has
+   text and no output count.
 
 ## Done-when check (#3098)
 | Line | Status |
 |---|---|
-| 1. `submit` and `collect` send Pass 1 through the Batch API with the same slices, prompt, slice reuse, `spent_on_disk` accounting (batch rate from `prices.yaml`) and cap rule as `transcribe`, with fake-only tests | Mostly. The slices, prompt, reuse and price source match. The cap rule doesn't fully match `transcribe` yet (🔴 1, 🔴 2). |
-| 2. Verification run of 2 meetings (at most $0.20, owner's yes), with the result recorded in the issue and the plan doc | Not done: waiting on the owner. As written it can't test the offsets (🟡 3). |
+| 1. `submit` and `collect` send Pass 1 through the Batch API with the same slices, prompt, slice reuse, `spent_on_disk` accounting (batch rate from `prices.yaml`) and cap rule as `transcribe`; tests use fakes | Mostly. The slices, prompt, reuse, price source and request config match. `spent_on_disk` can still under-count one failure path (🔴 1). |
+| 2. Verification run of 2 meetings (at most $0.20, owner's yes), with the result written in the issue and the plan doc | Not done: waiting on the owner. As written it can't test the offsets (🟡 4). |
 | 3. `batch` uses submit and collect by default if YouTube input is accepted | Not done: depends on line 2. |
 
 ## Repo-Rule Compliance
 | Rule | Pass? | Notes |
 |---|---|---|
-| Issue first | Partly | The branch name is right and the issue has all four parts. The body should say `Refs`, not `Closes` (🟡 1). |
-| Conventional Commits | Pass | `perf(llm)` and `fix(llm)` commits carry the co-author trailer. The merge commit has git's default message. |
+| Issue first | Partly | The branch name is right and the issue has all four parts. The body should say `Refs`, not `Closes` (🟡 2). |
+| Conventional Commits | Pass | The `perf(llm)`, `fix(llm)` and `docs(pr-3141)` commits carry the co-author trailer. The merge commit has git's default message. |
 | No fabricated data | Pass | The figures trace to saved replies. |
 | New Python in `packages/` | Pass | `llm.gemini.audio_batch`, run through `python -m llm.gemini.audio_extract`. Nothing in `scripts/`. |
 | dbt for transformations | N/A | |
 | Naming / Keys / Calendar years | N/A | No models. |
 | Scope label / match evidence | N/A | No UI. |
-| Docs | Pass | Plan doc section 4c, under `web_docs/docs/development/`. |
+| Docs | Pass | Plan doc section 4c, under `web_docs/docs/development/` (🔵 1). |
 | Telemetry and logging | Pass | `loguru`, plus a `record_llm_call` row per slice with `api_mode="batch"`. |
-| Tests | Partly | 13 fake-only tests. The paths in 🔴 1, 🔴 2 and 🟡 2 have no test. |
-| Shared libraries | Pass | Ran the `llm` package tests (below). |
+| Tests | Partly | 15 fake-only tests. The paths in 🔴 1, 🟡 1 and 🟡 3 have no test. |
+| Shared libraries | Pass | The `llm` package tests ran (below). |
 | Paid compute (AGENTS.md) | Pass | No API was called. The verification run waits on the owner's yes. |
 
 ## Test Coverage
-- **Run locally on c3d238c58** (fakes only, `TEST_PG_DSN` unset; worktree code put first on `PYTHONPATH`, run with
-  main's venv):
-  - `pytest packages/llm/src/llm/gemini/tests packages/llm/tests`: 1073 passed.
+- **Run locally on 1d0763ce8.** I used fakes only, with `TEST_PG_DSN` unset, the worktree's `packages/llm/src` first
+  on `PYTHONPATH`, and main's venv.
+  - `pytest packages/llm/src/llm/gemini/tests packages/llm/tests`: 1075 passed.
   - `ruff check` on `audio_batch.py`, `audio_extract.py` and `test_audio_batch.py`: clean.
-- **Reproductions:** three scratch tests (fakes only, not committed) confirmed 🔴 1, 🔴 2 and 🟡 2. Their numbers are
+- **Reproductions:** three scratch tests (fakes only, not committed) confirmed 🔴 1, 🟡 1 and 🟡 3. Their numbers are
   in each finding.
-- **Not covered:** how the real Batch API handles YouTube `file_data` with `video_metadata` (whether it accepts it,
-  how it tokenises it, whether it honours the offsets). That waits on the owner-approved run.
+- **Not covered:** how the real Batch API handles YouTube `file_data` with `video_metadata`: whether it accepts it,
+  how it counts the tokens, and whether it honours the offsets. That waits on the owner-approved run.
 - **Not run:** a local `web_docs` build. CI's Documentation Build passed.
 
 ## Verdict
 **request-changes.** Before merge:
-1. Flag a slice whose reported input tokens are above its reserved input, so `collect` exits non-zero and `submit` is
-   blocked even when the total cost is under the worst case. Add a test (🔴 1).
-2. Keep a reply with no usage block counted at its worst case and flag it. Add a test (🔴 2).
-3. Change `Closes #3098` to `Refs #3098` (🟡 1).
+1. Keep the reservation of an empty response that came back with no usage, flag it, and add a test (🔴 1).
+2. Change `Closes #3098` to `Refs #3098` (🟡 2).
 
-Worth doing in the same pass: skip slices that have an outstanding batch reservation (🟡 2), and make the verification
-run send the first 30 minutes of longer meetings so it tests the offsets (🟡 3). Once these are in and Backend Tests is
-green, the PR can merge. The verification run still waits on the owner's yes.
+Worth doing in the same pass:
+- Keep the submit block until the constant reaches the observed rate (🟡 1).
+- Skip slices that already have an outstanding batch reservation (🟡 3).
+- Make the verification run send the first 30 minutes of longer meetings, so it tests the offsets (🟡 4).
 
-## Fixes (2026-12-10)
-
-Both blocking findings reproduced with fakes, then fixed in `audio_batch.py`:
-
-- Input-rate hole: each manifest slice now stores `reserved_input_tokens` (slice seconds x `VIDEO_TOKENS_PER_SECOND` plus the prompt allowance; older manifests rebuild it from their saved rate). `collect_lines` marks a slice whose reported `total_input_tokens` is above it as `saved_over_worst_case`, whatever its total cost, so collect exits 5 and `over_worst_case_jobs()` blocks submit. Test: `test_input_rate_over_reserved_is_flagged_even_with_small_output` (45 tok/s, ordinary output).
-- Missing usage: a saved reply with no `usageMetadata` is no longer settled. Its reservation stays, so `spent_on_disk` counts the slice at its worst case; the result is `saved_no_usage` and collect exits 6. Test: `test_a_reply_with_no_usage_stays_counted_at_its_worst_case`.
-
-`audio_extract.py` untouched; cap rules unchanged. `test_audio_batch.py`: 15 passed.
+Once these are in and Backend Tests is green, the PR can merge. The verification run still waits on the owner's yes.
