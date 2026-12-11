@@ -16,8 +16,9 @@ What the checked Claude meeting reads found on a topic's questions, per county o
 
     Counts are MEETINGS (``public_for`` = meetings where the public took only the for side, ``public_against`` only the
     against side, ``public_both`` both), except ``*_speakers_*``, which count (meeting, speaker) pairs. ``meetings_read``
-    is every meeting read at the area's governments where the topic came up (each read covers every question of the
-    topic); ``meetings_found`` is every meeting our transcripts tie to the topic at all of the area's governments. Votes
+    is the meetings read at the area's governments that are ON the topic (tied to it by our transcripts, or with a Pass 2
+    side or vote on it; #3157); ``meetings_found`` is every meeting found on the topic at all of the area's governments
+    (our transcripts' ties plus the read meetings only Pass 2 found), so read is never more than found. Votes
     are on ``all`` only. Under ``all`` the questions point different ways (for one can be against another), so
     ``sides_comparable`` is false and a map must not colour for or against from it.
 
@@ -74,11 +75,11 @@ class ReadQuote(BaseModel):
 class ReadCounts(BaseModel):
     meetings_read: int = Field(
         0,
-        description="Meetings read at the area's governments where the topic came up.",
+        description="Meetings read at the area's governments that are on the topic (never more than meetings_found).",
     )
     meetings_found: int = Field(
         0,
-        description="Meetings our transcripts tie to the topic, at all of the area's governments.",
+        description="Meetings found on the topic (transcript ties plus Pass 2 finds), at all of the area's governments.",
     )
     public_for: int = Field(
         0,
@@ -156,6 +157,17 @@ _AREA = """
     END
 """
 
+# Meetings found on the topic per government (#3157): topic_place_meeting's, or, where the meetings were read,
+# topic_place_reading's meetings_discussed, which also counts the meetings only Pass 2 found, so read <= found.
+_FOUND_PLACES = """(
+    SELECT coalesce(r.topic_id, m.topic_id) AS topic_id, coalesce(r.jurisdiction_id, m.jurisdiction_id) AS jurisdiction_id,
+           coalesce(r.state_code, m.state_code) AS state_code, coalesce(r.jurisdiction_type, m.jurisdiction_type) AS jurisdiction_type,
+           coalesce(r.geoid, m.geoid) AS geoid, coalesce(r.meetings_discussed, m.meetings) AS meetings
+    FROM topic_place_meeting m
+    FULL JOIN (SELECT * FROM topic_place_reading WHERE proposition_slug = 'all') r
+      ON r.topic_id = m.topic_id AND r.jurisdiction_id = m.jurisdiction_id
+)"""
+
 _AREAS_SQL = (
     """
     WITH base AS (
@@ -195,7 +207,9 @@ _AREAS_SQL = (
         SELECT """
     + _AREA.format(a="p")
     + """ AS area_id, sum(p.meetings)::int AS meetings_found
-        FROM topic_place_meeting p
+        FROM """
+    + _FOUND_PLACES
+    + """ p
         LEFT JOIN jurisdiction_county_crosswalk x ON x.geoid = p.geoid AND x.state_code = p.state_code
         WHERE p.topic_id = $1 AND ($2::text IS NULL OR p.state_code = $2::text)
         GROUP BY 1
@@ -207,10 +221,14 @@ _AREAS_SQL = (
 )
 
 # Meetings found on the topic in the whole scope (every government, read or not).
-_FOUND_SQL = """
-    SELECT coalesce(sum(meetings), 0)::int FROM topic_place_meeting
+_FOUND_SQL = (
+    """
+    SELECT coalesce(sum(meetings), 0)::int FROM """
+    + _FOUND_PLACES
+    + """ p
     WHERE topic_id = $1 AND ($2::text IS NULL OR state_code = $2::text)
 """
+)
 
 # The quotes behind the counts: public speakers' for and against sides on the question ($3; under all, on any of the
 # topic's questions, $4), served text only, at most QUOTES_PER_AREA per area, ordered by meeting and second.
