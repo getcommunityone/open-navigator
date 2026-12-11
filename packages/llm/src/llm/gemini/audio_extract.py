@@ -17,7 +17,7 @@ Subcommands:
 
 ``smoke`` sends one interactive request through the Interactions API in background mode and polls it, so a long
 meeting doesn't depend on one connection staying open (a synchronous 92-minute request was cut off on 2026-12-10). It refuses to run when the worst case (the video at the audio rate and the full output cap) is over ``--cap-usd``, tries the keys
-``GEMINI_API_KEY_1..7`` in order (an out-of-credit key answers 402 and is not charged), saves the raw reply and the
+``GEMINI_API_KEY_1..10`` in order (an out-of-credit key answers 402 and is not charged), saves the raw reply and the
 parsed JSON under ``data/cache/gemini_audio/<video_id>/``, logs usage with ``llm.usage.calls.record_llm_call`` and
 prints tokens, cost and the checks. ``transcribe`` writes the verbatim turns in 30-minute slices, ``compare`` snaps
 them to the YouTube captions, and ``analyze`` (Pass 2, on Claude, ``llm.claude.meeting_pass2``) reads them for the
@@ -46,6 +46,9 @@ import httpx
 from loguru import logger
 
 MODEL = "gemini-3.1-flash-lite"
+#: A per-minute 429 waits this long and retries the same key, up to this many times (#3127).
+MINUTE_WAIT_SECONDS = 30
+MINUTE_RETRIES = 4
 PROMPT_VERSION = "audio-v1"
 INTERACTIONS_URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
 
@@ -290,12 +293,51 @@ def estimate_cost(seconds: float, mode: str = "interactive") -> float:
 
 
 def _api_keys() -> list[tuple[str, str]]:
-    keys = []
-    for i in range(1, 8):
-        value = os.environ.get(f"GEMINI_API_KEY_{i}")
-        if value:
-            keys.append((f"GEMINI_API_KEY_{i}", value))
-    return keys
+    """``(name, value)`` for every key set, free first then paid (``llm.gemini.keys``, #3127)."""
+    from llm.gemini.keys import ordered_keys
+
+    return [(k.name, k.value) for k in ordered_keys()]
+
+
+def post_with_free_keys_first(body: dict[str, Any], pending: Any):
+    """Send ``body`` with the first key not set aside, free keys before paid (#3127).
+
+    A key that has run out (daily quota or no credit) is set aside until the reset and the next key is tried. A
+    per-minute 429 waits and retries the same key. Returns ``(response, key_name, key_value, started)``; the
+    response is ``None`` when every key is set aside, and may be any other HTTP status for the caller to report.
+    """
+    from llm.gemini import keys as key_state
+
+    for ref in key_state.available_keys():
+        name, key = ref.name, ref.value
+        minute_waits = 0
+        while True:
+            t0 = time.monotonic()
+            pending.sent()
+            resp = httpx.post(
+                INTERACTIONS_URL,
+                headers={"x-goog-api-key": key, "Content-Type": "application/json"},
+                json=body,
+                timeout=900,
+            )
+            kind = key_state.classify_failure(resp.status_code, resp.text)
+            if kind == "per_minute" and minute_waits < MINUTE_RETRIES:
+                minute_waits += 1
+                pending.settled()
+                logger.warning(
+                    "{}: per-minute limit (429), waiting {}s and retrying the same key",
+                    name,
+                    MINUTE_WAIT_SECONDS,
+                )
+                time.sleep(MINUTE_WAIT_SECONDS)
+                continue
+            break
+        if kind in (key_state.REASON_DAILY, key_state.REASON_CREDIT):
+            key_state.set_aside_for_failure(name, resp.status_code, resp.text)
+            pending.settled()
+            continue
+        return resp, name, key, t0
+    return None, None, None, time.monotonic()
 
 
 def _find_usage(raw: Any) -> dict[str, Any]:
@@ -450,44 +492,29 @@ def run_smoke(ns: argparse.Namespace) -> int:
         json.dumps(body, indent=1)
     )
 
-    keys = _api_keys()
-    if not keys:
-        logger.error("No GEMINI_API_KEY_1..7 in the environment")
+    from llm.gemini import keys as key_state
+
+    if not _api_keys():
+        logger.error("No GEMINI_API_KEY_1..10 in the environment")
         return 2
+    tiers = {k.name: k.tier for k in key_state.ordered_keys()}
     raw: Any = None
     used_key = None
     latency = None
     pending = PendingRequests(out_dir / f"{PROMPT_VERSION}-{stamp}-pending.json", worst)
-    for name, key in keys:
-        t0 = time.monotonic()
-        pending.sent()
-        resp = httpx.post(
-            INTERACTIONS_URL,
-            headers={"x-goog-api-key": key, "Content-Type": "application/json"},
-            json=body,
-            timeout=900,
-        )
-        latency = time.monotonic() - t0
-        if resp.status_code == 402 or (
-            resp.status_code == 429 and "credit" in resp.text.lower()
-        ):
-            logger.warning(
-                "{}: no credit ({}), trying the next key", name, resp.status_code
-            )
-            pending.settled()
-            continue
-        if resp.status_code != 200:
-            pending.settled()
-            (out_dir / f"{PROMPT_VERSION}-{stamp}-error.json").write_text(resp.text)
-            logger.error("{}: HTTP {}: {}", name, resp.status_code, resp.text[:600])
-            return 1
+    resp, name, key, t0 = post_with_free_keys_first(body, pending)
+    if resp is not None and resp.status_code != 200:
+        pending.settled()
+        (out_dir / f"{PROMPT_VERSION}-{stamp}-error.json").write_text(resp.text)
+        logger.error("{}: HTTP {}: {}", name, resp.status_code, resp.text[:600])
+        return 1
+    if resp is not None:
         pending.started(resp.json().get("id"))
         raw = _poll(resp.json(), key, out_dir / f"{PROMPT_VERSION}-{stamp}-poll.json")
         latency = time.monotonic() - t0
         used_key = name
-        break
     if raw is None:
-        logger.error("Every key refused for lack of credit")
+        logger.error("{}", key_state.all_set_aside_message())
         return 1
 
     (out_dir / f"{PROMPT_VERSION}-{stamp}-raw.json").write_text(
@@ -550,6 +577,8 @@ def run_smoke(ns: argparse.Namespace) -> int:
             api_mode="interactive",
             stage="audio_extract",
             video_id=ns.video_id,
+            api_key_name=used_key,
+            api_key_tier=tiers.get(used_key or ""),
         )
     except Exception as err:  # noqa: BLE001 - usage logging must never lose the paid reply
         logger.warning("Usage row not written: {}", err)

@@ -27,8 +27,10 @@ LLM_CALL_COLUMNS = (
     "llm_call_id", "called_at", "provider", "model", "api_mode", "stage", "video_id",
     "jurisdiction_id", "run_id", "input_token_count", "cached_input_token_count",
     "output_token_count", "thinking_token_count", "total_token_count", "latency_seconds",
-    "attempt_count", "is_ok", "error_type", "host_name",
+    "attempt_count", "is_ok", "error_type", "host_name", "api_key_name", "api_key_tier",
 )  # fmt: skip
+#: Columns added after migration 111 (``ALTER TABLE ... ADD COLUMN IF NOT EXISTS`` in :func:`load`, #3127).
+LLM_CALL_ADDED_COLUMNS = ("api_key_name", "api_key_tier")  # fmt: skip
 GPU_RUN_COLUMNS = (
     "gpu_run_id", "step_name", "started_at", "ended_at", "wall_seconds", "gpu_count",
     "gpu_name", "gpu_hours", "gpu_sample_count", "avg_gpu_utilization_pct",
@@ -100,6 +102,12 @@ def load(log_dir: Path, *, database_url: str | None = None, dry_run: bool = Fals
     conn = psycopg2.connect(resolve_url(database_url))
     try:
         _apply_migration(conn, MIGRATION)
+        with conn.cursor() as cur:
+            # Which key paid for a call (#3127); older rows stay null.
+            cur.execute(
+                "ALTER TABLE bronze.bronze_llm_call "
+                "ADD COLUMN IF NOT EXISTS api_key_name text, ADD COLUMN IF NOT EXISTS api_key_tier text"
+            )
         with conn.cursor() as cur:
             for prefix, (table, columns) in TABLES.items():
                 inserted = 0
