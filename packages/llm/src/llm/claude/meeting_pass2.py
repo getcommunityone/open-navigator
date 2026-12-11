@@ -1141,6 +1141,40 @@ def sides_report(
     }
 
 
+def residents_with_side(report: dict[str, Any]) -> int:
+    """Distinct residents (role public) who took a side (for, against or asked_question) in a Pass 2 report's kept
+    sides; no_side and unclear entries don't count, so a windowed read is compared fairly with a full read."""
+    return len(
+        {
+            str(e.get("speaker_label"))
+            for e in report.get("sides_kept") or []
+            if isinstance(e, dict) and e.get("role") == "public" and e.get("side") in ("for", "against", "asked_question")
+        }
+    )
+
+
+def keep_short_recall(report: dict[str, Any], previous: dict[str, Any]) -> dict[str, Any]:
+    """#3266: pass a sides read whose ONLY problem is recall under ``MIN_SIDES_RECALL`` when it gives more residents a
+    side than the read it replaces. Every side in it passed the quote check, so loading it adds checked quotes and
+    loses none; keeping the older read would serve fewer. The report says so in ``recall_short`` and ``notes``. Any
+    other problem (an API error, unread windows, too many dropped quotes) still fails it. Returns the report, changed
+    in place when it is kept."""
+    problems = list(report.get("problems") or [])
+    if not problems or not all(str(p).startswith("sides recall ") for p in problems):
+        return report
+    new, old = residents_with_side(report), residents_with_side(previous)
+    if new <= old:
+        return report
+    report["passed"] = True
+    report["problems"] = []
+    report["recall_short"] = True
+    report["notes"] = [
+        *(report.get("notes") or []),
+        f"{problems[-1]}; kept because it gives {new} residents a side against {old} in the read it replaces",
+    ]
+    return report
+
+
 def run_sides(
     ns: argparse.Namespace, *, ask: Callable[..., dict[str, Any]] | None = None, audio_root: Path | None = None
 ) -> int:
@@ -1230,6 +1264,7 @@ def run_sides(
         prompt_tokens=sum(window_tokens),
         escalated_because=escalated,
     )
+    keep_short_recall(report, previous)
     path = video_dir / f"{SIDES_PROMPT_VERSION}-{stamp}-report.json"
     path.write_text(json.dumps(report, indent=1, ensure_ascii=False), encoding="utf-8")
     for pending in held:
@@ -1285,8 +1320,44 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--window-tokens", type=int, default=WINDOW_TOKENS)
     s.add_argument("--no-escalate", action="store_true", help="never re-read on Sonnet")
     s.add_argument("--cap-usd", type=float, required=True, help="refuse to send when the worst case is over this")
+    k = sub.add_parser(
+        "keep-short",
+        help="re-check a stored sides report under the #3266 rule (no model call): pass it when recall is the only "
+        "problem and it gives more residents a side than the read it replaced",
+    )
+    k.add_argument("--video-id", required=True)
     ns = ap.parse_args(argv)
+    if ns.cmd == "keep-short":
+        return run_keep_short(ns)
     return run_sides(ns)
+
+
+def run_keep_short(ns: argparse.Namespace, *, audio_root: Path | None = None) -> int:
+    """``keep-short``: apply :func:`keep_short_recall` to a meeting's newest sides report, against the report it was
+    read from (``sides_from``). Rewrites the report only when it changes. 0 kept or already passed, 1 still failed."""
+    from llm.gemini import audio_extract as ae
+
+    video_dir = (audio_root or ae._audio_root()) / ns.video_id
+    reports = sorted(video_dir.glob(f"{SIDES_PROMPT_VERSION}-*-report.json"), key=_stamp)
+    if not reports:
+        logger.error("{}: no {} report", video_dir, SIDES_PROMPT_VERSION)
+        return 1
+    path = reports[-1]
+    report = json.loads(path.read_text(encoding="utf-8"))
+    if report.get("passed"):
+        logger.info("{} already passed", path.name)
+        return 0
+    source = video_dir / Path(str(report.get("sides_from") or "")).name
+    if not source.is_file():
+        logger.error("{}: the report it was read from ({}) is gone", path.name, source.name)
+        return 1
+    keep_short_recall(report, json.loads(source.read_text(encoding="utf-8")))
+    if not report.get("passed"):
+        logger.warning("{} still fails: {}", path.name, report.get("problems"))
+        return 1
+    path.write_text(json.dumps(report, indent=1, ensure_ascii=False), encoding="utf-8")
+    logger.success("{} kept: {}", path.name, report["notes"][-1])
+    return 0
 
 
 if __name__ == "__main__":
