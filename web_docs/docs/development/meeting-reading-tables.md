@@ -59,9 +59,12 @@ and `state`. Foreign keys: to `meeting_reading`, `civicsearch_topic` and `jurisd
   names spelled letter by letter), then **holds the quote back** (`quote_served` null, the side still counted) when it
   still holds a capitalised run of two or more words that is not a title, a place or body word, a body or place the
   meeting named, or an official. Privacy over completeness: a held-back quote is a lost quote, a served name is a leak.
+  Surname-like last words (Park, Church, Lane, Hall ...) prove a place only after "the", in a run of three or more
+  words, or when the meeting named the place; otherwise the quote is held back. Official and staff quotes still get the
+  heard-name cut for residents. A lower-case name is not caught by the hold-back (the transcripts are cased).
   Flagged sides never reach it. Tests: `assert_meeting_reading_name_filter_fixtures` (one seeded string per leak shape;
   the fixtures live in the test, never served), `assert_meeting_reading_side_no_heard_private_name`,
-  `assert_meeting_reading_side_public_view_no_raw_quote`.
+  `assert_meeting_reading_side_held_back_has_no_quote`.
 - They are classified `NON_SERVING` for Neon and Lakebase: nothing is published until the owner decides.
 
 ## Place and coverage

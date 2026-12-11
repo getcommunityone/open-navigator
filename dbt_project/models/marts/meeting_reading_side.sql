@@ -6,7 +6,7 @@
 
     quote is verbatim from the transcript and is NOT in the public view. It stays here in gold only. quote_served is the
     name-filtered quote the public view serves (#3085): see macros/meeting_reading_name_filter.sql.
-      * quote_name_filter 'official': speaker_group official or staff; contact details scrubbed, names kept.
+      * quote_name_filter 'official': speaker_group official or staff; contact details scrubbed, names kept (a resident the transcript heard by name is still cut).
       * 'kept': a public, resident or unknown speaker's quote needed no cut.
       * 'cut': names the transcript heard for non-official speakers, and introduced names, were cut to "First L."
         (and contact details removed).
@@ -144,6 +144,7 @@ cut as (
         s.*,
         h.official_alt                                                    as heard_official_alt,
         {{ mr_cut_names('s.quote_scrubbed', 'h.nonofficial_full_alt', 'h.nonofficial_sur_alt') }} as quote_cut,
+        {{ mr_cut_names('s.quote_scrubbed', 'h.nonofficial_full_alt', 'h.nonofficial_sur_alt', heard_only=true) }} as quote_official_cut,
         concat_ws('|', h.official_alt, ra.alt)                            as official_alt
     from scrubbed as s
     left join heard as h on h.video_id = s.video_id
@@ -167,14 +168,14 @@ select
     s.side::text                                                           as side,
     s.quote::text                                                          as quote,
     (case
-        when s.is_official_voice then s.quote_scrubbed
+        when s.is_official_voice then s.quote_official_cut
         when s.unproven then null
         else s.quote_cut
     end)::text                                                             as quote_served,
     (case
         when s.is_official_voice then 'official'
         when s.unproven then 'held_back'
-        when s.quote_cut = s.quote then 'kept'
+        when s.quote_cut = s.quote_scrubbed then 'kept'
         else 'cut'
     end)::text                                                             as quote_name_filter,
     s.turn_id::text                                                        as turn_id,

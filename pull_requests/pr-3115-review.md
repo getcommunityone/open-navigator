@@ -181,3 +181,17 @@ I ran these locally against the local warehouse (localhost:5433), using main's d
 Church, Way, Court…) as a proven place, and add fixtures for those cases. Should fix 1 (official quotes keep residents'
 names) and 2 (unheard twins for the PR #3080 shapes) can land in this PR or as linked `action-item` issues. The nits
 are optional. Merge once Backend Tests and API Types are green.
+
+## Fixes (2026-12-10)
+
+Verified each finding against the code and the local warehouse; all were real and are fixed.
+
+- **Blocking, surname-like place words.** `mr_place_suffix_words` is split: `mr_surname_like_words` (lake, power, bank, chapel, court, circle, place, park, hall, way, lane, church, mayor, manager, staff, clerk) leaves the place list. A run ending in one proves a place only when the meeting named it (body_heard/place_heard), it has 3 or more words (a capital that only starts a sentence is not counted, so "Then Corin Park" stays held), or it follows "the". The n2 lookahead now uses only the unambiguous list, so the pattern cut also reaches "Tess Lane, [address removed]". Fixtures added for Corin Park, Mary Church, Tess Lane, "the Central Park", "First Baptist Church". Today's 102 sides are unchanged (53 kept, 49 official, 0 held back, 0 cut).
+- **Should-fix, official quotes.** `mr_cut_names` takes `heard_only`; official and staff quotes now get the heard non-official name cut (no pattern cuts, no hold-back) in `quote_official_cut`.
+- **Should-fix, unheard twins.** Added unheard fixtures for no punctuation, dash, middle name, title, possessive and middle initial. The unheard possessive and title shapes are held back (safe), the rest are cut.
+- **Nit, stray dots.** The cleanup regex now collapses any run of dots after an initial; the lower-case intro rule (e5) only fires on a lower-case first name, which also removed a double cut ("Corin a."). Fixture added.
+- **Nit, Jr/Sr.** n2 no longer takes Jr/Sr/II/III/IV as the last name and swallows the suffix after a name; fixture added.
+- **Nit, cut vs scrub.** `quote_name_filter` compares against `quote_scrubbed`, so a quote that only lost contact details is `kept`; the schema description says so.
+- **Nit, tautological test.** Renamed to `assert_meeting_reading_side_held_back_has_no_quote`; it now also fails if `public.meeting_reading_side` has a `quote` column. Doc updated.
+- **Not changed.** The lower-case hold-back blind spot (16 of 53 quotes have no capital) is noted in `meeting-reading-tables.md`; carry it in #3116.
+- **Checks.** dbt: `meeting_reading_side` rebuilt, 24 tests pass (fixtures, held-back, heard-name, schema). `python -m models.odcs --write` ran; contracts are untracked so nothing to commit.
