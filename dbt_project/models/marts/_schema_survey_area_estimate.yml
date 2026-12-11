@@ -1,0 +1,74 @@
+version: 2
+models:
+- name: survey_area_estimate
+  description: "One row per survey measure x area (#3112): the published figure for a state or county, matched to its jurisdictions row on FIPS. value_pct is the percent; ci_low and ci_high the publisher's 95% interval where it gives one (CDC PLACES); sample_size the state's respondent count where the publisher gives it (Household Pulse, all questions). Nothing is filled in: an area with no published estimate has no row."
+  config:
+    contract:
+      enforced: true
+  constraints:
+  - type: primary_key
+    columns:
+    - measure_id
+    - jurisdiction_id
+  - type: foreign_key
+    columns:
+    - measure_id
+    to: ref('survey_measure')
+    to_columns:
+    - measure_id
+  - type: foreign_key
+    columns:
+    - jurisdiction_id
+    to: ref('jurisdictions')
+    to_columns:
+    - jurisdiction_id
+  tests:
+  - dbt_utils.unique_combination_of_columns:
+      combination_of_columns:
+      - measure_id
+      - jurisdiction_id
+  columns:
+  - name: measure_id
+    data_type: text
+    description: "The measure (FK to survey_measure). Part of the primary key."
+    constraints:
+    - type: not_null
+  - name: jurisdiction_id
+    data_type: text
+    description: "The state or county (FK to jurisdictions). Part of the primary key."
+    constraints:
+    - type: not_null
+  - name: fips_code
+    data_type: text
+    description: "FIPS code: 2 digits for a state, 5 for a county."
+    constraints:
+    - type: not_null
+  - name: state_code
+    data_type: text
+    description: "Two-letter state code."
+    constraints:
+    - type: not_null
+  - name: state
+    data_type: text
+    description: "Full state name."
+  - name: county_name
+    data_type: text
+    description: "County name for county-level measures; null for state-level."
+  - name: value_pct
+    data_type: numeric(5,2)
+    description: "The figure, in percent."
+    constraints:
+    - type: not_null
+    tests:
+    - dbt_utils.accepted_range:
+        min_value: 0
+        max_value: 100
+  - name: ci_low
+    data_type: numeric(5,2)
+    description: "Lower end of the 95% confidence interval where the publisher gives one."
+  - name: ci_high
+    data_type: numeric(5,2)
+    description: "Upper end of the 95% confidence interval where the publisher gives one."
+  - name: sample_size
+    data_type: integer
+    description: "Respondents in the area where the publisher gives it."

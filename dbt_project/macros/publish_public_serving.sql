@@ -364,6 +364,7 @@
     'segmented_meeting', 'meeting_speaker_position', 'meeting_comment', 'data_center_comment', 'data_center_comment_place',
     'meeting_passage_speaker', 'meeting_speaker_topic_side',
     'topic_place_ranking', 'topic_place_comment',
+    'survey_measure', 'survey_area_estimate',
     'topic_heat_year', 'topic_top_concern',
     'governing_body', 'meeting_body', 'body_membership', 'body_recent_speaker',
     'trending_term', 'trending_term_evidence',
