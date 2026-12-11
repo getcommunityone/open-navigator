@@ -8,8 +8,16 @@ import MeetingDetail from './MeetingDetail'
 vi.mock('../lib/api', () => ({ default: { get: vi.fn() } }))
 // The player draws whatever the page puts under the video, so the test can see where the summary lands.
 vi.mock('../components/MeetingPlayer', () => ({
-  default: ({ belowVideo }: { belowVideo?: ReactNode }) => (
-    <div data-testid="player">
+  default: ({
+    belowVideo,
+    transcriptKind,
+    meetingId,
+  }: {
+    belowVideo?: ReactNode
+    transcriptKind?: string
+    meetingId?: number
+  }) => (
+    <div data-testid="player" data-transcript-kind={transcriptKind} data-meeting-id={meetingId}>
       <div data-testid="video" />
       {belowVideo}
     </div>
@@ -90,5 +98,14 @@ describe('MeetingDetail shows exactly one summary, under the video (#3090, #3114
     })
     expect(html).not.toContain(BASE.headline_title)
     expect(html).toContain('No summary yet')
+  })
+
+  it('passes the transcript kind and the meeting to the player, so read meetings show speaker turns (#3090 part 2)', () => {
+    const turns = render({ ...BASE, summary: { ...SUMMARY, source: 'claude_pass2' }, transcript_kind: 'speaker_turns' })
+    expect(turns).toContain('data-transcript-kind="speaker_turns"')
+    expect(turns).toContain('data-meeting-id="4292"')
+    expect(turns).toContain('data-summary-source="claude_pass2"')
+    const captions = render({ ...BASE, summary: SUMMARY, transcript_kind: 'captions' })
+    expect(captions).toContain('data-transcript-kind="captions"')
   })
 })

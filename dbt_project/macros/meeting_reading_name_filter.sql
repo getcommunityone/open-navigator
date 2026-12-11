@@ -8,7 +8,9 @@
 
 {#- Civic and topic words, lower case. One list, edit here. A word on it is safe on its own and, joined with the
     meeting's own place and body words, lets a capitalised run through. It must never hold a given name or a surname
-    (no months like April or May, no Will, no Strong): the run rule below is the only thing that clears a run. -#}
+    (no months like April or May, no Will, no Strong): the run rule below is the only thing that clears a run.
+    The last line holds spoken replies and floor words (#3090): the speaker-turn transcript is full of "Yeah," "Second."
+    and "Aye.", which are no one's name. -#}
 {% macro mr_civic_words() -%}
 {{ return([
   'city','county','council','commission','commissioner','commissioners','board','planning','zoning','mayor',
@@ -25,7 +27,9 @@
   'good','evening','morning','afternoon','hello','hi','again','still','only','one','two','three','first','all',
   'my','our','your','their','his','her','its','is','are','was','were','be','do','don','can','would','should',
   'could','let','um','uh','sir','madam','ladies','gentlemen','folks','everyone','everybody','monday','tuesday',
-  'wednesday','thursday','friday','saturday','sunday','mr','mrs','ms','dr'
+  'wednesday','thursday','friday','saturday','sunday','mr','mrs','ms','dr',
+  'yeah','yep','nope','aye','nay','sure','second','seconded','motion','correct','sorry','oh','alright','absolutely',
+  'exactly','perfect','president','councilor','councilors'
 ]) }}
 {%- endmacro %}
 

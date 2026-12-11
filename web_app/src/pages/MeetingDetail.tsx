@@ -64,7 +64,7 @@ interface MeetingDetailData extends HeadlineFields {
   provenance?: Provenance | null
   /** The one summary shown under the video (#3090); null when no source has one. */
   summary?: MeetingSummaryData | null
-  /** What the transcript is made of: caption cues now, speaker turns once #3076 loads them (#3090 part 2). */
+  /** What the transcript under the summary is made of: Claude Pass 2's speaker turns, else caption cues (#3090). */
   transcript_kind?: 'speaker_turns' | 'captions'
 }
 
@@ -259,6 +259,8 @@ function MeetingDetailBody() {
               targetText={playerTargetText}
               startAt={startAt}
               belowVideo={<MeetingSummarySection summary={data.summary} headline={headline} />}
+              transcriptKind={data.transcript_kind}
+              meetingId={data.event_meeting_id}
             />
           </div>
         )}
