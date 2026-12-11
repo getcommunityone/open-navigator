@@ -3197,8 +3197,8 @@ export interface paths {
          *     rules allow it), what they said, and when, in time order. Empty when the meeting wasn't read by Pass 2.
          *
          *     The turns come privacy-filtered from ``meeting_reading_turn``. The served text also goes through the API's privacy
-         *     redaction for the meeting's place; at a school board, a speaker who isn't an official or staff is shown by role
-         *     only (a resident there may be a student).
+         *     redaction for the meeting's place. At a school board, a speaker who isn't an official or staff is shown by role only
+         *     and their words are held back (``text`` null): a resident there may be a student (AGENTS.md, minors).
          */
         get: operations["get_meeting_turns_api_meeting__event_meeting_id__turns_get"];
         put?: never;
@@ -3270,11 +3270,16 @@ export interface paths {
         };
         /**
          * List Meeting Bodies
-         * @description The body types that held recorded meetings in a place, most meetings first.
+         * @description The body types of the meetings search lists in a place, most meetings first (#2866).
          *
-         *     Read from public.meeting_body_type. ``meetings_total`` is every meeting row for
-         *     the place; ``meetings_with_body`` those with a known body type. Empty ``bodies``
-         *     when the place has none.
+         *     Counts the same meetings as ``/api/search?types=meetings`` with the same state and city
+         *     (``count_events``): analysed meetings (``event_meeting``) plus transcript videos
+         *     (``event_documents``) not already analysed, matched to the place the way search matches it
+         *     (exact jurisdiction or city name), each looked up in public.meeting_body_type by video_id.
+         *     So a body's count equals search's count for that ``body_type``, and a body none of whose
+         *     meetings search can list is left out. ``meetings_total`` is every such meeting for the
+         *     place; ``meetings_with_body`` those with a known body type. ``jurisdiction_id`` keeps only
+         *     meetings whose body row names that jurisdiction. Empty ``bodies`` when the place has none.
          */
         get: operations["list_meeting_bodies_api_meetings_bodies_get"];
         put?: never;
@@ -13080,6 +13085,23 @@ export interface components {
              */
             area_id: string;
             /**
+             * Both Sided Meetings
+             * @description Meetings where the officials and the public both took a side on the question.
+             * @default 0
+             */
+            both_sided_meetings: number;
+            /**
+             * Divergence Quotes
+             * @description The public's and the officials' quotes from the area's divergent meetings.
+             */
+            divergence_quotes?: components["schemas"]["ReadQuote"][];
+            /**
+             * Divergent Meetings
+             * @description Meetings where the officials took only one side of the question and the public only the other.
+             * @default 0
+             */
+            divergent_meetings: number;
+            /**
              * Governments
              * @description Governments read here, most meetings read first.
              */
@@ -13138,16 +13160,42 @@ export interface components {
             public_speakers_for: number;
             /** Quotes */
             quotes?: components["schemas"]["ReadQuote"][];
-            /** Votes Failed */
+            /**
+             * Same Side Meetings
+             * @description Meetings where the officials and the public took the same one side (none diverged).
+             * @default 0
+             */
+            same_side_meetings: number;
+            /**
+             * Votes
+             * @description The votes behind votes_passed / votes_failed (and any not decided), at most VOTES_PER_AREA.
+             */
+            votes?: components["schemas"]["ReadVote"][];
+            /**
+             * Votes Failed
+             * @description Votes on items of the topic that failed.
+             */
             votes_failed?: number | null;
             /**
              * Votes Passed
-             * @description Votes on items of the topic that passed (all questions only).
+             * @description Votes on items of the topic that passed (the same for every question: a vote is on an item).
              */
             votes_passed?: number | null;
         };
         /** ReadCounts */
         ReadCounts: {
+            /**
+             * Both Sided Meetings
+             * @description Meetings where the officials and the public both took a side on the question.
+             * @default 0
+             */
+            both_sided_meetings: number;
+            /**
+             * Divergent Meetings
+             * @description Meetings where the officials took only one side of the question and the public only the other.
+             * @default 0
+             */
+            divergent_meetings: number;
             /**
              * Meetings Found
              * @description Meetings found on the topic (transcript ties plus Pass 2 finds), at all of the area's governments.
@@ -13198,11 +13246,20 @@ export interface components {
              * @default 0
              */
             public_speakers_for: number;
-            /** Votes Failed */
+            /**
+             * Same Side Meetings
+             * @description Meetings where the officials and the public took the same one side (none diverged).
+             * @default 0
+             */
+            same_side_meetings: number;
+            /**
+             * Votes Failed
+             * @description Votes on items of the topic that failed.
+             */
             votes_failed?: number | null;
             /**
              * Votes Passed
-             * @description Votes on items of the topic that passed (all questions only).
+             * @description Votes on items of the topic that passed (the same for every question: a vote is on an item).
              */
             votes_passed?: number | null;
         };
@@ -13320,6 +13377,43 @@ export interface components {
             reviewed: number;
             /** Total */
             total: number;
+        };
+        /**
+         * ReadVote
+         * @description One vote on an item of the topic (#3195), as the read heard it: the item, the tally (null when none was said),
+         *     the outcome and the second the vote was taken, so the meeting can be opened there.
+         */
+        ReadVote: {
+            /** Abstain */
+            abstain?: number | null;
+            /** Ayes */
+            ayes?: number | null;
+            /** Citation */
+            citation?: string | null;
+            /** Item Title */
+            item_title?: string | null;
+            /** Jurisdiction Name */
+            jurisdiction_name?: string | null;
+            /**
+             * Motion By
+             * @description The mover as heard (officials in their role); a bare speaker label is left out.
+             */
+            motion_by?: string | null;
+            /** Nays */
+            nays?: number | null;
+            /**
+             * Result
+             * @description The derived outcome: passed, failed, continued, tabled, withdrawn, no_vote or unclear.
+             */
+            result?: string | null;
+            /** Second By */
+            second_by?: string | null;
+            /** Start Seconds */
+            start_seconds?: number | null;
+            /** Video Id */
+            video_id: string;
+            /** Video Url */
+            video_url?: string | null;
         };
         /** RecentSpeaker */
         RecentSpeaker: {
@@ -16263,6 +16357,8 @@ export interface components {
             topic_slug: string;
             /**
              * @default {
+             *       "both_sided_meetings": 0,
+             *       "divergent_meetings": 0,
              *       "meetings_found": 0,
              *       "meetings_read": 0,
              *       "official_speakers_against": 0,
@@ -16271,12 +16367,15 @@ export interface components {
              *       "public_both": 0,
              *       "public_for": 0,
              *       "public_speakers_against": 0,
-             *       "public_speakers_for": 0
+             *       "public_speakers_for": 0,
+             *       "same_side_meetings": 0
              *     }
              */
             totals: components["schemas"]["ReadCounts"];
             /**
              * @default {
+             *       "both_sided_meetings": 0,
+             *       "divergent_meetings": 0,
              *       "meetings_found": 0,
              *       "meetings_read": 0,
              *       "official_speakers_against": 0,
@@ -16285,7 +16384,8 @@ export interface components {
              *       "public_both": 0,
              *       "public_for": 0,
              *       "public_speakers_against": 0,
-             *       "public_speakers_for": 0
+             *       "public_speakers_for": 0,
+             *       "same_side_meetings": 0
              *     }
              */
             unplaced: components["schemas"]["ReadCounts"];

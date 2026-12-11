@@ -89,10 +89,12 @@ export function buildTopicMapProps(i: TopicMapInput): { squares: SquaresProps; s
     stanceUnit: 'meetings',
     positions: i.positions,
     positionReading,
-    // #3112: while Survey is chosen, the survey map and its Compare menu take the map, reads mode included (#3158).
-    compareControl: r?.survey ? r.compareControl : reads ? reads.control : r?.compareControl,
-    readsMode: Boolean(reads) && !r?.survey,
-    survey: r?.survey ?? null,
+    // #3112: while Survey is chosen, the survey map and its Compare menu take the map, reads mode included (#3158, #3195).
+    compareControl: reads?.survey ? reads.surveyControl : r?.survey ? r.compareControl : reads ? reads.control : r?.compareControl,
+    readsMode: Boolean(reads) && !reads?.survey && !r?.survey,
+    survey: reads?.survey ?? r?.survey ?? null,
+    // #3195: Official votes or Officials vs. public colour the states from the reads; Public comments keeps `stance`.
+    layerPaint: reads?.paint ?? null,
     readingNotes: r?.readingNotes,
     cardSlot: i.cardSlot,
     kpiSlot: i.kpiSlot ?? null,
@@ -120,8 +122,8 @@ export function buildTopicMapProps(i: TopicMapInput): { squares: SquaresProps; s
     officialsValidated: r?.officialsValidated ?? false,
     divergence: r?.divergence,
     proposition: r?.propositionParam,
-    compareControl: r?.survey ? r.compareControl : reads ? reads.shape.menu : r?.compareControl,
-    survey: r?.survey ?? null,
+    compareControl: reads?.survey ? reads.surveyControl : r?.survey ? r.compareControl : reads ? reads.shape.menu : r?.compareControl,
+    survey: reads?.survey ?? r?.survey ?? null,
     readingNotes: r?.readingNotes,
     reads: reads?.shape,
     strongVerbNote: i.strongVerbNote,

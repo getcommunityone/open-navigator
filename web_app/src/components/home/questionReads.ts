@@ -103,6 +103,9 @@ export interface SidesKpi {
   againstColor: string
   /** The row as one sentence, for its title and screen readers. */
   words: string
+  /** #3195: another Compare layer's row (votes, divergence): its own heading and cells in place of for / against / both. */
+  heading?: string
+  cells?: { key: string; value: number | null; label: string; color: string | null }[]
 }
 
 /**
@@ -242,6 +245,8 @@ export interface ReadPassage {
   excerpt: string
   side: 'for' | 'against'
   speaker_display_name: string | null
+  /** Who spoke: `public` or `official` (#3195: the divergence card names which). */
+  speaker_group: string | null
   jurisdiction_name: string | null
   /** Our meeting page at the quoted second (#3069); null when the quote has no video_id (#3161). */
   meeting_href: string | null
@@ -258,6 +263,7 @@ export function readsPassages(area: Pick<ReadArea, 'quotes'> | null | undefined)
     excerpt: q.quote,
     side: q.side,
     speaker_display_name: q.speaker_display ?? null,
+    speaker_group: q.speaker_group ?? null,
     jurisdiction_name: q.jurisdiction_name ?? null,
     meeting_href: q.video_id?.trim()
       ? `/meetings/video/${encodeURIComponent(q.video_id.trim())}${q.start_seconds != null ? `?t=${q.start_seconds}` : ''}`

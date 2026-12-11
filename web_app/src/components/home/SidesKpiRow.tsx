@@ -10,7 +10,7 @@ const fmt = (n: number | null) => (n == null ? '—' : n.toLocaleString('en-US')
  */
 export default function SidesKpiRow({ sides }: { sides: SidesKpi | null | undefined }) {
   if (!sides) return null
-  const cell = (key: 'for' | 'against' | 'both', value: number | null, label: string, color: string | null) => (
+  const cell = (key: string, value: number | null, label: string, color: string | null) => (
     <span className="flex min-w-0 items-baseline gap-1.5" data-side={key}>
       {color ? (
         <span aria-hidden="true" className="inline-block h-3 w-3 shrink-0 self-center rounded-sm" style={{ background: color }} data-swatch={color} />
@@ -24,14 +24,21 @@ export default function SidesKpiRow({ sides }: { sides: SidesKpi | null | undefi
   return (
     <div className="mt-2 border-t border-stone-200 pt-1.5" data-sides-kpi="" data-read={sides.read ? 'yes' : 'no'} title={sides.words}>
       <p className="m-0 truncate text-sm leading-snug text-stone-700" data-sides-label="" aria-hidden="true">
-        {sides.read ? `Meetings we read in ${sides.place} where the public spoke:` : `No meetings read in ${sides.place} yet`}
+        {sides.heading ?? (sides.read ? `Meetings we read in ${sides.place} where the public spoke:` : `No meetings read in ${sides.place} yet`)}
       </p>
       <span className="sr-only">{sides.words}</span>
       <div className="mt-1 grid grid-cols-3 gap-x-3" aria-hidden="true">
         {/* No colour without data (AGENTS.md): a place with nothing read gets no swatches. */}
-        {cell('for', sides.for, 'for it', sides.read ? sides.forColor : null)}
-        {cell('against', sides.against, 'against it', sides.read ? sides.againstColor : null)}
-        {cell('both', sides.both, 'both ways', null)}
+        {sides.cells ? (
+          // #3195: the votes or divergence layer's own cells, each with the map's swatch.
+          sides.cells.map((c) => <span key={c.key} className="contents">{cell(c.key, c.value, c.label, c.color)}</span>)
+        ) : (
+          <>
+            {cell('for', sides.for, 'for it', sides.read ? sides.forColor : null)}
+            {cell('against', sides.against, 'against it', sides.read ? sides.againstColor : null)}
+            {cell('both', sides.both, 'both ways', null)}
+          </>
+        )}
       </div>
     </div>
   )
