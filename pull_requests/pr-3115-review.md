@@ -210,3 +210,19 @@ Everything I ran was read-only:
 - Add the five held-back fixtures and the two served controls, and correct the docs sentence.
 
 Everything else is ready: the CI checks are green, the contract is current, and the counts are verified.
+
+## Fixes (after the third review)
+The coordinator replaced the pattern rules with an allowlist rule, so the next unimagined name cannot leak:
+- **Rule:** a non-official quote is `kept` only if every capitalised word is safe: "I" and its contractions; a sentence
+  opener followed by a lower-case word; or a word on the allowlist built in SQL from our data (the state's government
+  names, US state names, the meeting's body and place words, a short civic list in `mr_civic_words()`). A run of
+  capitalised words needs every word on the allowlist and a proof it is a place or body (a word from
+  `mr_run_proof_words()`, a government or state name, `mr_civic_phrases()`, or the meeting's own body text). Otherwise
+  `quote_served` is null and `quote_name_filter` is `held_back`. Officials and staff are served as before.
+- **Removed:** the not-name word list, the place-suffix and surname-like proofs, the three-word rule and `mr_unproven_run`.
+  The heard-name cut stays as optional shortening (`mr_cut_heard_names`) and is never the guard.
+- **Blocking 1:** "Virginia Washington", "April West", "Will Strong", "Mary June Park", "So Mary Ann Park" and every other
+  shape from the three reviews are fixtures that must be held back; they pass. Plain civic quotes stay kept ("West
+  Alabama" now holds back: West is not allowlisted, the safe direction).
+- **Counts (local warehouse, 102 sides):** 51 kept, 2 held back, 49 official (was 53/0/49 under the pattern rules).
+- **Docs:** `meeting-reading-tables.md` and `people-claim-and-privacy.md` describe the allowlist and its known gaps.

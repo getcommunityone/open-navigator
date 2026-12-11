@@ -5,13 +5,16 @@
     is that turn's speaker (llm.claude.meeting_pass2). side is for, against or asked_question.
 
     quote is verbatim from the transcript and is NOT in the public view. It stays here in gold only. quote_served is the
-    name-filtered quote the public view serves (#3085): see macros/meeting_reading_name_filter.sql.
-      * quote_name_filter 'official': speaker_group official or staff; contact details scrubbed, names kept (a resident the transcript heard by name is still cut).
-      * 'kept': a public, resident or unknown speaker's quote needed no cut.
-      * 'cut': names the transcript heard for non-official speakers, and introduced names, were cut to "First L."
-        (and contact details removed).
-      * 'held_back': after the cuts the quote still holds a capitalised run of two or more words the filter cannot
-        prove is a title, place, body or official; quote_served is null (the side is still counted).
+    quote the public view serves (#3085), by an ALLOWLIST rule (macros/meeting_reading_name_filter.sql):
+      * quote_name_filter 'official': speaker_group official or staff; contact details scrubbed, names kept (a resident the
+        transcript heard by name is still cut to "First L.").
+      * 'kept': a public, resident or unknown speaker's quote in which EVERY capitalised word is provably safe: the word "I",
+        a sentence opener before a lower-case word, or a word on the allowlist (the state's government names, US state
+        names, the meeting's body words, a short civic list); a run of capitalised words must also be proven a place or
+        body. Contact details (email, phone, address) are removed.
+      * 'cut': as kept, but a name the transcript heard for a non-official speaker was shortened to "First L." first.
+        The cut is optional shortening and never the guard.
+      * 'held_back': some capitalised word or run is not provably safe; quote_served is null (the side is still counted).
 
     PRIVACY (AGENTS.md): a turn Pass 2 flagged (possible minor or student, a speaker's own illness or personal case) is
     dropped before anything else, and so is a side Pass 2 itself marked `flagged` (its source turn is flagged, or its speaker
@@ -85,13 +88,6 @@ heard as (
     select * from {{ ref('int_meeting_reading_heard_name') }}
 ),
 
-roster_alt as (
-    select r.jurisdiction_id,
-           string_agg(regexp_replace(regexp_replace(trim(r.full_name), '([^[:alnum:] ])', '\\\1', 'g'), '\s+', '\\s+', 'g'), '|') as alt
-    from roster as r
-    group by r.jurisdiction_id
-),
-
 named as (
     select
         k.*,
@@ -139,23 +135,28 @@ scrubbed as (
     from shown as s
 ),
 
+{{ mr_state_allow_ctes() }},
+
 cut as (
     select
         s.*,
-        h.official_alt                                                    as heard_official_alt,
-        {{ mr_cut_names('s.quote_scrubbed', 'h.nonofficial_full_alt', 'h.nonofficial_sur_alt') }} as quote_cut,
-        {{ mr_cut_names('s.quote_scrubbed', 'h.nonofficial_full_alt', 'h.nonofficial_sur_alt', heard_only=true) }} as quote_official_cut,
-        concat_ws('|', h.official_alt, ra.alt)                            as official_alt
+        {{ mr_cut_heard_names('s.quote_scrubbed', 'h.nonofficial_full_alt', 'h.nonofficial_sur_alt') }} as quote_cut,
+        sa.names                                                          as safe_names,
+        (
+            coalesce(sa.words, array[]::text[])
+            || array[{{ mr_civic_words() | map('tojson') | join(',') | replace('"', "'") }}]::text[]
+            || regexp_split_to_array(lower(coalesce(s.body_heard, '') || ' ' || coalesce(s.place_heard, '')), '[^[:alpha:]''’]+')
+        )                                                                 as safe_words
     from scrubbed as s
     left join heard as h on h.video_id = s.video_id
-    left join roster_alt as ra on ra.jurisdiction_id = s.jurisdiction_id
+    left join state_allow as sa on sa.state_code = s.state_code
 ),
 
 filtered as (
     select
         c.*,
         (c.role in ('official', 'staff')) as is_official_voice,
-        {{ mr_unproven_run('c.quote_cut', "nullif(c.official_alt, '')", "c.body_heard || ' ' || c.place_heard") }} as unproven
+        {{ mr_unsafe_capitals('c.quote_cut', 'c.safe_words', 'c.safe_names', "c.body_heard || ' ' || c.place_heard") }} as unsafe
     from cut as c
 )
 
@@ -168,15 +169,15 @@ select
     s.side::text                                                           as side,
     s.quote::text                                                          as quote,
     (case
-        when s.is_official_voice then s.quote_official_cut
-        when s.unproven then null
+        when s.is_official_voice then s.quote_cut
+        when s.unsafe then null
         else s.quote_cut
     end)::text                                                             as quote_served,
     (case
         when s.is_official_voice then 'official'
-        when s.unproven then 'held_back'
-        when s.quote_cut = s.quote_scrubbed then 'kept'
-        else 'cut'
+        when s.unsafe then 'held_back'
+        when s.quote_cut <> s.quote_scrubbed then 'cut'
+        else 'kept'
     end)::text                                                             as quote_name_filter,
     s.turn_id::text                                                        as turn_id,
     coalesce(s.start_seconds, s.t0_sec)::integer                           as start_seconds,

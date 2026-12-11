@@ -1,35 +1,45 @@
 {#-
-    Name filter for served Pass 2 quotes (#3085, parent #3076). A SQL port of the patterns in
-    packages/llm/src/llm/gemini/pass2_review.py (scrub, shorten_names), plus the names the transcript heard.
-    Privacy over completeness: after the cuts, a quote that still holds a capitalised run of two or more words the
-    filter cannot prove is a title, a body, a place or an official is held back (not served).
+    Name filter for served Pass 2 quotes (#3085, parent #3076). ALLOWLIST rule: privacy wins over completeness.
+    A non-official quote is served only when every capitalised word in it is provably safe (mr_unsafe_capitals below).
+    Nothing tries to recognise a name any more, so a name the patterns never imagined cannot slip through: a capitalised
+    word we cannot prove is held back, and the whole quote with it.
     Regexes are Postgres ARE. Pattern text sits in set-blocks so Jinja does not read backslashes.
 -#}
 
-{% macro mr_ci(words) -%}
-{%- for w in words -%}[{{ w[0] | upper }}{{ w[0] | lower }}]{{ w[1:] }}{{ '|' if not loop.last }}{%- endfor -%}
+{#- Civic and topic words, lower case. One list, edit here. A word on it is safe on its own and, joined with the
+    meeting's own place and body words, lets a capitalised run through. It must never hold a given name or a surname
+    (no months like April or May, no Will, no Strong): the run rule below is the only thing that clears a run. -#}
+{% macro mr_civic_words() -%}
+{{ return([
+  'city','county','council','commission','commissioner','commissioners','board','planning','zoning','mayor',
+  'chairman','chairwoman','chair','chairperson','councilman','councilwoman','councilmember','councilmembers',
+  'member','members','department','police','fire','school','schools','highway','road','street','avenue','drive',
+  'boulevard','district','committee','authority','agency','office','library','hospital','university','college',
+  'public','works','safety','health','water','utilities','utility','data','center','centers','amazon','google',
+  'ai','meta','microsoft','alabama','power','flock','airbnb','openai','nvidia','apple','tesla','oracle','facebook',
+  'agenda','ordinance','resolution','meeting','session','hearing','comment','comments','item','state','states',
+  'united','america','american','sheriff','township','village','town','borough','parish',
+  'yes','no','okay','ok','well','so','and','but','or','because','however','also','now','today','tonight','thank',
+  'thanks','you','we','they','he','she','it','this','that','these','those','there','here','what','when','where',
+  'why','how','who','if','as','the','a','an','of','in','on','at','to','for','from','with','by','not','please',
+  'good','evening','morning','afternoon','hello','hi','again','still','only','one','two','three','first','all',
+  'my','our','your','their','his','her','its','is','are','was','were','be','do','don','can','would','should',
+  'could','let','um','uh','sir','madam','ladies','gentlemen','folks','everyone','everybody','monday','tuesday',
+  'wednesday','thursday','friday','saturday','sunday','mr','mrs','ms','dr'
+]) }}
 {%- endmacro %}
 
-{#- Capitalised words that are not part of a name (titles, fillers, days, months, states). Lower case. -#}
-{% macro mr_not_name_words() -%}
-{{ return([
-  'i','and','or','but','the','a','an','of','in','on','at','to','for','from','with','by','here','not','very','so',
-  'just','also','really','sure','concerned','strong','strongly','opposed','against','glad','happy','proud','grateful',
-  'sorry','afraid','asking','speaking','calling','representing','retired','totally','completely','absolutely',
-  'deeply','truly','honored','pleased','worried','tired','angry','upset','thankful','requesting','urging','please',
-  'thank','thanks','good','evening','morning','afternoon','hello','hi','yes','no','okay','ok','today','tonight','now',
-  'again','still','only','one','two','three','first','last','new','old','big','small','all','every','your','our','my',
-  'holy','pro','tem','public','catholic','christmas','easter','thanksgiving','monday','tuesday','wednesday','thursday',
-  'friday','saturday','sunday','is','january','february','march','april','may','june','july','august','september',
-  'october','november','december','mr','mrs','ms','dr','rev','pastor','reverend','chairman','chairwoman','chair',
-  'chairperson','mayor','council','councilman','councilwoman','councilmember','commissioner','commissioners',
-  'members','member','vice','president','director','manager','attorney','clerk','chief','judge','sheriff','sergeant',
-  'officer','superintendent','supervisor','representative','senator','north','south','east','west','northern',
-  'southern','eastern','western','alabama','georgia','texas','virginia','ohio','michigan','arizona','indiana','iowa',
-  'florida','california','tennessee','kentucky','mississippi','louisiana','missouri','nevada','oregon','washington',
-  'we','you','they','he','she','it','this','that','these','those','there','what','when','where','why','how','who',
-  'if','as','be','do','don','can','will','would','should','could','let','also','well','um','uh','sir','madam'
-]) }}
+{#- Whole phrases (lower case) safe as a run although no single word proves them. Words must also be in the lists. -#}
+{% macro mr_civic_phrases() -%}
+{{ return(['alabama power','georgia power','data center','data centers','united states','thank you','good evening','good morning','good afternoon','mr chair','madam chair','ladies and gentlemen']) }}
+{%- endmacro %}
+
+{#- Words that prove a run of two or more capitalised words is a place, body or thing, not a person ("Washington
+    County", "Planning Commission"). Titles (Mayor, Chairman) are NOT here: a title in front of a surname proves nothing. -#}
+{% macro mr_run_proof_words() -%}
+{{ return(['city','county','council','commission','board','department','school','schools','highway','road','street',
+  'avenue','drive','boulevard','district','committee','authority','agency','office','library','hospital',
+  'university','college','center','centers','data','police','fire','township','village','parish','borough']) }}
 {%- endmacro %}
 
 {#- Last words that make a capitalised run a place, body or company, not a person. Lower case. -#}
@@ -46,20 +56,6 @@
 ]) }}
 {%- endmacro %}
 
-{#- Last words that are also common surnames ("Corin Park", "Mary Church"): they prove a place only when the run is a
-    body or place the meeting named, has three or more words (not counting a capital that only starts a sentence), or follows "the". Lower case. -#}
-{% macro mr_surname_like_words() -%}
-{{ return(['lake','power','bank','chapel','court','circle','place','park','hall','way','lane','church','mayor',
-  'manager','staff','clerk']) }}
-{%- endmacro %}
-
-{#- Titles and honorifics: they never count toward the three-word rule and never prove a place. Lower case. -#}
-{% macro mr_title_words() -%}
-{{ return(['mr','mrs','ms','dr','rev','pastor','reverend','mayor','chairman','chairwoman','chair','chairperson',
-  'councilman','councilwoman','councilmember','commissioner','president','vice','director','manager','attorney',
-  'clerk','chief','judge','sheriff','sergeant','officer','superintendent','supervisor','representative','senator',
-  'sir','madam','pro','tem']) }}
-{%- endmacro %}
 
 {#- Contact details out of a quote: email, phone, street address. -#}
 {% macro mr_scrub(expr) -%}
@@ -72,106 +68,132 @@ regexp_replace(regexp_replace(regexp_replace({{ expr }},
   '{{ p_addr }}', '[address removed]', 'g')
 {%- endmacro %}
 
+
 {#-
-    Cut private names to "First L.": the names the transcript heard for the meeting's non-official speakers
-    (full_alt: regex alternation of heard full names, sur_alt: alternation of heard surnames; either may be null),
-    then the pattern rules (introductions, greetings, before an address, the name that opens a quote, relations,
-    letter-by-letter spellings). expr is already scrubbed. heard_only=true runs only the heard-name cuts (for official and
-    staff quotes, whose own names stay but a resident a chair called by name does not).
+    Cut the names the transcript heard for the meeting's non-official speakers out of an OFFICIAL or staff quote (a
+    resident a chair called by name): full_alt is a regex alternation of heard full names, sur_alt of heard surnames
+    (either may be null). The name becomes "First L.". expr is already scrubbed. This is optional shortening for official
+    quotes only; it is never the guard for a resident's quote.
 -#}
-{% macro mr_cut_names(expr, full_alt, sur_alt, heard_only=false) -%}
+{% macro mr_cut_heard_names(expr, full_alt, sur_alt) -%}
 {%- set m0 = 'chr(57344)' -%}
 {%- set m1 = 'chr(57345)' -%}
 {%- set m2 = 'chr(57346)' -%}
 {%- set m3 = 'chr(57347)' -%}
-{%- set tok -%}[[:upper:]][[:alpha:]''’-]+{%- endset -%}
-{%- set ini -%}[[:upper:]]\.{%- endset -%}
-{%- set wrd -%}[[:alpha:]''’-]*{%- endset -%}
-{%- set ns_words = mr_ci(mr_place_suffix_words() | map('capitalize') | list) -%}
-{%- set nn_words = mr_ci(mr_not_name_words()) -%}
-{#- first + optional middle(s) + last, never a place or a non-name word; groups 1 (first) and 2 (last initial) -#}
-{%- set n2 -%}(?!(?:{{ nn_words }})\M)({{ tok }})(?!\s+(?:{{ ns_words }})\M)(?:\s+(?:{{ ini }}|{{ tok }})){0,2}\s+(?!(?:[Jj]r|[Ss]r|II|III|IV)\M)([[:upper:]]){{ wrd }}(?:\s+(?:[Jj]r|[Ss]r|II|III|IV)\M\.?)?{%- endset -%}
-{%- set intro -%}(\m(?:[Mm]y\s+name(?:''s|’s|\s+is)|[Nn]ame(?:''s|’s|\s+is)|I\s+am|I''m|I’m|[Tt]his\s+is|I\s+go\s+by|[Cc]all\s+me)\s+(?:(?:Dr|Mr|Mrs|Ms|Rev|Pastor)\.?\s+)?){{ n2 }}{%- endset -%}
-{%- set intro_lower -%}(\m[Mm]y\s+name(?:''s|’s|\s+is)\s+)(?!(?:not|a|an|the|very|just|so|really)\M)([[:lower:]][[:alpha:]]*)(?:\s+[[:alpha:]]\.?)?\s+([[:alpha:]])[[:alpha:]''’-]*{%- endset -%}
-{%- set lastname -%}(\m(?:[Mm]y\s+last\s+name\s+is|[Mm]y\s+surname\s+is|[Ll]ast\s+name''s)\s+)([[:upper:]]){{ wrd }}{%- endset -%}
-{%- set rel_pre -%}\m(?:[Mm]y|[Oo]ur)\s+{%- endset -%}
-{%- set rel_child -%}(\m(?:[Mm]y|[Oo]ur)\s+(?:son|daughter|child|kid|grandson|granddaughter|grandchild|nephew|niece)\s+){{ tok }}(?:\s+(?:{{ ini }}|{{ tok }})){1,2}{%- endset -%}
-{%- set rel_adult -%}(\m(?:[Mm]y|[Oo]ur)\s+(?:neighbou?rs?|husband|wife|friend|partner|fianc[eé]e?|boyfriend|girlfriend|mother|father|mom|dad|brother|sister|cousin|aunt|uncle|grandmother|grandfather|co-?worker|colleague)\s+){{ n2 }}{%- endset -%}
-{%- set greet -%}(\m(?:[Gg]ood\s+(?:evening|morning|afternoon|day)|[Hh]ello|[Hh]i|[Hh]ey|[Gg]reetings|[Hh]owdy|[Tt]hank\s+you|[Tt]hanks|Mr\.?\s+Chair(?:man)?|Madam\s+Chair|Mister\s+Chair(?:man)?|[Mm]ayor|[Cc]hairman|[Cc]hairwoman|[Cc]ommissioners|[Nn]ame:?)(?:\s+(?:[Ee]verybody|[Ee]veryone|[Aa]ll|[Cc]ouncil|[Cc]ommissioners|[Mm]embers|[Aa]gain|[Tt]here))?\s*[,.!:;-]?\s+){{ n2 }}(?=\s*[,.;!?]|\s*$|\s+from\s+[[:upper:]]){%- endset -%}
-{%- set before -%}(){{ n2 }}(?=(?:[,.;]|\s+(?:of|at|-|–|—))?\s*(?:[0-9]|\[(?:address|phone|email) removed\])|\s+here\M|\s+speaking\M|\s+is\s+my\s+name|,?\s+(?:a\s+)?resident\s+of\M|,?\s+(?:and\s+)?I\s+live\M){%- endset -%}
-{%- set opens -%}^([^[:alnum:]]*(?:(?:[Yy]es|[Yy]eah|[Yy]ep|[Uu]m+|[Uu]h+|[Oo]kay|[Oo]k|[Ss]o|[Ww]ell|[Aa]lright)\s*[,.!]?\s+)*){{ n2 }}(?=\s*[,.:](?![[:alnum:].])){%- endset -%}
-{%- set spelled -%}\m[A-Za-z](?:-[A-Za-z]){2,}\M(?:\s+[A-Za-z](?:-[A-Za-z]){1,}\M)*{%- endset -%}
-{%- set e1 -%}regexp_replace({{ expr }}, '{{ spelled }}', '[spelled name removed]', 'g'){%- endset -%}
-{%- set e2 -%}regexp_replace({{ e1 }}, '{{ rel_child }}', '\1[name removed]', 'g'){%- endset -%}
-{%- set e3 -%}regexp_replace({{ e2 }}, '{{ rel_adult }}', '\1\2 \3.', 'g'){%- endset -%}
-{%- set e4 -%}regexp_replace({{ e3 }}, '{{ intro }}', '\1\2 \3.', 'g'){%- endset -%}
-{%- set e5 -%}regexp_replace({{ e4 }}, '{{ intro_lower }}', '\1\2 \3.', 'g'){%- endset -%}
-{%- set e6 -%}regexp_replace({{ e5 }}, '{{ lastname }}', '\1\2.', 'g'){%- endset -%}
-{%- set e7 -%}regexp_replace({{ e6 }}, '{{ greet }}', '\1\2 \3.', 'g'){%- endset -%}
-{%- set e8 -%}regexp_replace({{ e7 }}, '{{ before }}', '\1\2 \3.', 'g'){%- endset -%}
-{%- set e9 -%}regexp_replace({{ e8 }}, '{{ opens }}', '\1\2 \3.', 'g'){%- endset -%}
-{%- set e9in = expr if heard_only else e9 -%}
-{#- heard full names: mark, then cut each marked run to first name + last initial -#}
-{%- set e10 -%}case when {{ full_alt }} is null then {{ e9in }} else
-  regexp_replace(regexp_replace({{ e9in }},
+{%- set ns_words -%}{%- for w in mr_place_suffix_words() -%}[{{ w[0] | upper }}{{ w[0] }}]{{ w[1:] }}{{ '|' if not loop.last }}{%- endfor -%}{%- endset -%}
+{%- set e10 -%}case when {{ full_alt }} is null then {{ expr }} else
+  regexp_replace(regexp_replace({{ expr }},
     '\m(' || {{ full_alt }} || ')\M', {{ m0 }} || '\1' || {{ m1 }}, 'gi'),
     {{ m0 }} || '([^[:space:]' || {{ m1 }} || ']+)(?:\s+[^' || {{ m1 }} || ']*)?\s+([^[:space:]' || {{ m1 }} || '])[^[:space:]' || {{ m1 }} || ']*' || {{ m1 }},
     '\1 \2.', 'g') end{%- endset -%}
-{#- heard surnames alone (capitalised): mark, then cut to the initial, except before a place word -#}
 {%- set e11 -%}case when {{ sur_alt }} is null then {{ e10 }} else
   regexp_replace(regexp_replace({{ e10 }},
     '\m(' || {{ sur_alt }} || ')\M(?!\s+(?:{{ ns_words }})\M)', {{ m2 }} || '\1' || {{ m3 }}, 'g'),
     {{ m2 }} || '(.)[^' || {{ m3 }} || ']*' || {{ m3 }}, '\1.', 'g') end{%- endset -%}
-{#- a cut that met an existing full stop ("Jane D.." ) keeps one -#}
 regexp_replace({{ e11 }}, '(\s[[:upper:]]\.)\.+', '\1', 'g')
 {%- endmacro %}
 
 {#-
-    True when the cut quote still holds a capitalised run of two or more words (a possible name) that is not
-    provably a title/filler run, a place or body (last word a place word), a body or place the meeting named,
-    or an official (regex alternation, may be null).
+    True when the quote holds a capitalised word that is NOT provably safe (so the quote must be held back).
+    expr   : the contact-scrubbed quote.
+    words  : text[] of lower-case safe words (civic list + US state names + the meeting state's government names + the
+             meeting's body and place words).
+    names  : text[] of lower-case whole phrases that are a government or state name in the meeting's state.
+    place_text : text the meeting named as its body and place (null ok); a run found inside it is a named body.
+    Safe means, for each capitalised word (the word "I" and its contractions are always safe):
+      (b) it opens a sentence (or the quote) and the next token is a lower-case word;
+      (c) it is on `words` (a possessive 's is ignored; each part of a hyphenated word is checked);
+      (d) in a run of two or more capitalised words in a row, EVERY word must pass (c), and the run must also be proven a
+          place or body: it holds a word from mr_run_proof_words(), is a phrase in `names` or mr_civic_phrases(), or sits
+          inside place_text. "Jane Montgomery" fails (Jane); "Virginia Washington" fails (two state names, no proof).
+    Commas, colons and semicolons end a run, and a word before one is not sentence-initial-safe ("Mary, I live ...").
 -#}
-{% macro mr_unproven_run(expr, official_alt, place_text) -%}
-{%- set run -%}\m(?!I(?:''|’)(?:m|ve|ll|d)\M)[[:upper:]][[:alpha:]''’-]+(?:\s+(?:[[:upper:]]\.\s+)*[[:upper:]][[:alpha:]''’-]+)+{%- endset -%}
+{% macro mr_unsafe_capitals(expr, words, names, place_text) -%}
+{%- set tokpat -%}[[:alpha:]][[:alpha:]''’-]*|[.!?,;:]{%- endset -%}
+{%- set strip -%}(?:''|’)s?${%- endset -%}
+{%- set proof = mr_run_proof_words() | map('tojson') | join(',') | replace('"', "'") -%}
+{%- set phrases = mr_civic_phrases() | map('tojson') | join(',') | replace('"', "'") -%}
 exists (
-    select 1
-    from regexp_matches({{ expr }}, '{{ run }}', 'g') as _m(r)
-    where not (
-        -- every word is a title, filler, day, month, state or place word
-        not exists (
-            select 1
-            from unnest(regexp_split_to_array(lower(regexp_replace(_m.r[1], '(''|’)(?:s|m|ve|ll|d|re)\M', '', 'g')), '\s+')) as _w(w)
-            where regexp_replace(_w.w, '\.$', '') <> all (array[{{ (mr_not_name_words() + mr_place_suffix_words()) | map('tojson') | join(',') | replace('"', "'") }}])
-        )
-        -- the run ends in a place, body or company word ("Tuscaloosa County", "Alabama Power's")
-        or regexp_replace(lower(regexp_replace(_m.r[1], '^.*\s', '')), '(''|’)s$', '') = any(array[{{ mr_place_suffix_words() | map('tojson') | join(',') | replace('"', "'") }}])
-        -- a surname-like last word ("Park", "Church") proves a place only after "the" or in a run of three or more words
-        or (
-            regexp_replace(lower(regexp_replace(_m.r[1], '^.*\s', '')), '(''|’)s$', '') = any(array[{{ mr_surname_like_words() | map('tojson') | join(',') | replace('"', "'") }}])
-            and (
-                (
-                    -- three or more words, not counting initials, titles or a capital that only starts a sentence ...
-                    (
-                        select count(*) from unnest(regexp_split_to_array(_m.r[1], '\s+')) as _c(w)
-                        where lower(regexp_replace(_c.w, '\.$', '')) !~ '^[a-z]$'
-                          and lower(regexp_replace(_c.w, '\.$', '')) <> all(array[{{ mr_title_words() | map('tojson') | join(',') | replace('"', "'") }}])
-                    ) - (case when {{ expr }} ~ ('(?:^|[.!?]\s+)' || regexp_replace(_m.r[1], '([^[:alnum:][:space:]])', '\\\1', 'g')) then 1 else 0 end) >= 3
-                    -- ... and a word before the last that is a filler, place or body word ("First Baptist Church"), so a
-                    -- first, middle and last name never passes
-                    and exists (
-                        select 1
-                        from unnest(regexp_split_to_array(_m.r[1], '\s+')) with ordinality as _p(w, i)
-                        where _p.i < array_length(regexp_split_to_array(_m.r[1], '\s+'), 1)
-                          and lower(regexp_replace(_p.w, '\.$', '')) = any(array[{{ (mr_not_name_words() + mr_place_suffix_words()) | reject('in', mr_title_words()) | map('tojson') | join(',') | replace('"', "'") }}])
-                    )
-                )
-                or {{ expr }} ~* ('\mthe\s+' || regexp_replace(_m.r[1], '([^[:alnum:][:space:]])', '\\\1', 'g'))
-            )
-        )
-        -- the meeting named it as its body or place
-        or position(lower(_m.r[1]) in lower(coalesce({{ place_text }}, ''))) > 0
-        -- an official the roster or the transcript heard as an official
-        or ({{ official_alt }} is not null and _m.r[1] ~* ('^(?:' || {{ official_alt }} || ')$'))
+    with tok as (
+        select _m.t[1] as w, _m.i
+        from regexp_matches({{ expr }}, '{{ tokpat }}', 'g') with ordinality as _m(t, i)
+    ),
+    nb as (
+        select _t.i, _t.w,
+               lag(_t.w) over (order by _t.i)  as prev_w,
+               lead(_t.w) over (order by _t.i) as next_w
+        from tok as _t
+    ),
+    word as (
+        select
+            _n.i, _n.w,
+            lower(regexp_replace(_n.w, '{{ strip }}', '')) as lw,
+            (
+                select coalesce(bool_and(lower(regexp_replace(_p.part, '{{ strip }}', '')) = any({{ words }})), false)
+                from unnest(string_to_array(_n.w, '-')) as _p(part)
+                where _p.part ~ '^[[:upper:]]'
+            ) as in_allow,
+            ((_n.prev_w is null or _n.prev_w ~ '^[.!?]$') and coalesce(_n.next_w ~ '^[[:lower:]]', false) and _n.w !~ '-') as opens_ok
+        from nb as _n
+        where _n.w ~ '^[[:upper:]]' and _n.w !~ '^I(?:(?:''|’)(?:m|ve|ll|d))?$'
+    ),
+    islands as (
+        select _w.*, _w.i - row_number() over (order by _w.i) as grp from word as _w
+    ),
+    run as (
+        select
+            _i.grp,
+            count(*)                                              as n,
+            bool_and(_i.in_allow or _i.opens_ok)                    as all_safe,
+            lower(regexp_replace(string_agg(_i.w, ' ' order by _i.i), '{{ strip }}', '')) as phrase,
+            bool_or(_i.lw = any(array[{{ proof }}]))               as has_proof
+        from islands as _i
+        group by _i.grp
     )
+    select 1 from run as _r
+    where not _r.all_safe
+       or (
+            _r.n > 1
+            and not _r.has_proof
+            and _r.phrase <> all(coalesce({{ names }}, array[]::text[]))
+            and _r.phrase <> all(array[{{ phrases }}])
+            and position(_r.phrase in lower(coalesce({{ place_text }}, ''))) = 0
+       )
+)
+{%- endmacro %}
+
+{#- CTEs us_state, state_allow_names and state_allow (state_code, names text[], words text[]): the allowlist built from our own
+    data (#3085): the names of governments in the state (jurisdictions) plus every US state name. Shared by the mart and
+    the fixture test, so the test runs against the real allowlist. -#}
+{% macro mr_state_allow_ctes() -%}
+us_state as (
+    select distinct lower(trim(state_name)) as nm from {{ ref('jurisdictions') }} where state_name is not null
+),
+
+state_allow_names as (
+    select j.state_code, lower(trim(n.nm)) as nm
+    from {{ ref('jurisdictions') }} as j
+    cross join lateral (values (j.name), (j.display_name), (j.county_name),
+                               (case when j.county_name is not null then j.county_name || ' county' end)) as n(nm)
+    where j.state_code is not null and n.nm is not null
+    union
+    select sc.state_code, u.nm
+    from (select distinct state_code from {{ ref('jurisdictions') }} where state_code is not null) as sc
+    cross join us_state as u
+),
+
+state_allow as (
+    -- safe words and whole phrases from our own data (#3085): the names of governments in the state plus every US state name
+    select
+        n.state_code,
+        array_agg(distinct n.nm) as names,
+        array(
+            select distinct w.word
+            from state_allow_names as n2
+            cross join lateral regexp_split_to_table(n2.nm, '[^[:alpha:]''’]+') as w(word)
+            where n2.state_code = n.state_code and w.word <> ''
+        ) as words
+    from state_allow_names as n
+    group by n.state_code
 )
 {%- endmacro %}

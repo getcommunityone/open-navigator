@@ -107,8 +107,7 @@ A private resident's page is never indexed. How the check works: [SEO and siteli
 
 ## Names inside served quotes (#3085)
 
-A quote from a speaker who is not an official or staff is served only after a name filter that runs in dbt, in the
-`meeting_reading_side` model (macro `meeting_reading_name_filter`), not by the review-page regex. It cuts the names the
-transcript heard for the meeting's non-official speakers and any introduced name to "First L.", removes contact details,
-and holds back (serves nothing for) a quote that still holds a possible name it cannot clear. Details:
-[Meeting reading tables](meeting-reading-tables.md).
+A quote from a speaker who is not an official or staff is served only when every capitalised word in it is provably safe
+(an allowlist rule, not a list of name patterns), checked in dbt in the `meeting_reading_side` model (macro
+`meeting_reading_name_filter`). A word it cannot prove holds the whole quote back (nothing is served). Contact details are
+removed from every served quote. Details: [Meeting reading tables](meeting-reading-tables.md).

@@ -151,13 +151,15 @@ models:
         data_type: text
       - name: quote_served
         description: >
-          The name-filtered quote the public view serves (#3085): contact details removed and names cut to "First L."
-          for anyone but an official or staff; null when held back (the side is still counted).
+          The quote the public view serves (#3085): contact details removed. For anyone but an official or staff it is served
+          only when every capitalised word is on the allowlist or is "I" or a sentence opener; null when held back (the side is
+          still counted).
         data_type: text
       - name: quote_name_filter
         description: >
-          What the name filter did: official (speaker is official or staff, contact details removed), kept (no name cut
-          needed; contact details may still be removed), cut (names cut to "First L."), held_back (a possible name the filter cannot clear; quote_served null).
+          What the name filter did (allowlist rule): official (speaker is official or staff, contact details removed), kept (every
+          capitalised word is provably safe; contact details may still be removed), cut (as kept, after a heard name was
+          shortened to "First L."), held_back (a capitalised word or run the filter cannot prove safe; quote_served null).
         data_type: text
         constraints:
           - type: not_null
