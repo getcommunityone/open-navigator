@@ -174,3 +174,30 @@ Run locally in the PR worktree:
 **request-changes.** Before merge, hide the headline card when `data.summary` is present, or reduce it to its
 decision chips, so each meeting page shows exactly one summary under the video. Add a vitest for that case. The rest
 is ready: CI is green, there's no conflict, the scans are clean and the live behaviour matches the issue.
+
+## Fixes (2026-12-10)
+
+**Blocking 1, two AI summaries on 116 meeting pages: fixed.**
+
+- Verified first: `GET /api/meeting/4292` returns `summary.source = "event_meeting"`, a `headline_title` and 0
+  decisions, and the head before this fix drew the "AI summary" headline card above "Watch the meeting".
+- `web_app/src/pages/MeetingDetail.tsx`: the headline card (#1846) no longer draws above the video. The page passes
+  `pickHeadline(...)` to the Summary section instead.
+- `web_app/src/components/MeetingSummarySection.tsx`: the section takes an optional `headline`. A summary always wins
+  and the headline is then not shown. With no summary and no analysed decisions, the headline (title, summary, up to
+  three decision chips) fills the Summary section under the video, with its own ⓘ ("AI headline written from part of
+  the meeting transcript, so it may miss items."). With neither: "No summary yet".
+- Tests:
+  - New `web_app/src/pages/MeetingDetail.test.tsx` renders the page from a 4292-shaped response. Summary + headline
+    shows one Summary section, no headline text, video first. Headline only shows the headline inside the one section,
+    under the video. With decisions the headline stays off. Two of the three tests fail on the old page code.
+  - `MeetingSummarySection.test.tsx` adds the summary + headline and headline-only cases.
+  - vitest (`MeetingDetail`, `MeetingSummarySection`, `HeadlineSummary`, `MeetingByVideo`): 21 passed, 0 failed.
+    `npx tsc --noEmit` exits 0. eslint: 0 errors (the file's react-refresh warnings, one more for the new constant).
+- Live check: API on 8095 from this worktree against the local warehouse, vite on 5195, Playwright at 1280x800 and
+  390x844. `/meetings/4292` shows 1 Summary section (`event_meeting`), 0 headline cards, the headline title nowhere,
+  and the video above the summary (phone: video top 500px, summary top 691px). The only "AI summary" text left is
+  the Open Publica attribution line. No local meeting has a headline without a summary, so that case is covered by
+  the vitest only. Both servers were stopped afterwards.
+- Doc: `web_docs/docs/development/meeting-headline-links.md` now says where the headline goes and that a summary
+  hides it.

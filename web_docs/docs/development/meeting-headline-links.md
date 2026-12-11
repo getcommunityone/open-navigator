@@ -39,7 +39,11 @@ invented.
 
 Exactly one summary shows: the "Also from Open Publica" panel below keeps its links, transcript and attribution, but
 not its summary (`OpenPublicaPanel showSummary={false}`); Open Publica's summary appears in the Summary section only
-when we hold none of our own.
+when we hold none of our own. The older AI headline card (#1846, `headline_title`, `headline_summary`,
+`headline_decisions`) no longer draws above the video. When a meeting has no summary and no analysed decisions, its
+headline fills the Summary section instead (title, summary and up to three decision chips), with an ⓘ saying an AI wrote
+it from part of the transcript. When a summary exists the headline is not shown (on the local warehouse on 2026-12-10,
+116 meetings have both, for example `/meetings/4292`; #3114 review).
 
 The response also carries `transcript_kind`: `"captions"` today (YouTube's caption cues under the summary).
 `"speaker_turns"` comes with the speaker-turn transcript in #3090 part 2.

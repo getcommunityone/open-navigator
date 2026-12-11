@@ -1,7 +1,19 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { howCalculatedLines } from './stance/HowCalculated'
-import MeetingSummarySection, { summaryDate, summaryHowLines, type MeetingSummaryData } from './MeetingSummarySection'
+import MeetingSummarySection, {
+  HEADLINE_HOW_LINES,
+  summaryDate,
+  summaryHowLines,
+  type MeetingSummaryData,
+} from './MeetingSummarySection'
+import type { HeadlineChoice } from './HeadlineSummary'
+
+const HEADLINE: HeadlineChoice = {
+  title: 'Council weighs the parks levy',
+  summary: 'Members discussed a parks levy and a road contract.',
+  decisions: [{ headline: 'Road contract', outcome: 'approved' }],
+}
 
 const OURS: MeetingSummaryData = {
   text: 'The commission heard two rezoning requests and recommended one.',
@@ -70,6 +82,28 @@ describe('MeetingSummarySection (#3090)', () => {
       expect(html).toContain('No summary yet.')
       expect(html).not.toContain('How this was calculated')
     }
+  })
+
+  it('shows only the summary when the meeting also has an AI headline (#3114 review)', () => {
+    const html = renderToStaticMarkup(<MeetingSummarySection summary={OURS} headline={HEADLINE} />)
+    expect(html).toContain(OURS.text)
+    expect(html).not.toContain(HEADLINE.title)
+    expect(html).not.toContain(HEADLINE.summary)
+    expect(html).not.toContain('ai_headline')
+    expect(html.split('How this was calculated').length - 1).toBe(1)
+  })
+
+  it('fills the place with the AI headline, labelled in its ⓘ, when there is no summary', () => {
+    for (const s of [null, { ...OURS, text: ' ' }]) {
+      const html = renderToStaticMarkup(<MeetingSummarySection summary={s} headline={HEADLINE} />)
+      expect(html).toContain('data-summary-source="ai_headline"')
+      expect(html).toContain(HEADLINE.title)
+      expect(html).toContain(HEADLINE.summary)
+      expect(html).toContain('Road contract')
+      expect(html).not.toContain('No summary yet')
+      expect(html.split('How this was calculated').length - 1).toBe(1)
+    }
+    expect(HEADLINE_HOW_LINES[0]).toContain('part of the meeting transcript')
   })
 
   it('leaves out a date it cannot read', () => {

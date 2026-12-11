@@ -1,13 +1,15 @@
 import HowCalculated from './stance/HowCalculated'
 import OpenPublicaSummary from './OpenPublicaSummary'
+import { HeadlineDecisionList, type HeadlineChoice } from './HeadlineSummary'
 
 /**
  * The one summary a meeting page shows, directly under the video and above the transcript (#3090).
  *
  * The API picks it (GET /api/meeting/{id} `summary`): Claude's checked reading of the meeting (`claude_pass2`, #3076,
  * part 2), else our AI summary of the recording (`event_meeting`), else Open Publica's (`openpublica`). The ⓘ says
- * where it came from, by which model and when, only as far as the source recorded it. With none: "No summary yet".
- * Nothing is invented.
+ * where it came from, by which model and when, only as far as the source recorded it. With none, the meeting's AI
+ * headline (#1846, `headline`) fills the same place, so the page never shows two summaries or one above the video;
+ * with neither: "No summary yet". Nothing is invented.
  */
 export type MeetingSummarySource = 'claude_pass2' | 'event_meeting' | 'openpublica'
 
@@ -44,13 +46,28 @@ export function summaryHowLines(summary: MeetingSummaryData): string[] {
   return lines
 }
 
-export default function MeetingSummarySection({ summary }: { summary: MeetingSummaryData | null | undefined }) {
+/** The ⓘ's plain sentences for the AI headline shown when the meeting has no summary (#1846, #3090). */
+export const HEADLINE_HOW_LINES = [
+  'AI headline written from part of the meeting transcript, so it may miss items.',
+  'A computer wrote it, so it may contain errors. The recording above is the record.',
+]
+
+export default function MeetingSummarySection({
+  summary,
+  headline = null,
+}: {
+  summary: MeetingSummaryData | null | undefined
+  /** The AI headline (pickHeadline), shown only when there is no summary. */
+  headline?: HeadlineChoice | null
+}) {
   const text = summary?.text?.trim()
+  const showHeadline = !(summary && text) && !!headline
   return (
     <section className="mt-5" data-testid="meeting-summary" aria-labelledby="meeting-summary-heading">
       <h3 id="meeting-summary-heading" className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-gray-900">
         Summary
         {summary && text && <HowCalculated caption={{ method: summaryHowLines(summary).join(' '), basis: null }} />}
+        {showHeadline && <HowCalculated caption={{ method: HEADLINE_HOW_LINES.join(' '), basis: null }} />}
       </h3>
       {summary && text ? (
         summary.source === 'openpublica' ? (
@@ -62,6 +79,12 @@ export default function MeetingSummarySection({ summary }: { summary: MeetingSum
             {text}
           </p>
         )
+      ) : showHeadline && headline ? (
+        <div data-summary-source="ai_headline">
+          <p className="text-sm font-semibold text-gray-900">{headline.title}</p>
+          <p className="mt-1 text-sm leading-relaxed text-gray-700">{headline.summary}</p>
+          <HeadlineDecisionList decisions={headline.decisions} />
+        </div>
       ) : (
         <p className="text-sm text-gray-500" data-testid="no-summary">
           No summary yet.
