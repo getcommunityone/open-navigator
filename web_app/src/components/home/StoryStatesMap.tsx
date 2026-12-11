@@ -1,3 +1,4 @@
+import { usePublishHoverPlace } from './homePlaceHover'
 import { sumStances } from '../../utils/boxSplit'
 import { memo, startTransition, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
@@ -579,6 +580,10 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
       else if (!isCurrentPage(href(code), location.pathname, location.search)) navigate(href(code), { state: DRILL_FROM_NATIONAL })
     },
   })
+
+  // #3068: on the home page the numbers card describes the state under the pointer (the nation when none).
+  const pointedCode = plainDrill && hover != null ? boxes?.[hover]?.code ?? null : null
+  usePublishHoverPlace(pointedCode ? { kind: 'state', code: pointedCode, name: STATE_CODE_TO_NAME[pointedCode] ?? pointedCode } : null)
 
   // #2518: the phone's "States that are small on this map" control is not drawn (the key and the data table are enough).
 
