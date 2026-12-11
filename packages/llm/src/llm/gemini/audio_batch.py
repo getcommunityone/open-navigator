@@ -460,8 +460,9 @@ def collect_lines(manifest: dict[str, Any], lines: list[str], stamp: str) -> dic
                 raw_usage.get("candidatesTokenCount") is None and raw_usage.get("candidates_token_count") is None
             )
             if not _has_usage(usage) or no_output_count:
-                # the cost is unknown or under-priced (no input count, or text with no output count): keep the reservation
-                results[key] = "saved_no_usage"
+                # the cost is unknown or under-priced (no input count, or text with no output count): keep the reservation.
+                # An input count over the reserved one still flags the job, so submit stays blocked at a too-low rate.
+                results[key] = "saved_over_worst_case" if over else "saved_no_usage"
                 logger.error(
                     "{} slice {}s: reply has incomplete usageMetadata; its worst case ${:.4f} stays counted",
                     info["video_id"], start, info["worst_usd"],

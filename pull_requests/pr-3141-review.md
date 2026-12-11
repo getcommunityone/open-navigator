@@ -4,9 +4,9 @@ branch: perf/3098-gemini-batch-submit-collect
 title: "perf(llm): Gemini Pass 1 through the Batch API, submit and collect (#3098)"
 author: jcbowyer
 reviewed_at: 2026-12-10
-reviewer: coordinator (agent /pr-review, third pass after fix commit 1d0763ce8)
-head_sha: 1d0763ce80845643adc6233bb9ea0ec0ddd07631
-verdict: request-changes
+reviewer: coordinator (agent /pr-review, fourth pass after fix commit 667d59313)
+head_sha: 667d593134b162662cedfbe2317fdb9d5c945149
+verdict: approve-with-nits
 ---
 
 # PR Review: perf(llm): Gemini Pass 1 through the Batch API, submit and collect (#3098)
@@ -239,3 +239,80 @@ Checked and left as is: duplicate `video_id` in the meetings list (deduped in su
 (`collected` flag and per-key results), `normalize_usage` on snake_case metadata.
 
 Tests: `pytest packages/llm` 799 passed; ruff clean on the changed files.
+
+## Round 4, 2026-12-10
+
+**Verdict: approve-with-nits.** Reviewed `1d0763ce8..667d59313` (the audio_batch code and tests; the rest of that
+range is `origin/main` merged in). Every round-3 fix holds when checked with fakes. I found one more path where the
+over-rate flag was dropped and fixed it in this round (below). Nothing blocking is left.
+
+### Round-3 fixes, checked against the code
+- **🔴 1, empty response with no usage:** holds. `collect_lines` settles a line with no text only when a response
+  with input tokens was saved to `-ended.json`, or the line is an `error` row (`_explicit_error`). A `MAX_TOKENS` stop
+  with no `usageMetadata`, and a bare `{"key": ...}` line, keep their reservation, and `collect` exits 6. Tests cover both.
+- **🟡 1, observed rate:** holds. When input passes its reservation, the observed rate is always above the rate the
+  job was sent at, because the reservation's prompt allowance is at least `SLICE_PROMPT_TOKENS_MAX`. So every input
+  flag waits for the constant to reach the observed rate. With the constant set to the observed rate, the reservation
+  equals the billed input for a slice of the same length, and covers it for a shorter one.
+- **🟡 2:** the PR body says `Refs #3098`.
+- **🟡 3, in-flight slices:** holds. A slice that has a `*-batch-pending.json` with `requests > 0` is not resent.
+  Probe: a partial result file (vidA:0 back, vidA:1800 missing) leaves `spent_on_disk` at the reply plus one worst
+  case, and a second submit sends nothing (exit 2).
+- **🟡 4, 🔵 1, 🔵 4:** done as described.
+- **Self-audit items:**
+  - A repeated key has its usage saved under `:repeatN`, so it is counted.
+  - A crash after `collect_lines` and before the manifest write, then a second collect, counts the reply once. Probe:
+    `spent_on_disk` is $0.0195, the cost of one reply.
+
+### Findings, round 4
+
+**🔴 Blocking:** none.
+
+**🟡 Should fix**
+1. **Fixed in this round: input over its reservation was not flagged when the reply had no output count.**
+   `audio_batch.py:462-464`.
+   - **The bug:** a text reply with a `promptTokenCount` and no `candidatesTokenCount` took the `saved_no_usage`
+     branch, which ignores `over`. `collect` exited 6, `over_worst_case_jobs()` stayed `[]`, and the next submit
+     reserved at the old rate.
+   - **Why it matters:** it is the case the verification run looks for. The probe billed the whole video (168 tokens a
+     second against 29 reserved): `observed_rate` was 167.6, but submit was not blocked. The next job would have cost
+     about twice its reservations.
+   - **The fix:** the branch keeps the reservation, but sets `saved_over_worst_case` when `over` is true. `collect`
+     now exits 5 and submit is refused.
+   - **Test:** `test_input_over_reserved_with_no_output_count_still_blocks_submit` fails without the fix and passes
+     with it.
+   - **Why not blocking before the fix:** it needed a usage block with an input count and no output count.
+2. **A job flagged on cost alone clears on any raise of the constant** (`over_worst_case_requirements`). Left for
+   #3146.
+   - **How it happens:** with input inside its reservation, cost can pass the worst case only if output plus thinking
+     is billed past `max_output_tokens`. A higher video rate doesn't fix that.
+   - **Probe:** 32,768 output and 20,000 thinking tokens; `collect` exits 5; with the constant raised by 1,
+     `over_worst_case_jobs()` returns `[]`.
+   - **Why not blocking:** the API would have to bill past the output cap of its own request, and the interactive
+     `transcribe` has the same rule. That matches this PR's contract, "same cap rule as `transcribe`".
+
+**🔵 Nits**
+1. **An `error` row that also carries a response with usage is settled at $0.** `bb.parse_result_line` drops the
+   response when `error` is set. Probe: `spent_on_disk` was 0.0. The Batch API's error rows carry no response, so I
+   left it.
+2. **A repeated key whose later line has no usage is counted at $0** once the first line has settled the reservation.
+   Probe: two lines for `vidB:0`, the second without usage; `spent_on_disk` = one reply. Keys are unique in the
+   requests file, so this needs the service to return a key twice and bill it twice.
+3. **The cap is per meeting list.** Two submits with different lists, each at the same `--cap-usd`, reserve more than
+   the cap in total. Probe: $0.1136 reserved against a cap of $0.0947. `transcribe` works the same way, and the
+   docstrings say so.
+4. **Carried 🔵 2 and 3** (a crash between `create_job` and the manifest write; no release command for kept
+   reservations): now in #3146 with 🟡 2. Both fail safe: the reservations stay counted.
+
+### Checks
+- `PYTHONPATH=packages/llm/src pytest packages/llm/src/llm/gemini/tests packages/llm/src/llm/claude/tests packages/llm/tests -q`,
+  run with `TEST_PG_DSN` unset and main's venv:
+  - 1166 passed on 667d59313;
+  - 1167 passed with the round-4 fix.
+- `ruff check` on `audio_batch.py`, `audio_extract.py` and `test_audio_batch.py`: clean.
+- Probes ran with fakes only, from the scratchpad (not committed). No Gemini or Claude call was made, and nothing was
+  submitted for real.
+- CI on 667d59313: Frontend Build, Documentation Build, API Types, PR conventions and CodeQL pass. Backend Tests was
+  pending.
+- The paid verification run (Done-when line 2) still waits for the owner's yes. Merging this PR doesn't start it, and
+  `batch` stays interactive.

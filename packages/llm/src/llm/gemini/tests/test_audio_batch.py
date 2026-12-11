@@ -336,3 +336,19 @@ def test_a_slice_in_an_outstanding_job_is_not_sent_again(env, tmp_path):
     assert _submit(tmp_path, 5.0, meetings=[MEETINGS[1]]) == 2  # nothing left to send
     assert len(env.created) == 1
     assert ae.spent_on_disk(["vidB"]) == pytest.approx(_worst(), abs=1e-4)
+
+
+def test_input_over_reserved_with_no_output_count_still_blocks_submit(env, tmp_path):
+    assert _submit(tmp_path, 5.0, meetings=[MEETINGS[1]]) == 0
+    env.results = json.dumps({
+        "key": "vidB:0",
+        "response": {
+            "candidates": [{"content": {"parts": [{"text": "00:05 | S1 | official | - | Hi."}]}}],
+            "usageMetadata": {"promptTokenCount": 1800 * 168 + 228},  # the whole video billed, no output count
+        },
+    }).encode()
+    assert ab.run_collect(argparse.Namespace(job=_job(tmp_path))) == 5
+    manifest = json.loads(next(tmp_path.glob("2*.json")).read_text())
+    assert manifest["results"]["vidB:0"] == "saved_over_worst_case"
+    assert ab.over_worst_case_jobs() != []
+    assert ae.spent_on_disk(["vidB"]) >= _worst() - 1e-4  # the reservation is kept, not settled
