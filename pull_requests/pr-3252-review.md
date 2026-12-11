@@ -55,3 +55,12 @@ None from automated heuristics.
 ## Verdict
 
 **approve**
+
+## Coordinator review
+
+- Privacy: the exception is narrow. A given-name word is excused only when it is directly followed by County, Parish or Borough and the story's state is known. "John Walker arrested" is still withheld. In "Sheriff John Walker at Walker County", the word "john" still fires, so the headline is still withheld. A bare surname was already allowed before this change.
+- Parity: the same suffix rule is in `news_gate.sql` (`\m<word>\s+(county|parish|borough)\M`, case-insensitive) and in `core_lib.privacy.news_gate` (`\b<word>\s+(?:county|parish|borough)\b` on the lowercased title). `state_code` is optional, so other callers keep the old behaviour.
+- Tests: 143 passed before the change and 147 after. The dbt known-answers test gained 5 cases and passes. No model was run.
+- Scope: city names are left out and filed as #3251. The issue has a dated note about the split.
+
+Verdict: approve.
