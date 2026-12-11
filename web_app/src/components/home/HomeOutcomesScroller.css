@@ -54,4 +54,13 @@
 .home-outcome-btn { width: 100%; font: inherit; text-align: left; cursor: pointer; }
 .home-kpi-row.is-plain .home-kpi-eyebrow, .home-outcome.is-plain .home-outcome-eyebrow { color: #57534e; }
 .home-kpi-row.is-plain:hover .home-kpi-eyebrow { text-decoration: none; }
+/* #3089: in the home text column (a wide screen) the rows sit three to a line, the heading across the top, so the hover
+   card's video below them is in the first screen. Every row stays (#2630). */
+@media (min-width: 768px) {
+  .home-kpi-rows.is-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 12px; }
+  .home-kpi-rows.is-grid .home-kpi-whose, .home-kpi-rows.is-grid .home-kpi-retry { grid-column: 1 / -1; }
+  .home-kpi-rows.is-grid .home-kpi-row { border-bottom: 1px solid #f5f5f4; padding: 2px 0; gap: 6px; }
+  .home-kpi-rows.is-grid .home-kpi-num { flex-basis: auto; min-width: 1.6rem; font-size: 17px; }
+  .home-kpi-rows.is-grid .home-kpi-eyebrow { line-height: 1.2; }
+}
 .home-outcome.is-plain:hover { border-color: #e7e5e4; background: #fff; }
