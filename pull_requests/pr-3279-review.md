@@ -52,3 +52,13 @@ None from automated heuristics.
 ## Verdict
 
 **approve**
+
+## Coordinator review
+
+- I read the plan finding: there is no index problem. The fix runs the five reads after `resolve` at the same time, so a request waits for the slowest read instead of all five in a row. The response shape and parameters are unchanged.
+- Pool: each request now takes 4 connections from the shared asyncpg pool at once (max 20). Repeat calls are served from the new 15-minute cache and the existing 300 s HTTP cache. Saturation would need about 5 concurrent cold drills, which is acceptable for this site. `/api/money-flow` already reads in parallel the same way.
+- Freshness: the cache never stores the unavailable outline, and a rebuilt mart shows within 15 minutes or at an API restart. `TOPIC_PLACES_CACHE_TTL_S=0` turns the cache off.
+- Remaining risk, written down in the PR rather than hidden: outliers on the first call after a restart, and the live p95 check after deploy. That is why the PR says `Refs`, so #2539 stays open for the live measurement.
+- 141 passed, 6 skipped. An autouse fixture clears the cache between tests.
+
+Verdict: approve-with-nits.
