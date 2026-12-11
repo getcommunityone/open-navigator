@@ -232,7 +232,8 @@ GEOID (LocalView `st_fips`, or the YouTube catalog's `<type>_<geoid>` id), that 
 city of Jackson. Some of these recordings are another state's meeting that the topic maps already count in Alabama
 (Montgomery County, Indiana and Jackson County, Michigan channels, #3008); they follow the maps and will move when #3008
 fixes the attribution. The test `assert_meeting_reading_placed_where_topic_maps_are` (warn) checks that every read
-meeting with a topic link has a government, in the state the maps count it in.
+meeting with a topic link has a government, in the state the maps count it in, and that a meeting the county map draws
+(`topic_place_meeting`'s rule) is on the same government.
 
 The map place is keyed as `topic_place_meeting` keys the topic maps: `jurisdiction_id`, with `geoid`, `county_name`,
 `latitude` and `longitude`. A county has its geoid; a city is placed in its county on the map by point in polygon. A

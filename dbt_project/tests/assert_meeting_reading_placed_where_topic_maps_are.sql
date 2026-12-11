@@ -1,14 +1,32 @@
 {{ config(tags=['data_quality', 'meeting_reading'], severity='warn') }}
 
--- #3229: a read meeting the topic maps count (it has a topic_transcript_link row) has a government in meeting_reading,
--- and in the same state the topic maps count it under. Warn, not error: a failure must not stop the turn transcript and
--- the map tables from building. Any row returned is a problem.
+-- #3229: a read meeting is placed where the topic maps place it. Any row returned is a problem:
+--   * a meeting the topic maps count in one state (its topic_transcript_link rows) has no jurisdiction_id, or one in
+--     another state;
+--   * a meeting the county map places (topic_place_meeting: event_youtube_with_jurisdiction's government, in the link's
+--     state) is on a different government in meeting_reading.
+-- Warn, not error: a failure must not stop the turn transcript and the map tables from building.
 
 with link as (
     select video_id, min(state_code) as state_code
     from {{ ref('topic_transcript_link') }}
     where state_code is not null
     group by video_id
+    having count(distinct state_code) = 1
+),
+
+-- the government topic_place_meeting draws the video on (same rule: one per video, in jurisdictions, in the link's state)
+video as (
+    select distinct on (video_id) video_id, nullif(trim(jurisdiction_id), '') as jurisdiction_id
+    from {{ ref('event_youtube_with_jurisdiction') }}
+    order by video_id
+),
+
+map_place as (
+    select v.video_id, j.jurisdiction_id
+    from video as v
+    join {{ ref('jurisdictions') }} as j on j.jurisdiction_id = v.jurisdiction_id
+    join link as l on l.video_id = v.video_id and l.state_code = j.state_code
 )
 
 select r.video_id || ' has a topic link but no jurisdiction_id' as problem
@@ -21,4 +39,11 @@ union all
 select r.video_id || ' is placed in ' || r.state_code || ' but the topic maps count it in ' || l.state_code
 from {{ ref('meeting_reading') }} as r
 join link as l on l.video_id = r.video_id
-where r.state_code is distinct from l.state_code and r.jurisdiction_id is not null
+where r.jurisdiction_id is not null and r.state_code is distinct from l.state_code
+
+union all
+
+select r.video_id || ' is on ' || r.jurisdiction_id || ' but the county map draws it on ' || m.jurisdiction_id
+from {{ ref('meeting_reading') }} as r
+join map_place as m on m.video_id = r.video_id
+where r.jurisdiction_id is distinct from m.jurisdiction_id
