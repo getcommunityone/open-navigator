@@ -47,6 +47,18 @@ USER_AGENT = (
 )
 DEFAULT_MIN_INTERVAL_S = 1.0
 
+# #3236: Legistar's Web API sits behind a CDN that answers 403 to any User-Agent holding a web address ("+https://...",
+# even "+github.com/..."): all 65 Legistar portals failed the 11 Dec 2026 crawl this way, on the VPN and the home line
+# alike. The same name and purpose without the address is let in. It still says who we are (AGENTS.md: identify as
+# open-navigator); it is not a borrowed browser or search-engine identity.
+NO_URL_USER_AGENT = f"{ROBOT_NAME}/1.0 (open-navigator; public meeting index for civic research)"
+HOST_USER_AGENT = {"webapi.legistar.com": NO_URL_USER_AGENT}
+
+
+def user_agent_for(host: str, default: str = USER_AGENT) -> str:
+    """The User-Agent to send to ``host``: ours, without the web address where a host refuses one (#3236)."""
+    return HOST_USER_AGENT.get(host.lower(), default)
+
 # Named search engines these vendors let in. A government's public meeting archive
 # on the hosts below is read as open-navigator when one of these agents may fetch
 # the URL (AGENTS.md). We never send their user agent.
@@ -196,10 +208,15 @@ class PoliteClient:
             wait = self._interval(host) - (time.monotonic() - self._last_request.get(host, 0.0))
             if wait > 0:
                 await asyncio.sleep(wait)
+            kw: dict[str, Any] = {}
+            if ua := HOST_USER_AGENT.get(host):
+                headers = httpx.Headers(self._client.headers)  # case-insensitive: replaces the client's user-agent
+                headers["User-Agent"] = ua
+                kw["headers"] = headers
             try:
                 if self.use_vpn_bypass:
-                    return await async_get_with_vpn_bypass(self._client, url)
-                return await self._client.get(url)
+                    return await async_get_with_vpn_bypass(self._client, url, **kw)
+                return await self._client.get(url, **kw)
             finally:
                 self._last_request[host] = time.monotonic()
                 self.requests += 1
