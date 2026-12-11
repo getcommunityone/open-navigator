@@ -116,6 +116,9 @@ describe('Official votes: coloured by outcome, never by side', () => {
   it('keys only the colours drawn, and the base', () => {
     expect(paint.legend.map((l) => l.label)).toEqual(['Votes passed', 'Votes failed', 'Some passed, some failed', 'No vote read'])
     expect(paint.legend[3]!.color).toBe(LAYER_BASE)
+    // An area the map can't place adds no key row.
+    const unplaced = layerPaint(resp({ areas: [area('01073', { votes_passed: 2 }), area('99999', { votes_failed: 1 })] }), 'votes', { subject: 'data centers', baseIds: ['01073'] })!
+    expect(unplaced.legend.map((l) => l.label)).toEqual(['Votes passed'])
     const onlyPassed = layerPaint(resp({ areas: [area('01073', { votes_passed: 2 })] }), 'votes', { subject: 'data centers', baseIds: ['01073'] })!
     expect(onlyPassed.legend.map((l) => l.label)).toEqual(['Votes passed'])
   })
@@ -129,7 +132,7 @@ describe('Official votes: coloured by outcome, never by side', () => {
   })
   it('gives a county its own line, counting votes put off apart', () => {
     expect(votesAreaLine(area('x', { votes_passed: 2, votes: [{ video_id: 'v', result: 'passed' }, { video_id: 'v', result: 'passed' }, { video_id: 'w', result: 'continued' }] }), 'data centers')).toBe(
-      '2 votes on data centers passed and none failed here. 1 vote put off or not decided is not coloured.',
+      '2 votes on data centers passed and none failed here. Votes put off or not decided are listed in the card, not coloured.',
     )
     expect(votesAreaLine(undefined, 'data centers')).toBe('No vote on data centers read here.')
   })

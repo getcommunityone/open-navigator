@@ -143,7 +143,8 @@ export const undecidedVotes = (a: Pick<ReadArea, 'votes'> | null | undefined): n
 export function votesAreaLine(a: ReadArea | null | undefined, subject: string): string {
   if (!a || (decidedVotes(a) <= 0 && undecidedVotes(a) <= 0)) return `No vote on ${subject} read here.`
   const open = undecidedVotes(a)
-  const openWords = open > 0 ? ` ${votesWord(open)} put off or not decided ${open === 1 ? 'is' : 'are'} not coloured.` : ''
+  // The card lists at most 10 votes, decided first, so this names the ones listed, never a total.
+  const openWords = open > 0 ? ` Votes put off or not decided are listed in the card, not coloured.` : ''
   if (decidedVotes(a) <= 0) return `No vote on ${subject} here passed or failed.${openWords}`
   return `${votesClause(a, subject).replace(/^./, (ch) => ch.toUpperCase())} here.${openWords}`
 }
@@ -246,7 +247,10 @@ export function layerPaint(
   const comparable = d.sides_comparable === true
   const fills = new Map<string, string>()
   const drawn = new Set<string>()
+  // The key names a colour only where an area on the map is drawn in it (an area the map can't place draws nothing).
+  const onMap = o.baseIds ? new Set(o.baseIds) : null
   for (const a of d.areas ?? []) {
+    if (onMap && !onMap.has(a.area_id)) continue
     if (layer === 'votes') {
       const f = voteFill(a)
       if (f) {

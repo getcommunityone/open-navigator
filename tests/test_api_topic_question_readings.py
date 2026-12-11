@@ -74,7 +74,7 @@ class _Conn:
 
     async def fetch(self, sql: str, *params: Any):
         self.calls.append((sql, params))
-        if "FROM topic_question" in sql:
+        if sql is tqr._QUESTIONS_SQL:
             return self.questions
         if sql is tqr._SIDED_SQL:
             return self.sided

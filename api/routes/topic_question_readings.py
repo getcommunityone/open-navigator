@@ -350,6 +350,8 @@ _VOTES_SQL = (
     + """ r ON r.jurisdiction_id = v.jurisdiction_id
         LEFT JOIN jurisdiction_county_crosswalk x ON x.geoid = r.geoid AND x.state_code = r.state_code
         WHERE v.topic_id = $1 AND ($2::text IS NULL OR r.state_code = $2::text)
+          -- #3167: only topics Pass 2 asks questions about, as topic_place_reading counts votes
+          AND v.topic_id IN (SELECT topic_id FROM topic_question)
     )
     SELECT * FROM (
         SELECT v.*, row_number() OVER (
@@ -368,7 +370,7 @@ _VOTES_SQL = (
 _MEETING_SIDES = (
     """
     WITH s AS (
-        SELECT s.video_id, s.proposition_slug, s.jurisdiction_id,
+        SELECT s.video_id, s.prompt_version, s.proposition_slug, s.jurisdiction_id,
                bool_or(s.speaker_group = 'public' AND s.side = 'for')       AS pf,
                bool_or(s.speaker_group = 'public' AND s.side = 'against')   AS pa,
                bool_or(s.speaker_group = 'official' AND s.side = 'for')     AS ofr,
@@ -379,7 +381,7 @@ _MEETING_SIDES = (
         WHERE s.side IN ('for', 'against') AND s.speaker_group IN ('public', 'official')
           AND ($2::text IS NULL OR s.state_code = $2::text)
           AND (s.proposition_slug = $3 OR ($3 = 'all' AND s.proposition_slug = ANY($4::text[])))
-        GROUP BY 1, 2, 3
+        GROUP BY 1, 2, 3, 4
     ),
     q AS (
         SELECT s.*,
@@ -427,7 +429,8 @@ _DIVERGENCE_QUOTES_SQL = (
                s.speaker_display, s.quote_served AS quote, p.jurisdiction_name, p.area_id,
                row_number() OVER (PARTITION BY p.area_id ORDER BY s.video_id, s.start_seconds NULLS LAST) AS n
         FROM placed p
-        JOIN meeting_reading_side s ON s.video_id = p.video_id AND s.proposition_slug = p.proposition_slug
+        JOIN meeting_reading_side s
+          ON s.video_id = p.video_id AND s.prompt_version = p.prompt_version AND s.proposition_slug = p.proposition_slug
         WHERE p.divergent AND s.side IN ('for', 'against') AND s.speaker_group IN ('public', 'official')
           AND s.quote_served IS NOT NULL
     ) t WHERE n <= """

@@ -687,8 +687,9 @@ export default function HomeShapeMap(p: Props) {
   // #2952: with sides drawn, a county with no reading of its own shades by its meetings instead of one grey for all.
   const noSideMax = Math.max(0, ...[...countyMeetings].filter(([id]) => isSideless(fills.get(id))).map(([, n]) => n))
   const countyFill = (id: string): string =>
-    // #3195: a votes or divergence county is the layer's colour, else the plain base (no meetings shading under it).
-    paint && mode !== 'loading'
+    // #3195: a votes or divergence county is the layer's colour, else the plain base (no meetings shading under it). The layer
+    // reads only the reads, so it doesn't wait for the places (the meeting counts) to load.
+    paint
       ? paint.fills.get(id) ?? LAYER_BASE
       : mode === 'meetings'
       ? meetingsShade(countyMeetings.get(id), maxCountyMeetings)
