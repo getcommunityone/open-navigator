@@ -10,6 +10,7 @@ no person's name is stored from news. Headlines only: no article text is held or
 from __future__ import annotations
 
 import re
+import time
 from collections.abc import Iterable
 from datetime import datetime
 from typing import Any
@@ -66,12 +67,49 @@ def mark_title(title: str, match_text: str | None) -> str:
 _SCHOOL_TOPIC_RE = re.compile(r"school|education|student", re.IGNORECASE)
 
 
+_PLACE_NAMES_TTL_S = 3600.0
+_place_names_cache: dict[str, tuple[float, frozenset[str]]] = {}
+
+
+def place_names_for(state_code: str | None) -> frozenset[str]:
+    """City and town names of a state (lower-case), as last loaded by ``ensure_place_names``; empty when not loaded."""
+    if not state_code:
+        return frozenset()
+    return _place_names_cache.get(state_code.strip().upper(), (0.0, frozenset()))[1]
+
+
+async def ensure_place_names(conn: Any, state_codes: Iterable[str | None]) -> None:
+    """Load (hourly, one query for all missing states) the city and town names of public.jurisdictions (#3251) that the
+    name gate uses for "Jackson council". On failure keep what we have: the gate then withholds, never excuses."""
+    now = time.monotonic()
+    want = sorted({str(c).strip().upper() for c in state_codes if c and str(c).strip()})
+    stale = [c for c in want if c not in _place_names_cache or now - _place_names_cache[c][0] > _PLACE_NAMES_TTL_S]
+    if not stale:
+        return
+    try:
+        rows = await conn.fetch(
+            "SELECT upper(state_code) AS state_code, lower(name) AS name FROM jurisdictions "
+            "WHERE jurisdiction_type IN ('city', 'town') AND upper(state_code) = ANY($1::text[])",
+            stale,
+        )
+    except Exception as exc:  # noqa: BLE001 - any failure leaves the gate stricter
+        logger.warning("news: place names not loaded ({}); city names get no exception", exc)
+        return
+    by_state: dict[str, set[str]] = {c: set() for c in stale}
+    for r in rows:
+        by_state[r["state_code"]].add(r["name"])
+    for c, names in by_state.items():
+        _place_names_cache[c] = (now, frozenset(names))
+
+
 def passes_name_gate(title: str, state_code: str | None, jurisdiction: str | None) -> bool:
     """Gate 3, second layer (the first is the ``news_gate`` macro in dbt): true when no rule fires. The rules are the
     mart's (incident words, a given name no official or public figure accounts for, initials, mostly capitals) plus the
     redactor's own check, with the officials of the story's place and state. Call ``ensure_officials()`` first; with no
     officials loaded every name fails. A bare surname with no other cue can pass."""
-    if headline_withheld(title, officials_for(state_code, jurisdiction), public_figures(), state_code):
+    if headline_withheld(
+        title, officials_for(state_code, jurisdiction), public_figures(), state_code, place_names_for(state_code)
+    ):
         return False
     return redact_text(title, state_code, jurisdiction) == title
 
@@ -138,6 +176,7 @@ async def news(
             async with pool.acquire() as conn:
                 rows = await conn.fetch(sql, *params)
                 latest = await conn.fetchval("SELECT max(story_at) FROM news_story")
+                await ensure_place_names(conn, [state_code, *(r["state_code"] for r in rows)])
             await ensure_officials()
         except asyncpg.exceptions.UndefinedTableError:
             span.set_attribute("news.relation_missing", True)
