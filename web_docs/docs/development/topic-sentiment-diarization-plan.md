@@ -448,7 +448,40 @@ The comparison transcripts are used to:
 ### Pass 1: diarized transcript (Gemini, once per meeting, whole meeting)
 
 - **Model:** `gemini-3.1-flash-lite`, the public YouTube URL, `fps` 0.05, 30-minute slices
-  (`processing.start_offset` / `end_offset`), background mode, `generation_config.max_output_tokens` 65,536.
+  (`processing.start_offset` / `end_offset`), background mode, `generation_config.max_output_tokens` 32,768 a
+  30-minute slice (changed from 65,536 on 12-10, #3080 review). The 199 slices saved by the pilot, Athens and Alabama
+  runs wrote at most 12,619 output tokens (median 8,506) and no thinking tokens, so 32,768 is 2.6 times the largest.
+- **The cap holds in the worst case.** Before each slice is sent, its worst case (the video at the audio rate and the
+  full output cap, about $0.076 for 30 minutes) is added to what is already committed: real spend on disk, this run's
+  slices, and any request that may have been billed without a reply (a dropped POST that was retried, a timed-out
+  poll), each at its worst case. If the sum would pass the cap, the run stops before sending, keeps the slices already
+  paid for and writes the partial transcript; a rerun reuses them. A batch stops at that meeting.
+- **Reservations live on disk (12-10, #3080 review).** Each request is written to a `transcribe-…-pending.json` file
+  before it is sent and settled once its reply or final state is saved, or the API refuses it. Real spend on disk
+  counts what is left at its worst case, so a timed-out poll, a dropped POST, a crash or a reboot still counts on the
+  next run. A slice that ends without completing has its final state saved as `…-ended.json` and is priced from its
+  usage (one did: an `incomplete` slice wrote 65,532 tokens under the old 65,536 cap, $0.12, and before this fix was on disk only in a poll
+  trace, which real spend on disk now also reads). A standalone `transcribe` counts the video's earlier spend against
+  `--cap-usd`, and `smoke` cuts the video at `--minutes` with `end_offset`, as its worst case assumes.
+- **A dropped request stays counted (12-10, #3080 review round 4).** The pending file lists only the interaction ids
+  not yet settled, and settling a reply removes its id. A POST that dropped and was retried (sent twice, one id)
+  therefore leaves the dropped request at its worst case on disk after the retry's reply is saved, for good: nothing
+  can prove it wasn't billed. A slice whose real cost is over its reserved worst case (more than 29 video tokens a
+  second) stops the run after that slice is saved (exit 4, `over_worst_case_slice_second`; a batch marks the meeting
+  `stopped_over_worst_case` and stops), because every later reservation would be too low. A standalone `analyze`
+  counts the video's spend on disk against `--cap-usd`, as `transcribe` does; a batch hands it the whole cap and the
+  batch's spend.
+- **Claude calls are held on disk too (12-10, #3080 review).** Each Pass 2 call writes a `pass2-…-<model>-pending.json`
+  at its worst case (the prompt plus the 16,000-token output cap) before it goes out, settles it with its cost when the
+  call ends, and drops it once the report is saved. A kill during the Sonnet re-run therefore leaves the paid Haiku
+  call and the Sonnet worst case counted for the next run. The client sends with `max_retries=0`: only a request the
+  API refused with an error status before any output (429 or 5xx) is retried, which costs nothing. A call that fails
+  with no usage is counted at its worst case, and that includes an error event in the middle of a streamed reply,
+  which the SDK raises as a status error on the 200 response.
+- **Pricing.** Rates come from `llm/usage/prices.yaml` only. The Interactions API reports a YouTube URL's input as one
+  `video` count (frames and soundtrack together; no `audio` count in any of the 199 saved replies), and at `fps` 0.05
+  it is nearly all soundtrack, so `video` tokens are priced at the audio rate ($0.50 per million interactive), the
+  upper bound. Text tokens are priced at the text rate ($0.25).
 - **Prompt:** place, date, the roster of a confirmed jurisdiction (only to spell names that are heard), and Jev's
   flagged topics as hints. It asks only for verbatim turns, one per line: slice-relative `MM:SS` | speaker label |
   role (`official`, `staff`, `public` or `unknown`) | name only if heard, with how | text. It asks for no analysis.
@@ -457,7 +490,8 @@ The comparison transcripts are used to:
 - **Stored whole in bronze.** Full names and verbatim text stay there. Before anything is served, residents become
   "First L.", and street addresses, phone numbers and emails are stripped from text (G10). Possible minors and
   individual cases are flagged and suppressed downstream.
-- **Cost:** measured $0.10 interactive for 124 minutes (210,587 in / 33,970 out). Batch would be about half. Whether
+- **Cost:** measured $0.10 interactive for 124 minutes (210,587 in / 33,970 out) at the video rate; $0.15 with input
+  at the audio rate (12-10 correction). Batch would be about half. Whether
   the Batch API accepts YouTube input with `processing.fps` is **unverified**: check it on the pilot's first batch.
 
 ### Pass 2: analysis from the stored transcript (text only, no video)
@@ -474,6 +508,23 @@ The comparison transcripts are used to:
 - **The summary can't contradict the votes.** The `outcome` shown with a summary is derived in code from the `votes`
   array, not taken from the model's prose. A summary that states an outcome different from the derived one fails G13
   and is regenerated once.
+- **The outcome follows the tally (12-10, #3080 review).** When a vote has a tally, passed or failed comes from it
+  (more ayes than nays passes, a tie fails). A stated passed or failed that the tally contradicts is a contradiction:
+  the answer is re-run on Sonnet, and if Sonnet still disagrees the meeting fails the checks and goes to review. A
+  supermajority vote or a chair's tie-break is therefore reviewed, never kept on the model's word. Tabled, continued
+  and withdrawn stand as stated. A vote on an item the answer doesn't list is also a problem. Re-checked offline on the
+  60 saved answers (pilot, Athens, Alabama): none contradicts its tally, so no stored result changes.
+- **Votes of the wrong shape (12-10, #3080 review round 4).** `votes` that isn't a list (a dict keyed by item), a vote
+  that isn't an object, and two votes on one item whose outcomes differ are each a problem that escalates; the item
+  with disagreeing votes is `unclear`, never one of the two picked. Re-checked offline on the 72 saved answers: one
+  (a Haiku answer, `lyDaKVSvZD8`, item I8: unclear and passed) has disagreeing votes and would now go to Sonnet.
+- **Review page names.** In quotes from anyone but officials and staff, a self-introduced full name ("my name is Jane
+  Doe", "I'm Jane Doe", "Good evening, Jane Doe from ...", "Mr. Chairman, Jane Doe, ...", "Jane Doe, 123 ...", "Jane
+  Doe speaking"), a full name that opens the quote before a comma, full stop or colon ("Jane Doe, I'm against this.",
+  heard name or not), a name the speaker gives someone else ("my neighbor Jane Doe"), and the turn's heard name become
+  "First L." A one-word heard name is a first name: "Jane" heard makes "Jane Doe" "Jane D.", not "J. Doe". A child's full name and a spelled-out name are removed, and so are 7-digit phone numbers and "I live at
+  1234 Elm". It is a pattern rule (`shorten_names` lists the patterns), so an unusual introduction can still get
+  through. Topic chips use the names in `curated_topics.csv`.
 - **Model: Claude Haiku 5.5 (owner, 2026-12-10).** Pass 2 is reading and quoting from text we already hold, which
   Haiku does well and cheaply. A meeting goes to Sonnet 5.5 only when Haiku's answer fails a check made in code: a side
   quote not found in its turn (G7), a summary that contradicts the votes (G13), or JSON that doesn't parse. The pilot
@@ -494,6 +545,13 @@ The comparison transcripts are used to:
 
 **Measured base (12-10):** Pass 1 on the 124-minute Athens meeting used 210,587 input and 33,970 output tokens, for
 $0.1036 interactive. That is about $0.00084 a minute.
+
+**Re-priced from the saved replies (12-10, no new calls):** the pilot, Athens and the 39 Alabama data-center
+meetings (60 meetings, 87.6 hours by their listed lengths, 199 Gemini slices) cost $4.56 in Gemini at the video rate,
+or $6.76 with the video tokens at the audio rate, plus $0.12 for one slice that ended `incomplete` and was saved only in
+a poll trace, plus $2.14 in Claude: **$9.03 in all, about $0.10 per video hour** ($0.079 Gemini, $0.024 Claude),
+against $6.70 ($0.0765 per hour) at the old pricing. The per-meeting and run estimates
+below were made at the video rate; Gemini's share is about 1.5 times what they show.
 
 **Per meeting** of average length (73.8 minutes, the mean of the 7,666 YouTube meetings since 2025-12-01 that have a
 known length, SQL 12-10):
@@ -535,15 +593,25 @@ A gate that neither Gemini nor the text routes pass stays off the map.
 
 ### Code
 
-`python -m llm.gemini.audio_extract` (#3042):
+`python -m llm.gemini.audio_extract` (#3042). As built, 2026-12-10:
 
-- `smoke` and `transcribe` exist.
-- To add:
-  - slice-relative times;
-  - `compare` (caption and Open Publica alignment, the completeness and invented-text gates);
-  - `analyze` (Pass 2, with a model flag);
-  - `submit` and `collect` (batch);
-  - `load` into `bronze.bronze_meeting_audio_extract_gemini`, plus a new `bronze.bronze_meeting_transcript_compare`.
+- `smoke`: one interactive request for one meeting, refused when the estimate is over `--cap-usd`.
+- `transcribe` (Pass 1): verbatim turns for the whole meeting in 30-minute slices, with slice-relative times.
+- `restitch`: rebuilds a transcript from one run's saved slice replies, at no cost.
+- `compare` (Pass 0 checks): snaps a stored transcript to captions and reports recall and match rate.
+- `analyze` (Pass 2, `llm.claude.meeting_pass2`): summary, items, votes and quoted sides from the stored transcript on
+  Claude Haiku 5.5, with code checks (quote verbatim and in the same speaker's turn, outcome derived from the votes)
+  and one Sonnet 5.5 re-run when a check fails. It reads the 26 Tier 1 sub-questions from `tier1_subquestions()`.
+- `recheck`: re-runs the Pass 2 checks on saved Claude replies, sending nothing.
+- `batch`: transcribe, compare and analyze a list of meetings under one cost cap. A rerun skips finished meetings and
+  reuses saved slices, and the cap counts real spend already on disk.
+- `python -m llm.gemini.pass2_review` writes a review page of meeting moments with video links.
+
+Runs so far: the 20-meeting pilot ($2.84), Athens ($0.23) and 39 Alabama 2026 data-center meetings (39 passed, $3.63).
+Every reply stays under `data/cache/gemini_audio/<video_id>/`. Loading the Pass 2 reports into bronze and dbt moved to
+#3076, and the home maps reading them to #3077. The Gemini batch `submit`, `collect` and the
+`bronze_meeting_audio_extract_gemini` load were not built: Pass 2 reads the stored transcript, so the bronze grain is
+the Pass 2 report (#3076).
 
 ## 4d. Cross-referencing the four types of local legislation (owner, 2026-12-10)
 
