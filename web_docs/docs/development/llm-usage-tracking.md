@@ -154,7 +154,8 @@ Cost lives in two gold tables, priced in SQL from seeds that are generated from 
 - The tables only see what is in `bronze.bronze_llm_call`. The batch-jobs wrapper
   (`youtube_run_priority_states_last_n.sh`) and the nightly-crawl runbook run `python -m llm.usage.load_bronze` at the
   end, and `stg_llm__call` is a view over the bronze table, so rebuild `llm_call_cost` and `llm_cost_daily` to
-  refresh the cost.
+  refresh the cost. Under `DRY_RUN=1` the wrapper runs the loader with `--dry-run` instead: it counts the log rows,
+  logs that nothing is written, and leaves `bronze.bronze_llm_call` alone (#2993).
 
 ## DeepSeek thinking mode (#866)
 
