@@ -3,7 +3,8 @@
 //
 // The colour rule is the one every map uses (readingKey.readingFill, map-colour-rule.md): an area is teal or red only where
 // its meetings were read and the public took a side on the question shown; with fewer than POSITION_FLOOR such meetings, and
-// all on one side, the colour is lighter; a split stays uncoloured. Every other area is shaded by its meetings found.
+// all on one side, the colour is lighter; a split stays uncoloured. Every other area is shaded by the map's own count of its
+// meetings on the topic (#3176: the card's count, never the reads' meetings_found).
 
 import type { ReadArea, ReadCounts, ReadQuote, TopicQuestionReadings } from '../../api/questionReadings'
 import type { TopicCaptionFacts } from '../../api/topics'
@@ -96,7 +97,7 @@ function sidesWords(c: ReadCounts): string {
 /** An area's hover line, from its own reads: what was read and what sides the public took. Never a guess. */
 export function readsAreaLine(c: ReadCounts, comparable: boolean, subject: string): string {
   // The meetings read count every read at these governments, whatever it was about (each read answers every question),
-  // so the plain words give the sides only; the ⓘ gives how many were read and found (#3077).
+  // so the plain words give the sides only; the ⓘ gives how many were read (#3077), next to the map's own count (#3176).
   if ((c.meetings_read ?? 0) <= 0) return "We haven't read any meetings here yet."
   const sided = sidedMeetings(c)
   if (sided <= 0) return comparable ? 'The public took no side on this question in the meetings we read here.' : `The public took no side on any question on ${subject} in the meetings we read here.`
@@ -142,22 +143,40 @@ function headlineText(o: { place: string; subject: string; counts: ReadCounts | 
   return `${o.place} is split: in the meetings we read, ${spoke}.`
 }
 
-/** What the ⓘ says (one sentence per bullet): what was read, what a side is, how the colours work, the source and the gap. */
-export function readsBasis(o: { place: string; subject: string; counts: Partial<Pick<ReadCounts, 'meetings_read' | 'meetings_found'>> | null | undefined; comparable: boolean; questionLabel?: string | null }): string {
-  const read = o.counts?.meetings_read ?? 0
-  const found = o.counts?.meetings_found ?? 0
+/**
+ * What the ⓘ says (one sentence per bullet): what was read, what a side is, how the colours work, the source and the gap.
+ *
+ * #3176: the screen has one count of meetings on the topic, the card's, which the map draws too (its meetings KPI, county
+ * hover line and shading, all `topic_meeting_year`). The ⓘ never prints a second total (the reads' `meetings_found`), and it
+ * never says "read R of N": a meeting read can be outside that count (Pass 2 found the topic where the transcript count
+ * didn't, or the data-centers count left the meeting out), so R is stated on its own. `mapMeetings` is the map's count for
+ * the same place (the drilled state, the hovered county); null leaves that sentence out (the national ⓘ, or still loading).
+ */
+export function readsBasis(o: {
+  place: string
+  subject: string
+  counts: Partial<Pick<ReadCounts, 'meetings_read'>> | null | undefined
+  mapMeetings?: number | null
+  comparable: boolean
+  questionLabel?: string | null
+}): string {
+  const read = Math.max(0, o.counts?.meetings_read ?? 0)
+  const shown = o.mapMeetings
   const lines = [
-    `Read so far: ${meetingsWord(read)} on ${o.subject} in ${o.place}, out of the ${meetingsWord(found)} found on it. A meeting counts as on ${o.subject} when our transcripts tie it to the topic or our reading of it found a question on it.`,
-    `Found: ${meetingsWord(found)} in ${o.place} on ${o.subject}. Meetings not read yet are not in the sides.`,
+    `Read so far: ${meetingsWord(read)} on ${o.subject} in ${o.place}. A meeting read counts as on ${o.subject} when our transcripts tie it to the topic or our reading of it found a question on it.`,
+    shown != null && shown >= 0
+      ? `The map counts ${meetingsWord(shown)} on ${o.subject} in ${o.place}, the ones whose transcripts name it.${read > 0 ? ` Not every meeting read is among them: our reading can find ${o.subject} in a meeting that count leaves out.` : ''}`
+      : null,
+    `Meetings not read yet are not in the sides.`,
     o.comparable && o.questionLabel
       ? `A side is a member of the public speaking for or against the question shown ("for" means for: ${o.questionLabel}); a meeting where the public spoke both ways counts as both.`
       : `Under All questions the questions point different ways (for one can be against another), so the map shows meetings, not sides; pick a question to see sides.`,
     `A county or state is coloured only where its meetings were read and the public took a side; with fewer than ${POSITION_FLOOR} such meetings, all one way, the colour is lighter, and a split is not coloured.`,
-    `Every other one is shaded by its meetings found on ${o.subject}, light to dark; one with none stays plain.`,
+    `Every other one is shaded by its count of meetings on ${o.subject}, light to dark; one with none stays plain.`,
     `Source: our meeting recordings, transcribed by Gemini and read by Claude; every side's quote is checked word for word against the transcript.`,
     `The counts are from one load of the reads, not a trend.`,
   ]
-  return lines.join(' ')
+  return lines.filter(Boolean).join(' ')
 }
 
 /** A county's quotes as the hover card's passages: verbatim, with the second they start at and our meeting page there. */

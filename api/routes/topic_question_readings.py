@@ -18,7 +18,9 @@ What the checked Claude meeting reads found on a topic's questions, per county o
     against side, ``public_both`` both), except ``*_speakers_*``, which count (meeting, speaker) pairs. ``meetings_read``
     is the meetings read at the area's governments that are ON the topic (tied to it by our transcripts, or with a Pass 2
     side or vote on it; #3157); ``meetings_found`` is every meeting found on the topic at all of the area's governments
-    (our transcripts' ties plus the read meetings only Pass 2 found), so read is never more than found. Votes
+    (our transcripts' ties plus the read meetings only Pass 2 found), so read is never more than found. The home map
+    does not print ``meetings_found`` (#3176): its one count of meetings on the topic is ``topic_meeting_year``, the
+    card's and the map's (``/caption-facts``, ``/places``), so the screen never shows two totals. Votes
     are on ``all`` only. Under ``all`` the questions point different ways (for one can be against another), so
     ``sides_comparable`` is false and a map must not colour for or against from it.
 

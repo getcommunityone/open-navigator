@@ -180,21 +180,41 @@ Jev.
   the lighter tint; a split is not coloured. Under All questions nothing is coloured, because one question's for can be
   another's against.
 - **Everything else is the meetings shading** of #2952: counties (states, on the national map) light to dark by their
-  meetings found on the topic; none stays plain.
+  meetings on the topic, the map's own count (#3176, below); none stays plain.
 - **The key names only what is drawn.** For and against rows show only when a county has that full colour, and the
   lighter row names its side ("Lighter: 1–4 meetings took a side, all for") (`readsDrawnKey`).
 - **Plain words over the map** say what the reads show: a lean only with 5 or more sided meetings and a majority
   ("Most Alabama meetings where the public took a side were for it: 8 of 8"); below that the plain count and "Too few to
   say which way Alabama leans"; a split is called split. Hovering a county gives its own line and quotes, each opening
   our meeting page at the quoted second.
-- **The ⓘ** gives the meetings read and the meetings found, what a side is, how the colours work, and the source:
+- **The ⓘ** gives the meetings read and the map's own count for the place (#3176), what a side is, how the colours work, and the source:
   recordings transcribed by Gemini and read by Claude, every quote checked word for word against the transcript.
 
 `meetings_read` is the meetings read at the governments that are on the topic (#3157): a meeting our transcripts tie to
 the topic (`topic_transcript_link`) or one whose reading found a side or a vote on it. `meetings_found` includes those
-same meetings, so read is never more than found and the ⓘ can say "read N of the M meetings found on the topic". The
-plain words still give only the sides, and the ⓘ says what each count is. The card's caption above the map reads the
+same meetings, so read is never more than found (a dbt test). Since #3176 the ⓘ no longer prints `meetings_found` (see
+below). The plain words still give only the sides, and the ⓘ says what each count is. The card's caption above the map reads the
 caption facts with every Jev reading taken out (`withoutJevReadings`: public lean, presence and silence, officials' positions, disagreement, wider scopes,
 classifier sides), so it says only what our own records count (meetings, counted speakers, votes); the rest of the site
 is #3044.
 
+## One count of meetings on the topic per screen (#3176, 2026-12-11)
+
+On `/?state=AL`, data centers, the card said "107 meetings in Alabama where data centers came up" and the map's ⓘ said
+"out of the 95 meetings found on it". Every Tier 1 topic disagreed the same way (rentals 380 against 222, health care
+176 against 306), because two sources were counting:
+
+- **The single source of "meetings on the topic" is `topic_meeting_year`.** The card (`/api/topics/{topic}/caption-facts`,
+  `_fetch_topic_state_counts`), the map's meetings KPI, the county hover line ("N meetings where X came up") and the
+  county and state shading (`/api/topics/{id}/places`, `_fetch_topic_places`, rolled up to counties in the browser) all
+  read it. For data centers it holds `data_center_meeting_mention`, less the meetings `data_center_meeting_lean` marks
+  `excluded_no_item`; for every other topic, the transcript keyword matches (`int_transcript_keyword_topic`).
+- **The ⓘ never prints a second total.** `question-readings` keeps `meetings_found` (`topic_place_meeting` plus the
+  meetings only the reads found) for the check that read is never more than found, but the home map no longer shows it.
+- **The ⓘ states the meetings read on their own, never "read R of N".** The meetings read are not a subset of the map's
+  count: in Alabama, 5 of the 33 data-center meetings read are meetings `data_center_meeting_lean` left out, and on other
+  topics the extra meetings are ones only the reads found (traffic safety: 11 of 88). So the ⓘ says "Read so far: 33
+  meetings on data centers in Alabama", then names the map's count for the same place (the drilled state, or the hovered
+  county): "The map counts 107 meetings on data centers in Alabama, the ones whose transcripts name it. Not every meeting
+  read is among them: our reading can find data centers in a meeting that count leaves out." The national ⓘ states the
+  reads only (`readsBasis`, `web_app/src/components/home/questionReads.ts`).
