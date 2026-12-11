@@ -5,6 +5,7 @@ import { NEWS_MAX, NewsBlockView } from './NewsBlock'
 
 // Test-only headlines: nothing here is served by the app.
 const item = (i: number, over: Partial<NewsItem> = {}): NewsItem => ({
+  news_story_id: `s${i}`,
   news_item_id: `n${i}`,
   title: `Test council delays data center vote ${i}`,
   title_marked: `Test council delays <mark>data center</mark> vote ${i}`,
@@ -38,6 +39,18 @@ describe('NewsBlock (#1834)', () => {
       <NewsBlockView scopeLabel="National" status="ready" items={[item(1, { title_marked: '<img src=x> <mark>data center</mark>' })]} />,
     )
     expect(html).not.toContain('<img')
+  })
+  it('shows a pasted story\'s headline as text and its search as a separate, labelled link (#3199)', () => {
+    const html = renderToStaticMarkup(
+      <NewsBlockView
+        scopeLabel="Alabama"
+        status="ready"
+        items={[item(1, { news_item_id: null, url: 'https://www.google.com/search?q=%22x%22', url_kind: 'search', story_at_precision: 'about' })]}
+      />,
+    )
+    expect(html).toContain('Test Times · about Dec 1, 2026')
+    expect(html).toContain('Search for this story ↗')
+    expect(html).not.toMatch(/<a [^>]*class="news-link"/)
   })
   it('says plainly when there is none', () => {
     const html = renderToStaticMarkup(<NewsBlockView scopeLabel="Tuscaloosa" status="ready" items={[]} />)

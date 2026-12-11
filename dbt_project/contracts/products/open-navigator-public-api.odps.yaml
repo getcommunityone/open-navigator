@@ -849,4 +849,4 @@ outputPorts:
   version: 1.0.0
   contractId: open-navigator-public-news_story
   type: table
-  description: The news stories the "In the news" block may show (#1834), one row per news item and curated topic.
+  description: The news stories the "In the news" block may show (#1834), one row per story and curated topic, de-duplicated on topic, publisher and normalised headline.

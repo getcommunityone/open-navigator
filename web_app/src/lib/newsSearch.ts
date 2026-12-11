@@ -24,7 +24,12 @@ export interface NewsCardFields {
   excerptText?: string
   /** True only for an http(s) link: the card then opens it in a new tab (noopener). */
   external: boolean
+  /** True when the link is a search for the headline, not the article (a pasted story, #3199). */
+  searchLink: boolean
 }
+
+/** Said on the card of a pasted story, whose link is a search for its headline and never the article (#3199). */
+export const SEARCH_LINK_NOTE = 'opens a search for the headline'
 
 export function newsToCardFields(result: NewsSearchRow): NewsCardFields {
   const md = result.metadata ?? {}
@@ -37,14 +42,16 @@ export function newsToCardFields(result: NewsSearchRow): NewsCardFields {
   }
   const url = result.url && /^https?:\/\//i.test(result.url) ? result.url : undefined
   const place = str(md.jurisdiction) ?? str(md.state_code)
+  const searchLink = md.url_kind === 'search'
   return {
     h: result.title,
-    juris: [str(md.source), place].filter(Boolean).join(' · '),
+    juris: [str(md.source), place, searchLink && url ? SEARCH_LINK_NOTE : undefined].filter(Boolean).join(' · '),
     when,
     date,
     url,
     stateCode: str(md.state_code),
     excerptText: result.description || undefined,
     external: Boolean(url),
+    searchLink,
   }
 }

@@ -150,6 +150,7 @@ function developersTechnicalItems() {
         'development/data-contracts',
         'development/development-docs-hygiene-design',
         'development/data-requests',
+        'development/news-paste-refresh',
         'development/parcel-boundaries-and-tiles',
         'development/app-docs-linking-design',
       ],
