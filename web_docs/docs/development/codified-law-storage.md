@@ -1,0 +1,112 @@
+---
+title: Codified law storage
+description: How we store the codified local law we fetch (codes, sections at any depth, text versions over time, links to legislation and topics, and per-place rules), so a one-chapter fetch today and a whole code later use the same tables (#3104).
+---
+
+# Codified law storage
+
+Issue: [#3104](https://github.com/getcommunityone/open-navigator/issues/3104). Owner decision, 2026-12-10 (D15 in the
+[topic maps plan](./topic-sentiment-diarization-plan.md)).
+
+## The question
+
+We fetch codified local law (a town's municipal code, a county code, a zoning code) to link meetings to the laws they
+change and to read rules such as how a town treats short-term rentals ([#3102](https://github.com/getcommunityone/open-navigator/issues/3102)).
+For now we fetch **only the chapters a feature needs**, under AGENTS.md "Public laws". The owner asked that the
+storage still support growth: more chapters, whole codes, more places, state law later, the same section changing over
+time, and rules for more topics, all without a redesign.
+
+## The decision
+
+**A code is a tree of sections, each section has text versions, and everything else links to a section.** A partial
+fetch is a partial tree, and a later fetch fills in more of the same tree. Topic-specific readings (a short-term
+rental rule, later a data center zoning rule) are rows in one rule table, typed by a seed, not a new table per topic.
+This follows the subtype pattern of the [legislative item model](./legislative-item-model.md): shared tables for what
+every code has, and no JSON bag nothing checks.
+
+What we enact and what we codify stay separate: `local_legislation` holds the ordinance that passed; the code tables
+hold the law as it reads in the code. `law_code_section_legislation` joins them.
+
+## Tables
+
+### `bronze_law_code_fetch` (bronze): one row per page fetched
+
+`fetch_id` PK, `jurisdiction_id`, `publisher`, `url`, `fetched_at timestamptz`, `http_status`, `content_sha256`,
+`law_text` (the law's text only, not the publisher's annotations, editor's notes or tools), `raw_path` (the parsed
+heading path). It is the audit trail for "Public laws": what was fetched, from where, when, and that it stopped at a
+bot check, 403 or 429.
+
+### `law_code`: one row per code per government
+
+| Column | Type | Notes |
+|---|---|---|
+| `law_code_id` | text PK | md5(`jurisdiction_id`, `code_kind`, `publisher`) |
+| `jurisdiction_id` | FK → `jurisdictions` | |
+| `state_code`, `state` | text | Both, per CLAUDE.md |
+| `code_kind` | text | `municipal_code`, `county_code`, `zoning_code`, `unified_development_code`; later `state_statute` |
+| `title` | text | "Code of Ordinances, City of Athens" |
+| `publisher` | text | `government`, `municode`, `american_legal`, `ecode360`, `code_publishing`, `open_law_library` |
+| `home_url` | text | The code's front page |
+| `current_through` | text | The publisher's "current through" line, as written |
+
+### `law_code_section`: one row per node of the code's tree, at any depth
+
+| Column | Type | Notes |
+|---|---|---|
+| `law_code_section_id` | text PK | md5(`law_code_id`, `path`), stable across fetches |
+| `law_code_id` | FK → `law_code` | |
+| `parent_section_id` | FK → `law_code_section` | Null for a top-level title |
+| `unit_kind` | text | `title`, `chapter`, `article`, `division`, `section`, `subsection` |
+| `number` | text | As printed: "17", "17.04", "17.04.010" |
+| `path` | text | The numbers from the top, joined: "17/17.04/17.04.010" |
+| `heading` | text | "Short-term rentals" |
+| `ordinal` | integer | Order among siblings |
+| `source_url` | text | Link back to the section |
+| `first_seen_at`, `last_seen_at` | timestamptz | When fetches saw it; a section missing from a later full fetch is marked repealed, never deleted |
+
+Any depth works, because depth is a parent link, not a column per level. A one-chapter fetch stores that chapter and
+its parents; a whole-code fetch adds the rest with the same IDs.
+
+### `law_code_section_version`: one row per distinct text of a section
+
+`law_code_section_version_id` PK = md5(`law_code_section_id`, `text_sha256`), `law_code_section_id` FK, `text`,
+`text_sha256`, `first_fetched_at`, `last_fetched_at`, `effective_on date` (when the code states it), `history_note`
+(the code's own enacting history line, e.g. "Ord. 2024-17, § 2"). A re-fetch with the same text only moves
+`last_fetched_at`; changed text adds a version. Nothing is overwritten, so we can show how a law changed.
+
+### Links
+
+- **`law_code_section_legislation`**: one row per (section, `local_legislation_id`, `relation`), with `relation` in
+  `enacted_by`, `amended_by`, `repealed_by`, read from the history note and from `amends_identifier` (plan §4d). FKs to
+  both. This is how an ordinance amendment in a meeting reaches the code section it changes.
+- **`law_code_section_topic`**: one row per (section, `topic_slug`, `proposition_slug`), with `basis` (`keyword`,
+  `heading`, `person`). FKs to `law_code_section` and `curated_topics`.
+
+### `place_law_rule`: one row per place and topic
+
+| Column | Type | Notes |
+|---|---|---|
+| `jurisdiction_id` | FK → `jurisdictions` | PK part |
+| `topic_slug` | FK → `curated_topics` | PK part |
+| `rule_type` | text | FK (with `topic_slug`) → seed `law_rule_type` |
+| `law_code_section_id` | FK → `law_code_section` | The section the rule comes from; null only for `no_rule_found` |
+| `effective_on` | date | |
+| `decided_by` | text | `code_rule`, `jev`, `person` |
+| `checked_at` | timestamptz | |
+
+Seed **`law_rule_type`**: one row per (`topic_slug`, `rule_type`) with `label`, `sort_order` and `palette_key`, so the
+map legend and colours come from the same rows (ChartFrame rule). Short-term rentals start with `banned`,
+`allowed_with_permit`, `allowed_in_some_zones`, `owner_occupied_only`, `capped`, `allowed_no_rule` and
+`no_rule_found`. A new topic adds seed rows, not a table.
+
+## What we fetch, for now
+
+Only the chapters a feature needs (today: short-term rentals, #3102), from the government's own site first and a code
+publisher second, one request at a time per host, at least 2 seconds apart, identifying as `open-navigator`, stopping
+at a bot check, login, 403 or 429, and never for model training (AGENTS.md "Public laws"). The tables above don't
+change when that scope grows.
+
+## Not in this design
+
+- Zoning map geometry (a later `law_zoning_district` table keyed to `law_code_section`).
+- State statutes beyond the `code_kind` value reserved for them.
