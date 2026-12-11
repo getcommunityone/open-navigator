@@ -336,6 +336,15 @@ NOT_PLACE_NEXT_WORDS = frozenset(
         "games",
         "team",
         "fans",
+        # A common word that is also a place name: "Mobile phone towers", "Florence home sales".
+        "phone",
+        "phones",
+        "home",
+        "homes",
+        "app",
+        "apps",
+        "device",
+        "devices",
         "county",  # "Opelika County" is not the city of Opelika; a county is matched by its full name
         "parish",
         "borough",

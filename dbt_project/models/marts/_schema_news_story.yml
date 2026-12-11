@@ -81,7 +81,9 @@ models:
           for a relative age ("3 weeks ago"), else the printed day; null when the paste was cut off before the age.
         data_type: timestamptz
       - name: state_code
-        description: "State of the place the headline names; null when it names none (national)."
+        description: >
+          Feed rows: the state of the place the headline names, null when it names none (national). Pasted rows: the
+          state the person searched, also when no place in it is named (a state-level story).
         data_type: text
       - name: jurisdiction_id
         description: "FK to jurisdictions: the place the headline names; null when it names none."

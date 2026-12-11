@@ -68,6 +68,7 @@ def _fake(monkeypatch, saved: list, held=()):
     monkeypatch.setattr(np_routes, "DATABASE_URL", "postgresql://fake")
     monkeypatch.setattr(paste_store, "connect", connect)
     monkeypatch.setattr(paste_store, "ensure_tables", lambda c: None)
+    monkeypatch.setattr(paste_store, "held_ids", lambda c, slug: set(held))
     monkeypatch.setattr(
         paste_store,
         "state_places",
@@ -215,3 +216,23 @@ def test_save_keeps_only_selected_stories_found_in_the_paste(monkeypatch):
     assert kw["raw_text"] == BODY["text"] and kw["query"] == "data centers alabama"
     assert [r.jurisdiction_id for r in rows] == ["lowndes_01085", "walker_01127"]
     assert all(r.url_kind == "search" for r in rows)
+
+
+def test_save_tells_syndicated_headlines_apart_by_publisher(monkeypatch):
+    saved: list = []
+    _fake(monkeypatch, saved)
+    _as_admin()
+    text = "Pub A\nSame headline about data centers\n.\n2 days ago\n\nPub B\nSame headline about data centers\n.\n3 days ago\n"
+    body = {
+        **BODY,
+        "text": text,
+        "stories": [
+            {"publisher": "Pub A", "title": "Same headline about data centers"}
+        ],
+    }
+    try:
+        out = _call("POST", "/api/admin/news-paste/save", json=body).json()
+    finally:
+        app.dependency_overrides.pop(require_admin, None)
+    assert out["saved"] == 1
+    assert [r.publisher for r in saved[0][1]] == ["Pub A"]

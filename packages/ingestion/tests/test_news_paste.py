@@ -149,6 +149,18 @@ def test_a_name_shared_by_two_places_is_never_guessed():
     assert match_place("Springfield approves data center", None, index) is None
 
 
+def test_a_common_word_followed_by_phone_or_home_is_not_the_place():
+    index = PlaceIndex([Place("mobile_1", "Mobile", "city")])
+    assert (
+        match_place("Mobile phone towers near data center draw complaints", None, index)
+        is None
+    )
+    assert (
+        match_place("Mobile council weighs data center", None, index).jurisdiction_id
+        == "mobile_1"
+    )
+
+
 def test_matching_is_whole_word_and_case_sensitive():
     index = PlaceIndex(
         [Place("union_1", "Union", "city"), Place("opp_1", "Opp", "city")]

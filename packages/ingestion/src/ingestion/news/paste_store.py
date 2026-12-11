@@ -107,6 +107,19 @@ def state_places(conn, state_code: str) -> list[Place]:
         return [Place(r[0], r[1], r[2]) for r in cur.fetchall()]
 
 
+def held_ids(conn, topic_slug: str) -> set[str]:
+    """paste_story_ids already saved for the topic; empty when no paste has been saved yet (the table may not exist)."""
+    with conn.cursor() as cur:
+        cur.execute("SELECT to_regclass(%s)", (STORY_TABLE,))
+        if cur.fetchone()[0] is None:
+            return set()
+        cur.execute(
+            f"SELECT paste_story_id FROM {STORY_TABLE} WHERE topic_slug = %s",
+            (topic_slug,),
+        )
+        return {r[0] for r in cur.fetchall()}
+
+
 def save_paste(
     conn,
     *,

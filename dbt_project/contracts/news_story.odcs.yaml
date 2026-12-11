@@ -83,7 +83,7 @@ schema:
     name: state_code
     logicalType: string
     physicalType: text
-    description: State of the place the headline names; null when it names none (national).
+    description: 'Feed rows: the state of the place the headline names, null when it names none (national). Pasted rows: the state the person searched, also when no place in it is named (a state-level story).'
   - id: jurisdiction_id
     name: jurisdiction_id
     logicalType: string

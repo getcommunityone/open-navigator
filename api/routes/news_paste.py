@@ -28,6 +28,7 @@ from ingestion.news.paste import (
     match_place,
     news_search_url,
     normalise_headline,
+    normalise_publisher,
     parse_paste,
     paste_story_id,
     topic_keyword,
@@ -226,16 +227,10 @@ def _db(fn, *args):
 
 
 def _places_and_held(conn, state: str, slug: str) -> tuple[PlaceIndex, set[str]]:
-    """The state's place index, and the paste_story_ids already held for the topic."""
-    index = PlaceIndex(paste_store.state_places(conn, state))
-    paste_store.ensure_tables(conn)
-    with conn.cursor() as cur:
-        cur.execute(
-            f"SELECT paste_story_id FROM {paste_store.STORY_TABLE} WHERE topic_slug = %s",
-            (slug,),
-        )
-        held = {r[0] for r in cur.fetchall()}
-    return index, held
+    """The state's place index, and the paste_story_ids already held for the topic. Reads only; writes nothing."""
+    return PlaceIndex(paste_store.state_places(conn, state)), paste_store.held_ids(
+        conn, slug
+    )
 
 
 def build_preview(
@@ -334,11 +329,17 @@ async def news_paste_save(
                 status_code=503, detail="The warehouse could not be read."
             ) from exc
         preview = build_preview(body, slug, state, index, held, datetime.now(UTC))
-        by_title = {normalise_headline(s.title): s for s in preview.stories}
+        # Keyed by publisher and headline: a syndicated headline from two publishers is two stories.
+        by_key = {
+            (normalise_publisher(s.publisher), normalise_headline(s.title)): s
+            for s in preview.stories
+        }
         rows: list[paste_store.StoryRow] = []
         missing = 0
         for sel in body.stories:
-            s = by_title.get(normalise_headline(sel.title))
+            s = by_key.get(
+                (normalise_publisher(sel.publisher), normalise_headline(sel.title))
+            )
             if s is None:
                 missing += 1
                 continue
