@@ -60,6 +60,13 @@ Otherwise the page stays: the embedded recording at the top, starting at `?t=`, 
 the Open Publica summary when Open Publica holds the recording (`GET /openpublica/meetings/by-video/:videoId`),
 otherwise "No summary yet". Nothing is invented.
 
+## Other surfaces (#3075)
+
+The data center page (`DataCenters.tsx`: "Watch at", "Watch the meeting", the article's recording and possible
+recordings) and the Jev readings ("Hear it", `JevQuestionReading.tsx`) also open our meeting page, through
+`web_app/src/components/MeetingLink.tsx` and `internalMeetingUrl` / `meetingPageHref`. A URL that is not a meeting
+keeps its own off-site link.
+
 ## Secondary links
 
 A separate "Watch on YouTube ↗" or "Source ↗" link may leave the site. A headline may not.

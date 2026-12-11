@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
 import api from '../lib/api'
 import { highlightSnippet } from '../lib/highlight'
+import { internalMeetingUrl, meetingPageHref } from '../lib/meetingHref'
 
 /**
  * Jev's reading of meetings for one policy question (#1032): how many meetings the classifier read as debating it,
@@ -40,6 +42,17 @@ const fmtDate = (d?: string | null) => {
   if (!d) return null
   const t = new Date(`${d.slice(0, 10)}T12:00:00`)
   return Number.isNaN(t.getTime()) ? null : t.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+}
+
+/** "Hear it": our meeting page at the quoted second, never the recording's own site (#3075). */
+export function HearIt({ item }: { item: Pick<JevItem, 'video_id' | 'jump_url'> }) {
+  const to = internalMeetingUrl(item.jump_url) ?? meetingPageHref({ videoId: item.video_id })
+  if (!to) return null
+  return (
+    <Link to={to} className="mt-1 inline-block text-xs font-semibold text-teal-700">
+      Hear it
+    </Link>
+  )
 }
 
 export default function JevQuestionReading({ questionId, stateCode, city }: { questionId: string; stateCode?: string | null; city?: string | null }) {
@@ -97,11 +110,7 @@ export default function JevQuestionReading({ questionId, stateCode, city }: { qu
               </p>
               {m.meeting_title && <p className="text-sm font-medium text-gray-900">{m.meeting_title}</p>}
               {m.evidence && <p className="mt-1 text-sm italic text-gray-700">“{highlightSnippet(m.evidence)}”</p>}
-              {m.jump_url && (
-                <a href={m.jump_url} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-xs font-semibold text-teal-700">
-                  Hear it ↗
-                </a>
-              )}
+              <HearIt item={m} />
             </li>
           ))}
         </ul>
