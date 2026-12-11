@@ -9,6 +9,9 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObje
  * #3221 (owner: "awkward and unclear, should be closer to pointer, on the same hover as the click to drill down, with a
  * better light explanation"): that card is now ONE hover card. It sits beside the pointer's resting point on the place
  * (not the place's bounding box), carries the national map's "Click to drill down" line, and names every button in words.
+ *
+ * #3269 (owner: "we need a close button top right, it gets in the way of navigating to other states"): an ✕ at the card's
+ * top right hides it until the pointer rests on another place, so the card never blocks the next state or county.
  */
 
 /** The sound choice for the map cards, shared by the national and drilled maps for the visit. */
@@ -109,6 +112,12 @@ export function useRestedPlace<T>(pointed: T | null, ms = 250, getPoint?: () => 
   return { rested, anchor, hold }
 }
 
+/** #3269: which card a close applies to: the place and the pointer's resting point on it. Resting on another place
+ * gives a new anchor, so a new key, and the card shows again. */
+export function cardKey(placeName: string, anchor: Point | null): string {
+  return `${placeName}|${anchor?.x ?? ''}|${anchor?.y ?? ''}`
+}
+
 interface Props {
   wrapRef: RefObject<HTMLElement | null>
   /** Where the pointer rested on the place, in pixels inside the wrapper. */
@@ -138,6 +147,9 @@ export default function MapQuoteControls({ wrapRef, anchor, step, total, onStep,
   const ax = anchor?.x
   const ay = anchor?.y
   const many = total > 1
+  // #3269: the card closed for this place and resting point; resting on another place (a new anchor) shows it again.
+  const openKey = cardKey(placeName, anchor)
+  const [closedKey, setClosedKey] = useState<string | null>(null)
   useLayoutEffect(() => {
     const place = () => {
       const wrap = wrapRef.current
@@ -151,6 +163,7 @@ export default function MapQuoteControls({ wrapRef, anchor, step, total, onStep,
     return () => window.removeEventListener('resize', place)
   }, [wrapRef, ax, ay, total, showSound, drillLabel])
   if (!many && !showSound && !drillLabel) return null
+  if (closedKey === openKey) return null
   const shown = Math.min(step, Math.max(0, total - 1))
   const nouns = noun === 'vote' ? 'votes' : 'quotes'
   const prevTitle = `Show the previous ${noun} from ${placeName}`
@@ -167,6 +180,19 @@ export default function MapQuoteControls({ wrapRef, anchor, step, total, onStep,
       onMouseEnter={onHold}
       onMouseMove={onHold}
     >
+      <button
+        type="button"
+        className="map-quote-close"
+        onClick={(e) => {
+          e.stopPropagation()
+          setClosedKey(openKey)
+        }}
+        aria-label="Close"
+        title="Close this card"
+        data-map-quote-close=""
+      >
+        <span aria-hidden="true">✕</span>
+      </button>
       {drillLabel ? (
         <button type="button" className="map-quote-drill" onClick={onDrill} title={`Open ${placeName} on the map`} data-hover-drill-cue="">
           {drillLabel} <span aria-hidden="true">→</span>
