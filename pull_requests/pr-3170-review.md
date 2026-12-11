@@ -65,3 +65,9 @@ None.
 
 **approve-with-nits.** The fix meets the issue's "Done when" and keeps `spent_on_disk` from under-counting. The nits
 are judgement calls or narrow windows this PR doesn't widen.
+
+## Coordinator review (overnight loop, 2026-12-11 03:5x CST)
+
+Took over after 60+ idle minutes. CI required checks were green on the previous head; bot verdict approve-with-nits, no blocking findings. Read the diff: per-item collected/finished/report_file progress is saved atomically (tmp file + replace) before each report, so a rerun neither settles a result twice nor writes a second report, and a failed follow-up create keeps its reservation as unconfirmed_batch_usd (never released, counted in spent_on_disk). Both crash points are tested. No paid call is made by this PR.
+
+Coordinator verdict: approve-with-nits.
