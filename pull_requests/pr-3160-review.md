@@ -1,40 +1,43 @@
 ---
 pr: 3160
 branch: fix/3071-escape-keeps-story
-title: "fix(web): Escape with the \u24d8 open closes only the \u24d8, not the story (#3071)"
+title: "fix(web): Escape with the ⓘ open closes only the ⓘ, not the story (#3071)"
 author: jcbowyer
 reviewed_at: 2026-12-11
-reviewer: github-actions
-head_sha: 9442fe710fc2616690b70ef7c08d86cb94ddaca0
-verdict: approve
+reviewer: coordinator (Claude Opus 5.5, /pr-review)
+verdict: approve-with-nits
 ---
 
 # PR Review: fix(web): Escape with the ⓘ open closes only the ⓘ, not the story (#3071)
 
 ## Summary
 
-Automated review (#648) for PR #3160 on `fix/3071-escape-keeps-story`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+While the ⓘ panel is open, `HowCalculated` marks it with `data-keeps-escape-open`. `StoryClose`'s capture-phase Escape
+handler returns early whenever that marker is present anywhere in the document (`infoPanelKeepsEscape`), so the
+panel's own `document` keydown handler closes the panel and the story stays. With the panel closed, Escape closes the
+story as before.
 
 ## Scope of Change
 
-- `web_app/src/components/stance/HowCalculated.tsx`
-- `web_app/src/components/stance/StoryClose.test.tsx`
-- `web_app/src/components/stance/StoryClose.tsx`
-- `web_docs/docs/guides/data-stories.md`
+`HowCalculated.tsx` (+2), `StoryClose.tsx` (+6), `StoryClose.test.tsx` (new) and `web_docs/docs/guides/data-stories.md`.
 
 ## CI Status
 
-See the PR checks on `9442fe710fc2`.
+Required checks were running at review time; merge waits for them. Agent run: vitest `src/components/stance` 451 of
+451 passed, and `tsc --noEmit` is clean.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
+All clean (UI keyboard handling only).
 
-## Strengths
+## Verification
 
-- Automated scans found no secret/credential patterns in added lines.
+- The marker is on the portal element rendered only under `open && ...` (`HowCalculated.tsx:120-129`), so it exists only
+  while the panel is open.
+- `StoryClose` returns without `preventDefault`/`stopPropagation`, so the panel's handler (`HowCalculated.tsx:87,94`,
+  `if (e.key === 'Escape') setOpen(false)`) still runs.
+- Checking the document rather than `activeElement` covers a tap inside the panel moving focus to body, as the issue's
+  Contract asks.
 
 ## Findings
 
@@ -44,12 +47,14 @@ None.
 
 ### 🟡 Should fix (Important)
 
-None from automated heuristics.
+None.
 
 ### 🔵 Nit (Minor)
 
-None from automated heuristics.
+1. The test checks `infoPanelKeepsEscape` against a stub document. The repo has no DOM test environment (no jsdom or
+   happy-dom), so no test proves the open panel carries the marker. A headless check (open the ⓘ on
+   `/stories/data-centers`, press Escape, the path stays) after merge would close that gap.
 
 ## Verdict
 
-**approve**
+**approve-with-nits**
