@@ -56,7 +56,8 @@ import { useFingerPress } from '../../hooks/useFingerPress'
 import { isCurrentPage } from '../../utils/currentPage'
 import { useMapKeyboard, westToEast } from '../../hooks/useMapKeyboard'
 import { STANCE_ORDER, bandSides, speakersOf, stanceCount, type Stance, type StanceCounts } from '../../utils/boxSplit'
-import { preferSpoken, quoteForTile, sameQuoteRun } from './quoteForTile'
+import { preferSpoken, quoteForTile, quoteRun, sameQuoteRun } from './quoteForTile'
+import MapQuoteControls, { useCardSound, useRestedPlace } from './MapQuoteControls'
 import { layoutHoverBadge } from '../../utils/mapHoverBadge'
 import { missingLegend, SPLIT_NOTE, type TopicPositions } from '../../utils/topicPositions'
 import { pickInsight, type InsightInput } from '../../utils/chartInsight'
@@ -457,6 +458,12 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
     )
   const mapWrapRef = useRef<HTMLDivElement>(null)
   const [hover, setHover] = useState<number | null>(null)
+  // #3197: the quote the reader stepped to with the pill, for one state; the last quote each state showed.
+  const [picked, setPicked] = useState<{ code: string; i: number } | null>(null)
+  const lastShown = useRef(new Map<string, number>())
+  const svgRef = useRef<SVGSVGElement>(null)
+  const mapBoxRef = useRef<HTMLDivElement>(null)
+  const [sound, toggleSound] = useCardSound()
   const siteCard = useSiteCard()
   // Leaving the map hides the card after a moment, so the mouse can cross to the card (in the home page's text column,
   // #1277) and click its link; entering the map or the card again keeps it.
@@ -598,6 +605,9 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   const pointedCode = plainDrill && hover != null ? boxes?.[hover]?.code ?? null : null
   usePublishHoverPlace(pointedCode ? { kind: 'state', code: pointedCode, name: STATE_CODE_TO_NAME[pointedCode] ?? pointedCode } : null)
 
+  // #3197: the state the map's quote controls sit under (rested on 250 ms); a hook, so above the loading returns.
+  const { rested: restedCode, hold: holdRested } = useRestedPlace(hover != null ? boxes?.[hover]?.code ?? null : null)
+
   // #2518: the phone's "States that are small on this map" control is not drawn (the key and the data table are enough).
 
   // Loading (#1328): the map's own box and a quiet shimmer, no caption or counts; a failure says so with Try again.
@@ -685,7 +695,11 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   // The card (#1277, #2610): a state's tiles, west to east, are divided among its real passages in contiguous runs, so
   // moving across the state moves through its quotes, a small move keeps the recording playing, and the same tile always
   // shows the same quote. Desktop only.
-  const quote = !touch && shown && shownCode ? quoteForTile(preferSpoken(quotes?.get(shownCode) ?? []), shown.rank, shown.stateCount) : undefined
+  // #3197: Previous and Next on the map step through the state's quotes; a tile still opens on its own quote first.
+  const shownList = !touch && shownCode ? preferSpoken(quotes?.get(shownCode) ?? []) : []
+  const shownIdx = shown && shownCode ? (picked?.code === shownCode ? Math.min(picked.i, Math.max(0, shownList.length - 1)) : quoteRun(shownList.length, shown.rank, shown.stateCount)) : 0
+  const quote = !touch && shown && shownCode ? (picked?.code === shownCode ? shownList[shownIdx] : quoteForTile(shownList, shown.rank, shown.stateCount)) : undefined
+  if (shownCode && quote) lastShown.current.set(shownCode, shownIdx)
   const shownFeat = shownCode ? grid.feats.find((f) => STATE_FIPS_TO_CODE[f.id] === shownCode) : undefined
   // Autoplay only for the mouse, and not for a reader who asked for less motion or data: then the still image and a play button.
   const inlineVideo = keyNav.keyed || prefersStillMedia() ? 'click' : 'autoplay'
@@ -783,6 +797,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
           videoId={resolveVideoId(quote.videoId, quote.url)}
           startSeconds={quote.startSeconds ?? startFromUrl(quote.url)}
           url={quote.url}
+          sound={sound}
         >
           {opener}
         </QuoteCard>
@@ -793,6 +808,41 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
         </QuoteCard>
       )
     ) : null
+  // #3197 (owner): Previous, Next and sound sit on the map under the state the card plays (the drill cue is above it), not
+  // in the left column. The pill follows the state rested on for 250 ms; the pointer on it brings the card back to that
+  // state, on the quote it was showing, so a state crossed on the way never takes the card. Home page (the slot) only.
+  const pillFeat = cardSlot && !touch && card && restedCode ? grid.feats.find((f) => STATE_FIPS_TO_CODE[f.id] === restedCode) : undefined
+  const restedList = restedCode ? preferSpoken(quotes?.get(restedCode) ?? []) : []
+  const restedIdx = restedCode ? (picked?.code === restedCode ? picked.i : lastShown.current.get(restedCode) ?? 0) : 0
+  const restedHasVideo = Boolean(restedList[restedIdx] && resolveVideoId(restedList[restedIdx]!.videoId, restedList[restedIdx]!.url))
+  // The drill cue sits above (or below) the same state: the pill goes outside both, never on the cue.
+  const pillBox: [number, number, number, number] | undefined = pillFeat
+    ? drillCue && shownCode === restedCode
+      ? [Math.min(pillFeat.bbox[0], drillCue.x), Math.min(pillFeat.bbox[1], drillCue.y), Math.max(pillFeat.bbox[2], drillCue.x + drillCue.width), Math.max(pillFeat.bbox[3], drillCue.y + drillCue.height)]
+      : [pillFeat.bbox[0], pillFeat.bbox[1], pillFeat.bbox[2], pillFeat.bbox[3]]
+    : undefined
+  const quotePill = pillFeat && restedCode && restedList.length > 0 ? (
+    <MapQuoteControls
+      svgRef={svgRef}
+      wrapRef={mapBoxRef}
+      bbox={pillBox!}
+      step={restedIdx}
+      total={restedList.length}
+      onStep={(i) => setPicked({ code: restedCode, i })}
+      sound={sound}
+      onSound={toggleSound}
+      showSound={inlineVideo === 'autoplay' && restedHasVideo}
+      placeName={stateName(restedCode)}
+      onHold={() => {
+        keepCard()
+        holdRested()
+        if (shownCode !== restedCode) {
+          setPicked((p) => (p?.code === restedCode ? p : { code: restedCode, i: lastShown.current.get(restedCode) ?? 0 }))
+          setHover(firstBox.get(restedCode) ?? null)
+        }
+      }}
+    />
+  ) : null
   const quoteCardShown = card && (
     <div className="map-hover-wrap" onMouseEnter={keepCard} onMouseLeave={hideSoon}>
       {card}
@@ -956,9 +1006,10 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
     >
       {/* #2706: the title takes the whole first row, so the layer toggle never jumps beside or under it as the hover title changes. */}
       <ChartFrame title={title} titleClassName={`basis-full min-w-0${kpisInColumn ? ' sr-only' : phoneTitleHidden ? ' max-md:sr-only' : ''}`} titleSupport={countTitle ? null : insight.support} caption={!showSites && insight.kind === 'none' && !positionReading?.question ? undefined : caption} legend={legend} controls={locationsOn && siteList.length > 0 ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations={jobLayer ? 'jobs' : shelterLayer ? 'shelters' : 'sites'} />}{!showSites && compareControl}</>) : cameraLayer ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="cameras" />}{compareControl}</>) : healthLayer ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="health" />}{compareControl}</>) : compareControl}>
-      <div style={{ position: 'relative' }}>
+      <div ref={mapBoxRef} style={{ position: 'relative' }}>
       {keyNav.sr}
       <svg
+        ref={svgRef}
         viewBox={vb}
         className="block h-auto w-full"
         style={grid.zoomed ? { maxHeight: 'min(60vh, 520px)' } : gridPending ? { visibility: 'hidden' } : undefined}
@@ -1136,6 +1187,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
           </g>
         )}
       </svg>
+      {quotePill}
       {grid.zoomed && (
         <p className="mt-1 text-xs text-stone-600" data-zoom-note="">
           {`${stateName(zoom!.stateCode)}: ${plural(meetings.get(zoom!.stateCode) ?? 0, 'meeting', 'meetings')} on record. These meetings aren't mapped by county or town yet, so the state is drawn as its outline.`}

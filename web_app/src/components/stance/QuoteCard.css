@@ -642,3 +642,21 @@ div.qcard-media {
 .map-card-sound {
   margin-left: auto;
 }
+/* #3197: the same buttons in a small pill on the map, right beside the place whose meeting the card plays. */
+.map-quote-controls {
+  position: absolute;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px;
+  border: 1px solid #d6d3d1;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 1px 4px rgba(28, 25, 23, 0.18);
+}
+.map-quote-controls .map-card-btn {
+  padding: 2px 9px;
+  font-size: 15px;
+  line-height: 1.2;
+}
