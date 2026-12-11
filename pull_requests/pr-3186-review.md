@@ -52,3 +52,9 @@ None from automated heuristics.
 ## Verdict
 
 **approve**
+
+## Coordinator review (overnight loop, 2026-12-11 04:2x CST)
+
+Read the diff. `keepAim` runs a 100 ms interval for at most 1.5 s after a jump and stops as soon as `intent` changes (the reader takes over, or another jump is asked for), so it cannot fight a reader who scrolls. `reaim()` only moves the page when the screen's hold moved more than 2 px from where it was last aimed, or the page came to rest more than 2 px off it, so a jump that lands is left alone. The interval is cleared on unmount. Evidence: reproduced on main at 360x900, 412x915 and 360x740; with the fix every Next step lands in order at all four sizes; stance vitest 474/474; tsc clean. Nit: a reader with reduced motion gets instant re-aims, which is the same behaviour as the initial jump.
+
+Coordinator verdict: approve.
