@@ -115,7 +115,6 @@ export function warmStateMap(qc: QueryClient, o: { topicId: number; side: TopicS
 /** #2593: how long the pointer rests on a county before its passage is asked for. */
 // #2975: long enough that passing over counties on the way to the card in the left column doesn't change it.
 const COUNTY_PASSAGE_DEBOUNCE_MS = 250
-/** #2975: the reader's sound choice for the map card's video, kept for the visit. */
 /** #2665: the county numbers beside the state's total: they add up, or the gap is said (meetings with no county on record). */
 export function countySumNote(state: string, total: number, sum: number): string {
   if (sum === total) return `The county numbers add up to ${state}'s ${total.toLocaleString('en-US')} meetings.`

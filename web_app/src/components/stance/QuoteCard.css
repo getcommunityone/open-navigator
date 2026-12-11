@@ -600,14 +600,7 @@ div.qcard-media {
 .qcard-mmq-speaker {
   font-weight: 700;
 }
-/* #2975: the county card's buttons (left-column slot): step through the county's quotes, and turn the video's sound on. */
-.map-card-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
-  margin-top: 8px;
-}
+/* #2975, #3197: the quote buttons (Previous, Next, sound), now in the pill on the map (.map-quote-controls below). */
 .map-card-btn {
   display: inline-flex;
   align-items: center;
@@ -638,9 +631,6 @@ div.qcard-media {
   font-size: 13px;
   color: #57534e;
   white-space: nowrap;
-}
-.map-card-sound {
-  margin-left: auto;
 }
 /* #3197: the same buttons in a small pill on the map, right beside the place whose meeting the card plays. */
 .map-quote-controls {
