@@ -35,3 +35,9 @@ describe('the home numbers card (#2631)', () => {
     expect(out('Tuscaloosa')).toContain('What happens next · Alabama')
   })
 })
+
+describe('the drilled numbers card in the column has no box, like the national rows (#3107)', () => {
+  it('in the column the card adds no border, shadow or padding', () => {
+    expect(calloutPlacement({ phone: false, hasSlot: true, inSlot: true }).className).toBe('')
+  })
+})

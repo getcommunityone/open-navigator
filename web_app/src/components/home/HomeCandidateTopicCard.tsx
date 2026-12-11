@@ -16,7 +16,9 @@ import type { StateQuote } from './StoryStatesMap'
 import HomeStoryMap from './HomeStoryMap'
 import { buildTopicMapProps } from './topicMapProps'
 import { useTopicReading } from '../../hooks/useTopicReading'
-import { HomeStoryDrill } from './HomeTopicStoryCard'
+import { HomeStoryDrill, HomeStoryKpiSlot } from './HomeTopicStoryCard'
+import { HOME_CARD_PHONE_QUERY } from './HomeStoryCardBody'
+import { useMediaQuery } from '../../hooks/useMediaQuery'
 import { TopicSelect, type TopicControl } from './HomeStoryTitle'
 import '../../styles/story-actions.css'
 import '../../styles/home-place.css'
@@ -42,6 +44,8 @@ interface Props {
  */
 export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topicControl }: Props) {
   const [cardSlot, setCardSlot] = useState<HTMLDivElement | null>(null)
+  const [kpiSlot, setKpiSlot] = useState<HTMLDivElement | null>(null)
+  const phone = useMediaQuery(HOME_CARD_PHONE_QUERY)
   const scope = yoy.scope
   const stateCode = scope.state_code ?? undefined
   const city = scope.city
@@ -152,6 +156,7 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
             See {subject} meetings <span aria-hidden="true">→</span>
           </Link>
         </div>
+        {!phone && <HomeStoryKpiSlot slotRef={setKpiSlot} />}
         <HomeStoryDrill slotRef={setCardSlot} />
         </>}
         map={
@@ -179,6 +184,7 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
               byState: stateCounts.data?.states ?? states.data?.states,
               quotes,
               cardSlot,
+              kpiSlot,
               href: where,
               strongVerbNote: strongVerbNote(topic.slug),
               // #2717: the same county reading the story cards use; where none is served the counties stay grey by meetings.

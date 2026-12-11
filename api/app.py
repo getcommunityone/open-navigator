@@ -742,9 +742,15 @@ from api.routes import application_links as application_links_routes
 
 app.include_router(application_links_routes.public_router, prefix="/api")
 app.include_router(application_links_routes.admin_router, prefix="/api")
+# Meeting page routes (#3113): /api/meeting/{id}, /{video_id}/transcript, /by-video/{video_id}.
+from api.routes import meetings as meetings_routes
+
+app.include_router(meetings_routes.router, prefix="/api")
 from api.routes import meeting_kind_reviews as meeting_kind_reviews_routes
 
 app.include_router(meeting_kind_reviews_routes.admin_router, prefix="/api")
+from api.routes import read_review as read_review_routes
+app.include_router(read_review_routes.admin_router, prefix="/api")
 # Google website lookup admin screen (#2766).
 from api.routes import website_lookup as website_lookup_routes
 

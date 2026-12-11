@@ -60,4 +60,14 @@ describe('siteMark (#2845)', () => {
     const sides = Object.values(BOX_COLORS as Record<string, string>).map((c) => String(c).toLowerCase())
     for (const c of colours) expect(sides).not.toContain(c)
   })
+
+  it('operating is blue, under construction orange, and no filled pin is the cluster slate (#3108)', async () => {
+    const { CLUSTER_FILL, BUILDING_INK, OPERATING_INK, CONSTRUCTION_INK, SITE_STYLE } = await import('./siteMarkers')
+    expect(MARK_STYLE.building.fill).toBe(BUILDING_INK)
+    expect(MARK_STYLE.operating.fill).toBe(OPERATING_INK)
+    expect(MARK_STYLE.construction.fill).toBe(CONSTRUCTION_INK)
+    expect(SITE_STYLE.operating.fill).toBe(OPERATING_INK)
+    expect(SITE_STYLE.under_construction.fill).toBe(CONSTRUCTION_INK)
+    for (const m of ['building', 'operating', 'construction'] as const) expect(MARK_STYLE[m].fill.toLowerCase()).not.toBe(CLUSTER_FILL.toLowerCase())
+  })
 })

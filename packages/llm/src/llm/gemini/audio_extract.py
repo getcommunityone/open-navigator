@@ -17,11 +17,11 @@ Subcommands:
 
 ``smoke`` sends one interactive request through the Interactions API in background mode and polls it, so a long
 meeting doesn't depend on one connection staying open (a synchronous 92-minute request was cut off on 2026-12-10). It refuses to run when the worst case (the video at the audio rate and the full output cap) is over ``--cap-usd``, tries the keys
-``GEMINI_API_KEY_1..7`` in order (an out-of-credit key answers 402 and is not charged), saves the raw reply and the
+``GEMINI_API_KEY_1..10`` in order (an out-of-credit key answers 402 and is not charged), saves the raw reply and the
 parsed JSON under ``data/cache/gemini_audio/<video_id>/``, logs usage with ``llm.usage.calls.record_llm_call`` and
 prints tokens, cost and the checks. ``transcribe`` writes the verbatim turns in 30-minute slices, ``compare`` snaps
 them to the YouTube captions, and ``analyze`` (Pass 2, on Claude, ``llm.claude.meeting_pass2``) reads them for the
-summary, votes and quoted sides. ``submit``, ``collect`` and ``load`` (batch, bronze) come next in #3042.
+summary, votes and quoted sides. ``submit`` and ``collect`` send Pass 1 through the Batch API (``llm.gemini.audio_batch``, #3098); ``load`` (bronze) comes next in #3042.
 
 Every paid run needs the owner's yes and a cap (AGENTS.md "GPU and paid compute"). Full names stay in bronze and the
 cache; served data applies "First L." (AGENTS.md "Privacy and data ethics").
@@ -46,6 +46,9 @@ import httpx
 from loguru import logger
 
 MODEL = "gemini-3.1-flash-lite"
+#: A per-minute 429 waits this long and retries the same key, up to this many times (#3127).
+MINUTE_WAIT_SECONDS = 30
+MINUTE_RETRIES = 4
 PROMPT_VERSION = "audio-v1"
 INTERACTIONS_URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
 
@@ -290,12 +293,51 @@ def estimate_cost(seconds: float, mode: str = "interactive") -> float:
 
 
 def _api_keys() -> list[tuple[str, str]]:
-    keys = []
-    for i in range(1, 8):
-        value = os.environ.get(f"GEMINI_API_KEY_{i}")
-        if value:
-            keys.append((f"GEMINI_API_KEY_{i}", value))
-    return keys
+    """``(name, value)`` for every key set, free first then paid (``llm.gemini.keys``, #3127)."""
+    from llm.gemini.keys import ordered_keys
+
+    return [(k.name, k.value) for k in ordered_keys()]
+
+
+def post_with_free_keys_first(body: dict[str, Any], pending: Any):
+    """Send ``body`` with the first key not set aside, free keys before paid (#3127).
+
+    A key that has run out (daily quota or no credit) is set aside until the reset and the next key is tried. A
+    per-minute 429 waits and retries the same key. Returns ``(response, key_name, key_value, started)``; the
+    response is ``None`` when every key is set aside, and may be any other HTTP status for the caller to report.
+    """
+    from llm.gemini import keys as key_state
+
+    for ref in key_state.available_keys():
+        name, key = ref.name, ref.value
+        minute_waits = 0
+        while True:
+            t0 = time.monotonic()
+            pending.sent()
+            resp = httpx.post(
+                INTERACTIONS_URL,
+                headers={"x-goog-api-key": key, "Content-Type": "application/json"},
+                json=body,
+                timeout=900,
+            )
+            kind = key_state.classify_failure(resp.status_code, resp.text)
+            if kind == "per_minute" and minute_waits < MINUTE_RETRIES:
+                minute_waits += 1
+                pending.settled()
+                logger.warning(
+                    "{}: per-minute limit (429), waiting {}s and retrying the same key",
+                    name,
+                    MINUTE_WAIT_SECONDS,
+                )
+                time.sleep(MINUTE_WAIT_SECONDS)
+                continue
+            break
+        if kind in (key_state.REASON_DAILY, key_state.REASON_CREDIT):
+            key_state.set_aside_for_failure(name, resp.status_code, resp.text)
+            pending.settled()
+            continue
+        return resp, name, key, t0
+    return None, None, None, time.monotonic()
 
 
 def _find_usage(raw: Any) -> dict[str, Any]:
@@ -450,44 +492,29 @@ def run_smoke(ns: argparse.Namespace) -> int:
         json.dumps(body, indent=1)
     )
 
-    keys = _api_keys()
-    if not keys:
-        logger.error("No GEMINI_API_KEY_1..7 in the environment")
+    from llm.gemini import keys as key_state
+
+    if not _api_keys():
+        logger.error("No GEMINI_API_KEY_1..10 in the environment")
         return 2
+    tiers = {k.name: k.tier for k in key_state.ordered_keys()}
     raw: Any = None
     used_key = None
     latency = None
     pending = PendingRequests(out_dir / f"{PROMPT_VERSION}-{stamp}-pending.json", worst)
-    for name, key in keys:
-        t0 = time.monotonic()
-        pending.sent()
-        resp = httpx.post(
-            INTERACTIONS_URL,
-            headers={"x-goog-api-key": key, "Content-Type": "application/json"},
-            json=body,
-            timeout=900,
-        )
-        latency = time.monotonic() - t0
-        if resp.status_code == 402 or (
-            resp.status_code == 429 and "credit" in resp.text.lower()
-        ):
-            logger.warning(
-                "{}: no credit ({}), trying the next key", name, resp.status_code
-            )
-            pending.settled()
-            continue
-        if resp.status_code != 200:
-            pending.settled()
-            (out_dir / f"{PROMPT_VERSION}-{stamp}-error.json").write_text(resp.text)
-            logger.error("{}: HTTP {}: {}", name, resp.status_code, resp.text[:600])
-            return 1
+    resp, name, key, t0 = post_with_free_keys_first(body, pending)
+    if resp is not None and resp.status_code != 200:
+        pending.settled()
+        (out_dir / f"{PROMPT_VERSION}-{stamp}-error.json").write_text(resp.text)
+        logger.error("{}: HTTP {}: {}", name, resp.status_code, resp.text[:600])
+        return 1
+    if resp is not None:
         pending.started(resp.json().get("id"))
         raw = _poll(resp.json(), key, out_dir / f"{PROMPT_VERSION}-{stamp}-poll.json")
         latency = time.monotonic() - t0
         used_key = name
-        break
     if raw is None:
-        logger.error("Every key refused for lack of credit")
+        logger.error("{}", key_state.all_set_aside_message())
         return 1
 
     (out_dir / f"{PROMPT_VERSION}-{stamp}-raw.json").write_text(
@@ -550,6 +577,8 @@ def run_smoke(ns: argparse.Namespace) -> int:
             api_mode="interactive",
             stage="audio_extract",
             video_id=ns.video_id,
+            api_key_name=used_key,
+            api_key_tier=tiers.get(used_key or ""),
         )
     except Exception as err:  # noqa: BLE001 - usage logging must never lose the paid reply
         logger.warning("Usage row not written: {}", err)
@@ -674,6 +703,16 @@ class PendingRequests:
     @property
     def usd(self) -> float:
         return self.requests * self.worst_usd + self.paid_usd
+
+    @classmethod
+    def load(cls, path: Path) -> PendingRequests:
+        """The reservation saved at ``path`` (a batch request reserved at submit, settled when it is collected)."""
+        rec = json.loads(path.read_text())
+        pending = cls(path, float(rec.get("worst_usd_per_request") or 0))
+        pending.requests = int(rec.get("requests") or 0)
+        pending.paid_usd = float(rec.get("paid_usd") or 0)
+        pending.interaction_ids = [str(i) for i in rec.get("interaction_ids") or []]
+        return pending
 
     def _save(self) -> None:
         if self.requests > 0 or self.paid_usd > 0:
@@ -951,6 +990,23 @@ MM:SS | speaker label | role | name | text
 If you cannot hear any speech in the clip, write exactly: NO_AUDIO"""
 
 
+def transcribe_prompt(
+    place: str, state: str, date: str, roster: Sequence[str] | None, slice_seconds: int
+) -> str:
+    """The Pass 1 prompt for one slice; ``transcribe`` and the batch ``submit`` (``llm.gemini.audio_batch``) share it."""
+    return TRANSCRIBE_PROMPT.format(
+        place=place,
+        state=state,
+        date=date,
+        roster=", ".join(roster or []) or "none on file",
+        length=f"{slice_seconds // 60}:{slice_seconds % 60:02d}",
+    )
+
+
+def youtube_url(video_id: str) -> str:
+    return f"https://www.youtube.com/watch?v={video_id}"
+
+
 END_MARGIN_S = 300  # a refused last slice counts as "past the end" when speech reached this close to its start
 
 
@@ -1037,13 +1093,7 @@ def run_transcribe(ns: argparse.Namespace) -> int:
 
     for start in range(0, seconds, slice_len):
         end = min(start + slice_len, seconds)
-        prompt = TRANSCRIBE_PROMPT.format(
-            place=ns.place,
-            state=ns.state,
-            date=ns.date,
-            roster=", ".join(ns.roster or []) or "none on file",
-            length=f"{(end - start) // 60}:{(end - start) % 60:02d}",
-        )
+        prompt = transcribe_prompt(ns.place, ns.state, ns.date, ns.roster, end - start)
         body = {
             "model": MODEL,
             "background": True,
@@ -1051,7 +1101,7 @@ def run_transcribe(ns: argparse.Namespace) -> int:
             "input": [
                 {
                     "type": "video",
-                    "uri": f"https://www.youtube.com/watch?v={ns.video_id}",
+                    "uri": youtube_url(ns.video_id),
                     "processing": {
                         "type": "static",
                         "fps": FPS,
@@ -1347,7 +1397,9 @@ def spent_on_disk(video_ids: Sequence[str]) -> float:
             if key in seen or (f.name.endswith("-poll.json") and not raw.get("usage")):
                 continue
             seen.add(key)
-            total += gemini_usage_cost(raw.get("usage") or {})
+            # a reply collected from the Batch API is billed at the batch rate (``llm.gemini.audio_batch``)
+            mode = "batch" if raw.get("api_mode") == "batch" else "interactive"
+            total += gemini_usage_cost(raw.get("usage") or {}, mode)
         for f in out_dir.glob("pass2-*-report.json"):
             try:
                 rep = json.loads(f.read_text())
@@ -1357,6 +1409,19 @@ def spent_on_disk(video_ids: Sequence[str]) -> float:
                 total += rep.get("cost_usd") or 0
     total += pending_on_disk(video_ids, seen)
     return round(total, 4)
+
+
+def run_gate(ns: argparse.Namespace) -> int:
+    """Score each meeting for free (warehouse reads only, no paid call) and write ``read`` or ``skip`` with the reason."""
+    from llm.gemini import topic_gate
+
+    meetings = json.loads(Path(ns.meetings).read_text())
+    ids = [m if isinstance(m, str) else m["video_id"] for m in meetings]
+    rows = topic_gate.gate_meetings(ids, read_minutes=ns.read_minutes, max_skip_hits=ns.max_skip_hits)
+    Path(ns.out).write_text(json.dumps(rows, indent=1))
+    skipped = [r for r in rows if r["decision"] == "skip"]
+    logger.success("Gate: {} read, {} skip of {}", len(rows) - len(skipped), len(skipped), len(rows))
+    return 0
 
 
 def run_batch(ns: argparse.Namespace) -> int:
@@ -1374,6 +1439,17 @@ def run_batch(ns: argparse.Namespace) -> int:
     from llm.claude import meeting_pass2 as p2
 
     meetings = json.loads(Path(ns.meetings).read_text())
+    if getattr(ns, "gate", False):
+        from llm.gemini import topic_gate
+
+        rows = topic_gate.gate_meetings([m["video_id"] for m in meetings])
+        for r in rows:
+            if r["decision"] == "skip":
+                logger.info("Gate skips {}: {}", r["video_id"], r["reason"])
+        order = {r["video_id"]: r["priority"] for r in rows if r["decision"] == "read"}
+        # most substantive first, so a cap that stops the run early has spent on the meetings that matter
+        meetings = sorted((m for m in meetings if m["video_id"] in order), key=lambda m: -order[m["video_id"]])
+        logger.info("Gate: reading {} of {} meetings", len(meetings), len(rows))
     out_path = Path(ns.out)
     done: list[dict[str, Any]] = (
         json.loads(out_path.read_text()) if out_path.exists() else []
@@ -1599,10 +1675,21 @@ def _refused_before_output(err: BaseException) -> bool:
     return isinstance(err, anthropic.APIStatusError) and getattr(err, "status_code", None) != 200
 
 
+def _is_transport_error(err: BaseException) -> bool:
+    """True for a failure of the connection, not of the request or the answer: a dropped or refused connection, a
+    timeout, a protocol error such as ``RemoteProtocolError: peer closed connection``, or an ``error`` event in the
+    middle of a stream (an APIStatusError on a 200 response). These are retried once on the same model (#3097)."""
+    import anthropic
+
+    if isinstance(err, (anthropic.APIConnectionError, httpx.TransportError)):
+        return True  # APITimeoutError is an APIConnectionError
+    return isinstance(err, anthropic.APIStatusError) and getattr(err, "status_code", None) == 200
+
+
 def _claude_attempt(
     client: Any,
     model: str,
-    system: str,
+    system: str | list[dict[str, Any]],
     user_text: str,
     turns: list,
     slugs: set[str],
@@ -1610,6 +1697,7 @@ def _claude_attempt(
     reply_path: Path,
     prompt_tokens: int = 0,
     pending: PendingRequests | None = None,
+    prefix_tokens: int = 0,
 ) -> dict:
     """One Pass 2 call on Claude and its code checks.
 
@@ -1623,7 +1711,12 @@ def _claude_attempt(
     prompt_tokens)``, ``cost_estimated``), so the report, and ``spent_on_disk`` after it, never record $0 for it.
 
     ``pending`` holds the request on disk at its worst case while it is out, and is settled with its cost once the
-    call ends, so a crash or kill before the report is written still leaves it counted (:func:`spent_on_disk`)."""
+    call ends, so a crash or kill before the report is written still leaves it counted (:func:`spent_on_disk`).
+
+    ``system`` is the cached-prefix block list (:func:`meeting_pass2.build_system_blocks`); ``prefix_tokens`` is an
+    upper bound on its size, priced at the cache-write rate in the worst case. The result carries ``retry_reason``:
+    set when the call failed in transport, came back empty, or came back with no JSON, so the caller repeats it once on
+    the same model instead of escalating (:func:`meeting_pass2.next_action`)."""
     import anthropic
 
     from llm.claude import meeting_pass2 as p2
@@ -1632,6 +1725,7 @@ def _claude_attempt(
 
     text, usage, error, api_error = "", None, None, None
     refused = False
+    transport = empty = False
     for try_no in range(CLAUDE_RETRIES + 1):
         if pending is not None:
             pending.sent()
@@ -1643,7 +1737,7 @@ def _claude_attempt(
                 user_text=user_text,
                 max_tokens=p2.MAX_OUTPUT_TOKENS,
                 effort=ns.effort,
-                cache=False,
+                cache=False,  # the cached prefix is marked on the system block; the transcript is never read again
                 client=client,
             )
             text, usage = result.text, result.usage
@@ -1651,6 +1745,7 @@ def _claude_attempt(
             api_error = f"{type(err).__name__}: {getattr(err, 'message', err)}"
             error = api_error
             refused = _refused_before_output(err)
+            transport = not refused and _is_transport_error(err)
             if refused and pending is not None:
                 pending.settled()  # refused: not run, not billed
             if (
@@ -1661,18 +1756,21 @@ def _claude_attempt(
                 logger.warning("{} refused ({}); retrying", model, api_error)
                 time.sleep(CLAUDE_RETRY_WAIT_S * (try_no + 1))
                 text, usage, error, api_error = "", None, None, None
+                transport = False
                 continue
         except Exception as err:  # noqa: BLE001 - refusal, truncation or empty answer: record it and let the checks fail
             error = f"{type(err).__name__}: {err}"
             usage = getattr(err, "usage", None)
             text = getattr(err, "text", "") or ""
+            transport = _is_transport_error(err)
+            empty = isinstance(err, RuntimeError) and str(err).startswith("Empty response")
         break
     if text:
         reply_path.write_text(text)
     cost = p2.cost_usd(model, usage)
     estimated = cost is None and error is not None and not refused
     if estimated:
-        cost = p2.estimate_usd(model, prompt_tokens)
+        cost = p2.estimate_usd(model, prompt_tokens, cache_write_tokens=prefix_tokens)
     if pending is not None and not refused:
         # its cost now (actual, or worst case when unknown): stays on disk until the report records it
         pending.settled(cost if cost is not None else pending.worst_usd)
@@ -1694,8 +1792,14 @@ def _claude_attempt(
         if not error
         else p2.Pass2Check(parsed=False, parse_error=error)
     )
+    # a transport failure that the API reported as an error is retried once, not escalated; not when it was a
+    # refused status (those were retried above and are an API error to stop on)
+    retry = None if refused else p2.retry_reason(check, transport_error=transport, empty=empty)
     return {
         "model": model,
+        "retry_reason": retry,
+        "cache_read_tokens": getattr(usage, "cached_input_token_count", None),
+        "cache_write_tokens": getattr(usage, "cache_write_token_count", None),
         "text": text,
         "usage": usage,
         "error": error,
@@ -1705,6 +1809,61 @@ def _claude_attempt(
         "cost_estimated": estimated,
         "reply_file": str(reply_path) if text else None,
     }
+
+
+def pass2_report(
+    video_id: str, transcript: Path, n_turns: int, tokens: int, attempts: list[dict[str, Any]]
+) -> dict[str, Any]:
+    """The Pass 2 report for a meeting from its attempts (oldest first); the last one is the answer."""
+    from llm.claude import meeting_pass2 as p2
+
+    final = attempts[-1]
+    check = final["check"]
+    reasons = check.needs_escalation()
+    return {
+        "video_id": video_id,
+        "prompt_version": p2.PROMPT_VERSION,
+        "transcript": str(transcript),
+        "turns": n_turns,
+        "prompt_tokens": tokens,
+        "attempts": p2.attempt_rows(attempts),
+        "cost_usd": round(sum(a["cost_usd"] or 0 for a in attempts), 5),
+        "model_used": final["model"],
+        "passed": not reasons,
+        "problems": reasons,
+        "summary": check.data.get("summary"),
+        "meeting": check.data.get("meeting"),
+        "items": check.data.get("items"),
+        "votes": check.data.get("votes"),
+        "outcomes": check.outcomes,
+        "outcome_notes": check.outcome_notes,
+        "sides_kept": check.sides_kept,
+        "sides_dropped": check.sides_dropped,
+        "flags": check.data.get("flags"),
+        "missed_items_audit": check.data.get("missed_items_audit"),
+    }
+
+
+def worst_case_usd(
+    model: str,
+    tokens: int,
+    prefix_tokens: int,
+    *,
+    escalate: bool,
+    retries: int,
+    mode: str = "interactive",
+) -> float:
+    """The most one meeting's Pass 2 can cost: ``model`` and its ``retries`` retries, and, when ``escalate``, Sonnet and
+    its retries, each at the output cap with the cached prefix priced as a cache write (so no read is assumed)."""
+    from llm.claude import meeting_pass2 as p2
+
+    def one(m: str) -> float:
+        return p2.estimate_usd(m, tokens, mode, cache_write_tokens=prefix_tokens)
+
+    total = (1 + retries) * one(model)
+    if escalate and model != p2.ESCALATION_MODEL:
+        total += (1 + retries) * one(p2.ESCALATION_MODEL)
+    return round(total, 5)
 
 
 def run_analyze(ns: argparse.Namespace) -> int:
@@ -1733,7 +1892,9 @@ def run_analyze(ns: argparse.Namespace) -> int:
         return 2
     subqs = tier1_subquestions()
     slugs = {slug for _, slug, _ in subqs}
-    system = p2.build_system(subqs)
+    system = p2.build_system_blocks(subqs)
+    # an upper bound on the cached prefix's tokens, to price it at the cache-write rate in the worst case
+    prefix_chars = sum(len(block["text"]) for block in system)
     user_text = p2.build_user(
         place=ns.place,
         state=ns.state,
@@ -1758,16 +1919,17 @@ def run_analyze(ns: argparse.Namespace) -> int:
         logger.error("Not sent: {}", getattr(err, "message", err))
         return 2
     tokens = tokens or 0
-    worst = p2.estimate_usd(ns.model, tokens) + (
-        0 if ns.no_escalate else p2.estimate_usd(p2.ESCALATION_MODEL, tokens)
+    prefix = min(tokens, prefix_chars // 2)
+    worst = worst_case_usd(
+        ns.model, tokens, prefix, escalate=not ns.no_escalate, retries=p2.RETRIES_PER_MODEL
     )
     spent_before = getattr(ns, "spent_before_usd", None)
     if spent_before is None:
         spent_before = spent_on_disk([ns.video_id])
     spent_before = float(spent_before)
     logger.info(
-        "{} turns, {:,} prompt tokens; worst case ${:.4f} at {:,} output tokens a call, with escalation "
-        "(cap ${:.2f}, ${:.4f} already spent)",
+        "{} turns, {:,} prompt tokens; worst case ${:.4f} at {:,} output tokens a call, with a retry and an "
+        "escalation (cap ${:.2f}, ${:.4f} already spent)",
         len(turns),
         tokens,
         worst,
@@ -1784,69 +1946,48 @@ def run_analyze(ns: argparse.Namespace) -> int:
 
     held: list[PendingRequests] = []
 
-    def attempt(model: str) -> dict:
-        reply = out_dir / f"{p2.PROMPT_VERSION}-{stamp}-{model}-reply.txt"
+    def attempt(model: str, n: int = 0) -> dict:
+        tag = f"-retry{n}" if n else ""
+        reply = out_dir / f"{p2.PROMPT_VERSION}-{stamp}-{model}{tag}-reply.txt"
         pending = PendingRequests(
-            out_dir / f"{p2.PROMPT_VERSION}-{stamp}-{model}-pending.json",
-            p2.estimate_usd(model, tokens),
+            out_dir / f"{p2.PROMPT_VERSION}-{stamp}-{model}{tag}-pending.json",
+            p2.estimate_usd(model, tokens, cache_write_tokens=prefix),
         )
         held.append(pending)
         return _claude_attempt(
-            client, model, system, user_text, turns, slugs, ns, reply, tokens, pending
+            client, model, system, user_text, turns, slugs, ns, reply, tokens, pending, prefix
         )
 
     attempts = [attempt(ns.model)]
+    # one rule for what comes next (meeting_pass2.next_action): a transport failure or an unparseable reply is
+    # repeated once on the same model; only a failed content check escalates to Sonnet
+    while True:
+        action, model = p2.next_action(attempts, no_escalate=ns.no_escalate)
+        if action in ("done", "stop"):
+            break
+        last = attempts[-1]
+        if action == "retry":
+            logger.warning(
+                "{} attempt failed ({}); retrying once on the same model",
+                last["model"],
+                last["retry_reason"],
+            )
+            retries = sum(1 for a in attempts if a["model"] == model)
+            attempts.append(attempt(model, retries))
+        else:
+            logger.warning(
+                "{} failed the checks ({}); re-running on {}",
+                last["model"],
+                "; ".join(last["check"].needs_escalation()),
+                model,
+            )
+            attempts.append(attempt(model))
     reasons = attempts[-1]["check"].needs_escalation()
-    if (
-        reasons
-        and not attempts[-1]["api_error"]
-        and not ns.no_escalate
-        and ns.model != p2.ESCALATION_MODEL
-    ):
-        logger.warning(
-            "{} failed the checks ({}); re-running on {}",
-            ns.model,
-            "; ".join(reasons),
-            p2.ESCALATION_MODEL,
-        )
-        attempts.append(attempt(p2.ESCALATION_MODEL))
-        reasons = attempts[-1]["check"].needs_escalation()
 
     final = attempts[-1]
     check = final["check"]
     api_error = final["api_error"]
-    report = {
-        "video_id": ns.video_id,
-        "prompt_version": p2.PROMPT_VERSION,
-        "transcript": str(path),
-        "turns": len(turns),
-        "prompt_tokens": tokens,
-        "attempts": [
-            {
-                "model": a["model"],
-                "error": a["error"],
-                "cost_usd": a["cost_usd"],
-                "cost_estimated": a.get("cost_estimated", False),
-                "reply_file": a["reply_file"],
-                "escalation_reasons": a["check"].needs_escalation(),
-            }
-            for a in attempts
-        ],
-        "cost_usd": round(sum(a["cost_usd"] or 0 for a in attempts), 5),
-        "model_used": final["model"],
-        "passed": not reasons,
-        "problems": reasons,
-        "summary": check.data.get("summary"),
-        "meeting": check.data.get("meeting"),
-        "items": check.data.get("items"),
-        "votes": check.data.get("votes"),
-        "outcomes": check.outcomes,
-        "outcome_notes": check.outcome_notes,
-        "sides_kept": check.sides_kept,
-        "sides_dropped": check.sides_dropped,
-        "flags": check.data.get("flags"),
-        "missed_items_audit": check.data.get("missed_items_audit"),
-    }
+    report = pass2_report(ns.video_id, path, len(turns), tokens, attempts)
     report_path = out_dir / f"{p2.PROMPT_VERSION}-{stamp}-report.json"
     report_path.write_text(json.dumps(report, indent=1, ensure_ascii=False))
     for pending in held:  # the report now records every attempt's cost
@@ -1909,25 +2050,47 @@ def run_recheck(ns: argparse.Namespace) -> int:
             continue
         old = json.loads(reports[-1].read_text())
         turns = p2.number_turns(parse_turns(Path(old["transcript"]).read_text()))
-        checked = []
+        # every attempt, in the order they were paid for; one with no saved reply (a dropped connection) can't be
+        # checked again, so it keeps the failure it was recorded with
+        attempts: list[dict[str, Any]] = []
         for a in old.get("attempts", []):
             reply = Path(a.get("reply_file") or "")
-            if reply.is_file():
-                checked.append((a, p2.check_answer(reply.read_text(), turns, slugs)))
-        if not checked:
+            has_reply = reply.is_file()
+            check = (
+                p2.check_answer(reply.read_text(), turns, slugs)
+                if has_reply
+                else p2.Pass2Check(parsed=False, parse_error=a.get("error") or "no saved reply")
+            )
+            attempts.append(
+                {
+                    "model": a["model"],
+                    "check": check,
+                    "has_reply": has_reply,
+                    "error": a.get("error"),
+                    "cost_usd": a.get("cost_usd"),
+                    "cost_estimated": a.get("cost_estimated", False),
+                    "reply_file": a.get("reply_file"),
+                    "retry_reason": a.get("retry_reason"),
+                    "cache_read_tokens": a.get("cache_read_tokens"),
+                    "cache_write_tokens": a.get("cache_write_tokens"),
+                    # why the run went on from this attempt, as recorded then, for when the checks now pass it
+                    "recorded_reasons": a.get("problems") or a.get("escalation_reasons") or [],
+                }
+            )
+        if not any(a["has_reply"] for a in attempts):
             logger.error("{}: no saved reply to recheck", video_id)
             worst = max(worst, 2)
             continue
-        final_a, check = next(
-            ((a, c) for a, c in checked if not c.needs_escalation()), checked[-1]
+        final_idx = next(
+            (i for i, a in enumerate(attempts) if a["has_reply"] and not a["check"].needs_escalation()),
+            len(attempts) - 1,
         )
+        final_a, check = attempts[final_idx], attempts[final_idx]["check"]
         reasons = check.needs_escalation()
         report = {
             **old,
             "rechecked_from": str(reports[-1]),
-            "attempts": [
-                {**a, "escalation_reasons": c.needs_escalation()} for a, c in checked
-            ],
+            "attempts": p2.attempt_rows(attempts),
             "model_used": final_a["model"],
             "passed": not reasons,
             "problems": reasons,
@@ -1956,6 +2119,351 @@ def run_recheck(ns: argparse.Namespace) -> int:
         )
         worst = max(worst, 0 if not reasons else 1)
     return worst
+
+
+# --- Pass 2 through the Message Batches API (#3097) ---------------------------------------------------------------
+#
+# ``analyze-batch`` sends Pass 2 for many stored transcripts as one batch at half price; ``collect-analyze-batch``
+# reads the results, runs the same code checks and the same :func:`meeting_pass2.next_action` rule as ``analyze``, and
+# submits what still needs doing (a retry on the same model, an escalation to Sonnet) as the next batch. Each
+# request's worst case (output at the cap, the cached prefix as a cache write, batch prices) is written to the
+# meeting's ``*-pending.json`` before the batch is created, and :func:`spent_on_disk` counts it until the request is
+# settled with its real cost, so the cap holds across a crash and across stages.
+
+
+def _batches_dir() -> Path:
+    root = Path(os.environ.get("OPEN_NAVIGATOR_ROOT", Path(__file__).resolve().parents[5]))
+    d = root / "data" / "cache" / "claude_batches"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def _latest_transcript(video_id: str) -> Path | None:
+    files = sorted(_cache_dir(video_id).glob("transcribe-*-snapped.txt"))
+    return files[-1] if files else None
+
+
+def _meeting_inputs(item: dict[str, Any]) -> tuple[list, str]:
+    """(numbered turns, user message) of a meeting item."""
+    from llm.claude import meeting_pass2 as p2
+
+    turns = p2.number_turns(parse_turns(Path(item["transcript"]).read_text()))
+    user_text = p2.build_user(
+        place=item["place"],
+        state=item["state"],
+        meeting_date=item["date"],
+        transcript=p2.render_transcript(turns),
+    )
+    return turns, user_text
+
+
+def _batch_request(item: dict[str, Any], model: str, effort: str, system: list[dict[str, Any]]) -> dict[str, Any]:
+    from llm.claude import meeting_pass2 as p2
+
+    _, user_text = _meeting_inputs(item)
+    return {
+        "custom_id": item["video_id"],
+        "params": {
+            "model": model,
+            "max_tokens": p2.MAX_OUTPUT_TOKENS,
+            "system": system,
+            "messages": [{"role": "user", "content": user_text}],
+            "output_config": {"effort": effort},
+        },
+    }
+
+
+def _submit_stage(
+    client: Any,
+    items: list[dict[str, Any]],
+    *,
+    stage: int,
+    effort: str,
+    cap_usd: float,
+    no_escalate: bool,
+    run_video_ids: Sequence[str] | None = None,
+) -> str | None:
+    """Reserve each item's worst case, create one batch and write its manifest; the batch id, or ``None`` if none.
+
+    Each item carries ``model`` (what to send it to), ``tokens``, ``prefix_tokens``, its ``attempts`` so far and the
+    ``pending_files`` of its earlier requests. An item whose worst case doesn't fit under ``cap_usd`` is left out and
+    comes back in ``left_out`` with a reason."""
+    import anthropic
+
+    from llm.claude import meeting_pass2 as p2
+
+    system = p2.build_system_blocks(tier1_subquestions())
+    ids = [i["video_id"] for i in items]
+    # The cap is the whole run's: meetings that finished in an earlier stage still count.
+    run_ids = list(dict.fromkeys([*(run_video_ids or []), *ids]))
+    spent = spent_on_disk(run_ids)
+    stamp = _run_stamp()
+    sent: list[dict[str, Any]] = []
+    for item in items:
+        worst = p2.estimate_usd(
+            item["model"], item["tokens"], "batch", cache_write_tokens=item["prefix_tokens"]
+        )
+        if spent + worst > cap_usd:
+            item["left_out"] = f"worst case ${worst:.4f} would pass the ${cap_usd:.2f} cap (${spent:.4f} spent or reserved)"
+            continue
+        pending = PendingRequests(
+            _cache_dir(item["video_id"]) / f"{p2.PROMPT_VERSION}-{stamp}-{item['model']}-batch-pending.json", worst
+        )
+        pending.sent()  # on disk before the batch exists, so a crash can't lose it
+        item["pending_files"] = [*item.get("pending_files", []), str(pending.path)]
+        spent += worst
+        sent.append(item)
+    if not sent:
+        return None
+    try:
+        batch = client.messages.batches.create(
+            requests=[_batch_request(i, i["model"], effort, system) for i in sent]
+        )
+    except anthropic.APIStatusError as err:
+        if getattr(err, "status_code", None) != 200:  # refused before anything was queued: not billed
+            for item in sent:
+                PendingRequests.load(Path(item["pending_files"][-1])).settled()
+                item["pending_files"].pop()
+        raise
+    manifest = {
+        "batch_id": batch.id,
+        "stage": stage,
+        "effort": effort,
+        "cap_usd": cap_usd,
+        "no_escalate": no_escalate,
+        "run_video_ids": run_ids,
+        "prompt_version": p2.PROMPT_VERSION,
+        "items": {i["video_id"]: {k: v for k, v in i.items() if k != "left_out"} for i in sent},
+        "left_out": {i["video_id"]: i["left_out"] for i in items if i.get("left_out")},
+    }
+    (_batches_dir() / f"{batch.id}.json").write_text(json.dumps(manifest, indent=1))
+    logger.success("Batch {} created: {} requests (stage {})", batch.id, len(sent), stage)
+    return str(batch.id)
+
+
+def run_analyze_batch(ns: argparse.Namespace) -> int:
+    """Send Pass 2 for many stored transcripts as one Message Batch (50 percent off), under ``--cap-usd``.
+
+    ``--videos`` is a JSON list of ``{"video_id", "place", "state", "date"}`` and optionally ``"transcript"`` (default:
+    the newest ``transcribe-*-snapped.txt`` of that video). Every request's worst case is reserved before the batch is
+    created, from the first meeting on until the cap would be passed; the rest are listed as left out. Then run
+    ``collect-analyze-batch --batch-id <id>`` once the batch has ended. Exit codes: 0 a batch was created; 2 nothing
+    was sent."""
+    import anthropic
+
+    from llm.claude import meeting_pass2 as p2
+    from llm.claude.text_client import (
+        ClaudeCountTokensError,
+        ClaudePromptTooLongError,
+        guard_prompt_length,
+    )
+
+    videos = json.loads(Path(ns.videos).read_text())
+    system = p2.build_system_blocks(tier1_subquestions())
+    prefix_chars = sum(len(b["text"]) for b in system)
+    counter = anthropic.Anthropic(max_retries=2)
+    items: list[dict[str, Any]] = []
+    for v in videos:
+        transcript = Path(v["transcript"]) if v.get("transcript") else _latest_transcript(v["video_id"])
+        if transcript is None or not transcript.is_file():
+            logger.error("{}: no transcript to analyse; skipped", v["video_id"])
+            continue
+        item = {**v, "transcript": str(transcript), "model": ns.model, "attempts": []}
+        turns, user_text = _meeting_inputs(item)
+        if not turns:
+            logger.error("{}: no turns in {}; skipped", v["video_id"], transcript)
+            continue
+        try:
+            tokens = guard_prompt_length(
+                counter, model=ns.model, system=system, user_text=user_text, max_prompt_tokens=100_000
+            )
+        except (ClaudePromptTooLongError, ClaudeCountTokensError, anthropic.APIError) as err:
+            logger.error("{}: not sent: {}", v["video_id"], getattr(err, "message", err))
+            continue
+        item["tokens"] = tokens or 0
+        item["prefix_tokens"] = min(item["tokens"], prefix_chars // 2)
+        items.append(item)
+    if not items:
+        logger.error("Nothing to send")
+        return 2
+    client = anthropic.Anthropic(max_retries=0)  # a create that is retried could queue (and bill) twice
+    batch_id = _submit_stage(
+        client, items, stage=1, effort=ns.effort, cap_usd=ns.cap_usd, no_escalate=ns.no_escalate
+    )
+    left = [i["video_id"] for i in items if i.get("left_out")]
+    print(json.dumps({"batch_id": batch_id, "sent": len(items) - len(left), "left_out_at_cap": left}, indent=1))
+    return 0 if batch_id else 2
+
+
+def _batch_attempt(
+    item: dict[str, Any], result: Any, turns: list, slugs: set[str], out_dir: Path, stamp: str
+) -> dict[str, Any]:
+    """One collected batch result as an attempt dict (the shape :func:`_claude_attempt` returns), settled on disk."""
+    from llm.claude import meeting_pass2 as p2
+    from llm.claude.text_client import _usage_row
+
+    model, n = item["model"], sum(1 for a in item["attempts"] if a["model"] == item["model"])
+    text, usage, error, api_error, transport, empty = "", None, None, None, False, False
+    cost: float | None = None
+    estimated = False
+    kind = getattr(getattr(result, "result", None), "type", None) if result is not None else None
+    if kind == "succeeded":
+        message = result.result.message
+        usage = _usage_row(getattr(message, "usage", None))
+        stop = getattr(message, "stop_reason", None)
+        text = "".join(b.text for b in (message.content or []) if getattr(b, "type", None) == "text").strip()
+        if stop == "refusal":
+            error = "ClaudeRefusalError: Claude declined to answer"
+        elif stop == "max_tokens":
+            error = f"ClaudeTruncatedError: Claude output was cut off at max_tokens={p2.MAX_OUTPUT_TOKENS:,}"
+        elif not text:
+            error, empty = f"RuntimeError: Empty response from {model} (stop_reason={stop})", True
+        cost = p2.cost_usd(model, usage, "batch")
+    elif kind == "errored":
+        err = result.result.error.error
+        api_error = error = f"{getattr(err, 'type', 'error')}: {getattr(err, 'message', err)}"
+        cost = 0.0  # an errored batch request is not billed
+        transport = getattr(err, "type", "") != "invalid_request_error"
+    elif kind in ("canceled", "expired"):
+        error = f"batch request {kind}"
+        cost, transport = 0.0, True  # neither is billed
+    else:  # no result came back: it may have run, so count its worst case
+        error, transport = "no result in the batch", True
+        cost = p2.estimate_usd(model, item["tokens"], "batch", cache_write_tokens=item["prefix_tokens"])
+        estimated = True
+    tag = f"-retry{n}" if n else ""
+    reply_path = out_dir / f"{p2.PROMPT_VERSION}-{stamp}-{model}{tag}-reply.txt"
+    if text:
+        reply_path.write_text(text)
+    pending = PendingRequests.load(Path(item["pending_files"][-1]))
+    pending.settled(cost if cost is not None else pending.worst_usd)  # its cost stays on disk until the report
+    try:
+        from llm.usage.calls import record_llm_call
+
+        record_llm_call(
+            provider="anthropic", model=model, usage=usage, is_ok=error is None,
+            error_type=error.split(":")[0] if error else None, api_mode="batch",
+            stage="transcript_analysis", video_id=item["video_id"],
+        )
+    except Exception as err:  # noqa: BLE001 - usage logging must never lose a paid reply
+        logger.warning("Usage row not written: {}", err)
+    check = p2.check_answer(text, turns, slugs) if not error else p2.Pass2Check(parsed=False, parse_error=error)
+    return {
+        "model": model,
+        "retry_reason": p2.retry_reason(check, transport_error=transport, empty=empty),
+        "cache_read_tokens": getattr(usage, "cached_input_token_count", None),
+        "cache_write_tokens": getattr(usage, "cache_write_token_count", None),
+        "text": text,
+        "usage": None,
+        "error": error,
+        "api_error": api_error if not transport else None,
+        "check": check,
+        "cost_usd": cost,
+        "cost_estimated": estimated,
+        "reply_file": str(reply_path) if text else None,
+    }
+
+
+def _rebuild_attempt(saved: dict[str, Any], turns: list, slugs: set[str]) -> dict[str, Any]:
+    """An attempt saved in a batch manifest, with its code checks run again on the saved reply."""
+    from llm.claude import meeting_pass2 as p2
+
+    reply = Path(saved.get("reply_file") or "")
+    check = (
+        p2.check_answer(reply.read_text(), turns, slugs)
+        if reply.is_file() and not saved.get("error")
+        else p2.Pass2Check(parsed=False, parse_error=saved.get("error") or "no saved reply")
+    )
+    return {**saved, "check": check}
+
+
+def _saved_attempt(a: dict[str, Any]) -> dict[str, Any]:
+    return {k: v for k, v in a.items() if k not in ("check", "text", "usage")}
+
+
+def run_collect_analyze_batch(ns: argparse.Namespace) -> int:
+    """Collect an ended Pass 2 batch: check each reply, write finished meetings' reports, submit the follow-ups.
+
+    A meeting is finished when :func:`meeting_pass2.next_action` says done or stop; a retry or an escalation goes in
+    the next batch (printed as ``next_batch_id``; collect that one the same way). A follow-up whose worst case would
+    pass the cap is not sent: its meeting is finished with the attempts so far and ``stopped_at_cap`` set. Exit
+    codes: 0 collected; 4 the batch has not ended yet; 2 no such batch."""
+    import anthropic
+
+    from llm.claude import meeting_pass2 as p2
+
+    path = _batches_dir() / f"{ns.batch_id}.json"
+    if not path.is_file():
+        logger.error("No manifest for batch {}", ns.batch_id)
+        return 2
+    manifest = json.loads(path.read_text())
+    client = anthropic.Anthropic(max_retries=2)
+    batch = client.messages.batches.retrieve(ns.batch_id)
+    if batch.processing_status != "ended":
+        logger.warning("Batch {} is {}; collect it again later", ns.batch_id, batch.processing_status)
+        return 4
+    if manifest.get("collected"):
+        logger.warning("Batch {} was already collected", ns.batch_id)
+        return 0
+    results = {r.custom_id: r for r in client.messages.batches.results(ns.batch_id)}
+    slugs = {slug for _, slug, _ in tier1_subquestions()}
+    cap = ns.cap_usd if getattr(ns, "cap_usd", None) is not None else manifest["cap_usd"]
+    no_escalate = bool(manifest.get("no_escalate"))
+    stamp = _run_stamp()
+    follow: list[dict[str, Any]] = []
+    finished: dict[str, str] = {}
+    for vid, item in manifest["items"].items():
+        out_dir = _cache_dir(vid)
+        turns, _ = _meeting_inputs(item)
+        history = [_rebuild_attempt(a, turns, slugs) for a in item["attempts"]]
+        history.append(_batch_attempt(item, results.get(vid), turns, slugs, out_dir, stamp))
+        item["attempts"] = [_saved_attempt(a) for a in history]
+        action, model = p2.next_action(history, no_escalate=no_escalate)
+        if action in ("retry", "escalate"):
+            item["model"] = model
+            follow.append({**item, "_history": history})
+            continue
+        _finish_batch_item(item, history, turns, out_dir, stamp)
+        finished[vid] = "passed" if history[-1]["check"].needs_escalation() == [] else "failed_checks"
+    next_id = None
+    sent_follow: list[dict[str, Any]] = []
+    if follow:
+        sendable = [{k: v for k, v in f.items() if k != "_history"} for f in follow]
+        next_id = _submit_stage(
+            anthropic.Anthropic(max_retries=0), sendable, stage=manifest["stage"] + 1,
+            effort=manifest["effort"], cap_usd=cap, no_escalate=no_escalate,
+            run_video_ids=manifest.get("run_video_ids") or list(manifest["items"]),
+        )
+        for f, sent in zip(follow, sendable, strict=True):
+            if sent.get("left_out"):  # no room under the cap: finish with what was paid for
+                vid = f["video_id"]
+                turns, _ = _meeting_inputs(f)
+                _finish_batch_item(f, f["_history"], turns, _cache_dir(vid), stamp, stopped_at_cap=sent["left_out"])
+                finished[vid] = "stopped_at_cap"
+            else:
+                sent_follow.append(sent)
+    manifest["collected"] = True
+    manifest["next_batch_id"] = next_id
+    path.write_text(json.dumps(manifest, indent=1))
+    print(json.dumps({"batch_id": ns.batch_id, "finished": finished, "next_batch_id": next_id,
+                      "followed_up": [i["video_id"] for i in sent_follow]}, indent=1))
+    return 0
+
+
+def _finish_batch_item(
+    item: dict[str, Any], history: list[dict[str, Any]], turns: list, out_dir: Path, stamp: str,
+    stopped_at_cap: str | None = None,
+) -> None:
+    from llm.claude import meeting_pass2 as p2
+
+    report = pass2_report(item["video_id"], Path(item["transcript"]), len(turns), item["tokens"], history)
+    report["batch"] = True
+    if stopped_at_cap:
+        report["stopped_at_cap"] = stopped_at_cap
+    (out_dir / f"{p2.PROMPT_VERSION}-{stamp}-report.json").write_text(json.dumps(report, indent=1, ensure_ascii=False))
+    for f in item.get("pending_files", []):  # the report now records every attempt's cost
+        if Path(f).is_file():
+            PendingRequests.load(Path(f)).clear()
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -2026,6 +2534,18 @@ def main(argv: list[str] | None = None) -> int:
     )
     b.add_argument("--key", default="GEMINI_API_KEY_1")
     b.add_argument("--cap-usd", type=float, required=True)
+    b.add_argument(
+        "--gate",
+        action="store_true",
+        help="free gate first (#3099): skip passing-mention meetings, read the rest most substantive first",
+    )
+    g = sub.add_parser("gate", help="free: score meetings read or skip from captions and topic links (no paid call)")
+    g.add_argument("--meetings", required=True, help="JSON list of video ids or of objects with video_id")
+    g.add_argument("--out", required=True)
+    g.add_argument("--read-minutes", type=float, default=3.0, help="substantive minutes that make a meeting read")
+    g.add_argument(
+        "--max-skip-hits", type=int, default=0, help="a meeting with more phrase hits than this is always read"
+    )
     r = sub.add_parser(
         "restitch",
         help="rebuild a transcript from one run's saved slice replies (no cost)",
@@ -2050,11 +2570,47 @@ def main(argv: list[str] | None = None) -> int:
     a.add_argument("--effort", default="medium", choices=("low", "medium", "high"))
     a.add_argument("--no-escalate", action="store_true", help="never re-run on Sonnet")
     a.add_argument("--cap-usd", type=float, required=True)
+    ab = sub.add_parser(
+        "analyze-batch",
+        help="pass 2 for many stored transcripts through the Message Batches API (half price)",
+    )
+    ab.add_argument("--videos", required=True, help='JSON list of {"video_id","place","state","date"[,"transcript"]}')
+    ab.add_argument("--model", default="claude-haiku-5-5")
+    ab.add_argument("--effort", default="medium", choices=("low", "medium", "high"))
+    ab.add_argument("--no-escalate", action="store_true", help="never re-run on Sonnet")
+    ab.add_argument("--cap-usd", type=float, required=True)
+    cb = sub.add_parser(
+        "collect-analyze-batch",
+        help="collect an ended Pass 2 batch, write reports, submit retries and escalations as the next batch",
+    )
+    cb.add_argument("--batch-id", required=True)
+    cb.add_argument("--cap-usd", type=float, default=None, help="default: the cap the batch was submitted with")
+    sb = sub.add_parser(
+        "submit",
+        help="pass 1 for many meetings through the Gemini Batch API (half price), under --cap-usd",
+    )
+    sb.add_argument("--meetings", required=True, help='JSON list of {"video_id","place","state","date","minutes"}')
+    sb.add_argument("--cap-usd", type=float, required=True)
+    sb.add_argument("--key", default="GEMINI_API_KEY_1", help="the job belongs to this key; collect uses the same one")
+    sb.add_argument("--slice-minutes", type=float, default=30)
+    sb.add_argument("--dry-run", action="store_true", help="write the request file and print the worst case; create no job")
+    cl = sub.add_parser("collect", help="collect an ended Pass 1 batch job: save each slice, settle its reservation")
+    cl.add_argument("--job", required=True, help="the job id printed by submit")
     ns = ap.parse_args(argv)
+    if ns.cmd in ("submit", "collect"):
+        from llm.gemini import audio_batch
+
+        return audio_batch.run_submit(ns) if ns.cmd == "submit" else audio_batch.run_collect(ns)
+    if ns.cmd == "analyze-batch":
+        return run_analyze_batch(ns)
+    if ns.cmd == "collect-analyze-batch":
+        return run_collect_analyze_batch(ns)
     if ns.cmd == "analyze":
         return run_analyze(ns)
     if ns.cmd == "restitch":
         return run_restitch(ns)
+    if ns.cmd == "gate":
+        return run_gate(ns)
     if ns.cmd == "batch":
         return run_batch(ns)
     if ns.cmd == "recheck":

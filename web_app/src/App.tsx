@@ -40,6 +40,7 @@ import BatchFailureReasonsPage from './pages/BatchFailureReasonsPage'
 import BatchDiscoverMissesPage from './pages/BatchDiscoverMissesPage'
 import ApplicationLinksAdminPage from './pages/ApplicationLinksAdminPage'
 import MeetingKindsAdminPage from './pages/MeetingKindsAdminPage'
+import ReadReviewPage from './pages/ReadReviewPage'
 import WebsiteLookupAdminPage from './pages/WebsiteLookupAdminPage'
 import DataRequestsAdminPage from './pages/DataRequestsAdminPage'
 import Hackathons from './pages/Hackathons'
@@ -337,6 +338,7 @@ function App() {
           <Route path="batch-jobs/discover-misses" element={<BatchDiscoverMissesPage />} />
           <Route path="application-links" element={<ApplicationLinksAdminPage />} />
           <Route path="meeting-kinds" element={<MeetingKindsAdminPage />} />
+          <Route path="read-review" element={<ReadReviewPage />} />
           <Route path="data-requests" element={<DataRequestsAdminPage />} />
           <Route path="website-lookup" element={<WebsiteLookupAdminPage />} />
         </Route>

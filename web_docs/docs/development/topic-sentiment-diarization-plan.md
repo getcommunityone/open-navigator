@@ -499,6 +499,22 @@ The comparison transcripts are used to:
 - **Cost:** measured $0.10 interactive for 124 minutes (210,587 in / 33,970 out) at the video rate; $0.15 with input
   at the audio rate (12-10 correction). Batch would be about half. Whether
   the Batch API accepts YouTube input with `processing.fps` is **unverified**: check it on the pilot's first batch.
+  The code is built (#3098): `python -m llm.gemini.audio_extract submit --meetings <file> --cap-usd <x>` and
+  `collect --job <id>` (`llm.gemini.audio_batch`) send the same 30-minute slices and prompt as `transcribe` through the
+  Batch API, in the `generateContent` shape (`file_data` URI plus `video_metadata` with `fps` and offsets). Each slice's
+  worst case at the batch rate is reserved on disk before the job exists, a collected reply is saved as
+  `transcribe-<stamp>-<start>-raw.json` with `api_mode: batch` (`spent_on_disk` prices it at the batch rate), and a job
+  that ends without results keeps its reservations. On the 199 slices of the 60 measured meetings, Pass 1 cost $6.76
+  interactive, so $3.38 at the batch rate (both rates in `prices.yaml`). **Verification run: waiting on the owner's
+  yes.** It sends the first 30-minute slice of two meetings longer than 30 minutes (`minutes: 30` in the list, cap $0.20), so the
+  reported input shows whether `start_offset` and `end_offset` are honoured (about 1,800 seconds of tokens, not the whole video), because the 29 video tokens a second behind every
+  worst case was measured on the Interactions API, not on the batch path. `--cap-usd` holds when the real batch usage is
+  at or under that reservation; `collect` exits 5 if a slice cost more or read more input tokens than reserved, and
+  `submit` then refuses until `VIDEO_TOKENS_PER_SECOND` in `audio_extract` reaches the highest rate the job observed (stored
+  as `observed_rate`, printed in the refusal). A reply or empty response that came back with no usage keeps its worst case
+  and `collect` exits 6. A slice still held by an unsettled job is not sent again. A meeting listed twice is sent once. The run records here whether YouTube URL input is accepted in batch and what it
+  is billed. If accepted, `batch` switches to submit and collect by default; if not, this section says so and the code
+  stays interactive.
 
 ### Pass 2: analysis from the stored transcript (text only, no video)
 
@@ -546,6 +562,47 @@ The comparison transcripts are used to:
   3.1 Flash-Lite contradicted itself in the one-shot test. If the Claude credit runs out, Pass 2 waits for it: the
   stored Pass 1 transcript is not paid for again.
 - **Pay once:** a new topic or sub-question later re-runs only Pass 2 on stored text.
+
+### Pass 2 cost levers (12-10, #3097)
+
+Over the 60 meetings read so far, Pass 2 cost $2.14 in Claude: 17 Sonnet re-reads cost $1.753 (82%), 60 Haiku reads
+$0.390. What the code now does about it:
+
+- **Retry before escalating.** A dropped connection, a timeout, an empty reply or a reply with no JSON in it is
+  repeated once on the same model. Only a reply that parsed and failed a content check (quote, speaker, outcome from the
+  votes, an orphan vote, the summary) goes to Sonnet. A second failure of the same kind stops the meeting for the
+  operator instead of escalating. Each retry is counted at its worst case under `--cap-usd`: the up-front worst case is
+  now Haiku and one retry plus Sonnet and one retry. Of the 17 Sonnet re-reads, **5 (29%) were for the call failing, not
+  the reading** (4 dropped streams, 1 reply with no JSON), $0.437 of the $1.753. Those become one more Haiku call
+  (about $0.006) each.
+- **Cached prefix.** The instructions and the 26 sub-questions are one system block marked `cache_control`; the
+  transcript, which never repeats, is not cached. It is small: about 1,700 tokens, 4.6% of a 38,000-token prompt, so a
+  read saves about $0.00016 a Haiku call. It is kept because it is free, but **the saving is negligible**; the
+  transcript is the cost. `cost_usd` prices cache reads and writes separately from `prices.yaml`
+  (`cache_write_usd_per_1m` is new: 1.25 times the input rate).
+- **Message Batches.** `analyze-batch --videos <file> --cap-usd <x>` sends Pass 2 for many stored transcripts as one
+  batch at half price, `collect-analyze-batch --batch-id <id>` checks the replies, writes the reports and submits
+  retries and escalations as the next batch. Each request's worst case (batch prices) is on disk before the batch
+  exists and counts in `spent_on_disk`; a follow-up whose worst case would pass the cap is not sent and its meeting is
+  finished with `stopped_at_cap`.
+- **Reasons are always recorded.** A Sonnet attempt's `escalation_reasons` is why it ran (the failed checks of the
+  attempt before it); 13 of the 17 had none (the Sonnet attempt's own checks passed). `attempts[]` also carries `kind`
+  (first, retry, escalation), `problems`, `retry_reason`, `cache_read_tokens` and `cache_write_tokens`.
+
+Estimated Claude cost per meeting, replayed on the 60 saved reports (output tokens derived from each reported cost; the
+retried meetings counted at one more Haiku call plus the measured chance, 22%, that a Haiku reply fails a content
+check):
+
+| Case | Per meeting | 292 Alabama meetings |
+| --- | --- | --- |
+| Before (reported, interactive) | $0.0357 | $10.43 |
+| New rule, interactive | $0.0311 | $9.08 |
+| New rule, batch | $0.0156 | $4.54 |
+
+The batch is the large lever (half price); the retry rule saves 13%; caching is about 0%. **The next lever is the
+content failures:** 12 of the 55 parsed Haiku replies (22%) failed a check and cost a Sonnet read each ($0.05 to $0.19).
+Most are `quoted sides failed the quote check (100%)`; a looser quote match, or asking Haiku again with the failed quotes
+listed, is cheaper than Sonnet and is not part of #3097.
 
 ### Cost per meeting and runs
 
@@ -609,6 +666,8 @@ A gate that neither Gemini nor the text routes pass stays off the map.
   Claude Haiku 5.5, with code checks (quote verbatim and in the same speaker's turn, outcome derived from the votes)
   and one Sonnet 5.5 re-run when a check fails. It reads the 26 Tier 1 sub-questions from `tier1_subquestions()`.
 - `recheck`: re-runs the Pass 2 checks on saved Claude replies, sending nothing.
+- `analyze-batch` / `collect-analyze-batch` (#3097): Pass 2 for many stored transcripts through the Message Batches API
+  (see "Pass 2 cost levers" below).
 - `batch`: transcribe, compare and analyze a list of meetings under one cost cap. A rerun skips finished meetings and
   reuses saved slices, and the cap counts real spend already on disk.
 - `python -m llm.gemini.pass2_review` writes a review page of meeting moments with video links.
@@ -1153,7 +1212,7 @@ rebuilds a mart includes "Stage 0 rebuild checklist run and recorded".
 
 | # | Decision | Recommendation |
 | --- | --- | --- |
-| D1 | Which topics are "the 30" | **Decided 12-10 for Tier 1** (owner: "start with 7"). The pay-once rule keeps wider scope cheap later. **Tier 1:** the 7 active topics, with data centers first: data-centers, license-plate-readers, short-term-rentals, homelessness-and-shelters, traffic-safety, access-to-health-care, jobs-and-workforce. Health care and jobs start `presence_only` until their section 4a sub-questions pass. **Tier 2 candidates (16):** the other 10 speaker-pilot topics (affordable-housing, alcohol-licensing, battery-storage, guns, immigration-and-sanctuary, pickleball, police-staffing, renewable-energy, surveillance-cameras, water-fluoridation), plus the 6 other topics with fixture-scored propositions (bike-lanes, budget, local-taxation, parks-funding, water-sewer-stormwater, zoning-regulations). That makes 23. The owner names the last 7, or accepts 23 for now. |
+| D1 | Which topics are "the 30" | **Decided 12-10 for Tier 1** (owner: "start with 7"). The pay-once rule keeps wider scope cheap later. **Tier 1:** the 7 active topics, with data centers first: data-centers, license-plate-readers, short-term-rentals, homelessness-and-shelters, traffic-safety, access-to-health-care, jobs-and-workforce. Health care and jobs start `presence_only` until their section 4a sub-questions pass. **Tier 2 candidates (16):** the other 10 speaker-pilot topics (affordable-housing, alcohol-licensing, battery-storage, guns, immigration-and-sanctuary, pickleball, police-staffing, renewable-energy, surveillance-cameras, water-fluoridation), plus the 6 other topics with fixture-scored propositions (bike-lanes, budget, local-taxation, parks-funding, water-sewer-stormwater, zoning-regulations). That makes 23. The owner names the last 7, or accepts 23 for now. **Next topics, decided 12-10 (owner, [#3130](https://github.com/getcommunityone/open-navigator/issues/3130)):** entertainment soon, then education. Public libraries (`public-libraries`, 100142) belong under both: free streaming, e-books and books with a library card. These are real public resources that people already pay for and mostly leave unused. If an environment topic is added, it leads with trash and recycling (`waste-management`, 100134). Entertainment, education and environment are not curated topics yet, and a topic can't sit under two today; the grouping, and a real source for what each library offers, are [#3131](https://github.com/getcommunityone/open-navigator/issues/3131). Under the pay-once rule, meetings already read in Pass 1 are reread for these topics from stored turns, not from video again. Nothing is switched on until the owner says so. |
 | D2 | Who confirms the eval labels. The v4 design says "no staff time for manual hand-coding", but the gates need a person. | The owner reviews AI drafts, plus a blind 20%. **Smallest set for Alabama data centers alone:** G1 100 + 72 negative; G2/G3 50; G4 100; G5 100; G7 about 150 labelled to reach 16 clear per sub-question × 3; the existing 60 data-center units. That is about 630 items, plus G8 once #1793 exists. **The full Tier 1 set** adds about 360 units (6 × 60) and about 100 role turns per extra topic group, so roughly 1,000 to 1,100 items. Time per item is not measured. Time the first 50 and project from that before committing. No volunteers. |
 | D3 | Gemini audio | **Decided 12-10: bring it back** as the main extraction path (section 4c). The smoke test and the 20-meeting pilot have run. **Owner yes, 12-10, for the next runs**, each with its own cap stated in its issue and held inside the monthly per-model limits of D10. |
 | D4 | WhisperX on Colab | **Decided 12-10: fallback only, and a last resort.** Owner: Colab has been very unstable, so the hope is never to use it. If Gemini fails G4 or G5 on the pilot, first look for a fix inside the Gemini path or another non-Colab option, and bring Colab back to the owner only if none works. |
@@ -1168,7 +1227,7 @@ rebuilds a mart includes "Stage 0 rebuild checklist run and recorded".
 | D13 | Locations layers for short-term rentals and traffic safety | **Decided 12-10 (owner):** traffic safety shows FARS fatal crashes (federal, public domain, national). Short-term rentals get a **rules layer** that shades each place by its rule (banned, allowed with a permit, allowed in some zones, owner-occupied only, capped, no rule found), read from the place's own enacted law under AGENTS.md "Public laws" ([#3102](https://github.com/getcommunityone/open-navigator/issues/3102)); permit-list dots follow city by city where a city publishes one. One layer at a time, picked by the reader. |
 | D14 | People mentioned | Public-role people only, matched without a model, local coverage growing with rosters. |
 | D15 | Codified code fetching for legislation links | **Decided 12-10 (owner): for now,** only the chapters that Tier 1 features touch, from the government's own site first, then a code publisher, under AGENTS.md "Public laws". **Stored so it can grow:** a code is a tree of sections with text versions, and rules for any topic are rows in one table ([Codified law storage](./codified-law-storage.md), [#3104](https://github.com/getcommunityone/open-navigator/issues/3104)). |
-| D16 | Open Publica-only meetings in the Gemini pass | Hold. Their video is mostly on archive.org, so Gemini needs a download and a Files API upload. Use their own transcript and speaker numbers for now. Revisit after the YouTube pilot. |
+| D16 | Open Publica meetings in the Gemini pass | **Decided 12-10 (owner): diarize them, consistent with YouTube.** Mirrors of YouTube videos run the standard YouTube-URL pass; archive.org-only meetings run the same Gemini pass on archive.org's MP3 copy; meetings with no video use Open Publica's own text, reported apart. Plan: [Diarization rollout](./diarization-rollout.md) ([#3118](https://github.com/getcommunityone/open-navigator/issues/3118)). |
 
 ## Appendix A. The pasted plan, as received
 

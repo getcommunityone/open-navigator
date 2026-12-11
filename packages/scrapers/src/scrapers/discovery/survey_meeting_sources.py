@@ -452,6 +452,8 @@ class PgWarehouse:
                     media               text,
                     found_on            text,
                     website_status      text,
+                    website_reason      text        NULL,
+                    website_http_status integer     NULL,
                     data_center_site_id text        NULL,
                     surveyed_at         timestamptz NOT NULL DEFAULT now(),
                     CONSTRAINT bronze_jurisdiction_meeting_source_pkey PRIMARY KEY (jurisdiction_id, platform, url),
@@ -459,6 +461,11 @@ class PgWarehouse:
                         CHECK (media IS NULL OR media IN ('video', 'documents', 'both'))
                 )
                 """
+            )
+            # Tables made before #638 lack the block reason and HTTP status.
+            cur.execute(
+                f"ALTER TABLE {TABLE} ADD COLUMN IF NOT EXISTS website_reason text, "
+                "ADD COLUMN IF NOT EXISTS website_http_status integer"
             )
             cur.execute(
                 f"""
@@ -481,7 +488,8 @@ class PgWarehouse:
                 return 0
             cols = [
                 "jurisdiction_id", "geoid", "state_code", "jurisdiction_type", "platform", "url", "media",
-                "found_on", "website_status", "data_center_site_id", "surveyed_at",
+                "found_on", "website_status", "website_reason", "website_http_status",
+                "data_center_site_id", "surveyed_at",
             ]
             surveyed = sorted({r["jurisdiction_id"] for r in rows})
             cur.execute(f"DELETE FROM {TABLE} WHERE jurisdiction_id = ANY(%s)", (surveyed,))
@@ -1235,6 +1243,12 @@ async def run_youtube_searches(
     return spent
 
 
+def http_status_from_reason(reason: Optional[str]) -> Optional[int]:
+    """The HTTP status in a fetch reason such as ``http_403``, else None (#638)."""
+    m = re.fullmatch(r"http_(\d{3})", reason or "")
+    return int(m.group(1)) if m else None
+
+
 def bronze_rows(results: Sequence[GovernmentResult], surveyed_at: datetime) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     for r in results:
@@ -1245,6 +1259,8 @@ def bronze_rows(results: Sequence[GovernmentResult], surveyed_at: datetime) -> l
             "state_code": gov.state_code,
             "jurisdiction_type": gov.jurisdiction_type,
             "website_status": r.website_status,
+            "website_reason": r.website_reason,
+            "website_http_status": http_status_from_reason(r.website_reason),
             "data_center_site_id": sorted(gov.site_ids)[0] if gov.site_ids else None,
             "surveyed_at": surveyed_at,
         }
@@ -1349,7 +1365,8 @@ def write_report(results: Sequence[GovernmentResult], matches: Sequence[SiteMatc
     json_path.write_text(json.dumps(payload, indent=2, default=str))
     with csv_path.open("w", newline="") as fh:
         cols = ["jurisdiction_id", "geoid", "state_code", "jurisdiction_type", "platform", "url", "media",
-                "found_on", "website_status", "data_center_site_id", "surveyed_at"]
+                "found_on", "website_status", "website_reason", "website_http_status",
+                "data_center_site_id", "surveyed_at"]
         writer = csv.DictWriter(fh, fieldnames=cols)
         writer.writeheader()
         writer.writerows(rows)

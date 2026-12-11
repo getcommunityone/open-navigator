@@ -4,8 +4,17 @@
     passed read (meeting_reading). Every row passed the code checks: the quote is verbatim in that turn and the speaker
     is that turn's speaker (llm.claude.meeting_pass2). side is for, against or asked_question.
 
-    quote is verbatim from the transcript and is NOT in the public view (#3085 brings a filtered quote). It stays here
-    in gold only.
+    quote is verbatim from the transcript and is NOT in the public view. It stays here in gold only. quote_served is the
+    quote the public view serves (#3085), by an ALLOWLIST rule (macros/meeting_reading_name_filter.sql):
+      * quote_name_filter 'official': speaker_group official or staff; contact details scrubbed, names kept (a resident the
+        transcript heard by name is still cut to "First L.").
+      * 'kept': a public, resident or unknown speaker's quote in which EVERY capitalised word is provably safe: the word "I",
+        a sentence opener before a lower-case word, or a word on the allowlist (the state's government names, US state
+        names, the meeting's body words, a short civic list); a run of capitalised words must also be proven a place or
+        body. Contact details (email, phone, address) are removed.
+      * 'cut': as kept, but a name the transcript heard for a non-official speaker was shortened to "First L." first.
+        The cut is optional shortening and never the guard.
+      * 'held_back': some capitalised word or run is not provably safe; quote_served is null (the side is still counted).
 
     PRIVACY (AGENTS.md): a turn Pass 2 flagged (possible minor or student, a speaker's own illness or personal case) is
     dropped before anything else, and so is a side Pass 2 itself marked `flagged` (its source turn is flagged, or its speaker
@@ -75,12 +84,16 @@ roster_unique as (
     having count(*) = 1
 ),
 
+heard as (
+    select * from {{ ref('int_meeting_reading_heard_name') }}
+),
+
 named as (
     select
         k.*,
         t.start_seconds,
         nullif(trim(t.speaker_name), '')                                      as heard_name,
-        m.jurisdiction_id, m.state_code, m.state, m.video_url
+        m.jurisdiction_id, m.state_code, m.state, m.video_url, m.body_heard, m.place_heard
     from kept as k
     join {{ ref('meeting_reading') }} as m on m.video_id = k.video_id and m.prompt_version = k.prompt_version
     left join {{ ref('stg_meeting_pass2_turn') }} as t
@@ -113,6 +126,38 @@ shown as (
             n.heard_name !~ '^\S+\s+\S+'
             or lower(split_part(r.full_name, ' ', 1)) = lower(split_part(n.heard_name, ' ', 1))
        )
+),
+
+scrubbed as (
+    select
+        s.*,
+        {{ mr_scrub('s.quote') }} as quote_scrubbed
+    from shown as s
+),
+
+{{ mr_state_allow_ctes() }},
+
+cut as (
+    select
+        s.*,
+        {{ mr_cut_heard_names('s.quote_scrubbed', 'h.nonofficial_full_alt', 'h.nonofficial_sur_alt') }} as quote_cut,
+        sa.names                                                          as safe_names,
+        (
+            coalesce(sa.words, array[]::text[])
+            || array[{{ mr_civic_words() | map('tojson') | join(',') | replace('"', "'") }}]::text[]
+            || regexp_split_to_array(lower(coalesce(s.body_heard, '') || ' ' || coalesce(s.place_heard, '')), '[^[:alpha:]''’]+')
+        )                                                                 as safe_words
+    from scrubbed as s
+    left join heard as h on h.video_id = s.video_id
+    left join state_allow as sa on sa.state_code = s.state_code
+),
+
+filtered as (
+    select
+        c.*,
+        (c.role in ('official', 'staff')) as is_official_voice,
+        {{ mr_unsafe_capitals('c.quote_cut', 'c.safe_words', 'c.safe_names', "c.body_heard || ' ' || c.place_heard") }} as unsafe
+    from cut as c
 )
 
 select
@@ -123,6 +168,17 @@ select
     t.topic_id::integer                                                    as topic_id,
     s.side::text                                                           as side,
     s.quote::text                                                          as quote,
+    (case
+        when s.is_official_voice then s.quote_cut
+        when s.unsafe then null
+        else s.quote_cut
+    end)::text                                                             as quote_served,
+    (case
+        when s.is_official_voice then 'official'
+        when s.unsafe then 'held_back'
+        when s.quote_cut <> s.quote_scrubbed then 'cut'
+        else 'kept'
+    end)::text                                                             as quote_name_filter,
     s.turn_id::text                                                        as turn_id,
     coalesce(s.start_seconds, s.t0_sec)::integer                           as start_seconds,
     s.speaker_label::text                                                  as speaker_label,
@@ -134,6 +190,6 @@ select
     s.state::text                                                          as state,
     s.video_url::text                                                      as video_url,
     s.loaded_at::timestamptz                                               as loaded_at
-from shown as s
+from filtered as s
 left join {{ ref('civicsearch_topic') }} as t
     on t.query_id = split_part(s.proposition_slug, '.', 1) and t.source = 'curated'

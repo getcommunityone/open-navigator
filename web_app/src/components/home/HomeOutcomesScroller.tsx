@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
-import { fetchTopicCaptionFacts } from '../../api/topics'
 import { fetchAlprCameraStates } from '../../api/alprCameras'
 import { fetchDataCenterSites } from '../../api/dataCenters'
 import { useNews } from '../../hooks/useNews'
@@ -30,8 +29,6 @@ interface Props {
   dataCenterStory: boolean
   /** Stacked in the story card's text column (a wide screen), so each caption finishes; else the sideways strip (#2518). */
   column?: boolean
-  /** The meeting count the page's scope line already prints (#2518): the Meetings row with that same count is not drawn again. */
-  hideMeetingsCount?: number | null
   /** #3089: the home text column's rows sit three to a line, so the hover card's video under them stays in the first screen. */
   layout?: 'grid'
 }
@@ -57,14 +54,14 @@ export const NOT_TRACKED = 'Not tracked for this topic yet.'
 
 /**
  * The home page's strip from the story to what happens next (#1302): Coming up first (where a reader can still act), then
- * meetings on record, what local bodies did (#1314), the state bills still open, then statewide ballot measures, news and (for
+ * what local bodies did (#1314), the state bills still open, then statewide ballot measures, news and (for
  * cameras and data centers) listed locations (#2484). Each card is one real number and one line, and opens that screen of
  * the story at the same place (?state=&city= read from the home page, never changed here). Below the hero map, above
  * Browse topics; a sideways scroll on a phone.
  */
-function useHomeKpiCards({ topic, subject, stateCode: pageState, city: pageCity, label: pageLabel, dataCenterStory, hideMeetingsCount = null }: Props) {
+function useHomeKpiCards({ topic, subject, stateCode: pageState, city: pageCity, label: pageLabel, dataCenterStory }: Props) {
   // #3068: one card, one place. The state (or nation) the page is on, or the place under the pointer: a state on the national
-  // map reads its own figures; a county has only its meetings, every other row is "—" (never the state's figure).
+  // map reads its own figures; on a county every row is "—" (never the state's figure).
   const pointed = useHoverPlace()
   const [settledState, setSettledState] = useState<string | null>(null)
   const pointedState = !pageState && pointed?.kind === 'state' ? pointed.code : null
@@ -80,12 +77,6 @@ function useHomeKpiCards({ topic, subject, stateCode: pageState, city: pageCity,
   const county = pageState && pointed?.kind === 'county' ? pointed : null
   const label = county ? county.name : hoverState ? (STATE_CODE_TO_NAME[hoverState] ?? hoverState) : pageLabel
   const upcoming = useTopicUpcoming(topic, stateCode, city)
-  const facts = useQuery({
-    queryKey: ['caption-facts', topic, stateCode ?? '', city ?? ''],
-    queryFn: () => fetchTopicCaptionFacts(topic, stateCode ?? undefined, city),
-    staleTime: 5 * 60_000,
-    ...HOME_CARD_QUERY,
-  })
   // What local bodies did (#1314), from the chain's counts.
   const outcomes = useTopicOutcomes(topic, stateCode, city)
   const acted = outcomes.data?.steps.actions
@@ -121,7 +112,6 @@ function useHomeKpiCards({ topic, subject, stateCode: pageState, city: pageCity,
   const billsStep = outcomes.data?.steps.bills
   const billsOff = billsStep ? !billsStep.available : upcomingOff
   const actedOff = !outcomes.isPending && !outcomes.isError && acted?.available === false
-  const meetings = facts.data?.meetings ?? null
   const bills = u?.pending_bills.total ?? null
   const scope = { stateCode, city: dataCenterStory ? city : null }
 
@@ -139,19 +129,6 @@ function useHomeKpiCards({ topic, subject, stateCode: pageState, city: pageCity,
             : upcomingCardLine(u, label),
       screen: 'upcoming',
       lead: true,
-    },
-    {
-      key: 'meetings',
-      eyebrow: 'Meetings',
-      value: facts.isPending || facts.isError ? null : (meetings ?? 0),
-      line: facts.isPending
-        ? 'Loading…'
-        : facts.isError
-          ? 'Could not be loaded right now. Try again below.'
-          : (meetings ?? 0) === 0
-            ? `No recorded meetings on ${subject} yet.`
-            : `${meetings === 1 ? 'Meeting' : 'Meetings'} where ${subject} came up.`,
-      screen: 'meetings',
     },
     {
       key: 'votes',
@@ -220,33 +197,19 @@ function useHomeKpiCards({ topic, subject, stateCode: pageState, city: pageCity,
     cards.push({ key: 'locations', eyebrow, value, line, screen: 'locations' })
   }
 
-  // Nationally the map title already prints the meeting count ("… came up in 2,493 meetings nationwide", #2518), and in a
-  // place the scope line may print it: either way the Meetings card is not drawn again.
-  {
-    const at = cards.findIndex((c) => c.key === 'meetings' && ((hideMeetingsCount != null && c.value === hideMeetingsCount)))
-    if (at >= 0) cards.splice(at, 1)
-  }
-
-  // A county: its meetings are real (the map's own sum); the other rows have no county figure.
+  // A county: the rows have no county figure (its meetings are the count at the top of the panel, #3107).
   if (county) {
     const none = 'Not available for a single county.'
     for (const c of cards) {
-      if (c.key === 'meetings') {
-        c.value = county.meetings
-        c.line = county.meetings == null ? 'Loading…' : `${county.meetings === 1 ? 'Meeting' : 'Meetings'} where ${subject} came up in ${county.name}.`
-        c.plain = true
-      } else {
-        c.value = null
-        c.line = none
-        c.plain = true
-      }
+      c.value = null
+      c.line = none
+      c.plain = true
     }
   }
 
-  const failed = upcoming.isError || facts.isError || outcomes.isError || (!!stateCode && ballot.isError) || news.isError || (kind === 'cameras' && cameras.isError) || (kind === 'sites' && sites.isError)
+  const failed = upcoming.isError || outcomes.isError || (!!stateCode && ballot.isError) || news.isError || (kind === 'cameras' && cameras.isError) || (kind === 'sites' && sites.isError)
   const retryFailed = () => {
     if (upcoming.isError) void upcoming.refetch()
-    if (facts.isError) void facts.refetch()
     if (outcomes.isError) void outcomes.refetch()
     if (stateCode && ballot.isError) void ballot.refetch()
     if (news.isError) void news.refetch()
