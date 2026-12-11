@@ -15,7 +15,10 @@
         body. Contact details (email, phone, address) are removed.
       * 'cut': as kept, but a name the transcript heard for a non-official speaker was shortened to "First L." first.
         The cut is optional shortening and never the guard.
-      * 'held_back': some capitalised word or run is not provably safe; quote_served is null (the side is still counted).
+      * 'held_back': some capitalised word or run is not provably safe (since #3191 also a name chain such as "Lee,
+        Henry", or a text whose casing can't be trusted); quote_served is null (the side is still counted).
+    Quotes are held back WHOLE, not redacted like the speaker-turn transcript (decision 2026-12-11, #3191): on the map's
+    quote card a "[name]" can change what a short quote says and can't be checked there; another quote takes the card.
 
     PRIVACY (AGENTS.md): a turn Pass 2 flagged (possible minor or student, a speaker's own illness or personal case) is
     dropped before anything else, and so is a side Pass 2 itself marked `flagged` (its source turn is flagged, or its speaker

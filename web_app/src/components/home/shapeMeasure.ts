@@ -634,24 +634,12 @@ export function shareKey(subject: string, o: { ramp?: readonly string[]; plain?:
 }
 
 /**
- * What the map's ⓘ says about the shading (#3202): the measure, the floor, the years, and the place's own raw counts when
- * given. One sentence each, so `HowCalculated` lists them as bullets.
+ * What the map's ⓘ says about the shading (#3202), in one plain sentence (the ⓘ is four plain sentences, #3194): the
+ * measure, the years, the floor, and the place's own counts when given.
  */
-export function shareBasis(subject: string, o: { place?: string | null; topic?: number | null; recorded?: number | null; regions?: 'states' | 'counties' } = {}): string {
-  const regions = o.regions ?? 'states and counties'
-  const own = o.place && o.recorded != null && o.recorded > 0 && o.topic != null
-    ? `In ${o.place}, ${fmt(o.topic)} of ${fmt(o.recorded)} recorded meetings were on ${subject} (${sharePct(o.topic / o.recorded)}).`
-    : null
-  return [
-    `Where no side is shown, ${regions} are shaded by the share of their recorded meetings that were on ${subject}: meetings on ${subject} divided by all the meetings we recorded there, for the same local governments and the same years (every year we have recordings for).`,
-    `A share, not a count: a place where we record more meetings would always look darker by count.`,
-    `Lighter means a smaller share, darker a larger one: places are ranked from the lowest share on this map to the highest.`,
-    `A place with fewer than ${SHARE_MIN_RECORDED} recorded meetings, or fewer than ${SHARE_MIN_TOPIC} on ${subject}, is left plain: too few to compare.`,
-    own,
-    `Hover a place for its own counts.`,
-  ]
-    .filter(Boolean)
-    .join(' ')
+export function shareBasis(subject: string, o: { place?: string | null; topic?: number | null; recorded?: number | null } = {}): string {
+  const own = o.place && o.recorded != null && o.recorded > 0 && o.topic != null ? ` (in ${o.place}, ${fmt(o.topic)} of ${fmt(o.recorded)}, or ${sharePct(o.topic / o.recorded)})` : ''
+  return `Other places are shaded by the share of all the meetings we recorded there, every year we have, that mentioned ${subject}${own}: darker means a larger share, and a place stays plain with fewer than ${SHARE_MIN_RECORDED} recorded meetings or ${SHARE_MIN_TOPIC} on ${subject}, too few to compare.`
 }
 
 /**

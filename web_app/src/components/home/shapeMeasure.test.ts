@@ -464,12 +464,13 @@ describe('the meetings ramp shades by the share of recorded meetings (#3202)', (
     expect(shareLine(areaShare(1, 168), 'jobs')).toBe('1 of 168 meetings we recorded were on jobs: too few to compare.')
     expect(sharePct(0.046)).toBe('4.6%')
   })
-  it('the ⓘ says the measure, the floor, the years and the place\'s counts', () => {
+  it('the ⓘ says the measure, the floor, the years and the place\'s counts, in one sentence', () => {
     const b = shareBasis('jobs', { place: 'Alabama', topic: 479, recorded: 10388 })
-    expect(b).toContain('divided by all the meetings we recorded there, for the same local governments and the same years')
-    expect(b).toContain('fewer than 20 recorded meetings, or fewer than 3 on jobs')
-    expect(b).toContain('In Alabama, 479 of 10,388 recorded meetings were on jobs (4.6%).')
-    expect(shareBasis('jobs')).not.toContain('In ')
+    expect(b).toContain('shaded by the share of all the meetings we recorded there, every year we have, that mentioned jobs')
+    expect(b).toContain('(in Alabama, 479 of 10,388, or 4.6%)')
+    expect(b).toContain('fewer than 20 recorded meetings or 3 on jobs, too few to compare')
+    expect(b.split(/(?<=[.!?])\s+/)).toHaveLength(1)
+    expect(shareBasis('jobs')).not.toContain('(in ')
   })
   it('county shares sum the same governments for numerator and denominator', () => {
     const rec = [

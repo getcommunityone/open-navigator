@@ -160,10 +160,33 @@ muted at the quoted moment. The card is meant to be used, not only glanced at:
 - **It stays put.** The card shows the county the mouse rested on for a quarter of a second. When the mouse leaves the
   map, the card keeps that county. Passing over other counties on the way to the card doesn't change it. A new drill or the
   national map clears it. Under the map (no left column) the card follows the hover as before.
-- **Previous and Next** step through up to five of the county's real passages (each place's top three, in the same best-first
+- **Previous and Next** (on the map since #3197, see below) step through up to five of the county's real passages (each place's top three, in the same best-first
   order as the single passage before: a side taken, then a vote or a named speaker, then the rest, newest first), with
   "2 of 5" between them. With one passage there are no step buttons.
 - **Turn sound on** unmutes the playing video in place (YouTube IFrame API), without reloading it. The choice is kept for
   the visit, so the next quote or county starts with sound when it is on.
 
 Phones show no hover card, so none of this changes there.
+
+## Decision (11 Dec 2026, #3197): the quote controls sit on the map, beside the place
+
+The owner asked for simple controls to go back and forward through a place's meetings, with the sound button next to
+them on the map rather than in the left column, "so the user does not have to move their mouse so much".
+
+- **Where.** On the home page, on the national map and on a drilled state, the hover card's Previous, "2 of 5", Next and
+  sound buttons sit in one small pill just under the state or county the card is playing. When there is no room under
+  it (Texas, Florida, a county on the bottom edge) the pill goes above it, and on the national map it goes above the
+  "Click to drill down" badge, never on it. It is kept inside the map's frame. The card itself, with the video and the
+  quote, stays in the left column under the numbers card; its own buttons are gone.
+- **Which place.** The pill follows the place the mouse rested on for a quarter of a second, as the county card does
+  (#2975), so crossing other places on the way to the pill doesn't move it. With the mouse on the pill, the card stays
+  on that place and on the quote it was showing.
+- **National map.** Previous and Next step through the state's quotes. A state still opens on the quote for the tile
+  under the mouse (#1277); once the reader steps, the state keeps the quote they stepped to.
+- **What shows.** Previous and Next only when the place has more than one quote; the sound button only when a recording
+  is playing on its own (a mouse, without reduced motion or data). With neither, there is no pill. Phones show no hover
+  card, so nothing changes there.
+- **The rule.** `AGENTS.md` says nothing is laid over the map; this pill is the one dated owner exception. Nothing else
+  goes on the map, and the pill never covers the video.
+- **Code.** `web_app/src/components/home/MapQuoteControls.tsx` (the pill, its placement and the rested-place hook), used
+  by `StoryStatesMap.tsx` and `HomeShapeMap.tsx`; tests in `MapQuoteControls.test.tsx`.

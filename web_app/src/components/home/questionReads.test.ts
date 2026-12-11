@@ -116,52 +116,37 @@ describe('the plain words', () => {
     expect(readsAreaLine(counts({}), true, 'data centers')).toBe("We haven't read any meetings here yet.")
   })
 
-  it('the ⓘ states the coverage, what a side is and the source', () => {
+  // #3194 (owner, 2026-12-11): the ⓘ is four plain sentences, in everyday words, from the real count.
+  it('the ⓘ says in four plain sentences what we listened to, what a colour means, the rest, and the quote check', () => {
     const b = readsBasis({ place: 'Alabama', subject: 'data centers', counts: { meetings_read: 38 }, mapMeetings: 107, comparable: true, questionLabel: 'allow a data center at the proposed location' })
-    expect(b).toContain('Read so far: 38 meetings on data centers in Alabama.')
-    expect(b).not.toContain('whatever it was about')
-    expect(b).toContain('"for" means for: allow a data center at the proposed location')
-    expect(b).toContain('transcribed by Gemini and read by Claude')
+    expect(b).toContain("We've listened to 38 meetings about data centers in Alabama so far.")
+    expect(b).toContain('which way the public leaned at its meetings on: allow a data center at the proposed location')
+    expect(b).toContain('fewer than 5 meetings')
+    // #3202: shaded by the share of recorded meetings, never the count.
+    expect(b).toContain('shaded by the share of all the meetings we recorded there')
+    expect(b).not.toMatch(/how many meetings|darker means more/)
     expect(b).toContain('checked word for word')
-    expect(b).toContain('Meetings not read yet are not in the sides')
+    expect(b.split(/(?<=[.!?])\s+/).length).toBeLessThanOrEqual(4)
   })
 
-  // #3176: AL data centers on the local site: the card and the map say 107, the reads' meetings_found said 95, and 5 of
-  // the 33 meetings read are outside the 107. The ⓘ names the map's 107 only, and never says "read 33 of 107".
-  it('names one count of meetings on the topic, the map\'s, and never a second total', () => {
-    const counts = { meetings_read: 33, meetings_found: 95 }
-    const b = readsBasis({ place: 'Alabama', subject: 'data centers', counts, mapMeetings: 107, comparable: false })
-    expect(b).toContain('Read so far: 33 meetings on data centers in Alabama.')
-    expect(b).toContain('The map counts 107 meetings on data centers in Alabama, the ones whose transcripts name it.')
-    expect(b).toContain('Not every meeting read is among them')
-    expect(b).not.toMatch(/\b95\b/)
-    expect(b).not.toMatch(/found on it|out of the|Found:/)
-    expect(b).not.toMatch(/33 of (the )?107/)
-    // #3202: the shading is the share of recorded meetings, never the count; the measure and floor are behind the ⓘ.
-    expect(b).toContain('shaded by the share of their recorded meetings that were on data centers')
-    expect(b).not.toContain('shaded by its count')
+  it('leaves out the jargon and the second count that confused readers', () => {
+    const b = readsBasis({ place: 'Alabama', subject: 'data centers', counts: { meetings_read: 33 }, mapMeetings: 107, comparable: false })
+    expect(b).not.toMatch(/\b107\b/)
+    expect(b).not.toMatch(/Read so far|The map counts|Not every meeting read|one load|transcribed by Gemini|not in the sides/)
+    expect(b).toContain('Pick a question to see where the public was for or against it.')
   })
 
-  it('#3202: names the place\'s own share counts when given', () => {
+  it('#3202: the ⓘ names the share, the years, the floor and the place\'s own counts, still in four sentences', () => {
     const b = readsBasis({ place: 'Alabama', subject: 'jobs and workforce', counts: { meetings_read: 4 }, comparable: false, share: { topic: 479, recorded: 10388 } })
-    expect(b).toContain('In Alabama, 479 of 10,388 recorded meetings were on jobs and workforce (4.6%).')
-    expect(b).toContain('fewer than 20 recorded meetings, or fewer than 3 on jobs and workforce')
+    expect(b).toContain('every year we have')
+    expect(b).toContain('(in Alabama, 479 of 10,388, or 4.6%)')
+    expect(b).toContain('fewer than 20 recorded meetings or 3 on jobs and workforce')
+    expect(b.split(/(?<=[.!?])\s+/).length).toBeLessThanOrEqual(4)
   })
 
-  it('leaves the map\'s count out where there is none for the place (the national ⓘ, or still loading)', () => {
-    const b = readsBasis({ place: 'Alabama', subject: 'data centers', counts: { meetings_read: 33 }, comparable: false })
-    expect(b).toContain('Read so far: 33 meetings on data centers in Alabama.')
-    expect(b).not.toContain('The map counts')
-    expect(b).not.toMatch(/\b95\b/)
-    // A county whose reads outnumber its transcript count still reads true: no "of", no subset claim.
-    const c = readsBasis({ place: 'Jefferson County', subject: 'jobs and workforce', counts: { meetings_read: 4 }, mapMeetings: 2, comparable: false })
-    expect(c).toContain('Read so far: 4 meetings on jobs and workforce in Jefferson County.')
-    expect(c).toContain('The map counts 2 meetings on jobs and workforce in Jefferson County')
-    // Nothing read yet: the map's count stands alone, with no line about meetings read.
+  it('says plainly when nothing has been listened to yet', () => {
     const z = readsBasis({ place: 'Madison County', subject: 'data centers', counts: { meetings_read: 0 }, mapMeetings: 12, comparable: false })
-    expect(z).toContain('Read so far: 0 meetings on data centers in Madison County.')
-    expect(z).toContain('The map counts 12 meetings on data centers in Madison County, the ones whose transcripts name it.')
-    expect(z).not.toContain('Not every meeting read')
+    expect(z).toContain("We haven't listened to any meetings about data centers in Madison County yet.")
   })
 
   it('names the states read on the national map, never the whole country', () => {
