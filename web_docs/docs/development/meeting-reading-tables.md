@@ -48,7 +48,39 @@ and `state`. Foreign keys: to `meeting_reading`, `civicsearch_topic` and `jurisd
 - `speaker_display` is a roster official's full name only when the heard surname matches exactly one current
   `person_government` row of the meeting's own government. Otherwise "First L.", or null (a title and surname gives null).
 - The `public` views are `meeting_reading`, `meeting_reading_vote`, `meeting_reading_side` and `topic_place_reading`.
-  `public.meeting_reading_side` has **no quote**; the filtered quote comes with #3085. The quote stays in gold.
+  `public.meeting_reading_side` has **no raw quote**. It serves `quote_served`, the name-filtered quote (#3085), and
+  `quote_name_filter` (`kept`, `cut`, `held_back`, `official`). The raw `quote` stays in gold.
+- **The name filter is an allowlist** (dbt macro `dbt_project/macros/meeting_reading_name_filter.sql`, run inside the
+  `meeting_reading_side` model; officials from the `person_government` roster, heard names from
+  `int_meeting_reading_heard_name`). Earlier rounds tried to recognise names by pattern, and every review found another
+  shape that slipped past (surname-like place words, given names that are also months, states or directions). #3115 now
+  decides the other way: a quote is served only when everything capitalised in it is provably safe, so a name nobody
+  imagined cannot leak. Privacy wins over completeness: a held-back quote is a lost quote, a served name is a leak.
+  - **Official and staff** speakers: the quote is served as before (`quote_name_filter` `official`), contact details
+    removed, and a resident the chair called by name is still cut to "First L.".
+  - **Everyone else**: email, phone and street addresses are removed, then the quote is `kept` only if every capitalised
+    word is safe. Safe means: (a) the word "I" and its contractions; (b) a word that opens a sentence (or the quote)
+    and is followed by a lower-case word (not a comma or a capital); (c) a word on the allowlist, built in SQL from our
+    own data: the names of governments in the meeting's state (`jurisdictions`), every US state name, the words of the
+    meeting's body and place, and the short civic list `mr_civic_words()` in the macro file (City, County, Council,
+    Planning, Zoning, Mayor, Chairman, Police, Data, Center, Amazon, Google, Meta, Microsoft, Flock, Airbnb ... and a few
+    discourse words such as Yes, Thank, We); (d) a run of capitalised words needs EVERY word on the allowlist and a proof
+    that it is a place or body: it holds a word from `mr_run_proof_words()` (County, Commission, Street ...), or it is a
+    government or state name of the state, a phrase in `mr_civic_phrases()` ("Alabama Power"), or it sits inside the
+    meeting's body text. Titles (Mayor, Chairman) prove nothing. "Jane Montgomery" fails (Jane), and so does "Virginia
+    Washington" (two state names, no proof).
+  - Otherwise `quote_served` is null and `quote_name_filter` is `held_back` (the side is still counted).
+  - `cut` remains only for a quote where a name the transcript heard was first shortened to "First L."; the shortening is
+    optional and is never the guard (what is left must still pass the allowlist).
+  - Known gaps, by design of the rule: a lone capitalised word that opens a sentence before a lower-case word is served
+    ("Pruitt said it was fine"), a lone allowlisted word is served even if it is also a given name (a state, county or
+    town name such as "Georgia" or "Marion"), and a lower-case name is not caught (transcripts are cased). Held-back cost:
+    place names outside the state's governments and the civic list ("First Baptist Church", "Central Park") hold a
+    quote back. Tracked in #3116.
+  Flagged sides never reach it. Tests: `assert_meeting_reading_name_filter_fixtures` (every leak shape the three reviews
+  found, plus plain civic quotes that must stay kept; the strings live in the test, never served, and run against the real
+  Alabama allowlist), `assert_meeting_reading_side_no_heard_private_name`,
+  `assert_meeting_reading_side_held_back_has_no_quote`.
 - They are classified `NON_SERVING` for Neon and Lakebase: nothing is published until the owner decides.
 
 ## Place and coverage

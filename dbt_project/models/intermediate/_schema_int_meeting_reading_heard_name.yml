@@ -1,0 +1,19 @@
+version: 2
+
+models:
+  - name: int_meeting_reading_heard_name
+    description: >
+      Names the transcript heard in a meeting Pass 2 read (#3085). One row per video_id. Regex alternations the
+      meeting_reading_side name filter applies; internal, never published to public.
+    columns:
+      - name: video_id
+        description: "Source recording (grain)."
+        tests: [unique, not_null]
+      - name: nonofficial_full_alt
+        description: "Regex alternation of full names heard on non-official turns (private people)."
+      - name: nonofficial_sur_alt
+        description: "Regex alternation of surnames (or single heard names) of those speakers."
+      - name: official_alt
+        description: "Regex alternation of full names heard only on official or staff turns."
+      - name: nonofficial_names
+        description: "How many distinct non-official names were heard."
