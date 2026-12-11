@@ -1,4 +1,5 @@
-"""#3236: Legistar's Web API refuses a User-Agent holding a web address; it gets ours without the address."""
+"""#3236 / #3237: the meeting reader's User-Agent is the name and the project only; vendor firewalls refuse a web address
+(Legistar's API, 403) or a long comment (IQM2, Municode Meetings, no answer)."""
 
 import asyncio
 
@@ -23,14 +24,18 @@ def _seen(url: str) -> str:
     return sent[0]
 
 
-def test_legistar_api_gets_the_user_agent_without_a_web_address() -> None:
-    ua = _seen("https://webapi.legistar.com/v1/sonoma-county/events?$top=1")
-    assert ua == phttp.NO_URL_USER_AGENT
-    assert "http" not in ua and "github.com" not in ua
-    assert ua.startswith(phttp.ROBOT_NAME) and "open-navigator" in ua
+def test_user_agent_names_us_with_no_address_or_comment() -> None:
+    ua = phttp.USER_AGENT
+    assert ua == "OpenNavigatorMeetingReader/1.0 (open-navigator)"
+    assert ua.startswith(phttp.ROBOT_NAME + "/")  # the robots.txt product token
+    assert "http" not in ua and "github" not in ua and "research" not in ua
 
 
-def test_every_other_host_keeps_the_full_user_agent() -> None:
-    assert _seen("https://sonoma-county.legistar.com/Calendar.aspx") == phttp.USER_AGENT
-    assert _seen("https://example.granicus.com/ViewPublisher.php?view_id=1") == phttp.USER_AGENT
-    assert phttp.user_agent_for("WEBAPI.legistar.com") == phttp.NO_URL_USER_AGENT
+def test_every_portal_host_gets_it() -> None:
+    for url in (
+        "https://webapi.legistar.com/v1/sonoma-county/events?$top=1",
+        "https://acworthcityga.iqm2.com/Citizens/Calendar.aspx",
+        "https://bristol-in.municodemeetings.com/",
+        "https://chico-ca.granicus.com/ViewPublisher.php?view_id=2",
+    ):
+        assert _seen(url) == phttp.USER_AGENT
