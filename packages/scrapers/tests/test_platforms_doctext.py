@@ -93,8 +93,8 @@ def test_http_error_is_recorded_as_error_and_min_interval_waits() -> None:
                               sleep=waits.append, clock=lambda: t[0])
     doc = doctext.PortalDoc("swagit", "j_1", "1", "AL", url, "x" * 64, "minutes",
                             __import__("datetime").date(2026, 1, 1))
-    assert doctext.process(doc, f) == ("", None, "error")
-    assert doctext.process(doc, f) == ("", None, "error")
+    assert doctext.process(doc, f)[:3] == ("", None, "error")
+    assert doctext.process(doc, f)[:3] == ("", None, "error")
     assert waits == [2.0]  # second request to the same host waited the interval
 
 
@@ -185,7 +185,7 @@ def test_polite_fetcher_rewrites_granicus_s3_redirect_and_preserves_doc_key() ->
     )
     res = doctext.process(doc, f)
     assert res is not None
-    text, pages, method = res
+    text, pages, method, _stamp = res
     assert method == "html_text" and pages is None and "Council agenda item." in text
     assert client.calls == [origin, good_s3]
     # Stored key still uses the original Granicus URL.
@@ -219,7 +219,7 @@ def test_polite_fetcher_follows_relative_redirect_and_caps_loops() -> None:
         "granicus", "j_1", "1", "VA", loop_url, "a" * 64, "agenda",
         __import__("datetime").date(2026, 12, 1),
     )
-    assert doctext.process(doc, loop_f2) == ("", None, "error")
+    assert doctext.process(doc, loop_f2)[:3] == ("", None, "error")
 
 
 def test_polite_fetcher_missing_location_and_redirect_hop_429() -> None:
@@ -243,3 +243,54 @@ def test_polite_fetcher_missing_location_and_redirect_hop_429() -> None:
     # Second city redirecting to the already-stopped CDN does not hit cdn.example again.
     assert f2.get(b) is None
     assert c2.calls == [a, cdn, b]
+
+
+def test_upcoming_documents_are_read_again_once_a_day_past_ones_are_not() -> None:
+    """#2026: an agenda for a meeting today or later is re-read when its last read is REREAD_HOURS old; past meetings
+    keep the skip-if-done rule."""
+    sql = doctext.build_select_sql()
+    assert "k.meeting_date >= current_date" in sql
+    assert "t.extracted_at < now() - make_interval(hours => %(reread_hours)s)" in sql
+    assert 12 <= doctext.REREAD_HOURS < 24
+
+
+def test_select_docs_passes_the_reread_window() -> None:
+    class Cur:
+        def execute(self, sql, params):
+            self.params = params
+
+        def fetchall(self):
+            return []
+
+    cur = Cur()
+    doctext.select_docs(cur, platforms=[], doc_types=["agenda"], skip_done=True)
+    assert cur.params["reread_hours"] == doctext.REREAD_HOURS
+
+
+def test_source_stamp_keeps_what_the_server_said() -> None:
+    r = _Resp(200, b"%PDF-1.4 body", "application/pdf", headers={"etag": '"abc"', "last-modified": "Tue, 08 Dec 2026 10:00:00 GMT", "content-length": "2048"})
+    assert doctext.source_stamp(r) == doctext.SourceStamp('"abc"', "Tue, 08 Dec 2026 10:00:00 GMT", 2048)
+    bare = _Resp(200, b"0123456789", "application/pdf")
+    assert doctext.source_stamp(bare) == doctext.SourceStamp(None, None, 10)
+
+
+def test_upsert_records_the_source_stamp_and_refreshes_the_read_time() -> None:
+    up = doctext._UPSERT_WITH_SOURCE
+    for col in ("source_etag", "source_last_modified", "source_length"):
+        assert col in up and f"ELSE EXCLUDED.{col} END" in " ".join(up.split())
+    assert "extracted_at         = now()" in up
+    assert "ADD COLUMN IF NOT EXISTS source_etag text" in doctext._SOURCE_DDL
+
+
+def test_a_failed_reread_keeps_the_text_already_read() -> None:
+    """#2026 review: an error or unreadable re-read of an upcoming agenda must not wipe its stored text."""
+    up = " ".join(doctext._UPSERT_WITH_SOURCE.split())
+    keep = "EXCLUDED.content IS NULL AND bronze.bronze_meeting_document_text.content IS NOT NULL"
+    for col in ("content", "content_length", "word_count", "page_count", "extraction_method", "source_etag"):
+        assert f"{col} = CASE WHEN {keep} THEN bronze.bronze_meeting_document_text.{col} ELSE EXCLUDED.{col} END" in up
+
+
+def test_upsert_placeholders_match_its_columns() -> None:
+    up = doctext._UPSERT_WITH_SOURCE
+    cols = up.split("(", 1)[1].split(")", 1)[0]
+    assert len([c for c in cols.split(",") if c.strip()]) == up.split("VALUES", 1)[1].split(")", 1)[0].count("%s") == 15
