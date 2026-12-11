@@ -56,3 +56,19 @@ shading stays (#2952).
   public (#2967, which tightens the rule). Named, self-introduced commenters are more reliable.
 - **Not a trend.** These are counts in one place. Comparing places or years uses shares of recorded meetings
   (`trend-measures.md`).
+
+## Speed of the places answer (#2539)
+
+`GET /api/topics/{id}/places` reads six things (the propositions, the places, the place and area gates, the county
+crosswalk, the comments). Checked with `EXPLAIN (ANALYZE, BUFFERS)` on the local warehouse (topic 100001, MS and LA,
+public side), the query itself is fine: 90 to 200 ms with the pages cached, no OR-join, no function on an indexed column.
+The 10 to 26 s cold answers are page reads while a dbt build holds the disks, added up because the six reads ran one
+after another. The fix, with no change to fields or parameters:
+
+- the reads run at once on their own connections, so a request waits for the slowest, not the sum;
+- an in-process cache keeps one answer per (topic, state, side, proposition) for 15 minutes
+  (`TOPIC_PLACES_CACHE_TTL_S`, `0` turns it off). The 5-minute HTTP response cache sits in front of it. A rebuilt mart
+  shows up within 15 minutes, or at once after an API restart.
+
+No index change: the plan showed none that would help (`proposition_meeting_reading` is read by `topic_id` with an
+existing index and returns about 24,000 rows).

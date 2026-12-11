@@ -18,9 +18,12 @@ TEXT blob and must be json.loads()'d before it is a real list.
 """
 from __future__ import annotations
 
+import asyncio
 import functools
 import json
+import os
 import re
+import time
 from typing import Any, Dict, List, Literal, Mapping, Optional
 from urllib.parse import parse_qs, urlsplit
 
@@ -2062,6 +2065,39 @@ def shape_topic_places(
     )
 
 
+# #2539: a short in-process cache for the places answer. The reads are heavy only cold (page I/O on the warehouse,
+# 10-25 s while a dbt build holds it), and the marts change only at a rebuild, so one answer per (topic, state, side,
+# proposition) is kept for TOPIC_PLACES_CACHE_TTL_S (default 900; 0 turns it off). Only a real answer is kept, never the
+# "unavailable" outline. The HTTP response cache (core_lib, 300 s) sits in front of this and expires sooner.
+_PLACES_CACHE_MAX = 512
+_places_cache: dict[tuple[int, str, str, Optional[str]], tuple[float, TopicPlaces]] = {}
+
+
+def _places_cache_ttl() -> float:
+    try:
+        return max(0.0, float(os.environ.get("TOPIC_PLACES_CACHE_TTL_S", "900")))
+    except ValueError:
+        return 900.0
+
+
+def _places_cache_get(key: tuple[int, str, str, Optional[str]]) -> Optional[TopicPlaces]:
+    hit = _places_cache.get(key)
+    if hit is None:
+        return None
+    if time.monotonic() - hit[0] >= _places_cache_ttl():
+        _places_cache.pop(key, None)
+        return None
+    return hit[1]
+
+
+def _places_cache_put(key: tuple[int, str, str, Optional[str]], value: TopicPlaces) -> None:
+    if _places_cache_ttl() <= 0:
+        return
+    if len(_places_cache) >= _PLACES_CACHE_MAX:
+        _places_cache.clear()
+    _places_cache[key] = (time.monotonic(), value)
+
+
 @router.get("/{topic_id}/places", response_model=TopicPlaces)
 async def topic_places(
     topic_id: int = Path(..., description="Topic id (curated topics have meeting links)."),
@@ -2087,6 +2123,11 @@ async def topic_places(
         span.set_attribute("topics.topic_id", topic_id)
         span.set_attribute("topics.state", state_code)
         span.set_attribute("topics.side", side.value)
+        cache_key = (topic_id, state_code, side.value, proposition)
+        hit = _places_cache_get(cache_key)
+        if hit is not None:
+            span.set_attribute("topics.places_cache", "hit")
+            return hit
         place_gate: Optional[List[Any]] = None
         area_gate: Optional[List[Any]] = None
         county_of: Dict[str, str] = {}
@@ -2095,22 +2136,36 @@ async def topic_places(
             pool = await get_db_pool()
             async with pool.acquire() as conn:
                 choice = await readings.resolve_proposition(conn, topic_id, proposition, state_code=state_code)
-                total, rows = await _fetch_topic_places(
-                    conn, topic_id, state_code, side if choice else None, choice.slug if choice else None,
-                    with_recorded=True,
-                )
-                if choice:
-                    axes = list(readings.SIDE_AXES[side])
-                    place_gate = await readings.fetch_gate(
-                        conn, readings.PLACE_GATE_SQL, topic_id, state_code, axes, choice.slug
+
+            # #2539: the reads are independent, so they run on their own connections at once; the request then waits
+            # for the slowest one, not their sum (cold, each read is page I/O on the warehouse).
+            async def _places() -> tuple[int, list[Any] | None]:
+                async with pool.acquire() as c:
+                    return await _fetch_topic_places(
+                        c, topic_id, state_code, side if choice else None, choice.slug if choice else None,
+                        with_recorded=True,
                     )
-                    # #2592: All questions rolls the merged readings up itself (the summary is per question).
-                    area_sql = readings.all_area_gate_sql() if choice.slug == readings.ALL_QUESTIONS else readings.AREA_GATE_SQL
-                    area_gate = await readings.fetch_gate(
-                        conn, area_sql, topic_id, state_code, ["county", "state"], axes, choice.slug
+
+            async def _gates() -> tuple[Optional[List[Any]], Optional[List[Any]]]:
+                if not choice:
+                    return None, None
+                axes = list(readings.SIDE_AXES[side])
+                # #2592: All questions rolls the merged readings up itself (the summary is per question).
+                area_sql = readings.all_area_gate_sql() if choice.slug == readings.ALL_QUESTIONS else readings.AREA_GATE_SQL
+                async with pool.acquire() as c1, pool.acquire() as c2:
+                    pg, ag = await asyncio.gather(
+                        readings.fetch_gate(c1, readings.PLACE_GATE_SQL, topic_id, state_code, axes, choice.slug),
+                        readings.fetch_gate(c2, area_sql, topic_id, state_code, ["county", "state"], axes, choice.slug),
                     )
-                county_of = await fetch_county_of(conn, state_code)
-                comments = await fetch_topic_place_comments(conn, topic_id, state_code)
+                    return pg, ag
+
+            async def _extras() -> tuple[Dict[str, str], dict[str, Any]]:
+                async with pool.acquire() as c:
+                    return await fetch_county_of(c, state_code), await fetch_topic_place_comments(c, topic_id, state_code)
+
+            (total, rows), (place_gate, area_gate), (county_of, comments) = await asyncio.gather(
+                _places(), _gates(), _extras()
+            )
         except HTTPException:
             raise
         except Exception as exc:  # noqa: BLE001
@@ -2126,6 +2181,8 @@ async def topic_places(
         span.set_attribute("topics.places_with_comments", sum(1 for p in out.by_place if p.comments))
         span.set_attribute("topics.places", len(out.by_place))
         span.set_attribute("topics.unplaced", out.unplaced_meetings)
+        if out.available:
+            _places_cache_put(cache_key, out)
         return out
 
 
