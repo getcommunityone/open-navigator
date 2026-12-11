@@ -101,18 +101,48 @@ def test_the_government_recording_is_read_only_when_archive_org_has_no_copy(
     monkeypatch.setattr(
         op, "audio_from_url", lambda url, dest: read.append(url) or dest
     )
-    gov = "https://pelhamal.api.civicclerk.com/v1/EventsMedia/3397"
-    op.download_audio(
-        MEDIA,
-        tmp_path,
-        fallback_url=gov,
-        client=_client(lambda req: httpx.Response(200, json={})),
-    )
+    gov = "https://bhamal.granicus.com/DownloadFile.php?view_id=2&clip_id=1935"
+
+    def handler(req):
+        if req.url.host == "archive.org":
+            return httpx.Response(404)  # no copy
+        return httpx.Response(200, headers={"content-type": "video/mp4"}, content=b"")
+
+    op.download_audio(MEDIA, tmp_path, fallback_url=gov, client=_client(handler))
     assert read == [gov]
-    with pytest.raises(RuntimeError):
+    with pytest.raises(RuntimeError):  # no copy and no government recording
+        op.download_audio(MEDIA, tmp_path, client=_client(handler))
+
+
+def test_an_archive_org_error_is_not_read_as_no_copy(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        op,
+        "audio_from_url",
+        lambda url, dest: pytest.fail("no fallback on a server error"),
+    )
+    with pytest.raises(httpx.HTTPStatusError):
         op.download_audio(
-            MEDIA, tmp_path, client=_client(lambda req: httpx.Response(200, json={}))
+            MEDIA,
+            tmp_path,
+            fallback_url="https://x.gov/a.mp4",
+            client=_client(lambda r: httpx.Response(503)),
         )
+
+
+def test_ffmpeg_reads_only_a_recording_and_obeys_a_403(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        op, "audio_from_url", lambda url, dest: pytest.fail("ffmpeg must not read it")
+    )
+    page = "https://pelhamal.api.civicclerk.com/v1/EventsMedia/3397"
+    html = _client(
+        lambda r: httpx.Response(
+            200, headers={"content-type": "text/html"}, content=b"<html>"
+        )
+    )
+    with pytest.raises(RuntimeError, match="not a recording"):
+        op.download_audio(page, tmp_path, client=html)
+    with pytest.raises(op.DownloadRefused):
+        op.download_audio(page, tmp_path, client=_client(lambda r: httpx.Response(403)))
 
 
 @pytest.mark.skipif(not HAS_FFMPEG, reason="ffmpeg not installed")
@@ -305,19 +335,84 @@ def test_the_audio_cap_uses_the_audio_rate_and_still_cleans_up(tmp_path, monkeyp
     assert not (cache / "_audio").exists()
 
 
-def test_a_failed_slice_still_deletes_its_upload(tmp_path, monkeypatch):
-    _fake, files, cache = _media_env(monkeypatch, tmp_path, seconds=1800)
-    monkeypatch.setattr(
-        ae,
-        "_poll",
-        lambda *a, **k: (_ for _ in ()).throw(RuntimeError("still running")),
-    )
+def test_an_unresolved_slice_keeps_its_upload_and_a_finished_one_deletes_it(
+    tmp_path, monkeypatch
+):
+    fake, files, cache = _media_env(monkeypatch, tmp_path, seconds=3600)
+    calls = []
+
+    def poll(first, key, trace, **kw):
+        calls.append(1)
+        if len(calls) == 2:
+            raise RuntimeError(
+                "still running"
+            )  # the background request may still read its upload
+        return fake.poll(first, key, trace)
+
+    monkeypatch.setattr(ae, "_poll", poll)
     with pytest.raises(RuntimeError):
-        ae.run_transcribe(_media_ns(cap=10.0, minutes=30))
-    assert files.deleted == files.uploaded == ["files/f1"]
-    assert not (cache / "_audio").exists()
+        ae.run_transcribe(_media_ns(cap=10.0, minutes=60))
+    assert files.uploaded == ["files/f1", "files/f2"]
+    assert files.deleted == [
+        "files/f1"
+    ]  # the unresolved one is kept; it expires on its own in 48 hours
+    assert not (cache / "_audio").exists()  # the local audio goes either way
     # the request may have been billed: it stays counted on disk at its worst case
     assert len(list(cache.glob("*-pending.json"))) == 1
+
+
+def test_a_rerun_with_every_slice_saved_downloads_nothing(tmp_path, monkeypatch):
+    _fake, files, _cache = _media_env(monkeypatch, tmp_path, seconds=3600)
+    assert ae.run_transcribe(_media_ns(cap=10.0, minutes=60)) == 0
+    monkeypatch.setattr(
+        op, "download_audio", lambda *a, **k: pytest.fail("nothing to download")
+    )
+    orig = op.MeetingAudio.__init__
+
+    def init(self, media_url, work_dir, key, **kw):
+        orig(self, media_url, work_dir, key, **{**kw, "download": op.download_audio})
+
+    monkeypatch.setattr(op.MeetingAudio, "__init__", init)
+    ns = _media_ns(cap=10.0, minutes=60)
+    assert ae.run_transcribe(ns) == 0 and ns.result["complete"]
+    assert len(files.uploaded) == 2  # nothing uploaded again
+
+
+def test_a_refused_download_stops_the_batch(tmp_path, monkeypatch):
+    from llm.claude import meeting_pass2 as p2
+
+    root = tmp_path / "gemini_audio"
+    root.mkdir()
+    monkeypatch.setattr(ae, "_audio_root", lambda: root)
+    monkeypatch.setattr(
+        ae, "_cache_dir", lambda vid: (root / vid).mkdir(exist_ok=True) or root / vid
+    )
+    monkeypatch.setattr(p2, "estimate_usd", lambda *a, **k: 0.0)
+    monkeypatch.setattr(ae, "spent_on_disk", lambda ids: 0.0)
+    monkeypatch.setattr(ae, "pending_on_disk", lambda ids: 0.0)
+    tried = []
+
+    def refused(ns):
+        tried.append(ns.video_id)
+        raise op.DownloadRefused("403 from archive.org: stopping")
+
+    monkeypatch.setattr(ae, "run_transcribe", refused)
+    mpath = root / "m.json"
+    mpath.write_text(
+        json.dumps(
+            [
+                _m("openpublica:a", media_url=MEDIA),
+                _m("openpublica:b", date="2026-07-07", media_url=MEDIA),
+            ]
+        )
+    )
+    out = root / "p.json"
+    ns = argparse.Namespace(
+        meetings=str(mpath), out=str(out), key="GEMINI_API_KEY_8", cap_usd=5.0
+    )
+    assert ae.run_batch(ns) == 1
+    assert tried == ["openpublica:a"]  # never on to the next file on the same host
+    assert json.loads(out.read_text())[0]["status"] == "download_refused"
 
 
 def test_youtube_slices_are_sent_exactly_as_before(tmp_path, monkeypatch):

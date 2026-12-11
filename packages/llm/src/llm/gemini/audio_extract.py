@@ -1125,13 +1125,20 @@ def _transcribe(ns: argparse.Namespace, media: dict[str, Any]) -> int:
             ns.media_url, out_dir / "_audio", key, fallback_url=getattr(ns, "fallback_url", None)
         )
         tokens_per_second = AUDIO_TOKENS_PER_SECOND
-        audio.fetch()
-        if audio.seconds:
-            # the file's real length, not the listed estimate: no slice starts past the end
-            seconds = int(audio.seconds) + (0 if float(audio.seconds).is_integer() else 1)
 
     def committed() -> float:
         return spent_before + run_cost + ns.unconfirmed_usd
+
+    if audio is not None:
+        # Download only when a slice will be sent: not when every slice is saved already (a rerun), nor when the cap
+        # stops before the first one. Then the file's real length replaces the listed estimate, so no slice starts
+        # past the end.
+        unsaved = [s for s in range(0, seconds, slice_len) if saved_slice(out_dir, s) is None]
+        first_worst = slice_worst_usd(min(slice_len, seconds), max_out, tokens_per_second=tokens_per_second)
+        if unsaved and committed() + first_worst <= ns.cap_usd:
+            audio.fetch()
+            if audio.seconds:
+                seconds = int(audio.seconds) + (0 if float(audio.seconds).is_integer() else 1)
 
     for start in range(0, seconds, slice_len):
         _run_cleanups(media["cleanups"])  # the previous slice's upload and local cut, once its request has ended
@@ -1219,6 +1226,8 @@ def _transcribe(ns: argparse.Namespace, media: dict[str, Any]) -> int:
                 return 1
             first = r.json()
             pending.started(first.get("id"))
+            if audio is not None:
+                audio.in_flight = True  # its upload is kept until the request resolves
             try:
                 raw = _poll(
                     first, key, out_dir / f"transcribe-{stamp}-{start:05d}-poll.json"
@@ -1233,6 +1242,8 @@ def _transcribe(ns: argparse.Namespace, media: dict[str, Any]) -> int:
                     run_cost += gemini_usage_cost(err.state.get("usage") or {})
                     ns.unconfirmed_usd -= worst
                     pending.settled(interaction_id=err.state.get("id") or first.get("id"))
+                    if audio is not None:
+                        audio.in_flight = False
                     ended_cost = gemini_usage_cost(err.state.get("usage") or {})
                     if ended_cost > worst:
                         # Same stop as a completed slice over its worst case: the per-second assumption is wrong.
@@ -1270,6 +1281,8 @@ def _transcribe(ns: argparse.Namespace, media: dict[str, Any]) -> int:
             )
             ns.unconfirmed_usd -= worst
             pending.settled(interaction_id=raw.get("id") or first.get("id"))
+            if audio is not None:
+                audio.in_flight = False
             run_cost += cost
             if cost > worst:
                 # The worst case rests on VIDEO_TOKENS_PER_SECOND; a slice over it means every later reservation is
@@ -1591,7 +1604,20 @@ def run_batch(ns: argparse.Namespace) -> int:
             t_ns.fallback_url = m.get("fallback_url")
         try:
             code = run_transcribe(t_ns)
-        except (httpx.HTTPError, RuntimeError, ValueError) as err:
+        except RuntimeError as err:
+            from llm.gemini.openpublica_audio import DownloadRefused
+
+            if not isinstance(err, DownloadRefused):
+                logger.error("{}: transcribe stopped: {}", m["video_id"], err)
+                code = 9
+            else:
+                # a 403 or a repeated 429 means stop, not move on to the next file on the same host (AGENTS.md)
+                row["status"] = "download_refused"
+                done.append(row)
+                out_path.write_text(json.dumps(done, indent=1))
+                logger.error("{}: {}; stopping the batch", m["video_id"], err)
+                return 1
+        except (httpx.HTTPError, ValueError) as err:
             logger.error("{}: transcribe stopped: {}", m["video_id"], err)
             code = 9
         if code == 4:

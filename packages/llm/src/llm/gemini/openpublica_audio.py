@@ -93,28 +93,37 @@ def pick_audio_file(files: Sequence[dict[str, Any]]) -> dict[str, Any] | None:
     return min(audio, key=size) if audio else None
 
 
+def _retry_wait(resp: httpx.Response) -> float:
+    try:
+        return min(
+            float(resp.headers.get("retry-after") or MAX_429_WAIT_S), MAX_429_WAIT_S
+        )
+    except ValueError:
+        return MAX_429_WAIT_S
+
+
+def _refusal(resp: httpx.Response, url: str, attempt: int) -> float | None:
+    """``None`` when the response is no refusal; raises on a 403 or a second 429; else the seconds to wait first."""
+    host = urlparse(url).hostname
+    if resp.status_code == 403:
+        raise DownloadRefused(f"403 from {host}: stopping")
+    if resp.status_code != 429:
+        return None
+    if attempt == 2:
+        raise DownloadRefused(f"429 twice from {host}: stopping")
+    wait = _retry_wait(resp)
+    logger.warning("429 from {}: waiting {:.0f}s, then one more try", host, wait)
+    return wait
+
+
 def _get(client: httpx.Client, url: str, **kw: Any) -> httpx.Response:
     """One polite GET: a 429 waits (Retry-After, at most :data:`MAX_429_WAIT_S`) and is tried once more; a 403 or a
     second 429 raises :class:`DownloadRefused`."""
     for attempt in (1, 2):
         resp = client.get(url, **kw)
-        if resp.status_code == 403:
-            raise DownloadRefused(f"403 from {urlparse(url).hostname}: stopping")
-        if resp.status_code != 429:
+        wait = _refusal(resp, url, attempt)
+        if wait is None:
             return resp
-        if attempt == 2:
-            raise DownloadRefused(f"429 twice from {urlparse(url).hostname}: stopping")
-        try:
-            wait = min(
-                float(resp.headers.get("retry-after") or MAX_429_WAIT_S), MAX_429_WAIT_S
-            )
-        except ValueError:
-            wait = MAX_429_WAIT_S
-        logger.warning(
-            "429 from {}: waiting {:.0f}s, then one more try",
-            urlparse(url).hostname,
-            wait,
-        )
         time.sleep(wait)
     raise AssertionError("unreachable")
 
@@ -123,26 +132,39 @@ def _stream_to(client: httpx.Client, url: str, dest: Path) -> Path:
     """Stream ``url`` to ``dest`` (one request; 403/429 handled as in :func:`_get`)."""
     for attempt in (1, 2):
         with client.stream("GET", url) as resp:
-            if resp.status_code == 403:
-                raise DownloadRefused(f"403 from {urlparse(url).hostname}: stopping")
-            if resp.status_code == 429:
-                if attempt == 2:
-                    raise DownloadRefused(
-                        f"429 twice from {urlparse(url).hostname}: stopping"
-                    )
-                wait = MAX_429_WAIT_S
-                logger.warning(
-                    "429 from {}: waiting {}s, then one more try",
-                    urlparse(url).hostname,
-                    wait,
+            wait = _refusal(resp, url, attempt)
+            if wait is None:
+                resp.raise_for_status()
+                with dest.open("wb") as fh:
+                    for chunk in resp.iter_bytes(1 << 20):
+                        fh.write(chunk)
+                return dest
+        time.sleep(wait)
+    raise AssertionError("unreachable")
+
+
+def check_media_url(client: httpx.Client, url: str) -> None:
+    """Before ffmpeg reads a remote recording: one GET of its headers only (closed before the body), under the same
+    403/429 rule, refusing anything that is not audio or video (a meeting's HTML page, a JSON listing). ffmpeg then
+    reads the file itself, one connection at a time."""
+    for attempt in (1, 2):
+        with client.stream("GET", url) as resp:
+            wait = _refusal(resp, url, attempt)
+            if wait is None:
+                resp.raise_for_status()
+                kind = (
+                    resp.headers.get("content-type", "").split(";")[0].strip().lower()
                 )
-                time.sleep(wait)
-                continue
-            resp.raise_for_status()
-            with dest.open("wb") as fh:
-                for chunk in resp.iter_bytes(1 << 20):
-                    fh.write(chunk)
-        return dest
+                if not kind.startswith(("audio/", "video/")) and kind not in (
+                    "application/octet-stream",
+                    "application/mp4",
+                    "binary/octet-stream",
+                ):
+                    raise RuntimeError(
+                        f"{url} is {kind or 'of no type'}, not a recording"
+                    )
+                return
+        time.sleep(wait)
     raise AssertionError("unreachable")
 
 
@@ -193,19 +215,27 @@ def download_audio(
     """Download the meeting's audio into ``dest_dir`` and return its path.
 
     An archive.org ``media_url``: the item's smallest audio derivative, else the recording itself through ffmpeg with
-    the video dropped. Only when archive.org has no copy (no item, no files) is ``fallback_url`` (the government's own
-    recording) read, the same way. Any other ``media_url`` is read through ffmpeg."""
+    the video dropped. Only when archive.org has no copy (404, or an item with no files) is ``fallback_url`` (the
+    government's own recording) read, the same way; any other archive.org error raises. Any other ``media_url`` is
+    read through ffmpeg. Every remote file ffmpeg reads is checked first (:func:`check_media_url`)."""
     dest_dir.mkdir(parents=True, exist_ok=True)
     own = client is None
     client = client or httpx.Client(
         headers={"User-Agent": USER_AGENT}, follow_redirects=True, timeout=120
     )
+
+    def through_ffmpeg(url: str) -> Path:
+        check_media_url(client, url)
+        logger.info("Reading the audio track of {}", url)
+        return audio_from_url(url, dest_dir / "audio.mp3")
+
     try:
         item = archive_identifier(media_url)
         if item is None:
-            logger.info("Reading the audio of {}", media_url)
-            return audio_from_url(media_url, dest_dir / "audio.mp3")
+            return through_ffmpeg(media_url)
         meta = _get(client, f"https://archive.org/metadata/{item}")
+        if meta.status_code != 404:
+            meta.raise_for_status()
         files = (meta.json() or {}).get("files") if meta.status_code == 200 else None
         if files:
             pick = pick_audio_file(files)
@@ -223,7 +253,7 @@ def download_audio(
                 "archive.org item {} has no audio derivative: reading the recording's audio track",
                 item,
             )
-            return audio_from_url(media_url, dest_dir / "audio.mp3")
+            return through_ffmpeg(media_url)
         if not fallback_url:
             raise RuntimeError(
                 f"archive.org has no copy of {item} and no government recording was given"
@@ -233,7 +263,7 @@ def download_audio(
             item,
             fallback_url,
         )
-        return audio_from_url(fallback_url, dest_dir / "audio.mp3")
+        return through_ffmpeg(fallback_url)
     finally:
         if own:
             client.close()
@@ -355,6 +385,9 @@ class MeetingAudio:
         self._files = files
         self.path: Path | None = None
         self.seconds: float | None = None
+        #: True while a slice's request is sent and unresolved: its upload is then kept (it expires after 48 hours),
+        #: since the background interaction may still be reading it.
+        self.in_flight = False
 
     def fetch(self) -> Path:
         if self.path is None:
@@ -381,7 +414,13 @@ class MeetingAudio:
             raise RuntimeError(f"audio upload failed: {err}") from err
 
         def cleanup() -> None:
-            delete_upload(self.key, name, files=self._files)
+            if self.in_flight:
+                logger.warning(
+                    "Keeping uploaded audio {}: its request is unresolved (it expires in 48 hours)",
+                    name,
+                )
+            else:
+                delete_upload(self.key, name, files=self._files)
             part.unlink(missing_ok=True)
 
         return {"type": "audio", "uri": uri, "mime_type": SLICE_MIME}, cleanup

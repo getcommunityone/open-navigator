@@ -461,10 +461,11 @@ The comparison transcripts are used to:
   entry is `{"video_id": "openpublica:<id>", "media_url", "place", "state", "date", "minutes"}`, plus `fallback_url`
   (the government's Granicus or CivicClerk page) read only when archive.org has no copy.
   `llm.gemini.openpublica_audio` downloads only the audio, politely: the item's smallest MP3 derivative from the
-  archive.org metadata API, under the `open-navigator` name, one request at a time; a 403, or a second 429, stops.
+  archive.org metadata API, under the `open-navigator` name, one request at a time; a 403, or a second 429, stops
+  the whole batch. A file ffmpeg reads remotely is checked first (same 403/429 rule; an HTML page or JSON is refused).
   ffmpeg cuts it into the same 30-minute slices (mono 16 kHz MP3), each slice is uploaded through the Gemini Files
   API and sent as an `audio` input with the same prompt, output cap and cost accounting, and the upload and the local
-  audio are deleted when the run ends. The audio is billed at 32 tokens a second, so a slice's worst case uses that
+  audio are deleted when the run ends (an upload whose request is still unresolved is kept; it expires in 48 hours). The audio is billed at 32 tokens a second, so a slice's worst case uses that
   rate (`AUDIO_TOKENS_PER_SECOND`), not the 29 a second of a YouTube video. The YouTube path is unchanged.
   A simple duplicate guard reads a meeting once, until #3218's `meeting_key` matching replaces it. OpenPublica's
   dates are often wrong, so `python -m llm.gemini.openpublica_audio meetings --scores <side_vote_score.jsonl>
