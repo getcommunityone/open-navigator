@@ -484,3 +484,36 @@ def test_votes_given_as_a_dict_escalate():
     assert notes == ["votes is not a list (got dict)"]
     reasons = p2.check_answer(json.dumps(data), TURNS, SLUGS).needs_escalation()
     assert "votes is not a list (got dict)" in reasons
+
+
+def test_next_action_follows_one_rule():
+    from llm.claude import meeting_pass2 as p2
+
+    ok = p2.Pass2Check(parsed=True)
+    bad = p2.Pass2Check(parsed=True, summary_problems=["summary is required (title and text)"])
+    H, S = p2.DEFAULT_MODEL, p2.ESCALATION_MODEL
+
+    def a(model, check, retry=None, api=None):
+        return {"model": model, "check": check, "retry_reason": retry, "api_error": api}
+
+    assert p2.next_action([a(H, ok)]) == ("done", None)
+    assert p2.next_action([a(H, bad)]) == ("escalate", S)
+    assert p2.next_action([a(H, bad)], no_escalate=True) == ("done", None)
+    assert p2.next_action([a(S, bad)]) == ("done", None)
+    assert p2.next_action([a(H, p2.Pass2Check(parsed=False), retry="network")]) == ("retry", H)
+    assert p2.next_action([a(H, p2.Pass2Check(parsed=False), "network"), a(H, p2.Pass2Check(parsed=False), "network")]) == ("stop", None)
+    assert p2.next_action([a(H, p2.Pass2Check(parsed=False), "network"), a(H, bad)]) == ("escalate", S)
+    assert p2.next_action([a(H, p2.Pass2Check(parsed=False), api="BadRequestError: credit")]) == ("stop", None)
+    # a transport failure on Sonnet is retried on Sonnet
+    assert p2.next_action([a(H, bad), a(S, p2.Pass2Check(parsed=False), "network")]) == ("retry", S)
+
+
+def test_only_transport_empty_and_unparseable_replies_are_retried():
+    from llm.claude import meeting_pass2 as p2
+
+    unparsed = p2.check_answer("no json here", [], set())
+    assert unparsed.unparseable and p2.retry_reason(unparsed, transport_error=False) == p2.RETRY_UNPARSEABLE
+    assert p2.retry_reason(p2.Pass2Check(parsed=False), transport_error=True) == p2.RETRY_NETWORK
+    assert p2.retry_reason(p2.Pass2Check(parsed=False), transport_error=False, empty=True) == p2.RETRY_EMPTY
+    shape = p2.check_answer('{"sides": 5, "votes": [1]}', [], set())
+    assert p2.retry_reason(shape, transport_error=False) is None

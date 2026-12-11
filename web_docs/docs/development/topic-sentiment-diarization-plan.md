@@ -547,6 +547,47 @@ The comparison transcripts are used to:
   stored Pass 1 transcript is not paid for again.
 - **Pay once:** a new topic or sub-question later re-runs only Pass 2 on stored text.
 
+### Pass 2 cost levers (12-10, #3097)
+
+Over the 60 meetings read so far, Pass 2 cost $2.14 in Claude: 17 Sonnet re-reads cost $1.753 (82%), 60 Haiku reads
+$0.390. What the code now does about it:
+
+- **Retry before escalating.** A dropped connection, a timeout, an empty reply or a reply with no JSON in it is
+  repeated once on the same model. Only a reply that parsed and failed a content check (quote, speaker, outcome from the
+  votes, an orphan vote, the summary) goes to Sonnet. A second failure of the same kind stops the meeting for the
+  operator instead of escalating. Each retry is counted at its worst case under `--cap-usd`: the up-front worst case is
+  now Haiku and one retry plus Sonnet and one retry. Of the 17 Sonnet re-reads, **5 (29%) were for the call failing, not
+  the reading** (4 dropped streams, 1 reply with no JSON), $0.437 of the $1.753. Those become one more Haiku call
+  (about $0.006) each.
+- **Cached prefix.** The instructions and the 26 sub-questions are one system block marked `cache_control`; the
+  transcript, which never repeats, is not cached. It is small: about 1,700 tokens, 4.6% of a 38,000-token prompt, so a
+  read saves about $0.00016 a Haiku call. It is kept because it is free, but **the saving is negligible**; the
+  transcript is the cost. `cost_usd` prices cache reads and writes separately from `prices.yaml`
+  (`cache_write_usd_per_1m` is new: 1.25 times the input rate).
+- **Message Batches.** `analyze-batch --videos <file> --cap-usd <x>` sends Pass 2 for many stored transcripts as one
+  batch at half price, `collect-analyze-batch --batch-id <id>` checks the replies, writes the reports and submits
+  retries and escalations as the next batch. Each request's worst case (batch prices) is on disk before the batch
+  exists and counts in `spent_on_disk`; a follow-up whose worst case would pass the cap is not sent and its meeting is
+  finished with `stopped_at_cap`.
+- **Reasons are always recorded.** A Sonnet attempt's `escalation_reasons` is why it ran (the failed checks of the
+  attempt before it); 13 of the 17 had none (the Sonnet attempt's own checks passed). `attempts[]` also carries `kind`
+  (first, retry, escalation), `problems`, `retry_reason`, `cache_read_tokens` and `cache_write_tokens`.
+
+Estimated Claude cost per meeting, replayed on the 60 saved reports (output tokens derived from each reported cost; the
+retried meetings counted at one more Haiku call plus the measured chance, 22%, that a Haiku reply fails a content
+check):
+
+| Case | Per meeting | 292 Alabama meetings |
+| --- | --- | --- |
+| Before (reported, interactive) | $0.0357 | $10.43 |
+| New rule, interactive | $0.0311 | $9.08 |
+| New rule, batch | $0.0156 | $4.54 |
+
+The batch is the large lever (half price); the retry rule saves 13%; caching is about 0%. **The next lever is the
+content failures:** 12 of the 55 parsed Haiku replies (22%) failed a check and cost a Sonnet read each ($0.05 to $0.19).
+Most are `quoted sides failed the quote check (100%)`; a looser quote match, or asking Haiku again with the failed quotes
+listed, is cheaper than Sonnet and is not part of #3097.
+
 ### Cost per meeting and runs
 
 **Measured base (12-10):** Pass 1 on the 124-minute Athens meeting used 210,587 input and 33,970 output tokens, for
@@ -609,6 +650,8 @@ A gate that neither Gemini nor the text routes pass stays off the map.
   Claude Haiku 5.5, with code checks (quote verbatim and in the same speaker's turn, outcome derived from the votes)
   and one Sonnet 5.5 re-run when a check fails. It reads the 26 Tier 1 sub-questions from `tier1_subquestions()`.
 - `recheck`: re-runs the Pass 2 checks on saved Claude replies, sending nothing.
+- `analyze-batch` / `collect-analyze-batch` (#3097): Pass 2 for many stored transcripts through the Message Batches API
+  (see "Pass 2 cost levers" below).
 - `batch`: transcribe, compare and analyze a list of meetings under one cost cap. A rerun skips finished meetings and
   reuses saved slices, and the cap counts real spend already on disk.
 - `python -m llm.gemini.pass2_review` writes a review page of meeting moments with video links.

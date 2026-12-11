@@ -12,6 +12,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from llm.usage.calls import LLMCallUsage
+
 
 def _ant_config_dir() -> Path:
     """Where ``ant auth login`` keeps its profiles: ``$ANTHROPIC_CONFIG_DIR``, else ``~/.config/anthropic``."""
@@ -66,7 +68,8 @@ def _input_token_total(usage: Any) -> tuple[int | None, int]:
 
     The API reports uncached, cache-read and cache-write input separately; the usage report prices
     "input minus cached" at the input rate, so the total is what it needs. Cache writes cost a
-    little more than plain input and are counted as plain input here (the chat does not cache)."""
+    little more than plain input and are counted as plain input by the usage report; the Pass 2 cost
+    (``meeting_pass2.cost_usd``) prices them separately from :class:`ClaudeUsage`."""
     if usage is None:
         return None, 0
     plain = getattr(usage, "input_tokens", None)
@@ -75,6 +78,10 @@ def _input_token_total(usage: Any) -> tuple[int | None, int]:
     cached = int(getattr(usage, "cache_read_input_tokens", 0) or 0)
     written = int(getattr(usage, "cache_creation_input_tokens", 0) or 0)
     return int(plain) + cached + written, cached
+
+
+def _cache_write_tokens(usage: Any) -> int:
+    return int(getattr(usage, "cache_creation_input_tokens", 0) or 0) if usage is not None else 0
 
 
 def call_claude_text(
@@ -164,6 +171,16 @@ class ClaudeCountTokensError(RuntimeError):
     """``count_tokens`` failed, so the long-prompt guard could not run; the call is not sent blind."""
 
 
+@dataclass
+class ClaudeUsage(LLMCallUsage):
+    """An ``LLMCallUsage`` that also keeps the tokens written to the prompt cache (#3097).
+
+    ``input_token_count`` is all input (plain + cache read + cache write) and ``cached_input_token_count`` the cache
+    reads, as the usage log expects; ``cache_write_token_count`` lets the cost price the writes at their own rate."""
+
+    cache_write_token_count: int | None = None
+
+
 @dataclass(frozen=True)
 class ClaudeAnalysisResult:
     """Thinking-free answer text, the billed token counts and why generation stopped."""
@@ -197,27 +214,26 @@ def claude_max_prompt_tokens(value: str | None = None) -> int:
     return limit
 
 
-def _usage_row(usage: Any) -> Any:
+def _usage_row(usage: Any) -> ClaudeUsage:
     """The API's usage as an ``LLMCallUsage``.
 
     Thinking tokens are billed as output and are already inside ``output_tokens``; the API does not
     split them out, so ``thinking_token_count`` stays ``None`` rather than a guessed split."""
-    from llm.usage.calls import LLMCallUsage
-
     total_in, cached = _input_token_total(usage)
     out = getattr(usage, "output_tokens", None) if usage is not None else None
     out = int(out) if out is not None else None
-    return LLMCallUsage(
+    return ClaudeUsage(
         input_token_count=total_in,
         cached_input_token_count=cached if total_in is not None else None,
         output_token_count=out,
         thinking_token_count=None,
         total_token_count=(total_in + out) if total_in is not None and out is not None else None,
+        cache_write_token_count=_cache_write_tokens(usage) if total_in is not None else None,
     )
 
 
 def guard_prompt_length(
-    client: Any, *, model: str, system: str, user_text: str, max_prompt_tokens: int
+    client: Any, *, model: str, system: str | list[dict[str, Any]], user_text: str, max_prompt_tokens: int
 ) -> int | None:
     """Count the prompt and raise ``ClaudePromptTooLongError`` when it is over the limit.
 
@@ -235,7 +251,7 @@ def guard_prompt_length(
         tokens = int(counted.input_tokens)
     except anthropic.APIError:
         raise
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         raise ClaudeCountTokensError(f"could not count prompt tokens: {exc}") from exc
     if tokens > max_prompt_tokens:
         raise ClaudePromptTooLongError(tokens, max_prompt_tokens)
@@ -245,7 +261,7 @@ def guard_prompt_length(
 def call_claude_analysis(
     *,
     model: str,
-    system: str,
+    system: str | list[dict[str, Any]],
     user_text: str,
     max_tokens: int = DEFAULT_ANALYSIS_MAX_TOKENS,
     effort: str | None = None,
@@ -254,6 +270,10 @@ def call_claude_analysis(
     client: Any,
 ) -> ClaudeAnalysisResult:
     """One streamed request for the transcript analysis; a single attempt (the caller retries).
+
+    ``system`` is a string or a list of content blocks; a block carrying ``cache_control`` makes everything up to it
+    a cached prefix (Pass 2 caches its fixed instructions this way and passes ``cache=False``, so the meeting's own
+    transcript, which never repeats, is not written to the cache at a premium).
 
     Sends no sampling parameters, no ``thinking`` block and no prefill: Claude models reject them.
     ``effort`` and ``max_prompt_tokens`` default to ``CLAUDE_EFFORT`` / ``CLAUDE_MAX_PROMPT_TOKENS``,
