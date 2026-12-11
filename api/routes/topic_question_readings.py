@@ -213,7 +213,7 @@ _FOUND_SQL = """
 """
 
 # The quotes behind the counts: public speakers' for and against sides on the question ($3; under all, on any of the
-# topic's questions, $4), served text only, at most QUOTES_PER_AREA per area, newest load first.
+# topic's questions, $4), served text only, at most QUOTES_PER_AREA per area, ordered by meeting and second.
 _QUOTES_SQL = (
     """
     WITH s AS (
