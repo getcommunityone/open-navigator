@@ -75,6 +75,11 @@ class UpcomingItem(BaseModel):
     #: hosted_by_org: the nonprofit hosting the event (#1347).
     host_org_name: str | None = None
     host_master_org_id: str | None = None
+    #: The place's row in ``public.jurisdictions`` and its coordinates, so a map can place the item by id instead of
+    #: by name (#2046). ``null`` when the item has no matched jurisdiction; coordinates are never guessed.
+    jurisdiction_id: str | None = None
+    latitude: float | None = None
+    longitude: float | None = None
 
 
 class PendingBill(BaseModel):
@@ -124,8 +129,10 @@ class TopicUpcoming(BaseModel):
 _ITEMS_SQL = """
     SELECT u.topic_upcoming_id, u.topic_id, u.kind, u.match_basis, u.item_date, u.item_time, u.jurisdiction_name,
            u.state_code, u.state, u.body_name, u.title, u.location, u.source_url, u.source_label, u.matched_text,
-           u.prior_meeting_date, u.prior_url, u.tentative, u.host_org_name, u.host_master_org_id
+           u.prior_meeting_date, u.prior_url, u.tentative, u.host_org_name, u.host_master_org_id,
+           u.jurisdiction_id, j.latitude::float8 AS latitude, j.longitude::float8 AS longitude
     FROM topic_upcoming u
+    LEFT JOIN jurisdictions j ON j.jurisdiction_id = u.jurisdiction_id
     WHERE (u.topic_slug = $1::text OR u.topic_id::text = $1::text)
       AND u.item_date >= current_date
       AND ($2::text IS NULL OR u.state_code = $2::text)
@@ -224,6 +231,9 @@ def shape_items(rows: list[Any]) -> list[UpcomingItem]:
                 tentative=bool(r["tentative"]),
                 host_org_name=_get(r, "host_org_name"),
                 host_master_org_id=_get(r, "host_master_org_id"),
+                jurisdiction_id=_get(r, "jurisdiction_id"),
+                latitude=_get(r, "latitude"),
+                longitude=_get(r, "longitude"),
             )
         )
     return out

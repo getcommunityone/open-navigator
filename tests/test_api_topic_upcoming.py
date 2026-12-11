@@ -146,6 +146,28 @@ def test_hosted_by_org_event(monkeypatch) -> None:
     assert item["host_org_name"] == "Georgia Oral Health Coalition" and item["host_master_org_id"] == "m1"
 
 
+def test_items_carry_jurisdiction_id_and_coordinates(monkeypatch) -> None:
+    """#2046: a matched place gives its id and coordinates; an unmatched one gives nulls, never a guess."""
+    from decimal import Decimal
+
+    conn = _Conn(
+        counts=[_count("hearing", 2)],
+        items=[
+            _item(jurisdiction_id="jur-1", latitude=32.3668, longitude=-86.3),
+            _item(topic_upcoming_id="u2", jurisdiction_id=None, latitude=None, longitude=None),
+            _item(topic_upcoming_id="u3", jurisdiction_id="jur-3", latitude=Decimal("33.5"), longitude=Decimal("-86.8")),
+            _item(topic_upcoming_id="u4"),  # a row without the columns at all
+        ],
+    )
+    items = _get(monkeypatch, conn, "/api/topics/data-centers/upcoming", {"state": "AL"}).json()["items"]
+    assert (items[0]["jurisdiction_id"], items[0]["latitude"], items[0]["longitude"]) == ("jur-1", 32.3668, -86.3)
+    assert (items[1]["jurisdiction_id"], items[1]["latitude"], items[1]["longitude"]) == (None, None, None)
+    assert (items[2]["latitude"], items[2]["longitude"]) == (33.5, -86.8)
+    assert (items[3]["jurisdiction_id"], items[3]["latitude"], items[3]["longitude"]) == (None, None, None)
+    sql = topic_upcoming._ITEMS_SQL
+    assert "LEFT JOIN jurisdictions j ON j.jurisdiction_id = u.jurisdiction_id" in sql
+
+
 def test_empty_state_offers_national(monkeypatch) -> None:
     conn = _Conn(counts=[], up_counts=[_count("meeting", 1)])
     body = _get(monkeypatch, conn, "/api/topics/water-fluoridation/upcoming", {"state": "GA"}).json()

@@ -17333,12 +17333,18 @@ export interface components {
             host_master_org_id?: string | null;
             /** Host Org Name */
             host_org_name?: string | null;
+            /** Jurisdiction Id */
+            jurisdiction_id?: string | null;
             /** Jurisdiction Name */
             jurisdiction_name?: string | null;
             /** Kind */
             kind: string;
+            /** Latitude */
+            latitude?: number | null;
             /** Location */
             location?: string | null;
+            /** Longitude */
+            longitude?: number | null;
             /** Match Basis */
             match_basis: string;
             /** Matched Text */
