@@ -8,6 +8,10 @@ import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { COUNTIES_ALBERS_TOPO, albersPoint, featAt, fetchTopo, toFeats, type Feat } from '../../lib/dotMatrix'
 import { fetchDataCenterPositions } from '../../api/dataCenters'
+import { countyFillWithLocations } from './locationsLayer'
+import { fetchDataCenterSites } from '../../api/dataCenters'
+import { activeSiteCount } from '../../utils/homeSignals'
+import { HOME_CARD_QUERY } from '../../utils/homeWindow'
 import { dataCenterSitePointsQuery } from '../stance/sitePointsQuery'
 import { fetchTopicPlaces, type TopicCompare, type TopicDivergence, type TopicSurveyMap, type TopicNeutral, type TopicSide } from '../../api/topics'
 import { STATE_FIPS_TO_CODE } from '../../utils/stateFips'
@@ -41,7 +45,7 @@ import { useMapCardSlot } from '../stance/MapCardSlot'
 import { splitCountyKey, withNoSideMeetings } from '../stance/countyMapKey'
 import { layerNote, ownLayer, parseLayer, resolveLayer, type PickableLayer } from '../stance/mapLayer'
 import { mergePositionPlaces, stateHasRecord } from '../stance/positionPlaces'
-import { STATE_BUBBLE_KEY, drawableSites, featCentre, siteCredit, siteKey, stateSiteBubbles, type MapSite } from '../stance/siteMarkers'
+import { STATE_BUBBLE_KEY, drawableSites, featCentre, noMapLocationLine, siteCredit, siteLayerKey, spreadBubbles, stateSiteBubbles, type MapSite } from '../stance/siteMarkers'
 import { OUTLINE_CREDIT } from '../stance/siteDetails'
 import { OUTLINE_KEY_LABEL, OUTLINE_STROKE } from '../stance/siteStreet'
 
@@ -281,6 +285,14 @@ export default function HomeShapeMap(p: Props) {
     ...dataCenterSitePointsQuery(),
     enabled: Boolean(p.siteLayer),
     select: (d) => drawableSites(d.items),
+  })
+  // #2792: the card's own count (same query key as the home card), to say how many sites aren't shown on the map.
+  const cardSites = useQuery({
+    queryKey: ['data-center-sites-count', mapState ?? ''],
+    queryFn: () => fetchDataCenterSites({ state: mapState ?? undefined, limit: 1 }),
+    staleTime: 10 * 60_000,
+    enabled: Boolean(p.siteLayer),
+    ...HOME_CARD_QUERY,
   })
   const warm = useCallback(
     (code: string) => warmStateMap(qc, { topicId, side: p.side, proposition: p.proposition }, code),
@@ -715,7 +727,8 @@ export default function HomeShapeMap(p: Props) {
   const sharesOf = (keep: (id: string) => boolean) => [...(countyShares ?? new Map<string, AreaShare>())].filter(([id]) => keep(id)).map(([, sh]) => sh)
   const allCountyScale = shareOn ? shareScale(sharesOf(() => true)) : null
   const noSideScale = shareOn ? shareScale(sharesOf((id) => isSideless(fills.get(id)))) : null
-  const countyFill = (id: string): string =>
+  const countyFill = (id: string): string => countyFillWithLocations(showSites, () => commentCountyFill(id))
+  const commentCountyFill = (id: string): string =>
     // #3195: a votes or divergence county is the layer's colour, else the plain base (no meetings shading under it). The layer
     // reads only the reads, so it doesn't wait for the places (the meeting counts) to load.
     paint
@@ -736,9 +749,11 @@ export default function HomeShapeMap(p: Props) {
       : stateShareOn ? shareKey(subject, { ramp: MEETINGS_RAMP, plain: [...featByCode.keys()].some((c) => c && nationalMeetingsFill(c) === MEETINGS_NONE) }) : meetingsKey(subject, maxMeetings)
   // #3202: true when a meetings ramp is drawn by the raw count (no recorded-meeting totals served for the scope).
   const rampCounted = mapState ? (mode === 'meetings' || mode === 'counties') && !shareOn : meetingsView && !stateShareOn
+  const frameW = target[2]
+  const bunit = frameW / Math.max(240, drawnW || 640)
   const nationalPlain = showSites && !mapState
   const siteMarks = showSites ? siteList.flatMap((site) => { const pt = albersPoint(site.longitude, site.latitude); return pt ? [{ site, x: pt[0], y: pt[1] }] : [] }) : []
-  const siteBubbles = nationalPlain ? stateSiteBubbles(siteMarks.map((m) => m.site), (c) => { const f = featByCode.get(c); return f ? featCentre(f) : null }, 12) : []
+  const siteBubbles = nationalPlain ? spreadBubbles(stateSiteBubbles(siteMarks.map((m) => m.site), (c) => { const f = featByCode.get(c); return f ? featCentre(f) : null }, 12), 1) : []
   const fullKey0: LegendItem[] = p.positionReading
     ? countyReadingKey({ divergence: p.positionReading.divergence, question: p.positionReading.question, restrict, colourWords: p.positionReading.colourWords })
     : countyReadingKey({ restrict })
@@ -746,7 +761,7 @@ export default function HomeShapeMap(p: Props) {
   const fullKey: LegendItem[] = p.reads && mapState && mode === 'counties' ? readsDrawnKey(fullKey0, new Set(countyFeats.map((f) => countyFill(f.id))), restrict) : fullKey0
   const anySide = Boolean(p.positionReading) || (stance ?? []).some((s) => speakersOf(s) > 0)
   const focusKey: LegendItem[] = mine && !showSites ? [{ key: 'focus', label: `${p.scopeCity}’s county`, color: '#0f172a', shape: 'box' }] : []
-  const { key: baseLegend, reading: readingKey } = paint && !showSites ? { key: [...focusKey, ...paint.legend], reading: [] as LegendItem[] } : meetingsView ? { key: [...focusKey, ...meetingsViewKey()], reading: [] as LegendItem[] } : nationalPlain ? { key: siteBubbles.length ? [STATE_BUBBLE_KEY] : [], reading: [] as LegendItem[] } : showSites ? { key: siteKey(siteMarks.map((m) => m.site)), reading: [] as LegendItem[] } : withNoSideMeetings(splitCountyKey([...focusKey, ...fullKey], anySide), mapState && mode === 'counties' ? (shareOn ? shareKey(subject, { plain: countyPlainDrawn((id) => isSideless(fills.get(id))) }) : meetingsNoSideKey(subject, noSideMax)) : [])
+  const { key: baseLegend, reading: readingKey } = paint && !showSites ? { key: [...focusKey, ...paint.legend], reading: [] as LegendItem[] } : meetingsView ? { key: [...focusKey, ...meetingsViewKey()], reading: [] as LegendItem[] } : nationalPlain ? { key: siteBubbles.length ? [STATE_BUBBLE_KEY] : [], reading: [] as LegendItem[] } : showSites ? { key: siteLayerKey(siteMarks, (mapState ? bunit * 7 : 5) * (mapState ? 3 : 5.2)), reading: [] as LegendItem[] } : withNoSideMeetings(splitCountyKey([...focusKey, ...fullKey], anySide), mapState && mode === 'counties' ? (shareOn ? shareKey(subject, { plain: countyPlainDrawn((id) => isSideless(fills.get(id))) }) : meetingsNoSideKey(subject, noSideMax)) : [])
   // #2563: on the street drill the key gains the building outline once one is drawn (never before: no colour without data).
   const legend: LegendItem[] = street && outlineCount > 0 ? [...baseLegend, { key: 'site-outline', label: OUTLINE_KEY_LABEL, color: OUTLINE_STROKE, shape: 'box' }] : baseLegend
 
@@ -805,8 +820,6 @@ export default function HomeShapeMap(p: Props) {
   const sourceNote = mapState && mode !== 'loading' && mode !== 'meetings' && !showSites && !paint ? countySourceNote(stateName(mapState), fills) : null
   const missingSites = choice.missing === 'sites' ? layerNote(choice, mapState ? stateName(mapState) : null) : null
 
-  const frameW = target[2]
-  const bunit = frameW / Math.max(240, drawnW || 640)
   const labelSize = labelUnits(bunit * 12, frameW, drawnW, Math.max(12, MAP_MIN_LABEL_PX))
   // #2658: a drilled state's neighbours are context, drawn faint enough that their tint can't be read as the key's
   // "Lighter" swatch (0.3 drew Mississippi and Georgia in the same pink). They keep their colours (#2449).
@@ -1061,6 +1074,10 @@ export default function HomeShapeMap(p: Props) {
         </p>
       )}
       {missingSites && <p className="stance-note" data-layer-note="sites">{missingSites}</p>}
+      {showSites && sitePoints.data && cardSites.data && (() => {
+        const line = noMapLocationLine(mapState ? stateName(mapState) : 'the country', activeSiteCount(cardSites.data), siteList.length)
+        return line ? <p className="stance-note" data-site-no-location="">{line}</p> : null
+      })()}
       {siteMarks.length > 0 && <p className="stance-note" data-site-credit="">{siteCredit(siteMarks.map((m) => m.site))}</p>}
       {street && outlineCount > 0 && <p className="stance-note" data-outline-credit="">{OUTLINE_CREDIT}</p>}
       <details className="mt-1 text-xs text-stone-700">

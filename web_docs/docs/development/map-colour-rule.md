@@ -328,3 +328,10 @@ the menu `ReadsLayerMenu.tsx`.
 Alabama, data centers, 2026-12-11 (local warehouse): Public comments colours 3 counties; Official votes colours 8
 counties (11 votes passed, none failed, 1 put off in Birmingham); Officials vs. public colours 1 county (Jefferson: 2
 meetings where both took a side, the same side in 1, against the public in none); Survey is not offered (no measure).
+
+Locations layer (#2792): with Data center locations on, a drilled state draws its counties in one plain colour
+(`LOCATIONS_COUNTY_FILL`, the same grey as the meetings ramp's plain row) under the sites, never the comment colours. The
+key names every mark drawn, the numbered group circle included (`CLUSTER_KEY`, shown only when sites are grouped). The three
+statuses differ by shape and outline, not by new hues. Where the card's count (`/api/data-centers/sites`) is higher than the
+sites drawn (`/site-points`), one line under the map says how many aren't shown on the map (no map point, or not published); with either count missing it says
+nothing. National state circles that touch are moved apart (`spreadBubbles`).
