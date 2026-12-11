@@ -54,3 +54,9 @@ None.
 ## Verdict
 
 **approve-with-nits**
+
+## Coordinator review (overnight loop, 2026-12-11 03:5x CST)
+
+Took over after 60+ idle minutes. CI required checks were green on the previous head; bot verdict approve-with-nits, no blocking findings. Read the diff: the label-only canonicalScopeCity keeps queries on the city asked, falls back to the typed city until the timeline answers, and ignores a response for another state or level; tests cover each branch. Nit: DataStory passes its storyId as the timeline topic, which is fine while story ids match topic slugs.
+
+Coordinator verdict: approve-with-nits.
