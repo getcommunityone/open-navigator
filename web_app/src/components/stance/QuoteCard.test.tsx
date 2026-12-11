@@ -249,13 +249,13 @@ describe('QuoteCard speaker first (#2450, the map quote cards)', () => {
     expect(html).toContain('qcard--lead')
     expect(html.indexOf('qcard-lead-name')).toBeLessThan(html.indexOf('<blockquote'))
     expect(html.match(/Test P\./g)).toHaveLength(1)
-    expect(html).toContain('City Council · Testville, AL · May 7, 2026')
+    expect(html).toContain('Testville, AL · City Council · May 7, 2026')
     expect(html).toContain('Testville · 5 meetings')
   })
   it('says the record names no one, in one small line, and still gives place and date', () => {
     const html = renderToStaticMarkup(<QuoteCard compact speakerFirst place="Testville, AL" date="2026-05-07" quote="words" meeting="Council" />)
     expect(html).toContain('Speaker not named in the record')
-    expect(html).toContain('Council · Testville, AL · May 7, 2026')
+    expect(html).toContain('Testville, AL · Council · May 7, 2026')
     expect(html).not.toContain('qcard-lead-name')
   })
   it('a counts-only card has no speaker line', () => {
@@ -284,11 +284,12 @@ describe('QuoteCard layout="media-meta-quote" (#2609)', () => {
     const html = card()
     const at = (s: string) => html.indexOf(s)
     expect(html).toContain('data-layout="media-meta-quote"')
-    // Order: media, the place and count line, the meeting and date, the drill link, then the speaker and the quote.
+    // Order (#3057): media, the place, the meeting and date, the totals (secondary), the drill link, then the speaker and the quote.
     expect(at('hqdefault.jpg')).toBeGreaterThan(-1)
-    expect(at('hqdefault.jpg')).toBeLessThan(at('Mississippi · 119 meetings'))
-    expect(at('Mississippi · 119 meetings')).toBeLessThan(at('City Council · Testville, MS · May 7, 2026'))
-    expect(at('City Council · Testville, MS · May 7, 2026')).toBeLessThan(at('Click Mississippi'))
+    expect(at('hqdefault.jpg')).toBeLessThan(at('Testville, MS'))
+    expect(at('Testville, MS')).toBeLessThan(at('City Council · May 7, 2026'))
+    expect(at('City Council · May 7, 2026')).toBeLessThan(at('Mississippi · 119 meetings'))
+    expect(at('Mississippi · 119 meetings')).toBeLessThan(at('Click Mississippi'))
     expect(at('Click Mississippi')).toBeLessThan(at('Test F.:'))
     expect(at('Test F.:')).toBeLessThan(at('we came tonight'))
     // The quote is the API's whole passage, with no ellipsis added.
@@ -303,12 +304,50 @@ describe('QuoteCard layout="media-meta-quote" (#2609)', () => {
     expect(html.indexOf('Speaker not named in the record:')).toBeLessThan(html.indexOf('we came tonight'))
   })
 
-  it('without the counts line, the place leads the details', () => {
+  it('without the counts line, the place leads the details and no totals are drawn (#3057)', () => {
     const html = card({ counts: null })
     expect(html.indexOf('Testville, MS')).toBeLessThan(html.indexOf('City Council · May 7, 2026'))
+    expect(html).not.toContain('data-counts')
+    expect(html).not.toContain('Mississippi · 119')
+  })
+
+  it('shows the role when the record has no name, and "not named" only with neither (#3057)', () => {
+    const roleOnly = card({ speakerName: null, role: 'Resident' })
+    expect(roleOnly).toContain('Resident:')
+    expect(roleOnly).not.toContain('Speaker not named in the record')
+    expect(card({ speakerName: 'Rob D.', role: 'Resident' })).toContain('Rob D. · Resident:')
+    expect(card({ speakerName: null, role: null })).toContain('Speaker not named in the record:')
+    expect(card({ speakerName: null, role: '  ' })).toContain('Speaker not named in the record:')
   })
 
   it('a card with no video keeps the stacked layout', () => {
     expect(card({ videoId: null })).not.toContain('data-layout="media-meta-quote"')
+  })
+})
+
+// Test-only wording: nothing here is served by the app.
+describe('QuoteCard map hover card without a video (#3057)', () => {
+  const card = (o: Partial<Parameters<typeof QuoteCard>[0]> = {}) =>
+    renderToStaticMarkup(<QuoteCard compact speakerFirst place="Testville, MS" date="2026-05-07" meeting="City Council" quote="a passage" {...o} />)
+
+  it('leads with the place, the meeting and the date on one line, then the speaker and the quote', () => {
+    const html = card({ speakerName: 'Rob D.' })
+    const at = (s: string) => html.indexOf(s)
+    expect(at('Testville, MS · City Council · May 7, 2026')).toBeGreaterThan(-1)
+    expect(at('Testville, MS · City Council · May 7, 2026')).toBeLessThan(at('Rob D.'))
+    expect(at('Rob D.')).toBeLessThan(at('a passage'))
+    // Said once: it no longer repeats under the quote.
+    expect(html.split('May 7, 2026').length).toBe(2)
+    expect(html).not.toContain('data-counts')
+  })
+
+  it('a role with no name leads the quote instead of "not named"', () => {
+    const html = card({ role: 'Council member' })
+    expect(html).toContain('Council member')
+    expect(html).not.toContain('Speaker not named in the record')
+  })
+
+  it('a quote with neither name nor role says it was not named', () => {
+    expect(card()).toContain('Speaker not named in the record')
   })
 })

@@ -285,7 +285,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
         startSeconds: m.start_seconds ?? null,
         // Only when the record attributes the quoted words to a person (#1124): "First L." and the recorded role.
         speakerName: m.speaker_display_name ?? null,
-        role: m.speaker_display_name ? (m.speaker_role ?? null) : null,
+        role: m.speaker_role ?? null,
         summary: m.meeting_summary ?? null,
         analysisUrl: scopedMeetingHref(m.meeting_url, { state: stateCode ?? null, city: scope.city }),
         relatedBills: m.related_bills ?? null,

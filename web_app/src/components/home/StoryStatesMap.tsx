@@ -53,7 +53,7 @@ import { useFingerPress } from '../../hooks/useFingerPress'
 import { isCurrentPage } from '../../utils/currentPage'
 import { useMapKeyboard, westToEast } from '../../hooks/useMapKeyboard'
 import { STANCE_ORDER, bandSides, speakersOf, stanceCount, type Stance, type StanceCounts } from '../../utils/boxSplit'
-import { quoteForTile } from './quoteForTile'
+import { preferSpoken, quoteForTile, sameQuoteRun } from './quoteForTile'
 import { layoutHoverBadge } from '../../utils/mapHoverBadge'
 import { missingLegend, SPLIT_NOTE, type TopicPositions } from '../../utils/topicPositions'
 import { pickInsight, type InsightInput } from '../../utils/chartInsight'
@@ -663,7 +663,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   // The card (#1277, #2610): a state's tiles, west to east, are divided among its real passages in contiguous runs, so
   // moving across the state moves through its quotes, a small move keeps the recording playing, and the same tile always
   // shows the same quote. Desktop only.
-  const quote = !touch && shown && shownCode ? quoteForTile(quotes?.get(shownCode) ?? [], shown.rank, shown.stateCount) : undefined
+  const quote = !touch && shown && shownCode ? quoteForTile(preferSpoken(quotes?.get(shownCode) ?? []), shown.rank, shown.stateCount) : undefined
   const shownFeat = shownCode ? grid.feats.find((f) => STATE_FIPS_TO_CODE[f.id] === shownCode) : undefined
   // Autoplay only for the mouse, and not for a reader who asked for less motion or data: then the still image and a play button.
   const inlineVideo = keyNav.keyed || prefersStillMedia() ? 'click' : 'autoplay'
@@ -744,7 +744,8 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
           className="map-hover-card"
           compact
           speakerFirst
-          counts={cardCounts}
+          // #3057: a card with a quote leads with that meeting; the state's totals are the KPI row and the line under the map.
+          counts={null}
           inlineVideo={inlineVideo}
           place={quote.place}
           date={quote.date}
@@ -847,6 +848,11 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
       keyNav.pointed()
       const c = boxes[i]?.code
       if (c) onStateHover?.(c)
+      // #3057: a move to another tile of the same state and quote run changes nothing the card shows, so it does not re-render
+      // the map (each hover redrew all 2,240 boxes and took 100 to 300 ms).
+      const here = hover != null ? boxes[hover] : undefined
+      const next = boxes[i]
+      if (here && next && here.code && sameQuoteRun(quotes?.get(here.code)?.length ?? 0, here, next)) return
       setHover(i)
     },
     pick: onBox,

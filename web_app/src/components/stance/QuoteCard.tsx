@@ -172,11 +172,19 @@ export default function QuoteCard({
   // A speaker is on the card when the record names one, a side, or a role; the chips then always show (a role that is not
   // on record says so).
   const hasSpeaker = Boolean(name || side || roleChip.kind !== 'unknown')
+  // #3057: who said it, in the words the record has: the name as served ("First L.", then the role), else the role alone
+  // ("Resident"); "not named" is for a quote with neither.
+  const roleText = (role ?? '').trim()
+  const leadLabel = name ? (roleText ? `${name} · ${roleText}` : name) : roleText || null
   const line = item ? `On: ${item}` : null
   // Name, place and date as one line (#1675); the compact map card puts the meeting's title first, after the name.
   const placeLine = [compact ? meeting : null, place, when, from].filter(Boolean).join(' · ')
   // Speaker first (#2450): the line under the quote is where and when (the full card adds the meeting); the name leads.
   const leadPlace = compact ? placeLine : [where, meeting].filter(Boolean).join(' · ')
+  // #3057: the map hover card with a quote leads with the meeting (place, then the meeting and date), then the speaker and the
+  // quote; the place and date used to follow the quote.
+  const headFirst = compact && speakerFirst && Boolean(quote.trim())
+  const headLine = [place, meeting, when, from].filter(Boolean).join(' · ')
   const showImage = variant === 'card' && Boolean(videoId)
   const label = playLabel(startSeconds)
   const summaryShown = compact ? null : aiSummary(summary)
@@ -199,6 +207,28 @@ export default function QuoteCard({
           ? youtubeEmbedUrl(videoId, startSeconds)
           : null
       : null
+  // #3057: the autoplay player is loaded once and then switched to the next passage in place (YouTube IFrame API
+  // `loadVideoById` through postMessage, as the sound control does), never remounted: a new iframe cost a full player load on
+  // every tile. Until the player has loaded, a change still takes a new iframe (a command sent too early is lost).
+  const live = useRef<{ src: string; key: string | null; ready: boolean } | null>(null)
+  if (inlineVideo !== 'autoplay' || !embed) live.current = null
+  else if (!live.current || !live.current.ready) live.current = { src: embed, key: videoKey, ready: false }
+  const embedSrc = live.current?.src ?? embed
+  useEffect(() => {
+    const l = live.current
+    if (!l || !l.ready || l.key === videoKey || !videoId) return
+    l.key = videoKey
+    const start = startSeconds != null && Number.isFinite(startSeconds) && startSeconds > 0 ? Math.floor(startSeconds) : 0
+    frame.current?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func: 'loadVideoById', args: [{ videoId, startSeconds: start }] }), '*')
+  }, [videoKey, videoId, startSeconds])
+  const onFrameLoad = () => {
+    const l = live.current
+    if (!l || l.ready) return
+    // The player needs a moment after the frame loads before it takes commands.
+    window.setTimeout(() => {
+      if (live.current === l) l.ready = true
+    }, 400)
+  }
   const media = showImage ? (
     <>
       <img src={`https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`} alt={`Recording of the ${place} meeting`} loading="lazy" />
@@ -217,8 +247,9 @@ export default function QuoteCard({
             <div className="qcard-media qcard-media--embed">
               <iframe
                 ref={frame}
-                key={embed}
-                src={embed}
+                key={embedSrc}
+                src={embedSrc ?? undefined}
+                onLoad={onFrameLoad}
                 title={`Recording of the ${place} meeting${startSeconds ? `, from ${clockTime(startSeconds)}` : ''}`}
                 allow="autoplay; encrypted-media; picture-in-picture"
                 allowFullScreen
@@ -245,27 +276,32 @@ export default function QuoteCard({
   if (layout === 'media-meta-quote' && showImage) {
     // #2609: the details beside the video (the place's counts, else the place; the meeting, place and date; the drill link),
     // then the speaker and the passage in full under both. The quote is never cut here: it is as long as the API serves it.
-    const details = [meeting, counts?.trim() ? place : null, when].filter(Boolean).join(' · ')
+    // #3057: the meeting leads (place, then the meeting and date); the place's totals, when the caller gives them, come after
+    // and never replace it.
+    const details = [meeting, when].filter(Boolean).join(' · ')
     return (
       <figure className={`qcard qcard--${variant} qcard--mmq${className ? ` ${className}` : ''}`} style={style} data-layout="media-meta-quote">
         <div className="qcard-mmq-top">
           {mediaNode}
           <div className="qcard-mmq-meta">
-            {counts?.trim() ? (
-              <p className="qcard-counts" data-counts="">
-                {counts.trim()}
+            {place && (
+              <p className="qcard-counts" data-place="">
+                {place}
               </p>
-            ) : (
-              place && <p className="qcard-counts">{place}</p>
             )}
             {details && <p className="qcard-where qcard-attrib">{details}</p>}
+            {counts?.trim() && (
+              <p className="qcard-where qcard-attrib" data-counts="">
+                {counts.trim()}
+              </p>
+            )}
             {children}
           </div>
         </div>
         {quote.trim() && (
           <blockquote className="qcard-mmq-quote" data-quote="">
-            <span className="qcard-mmq-speaker" data-lead={name ? '' : 'none'}>
-              {name ? `${name}:` : 'Speaker not named in the record:'}
+            <span className="qcard-mmq-speaker" data-lead={leadLabel ? '' : 'none'}>
+              {leadLabel ? `${leadLabel}:` : 'Speaker not named in the record:'}
             </span>{' '}
             {highlightSnippet(quote)}
           </blockquote>
@@ -286,11 +322,16 @@ export default function QuoteCard({
               {counts.trim()}
             </p>
           )}
+          {headFirst && headLine && (
+            <p className="qcard-counts" data-place="">
+              {headLine}
+            </p>
+          )}
           {speakerFirst && quote.trim() && (
-            name ? (
+            name || roleText ? (
               <p className="qcard-lead" data-lead="">
-                <span className="qcard-lead-name">{name}</span>
-                {role?.trim() && <span className="qcard-lead-role">{` · ${role.trim()}`}</span>}
+                {name ? <span className="qcard-lead-name">{name}</span> : <span className="qcard-lead-name">{roleText}</span>}
+                {name && roleText && <span className="qcard-lead-role">{` · ${roleText}`}</span>}
               </p>
             ) : (
               <p className="qcard-lead qcard-lead--none" data-lead="none">
@@ -312,7 +353,7 @@ export default function QuoteCard({
               </span>
             </blockquote>
           )}
-          {speakerFirst && !hasSpeaker && quote.trim() && leadPlace && (
+          {!headFirst && speakerFirst && !hasSpeaker && quote.trim() && leadPlace && (
             <p className="qcard-where qcard-attrib">{leadPlace}</p>
           )}
           {hasSpeaker && (
@@ -330,7 +371,7 @@ export default function QuoteCard({
                 )}
               </span>
               {speakerFirst ? (
-                leadPlace && (
+                !headFirst && leadPlace && (
                   <p className="qcard-where qcard-attrib">{leadPlace}</p>
                 )
               ) : (
