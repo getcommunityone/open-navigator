@@ -52,3 +52,13 @@ None from automated heuristics.
 ## Verdict
 
 **approve**
+
+## Coordinator review
+
+- The politeness rule still holds. Answers are grouped by host (lowercased, without `www.`), and each group goes through its own `Checker`, so no site gets two requests at once and the 1-second gap per host is kept. We still identify as `open-navigator`. At most 8 hosts are checked at once.
+- Errors: if a fetch inside one host group raises, `fut.result()` raises in `run_checks`, and `run_checks_guarded` logs it, as before. Any other host group that is still running finishes and saves its results before the pool closes.
+- DB: each result opens its own short connection, as before, so threads share no connection.
+- Tests: the new test checks the per-host peak (1) and that more than one host runs at once. The package and API lookup tests pass (31).
+- Docs no longer promise a time for a batch until we've measured one.
+
+Verdict: approve.
