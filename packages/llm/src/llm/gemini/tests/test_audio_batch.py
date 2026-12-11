@@ -1,0 +1,190 @@
+"""Offline tests for Pass 1 through the Gemini Batch API (#3098): fakes only, no network, no paid call."""
+
+import argparse
+import json
+from types import SimpleNamespace
+
+import pytest
+from llm.gemini import audio_batch as ab
+from llm.gemini import audio_extract as ae
+from llm.gemini import batch_backlog as bb
+
+MEETINGS = [
+    {"video_id": "vidA", "place": "Athens", "state": "AL", "date": "2026-04-27", "minutes": 60},
+    {"video_id": "vidB", "place": "Athens", "state": "AL", "date": "2026-05-04", "minutes": 30},
+]
+
+
+class FakeClient:
+    def __init__(self, state="JOB_STATE_SUCCEEDED", results=b""):
+        self.state, self.results, self.created = state, results, []
+        self.batches = SimpleNamespace(get=self._get)
+        self.files = SimpleNamespace(download=lambda file: self.results)
+
+    def _get(self, name):
+        return SimpleNamespace(name=name, state=SimpleNamespace(name=self.state), dest=SimpleNamespace(file_name="files/out"))
+
+
+@pytest.fixture()
+def env(tmp_path, monkeypatch):
+    monkeypatch.setattr(ae, "_cache_dir", lambda vid: (tmp_path / "videos" / vid).mkdir(parents=True, exist_ok=True) or tmp_path / "videos" / vid)
+    monkeypatch.setattr(ab, "jobs_dir", lambda: tmp_path)
+    client = FakeClient()
+
+    def create_job(c, requests_file, *, model, display_name):
+        client.created.append((model, display_name, requests_file.read_text().splitlines()))
+        return SimpleNamespace(name="batches/fake-1")
+
+    monkeypatch.setattr(bb, "create_job", create_job)
+    monkeypatch.setattr(ab, "_client", lambda key: client)
+    monkeypatch.setattr("llm.usage.calls.record_llm_call", lambda **kw: None)
+    return client
+
+
+def _submit(tmp_path, cap, dry=False, meetings=MEETINGS):
+    f = tmp_path / "meetings.json"
+    f.write_text(json.dumps(meetings))
+    ns = argparse.Namespace(meetings=str(f), cap_usd=cap, key="GEMINI_API_KEY_1", slice_minutes=30, dry_run=dry)
+    return ab.run_submit(ns)
+
+
+def _result_line(key, text="00:05 | S1 | official | - | Hello.", video=28.3, out=9000, secs=1800):
+    n = int(secs * video)
+    return json.dumps({
+        "key": key,
+        "response": {
+            "candidates": [{"content": {"parts": [{"text": text}]}, "finishReason": "STOP"}],
+            "usageMetadata": {
+                "promptTokenCount": n + 228, "candidatesTokenCount": out,
+                "promptTokensDetails": [{"modality": "VIDEO", "tokenCount": n}, {"modality": "TEXT", "tokenCount": 228}],
+            },
+        },
+    })
+
+
+def test_request_has_the_same_prompt_and_slice_as_transcribe():
+    m = MEETINGS[0]
+    line = ab.build_request(m, 1800, 3600, 32768)
+    parts = line["request"]["contents"][0]["parts"]
+    assert line["key"] == "vidA:1800"
+    assert parts[0]["file_data"]["file_uri"] == "https://www.youtube.com/watch?v=vidA"
+    assert parts[0]["video_metadata"] == {"fps": 0.05, "start_offset": "1800s", "end_offset": "3600s"}
+    assert parts[1]["text"] == ae.transcribe_prompt("Athens", "AL", "2026-04-27", None, 1800)
+    assert line["request"]["generation_config"] == {"max_output_tokens": 32768}
+
+
+def test_submit_refuses_without_a_sourced_batch_price(env, tmp_path, monkeypatch):
+    from llm.usage import prices
+
+    full = prices.load_prices()
+    stripped = {**full, "models": {**full["models"], ae.MODEL: {k: v for k, v in full["models"][ae.MODEL].items() if k != "batch"}}}
+    monkeypatch.setattr(prices, "load_prices", lambda *a, **k: stripped)
+    with pytest.raises(RuntimeError, match="no sourced batch price"):
+        _submit(tmp_path, 5.0)
+    assert env.created == []
+
+
+def test_batch_rates_are_half_the_interactive_ones():
+    i, b = ae.gemini_rates("interactive"), ae.gemini_rates("batch")
+    assert all(b[k] == pytest.approx(i[k] / 2) for k in i)
+
+
+def test_dry_run_writes_the_file_and_creates_no_job(env, tmp_path, capsys):
+    assert _submit(tmp_path, 5.0, dry=True) == 0
+    assert env.created == []
+    out = json.loads(capsys.readouterr().out)
+    assert out["slices"] == 3 and out["dry_run"] is True
+    assert not list(tmp_path.rglob("*-pending.json"))
+
+
+def test_submit_reserves_each_slice_at_the_batch_worst_case_before_the_job(env, tmp_path):
+    assert _submit(tmp_path, 5.0) == 0
+    (model, _, lines), = env.created
+    assert model == ae.MODEL and len(lines) == 3
+    worst = ae.slice_worst_usd(1800, ae.slice_max_output_tokens(1800), "batch")
+    assert ae.spent_on_disk(["vidA", "vidB"]) == pytest.approx(3 * worst, abs=1e-4)
+    assert worst < ae.slice_worst_usd(1800, ae.slice_max_output_tokens(1800))
+    assert len(list(tmp_path.rglob("*-batch-pending.json"))) == 3
+
+
+def test_cap_never_exceeded_a_meeting_is_sent_whole_or_left_out(env, tmp_path, capsys):
+    worst = ae.slice_worst_usd(1800, ae.slice_max_output_tokens(1800), "batch")
+    assert _submit(tmp_path, 2.5 * worst) == 0  # room for vidA's 2 slices, not vidB's third
+    (_, _, lines), = env.created
+    assert [json.loads(x)["key"] for x in lines] == ["vidA:0", "vidA:1800"]
+    assert ae.spent_on_disk(["vidA", "vidB"]) <= 2.5 * worst
+    assert _submit(tmp_path, 0.5 * worst) == 2  # nothing fits: nothing sent
+    assert len(env.created) == 1
+
+
+def test_saved_slices_are_reused_not_sent_again(env, tmp_path):
+    d = ae._cache_dir("vidB")
+    raw = {"id": "old", "status": "completed", "usage": {}, "steps": [{"type": "model_output", "content": [{"text": "00:01 | S1 | official | - | Hi."}]}]}
+    (d / "transcribe-X-00000-raw.json").write_text(json.dumps(raw))
+    assert _submit(tmp_path, 5.0) == 0
+    (_, _, lines), = env.created
+    assert [json.loads(x)["key"] for x in lines] == ["vidA:0", "vidA:1800"]
+
+
+def test_collect_saves_slices_settles_reservations_and_prices_at_the_batch_rate(env, tmp_path):
+    _submit(tmp_path, 5.0)
+    job = next(p for p in tmp_path.glob("*.json") if p.name != "meetings.json").stem
+    env.results = "\n".join(_result_line(k) for k in ("vidA:0", "vidA:1800", "vidB:0")).encode()
+    assert ab.run_collect(argparse.Namespace(job=job)) == 0
+    assert not list(tmp_path.rglob("*-batch-pending.json"))  # every reservation settled
+    manifest = json.loads((tmp_path / f"{job}.json").read_text())
+    assert set(manifest["results"].values()) == {"saved"}
+    assert set(manifest["stitched"]) == {"vidA", "vidB"}
+    usage = ab.normalize_usage(json.loads(_result_line("k"))["response"])
+    batch_cost = ae.gemini_usage_cost(usage, "batch")
+    assert batch_cost == pytest.approx(ae.gemini_usage_cost(usage, "interactive") / 2)
+    assert ae.spent_on_disk(["vidA", "vidB"]) == pytest.approx(3 * batch_cost, abs=1e-4)
+    assert ae.saved_slice(ae._cache_dir("vidA"), 1800) is not None
+    # collecting twice neither pays nor counts twice
+    assert ab.run_collect(argparse.Namespace(job=job)) == 0
+    assert ae.spent_on_disk(["vidA", "vidB"]) == pytest.approx(3 * batch_cost, abs=1e-4)
+
+
+def test_a_failed_slice_is_settled_and_leaves_the_meeting_unstitched(env, tmp_path):
+    _submit(tmp_path, 5.0)
+    job = next(p for p in tmp_path.glob("*.json") if p.name != "meetings.json").stem
+    bad = json.dumps({"key": "vidA:1800", "error": {"message": "video not accepted"}})
+    env.results = "\n".join([_result_line("vidA:0"), bad, _result_line("vidB:0")]).encode()
+    assert ab.run_collect(argparse.Namespace(job=job)) == 0
+    manifest = json.loads((tmp_path / f"{job}.json").read_text())
+    assert manifest["results"]["vidA:1800"].startswith("failed: video not accepted")
+    assert set(manifest["stitched"]) == {"vidB"}
+    assert not list(tmp_path.rglob("*-batch-pending.json"))
+
+
+def test_collect_waits_for_a_running_job_and_keeps_reservations_when_it_ends_without_results(env, tmp_path):
+    _submit(tmp_path, 5.0)
+    job = next(p for p in tmp_path.glob("*.json") if p.name != "meetings.json").stem
+    env.state = "JOB_STATE_RUNNING"
+    assert ab.run_collect(argparse.Namespace(job=job)) == 4
+    env.state = "JOB_STATE_EXPIRED"
+    before = ae.spent_on_disk(["vidA", "vidB"])
+    assert ab.run_collect(argparse.Namespace(job=job)) == 3
+    assert ae.spent_on_disk(["vidA", "vidB"]) == before > 0
+    assert len(list(tmp_path.rglob("*-batch-pending.json"))) == 3
+
+
+def test_a_refused_create_releases_the_reservations_but_a_dropped_one_keeps_them(env, tmp_path, monkeypatch):
+    class Refused(Exception):
+        code = 400
+
+    def refuse(*a, **k):
+        raise Refused("bad request")
+
+    monkeypatch.setattr(bb, "create_job", refuse)
+    with pytest.raises(Refused):
+        _submit(tmp_path, 5.0)
+    assert not list(tmp_path.rglob("*-batch-pending.json"))
+
+    def drop(*a, **k):
+        raise ConnectionError("dropped")
+
+    monkeypatch.setattr(bb, "create_job", drop)
+    with pytest.raises(ConnectionError):
+        _submit(tmp_path, 5.0)
+    assert len(list(tmp_path.rglob("*-batch-pending.json"))) == 3

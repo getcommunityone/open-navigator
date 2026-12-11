@@ -499,6 +499,16 @@ The comparison transcripts are used to:
 - **Cost:** measured $0.10 interactive for 124 minutes (210,587 in / 33,970 out) at the video rate; $0.15 with input
   at the audio rate (12-10 correction). Batch would be about half. Whether
   the Batch API accepts YouTube input with `processing.fps` is **unverified**: check it on the pilot's first batch.
+  The code is built (#3098): `python -m llm.gemini.audio_extract submit --meetings <file> --cap-usd <x>` and
+  `collect --job <id>` (`llm.gemini.audio_batch`) send the same 30-minute slices and prompt as `transcribe` through the
+  Batch API, in the `generateContent` shape (`file_data` URI plus `video_metadata` with `fps` and offsets). Each slice's
+  worst case at the batch rate is reserved on disk before the job exists, a collected reply is saved as
+  `transcribe-<stamp>-<start>-raw.json` with `api_mode: batch` (`spent_on_disk` prices it at the batch rate), and a job
+  that ends without results keeps its reservations. On the 199 slices of the 60 measured meetings, Pass 1 cost $6.76
+  interactive, so $3.38 at the batch rate (both rates in `prices.yaml`). **Verification run: waiting on the owner's
+  yes.** It sends 2 meetings (cap $0.20) and records here whether YouTube URL input is accepted in batch and what it
+  is billed. If accepted, `batch` switches to submit and collect by default; if not, this section says so and the code
+  stays interactive.
 
 ### Pass 2: analysis from the stored transcript (text only, no video)
 

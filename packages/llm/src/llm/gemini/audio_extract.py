@@ -21,7 +21,7 @@ meeting doesn't depend on one connection staying open (a synchronous 92-minute r
 parsed JSON under ``data/cache/gemini_audio/<video_id>/``, logs usage with ``llm.usage.calls.record_llm_call`` and
 prints tokens, cost and the checks. ``transcribe`` writes the verbatim turns in 30-minute slices, ``compare`` snaps
 them to the YouTube captions, and ``analyze`` (Pass 2, on Claude, ``llm.claude.meeting_pass2``) reads them for the
-summary, votes and quoted sides. ``submit``, ``collect`` and ``load`` (batch, bronze) come next in #3042.
+summary, votes and quoted sides. ``submit`` and ``collect`` send Pass 1 through the Batch API (``llm.gemini.audio_batch``, #3098); ``load`` (bronze) comes next in #3042.
 
 Every paid run needs the owner's yes and a cap (AGENTS.md "GPU and paid compute"). Full names stay in bronze and the
 cache; served data applies "First L." (AGENTS.md "Privacy and data ethics").
@@ -990,6 +990,23 @@ MM:SS | speaker label | role | name | text
 If you cannot hear any speech in the clip, write exactly: NO_AUDIO"""
 
 
+def transcribe_prompt(
+    place: str, state: str, date: str, roster: Sequence[str] | None, slice_seconds: int
+) -> str:
+    """The Pass 1 prompt for one slice; ``transcribe`` and the batch ``submit`` (``llm.gemini.audio_batch``) share it."""
+    return TRANSCRIBE_PROMPT.format(
+        place=place,
+        state=state,
+        date=date,
+        roster=", ".join(roster or []) or "none on file",
+        length=f"{slice_seconds // 60}:{slice_seconds % 60:02d}",
+    )
+
+
+def youtube_url(video_id: str) -> str:
+    return f"https://www.youtube.com/watch?v={video_id}"
+
+
 END_MARGIN_S = 300  # a refused last slice counts as "past the end" when speech reached this close to its start
 
 
@@ -1076,13 +1093,7 @@ def run_transcribe(ns: argparse.Namespace) -> int:
 
     for start in range(0, seconds, slice_len):
         end = min(start + slice_len, seconds)
-        prompt = TRANSCRIBE_PROMPT.format(
-            place=ns.place,
-            state=ns.state,
-            date=ns.date,
-            roster=", ".join(ns.roster or []) or "none on file",
-            length=f"{(end - start) // 60}:{(end - start) % 60:02d}",
-        )
+        prompt = transcribe_prompt(ns.place, ns.state, ns.date, ns.roster, end - start)
         body = {
             "model": MODEL,
             "background": True,
@@ -1090,7 +1101,7 @@ def run_transcribe(ns: argparse.Namespace) -> int:
             "input": [
                 {
                     "type": "video",
-                    "uri": f"https://www.youtube.com/watch?v={ns.video_id}",
+                    "uri": youtube_url(ns.video_id),
                     "processing": {
                         "type": "static",
                         "fps": FPS,
@@ -1386,7 +1397,9 @@ def spent_on_disk(video_ids: Sequence[str]) -> float:
             if key in seen or (f.name.endswith("-poll.json") and not raw.get("usage")):
                 continue
             seen.add(key)
-            total += gemini_usage_cost(raw.get("usage") or {})
+            # a reply collected from the Batch API is billed at the batch rate (``llm.gemini.audio_batch``)
+            mode = "batch" if raw.get("api_mode") == "batch" else "interactive"
+            total += gemini_usage_cost(raw.get("usage") or {}, mode)
         for f in out_dir.glob("pass2-*-report.json"):
             try:
                 rep = json.loads(f.read_text())
@@ -2572,7 +2585,22 @@ def main(argv: list[str] | None = None) -> int:
     )
     cb.add_argument("--batch-id", required=True)
     cb.add_argument("--cap-usd", type=float, default=None, help="default: the cap the batch was submitted with")
+    sb = sub.add_parser(
+        "submit",
+        help="pass 1 for many meetings through the Gemini Batch API (half price), under --cap-usd",
+    )
+    sb.add_argument("--meetings", required=True, help='JSON list of {"video_id","place","state","date","minutes"}')
+    sb.add_argument("--cap-usd", type=float, required=True)
+    sb.add_argument("--key", default="GEMINI_API_KEY_1", help="the job belongs to this key; collect uses the same one")
+    sb.add_argument("--slice-minutes", type=float, default=30)
+    sb.add_argument("--dry-run", action="store_true", help="write the request file and print the worst case; create no job")
+    cl = sub.add_parser("collect", help="collect an ended Pass 1 batch job: save each slice, settle its reservation")
+    cl.add_argument("--job", required=True, help="the job id printed by submit")
     ns = ap.parse_args(argv)
+    if ns.cmd in ("submit", "collect"):
+        from llm.gemini import audio_batch
+
+        return audio_batch.run_submit(ns) if ns.cmd == "submit" else audio_batch.run_collect(ns)
     if ns.cmd == "analyze-batch":
         return run_analyze_batch(ns)
     if ns.cmd == "collect-analyze-batch":
