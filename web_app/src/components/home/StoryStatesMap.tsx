@@ -251,13 +251,13 @@ const ZOOM_COLS = 44
 export { BOX_COLORS, STANCE_LABEL, PUBLIC_AGAINST_COLOR, PUBLIC_AGAINST_LABEL, DISAGREEMENT_LABEL, DISAGREEMENT_STROKE }
 /** States with meetings but no stance on record, light to dark by their real meeting count (#1103). */
 export { MEETING_GREYS }
-/** A state's fill on a map with no reading of sides (#1818): grey by its real meeting count, never a stance colour. */
 /** #3202, #3216: a state's hover line on a share map, the counts from `shareLine`. Null with nothing to say. */
 export const stateShareLine = (name: string, sh: AreaShare, subject: string): string | null => {
   const line = shareLine(sh, subject)
   return line ? `${name}: ${line}` : null
 }
 
+/** A state's fill on a map with no reading of sides (#1818): grey by its real meeting count, never a stance colour. */
 export const noSidesFill = (n: number, max: number): string => meetingColor(n, max, MEETING_GREYS, BOX_COLORS.meetings)
 
 /** An SVG path for a state's outline (albers coordinates, as drawn by us-atlas). */
