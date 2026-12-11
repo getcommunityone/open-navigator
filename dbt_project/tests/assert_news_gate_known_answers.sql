@@ -22,7 +22,12 @@ with cases (case_id, title, topic_slug, state_code, url, must_withhold) as (
     (18, 'Marion County Commission delays data center vote',                    'data-centers', 'AL', 'https://n.example/18', false),
     (19, 'John Walker arrested after data center vote',                         'data-centers', 'AL', 'https://n.example/19', true),
     (20, 'John Walker speaks against data center rezoning',                     'data-centers', 'AL', 'https://n.example/20', true),
-    (21, 'Walker County approves data center',                                  'data-centers', null, 'https://n.example/21', true)
+    (21, 'Walker County approves data center',                                  'data-centers', null, 'https://n.example/21', true),
+    (22, 'Jackson council approves data center',                                'data-centers', 'MS', 'https://n.example/22', false),
+    (23, 'Jackson Smith speaks at council',                                     'data-centers', 'MS', 'https://n.example/23', true),
+    (24, 'Jackson Smith arrested',                                              'data-centers', 'MS', 'https://n.example/24', true),
+    (25, 'Jackson council approves data center',                                'data-centers', null, 'https://n.example/25', true),
+    (26, 'Data center plan heads to City of Jackson planning vote',             'data-centers', 'MS', 'https://n.example/26', false)
 ),
 
 src as (
