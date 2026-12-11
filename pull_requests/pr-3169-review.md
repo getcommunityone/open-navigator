@@ -69,3 +69,9 @@ None.
 ## Verdict
 
 **approve-with-nits**
+
+## Coordinator review (overnight loop, 2026-12-11 03:5x CST)
+
+Took over after 60+ idle minutes. CI required checks were green on the previous head; bot verdict approve-with-nits, no blocking findings. Merged origin/main and resolved the map-colour-rule.md conflict by keeping both lines: #3161's link sentence and #3176's 'map's own count' wording for the ⓘ. Read the code: a quote with no video_id now gets no link instead of /meetings/video/undefined. Nit: the link is a plain <a href>, so it reloads the page; MeetingLink (#3149) would keep it in the app.
+
+Coordinator verdict: approve-with-nits.
