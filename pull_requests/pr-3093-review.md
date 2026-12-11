@@ -5,7 +5,7 @@ title: "docs(development): D12 in the topic maps plan covers kinds of body, not 
 author: jcbowyer
 reviewed_at: 2026-12-11
 reviewer: github-actions
-head_sha: 821403e10b5d356471d3c2ac4852dfda0557e5ba
+head_sha: 88a6392da52a2c41ec0ae0666c342e73f68d2ef9
 verdict: approve
 ---
 
@@ -18,11 +18,12 @@ Automated review (#648) for PR #3093 on `docs/3092-d12-body-kinds`. Heuristic ru
 
 ## Scope of Change
 
+- `pull_requests/pr-3093-review.md`
 - `web_docs/docs/development/topic-sentiment-diarization-plan.md`
 
 ## CI Status
 
-See the PR checks on `821403e10b5d`.
+See the PR checks on `88a6392da52a`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
