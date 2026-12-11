@@ -5,7 +5,7 @@ title: "feat(llm): Gemini tries free keys first each day, then paid (#3127)"
 author: jcbowyer
 reviewed_at: 2026-12-11
 reviewer: github-actions
-head_sha: 74a5c2a9ccc2971362a3fbf6d62c248268125fa8
+head_sha: 572a96a20f639e7bf3e4d47f97d394e247af1d20
 verdict: approve
 ---
 
@@ -27,11 +27,12 @@ Automated review (#648) for PR #3133 on `feat/3127-gemini-free-keys-first`. Heur
 - `packages/llm/src/llm/usage/calls.py`
 - `packages/llm/src/llm/usage/load_bronze.py`
 - `packages/llm/tests/test_usage.py`
+- `pull_requests/pr-3133-review.md`
 - `web_docs/docs/development/gemini-keys.md`
 
 ## CI Status
 
-See the PR checks on `74a5c2a9ccc2`.
+See the PR checks on `572a96a20f63`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
