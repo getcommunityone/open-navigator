@@ -21,7 +21,8 @@
     COUNTS: meetings_public_for / _against / _mixed are meetings where public speakers took that side only / the other
     side only / both. speakers_* count distinct (meeting, speaker) pairs, never people across meetings. asked_question
     sides are in neither. votes_passed / votes_failed are the meeting_reading_vote derived outcomes on items of the
-    topic; null on a sub-question row, which has no vote of its own.
+    topic; null on a sub-question row, which has no vote of its own. A vote on an item of a topic with no question in
+    topic_question is not counted and makes no row (#3167): every row's topic_id is in topic_question.
 
     PK : topic_place_reading_id = md5(topic_id|proposition_slug|jurisdiction_id)
     FK : topic_id -> civicsearch_topic; jurisdiction_id -> jurisdictions
@@ -131,6 +132,9 @@ vote as (
     from {{ ref('meeting_reading_vote') }} as v
     join read_meeting as m on m.video_id = v.video_id and m.prompt_version = v.prompt_version
     where v.topic_id is not null
+      -- #3167: as discussed below, only topics Pass 2 asks questions about; a vote on an item of any other topic
+      -- (Local taxation) is dropped here, or it alone would make a row whose meetings_read reads as measured
+      and v.topic_id in (select topic_id from {{ ref('topic_question') }})
     group by 1, 3
 ),
 

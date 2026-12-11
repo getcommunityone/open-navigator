@@ -331,10 +331,15 @@ models:
           - type: not_null
         tests: [unique, not_null]
       - name: topic_id
-        description: "Curated topic (FK to civicsearch_topic)."
+        description: "Curated topic (FK to civicsearch_topic); only topics with a question in topic_question (#3167)."
         data_type: integer
         constraints:
           - type: not_null
+        tests:
+          - relationships:
+              arguments:
+                to: ref('topic_question')
+                field: topic_id
       - name: proposition_slug
         description: "Sub-question slug, or all for the whole topic."
         data_type: text

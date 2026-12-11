@@ -46,11 +46,13 @@ schema:
     name: topic_id
     logicalType: integer
     physicalType: integer
-    description: Curated topic (FK to civicsearch_topic).
+    description: Curated topic (FK to civicsearch_topic); only topics with a question in topic_question (#3167).
     required: true
     relationships:
     - type: foreignKey
       to: civicsearch_topic.odcs.yaml#/schema/civicsearch_topic/properties/topic_id
+    - type: foreignKey
+      to: topic_question.odcs.yaml#/schema/topic_question/properties/topic_id
   - id: proposition_slug
     name: proposition_slug
     logicalType: string

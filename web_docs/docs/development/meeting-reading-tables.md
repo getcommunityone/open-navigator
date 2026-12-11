@@ -96,6 +96,11 @@ of `topic_place_reading` (20 of the 60 loaded on 2026-12-10).
 load and are not a period: do not rank or compare them as raw counts (CLAUDE.md, "Trends Are Shares").
 Votes are on the `all` row only. Where an item has two votes, the earlier one is kept.
 
+Rows exist only for topics Pass 2 asks questions about (`topic_question`). A vote on an item of any other topic is
+dropped from `topic_place_reading`, so it can't make a row whose `meetings_read` reads as measured when nothing was
+asked: before #3167, 12 votes under Local taxation (no questions) made 4 `all` rows in Alabama. A dbt `relationships`
+test asserts every `topic_id` is in `topic_question.topic_id`. The votes stay in `meeting_reading_vote`.
+
 ## Which topic a question belongs to (#3077)
 
 `topic_question` lists the sub-questions Pass 2 asks for the 7 Tier 1 topics, in order: Homelessness and shelters 5,
