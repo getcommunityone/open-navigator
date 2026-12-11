@@ -213,12 +213,6 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
 }
 
 /**
- * The drill-down line under the hero's buttons (#1176): says how to go deeper, so the reader knows the map is the way in.
- * The scope in effect is named by the title's place control (#1206; CLAUDE.md, scope label rule), so this line no longer
- * repeats it. It is also the slot the map's desktop hover card fills (#1277): the card replaces the line while a state is
- * hovered, and the slot keeps its height so the page doesn't jump.
- */
-/**
  * #3107: where the map's meeting counts go on a wide screen: the top of the left panel, above "What happens next" (national)
  * or the drilled numbers card. A phone has none, and the map keeps the counts as its own (hidden) title.
  */
@@ -226,6 +220,12 @@ export function HomeStoryKpiSlot({ slotRef }: { slotRef: (el: HTMLDivElement | n
   return <div className="map-kpi-slot" ref={slotRef} />
 }
 
+/**
+ * The drill-down line under the hero's buttons (#1176): says how to go deeper, so the reader knows the map is the way in.
+ * The scope in effect is named by the title's place control (#1206; CLAUDE.md, scope label rule), so this line no longer
+ * repeats it. It is also the slot the map's desktop hover card fills (#1277): the card replaces the line while a state is
+ * hovered, and the slot keeps its height so the page doesn't jump.
+ */
 export function HomeStoryDrill({ slotRef, hint }: { slotRef?: (el: HTMLDivElement | null) => void; hint?: string }) {
   return (
     <div className="map-card-slot" ref={slotRef}>
