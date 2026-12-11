@@ -55,3 +55,12 @@ None from automated heuristics.
 ## Verdict
 
 **approve**
+
+## Coordinator review
+
+- Privacy: a given name is excused only when it is part of a real city or town name of the story's state **and** that name sits in a place phrase. I removed "in" as a prefix, because "in Jackson Smith's yard" would have served a private person's headline. The withheld cases cover a person whose first name is also a city ("Jackson Smith …", four headlines), an unknown state, and a name that is not a place.
+- Parity: the prefix list (city of, town of), the suffix list (city, council, commission, mayor, board, police, schools, planning) and the letters-only normalisation are the same in `news_gate.sql` and `core_lib.privacy.news_gate`.
+- core-lib never queries the DB. The API caches place names per state for an hour, in one query per batch of missing states, reading `public.jurisdictions` (the governed layer). The test fake was updated so the existing route tests still pass.
+- Checks: 148 pytest passed; dbt `assert_news_gate_known_answers` PASS; no model run. The search leg is filed as #3258 (it withholds more, so it is safe).
+
+Verdict: approve.
