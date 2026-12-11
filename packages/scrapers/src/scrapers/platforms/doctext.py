@@ -303,6 +303,12 @@ ALTER TABLE {_TEXT_TABLE}
     ADD COLUMN IF NOT EXISTS source_length bigint;
 """
 
+# #2026 review: a re-read that fails (an error, or no readable text) never replaces text already read; the row keeps
+# its last good read and only the read time moves on, so tomorrow's run tries again.
+_KEEP_OLD = (
+    f"EXCLUDED.content IS NULL AND {_TEXT_TABLE}.content IS NOT NULL"
+)
+
 _UPSERT_WITH_SOURCE = f"""
 INSERT INTO {_TEXT_TABLE} (
     jurisdiction_id, census_geoid, state_code, url, url_sha256, doc_type,
@@ -311,14 +317,14 @@ INSERT INTO {_TEXT_TABLE} (
 ) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
 ON CONFLICT (jurisdiction_id, url_sha256) DO UPDATE SET
     meeting_date         = EXCLUDED.meeting_date,
-    content              = EXCLUDED.content,
-    content_length       = EXCLUDED.content_length,
-    word_count           = EXCLUDED.word_count,
-    page_count           = EXCLUDED.page_count,
-    extraction_method    = EXCLUDED.extraction_method,
-    source_etag          = EXCLUDED.source_etag,
-    source_last_modified = EXCLUDED.source_last_modified,
-    source_length        = EXCLUDED.source_length,
+    content              = CASE WHEN {_KEEP_OLD} THEN {_TEXT_TABLE}.content ELSE EXCLUDED.content END,
+    content_length       = CASE WHEN {_KEEP_OLD} THEN {_TEXT_TABLE}.content_length ELSE EXCLUDED.content_length END,
+    word_count           = CASE WHEN {_KEEP_OLD} THEN {_TEXT_TABLE}.word_count ELSE EXCLUDED.word_count END,
+    page_count           = CASE WHEN {_KEEP_OLD} THEN {_TEXT_TABLE}.page_count ELSE EXCLUDED.page_count END,
+    extraction_method    = CASE WHEN {_KEEP_OLD} THEN {_TEXT_TABLE}.extraction_method ELSE EXCLUDED.extraction_method END,
+    source_etag          = CASE WHEN {_KEEP_OLD} THEN {_TEXT_TABLE}.source_etag ELSE EXCLUDED.source_etag END,
+    source_last_modified = CASE WHEN {_KEEP_OLD} THEN {_TEXT_TABLE}.source_last_modified ELSE EXCLUDED.source_last_modified END,
+    source_length        = CASE WHEN {_KEEP_OLD} THEN {_TEXT_TABLE}.source_length ELSE EXCLUDED.source_length END,
     extracted_at         = now()
 """
 

@@ -277,6 +277,20 @@ def test_source_stamp_keeps_what_the_server_said() -> None:
 def test_upsert_records_the_source_stamp_and_refreshes_the_read_time() -> None:
     up = doctext._UPSERT_WITH_SOURCE
     for col in ("source_etag", "source_last_modified", "source_length"):
-        assert col in up and f"{col} = EXCLUDED.{col}" in " ".join(up.split())
+        assert col in up and f"ELSE EXCLUDED.{col} END" in " ".join(up.split())
     assert "extracted_at         = now()" in up
     assert "ADD COLUMN IF NOT EXISTS source_etag text" in doctext._SOURCE_DDL
+
+
+def test_a_failed_reread_keeps_the_text_already_read() -> None:
+    """#2026 review: an error or unreadable re-read of an upcoming agenda must not wipe its stored text."""
+    up = " ".join(doctext._UPSERT_WITH_SOURCE.split())
+    keep = "EXCLUDED.content IS NULL AND bronze.bronze_meeting_document_text.content IS NOT NULL"
+    for col in ("content", "content_length", "word_count", "page_count", "extraction_method", "source_etag"):
+        assert f"{col} = CASE WHEN {keep} THEN bronze.bronze_meeting_document_text.{col} ELSE EXCLUDED.{col} END" in up
+
+
+def test_upsert_placeholders_match_its_columns() -> None:
+    up = doctext._UPSERT_WITH_SOURCE
+    cols = up.split("(", 1)[1].split(")", 1)[0]
+    assert len([c for c in cols.split(",") if c.strip()]) == up.split("VALUES", 1)[1].split(")", 1)[0].count("%s") == 15
