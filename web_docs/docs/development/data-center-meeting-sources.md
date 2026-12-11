@@ -207,4 +207,32 @@ python -m scrapers.discovery.survey_meeting_sources --types school_district --st
     it takes a concurrency slot. `--concurrency` defaults to 32 governments at once (the HTTP client allows 64
     connections; the browser stays at 2). Each saved batch logs governments done, the rate per hour and an ETA.
 - It records, per government, each meeting platform its site links to (`jurisdiction_id`, `jurisdiction_type`,
-  `platform`, `url`, `media`, `found_on`) in the existing table. No new table.
+  `platform`, `url`, `media`, `found_on`) in the existing table.
+
+## Officials, boards and legislation links (#3051)
+
+The survey already reads each government's homepage and meeting pages, so in the same visit it also keeps the links
+that lead to the government's officials, staff directory, boards, local laws and municipal code. That avoids a second
+crawl of ~36,000 sites. No extra page is read, and no model is called: the kind comes from the link text and the URL
+(`scrapers.discovery.page_links`).
+
+| Kind | What it leads to | Examples |
+|---|---|---|
+| `officials` | mayor, council, commissioners, elected officials, board of education members | "City Council", "Elected Officials", `/mayor` |
+| `directory` | staff or department directory | "Staff Directory", CivicPlus `Directory.aspx` |
+| `bodies` | boards and commissions, committees | "Boards & Commissions", "Planning Commission" |
+| `legislation` | ordinances, resolutions, legislation search | "Ordinances", Legistar `Legislation.aspx` |
+| `code` | municipal or county code | Municode, American Legal, eCode360, Code Publishing, `*.elaws.us`, "Code of Ordinances" |
+
+- **Not saved:** news, jobs, "contact us" forms, paying a bill, applications, calendars, agendas and minutes (already
+  meeting sources), meeting videos, social media, and PDF or image files.
+- **At most 10 links per kind per government**, the government's own site first and shorter paths first. `code`
+  links are usually off-site (Municode, American Legal), so they are not pushed behind same-site links.
+- **Table `bronze.bronze_jurisdiction_page_link`**, one row per government x kind x url: `jurisdiction_id`,
+  `jurisdiction_type`, `state_code`, `kind` (check: `officials`, `directory`, `bodies`, `legislation`, `code`), `url`,
+  `link_text`, `found_on`, `surveyed_at`. Primary key `(jurisdiction_id, kind, url)`.
+- `--apply` writes the links in the same transaction as the meeting-source rows, and a government's earlier links are
+  replaced when it is surveyed again (also when the new survey finds none).
+- The summary, the printed report, each batch's progress line and `survey_<stamp>_links.csv` in the report directory
+  give link counts by kind. The rules are rules, not a judgement: a few links will be misfiled (for example a
+  "Council" link that is a youth council), so treat the table as a list of candidate pages to read next.

@@ -23,6 +23,10 @@ Usage::
     python -m scrapers.discovery.survey_meeting_sources --data-center-sites --apply --youtube-search 40
     python -m scrapers.discovery.survey_meeting_sources --jurisdiction-id abilene_4801000
 
+The same pages' links to officials, staff directories, boards, local legislation and municipal
+code are classified by rules in code (:mod:`scrapers.discovery.page_links`, no model) and saved
+in ``bronze.bronze_jurisdiction_page_link`` (#3051), in the same transaction.
+
 ``--apply`` creates ``bronze.bronze_jurisdiction_meeting_source`` and replaces the
 rows of each government surveyed in the run (others are left alone). A
 government with nothing found gets one row with ``platform='none'`` (and its
@@ -60,6 +64,8 @@ from scrapers.discovery.meeting_source_fingerprints import (
     meeting_page_links,
     merge_sources,
 )
+from scrapers.discovery.page_links import KINDS as LINK_KINDS
+from scrapers.discovery.page_links import PageLink, extract_page_links, select_links
 from scrapers.discovery.scrape_http import (
     is_scrape_transport_or_vpn_failure,
     make_scrape_async_client,
@@ -68,6 +74,7 @@ from scrapers.platforms.http import parse_robots, robots_allows, robots_crawl_de
 from scrapers.state_directories.crawl import is_government_host
 
 TABLE = "bronze.bronze_jurisdiction_meeting_source"
+LINK_TABLE = "bronze.bronze_jurisdiction_page_link"
 NONE_PLATFORM = "none"
 # Platforms the pipeline already reads (so "readers to build" leaves them out).
 PLATFORMS_ALREADY_READ = frozenset({
@@ -408,19 +415,20 @@ class PgWarehouse:
             )
         return rows
 
-    def write_rows(self, rows: Sequence[dict[str, Any]]) -> int:
-        """Create the bronze table if needed and write ``rows``.
+    def write_rows(self, rows: Sequence[dict[str, Any]], link_rows: Sequence[dict[str, Any]] = ()) -> int:
+        """Create the bronze tables if needed and write ``rows`` and ``link_rows``.
 
         A run is a snapshot of each government it surveyed: that government's earlier
         rows are replaced (so a source that is gone, or a wrong one, doesn't linger),
         then the new rows are upserted, all in one transaction. Governments not in this
-        run keep their rows.
+        run keep their rows. The page links (#3051) are replaced the same way, in the same
+        transaction, for every government in ``rows``.
         """
         import psycopg2.extras
 
         self._conn.autocommit = False
         try:
-            written = self._write_rows(rows, psycopg2.extras)
+            written = self._write_rows(rows, psycopg2.extras, link_rows)
             self._conn.commit()
             return written
         except Exception:
@@ -429,7 +437,7 @@ class PgWarehouse:
         finally:
             self._conn.autocommit = True
 
-    def _write_rows(self, rows: Sequence[dict[str, Any]], extras: Any) -> int:
+    def _write_rows(self, rows: Sequence[dict[str, Any]], extras: Any, link_rows: Sequence[dict[str, Any]] = ()) -> int:
         with self._conn.cursor() as cur:
             cur.execute("CREATE SCHEMA IF NOT EXISTS bronze")
             cur.execute(
@@ -452,7 +460,24 @@ class PgWarehouse:
                 )
                 """
             )
-            if not rows:
+            cur.execute(
+                f"""
+                CREATE TABLE IF NOT EXISTS {LINK_TABLE} (
+                    jurisdiction_id   text        NOT NULL,
+                    jurisdiction_type text,
+                    state_code        text,
+                    kind              text        NOT NULL,
+                    url               text        NOT NULL,
+                    link_text         text,
+                    found_on          text,
+                    surveyed_at       timestamptz NOT NULL DEFAULT now(),
+                    CONSTRAINT bronze_jurisdiction_page_link_pkey PRIMARY KEY (jurisdiction_id, kind, url),
+                    CONSTRAINT bronze_jurisdiction_page_link_kind_chk
+                        CHECK (kind IN ('officials', 'directory', 'bodies', 'legislation', 'code'))
+                )
+                """
+            )
+            if not rows and not link_rows:
                 return 0
             cols = [
                 "jurisdiction_id", "geoid", "state_code", "jurisdiction_type", "platform", "url", "media",
@@ -460,13 +485,27 @@ class PgWarehouse:
             ]
             surveyed = sorted({r["jurisdiction_id"] for r in rows})
             cur.execute(f"DELETE FROM {TABLE} WHERE jurisdiction_id = ANY(%s)", (surveyed,))
-            extras.execute_values(
-                cur,
-                f"INSERT INTO {TABLE} ({', '.join(cols)}) VALUES %s "
-                "ON CONFLICT (jurisdiction_id, platform, url) DO UPDATE SET "
-                + ", ".join(f"{c} = EXCLUDED.{c}" for c in cols if c not in ("jurisdiction_id", "platform", "url")),
-                [tuple(r[c] for c in cols) for r in rows],
-            )
+            if rows:
+                extras.execute_values(
+                    cur,
+                    f"INSERT INTO {TABLE} ({', '.join(cols)}) VALUES %s "
+                    "ON CONFLICT (jurisdiction_id, platform, url) DO UPDATE SET "
+                    + ", ".join(f"{c} = EXCLUDED.{c}" for c in cols if c not in ("jurisdiction_id", "platform", "url")),
+                    [tuple(r[c] for c in cols) for r in rows],
+                )
+            # A government's earlier links go, even when this survey found none.
+            linked = sorted(set(surveyed) | {r["jurisdiction_id"] for r in link_rows})
+            cur.execute(f"DELETE FROM {LINK_TABLE} WHERE jurisdiction_id = ANY(%s)", (linked,))
+            if link_rows:
+                lcols = ["jurisdiction_id", "jurisdiction_type", "state_code", "kind", "url", "link_text",
+                         "found_on", "surveyed_at"]
+                extras.execute_values(
+                    cur,
+                    f"INSERT INTO {LINK_TABLE} ({', '.join(lcols)}) VALUES %s "
+                    "ON CONFLICT (jurisdiction_id, kind, url) DO UPDATE SET "
+                    + ", ".join(f"{c} = EXCLUDED.{c}" for c in lcols if c not in ("jurisdiction_id", "kind", "url")),
+                    [tuple(r[c] for c in lcols) for r in link_rows],
+                )
         return len(rows)
 
     def record_history(self, results: Sequence["GovernmentResult"]) -> None:
@@ -1116,6 +1155,7 @@ class GovernmentResult:
     sources: list[MeetingSource]
     youtube_searched: bool = False
     youtube_search_failed: bool = False
+    links: list[PageLink] = field(default_factory=list)
 
 
 async def survey_government(gov: Government, websites: Sequence[str], fetcher: Fetcher, max_pages: int) -> GovernmentResult:
@@ -1134,16 +1174,19 @@ async def survey_government(gov: Government, websites: Sequence[str], fetcher: F
                 break  # respect the block / robots.txt; don't try the government's other addresses
             reason = page.reason
         sources: list[MeetingSource] = []
+        found_links: list[PageLink] = []
         pages_read = 0
         if home is not None:
             pages_read = 1
             sources += detect_meeting_sources(home.html, home.final_url)
+            found_links += extract_page_links(home.html, home.final_url, home.final_url)
             for link in meeting_page_links(home.html, home.final_url, home.final_url, limit=max_pages):
                 sub = await fetcher.fetch(link)  # paced per host by the Fetcher; a robots-disallowed link is skipped
                 if sub.outcome == "ok" and sub.html:
                     pages_read += 1
                     sources += detect_meeting_sources(sub.html, sub.final_url)
-        result = GovernmentResult(gov, used, status, reason, pages_read, sources)
+                    found_links += extract_page_links(sub.html, sub.final_url, home.final_url)
+        result = GovernmentResult(gov, used, status, reason, pages_read, sources, links=select_links(found_links))
     # Vendor slugs are built from the place name, so for a school district they reach the
     # city's portal; a city agenda that mentions the district would then pass (#3046).
     if result.website_status != "ok" and gov.jurisdiction_type != "school_district":
@@ -1212,6 +1255,35 @@ def bronze_rows(results: Sequence[GovernmentResult], surveyed_at: datetime) -> l
     return rows
 
 
+def link_rows(results: Sequence[GovernmentResult], surveyed_at: datetime) -> list[dict[str, Any]]:
+    """One row per government x kind x url for ``bronze_jurisdiction_page_link`` (#3051)."""
+    rows: list[dict[str, Any]] = []
+    for r in results:
+        gov = r.government
+        for lk in r.links:
+            rows.append({
+                "jurisdiction_id": gov.jurisdiction_id,
+                "jurisdiction_type": gov.jurisdiction_type,
+                "state_code": gov.state_code,
+                "kind": lk.kind,
+                "url": lk.url,
+                "link_text": lk.link_text,
+                "found_on": lk.found_on,
+                "surveyed_at": surveyed_at,
+            })
+    return rows
+
+
+def link_counts(results: Sequence[GovernmentResult]) -> dict[str, int]:
+    """Saved links per kind, every kind listed (zero included)."""
+    counts: Counter[str] = Counter(lk.kind for r in results for lk in r.links)
+    return {k: counts.get(k, 0) for k in LINK_KINDS}
+
+
+def link_counts_text(results: Sequence[GovernmentResult]) -> str:
+    return ", ".join(f"{k} {n}" for k, n in link_counts(results).items())
+
+
 def summarize(results: Sequence[GovernmentResult], matches: Sequence[SiteMatch]) -> dict[str, Any]:
     per_platform: Counter[str] = Counter()
     for r in results:
@@ -1238,6 +1310,10 @@ def summarize(results: Sequence[GovernmentResult], matches: Sequence[SiteMatch])
         "robots_disallowed": [
             f"{r.government.name}, {r.government.state_code}: {r.website_url}" for r in robots_disallowed
         ],
+        "page_links_by_kind": link_counts(results),
+        "governments_with_links_by_kind": {
+            k: sum(any(lk.kind == k for lk in r.links) for r in results) for k in LINK_KINDS
+        },
         "youtube_searches": sum(r.youtube_searched for r in results),
         "youtube_searches_failed": [
             f"{r.government.name}, {r.government.state_code}" for r in results if r.youtube_search_failed
@@ -1247,7 +1323,8 @@ def summarize(results: Sequence[GovernmentResult], matches: Sequence[SiteMatch])
 
 
 def write_report(results: Sequence[GovernmentResult], matches: Sequence[SiteMatch], summary: dict[str, Any],
-                 rows: Sequence[dict[str, Any]], out_dir: Path, stamp: str) -> tuple[Path, Path]:
+                 rows: Sequence[dict[str, Any]], out_dir: Path, stamp: str,
+                 links: Sequence[dict[str, Any]] = ()) -> tuple[Path, Path]:
     out_dir.mkdir(parents=True, exist_ok=True)
     json_path = out_dir / f"survey_{stamp}.json"
     csv_path = out_dir / f"survey_{stamp}.csv"
@@ -1264,6 +1341,7 @@ def write_report(results: Sequence[GovernmentResult], matches: Sequence[SiteMatc
                 "youtube_searched": r.youtube_searched,
                 "youtube_search_failed": r.youtube_search_failed,
                 "sources": [asdict(s) for s in r.sources],
+                "links": [asdict(lk) for lk in r.links],
             }
             for r in results
         ],
@@ -1275,6 +1353,12 @@ def write_report(results: Sequence[GovernmentResult], matches: Sequence[SiteMatc
         writer = csv.DictWriter(fh, fieldnames=cols)
         writer.writeheader()
         writer.writerows(rows)
+    link_cols = ["jurisdiction_id", "jurisdiction_type", "state_code", "kind", "url", "link_text", "found_on",
+                 "surveyed_at"]
+    with (out_dir / f"survey_{stamp}_links.csv").open("w", newline="") as fh:
+        writer = csv.DictWriter(fh, fieldnames=link_cols)
+        writer.writeheader()
+        writer.writerows(links)
     return json_path, csv_path
 
 
@@ -1286,6 +1370,8 @@ def print_summary(results: Sequence[GovernmentResult], summary: dict[str, Any]) 
               f"{r.website_status:<12} {plats}")
     print(f"\nGovernments surveyed: {summary['governments']}  website status: {summary['website_status']}")
     print(f"Governments per platform: {summary['governments_per_platform']}")
+    print(f"Page links saved, by kind: {summary['page_links_by_kind']}  "
+          f"governments with each: {summary['governments_with_links_by_kind']}")
     print(f"No source found: {len(summary['governments_with_no_source'])}  blocked: {len(summary['blocked'])}  "
           f"robots disallowed: {len(summary['robots_disallowed'])}")
 
@@ -1343,22 +1429,29 @@ async def run(args: argparse.Namespace, wh: Warehouse) -> dict[str, Any]:
     batch = int(getattr(args, "batch", 0) or 0) or max(1, len(governments))
     results: list[GovernmentResult] = []
     rows: list[dict[str, Any]] = []
+    all_link_rows: list[dict[str, Any]] = []
     started = time.monotonic()
     async def save(chunk: list[GovernmentResult]) -> None:
         nonlocal youtube_left
         searched = await run_youtube_searches(chunk, youtube_left, os.getenv("YOUTUBE_API_KEY"), cache)
         youtube_left = max(0, youtube_left - (searched or 0))
-        chunk_rows = bronze_rows(chunk, datetime.now(timezone.utc))
+        now = datetime.now(timezone.utc)
+        chunk_rows = bronze_rows(chunk, now)
+        chunk_links = link_rows(chunk, now)
         results.extend(chunk)
         rows.extend(chunk_rows)
-        logger.info("Progress: {}", progress_line(len(results), len(governments), started, time.monotonic()))
+        all_link_rows.extend(chunk_links)
+        logger.info("Progress: {}; links so far: {}",
+                    progress_line(len(results), len(governments), started, time.monotonic()),
+                    link_counts_text(results))
         if args.apply:
             # History first: a crash before the rows are saved leaves these governments
             # unskipped, so the next run reads them again rather than losing their history.
             wh.record_history(chunk)  # type: ignore[attr-defined]
-            written = wh.write_rows(chunk_rows)  # type: ignore[attr-defined]
+            written = wh.write_rows(chunk_rows, chunk_links)  # type: ignore[attr-defined]
             logger.success(
-                "Upserted {} rows into {} ({}/{} governments)", written, TABLE, len(results), len(governments)
+                "Upserted {} rows into {} and {} links into {} ({}/{} governments)",
+                written, TABLE, len(chunk_links), LINK_TABLE, len(results), len(governments),
             )
 
     # Results are saved in the order governments finish, so one slow site never holds up
@@ -1381,10 +1474,11 @@ async def run(args: argparse.Namespace, wh: Warehouse) -> dict[str, Any]:
     surveyed_at = datetime.now(timezone.utc)
     summary = summarize(results, matches)
     print_summary(results, summary)
-    json_path, csv_path = write_report(results, matches, summary, rows, out_dir, surveyed_at.strftime("%Y%m%dT%H%M%SZ"))
+    json_path, csv_path = write_report(results, matches, summary, rows, out_dir, surveyed_at.strftime("%Y%m%dT%H%M%SZ"),
+                                    all_link_rows)
     logger.success("Report written: {} and {}", json_path, csv_path)
     if not args.apply:
-        logger.info("Dry run: {} rows not written (use --apply)", len(rows))
+        logger.info("Dry run: {} rows and {} links not written (use --apply)", len(rows), len(all_link_rows))
     return summary
 
 
