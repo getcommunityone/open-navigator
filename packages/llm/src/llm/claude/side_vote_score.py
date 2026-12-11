@@ -347,8 +347,21 @@ def fit(pairs: Sequence[dict[str, Any]], c: float = 1.0) -> dict[str, Any]:
         ]
     )
     y = np.array([int(p["label"]) for p in pairs], dtype=float)
-    if not len(y) or y.min() == y.max():
-        raise ValueError("fit needs both labels")
+    if not len(y):
+        raise ValueError("fit needs at least one labelled pair")
+    if (
+        y.min() == y.max()
+    ):  # one class only (a small subset or fold): a smoothed base rate, no signal weights
+        logger.warning(
+            "Only one label in {} pairs: fitting the base rate alone", len(y)
+        )
+        pos = float(y.sum())
+        return {
+            "intercept": round(math.log((pos + 0.5) / (len(y) - pos + 0.5)), 4),
+            "signals": dict.fromkeys(SIGNALS, 0.0),
+            "topic_base": dict.fromkeys(TOPICS, 0.0),
+            "cut": 0.0,
+        }
     intercept, coef_arr = _logistic(x, y, c)
     coef = [round(float(v), 4) for v in coef_arr]
     return {
@@ -494,14 +507,17 @@ def load_rows(path: str | Path) -> list[dict[str, Any]]:
 def rank_meetings(
     meetings: Sequence[dict[str, Any]], rows: Sequence[dict[str, Any]]
 ) -> list[dict[str, Any]]:
-    """``meetings`` ordered by the scorer, highest first. A meeting all of whose topic rows say ``skip`` is dropped; a
+    """``meetings`` ordered by the scorer, highest first. A meeting all of whose topic rows say ``skip`` is dropped (a
+    row with no ``predicted`` counts as read); a
     meeting the scorer has no row for keeps its place after the scored ones (the scorer could not judge it: read)."""
     best: dict[str, float] = {}
     read: set[str] = set()
     for r in rows:
         v = r["video_id"]
         best[v] = max(best.get(v, -math.inf), float(r["score"]))
-        if r.get("predicted") == "read":
+        if (
+            r.get("predicted") != "skip"
+        ):  # only an explicit skip drops a meeting; a row without a decision reads
             read.add(v)
     scored = [m for m in meetings if m["video_id"] in read]
     unscored = [m for m in meetings if m["video_id"] not in best]
@@ -858,6 +874,10 @@ def calibrate(
         "scorer_version": SCORER_VERSION,
         "meetings": len(meetings),
         "with_text": sum(1 for v in meetings if v in texts),
+        # a read meeting with no candidate topic gets no score and counts as skipped (and as a miss if it had a hit)
+        "without_candidates": sum(
+            1 for v in meetings if not any(p[0] == v for p in cand)
+        ),
         "transcript_sources": dict(
             sorted(_count(texts[v][0] for v in meetings if v in texts).items())
         ),

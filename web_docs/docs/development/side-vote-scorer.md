@@ -76,7 +76,9 @@ short-term rentals −0.43, health care −0.57; intercept −3.40; cut −1.93.
 Meetings are split into 5 folds by a hash of the video id (a meeting's topics stay together). Each fold is scored by
 weights fitted on the other four, at a cut chosen from those four folds' own held-out scores (an inner
 cross-validation). So neither the weights nor the cut have seen the meetings they decide. The shipped weights are fitted
-on all 271; the shipped cut is taken from the 271 held-out scores.
+on all 271; the shipped cut is taken from the 271 held-out scores. Weights fitted on all 271 run slightly larger than
+the fold weights, so the shipped cut may read a little more or less than 90% on new meetings. All 271 meetings had
+transcript text and at least one candidate topic.
 
 What was tried and not kept: windows of 150/450, 600/1,800 and 1,000/3,000 words (held-out AUC 0.75 to 0.77, no
 better than 300/900 at 0.75); meeting-wide marker counts and meeting length (no gain). Topic phrases alone give AUC
@@ -194,6 +196,7 @@ python -m llm.claude.side_vote_score calibrate --out-dir data/cache/side_vote_sc
 python -m llm.claude.side_vote_score score --state AL --years 2023-2025 \
   --out data/cache/side_vote_score/al-2023-2025.jsonl --calibration data/cache/side_vote_score/calibration.json
 # read the ranked list, highest score first; the scorer's skips are dropped, unscored meetings go last
+# (with --gate as well, the gate still drops its skips, and the scorer's order replaces the gate's)
 python -m llm.gemini.audio_extract batch --meetings <meetings.json> --out <progress.json> --cap-usd <cap> \
   --ranked data/cache/side_vote_score/al-2023-2025.jsonl
 ```

@@ -2615,7 +2615,7 @@ def main(argv: list[str] | None = None) -> int:
         "--ranked",
         default=None,
         help="JSON lines from `python -m llm.claude.side_vote_score score` (#3203): read the highest side-or-vote "
-        "scores first and drop the meetings it skips",
+        "scores first and drop the meetings it skips; with --gate, this order replaces the gate's",
     )
     g = sub.add_parser("gate", help="free: score meetings read or skip from captions and topic links (no paid call)")
     g.add_argument("--meetings", required=True, help="JSON list of video ids or of objects with video_id")

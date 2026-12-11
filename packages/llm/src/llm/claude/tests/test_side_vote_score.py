@@ -275,3 +275,34 @@ def test_screen_report_counts_only_screened_and_read_meetings():
     assert rep["screened_and_read"] == 2 and rep["screen_skipped_not_read"] == 1
     assert rep["meeting"]["either"]["precision"] == 0.5
     assert rep["scorer_then_screen"]["either"]["recall"] == 1.0
+
+
+def test_rank_meetings_reads_a_row_without_a_decision():
+    meetings = [{"video_id": "a"}, {"video_id": "b"}]
+    rows = [
+        {"video_id": "a", "score": -5.0},
+        {"video_id": "b", "score": 1.0, "predicted": "skip"},
+    ]
+    assert [m["video_id"] for m in svs.rank_meetings(meetings, rows)] == ["a"]
+
+
+def test_fit_with_one_label_falls_back_to_the_base_rate():
+    pairs = [
+        {
+            "video_id": f"v{i}",
+            "topic": "traffic-safety",
+            "signals": dict.fromkeys(svs.SIGNALS, i),
+            "label": False,
+        }
+        for i in range(4)
+    ]
+    w = svs.fit(pairs)
+    assert w["intercept"] < 0 and set(w["signals"].values()) == {0.0}
+    with pytest.raises(ValueError):
+        svs.fit([])
+
+
+def test_fit_recovers_the_direction_of_a_signal():
+    pairs, _ = _synthetic_pairs(90)
+    w = svs.fit(pairs)
+    assert w["signals"]["vote_markers"] > 0 and w["signals"]["topic_hits"] > 0
