@@ -14,7 +14,7 @@ import { STATE_FIPS_TO_CODE } from '../../utils/stateFips'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import { HOUSE_THEME } from '../../utils/houseTheme'
 import { restrictsTopic } from '../../utils/propositionColor'
-import MapMeetingKpis, { MapKpisInColumn, countyKpiCount, drilledKpis, kpiPlaceName, nationalKpis } from './MapMeetingKpis'
+import MapMeetingKpis, { MapKpisInColumn, countyKpiCount, drilledKpis, nationalKpis } from './MapMeetingKpis'
 import { calloutQuestion } from './calloutQuestion'
 import type { ColourWords } from '../../utils/allQuestionsWords'
 import { sumStances, speakersOf } from '../../utils/boxSplit'
@@ -70,7 +70,6 @@ import {
   rankOf,
   rankStrip,
   sideRowWords,
-  sidedKpiFor,
   stateSided,
   stateSlotColours,
   stateLean,
@@ -112,10 +111,6 @@ export function warmStateMap(qc: QueryClient, o: { topicId: number; side: TopicS
 const COUNTY_PASSAGE_DEBOUNCE_MS = 250
 /** #2975: the reader's sound choice for the map card's video, kept for the visit. */
 const CARD_SOUND_KEY = 'map-card-sound'
-/** #2712: the strip's took-a-side label, "where the public took a side · Alabama", from the card's own words. */
-export function sidedKpiLabel(plainLabel: string, place: string): string {
-  return `${plainLabel.replace(/^meetings? /, '')} · ${place}`
-}
 /** #2665: the county numbers beside the state's total: they add up, or the gap is said (meetings with no county on record). */
 export function countySumNote(state: string, total: number, sum: number): string {
   if (sum === total) return `The county numbers add up to ${state}'s ${total.toLocaleString('en-US')} meetings.`
@@ -246,9 +241,6 @@ export default function HomeShapeMap(p: Props) {
 
   // The state's places (the same query the old state map made, so the cache is shared); warmed on hover and click.
   const places = useQuery({ ...statePlacesQuery(topicId, shownState ?? '', p.side, p.proposition), enabled: Boolean(shownState), retry: 1 })
-  // #2515: both sides for the callout, whichever one the map is coloured by (one of them shares the query above).
-  const publicPlaces = useQuery({ ...statePlacesQuery(topicId, shownState ?? '', 'public', p.proposition), enabled: Boolean(shownState), retry: 1 })
-  const officialsPlaces = useQuery({ ...statePlacesQuery(topicId, shownState ?? '', 'council', p.proposition), enabled: Boolean(shownState), retry: 1 })
   const v4 = Boolean(p.positionReading)
   const isDc = p.topicSlug === 'data-centers'
   const dcPositions = useQuery({
@@ -499,22 +491,6 @@ export default function HomeShapeMap(p: Props) {
   }
   const shown = hover ?? (mapState ? { kind: 'state' as const, id: mapState } : null)
   const callout = infoFor(shown)
-  // #2515: the public's and the officials' for and against, for the drilled state or a county in it.
-  const areaOf = (d: typeof publicPlaces.data, id: string, kind: 'county' | 'state') =>
-    kind === 'county' ? (d?.by_county ?? []).find((a) => a.area_id === id) : d?.state_area
-  // #2906: the third KPI follows Compare and reads the same state or county rows as the card's Public and Officials lines, so
-  // it never says "no side on record" beside a card that shows the officials' 5 against and 3 for.
-  const sidedKpi =
-    mapState && shown && (shown.kind === 'county' || shown.id === mapState) && publicPlaces.data && officialsPlaces.data
-      ? sidedKpiFor({
-          side: p.side,
-          publicArea: areaOf(publicPlaces.data, shown.id, shown.kind),
-          officialsArea: areaOf(officialsPlaces.data, shown.id, shown.kind),
-          place: kpiPlaceName(shown.kind, shown.kind === 'county' ? countyLabel(shown.id) : null, stateName(shown.kind === 'county' ? mapState : shown.id)),
-        })
-      : callout
-        ? { value: callout.value, label: sidedKpiLabel(callout.plainLabel, callout.title) }
-        : null
   // #2611: the strip's highlighted bar is labelled with the area's name and rank.
   const strip = shown
     ? shown.kind === 'county'
@@ -664,7 +640,7 @@ export default function HomeShapeMap(p: Props) {
   const kpiCounty = hover?.kind === 'county' ? hover.id : mine?.county ?? null
   const countySum = [...countyMeetings.values()].reduce((a, n) => a + n, 0)
   const mapKpis = mapState
-    ? drilledKpis({ stateName: stateName(mapState), stateCount: meetings.get(mapState) ?? null, countyName: kpiCounty ? countyLabel(kpiCounty) : null, countyCount: countyKpiCount(placesReady, kpiCounty, countyMeetings), sided: sidedKpi })
+    ? drilledKpis({ stateName: stateName(mapState), stateCount: meetings.get(mapState) ?? null, countyName: kpiCounty ? countyLabel(kpiCounty) : null, countyCount: countyKpiCount(placesReady, kpiCounty, countyMeetings) })
     : nationalKpis(byState ? byState.reduce((a, s) => a + Math.max(0, s.meetings), 0) : null, titleState ? stateName(titleState) : null, titleState ? meetings.get(titleState) ?? 0 : null)
   const title = <MapMeetingKpis subject={subject} kpis={mapKpis} />
   // #3107 (owner): on a wide screen with the left panel's slot, the counts sit at the top of the panel (as on the national

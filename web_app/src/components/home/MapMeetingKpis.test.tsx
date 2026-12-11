@@ -67,14 +67,7 @@ describe('the drilled map title (#2665)', () => {
   })
 })
 
-describe('the sided KPI never wraps, so the map never jumps on hover (#2917)', () => {
-  const long = drilledKpis({ stateName: 'North Carolina', stateCount: 128, countyName: 'Halifax County', countyCount: 0, sided: { value: '—', label: 'public’s side not read yet · Halifax County' } })
-  it('its label is kept to one line, like the county label, and its column may shrink', () => {
-    const h = html(long)
-    expect(h).toMatch(/data-kpi="sided"[^>]*class="[^"]*min-w-0|class="[^"]*min-w-0[^"]*" data-kpi="sided"/)
-    const label = h.slice(h.indexOf('data-kpi="sided"')).match(/<span class="([^"]*)" data-kpi-label=""/)![1]
-    expect(label.split(' ')).toEqual(expect.arrayContaining(['min-w-0', 'whitespace-nowrap', 'overflow-hidden', 'text-ellipsis']))
-  })
+describe('the county name (#2917)', () => {
   it('a county is named alone; the state is already in the first number', () => {
     expect(kpiPlaceName('county', 'Halifax County', 'North Carolina')).toBe('Halifax County')
     expect(kpiPlaceName('state', null, 'North Carolina')).toBe('North Carolina')
@@ -91,12 +84,12 @@ describe('the first number names the topic (#2961)', () => {
 
 describe('the counts at the top of the left panel (#3107)', () => {
   const col = (k: ReturnType<typeof drilledKpis>) => renderToStaticMarkup(<MapMeetingKpis subject="data centers" kpis={k} variant="column" />)
-  it('the drilled pair and the sided count are three columns, the same numbers as the strip', () => {
-    const k = drilledKpis({ stateName: 'Alabama', stateCount: 107, countyName: 'Lauderdale County', countyCount: 0, sided: { value: '5', label: 'where the public took a side · Alabama' } })
+  it('the drilled pair sits in a three-column grid, the same numbers as the strip', () => {
+    const k = drilledKpis({ stateName: 'Alabama', stateCount: 107, countyName: 'Lauderdale County', countyCount: 0 })
     const h = col(k)
     expect(h).toContain('data-map-kpis="column"')
     expect(h).toContain('grid-cols-3')
-    expect(values(h)).toEqual(['107', '0', '5'])
+    expect(values(h)).toEqual(['107', '0'])
     expect(values(h)).toEqual(values(html(k)))
     expect(h).toContain('data centers meetings in Alabama')
   })
