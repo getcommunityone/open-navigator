@@ -155,6 +155,13 @@ highlighted quote) are incremental too.
 - **`topic_transcript_link`** cuts quotes only for links new to it, or re-scanned by the latest topic-matching run
   (`_scanned_at`). `topic_link_sync()` removes links that left and refreshes place and hit counts. Build it after
   `int_transcript_keyword_topic` in the same run.
+- **The nightly build runs both (#3050, 2026-12-10).** The nightly selector (`+meeting_browse …`) doesn't reach either
+  model, so they had run only by hand: the tagger re-scanned every topic on 8 December, `topic_transcript_link` was last
+  built on 7 December, and 897,514 curated links (3,679 for data centers, including Birmingham's ordinance meetings)
+  were tagged but never served. `nightly-crawl` now builds `int_topic_keyword_hash int_transcript_keyword_topic
+  topic_transcript_link` as its own step, and `assert_topic_transcript_link_covers_keyword_topic` fails when any
+  curated link is tagged but not served. The topic counts built from the links (`topic_meeting_year`,
+  `topic_place_meeting`, `browse_*_transcript_count`) are still rebuilt by hand with the topic chain.
 
 ### The full-run flag
 
