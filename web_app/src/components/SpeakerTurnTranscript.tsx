@@ -8,8 +8,9 @@ import { formatTimestamp } from '../lib/timestamp'
  * turn to jump the video there.
  *
  * Turns come from GET /api/meeting/{id}/turns (public.meeting_reading_turn), already privacy-filtered: officials are
- * named only when our roster confirms them, residents show as "First L." or by role only, and a turn whose words might
- * name a private person comes with `text: null` ("held back"). Consecutive turns by the same speaker read as one block.
+ * named only when our roster confirms them, residents show as "First L." or by role only, a word that might name a
+ * private person arrives as "[name]" in the text (#3191) and is shown as written, and a turn the filter can't check comes
+ * with `text: null` ("held back"). Consecutive turns by the same speaker read as one block.
  */
 export type SpeakerRole = 'official' | 'staff' | 'public' | 'unknown'
 
@@ -37,7 +38,7 @@ export const HELD_BACK_TEXT = 'held back for privacy'
 export const TRANSCRIPT_HOW_LINES = [
   'An AI transcript of the recording, split into turns by speaker.',
   'Officials are named only when our list of the government’s officials confirms the name. Residents show as first name and last initial, or by role only.',
-  'Words that might name a private person are held back, and turns flagged as a minor, a student or a personal matter are left out.',
+  'A word that might name a private person shows as [name]. A turn we can’t check is held back, and turns flagged as a minor, a student or a personal matter are left out.',
   'A computer wrote it, so it may contain errors. The recording above is the record.',
 ]
 

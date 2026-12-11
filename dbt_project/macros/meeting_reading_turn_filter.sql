@@ -44,3 +44,24 @@ end)
     '(case when ' ~ is_official_expr ~ ' then ' ~ official_extra ~ ' end)'
 ) }}
 {%- endmacro %}
+
+{#- The turn text with the doubtful name words replaced by "[name]" (#3191), or null when it must be held back whole. Same
+    arguments as mr_turn_text_unsafe. The redacted text is checked again with the same allowlist, and held back whole if
+    it fails, so a served turn always passes the check a kept turn passes. -#}
+{#- official_words, when given, is safe_words || official_extra already built per meeting: concatenating two large arrays
+    for every token is what makes the scan slow. -#}
+{% macro mr_turn_text_redact(text_expr, is_official_expr, safe_words, official_extra, names, place_text, official_words=none) -%}
+{%- if official_words -%}
+{%- set w = '(case when ' ~ is_official_expr ~ ' then ' ~ official_words ~ ' else ' ~ safe_words ~ ' end)' -%}
+{%- else -%}
+{%- set w = '(' ~ safe_words ~ ' || case when ' ~ is_official_expr ~ ' then ' ~ official_extra ~ ' else array[]::text[] end)' -%}
+{%- endif -%}
+{%- set nw = '(case when ' ~ is_official_expr ~ ' then ' ~ official_extra ~ ' end)' -%}
+(select case
+    when _r.t is null or _r.t = {{ text_expr }} then _r.t
+    when {{ mr_unsafe_capitals('_r.t', w, names, place_text, nw) }} then null
+    else _r.t
+ end
+ -- offset 0 keeps the planner from copying the whole redaction into every use of _r.t
+ from (select {{ mr_redact_names(text_expr, w, names, place_text, nw) }} as t offset 0) as _r)
+{%- endmacro %}

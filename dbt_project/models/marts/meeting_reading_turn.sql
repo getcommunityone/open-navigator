@@ -17,10 +17,13 @@
          current person_government row of the meeting's own government (and a heard first name agrees); anyone else "First
          L." when a first and last name were heard, else null. The same rule as meeting_reading_side.
       3. text goes through the quote name filter (macros/meeting_reading_name_filter.sql): contact details scrubbed, names
-         the transcript heard for private people cut to "First L.", then the ALLOWLIST check. A turn in which any
-         capitalised word or run can't be proven safe is held back: text is null and text_filter is 'held_back'. An
-         official's turn may also hold the meeting's roster and heard official names. The raw turn text is not in this
-         model (it stays in bronze).
+         the transcript heard for private people cut to "First L.", then the ALLOWLIST scan. Since #3191 the capitalised
+         words it can't prove safe (an unsafe run, or a name chain such as "Lee, Henry") are replaced by "[name]" and the
+         rest of the turn is served (text_filter 'redacted'); the redacted text must pass the same check again. A turn is
+         held back whole (text null, 'held_back') only when the filter can't tell which words are the name (all caps, a
+         lower-case "i", lookalike letters, "my name is" before a lower-case word) or the re-check fails. An official's
+         turn may also hold the meeting's roster and heard official names. The raw turn text is not in this model (it
+         stays in bronze).
     speaker_role is the role Pass 2 gave the speaker (official, staff, public, or unknown for anything else). No trait is
     inferred.
 
@@ -137,7 +140,7 @@ civic as (
 ),
 
 -- per meeting: the allowlist and the official extras, built once
-meeting_words as (
+meeting_words_base as (
     select
         r.video_id,
         sa.names as safe_names,
@@ -154,6 +157,11 @@ meeting_words as (
     left join state_allow as sa on sa.state_code = r.state_code
     left join roster_words as rw on rw.jurisdiction_id = r.jurisdiction_id
     left join heard_words as hw on hw.video_id = r.video_id
+),
+
+meeting_words as materialized (
+    select b.*, b.safe_words || b.official_extra_words as official_words
+    from meeting_words_base as b
 ),
 
 shown as (
@@ -187,16 +195,21 @@ cut as (
     from shown as s
 ),
 
-filtered as (
+-- materialized: the redaction runs once per turn, not once per use of text_redacted below
+redacted as materialized (
     select
         c.*,
-        (
-            nullif(trim(coalesce(c.turn_text, '')), '') is null
-            or {{ mr_turn_text_unsafe('c.text_cut', 'c.is_official_voice', 'mw.safe_words', 'mw.official_extra_words',
-                                      'mw.safe_names', "c.body_heard || ' ' || c.place_heard") }}
-        ) as unsafe
+        case when nullif(trim(coalesce(c.turn_text, '')), '') is not null then
+            {{ mr_turn_text_redact('c.text_cut', 'c.is_official_voice', 'mw.safe_words', 'mw.official_extra_words',
+                                   'mw.safe_names', "c.body_heard || ' ' || c.place_heard", 'mw.official_words') }}
+        end as text_redacted
     from cut as c
     left join meeting_words as mw on mw.video_id = c.video_id
+),
+
+filtered as (
+    select r.*, (r.text_redacted is null) as unsafe
+    from redacted as r
 )
 
 select
@@ -212,9 +225,10 @@ select
                                                                            as speaker_role,
     coalesce(f.roster_name, f.first_last)::text                            as speaker_display,
     (f.roster_name is not null)::boolean                                   as speaker_roster_confirmed,
-    (case when f.unsafe then null else f.text_cut end)::text               as text,
+    (case when f.unsafe then null else f.text_redacted end)::text          as text,
     (case
         when f.unsafe then 'held_back'
+        when f.text_redacted <> f.text_cut then 'redacted'
         when f.is_official_voice then 'official'
         when f.text_cut <> f.text_scrubbed then 'cut'
         else 'kept'

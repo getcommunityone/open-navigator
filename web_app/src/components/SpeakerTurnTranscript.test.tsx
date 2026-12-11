@@ -68,4 +68,13 @@ describe('SpeakerTurnTranscript (#3090 part 2)', () => {
     // The ⓘ says how the transcript is made and what privacy leaves out.
     expect(html).toContain('aria-label="How this was calculated"')
   })
+
+  it('shows a redacted name word as plain "[name]" in the served text (#3191)', () => {
+    const turns: SpeakerTurn[] = [
+      { turn_id: 'T1', start_seconds: 10, speaker_label: 's1:S3', speaker_role: 'public', speaker_display: null, text: 'My name is [name] and I live near the site.' },
+    ]
+    const html = renderToStaticMarkup(<SpeakerTurnTranscript turns={turns} onSeek={() => {}} />)
+    expect(html).toContain('My name is [name] and I live near the site.')
+    expect(html).not.toContain('data-testid="turn-held-back"')
+  })
 })
