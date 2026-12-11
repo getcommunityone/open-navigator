@@ -93,6 +93,7 @@ None.
 4. **The audio was downloaded before the reuse and cap checks.** It is now fetched only when a slice will be sent. Test:
    `test_a_rerun_with_every_slice_saved_downloads_nothing`.
 5. **The streaming 429 ignored `Retry-After`.** Both paths now share `_refusal`.
+6. **CodeQL (high): incomplete URL substring sanitization** in `archive_identifier` (`endswith("archive.org")` accepted `evilarchive.org`). Fixed in `3d6ef6067` with an exact host match, and tested.
 
 ## Repo-Rule Compliance
 
