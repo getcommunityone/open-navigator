@@ -125,7 +125,9 @@ describe('the plain words', () => {
     expect(b).toContain("We've listened to 38 meetings about data centers in Alabama so far.")
     expect(b).toContain('which way the public leaned at its meetings on: allow a data center at the proposed location')
     expect(b).toContain('fewer than 5 meetings')
-    expect(b).toContain('darker means more')
+    // #3202: shaded by the share of recorded meetings, never the count.
+    expect(b).toContain('shaded by the share of all the meetings we recorded there')
+    expect(b).not.toMatch(/how many meetings|darker means more/)
     expect(b).toContain('checked word for word')
     expect(b.split(/(?<=[.!?])\s+/).length).toBeLessThanOrEqual(4)
   })
@@ -135,6 +137,14 @@ describe('the plain words', () => {
     expect(b).not.toMatch(/\b107\b/)
     expect(b).not.toMatch(/Read so far|The map counts|Not every meeting read|one load|transcribed by Gemini|not in the sides/)
     expect(b).toContain('Pick a question to see where the public was for or against it.')
+  })
+
+  it('#3202: the ⓘ names the share, the years, the floor and the place\'s own counts, still in four sentences', () => {
+    const b = readsBasis({ place: 'Alabama', subject: 'jobs and workforce', counts: { meetings_read: 4 }, comparable: false, share: { topic: 479, recorded: 10388 } })
+    expect(b).toContain('every year we have')
+    expect(b).toContain('(in Alabama, 479 of 10,388, or 4.6%)')
+    expect(b).toContain('fewer than 20 recorded meetings or 3 on jobs and workforce')
+    expect(b.split(/(?<=[.!?])\s+/).length).toBeLessThanOrEqual(4)
   })
 
   it('says plainly when nothing has been listened to yet', () => {

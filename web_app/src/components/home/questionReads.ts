@@ -11,6 +11,7 @@ import type { TopicCaptionFacts } from '../../api/topics'
 import type { StateStance } from './StoryStatesMap'
 import type { LegendItem } from '../chart/ChartFrame'
 import { POSITION_FLOOR, READING_WORDS, readingColor, readingFill, readingSquareCounts, readingThin, shownFill, type AreaReading } from './readingKey'
+import { shareBasis } from './shapeMeasure'
 
 const fmt = (n: number) => n.toLocaleString('en-US')
 const meetingsWord = (n: number) => `${fmt(n)} ${n === 1 ? 'meeting' : 'meetings'}`
@@ -217,6 +218,10 @@ export function readsBasis(o: {
   mapMeetings?: number | null
   comparable: boolean
   questionLabel?: string | null
+  /** #3202: the place's own counts behind its share (meetings on the topic, recorded meetings); null leaves them out. */
+  share?: { topic: number; recorded: number | null } | null
+  /** #3202: true when the map fell back to the raw count (no recorded-meeting totals served): the ⓘ says so. */
+  counted?: boolean
 }): string {
   const read = Math.max(0, o.counts?.meetings_read ?? 0)
   // #3194 (owner, 2026-12-11: "too much and complicated for regular people"): four plain sentences, everyday words. The
@@ -228,7 +233,8 @@ export function readsBasis(o: {
     o.comparable && o.questionLabel
       ? `A place is coloured by which way the public leaned at its meetings on: ${o.questionLabel} (a lighter colour means fewer than ${POSITION_FLOOR} meetings).`
       : `Pick a question to see where the public was for or against it.`,
-    `Other places are shaded by how many meetings mentioned ${o.subject}: darker means more.`,
+    // #3202: the shading is the share of recorded meetings, never the raw count (the measure, years, floor and counts).
+    shareBasis(o.subject, { place: o.place, topic: o.share?.topic ?? null, recorded: o.share?.recorded ?? null, counted: o.counted }),
     `Every quote is checked word for word against the meeting recording.`,
   ]
   return lines.filter(Boolean).join(' ')

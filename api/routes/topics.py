@@ -877,6 +877,10 @@ class TopicStateCount(BaseModel):
     state: Optional[str] = None
     # Distinct meetings (videos) in the state whose transcript matched the topic.
     meetings: int
+    # #3202: the state's recorded (transcribed) meetings, all years (recorded_meeting_year), the denominator of the share
+    # the map shades by. Null when it wasn't read, or when ``meetings`` didn't come from topic_meeting_year (a fallback
+    # count from another catalog would not be a share of this one).
+    recorded_meetings: Optional[int] = None
 
 
 class TopicStates(BaseModel):
@@ -898,7 +902,8 @@ _TOPIC_STATES_YOY_SQL = """
                (SELECT max(j.state_name) FROM jurisdictions j
                  WHERE j.state_code = m.state_code AND j.jurisdiction_type = 'state')
            ) AS state,
-           sum(m.meetings)::int AS meetings
+           sum(m.meetings)::int AS meetings,
+           TRUE AS from_topic_meeting_year
     FROM topic_meeting_year m
     WHERE m.topic_id = $1 AND m.state_code IS NOT NULL
       AND ($2::text IS NULL OR m.state_code = $2::text)
@@ -929,6 +934,30 @@ _THEME_STATES_SQL = """
       AND ($2::text IS NULL OR s.state_code = $2::text)
     ORDER BY meetings DESC, s.state_code
 """
+
+
+_STATE_RECORDED_SQL = """
+    SELECT r.state_code, sum(r.recorded_meetings)::int AS recorded_meetings
+    FROM recorded_meeting_year r
+    WHERE r.state_code IS NOT NULL AND ($1::text IS NULL OR r.state_code = $1::text)
+    GROUP BY r.state_code
+"""
+
+
+async def fetch_state_recorded(conn: Any, state_code: str | None) -> Dict[str, int]:
+    """State code -> recorded meetings, all years (#3202). Empty when recorded_meeting_year can't be read."""
+    try:
+        return {str(r["state_code"]): int(r["recorded_meetings"]) for r in await conn.fetch(_STATE_RECORDED_SQL, state_code)}
+    except asyncpg.exceptions.PostgresError as e:
+        logger.warning("topic states: recorded_meeting_year unavailable ({}); no shares", e)
+        return {}
+
+
+def _from_topic_meeting_year(row: Any) -> bool:
+    try:
+        return bool(row["from_topic_meeting_year"])
+    except (KeyError, IndexError):
+        return False
 
 
 async def _fetch_topic_state_counts(
@@ -1406,6 +1435,25 @@ class TopicPlaceCount(BaseModel):
     comments_against: int = 0
     comments_question: int = 0
     comments_neutral: int = 0
+    # #3202: this government's recorded (transcribed) meetings, all years (recorded_meeting_year, matched by the same name
+    # as ``meetings``). Null when the denominator wasn't read.
+    recorded_meetings: Optional[int] = None
+
+
+class TopicRecordedPlace(BaseModel):
+    """#3202: one government with recorded meetings in the state, whether or not any was on the topic: the denominator
+    of the share a county is shaded by (topic meetings / recorded meetings, same governments, all years). Placed on a
+    county the same way as ``TopicPlaceCount``."""
+
+    jurisdiction_id: str
+    jurisdiction_type: Optional[str] = None
+    geoid: Optional[str] = None
+    county_geoid: Optional[str] = None
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
+    # Meetings on the topic (0 for a government that recorded meetings but never discussed it).
+    meetings: int = 0
+    recorded_meetings: int
 
 
 class TopicAreaReading(BaseModel):
@@ -1454,25 +1502,62 @@ class TopicPlaces(BaseModel):
     # False when topic_place_meeting isn't in this database yet: the page keeps the state outline.
     available: bool
     by_place: List[TopicPlaceCount]
+    # #3202: every government with recorded meetings in the state (by_place's governments, plus those with none on the
+    # topic), for the share of recorded meetings the map shades by. Null when recorded_meeting_year wasn't read: the map
+    # then has no share to draw and says so.
+    recorded_places: Optional[List[TopicRecordedPlace]] = None
 
 
-_TOPIC_PLACES_YOY_PREAMBLE = """
-    WITH by_name AS (
-        SELECT m.jurisdiction_name,
-               lower(btrim(m.jurisdiction_name)) AS exact_name,
-               lower(regexp_replace(
-                   regexp_replace(btrim(m.jurisdiction_name), '^(city|town|village|borough)\\s+of\\s+', '', 'i'),
-                   '\\s+(city|town|village|borough|municipality)$', '', 'i'
-               )) AS norm_name,
-               (lower(m.jurisdiction_name) ~ '\\m(county|parish)\\M') AS is_county,
-               sum(m.meetings)::int AS meetings
+def _places_preamble(recorded: bool) -> str:
+    """The places queries' name CTEs. With ``recorded`` (#3202), every government name in ``recorded_meeting_year`` for
+    the state joins the topic's names, each carrying its recorded meetings (all years, as the topic count), so the
+    share a map shades by (topic meetings / recorded meetings) has its numerator and denominator matched to the same
+    governments by the same name match. Rows with no topic meeting then come back with ``meetings`` 0."""
+    names = (
+        """
+    rec_name AS (
+        SELECT r.jurisdiction_name, sum(r.recorded_meetings)::int AS recorded_meetings
+        FROM recorded_meeting_year r
+        WHERE r.state_code = $2 AND r.jurisdiction_name IS NOT NULL AND btrim(r.jurisdiction_name) <> ''
+        GROUP BY r.jurisdiction_name
+    ),
+    all_name AS (
+        SELECT coalesce(t.jurisdiction_name, r.jurisdiction_name) AS jurisdiction_name,
+               coalesce(t.meetings, 0)::int AS meetings, coalesce(r.recorded_meetings, 0)::int AS recorded_meetings
+        FROM topic_name t FULL JOIN rec_name r ON r.jurisdiction_name = t.jurisdiction_name
+    ),"""
+        if recorded
+        else """
+    all_name AS (SELECT t.jurisdiction_name, t.meetings, NULL::int AS recorded_meetings FROM topic_name t),"""
+    )
+    return (
+        """
+    WITH topic_name AS (
+        SELECT m.jurisdiction_name, sum(m.meetings)::int AS meetings
         FROM topic_meeting_year m
         WHERE m.topic_id = $1 AND m.state_code = $2
           AND m.jurisdiction_name IS NOT NULL AND btrim(m.jurisdiction_name) <> ''
         GROUP BY m.jurisdiction_name
         HAVING sum(m.meetings) > 0
+    ),"""
+        + names
+        + """
+    by_name AS (
+        SELECT n.jurisdiction_name,
+               lower(btrim(n.jurisdiction_name)) AS exact_name,
+               lower(regexp_replace(
+                   regexp_replace(btrim(n.jurisdiction_name), '^(city|town|village|borough)\\s+of\\s+', '', 'i'),
+                   '\\s+(city|town|village|borough|municipality)$', '', 'i'
+               )) AS norm_name,
+               (lower(n.jurisdiction_name) ~ '\\m(county|parish)\\M') AS is_county,
+               n.meetings, n.recorded_meetings
+        FROM all_name n
     ),
-    j_cand AS (
+"""
+    )
+
+
+_J_CAND_SQL = """    j_cand AS (
         SELECT j.jurisdiction_id,
                coalesce(nullif(btrim(j.name), ''), j.display_name) AS jname,
                lower(btrim(coalesce(nullif(btrim(j.name), ''), j.display_name))) AS exact_name,
@@ -1491,12 +1576,15 @@ _TOPIC_PLACES_YOY_PREAMBLE = """
     ),
 """
 
-_TOPIC_PLACES_YOY_SQL = (
-    _TOPIC_PLACES_YOY_PREAMBLE
-    + """
+def _places_lean_sql(recorded: bool = False) -> str:
+    """The places query with the v1 lean overlay; ``recorded`` adds each government's recorded meetings (#3202)."""
+    return (
+        _places_preamble(recorded)
+        + _J_CAND_SQL
+        + """
     matched AS (
         SELECT DISTINCT ON (b.jurisdiction_name)
-               b.jurisdiction_name, b.meetings,
+               b.jurisdiction_name, b.meetings, b.recorded_meetings,
                j.jurisdiction_id, j.jname, j.jurisdiction_type, j.geoid, j.latitude, j.longitude
         FROM by_name b
         JOIN j_cand j ON b.norm_name = j.norm_name
@@ -1525,12 +1613,13 @@ _TOPIC_PLACES_YOY_SQL = (
                max(m.geoid) AS geoid,
                max(m.latitude) AS latitude,
                max(m.longitude) AS longitude,
-               sum(m.meetings)::int AS meetings
+               sum(m.meetings)::int AS meetings,
+               sum(m.recorded_meetings)::int AS recorded_meetings
         FROM matched m
         GROUP BY m.jurisdiction_id
     )
     SELECT g.jurisdiction_id, g.jurisdiction_name, g.jurisdiction_type, g.geoid, g.latitude, g.longitude,
-           g.meetings,
+           g.meetings, g.recorded_meetings,
            coalesce(p.lean_meetings, 0)::int AS lean_meetings,
            coalesce(p.public_against_meetings, 0)::int AS public_against_meetings,
            coalesce(p.public_for_meetings, 0)::int AS public_for_meetings,
@@ -1542,14 +1631,20 @@ _TOPIC_PLACES_YOY_SQL = (
       ON p.topic_id = $1 AND p.state_code = $2 AND p.jurisdiction_id = g.jurisdiction_id
     ORDER BY g.meetings DESC, g.jurisdiction_id
 """
-)
+    )
 
-_TOPIC_PLACES_YOY_NO_LEAN_SQL = (
-    _TOPIC_PLACES_YOY_PREAMBLE
-    + """
+
+_TOPIC_PLACES_YOY_SQL = _places_lean_sql()
+
+def _places_no_lean_sql(recorded: bool = False) -> str:
+    """The places query without a lean overlay; ``recorded`` adds each government's recorded meetings (#3202)."""
+    return (
+        _places_preamble(recorded)
+        + _J_CAND_SQL
+        + """
     matched AS (
         SELECT DISTINCT ON (b.jurisdiction_name)
-               b.jurisdiction_name, b.meetings,
+               b.jurisdiction_name, b.meetings, b.recorded_meetings,
                j.jurisdiction_id, j.jname, j.jurisdiction_type, j.geoid, j.latitude, j.longitude
         FROM by_name b
         JOIN j_cand j ON b.norm_name = j.norm_name
@@ -1575,12 +1670,13 @@ _TOPIC_PLACES_YOY_NO_LEAN_SQL = (
                max(m.geoid) AS geoid,
                max(m.latitude) AS latitude,
                max(m.longitude) AS longitude,
-               sum(m.meetings)::int AS meetings
+               sum(m.meetings)::int AS meetings,
+               sum(m.recorded_meetings)::int AS recorded_meetings
         FROM matched m
         GROUP BY m.jurisdiction_id
     )
     SELECT g.jurisdiction_id, g.jurisdiction_name, g.jurisdiction_type, g.geoid, g.latitude, g.longitude,
-           g.meetings,
+           g.meetings, g.recorded_meetings,
            0::int AS lean_meetings,
            0::int AS public_against_meetings,
            0::int AS public_for_meetings,
@@ -1590,12 +1686,15 @@ _TOPIC_PLACES_YOY_NO_LEAN_SQL = (
     FROM grouped g
     ORDER BY g.meetings DESC, g.jurisdiction_id
 """
-)
+    )
 
-def _places_v4_sql(side: TopicSide) -> str:  # $3 = the proposition slug
+
+_TOPIC_PLACES_YOY_NO_LEAN_SQL = _places_no_lean_sql()
+
+def _places_v4_sql(side: TopicSide, recorded: bool = False) -> str:  # $3 = the proposition slug
     """The places query for a v4 topic (#2016): the same matched governments and meeting counts as the no-lean query,
     with each government's stance counts from the v4 readings for ``side`` (api/topic_readings.py)."""
-    base = _TOPIC_PLACES_YOY_NO_LEAN_SQL
+    base = _places_no_lean_sql(recorded)
     cut = base.index("    SELECT g.jurisdiction_id")
     return (
         base[:cut].rstrip()
@@ -1611,7 +1710,7 @@ def _places_v4_sql(side: TopicSide) -> str:  # $3 = the proposition slug
         FROM v4_stance s WHERE s.jurisdiction_id IS NOT NULL GROUP BY s.jurisdiction_id
     )
     SELECT g.jurisdiction_id, g.jurisdiction_name, g.jurisdiction_type, g.geoid, g.latitude, g.longitude,
-           g.meetings,
+           g.meetings, g.recorded_meetings,
            coalesce(v.read_meetings, 0)::int AS lean_meetings,
            coalesce(v.against_meetings, 0)::int AS public_against_meetings,
            coalesce(v.for_meetings, 0)::int AS public_for_meetings,
@@ -1657,11 +1756,21 @@ async def _fetch_topic_places_fallback(
 
 
 async def _fetch_topic_places(
-    conn: Any, topic_id: int, state_code: str, v4_side: Optional[TopicSide] = None, proposition: Optional[str] = None
+    conn: Any,
+    topic_id: int,
+    state_code: str,
+    v4_side: Optional[TopicSide] = None,
+    proposition: Optional[str] = None,
+    *,
+    with_recorded: bool = False,
 ) -> tuple[int, list[Any] | None]:
     """Fetch (state_total, per_place_rows) from topic_meeting_year + jurisdictions (same source and dating
     as /api/topics/yoy, #1449), overlaying topic_place_meeting AI readings when available. Falls back to
-    topic_transcript_link + topic_place_meeting when topic_meeting_year is absent or has no rows for the topic."""
+    topic_transcript_link + topic_place_meeting when topic_meeting_year is absent or has no rows for the topic.
+
+    ``with_recorded`` (#3202): the rows also carry ``recorded_meetings`` (recorded_meeting_year, all years), and every
+    government with recorded meetings but none on the topic comes back with ``meetings`` 0, so the map can shade by the
+    share of recorded meetings. When recorded_meeting_year can't be read the rows come back without it (no share)."""
     try:
         total = int(await conn.fetchval(_TOPIC_STATE_TOTAL_YOY_SQL, topic_id, state_code) or 0)
     except asyncpg.exceptions.PostgresError as e:
@@ -1670,10 +1779,17 @@ async def _fetch_topic_places(
 
     if total == 0:
         return await _fetch_topic_places_fallback(conn, topic_id, state_code)
+    extra = () if v4_side is None else (proposition,)
+    rows: list[Any] | None = None
+    if with_recorded:
+        try:
+            sql = _places_lean_sql(True) if v4_side is None else _places_v4_sql(v4_side, True)
+            return total, list(await conn.fetch(sql, topic_id, state_code, *extra))
+        except asyncpg.exceptions.PostgresError as e:
+            logger.warning("topic places: recorded meetings unavailable ({}); no shares", e)
     try:
         sql = _TOPIC_PLACES_YOY_SQL if v4_side is None else _places_v4_sql(v4_side)
-        extra = () if v4_side is None else (proposition,)
-        rows: list[Any] | None = list(await conn.fetch(sql, topic_id, state_code, *extra))
+        rows = list(await conn.fetch(sql, topic_id, state_code, *extra))
     except asyncpg.exceptions.PostgresError as e:
         logger.warning("topic places: lean overlay unavailable ({}); meetings only", e)
         try:
@@ -1756,6 +1872,15 @@ async def fetch_topic_place_comments(conn: Any, topic_id: int, state_code: str) 
         return {}
 
 
+def _recorded_of(row: Any) -> Optional[int]:
+    """A row's recorded meetings (#3202), or None when the query didn't read recorded_meeting_year."""
+    try:
+        v = row["recorded_meetings"]
+    except (KeyError, IndexError):
+        return None
+    return None if v is None else int(v)
+
+
 def _comment_counts(row: Any) -> dict[str, int]:
     return {f: int(row[f] or 0) for f in _COMMENT_FIELDS} if row is not None else {}
 
@@ -1807,10 +1932,29 @@ def shape_topic_places(
                 else {}
             ),
             **_comment_counts((comments or {}).get(str(r["jurisdiction_id"]))),
+            recorded_meetings=_recorded_of(r),
         )
         for r in rows
         if int(r["meetings"] or 0) > 0
     ]
+    recorded_places = (
+        [
+            TopicRecordedPlace(
+                jurisdiction_id=str(r["jurisdiction_id"]),
+                jurisdiction_type=r["jurisdiction_type"],
+                geoid=r["geoid"],
+                county_geoid=county_geoid_of(r["jurisdiction_type"], r["geoid"], county_of),
+                latitude=float(r["latitude"]) if r["latitude"] is not None else None,
+                longitude=float(r["longitude"]) if r["longitude"] is not None else None,
+                meetings=int(r["meetings"] or 0),
+                recorded_meetings=int(_recorded_of(r) or 0),
+            )
+            for r in rows
+            if (_recorded_of(r) or 0) > 0
+        ]
+        if any(_recorded_of(r) is not None for r in rows)
+        else None
+    )
     placed = sum(p.meetings for p in places)
     areas = [_area_reading(g, g["area_level"]) for g in (area_gate or [])] if v4 else []
     return TopicPlaces(
@@ -1827,6 +1971,7 @@ def shape_topic_places(
         unplaced_meetings=max(0, total - placed),
         available=True,
         by_place=places,
+        recorded_places=recorded_places,
     )
 
 
@@ -1864,7 +2009,8 @@ async def topic_places(
             async with pool.acquire() as conn:
                 choice = await readings.resolve_proposition(conn, topic_id, proposition, state_code=state_code)
                 total, rows = await _fetch_topic_places(
-                    conn, topic_id, state_code, side if choice else None, choice.slug if choice else None
+                    conn, topic_id, state_code, side if choice else None, choice.slug if choice else None,
+                    with_recorded=True,
                 )
                 if choice:
                     axes = list(readings.SIDE_AXES[side])
@@ -2036,6 +2182,8 @@ async def topic_states(
             pool = await get_db_pool()
             async with pool.acquire() as conn:
                 counts = await _fetch_topic_state_counts(conn, topic_id, state_code)
+                # #3202: the share's denominator, only where the counts are topic_meeting_year's (the same catalog).
+                recorded = await fetch_state_recorded(conn, state_code) if counts and _from_topic_meeting_year(counts[0]) else {}
                 # #2960: the passages are the slow part (about 1 s warm, 3 to 6 s cold: they read every matched row), so a
                 # map that only needs the counts asks for none and draws first; the quotes arrive in a second request.
                 newest = await fetch_newest_per_state(conn, topic_id, state_code, quotes_per_state) if quotes_per_state > 0 else []
@@ -2047,7 +2195,13 @@ async def topic_states(
             logger.exception("topic states failed")
             span.record_exception(exc)
             raise HTTPException(status_code=503, detail="This topic's map is unavailable right now.") from exc
-        states = [TopicStateCount(state_code=r["state_code"], state=r["state"], meetings=int(r["meetings"])) for r in counts]
+        states = [
+            TopicStateCount(
+                state_code=r["state_code"], state=r["state"], meetings=int(r["meetings"]),
+                recorded_meetings=recorded.get(str(r["state_code"])),
+            )
+            for r in counts
+        ]
         span.set_attribute("topics.states", len(states))
         span.set_attribute("topics.newest_with_speaker", len(speakers))
         return await redact_response(TopicStates(

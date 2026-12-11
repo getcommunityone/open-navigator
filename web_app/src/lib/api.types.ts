@@ -16332,6 +16332,8 @@ export interface components {
             publish_reason?: string | null;
             /** Publishable */
             publishable?: boolean | null;
+            /** Recorded Meetings */
+            recorded_meetings?: number | null;
             /**
              * Silent Meetings
              * @default 0
@@ -16461,6 +16463,8 @@ export interface components {
              * @enum {string}
              */
             reading: "v1" | "v4";
+            /** Recorded Places */
+            recorded_places?: components["schemas"]["TopicRecordedPlace"][] | null;
             /** @default public */
             side: components["schemas"]["TopicSide"];
             state_area?: components["schemas"]["TopicAreaReading"] | null;
@@ -16605,6 +16609,33 @@ export interface components {
              *     }
              */
             unplaced: components["schemas"]["ReadCounts"];
+        };
+        /**
+         * TopicRecordedPlace
+         * @description #3202: one government with recorded meetings in the state, whether or not any was on the topic: the denominator
+         *     of the share a county is shaded by (topic meetings / recorded meetings, same governments, all years). Placed on a
+         *     county the same way as ``TopicPlaceCount``.
+         */
+        TopicRecordedPlace: {
+            /** County Geoid */
+            county_geoid?: string | null;
+            /** Geoid */
+            geoid?: string | null;
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /** Jurisdiction Type */
+            jurisdiction_type?: string | null;
+            /** Latitude */
+            latitude?: number | null;
+            /** Longitude */
+            longitude?: number | null;
+            /**
+             * Meetings
+             * @default 0
+             */
+            meetings: number;
+            /** Recorded Meetings */
+            recorded_meetings: number;
         };
         /**
          * TopicSaidCounts
@@ -16794,6 +16825,8 @@ export interface components {
         TopicStateCount: {
             /** Meetings */
             meetings: number;
+            /** Recorded Meetings */
+            recorded_meetings?: number | null;
             /** State */
             state?: string | null;
             /** State Code */

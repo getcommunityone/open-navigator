@@ -81,12 +81,24 @@ import {
   meetingsKey,
   meetingsNoSideKey,
   meetingsShade,
+  MEETINGS_RAMP,
+  MEETINGS_NONE,
+  shareBasis,
   noSideCountyFill,
+  areaShare,
+  shareFill,
+  shareKey,
+  shareLine,
+  shareScale,
+  sharesServed,
+  recordedCountyShares,
+  type AreaShare,
   isSideless,
 } from './shapeMeasure'
 import type { PlaceCount } from '../stance/StoryCountyMap'
 import type { ShapeReads } from '../../hooks/useQuestionReads'
 import ReadsSummary from './ReadsSummary'
+import HowCalculated from '../stance/HowCalculated'
 import { readsAreaLine, readsBasis, readsCountyReadings, readsDrawnKey, readsHeadline, readsPassages, sidesKpi } from './questionReads'
 import { areaMeasure } from './shapeMeasure'
 import { LAYER_BASE, layerPaint, voteEvidence, type VoteEvidence } from './compareLayers'
@@ -281,6 +293,8 @@ export default function HomeShapeMap(p: Props) {
   const stanceBy = useMemo(() => new Map((stance ?? []).map((s) => [s.state_code, s])), [stance])
   const meetings = useMemo(() => new Map((byState ?? []).map((s) => [s.state_code, s.meetings])), [byState])
   const maxMeetings = Math.max(0, ...(byState ?? []).map((s) => s.meetings))
+  // #3202: each state's share of its recorded meetings on the topic (the national meetings shading).
+  const stateShares = useMemo(() => new Map((byState ?? []).map((s) => [s.state_code, areaShare(s.meetings, s.recorded_meetings)] as const)), [byState])
   const hasStance = stance != null
   const canDrill = (code: string) => stateHasRecord(meetings.get(code), stanceBy.get(code), byState != null)
 
@@ -364,6 +378,12 @@ export default function HomeShapeMap(p: Props) {
     return m
   }, [measures, placed, v4])
   const countyMeetings = useMemo(() => new Map([...placed.byCounty].map(([id, ps]) => [id, ps.reduce((a, x) => a + x.meetings, 0)])), [placed])
+  // #3202: each county's share of its recorded meetings on the topic, both counts from the same governments (the API's
+  // recorded_places, placed on counties the same way as the places); null when the denominator isn't served.
+  const countyShares = useMemo<Map<string, AreaShare> | null>(
+    () => recordedCountyShares(places.data?.recorded_places, new Set(countyFeats.map((f) => f.id)), albersPoint, (x, y) => featAt(x, y, countyFeats)?.id ?? null),
+    [places.data, countyFeats],
+  )
   const countiesHaveSides = [...countySided.values()].some((n) => n > 0)
   // #2468: a county is teal or red only where it has its own reading; every other county is the grey of "Unknown".
   const fills = useMemo(() => countyFills(countyFeats.map((f) => f.id), countyColours, restrict, countyMeetings), [countyFeats, countyColours, restrict, countyMeetings])
@@ -482,7 +502,14 @@ export default function HomeShapeMap(p: Props) {
     const s = sumStances(ps)
     return speakersOf(s) > 0 ? `${fmt(s.speakers_against)} against · ${fmt(s.speakers_for)} for` : null
   }
-  const describeCounty = (id: string) => `${countyLabel(id)}: ${plural(countyMeetings.get(id) ?? 0, 'meeting', 'meetings')}${countyLine(id) ? `; ${countyLine(id)}` : ''}`
+  // #3202: a county shaded by its share says its own counts (or why it is plain) in the hover line.
+  const countyShareLine = (id: string): string | null => {
+    const sh = countyShares?.get(id)
+    // #3195: a votes or divergence layer paints the county itself; no share line there.
+    const shaded = !paint && (mode === 'meetings' || (mode === 'counties' && isSideless(fills.get(id))))
+    return sh && shaded && sharesServed([sh]) ? shareLine(sh, subject) : null
+  }
+  const describeCounty = (id: string) => `${countyLabel(id)}: ${countyShareLine(id) ?? plural(countyMeetings.get(id) ?? 0, 'meeting', 'meetings')}${countyLine(id) ? `; ${countyLine(id)}` : ''}`
   const infoFor = (h: Hover | null) => {
     if (h?.kind === 'county') {
       const m = measures.get(h.id)
@@ -502,6 +529,8 @@ export default function HomeShapeMap(p: Props) {
         line: countyLine(h.id) ?? ((countyMeetings.get(h.id) ?? 0) > 0 ? `${plural(countyMeetings.get(h.id) ?? 0, 'meeting', 'meetings')} where ${subject} came up.` : null),
       })
       // #2468: the card says a grey county has no reading of its own.
+      const shareSays = countyShareLine(h.id)
+      if (shareSays) return { ...c, line: [c.line && c.line !== shareSays ? c.line : null, mode !== 'meetings' && !own ? 'No side taken here.' : null, shareSays].filter(Boolean).join(' ') }
       return own === false && !blank && mode !== 'meetings' ? { ...c, line: [c.line, 'No side taken here: shaded by its meetings.'].filter(Boolean).join(' ') } : own ? { ...c, line: c.line ?? 'Coloured by its own reading.' } : c
     }
     const code = h?.id ?? mapState
@@ -670,16 +699,33 @@ export default function HomeShapeMap(p: Props) {
   const maxCountyMeetings = Math.max(0, ...countyMeetings.values())
   // #2952: with sides drawn, a county with no reading of its own shades by its meetings instead of one grey for all.
   const noSideMax = Math.max(0, ...[...countyMeetings].filter(([id]) => isSideless(fills.get(id))).map(([, n]) => n))
+  // #3202: the meetings shading is the share of each county's recorded meetings on the topic; the raw count only where the
+  // denominator isn't served for the state at all (the key then says it is a count).
+  const shareOn = countyShares != null && sharesServed(countyShares.values())
+  const sharesOf = (keep: (id: string) => boolean) => [...(countyShares ?? new Map<string, AreaShare>())].filter(([id]) => keep(id)).map(([, sh]) => sh)
+  const allCountyScale = shareOn ? shareScale(sharesOf(() => true)) : null
+  const noSideScale = shareOn ? shareScale(sharesOf((id) => isSideless(fills.get(id)))) : null
   const countyFill = (id: string): string =>
     // #3195: a votes or divergence county is the layer's colour, else the plain base (no meetings shading under it). The layer
     // reads only the reads, so it doesn't wait for the places (the meeting counts) to load.
     paint
       ? paint.fills.get(id) ?? LAYER_BASE
       : mode === 'meetings'
-      ? meetingsShade(countyMeetings.get(id), maxCountyMeetings)
+      ? shareOn ? shareFill(countyShares!.get(id), allCountyScale, MEETINGS_RAMP) : meetingsShade(countyMeetings.get(id), maxCountyMeetings)
       : mode === 'counties' && isSideless(fills.get(id))
-        ? noSideCountyFill(countyMeetings.get(id), noSideMax)
+        ? shareOn ? shareFill(countyShares!.get(id), noSideScale) : noSideCountyFill(countyMeetings.get(id), noSideMax)
         : drilledCountyFill(mode, fills.get(id)?.colour)
+  const stateShareOn = sharesServed(stateShares.values())
+  const stateShareScale = stateShareOn ? shareScale(stateShares.values()) : null
+  const nationalMeetingsFill = (code: string): string => (stateShareOn ? shareFill(stateShares.get(code), stateShareScale, MEETINGS_RAMP) : meetingsShade(meetings.get(code), maxMeetings))
+  // #3202: the key's plain row whenever a region is drawn plain (below the floor, or nothing recorded or found).
+  const countyPlainDrawn = (keep: (id: string) => boolean) => countyFeats.some((f) => keep(f.id) && countyFill(f.id) === MEETINGS_NONE)
+  const meetingsViewKey = (): LegendItem[] =>
+    mapState
+      ? shareOn ? shareKey(subject, { ramp: MEETINGS_RAMP, plain: countyPlainDrawn(() => true) }) : meetingsKey(subject, maxCountyMeetings)
+      : stateShareOn ? shareKey(subject, { ramp: MEETINGS_RAMP, plain: [...featByCode.keys()].some((c) => c && nationalMeetingsFill(c) === MEETINGS_NONE) }) : meetingsKey(subject, maxMeetings)
+  // #3202: true when a meetings ramp is drawn by the raw count (no recorded-meeting totals served for the scope).
+  const rampCounted = mapState ? (mode === 'meetings' || mode === 'counties') && !shareOn : meetingsView && !stateShareOn
   const nationalPlain = showSites && !mapState
   const siteMarks = showSites ? siteList.flatMap((site) => { const pt = albersPoint(site.longitude, site.latitude); return pt ? [{ site, x: pt[0], y: pt[1] }] : [] }) : []
   const siteBubbles = nationalPlain ? stateSiteBubbles(siteMarks.map((m) => m.site), (c) => { const f = featByCode.get(c); return f ? featCentre(f) : null }, 12) : []
@@ -690,7 +736,7 @@ export default function HomeShapeMap(p: Props) {
   const fullKey: LegendItem[] = p.reads && mapState && mode === 'counties' ? readsDrawnKey(fullKey0, new Set(countyFeats.map((f) => countyFill(f.id))), restrict) : fullKey0
   const anySide = Boolean(p.positionReading) || (stance ?? []).some((s) => speakersOf(s) > 0)
   const focusKey: LegendItem[] = mine && !showSites ? [{ key: 'focus', label: `${p.scopeCity}’s county`, color: '#0f172a', shape: 'box' }] : []
-  const { key: baseLegend, reading: readingKey } = paint && !showSites ? { key: [...focusKey, ...paint.legend], reading: [] as LegendItem[] } : meetingsView ? { key: [...focusKey, ...meetingsKey(subject, mapState ? maxCountyMeetings : maxMeetings)], reading: [] as LegendItem[] } : nationalPlain ? { key: siteBubbles.length ? [STATE_BUBBLE_KEY] : [], reading: [] as LegendItem[] } : showSites ? { key: siteKey(siteMarks.map((m) => m.site)), reading: [] as LegendItem[] } : withNoSideMeetings(splitCountyKey([...focusKey, ...fullKey], anySide), mapState && mode === 'counties' ? meetingsNoSideKey(subject, noSideMax) : [])
+  const { key: baseLegend, reading: readingKey } = paint && !showSites ? { key: [...focusKey, ...paint.legend], reading: [] as LegendItem[] } : meetingsView ? { key: [...focusKey, ...meetingsViewKey()], reading: [] as LegendItem[] } : nationalPlain ? { key: siteBubbles.length ? [STATE_BUBBLE_KEY] : [], reading: [] as LegendItem[] } : showSites ? { key: siteKey(siteMarks.map((m) => m.site)), reading: [] as LegendItem[] } : withNoSideMeetings(splitCountyKey([...focusKey, ...fullKey], anySide), mapState && mode === 'counties' ? (shareOn ? shareKey(subject, { plain: countyPlainDrawn((id) => isSideless(fills.get(id))) }) : meetingsNoSideKey(subject, noSideMax)) : [])
   // #2563: on the street drill the key gains the building outline once one is drawn (never before: no colour without data).
   const legend: LegendItem[] = street && outlineCount > 0 ? [...baseLegend, { key: 'site-outline', label: OUTLINE_KEY_LABEL, color: OUTLINE_STROKE, shape: 'box' }] : baseLegend
 
@@ -715,13 +761,20 @@ export default function HomeShapeMap(p: Props) {
   const readsSummary =
     p.reads && mapState && readsData?.available ? (
       <ReadsSummary
-        text={readCountyId ? `${countyLabel(readCountyId)}: ${countyLine(readCountyId) ?? `No meetings on ${subject} read here yet.`}` : paint ? paint.headline(stateName(mapState), readsData.totals) : readsHeadline({ place: stateName(mapState), subject, counts: readsData.totals, comparable: readsComparable })}
+        text={readCountyId ? [`${countyLabel(readCountyId)}: ${countyLine(readCountyId) ?? `No meetings on ${subject} read here yet.`}`, paint ? null : countyShareLine(readCountyId)].filter(Boolean).join(' ') : paint ? paint.headline(stateName(mapState), readsData.totals) : readsHeadline({ place: stateName(mapState), subject, counts: readsData.totals, comparable: readsComparable })}
         basis={
           paint
             ? paint.basis(readCountyId ? countyLabel(readCountyId) : stateName(mapState), readCountyCounts ?? readsData.totals)
-            : readsBasis({ place: readCountyId ? countyLabel(readCountyId) : stateName(mapState), subject, counts: readCountyCounts ?? readsData.totals, mapMeetings: readMapMeetings, comparable: readsComparable, questionLabel: readsData.question_label })
+            : readsBasis({ place: readCountyId ? countyLabel(readCountyId) : stateName(mapState), subject, counts: readCountyCounts ?? readsData.totals, mapMeetings: readMapMeetings, comparable: readsComparable, questionLabel: readsData.question_label, share: readCountyId ? (countyShares?.get(readCountyId) ?? null) : mapState ? stateShares.get(mapState) ?? null : null, counted: rampCounted })
         }
       />
+    ) : null
+  // #3202: a map without the reads still says how its meetings ramp is shaded, behind an ⓘ (the reads' ⓘ says it otherwise).
+  const shareInfo =
+    !p.reads && !showSites && (meetingsView || (Boolean(mapState) && mode === 'counties')) ? (
+      <span className="text-xs text-stone-600" data-share-info="">
+        How the shading works <HowCalculated caption={{ basis: shareBasis(subject, { place: mapState ? stateName(mapState) : null, topic: mapState ? stateShares.get(mapState)?.topic ?? null : null, recorded: mapState ? stateShares.get(mapState)?.recorded ?? null : null, counted: rampCounted }) }} />
+      </span>
     ) : null
   // #3179: the sides row under the counts, the same counts as the line over the map: the state's, or the hovered county's.
   const sidesNow =
@@ -816,7 +869,7 @@ export default function HomeShapeMap(p: Props) {
             {p.cameraLayer && <LayerSwitch layer={choice.layer} onLayer={onLayer} locations="cameras" />}
             {p.healthLayer && <LayerSwitch layer={choice.layer} onLayer={onLayer} locations="health" />}
             {!showSites && p.compareControl}
-            {!showSites && readsSummary}
+            {!showSites && (readsSummary ?? shareInfo)}
           </>
         }
       >
@@ -842,7 +895,7 @@ export default function HomeShapeMap(p: Props) {
                 if (!code) return null
                 // #2449: around a drilled state the neighbours use the three colours only (no plum, no meeting greys).
                 const national = stateFill.get(code) ?? COUNTY_LIGHT
-                const fill = paint && mapState && code !== mapState ? COUNTY_LIGHT : meetingsView && !mapState ? meetingsShade(meetings.get(code), maxMeetings) : meetingsView && code !== mapState ? COUNTY_LIGHT : nationalPlain ? '#f8fafc' : showSites ? HOUSE_THEME.neutral : mapState && code !== mapState ? threeColour(national, restrict) : mapState && !countiesOn ? COUNTY_LOADING : national
+                const fill = paint && mapState && code !== mapState ? COUNTY_LIGHT : meetingsView && !mapState ? nationalMeetingsFill(code) : meetingsView && code !== mapState ? COUNTY_LIGHT : nationalPlain ? '#f8fafc' : showSites ? HOUSE_THEME.neutral : mapState && code !== mapState ? threeColour(national, restrict) : mapState && !countiesOn ? COUNTY_LOADING : national
                 return (
                   <path
                     key={f.id}

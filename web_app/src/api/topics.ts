@@ -232,6 +232,8 @@ export interface TopicStateCount {
   state_code: string
   state: string | null
   meetings: number
+  /** #3202: the state's recorded meetings, all years: the denominator of the map's share. Null when not served. */
+  recorded_meetings?: number | null
 }
 
 export interface TopicStates {
@@ -507,6 +509,21 @@ export interface TopicPlaces {
   /** False until `topic_place_meeting` is published: the page keeps the state outline. */
   available: boolean
   by_place: TopicPlaceCount[]
+  /** #3202: every government with recorded meetings in the state (with or without a meeting on the topic), the share's
+   *  denominator. Null or absent when not served: the map then has no share to draw. */
+  recorded_places?: TopicRecordedPlace[] | null
+}
+
+/** #3202: one government's recorded meetings (all years) and its meetings on the topic, placed like a `TopicPlaceCount`. */
+export interface TopicRecordedPlace {
+  jurisdiction_id: string
+  jurisdiction_type: string | null
+  geoid: string | null
+  county_geoid?: string | null
+  latitude: number | null
+  longitude: number | null
+  meetings: number
+  recorded_meetings: number
 }
 
 /** `GET /api/topics/{id}/places?state=` (#1349): a topic's meetings per government for the state's county map. */
