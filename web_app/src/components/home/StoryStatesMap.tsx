@@ -64,7 +64,7 @@ import { pickInsight, type InsightInput } from '../../utils/chartInsight'
 import { officialsMeetingsFor } from './officialsCount'
 import ChartFrame, { Swatch, type LegendItem } from '../chart/ChartFrame'
 import { splitCountyKey, withNoSideMeetings } from '../stance/countyMapKey'
-import { areaShare, meetingsNoSideKey, noSideCountyFill, shareFill, shareKey, shareLine, shareScale, sharesServed } from './shapeMeasure'
+import { MEETINGS_NONE, areaShare, meetingsNoSideKey, noSideCountyFill, shareFill, shareKey, shareLine, shareScale, sharesServed } from './shapeMeasure'
 import { readsDrawnKey, type SidesKpi } from './questionReads'
 import { cardCountsLine, stateCountsLine } from './stateCountsLine'
 import { coverageCase, coverageCaseLine } from '../../utils/coverageCase'
@@ -656,7 +656,6 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   const noSideShares = new Map(byState.filter((s) => !sidedCodes.has(s.state_code)).map((s) => [s.state_code, areaShare(s.meetings, s.recorded_meetings)] as const))
   const shareOn = readsMode && sharesServed(noSideShares.values())
   const noSideScale = shareOn ? shareScale(noSideShares.values()) : null
-  const noSidePlain = shareOn && [...noSideShares.values()].some((s) => s.topic > 0 && s.case !== 'share')
   const colorOf = (b: Box): string => {
     if (!b.code) return BOX_COLORS.none
     if (showSites) return HOUSE_THEME.neutral
@@ -984,7 +983,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   // "How to read this map"; it stays in the key when it is the map's only colour scale.
   const anySide = Boolean(positionReading) || (hasStance && split.length > 0) || (hasLean && leanStates.length > 0)
   // #3077: the reads' key: the side rows only where drawn, and the no-side meetings ramp in place of "Unknown".
-  const readsKey = readsMode && !showSites ? withNoSideMeetings(splitCountyKey(readsDrawnKey(fullKey, new Set(boxes.map(colorOf)), restrict), true), shareOn ? shareKey(subject, { plain: noSidePlain }) : meetingsNoSideKey(subject, maxNoSide)) : null
+  const readsKey = readsMode && !showSites ? withNoSideMeetings(splitCountyKey(readsDrawnKey(fullKey, new Set(boxes.map(colorOf)), restrict), true), shareOn ? shareKey(subject, { plain: boxes.some((b) => colorOf(b) === MEETINGS_NONE) }) : meetingsNoSideKey(subject, maxNoSide)) : null
   const { key: legend, reading: readingKey } = readsKey ?? (siteBubblesOn ? { key: siteBubbles.length > 0 ? [jobLayer ? JOB_STATE_BUBBLE_KEY : shelterLayer ? SHELTER_STATE_BUBBLE_KEY : STATE_BUBBLE_KEY] : [], reading: [] as LegendItem[] } : showSites ? { key: [...siteKey(siteMarks.map((m) => m.site)), ...(siteMarks.length > 1 ? [jobLayer ? JOB_CLUSTER_KEY : shelterLayer ? SHELTER_CLUSTER_KEY : CLUSTER_KEY] : [])], reading: [] as LegendItem[] } : splitCountyKey(fullKey, anySide))
   // #2675: domestic violence shelters are never mapped or counted, and the layer says so.
   const layerLine = shelterLayer && showSites ? [layerNote(choice), SHELTER_PRIVACY_NOTE].filter(Boolean).join(' ') : layerNote(choice)

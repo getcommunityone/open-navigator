@@ -635,10 +635,14 @@ export function shareKey(subject: string, o: { ramp?: readonly string[]; plain?:
 
 /**
  * What the map's ⓘ says about the shading (#3202), in one plain sentence (the ⓘ is four plain sentences, #3194): the
- * measure, the years, the floor, and the place's own counts when given.
+ * measure, the years, the floor, and the place's own counts when given. A place below the floor gets its counts and
+ * "too few to compare", never a percentage. With `counted` (no denominator served for the scope) it says the map is
+ * shaded by the count, which is what is drawn then.
  */
-export function shareBasis(subject: string, o: { place?: string | null; topic?: number | null; recorded?: number | null } = {}): string {
-  const own = o.place && o.recorded != null && o.recorded > 0 && o.topic != null ? ` (in ${o.place}, ${fmt(o.topic)} of ${fmt(o.recorded)}, or ${sharePct(o.topic / o.recorded)})` : ''
+export function shareBasis(subject: string, o: { place?: string | null; topic?: number | null; recorded?: number | null; counted?: boolean } = {}): string {
+  if (o.counted) return `Other places are shaded by how many meetings mentioned ${subject}, darker for more: a count, because we don't have the totals of recorded meetings here to compare them fairly.`
+  const sh = o.place && o.recorded != null && o.recorded > 0 && o.topic != null ? areaShare(o.topic, o.recorded) : null
+  const own = sh && o.place ? ` (in ${o.place}, ${fmt(sh.topic)} of ${fmt(sh.recorded!)}${sh.case === 'share' ? `, or ${sharePct(sh.share!)}` : ', too few to compare'})` : ''
   return `Other places are shaded by the share of all the meetings we recorded there, every year we have, that mentioned ${subject}${own}: darker means a larger share, and a place stays plain with fewer than ${SHARE_MIN_RECORDED} recorded meetings or ${SHARE_MIN_TOPIC} on ${subject}, too few to compare.`
 }
 

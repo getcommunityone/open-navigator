@@ -53,7 +53,7 @@ import { pickInsight, type InsightInput } from '../../utils/chartInsight'
 import { drillThen, frameOfBounds } from '../../utils/heroZoom'
 import ChartFrame, { Swatch, type LegendItem } from '../chart/ChartFrame'
 import { splitCountyKey, withNoSideMeetings } from './countyMapKey'
-import { MEETINGS_RAMP, countyShade, keepsCountyShading, meetingsKey, meetingsNoSideKey, meetingsShade, noSideCountyFill, recordedCountyShares, shareFill, shareKey, shareLine, shareScale, sharesServed, sideRowWords } from '../home/shapeMeasure'
+import { MEETINGS_RAMP, countyShade, keepsCountyShading, meetingsKey, meetingsNoSideKey, meetingsShade, noSideCountyFill, recordedCountyShares, shareBasis, shareFill, MEETINGS_NONE, shareKey, shareLine, shareScale, sharesServed, sideRowWords } from '../home/shapeMeasure'
 import type { TopicRecordedPlace } from '../../api/topics'
 import { rollUpCounties } from './countyRollup'
 import { drawableSites, featCentre, scaledUnit, siteKey, zoomFactor, zoomHelps, zoomSplits, zoomToBox, type MapSite, type SiteBox } from './siteMarkers'
@@ -507,7 +507,8 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const shareList = (keep: (id: string) => boolean) => [...(shares ?? [])].filter(([id]) => keep(id)).map(([, sh]) => sh)
   const allScale = shareOn ? shareScale(shareList(() => true)) : null
   const noSideScale = shareOn ? shareScale(shareList((id) => !sidedIds.has(id))) : null
-  const sharePlain = (keep: (id: string) => boolean) => shareList(keep).some((sh) => sh.topic > 0 && sh.case !== 'share')
+  // #3202: the key's plain row whenever a county is drawn plain (below the floor, or nothing recorded or found).
+  const sharePlain = (keep: (id: string) => boolean) => grid.dots.some((d, i) => keep(d.id) && colorFor(i, counts.get(d.id)) === MEETINGS_NONE)
   const choice = resolveLayer({ requested: requestedLayer, hasSides, hasSites: siteMarks.length > 0, hasCameras: cameraLayer, hasHealth: healthLayer, sitesPending, unplacedSides: unplacedSplit != null })
   const shown = choice.layer
   // Home map colours (#1106): a side's colour, else grey by real meetings, else the empty colour.
@@ -792,6 +793,8 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
       : shown === 'sites'
         ? { key: siteKey(siteList), reading: [] as LegendItem[] }
         : { key: placeRows, reading: [] as LegendItem[] }
+  // #3202: the ⓘ beside the title says how the meetings ramp is shaded (the share, or the count where no totals are served).
+  const shareSupport = shown === 'comments' ? shareBasis(subjectWords, { counted: !shareOn }) : null
   const layerLine = layerNote(choice, stateName, unplacedSplit, shelterLayer ? 'shelters' : jobLayer ? 'jobs' : 'datacenters')
   // #2675: domestic violence shelters are never mapped or counted, and the layer says so.
   const note = shelterLayer && shown === 'sites' ? [layerLine, SHELTER_PRIVACY_NOTE].filter(Boolean).join(' ') : layerLine
@@ -842,7 +845,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
           query itself). */}
       <ChartFrame
         title={title}
-        titleSupport={insight.support}
+        titleSupport={shareSupport ? [insight.support, shareSupport].filter(Boolean).join(' ') : insight.support}
         caption={shown === 'comments' && insight.kind === 'none' && !positionReading?.question ? undefined : caption}
         legend={legend}
         source={jobLayer && shown === 'sites' && siteMarks.length > 0 ? <SiteCreditLine sites={siteList} /> : undefined}

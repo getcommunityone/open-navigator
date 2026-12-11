@@ -187,7 +187,10 @@ recorded meetings that were on the topic**: meetings on the topic (`topic_meetin
   (#3194): the measure, the years, the floor and the place's own counts ("Other places are shaded by the share of all
   the meetings we recorded there, every year we have, that mentioned jobs and workforce (in Alabama, 479 of 10,388, or
   4.6%): darker means a larger share, and a place stays plain with fewer than 20 recorded meetings or 3 on jobs and
-  workforce, too few to compare.").
+  workforce, too few to compare."). A place below the floor gets its counts and "too few to compare", never a
+  percentage.
+- **Maps without the reads** carry the same sentence behind an ⓘ: "How the shading works ⓘ" over the home map, and the
+  title's ⓘ on the story pages' county map. Where the map fell back to the count, the sentence says it is a count.
 - **Raw counts stay in the hover** ("99 of 1,307 meetings we recorded were on jobs and workforce (7.6%)") and in the
   numbers card. The ramp falls back to the raw count only where the API serves no recorded meetings for the whole scope;
   the key then keeps the old "1 to N" count wording.

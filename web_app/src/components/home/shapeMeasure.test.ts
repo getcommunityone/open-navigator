@@ -472,6 +472,14 @@ describe('the meetings ramp shades by the share of recorded meetings (#3202)', (
     expect(b.split(/(?<=[.!?])\s+/)).toHaveLength(1)
     expect(shareBasis('jobs')).not.toContain('(in ')
   })
+  it('the ⓘ never gives a percentage below the floor, and says when the map is a count', () => {
+    const b = shareBasis('jobs', { place: 'Shelby County', topic: 2, recorded: 70 })
+    expect(b).toContain('(in Shelby County, 2 of 70, too few to compare)')
+    expect(b).not.toMatch(/%/)
+    const c = shareBasis('jobs', { counted: true })
+    expect(c).toContain('shaded by how many meetings mentioned jobs')
+    expect(c).not.toContain('share')
+  })
   it('county shares sum the same governments for numerator and denominator', () => {
     const rec = [
       { jurisdiction_id: 'a', jurisdiction_type: 'county', geoid: '01089', latitude: null, longitude: null, meetings: 10, recorded_meetings: 100 },
