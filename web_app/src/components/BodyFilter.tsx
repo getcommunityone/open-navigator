@@ -9,8 +9,9 @@ interface BodyFilterViewProps {
   onChange: (bodyType: string) => void
 }
 
-/** "Body" select for a place's governing bodies (#2823). Renders nothing without a
- *  state and city, or when the place has no bodies. */
+/** "Body" select for a place's governing bodies (#2823). Each option shows its meeting count, the
+ *  same count search gives for that body (#2866). Renders nothing without a state and city, or when
+ *  the place has no bodies. */
 export function BodyFilterView({ state, city, bodies, value, onChange }: BodyFilterViewProps) {
   if (!state || !city || !bodies || bodies.length === 0) return null
   return (
@@ -27,7 +28,7 @@ export function BodyFilterView({ state, city, bodies, value, onChange }: BodyFil
         <option value="" className="text-gray-900">All bodies</option>
         {bodies.map((b) => (
           <option key={b.body_type} value={b.body_type} className="text-gray-900">
-            {b.body_type_label}
+            {b.body_type_label} ({b.meetings.toLocaleString()})
           </option>
         ))}
       </select>
