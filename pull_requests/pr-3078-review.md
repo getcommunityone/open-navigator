@@ -6,7 +6,7 @@ author: jcbowyer
 reviewed_at: 2026-12-10
 reviewer: coordinator (independent reviewer agent; read the diff, ran tsc, vitest and its own headless check on port 5194)
 head_sha: e0c4f0c259d65018ef2858a6e95d44db7e923bd9
-verdict: request-changes
+verdict: approve
 ---
 
 # PR Review: fix(home): one place card, the state at rest and the county or state under the pointer
@@ -160,3 +160,18 @@ sentence.
 **request-changes.** Remove `readingNode` and `stripNode` from the phone and over-map card whenever the KPI rows are
 drawn, add a regression test for it, and retake the phone hover screenshot with the card's top visible. Findings 2–4 are
 quick to do at the same time. Once finding 1 is fixed and required CI is green, this is ready to merge.
+
+## Re-review 2026-12-10 (head 8aa180ea4)
+
+Finding 1 (phone and over-map card still showed the Jev line and rank strip): fixed.
+- `HomeShapeMap.tsx` now renders `kpisShown` alone whenever the rows are drawn (`{kpisShown ? (...)`), no longer only
+  `calloutInColumn`. `readingNode` and `stripNode` remain only as the fallback when there are no rows.
+- Regression test added in `shapeMeasure.test.ts` ("whenever the rows are drawn the card is the rows alone, on a phone and
+  over the map too"). `npx tsc --noEmit` clean; `vitest run src/components/home`: 246 passed, 0 failed.
+- Headless check on port 5184 at 390x844 touch `/?state=AL`: idle card text is the heading and seven rows only (no rank,
+  no strip); tapping a county shows "What happens next · Fayette County, Alabama", "0 Meetings" and a dash for every other
+  row, with no Jev line. Desktop 1280x800 hover gives the same. Phone hover screenshot retaken with the card's top visible
+  (`pull_requests/assets/pr-3068/al-phone-hover.png`).
+- Findings 2-4 (nits) were not part of the blocking list and are left as written.
+
+Verdict: approve.
