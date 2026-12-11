@@ -103,7 +103,7 @@ import { readsAreaLine, readsBasis, readsCountyReadings, readsDrawnKey, readsHea
 import { areaMeasure } from './shapeMeasure'
 import { LAYER_BASE, layerPaint, voteEvidence, type VoteEvidence } from './compareLayers'
 import VoteCard from './VoteCard'
-import MapQuoteControls, { useCardSound } from './MapQuoteControls'
+import MapQuoteControls, { pointInWrap, useCardSound, type Point } from './MapQuoteControls'
 
 const AR = COUNTRY_FRAME[2] / COUNTRY_FRAME[3]
 /** #2605: the numbers card over the map (`md:w-56`, 224 px), its `right-2` offset (8 px) and an 8 px gap. */
@@ -566,6 +566,11 @@ export default function HomeShapeMap(p: Props) {
   // a short pause so a sweep across the map asks only for the county the pointer rests on; cached per county and reading.
   const hoverCounty = !touch && hover?.kind === 'county' ? hover.id : null
   const [passageCounty, setPassageCounty] = useState<string | null>(null)
+  // #3221: the card sits beside where the pointer rested on the county: the pointer's last position, and the position it
+  // had when the county was rested on (kept while that county stays the card's).
+  const pointerRef = useRef<Point | null>(null)
+  const [cardAnchor, setCardAnchor] = useState<Point | null>(null)
+  const restedCounty = useRef<string | null>(null)
   // #2975: in the page's slot the card stays on the last county rested on after the mouse leaves the map, so its buttons
   // can be reached; a new drill or the national map clears it.
   const inSlot = Boolean(slot)
@@ -574,7 +579,13 @@ export default function HomeShapeMap(p: Props) {
       setPassageCounty((c) => stayPutCounty(c, null, inSlot))
       return
     }
-    const t = setTimeout(() => setPassageCounty((c) => stayPutCounty(c, hoverCounty, inSlot)), COUNTY_PASSAGE_DEBOUNCE_MS)
+    const t = setTimeout(() => {
+      if (restedCounty.current !== hoverCounty) {
+        restedCounty.current = hoverCounty
+        if (pointerRef.current) setCardAnchor(pointerRef.current)
+      }
+      setPassageCounty((c) => stayPutCounty(c, hoverCounty, inSlot))
+    }, COUNTY_PASSAGE_DEBOUNCE_MS)
     return () => clearTimeout(t)
   }, [hoverCounty, inSlot])
   useEffect(() => setPassageCounty(null), [mapState])
@@ -636,9 +647,8 @@ export default function HomeShapeMap(p: Props) {
   const pillFeat = inSlot && !touch && cardCounty && (countyPassage || readPassage || votePassage) ? countyFeats.find((f) => f.id === cardCounty) : undefined
   const quotePill = pillFeat && cardCounty ? (
     <MapQuoteControls
-      svgRef={svgRef}
       wrapRef={mapBoxRef}
-      bbox={pillFeat.bbox}
+      anchor={cardAnchor}
       step={step}
       total={passages.length}
       onStep={setStep}
@@ -873,7 +883,14 @@ export default function HomeShapeMap(p: Props) {
           </>
         }
       >
-        <div ref={mapBoxRef} className="relative" onMouseLeave={() => (touch ? undefined : hideSoon())}>
+        <div
+          ref={mapBoxRef}
+          className="relative"
+          onMouseMove={(e) => {
+            if (mapBoxRef.current) pointerRef.current = pointInWrap(mapBoxRef.current, e.clientX, e.clientY)
+          }}
+          onMouseLeave={() => (touch ? undefined : hideSoon())}
+        >
           {keyNav.sr}
           <svg
             ref={svgRef}

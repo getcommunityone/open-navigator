@@ -24,8 +24,13 @@ MEDIA = f"https://archive.org/download/{ITEM}/civicclerk-pelhamal-3397.mp4"
 def test_archive_identifier_and_audio_pick():
     assert op.archive_identifier(MEDIA) == ITEM
     assert op.archive_identifier(f"https://archive.org/details/{ITEM}") == ITEM
-    assert op.archive_identifier(f"https://evilarchive.org/download/{ITEM}/x.mp4") is None
-    assert op.archive_identifier(f"https://archive.org.example.com/download/{ITEM}/x.mp4") is None
+    assert (
+        op.archive_identifier(f"https://evilarchive.org/download/{ITEM}/x.mp4") is None
+    )
+    assert (
+        op.archive_identifier(f"https://archive.org.example.com/download/{ITEM}/x.mp4")
+        is None
+    )
     assert (
         op.archive_identifier(
             "https://bhamal.granicus.com/DownloadFile.php?view_id=2&clip_id=1935"
@@ -724,3 +729,36 @@ def test_meeting_entry_follows_the_contract():
         },
     ]
     assert op.scored_openpublica_ids(rows, 100001) == ["b", "a"]
+
+
+def test_the_gemini_client_outlives_its_files_module(monkeypatch):
+    """#3222: a genai.Client closes itself when garbage-collected, so the files module must not outlive it alone."""
+    import gc
+    import weakref
+
+    from google import genai
+
+    class FakeClient:
+        """Like genai.Client: its files module holds only a weak link back, and the client closes when collected."""
+
+        def __init__(self, api_key):
+            self.closed = False
+            owner = weakref.ref(self)
+
+            class Files:
+                def upload(self, **kw):
+                    c = owner()
+                    if c is None or c.closed:
+                        raise RuntimeError(
+                            "Cannot send a request, as the client has been closed."
+                        )
+                    return "ok"
+
+            self.files = Files()
+
+    monkeypatch.setattr(genai, "Client", FakeClient)
+    monkeypatch.setattr(op, "_CLIENTS", {}, raising=False)
+    files = op._genai_files("k8")
+    gc.collect()
+    assert files.upload(file="x") == "ok"
+    assert op._genai_files("k8") is files
