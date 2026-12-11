@@ -32,7 +32,7 @@ import type { ScreenStatement } from './useStoryStatements'
 import { speakerCounts, statusLabel, tally } from '../../utils/stanceGame'
 import ScreenBoxes from './ScreenBoxes'
 import { useChartData } from './ChartPanel'
-import { cappedLead, chartSpec } from '../../utils/stanceGame'
+import { cappedLead, chartSpec, type ChartData, type ChartKey } from '../../utils/stanceGame'
 import { specDisplay } from '../../utils/displayFit'
 import { groupColors } from '../../utils/groupColor'
 import { jobClaimsBoxes, positionsBoxes, statusBoxes, type BoxesSpec } from '../../utils/screenBoxes'
@@ -112,6 +112,11 @@ export default function StoryScreenView(p: Props) {
   const { screen, text, scope } = p
   const phone = useMediaQuery('(max-width: 767px)')
   const [mapOpen, setMapOpen] = useState(false)
+  /** The page's copy of a chart's dataset (#1756): the headline reads it, so the panel draws it too. Absent when the page doesn't load that chart. */
+  const pageChart = (key: string) => {
+    const status = p.status[key as ChartKey]
+    return status ? { data: (p.data[key as ChartKey] ?? undefined) as ChartData | undefined, status } : undefined
+  }
 
   const broaden = (
     <div className="stance-broaden">
@@ -333,6 +338,7 @@ export default function StoryScreenView(p: Props) {
                         stateName={scope.stateName}
                         city={scope.city}
                         scopeLabel={storyScopeLabel(scope)}
+                        pageData={pageChart('meeting-mentions')}
                       />
                     )}
                     {/* The rule behind the title's verb, stated where the map is read (#1711). */}
@@ -377,6 +383,7 @@ export default function StoryScreenView(p: Props) {
                 stateName={scope.stateName}
                 city={scope.city}
                 scopeLabel={chartScopeLabel(String(screen.chart), scope)}
+                pageData={pageChart(String(screen.chart))}
               />
               {screen.chart === 'job-claims' && jobsData && <PayrollJobsPanel data={jobsData} />}
             </>

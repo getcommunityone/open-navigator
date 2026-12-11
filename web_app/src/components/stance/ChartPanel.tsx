@@ -3,7 +3,7 @@ import { useCallback, useMemo, useRef, useState, type KeyboardEvent, type MouseE
 import { createPortal } from 'react-dom'
 import { useQuery } from '@tanstack/react-query'
 import { fetchChartData } from '../../api/stance'
-import { CHART_SEARCHED, chartSpec, type ChartKey, type DotGroup, type DotsSpec } from '../../utils/stanceGame'
+import { CHART_SEARCHED, chartSpec, type ChartData, type ChartKey, type DotGroup, type DotsSpec } from '../../utils/stanceGame'
 import { docsUrl } from '../../utils/docsLinks'
 import { HOUSE_STYLE } from '../../utils/houseTheme'
 import { groupColor } from '../../utils/groupColor'
@@ -15,6 +15,7 @@ import UnitMatrixChart from './UnitMatrixChart'
 import TimelineChart from './TimelineChart'
 import FitDisplay from './FitDisplay'
 import { specDisplay } from '../../utils/displayFit'
+import type { LoadState } from '../../utils/dataStory'
 
 interface Props {
   chartKey: string
@@ -34,6 +35,11 @@ interface Props {
   view?: 'meetings'
   /** The topic slug behind the meetings timeline (#1140); the data-center story's charts are `data-centers`. */
   topic?: string
+  /**
+   * The page's own copy of this dataset (#1756). The page builds the headline from it, so the panel draws the same
+   * object in the same commit and the headline and the chart first paint together. Without it the panel reads the cache itself.
+   */
+  pageData?: { data: ChartData | undefined; status: LoadState }
 }
 
 /** Record charts drawn as a unit matrix (#1140, #1400): one square per listed record, regrouped by real fields. */
@@ -184,8 +190,11 @@ export function Dots({ spec }: { spec: DotsSpec }) {
 }
 
 /** The chart for one round: one simple figure from the dataset the statement names, its FIG. caption and data table. */
-export default function ChartPanel({ chartKey, round, enabled, stateCode, stateName, city, scopeLabel, emptyExtra, view, topic = 'data-centers' }: Props) {
-  const q = useChartData(chartKey, enabled, stateCode, city)
+export default function ChartPanel({ chartKey, round, enabled, stateCode, stateName, city, scopeLabel, emptyExtra, view, topic = 'data-centers', pageData }: Props) {
+  const own = useChartData(chartKey, enabled && !pageData, stateCode, city)
+  const q = pageData
+    ? { data: pageData.data, isLoading: pageData.status === 'loading', isError: pageData.status === 'error' }
+    : own
   const spec = useMemo(() => chartSpec(chartKey, q.data, stateName, view), [chartKey, q.data, stateName, view])
   const [open, setOpen] = useState(false)
   const fig = String(round).padStart(2, '0')
