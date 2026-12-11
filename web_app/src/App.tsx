@@ -63,6 +63,7 @@ import GrantDetail from './pages/GrantDetail'
 import DecisionDetail from './pages/DecisionDetail'
 import MeetingDetail from './pages/MeetingDetail'
 import OpenPublicaMeeting from './pages/OpenPublicaMeeting'
+import MeetingByVideo from './pages/MeetingByVideo'
 import BodyDetail from './pages/BodyDetail'
 import MeetingDocuments from './pages/MeetingDocuments'
 import MeetingCompare from './pages/MeetingCompare'
@@ -347,6 +348,8 @@ function App() {
         <Route path="meetings/:id" element={<MeetingDetail />} />
         {/* Open Publica meetings: summary, transcript and links (#2191). */}
         <Route path="meetings/openpublica/:meetingId" element={<OpenPublicaMeeting />} />
+        {/* A recording with no analyzed meeting: video on top, whatever summary we hold below (#3069). */}
+        <Route path="meetings/video/:videoId" element={<MeetingByVideo />} />
         <Route path="bodies/:bodyId" element={<BodyDetail />} />
         <Route path="jurisdiction/:jurisdictionId/meetings" element={<MeetingDocuments />} />
         <Route

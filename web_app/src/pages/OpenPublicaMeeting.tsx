@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
   ArrowLeftIcon,
@@ -13,6 +13,8 @@ import OpenPublicaTranscript from '../components/OpenPublicaTranscript'
 import { fmtDate, youtubeAt } from '../lib/openpublicaFormat'
 import OpenPublicaSummary from '../components/OpenPublicaSummary'
 import MeetingThumbnail from '../components/MeetingThumbnail'
+import MeetingPlayer from '../components/MeetingPlayer'
+import { parseTimestamp } from '../lib/timestamp'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
 
 /**
@@ -27,6 +29,7 @@ import { useDocumentTitle } from '../utils/useDocumentTitle'
 export default function OpenPublicaMeeting() {
   const { meetingId = '' } = useParams<{ meetingId: string }>()
   const [showTranscript, setShowTranscript] = useState(false)
+  const startAt = parseTimestamp(useSearchParams()[0].get('t'))
   const { data, isLoading, isError } = useQuery({
     queryKey: ['openpublica-meeting', meetingId],
     queryFn: () => fetchOpenPublicaMeeting(meetingId),
@@ -52,6 +55,7 @@ export default function OpenPublicaMeeting() {
     )
   }
 
+  const isYt = /^[A-Za-z0-9_-]{11}$/.test(data.video_id ?? '')
   const place = [data.jurisdiction_name, data.state_code].filter(Boolean).join(', ')
   return (
     <div className="min-h-screen page-bg">
@@ -66,8 +70,14 @@ export default function OpenPublicaMeeting() {
           </Link>
         )}
 
+        {/* #3069: the recording plays here, at the top, when it is on YouTube. */}
+        {isYt && data.video_id && (
+          <div className="mb-5">
+            <MeetingPlayer videoId={data.video_id} startAt={startAt} caption={data.title ?? undefined} />
+          </div>
+        )}
         <div className="flex flex-col gap-5 sm:flex-row">
-          {data.video_id && (
+          {data.video_id && !isYt && (
             <a
               href={youtubeAt(data.video_id, null)}
               target="_blank"
