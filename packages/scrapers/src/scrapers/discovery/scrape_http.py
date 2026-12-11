@@ -383,6 +383,7 @@ def make_scrape_async_client(
     headers: Optional[Dict[str, str]] = None,
     follow_redirects: bool = True,
     direct_egress: bool = False,
+    limits: Optional[httpx.Limits] = None,
 ) -> httpx.AsyncClient:
     """
     Build an ``httpx.AsyncClient`` for scraping.
@@ -394,6 +395,8 @@ def make_scrape_async_client(
         "timeout": timeout,
         "follow_redirects": follow_redirects,
     }
+    if limits is not None:
+        kw["limits"] = limits
     if headers:
         kw["headers"] = headers
     if direct_egress:

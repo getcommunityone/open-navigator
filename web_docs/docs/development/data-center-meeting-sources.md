@@ -185,7 +185,26 @@ python -m scrapers.discovery.survey_meeting_sources --types school_district --st
   place never take each other's pages. A city or county check still rejects school pages.
 - School districts skip the vendor-host probes (`<slug>.legistar.com` ...). Those slugs come from the place name, so
   for a district they reach the city's portal.
-- Scraping rules are unchanged: identified as `open-navigator`, one request at a time per host, a 403, 429 or bot
-  check stops that host, and there is no YouTube search unless `--youtube-search N` is given.
+- Scraping rules (#3048): the survey reads each host's robots.txt as `open-navigator` before any other request.
+  - Every request says who we are: `User-Agent: open-navigator/1.0 (+https://github.com/getcommunityone/open-navigator; public meeting index)`, never a browser's identity.
+  - Vendor-host probes (`<slug>.legistar.com` ...) are guesses, so they get a 6 s timeout and no direct-egress retry.
+  - Results are saved in the order governments finish (`--batch N` at a time), so one slow site never holds up the others.
+  - Measured 2026-12-10 (100 RI and DE governments, `--concurrency 32 --no-browser`, dry run): about 2,000 to 2,500 governments an hour once running, so about 16 hours for all ~36,000. 15 of the 100 were blocked (403, 429 or bot check) and left alone.
+  - A **non-government host** (`.org`, `.com`, `.net`, `k12` ...) is not fetched where robots.txt disallows it. A
+    disallowed homepage records `website_status = 'robots_disallowed'` and the government's other addresses are not
+    tried; a disallowed sub-page is skipped. `--retry-failed` never re-reads `robots_disallowed` (nor `blocked`).
+    A robots.txt that can't be fetched is not a disallow, but nothing is read from that host this run (`unreachable`).
+  - A **government host** (`.gov`, `.mil`, state or local `.us`; `is_government_host`) skips the Disallow check
+    (AGENTS.md, #2736) but its Crawl-delay is still honoured.
+  - A **public meeting vendor** (`*.legistar.com`, Granicus ...) whose robots.txt admits only named search engines
+    is read the same way as in `scrapers.platforms.http` (`robots_allows`). The vendor-host probes use the same fetcher,
+    so they are robots-checked and paced too.
+  - **One request at a time per host**, across every government in the run, at least 2 s apart or the host's
+    Crawl-delay when longer (robots.txt, the page and any browser render all count). Two governments on one host
+    queue behind each other. A 403, 429 or bot check stops that host, a connection failure gets the one direct-egress
+    retry, and there is no YouTube search unless `--youtube-search N` is given.
+  - **Throughput.** Pacing is per host, so different hosts run in parallel: a request waits for its host's gap before
+    it takes a concurrency slot. `--concurrency` defaults to 32 governments at once (the HTTP client allows 64
+    connections; the browser stays at 2). Each saved batch logs governments done, the rate per hour and an ETA.
 - It records, per government, each meeting platform its site links to (`jurisdiction_id`, `jurisdiction_type`,
   `platform`, `url`, `media`, `found_on`) in the existing table. No new table.

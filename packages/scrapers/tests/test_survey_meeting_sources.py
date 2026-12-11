@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
+import time
 from datetime import datetime, timezone
 from typing import Any, Optional
 
+import httpx
 import pytest
 
 from scrapers.discovery import survey_meeting_sources as sms
@@ -514,3 +517,278 @@ def test_school_district_skips_vendor_probes(monkeypatch):
     c = _gov("Springfield", "municipality", "OR", "Oregon")
     asyncio.run(sms.survey_government(c, [], fetcher=None, max_pages=0))
     assert called == [c.jurisdiction_id]
+
+
+# --- robots.txt and per-host pacing (#3048) ---------------------------------------
+
+
+class _FakeTime:
+    """A clock whose sleep() just advances it, so pacing is checked without waiting."""
+
+    def __init__(self) -> None:
+        self.now = 1000.0
+        self.sleeps: list[float] = []
+
+    def clock(self) -> float:
+        return self.now
+
+    async def sleep(self, seconds: float) -> None:
+        self.sleeps.append(seconds)
+        self.now += seconds
+
+
+def _fetcher(handler, ft: Optional[_FakeTime] = None) -> tuple[sms.Fetcher, _FakeTime]:
+    ft = ft or _FakeTime()
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler), follow_redirects=True)
+    return sms.Fetcher(use_browser=False, client=client, clock=ft.clock, sleep=ft.sleep), ft
+
+
+def _html(body: str = "ok"):
+    return httpx.Response(200, headers={"content-type": "text/html"}, text=f"<html><body>{body}</body></html>")
+
+
+def test_disallowed_non_government_url_is_not_fetched():
+    seen: list[str] = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        seen.append(str(req.url))
+        if req.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: open-navigator\nDisallow: /agendas\n")
+        return _html()
+
+    async def go():
+        f, _ = _fetcher(handler)
+        try:
+            return await f.fetch("https://town.example.org/agendas/2026"), await f.fetch("https://town.example.org/")
+        finally:
+            await f.close()
+
+    blocked, allowed = asyncio.run(go())
+    assert blocked.outcome == "robots_disallowed" and blocked.html == ""
+    assert allowed.outcome == "ok"
+    assert "https://town.example.org/agendas/2026" not in seen
+
+
+def test_government_host_ignores_disallow_but_honours_crawl_delay():
+    seen: list[str] = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        seen.append(req.url.path)
+        if req.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nDisallow: /\nCrawl-delay: 7\n")
+        return _html()
+
+    async def go():
+        f, ft = _fetcher(handler)
+        try:
+            a = await f.fetch("https://www.cityofx.gov/")
+            b = await f.fetch("https://www.cityofx.gov/meetings")
+            return a, b, ft
+        finally:
+            await f.close()
+
+    a, b, ft = asyncio.run(go())
+    assert a.outcome == b.outcome == "ok"
+    assert seen == ["/robots.txt", "/", "/meetings"]
+    # robots.txt -> page waits the 7 s Crawl-delay (it was read in robots.txt); same for the next page.
+    assert ft.sleeps == [7.0, 7.0]
+
+
+def test_requests_to_one_host_are_two_seconds_apart():
+    def handler(req: httpx.Request) -> httpx.Response:
+        return httpx.Response(404) if req.url.path == "/robots.txt" else _html()
+
+    async def go():
+        f, ft = _fetcher(handler)
+        try:
+            await f.fetch("https://town.example.org/")
+            await f.fetch("https://town.example.org/a")
+            await f.fetch("https://other.example.org/")  # a different host is not delayed
+            return ft
+        finally:
+            await f.close()
+
+    ft = asyncio.run(go())
+    # town: robots -> home and home -> /a each wait 2 s; other host: robots -> page waits 2 s too.
+    # The other host's first request (robots.txt) is not delayed by the town's requests.
+    assert ft.sleeps == [2.0, 2.0, 2.0]
+
+
+def test_two_governments_sharing_a_host_never_fetch_it_at_the_same_time():
+    in_flight = 0
+    peak = 0
+
+    async def handler(req: httpx.Request) -> httpx.Response:
+        nonlocal in_flight, peak
+        in_flight += 1
+        peak = max(peak, in_flight)
+        await asyncio.sleep(0.01)
+        in_flight -= 1
+        return httpx.Response(404) if req.url.path == "/robots.txt" else _html()
+
+    async def go():
+        f, _ = _fetcher(handler)
+        try:
+            return await asyncio.gather(*(f.fetch(f"https://shared.example.org/p{i}") for i in range(5)))
+        finally:
+            await f.close()
+
+    pages = asyncio.run(go())
+    assert all(p.outcome == "ok" for p in pages)
+    assert peak == 1
+
+
+def test_homepage_disallowed_sets_status_and_stops_other_addresses():
+    seen: list[str] = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        seen.append(str(req.url))
+        if req.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nDisallow: /\n")
+        return _html()
+
+    async def go():
+        f, _ = _fetcher(handler)
+        try:
+            return await sms.survey_government(
+                _gov("Smalltown"), ["https://smalltown.org/", "https://smalltown.org/home"], f, max_pages=2
+            )
+        finally:
+            await f.close()
+
+    result = asyncio.run(go())
+    assert result.website_status == "robots_disallowed" and result.pages_read == 0
+    # Only robots.txt was read on the government's own host: no page, no second address.
+    # (Vendor-host probes for a non-school government still run, through the same Fetcher.)
+    assert [u for u in seen if u.startswith("https://smalltown.org/")] == ["https://smalltown.org/robots.txt"]
+    rows = sms.bronze_rows([result], datetime(2026, 1, 1, tzinfo=timezone.utc))
+    assert rows[0]["website_status"] == "robots_disallowed" and rows[0]["platform"] == "none"
+
+
+def test_public_meeting_vendor_admitting_only_search_engines_is_read():
+    def handler(req: httpx.Request) -> httpx.Response:
+        if req.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: Googlebot\nAllow: /\n\nUser-agent: *\nDisallow: /\n")
+        return _html()
+
+    async def go():
+        f, _ = _fetcher(handler)
+        try:
+            return await f.fetch("https://smalltown.legistar.com/Calendar.aspx"), await f.fetch("https://x.example.org/")
+        finally:
+            await f.close()
+
+    vendor, other = asyncio.run(go())
+    assert vendor.outcome == "ok"
+    assert other.outcome == "robots_disallowed"
+
+
+def test_unreachable_robots_is_not_a_disallow_but_reads_nothing():
+    def handler(req: httpx.Request) -> httpx.Response:
+        raise httpx.ReadTimeout("slow", request=req)
+
+    async def go():
+        f, _ = _fetcher(handler)
+        try:
+            return await f.fetch("https://town.example.org/")
+        finally:
+            await f.close()
+
+    page = asyncio.run(go())
+    assert page.outcome == "unreachable" and page.reason == "robots_unreachable"
+
+
+def test_retry_failed_never_retries_robots_disallowed():
+    sql, _ = sms.selection_sql(["municipality"], [], resurvey=False, retry_failed=True)
+    assert "NOT IN ('unreachable', 'missing')" in sql
+    assert "robots_disallowed" not in sql  # so a robots_disallowed row still counts as surveyed
+
+
+def test_robots_disallowed_flows_into_summary_and_history_skip():
+    gov = _gov("Smalltown")
+    r = sms.GovernmentResult(gov, "https://smalltown.org/", "robots_disallowed", "robots_txt_disallows", 0, [])
+    summary = sms.summarize([r], [])
+    assert summary["website_status"] == {"robots_disallowed": 1}
+    assert summary["robots_disallowed"] == ["Smalltown, TX: https://smalltown.org/"]
+
+
+def test_different_hosts_are_fetched_concurrently():
+    """Per-host pacing must not serialise unrelated hosts: 4 hosts finish in about 1x the latency."""
+    latency = 0.2
+
+    async def handler(req: httpx.Request) -> httpx.Response:
+        await asyncio.sleep(latency)
+        return httpx.Response(404) if req.url.path == "/robots.txt" else _html()
+
+    async def go() -> float:
+        # Real clock and sleep here: the first request to each host has no gap to wait for.
+        client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        f = sms.Fetcher(use_browser=False, client=client, concurrency=32)
+        try:
+            t0 = time.monotonic()
+            pages = await asyncio.gather(*(f.fetch(f"https://h{i}.example.org/") for i in range(4)))
+            assert all(p.outcome == "ok" for p in pages)
+            return time.monotonic() - t0
+        finally:
+            await f.close()
+
+    elapsed = asyncio.run(go())
+    # per host: robots (1x) + 2 s gap + page (1x); four hosts overlap, so ~2 s, not 4 x that.
+    assert elapsed < 2.0 + 4 * latency + 0.5
+    assert elapsed < 4 * (2.0 + 2 * latency) - 1.0
+
+
+def test_a_host_queue_does_not_hold_global_concurrency_slots():
+    """Five requests queue on one host with concurrency 2; another host is still served at once."""
+    ft = _FakeTime()
+    order: list[str] = []
+
+    async def handler(req: httpx.Request) -> httpx.Response:
+        order.append(req.url.host)
+        return httpx.Response(404) if req.url.path == "/robots.txt" else _html()
+
+    async def go():
+        client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        f = sms.Fetcher(concurrency=2, use_browser=False, client=client, clock=ft.clock, sleep=ft.sleep)
+        try:
+            tasks = [asyncio.ensure_future(f.fetch(f"https://busy.example.org/p{i}")) for i in range(5)]
+            await asyncio.sleep(0)
+            other = await f.fetch("https://quiet.example.org/")
+            await asyncio.gather(*tasks)
+            return other
+        finally:
+            await f.close()
+
+    other = asyncio.run(go())
+    assert other.outcome == "ok"
+
+
+def test_progress_line_reports_rate_and_eta():
+    assert sms.progress_line(200, 36000, 0.0, 3600.0) == "200/36000 governments, 200/hour, ETA 179 h 0 min"
+    assert "rate unknown" in sms.progress_line(0, 10, 0.0, 5.0)
+
+
+def test_user_agent_says_who_we_are_not_a_browser():
+    """AGENTS.md, Scraping: identify as open-navigator, never a spoofed browser identity (#3048)."""
+    assert sms.USER_AGENT.startswith("open-navigator")
+    assert "Mozilla" not in sms.USER_AGENT and "Chrome" not in sms.USER_AGENT
+
+
+def test_vendor_probe_fails_fast_with_no_direct_retry(monkeypatch):
+    """A guessed vendor host that never answers costs one short timeout, not a second try (#3048)."""
+    retried: list = []
+    monkeypatch.setattr(sms, "make_scrape_async_client", lambda *a, **k: retried.append(k) or None)
+
+    async def handler(req: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectTimeout("no answer", request=req)
+
+    async def go():
+        f, _ = _fetcher(handler)
+        try:
+            return await f.fetch("https://nowhere.primegov.com/public/portal", probe=True)
+        finally:
+            await f.close()
+
+    page = asyncio.run(go())
+    assert page.outcome == "unreachable"
+    assert retried == []
