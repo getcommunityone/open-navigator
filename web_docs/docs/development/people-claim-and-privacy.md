@@ -104,3 +104,10 @@ A private resident's page is never indexed. How the check works: [SEO and siteli
 - A **Corrections and removals** page, linked from every quote, says what we store about speakers and how to change it.
 - Speaker names on story pages stay "First L." unless the person claims their comment and chooses otherwise.
 - A removal request is honoured even when the person can't be fully verified, if the risk to them is plausible.
+
+## Names inside served quotes (#3085)
+
+A quote from a speaker who is not an official or staff is served only when every capitalised word in it is provably safe
+(an allowlist rule, not a list of name patterns), checked in dbt in the `meeting_reading_side` model (macro
+`meeting_reading_name_filter`). A word it cannot prove holds the whole quote back (nothing is served). Contact details are
+removed from every served quote. Details: [Meeting reading tables](meeting-reading-tables.md).
