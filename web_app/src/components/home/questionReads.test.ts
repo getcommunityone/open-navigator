@@ -10,7 +10,10 @@ import {
   readsNationalPlace,
   readsPassages,
   readsStance,
+  withoutJevReadings,
 } from './questionReads'
+import type { TopicCaptionFacts } from '../../api/topics'
+import { pickCaption } from '../../utils/storyCaption'
 import { readingColor } from './readingKey'
 
 // Test stand-ins shaped like the API, not warehouse figures.
@@ -144,5 +147,23 @@ describe('the key and the quotes', () => {
   it("opens our meeting page at the quote's second", () => {
     const p = readsPassages({ quotes: [{ video_id: 'AqiDrz7i1Mg', start_seconds: 4758, proposition_slug: 'data-centers.p2-siting', side: 'against', speaker_group: 'public', quote: 'q' }] })
     expect(p[0]).toMatchObject({ meeting_href: '/meetings/video/AqiDrz7i1Mg?t=4758', youtube_id: 'AqiDrz7i1Mg', side: 'against' })
+  })
+})
+
+describe('the caption reads no Jev (#3044)', () => {
+  it('drops every transcript reading and keeps our own counts', () => {
+    const facts = {
+      topic: 'data-centers', topic_id: 1, scope: { level: 'state', state_code: 'AL', state: 'Alabama', city: null },
+      meetings: 107, states: [], top_state: 'AL', ratio_to_next: null, place: null, places: null,
+      speakers: null, lean_meetings: 40, public_against_meetings: 5, public_for_meetings: 0, public_split_meetings: 0,
+      public_silent_meetings: 30, disagreement_meetings: 2, disagreement_states: 1, official_for_meetings: 3,
+      wider: [{ level: 'national', state_code: null, state: null, lean_meetings: 9, public_against_meetings: 9, public_against_states: 1, disagreement_meetings: 0 }],
+    } as unknown as TopicCaptionFacts
+    const clean = withoutJevReadings(facts)!
+    expect(clean.meetings).toBe(107)
+    expect([clean.lean_meetings, clean.public_against_meetings, clean.public_silent_meetings, clean.disagreement_meetings, clean.official_for_meetings, clean.wider]).toEqual([null, null, null, null, null, null])
+    const scope = { level: 'state', stateCode: 'AL', state: 'Alabama', city: null } as unknown as Parameters<typeof pickCaption>[2]
+    expect(['position', 'sentiment', 'disagreement']).not.toContain(pickCaption('data-centers', clean, scope).kind)
+    expect(withoutJevReadings(null)).toBeNull()
   })
 })

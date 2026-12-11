@@ -7,6 +7,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchTopicCaptionFacts, fetchTopicStates } from '../../api/topics'
 import { useQuestionReads } from '../../hooks/useQuestionReads'
+import { withoutJevReadings } from './questionReads'
 import { DEFAULT_SIDE } from './readingKey'
 import { topicPositions } from '../../utils/topicPositions'
 import { storyScopeLabel, type StoryScope } from '../../utils/dataStory'
@@ -78,6 +79,8 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
   const facts = useQuery({
     queryKey: ['caption-facts', def.slug, scope.stateCode ?? '', scope.city ?? ''],
     queryFn: () => fetchTopicCaptionFacts(def.slug, scope.stateCode, scope.city, { side: DEFAULT_SIDE }),
+    // #3077: no Jev reading reaches the caption (#3044); it says what our own records show.
+    select: withoutJevReadings,
     staleTime: 5 * 60_000,
     retry: 1,
   })

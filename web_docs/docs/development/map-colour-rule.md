@@ -189,6 +189,8 @@ Jev.
 
 `meetings_read` is every meeting read at the governments where the topic came up, whatever the meeting was about, so
 it can be larger than the meetings our transcripts found on the topic; the plain words therefore give only the sides,
-and the ⓘ says what each count is. The card's caption headline above the map still comes from the caption facts
-(#3044).
+and the ⓘ says what each count is. The card's caption above the map reads the caption facts with every Jev reading
+taken out (`withoutJevReadings`: public lean, presence and silence, officials' positions, disagreement, wider scopes,
+classifier sides), so it says only what our own records count (meetings, counted speakers, votes); the rest of the site
+is #3044.
 

@@ -6,6 +6,7 @@
 // all on one side, the colour is lighter; a split stays uncoloured. Every other area is shaded by its meetings found.
 
 import type { ReadArea, ReadCounts, ReadQuote, TopicQuestionReadings } from '../../api/questionReadings'
+import type { TopicCaptionFacts } from '../../api/topics'
 import type { StateStance } from './StoryStatesMap'
 import type { LegendItem } from '../chart/ChartFrame'
 import { POSITION_FLOOR, READING_WORDS, readingColor, readingFill, readingSquareCounts, readingThin, shownFill, type AreaReading } from './readingKey'
@@ -207,4 +208,33 @@ export function readsDrawnKey(items: readonly LegendItem[], drawn: ReadonlySet<s
     }
     return [it]
   })
+}
+
+/**
+ * The caption facts with every Jev transcript reading taken out (#3077, #3044): the public's lean, presence and silence,
+ * the officials' positions, the disagreement counts, the wider scopes' readings and the classifier's speaker sides. What
+ * is left are counts from our own records (meetings, counted speakers, recorded votes, public comments), so the home
+ * card's caption never claims a side from a reading the owner retired. Used as the caption query's `select`, so the
+ * shared cache entry is untouched.
+ */
+export function withoutJevReadings<T extends TopicCaptionFacts | null | undefined>(facts: T): T {
+  if (!facts) return facts
+  return {
+    ...facts,
+    lean_meetings: null,
+    public_against_meetings: null,
+    public_against_states: null,
+    public_for_meetings: null,
+    public_split_meetings: null,
+    public_silent_meetings: null,
+    disagreement_meetings: null,
+    disagreement_states: null,
+    official_against_meetings: null,
+    official_for_meetings: null,
+    official_divided_meetings: null,
+    position_meetings: null,
+    both_position_meetings: null,
+    classifier_speakers: null,
+    wider: null,
+  }
 }

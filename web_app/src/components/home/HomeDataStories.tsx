@@ -9,6 +9,7 @@ import { STORIES, scopeQuery, storyScopeLabel } from '../../utils/dataStory'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import { fetchTopicCaptionFacts, fetchTopicStates } from '../../api/topics'
 import { useQuestionReads } from '../../hooks/useQuestionReads'
+import { withoutJevReadings } from './questionReads'
 import { DEFAULT_SIDE } from './readingKey'
 import { CAPTION_COPY, captionSubhead, captionText, isLongTitle, pickCaption, storyStartLabel, strongVerbNote, withoutHeadlineCount } from '../../utils/storyCaption'
 import '../../styles/story-actions.css'
@@ -108,6 +109,8 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
   const dcFacts = useQuery({
     queryKey: ['caption-facts', 'data-centers', scope.stateCode ?? '', scope.city ?? ''],
     queryFn: () => fetchTopicCaptionFacts('data-centers', scope.stateCode, scope.city, { side: DEFAULT_SIDE }),
+    // #3077: no Jev reading reaches the caption (#3044); it says what our own records show.
+    select: withoutJevReadings,
     staleTime: 5 * 60_000,
     retry: 1,
   })
