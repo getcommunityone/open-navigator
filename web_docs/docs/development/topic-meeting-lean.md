@@ -253,3 +253,31 @@ its thresholds: [Story captions](story-captions.md#decision-each-topics-position
 To do: 10 meetings per topic, read against the recording, the same way as the data-center check. Until it is written
 here, treat the colours as unverified, in particular "public mostly supported" and "public split" (labelled so since
 #1190), which were about 2 of 4 right for data centers.
+
+## Summary links: a second source for topic meeting lists (#3265)
+
+Open Publica's stored meeting summary (`meeting_openpublica.summary`) names subjects the transcript words can miss
+("accessory dwelling units", "flock cameras"). `int_openpublica_summary__topic` matches the same curated phrases
+(`int_topic_phrase`, and the `curated_topic_link_rule` minimums) against each summary. It keeps only the (meeting,
+topic) pairs `int_transcript_keyword_topic` does not already hold, so it holds only what the summary adds.
+
+The result is served as `topic_summary_link` (one row per topic and `openpublica:` video, same columns as
+`topic_transcript_link` minus `start_seconds`). It is kept apart from `topic_transcript_link` on purpose: summary links
+give an Open Publica meeting a second chance to match, so counting them would raise a topic's share of recorded
+meetings where Open Publica covers a place, and make a year of growing coverage look like a rise
+([Trend measures](trend-measures.md)). They appear in topic meeting lists only, never in a share, a trend or a map.
+
+Privacy: the summary's "Public Comments & Testimony" section names private residents in full. A topic hit anywhere in
+the summary ties the meeting to the topic, but the evidence passage is cut only from the summary with its
+public-comment, public-hearing, testimony, open-forum and speaker sections removed. A hit found only there keeps the
+link and leaves `evidence_passage` empty. The same first-person status screen as `topic_transcript_link` applies to
+sensitive topics. The "no item on this topic" false-hit rule (#1136) needs a Jev screen of the meeting for the topic,
+and `topic_meeting_lean` is built from `topic_transcript_link` only, so summary links have no screen yet and the rule
+does not reach them. Their precision rests on the curated phrases: a 30-link spot check on 2026-12-11 was mostly on
+topic (accessory dwelling units, flock cameras, liquor permits, stormwater fees), with a few passing mentions.
+
+On the site, `GET /api/topics/{topic_id}/summary-meetings` (same `state`, `city`, `limit`, `offset` as `/meetings`)
+lists them, each with `excerpt_source = 'openpublica_summary'` and no `start_seconds`. The topic page shows them
+under the transcript meetings as "Also in Open Publica's meeting summaries", says the quote is from the summary, and
+leaves them out of the meeting count. The API shortens a private person's full name in the passage to "First L.", as
+it does for transcript passages. A serving copy without the table answers an empty list.

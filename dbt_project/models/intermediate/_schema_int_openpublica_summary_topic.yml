@@ -1,0 +1,42 @@
+version: 2
+
+models:
+  - name: int_openpublica_summary__topic
+    description: >
+      #3265: curated topics named by Open Publica's stored meeting summary, only for (meeting, topic) pairs the
+      transcript match does not already hold. One row per (video_id, topic_id). evidence_passage is cut without the
+      summary's public-comment-like sections (private residents are named there) and is NULL when the topic only
+      appears in them. Feeds topic_summary_link.
+    columns:
+      - name: video_id
+        description: "'openpublica:' || meeting_id."
+        data_type: text
+        tests: [not_null]
+      - name: meeting_id
+        description: "FK -> meeting_openpublica.meeting_id."
+        data_type: text
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('meeting_openpublica')
+                field: meeting_id
+      - name: topic_id
+        description: "FK -> civicsearch_topic.topic_id."
+        data_type: integer
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('civicsearch_topic')
+                field: topic_id
+      - name: n_phrase_hits
+        data_type: integer
+        tests: [not_null]
+      - name: matched_keywords
+        data_type: text
+      - name: evidence_passage
+        data_type: text
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [video_id, topic_id]

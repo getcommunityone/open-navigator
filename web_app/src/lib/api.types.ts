@@ -4559,6 +4559,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/topics/{topic_id}/summary-meetings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Topic Summary Meetings
+         * @description Open Publica meetings whose AI meeting summary names the topic but whose transcript matched none of its phrases
+         *     (#3265). Each item quotes the summary passage (excerpt_source 'openpublica_summary'), never a public comment.
+         *     These meetings are not in the topic's meeting count. Empty (total 0) where the serving copy has no
+         *     topic_summary_link table yet.
+         */
+        get: operations["list_topic_summary_meetings_api_topics__topic_id__summary_meetings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/topics/{topic_ref}/status": {
         parameters: {
             query?: never;
@@ -16027,6 +16050,8 @@ export interface components {
             date?: string | null;
             /** Excerpt */
             excerpt?: string | null;
+            /** Excerpt Source */
+            excerpt_source?: ("transcript" | "openpublica_summary") | null;
             /** Headline Decisions */
             headline_decisions?: components["schemas"]["HeadlineDecision"][] | null;
             /** Headline Source */
@@ -25289,6 +25314,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TopicStates"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_topic_summary_meetings_api_topics__topic_id__summary_meetings_get: {
+        parameters: {
+            query?: {
+                /** @description Optional 2-letter state code. */
+                state?: string | null;
+                /** @description Optional city; matches the government's whole name, ignoring case and a 'City of' style word. */
+                city?: string | null;
+                /** @description Page size (1..60). */
+                limit?: number;
+                /** @description Pagination offset. */
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Curated topic id. */
+                topic_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TopicMeetingList"];
                 };
             };
             /** @description Validation Error */
