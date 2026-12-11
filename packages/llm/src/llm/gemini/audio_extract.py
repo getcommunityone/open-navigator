@@ -35,6 +35,7 @@ import os
 import re
 import sys
 import time
+import uuid
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -376,6 +377,12 @@ def _cache_dir(video_id: str) -> Path:
     return d
 
 
+def _run_stamp() -> str:
+    """A run's file stamp: the UTC second plus the process id and a random suffix, so two runs in the same second
+    (a rerun right after a crash) never share, and never overwrite, a pending, poll or ended file."""
+    return f"{datetime.now(UTC).strftime('%Y%m%dT%H%M%SZ')}-{os.getpid()}{uuid.uuid4().hex[:4]}"
+
+
 def run_smoke(ns: argparse.Namespace) -> int:
     seconds = ns.minutes * 60
     if seconds > MAX_SLICE_SECONDS:
@@ -409,9 +416,13 @@ def run_smoke(ns: argparse.Namespace) -> int:
         worst,
         ns.cap_usd,
     )
-    if worst > ns.cap_usd:
+    spent_before = spent_on_disk([ns.video_id])
+    if spent_before + worst > ns.cap_usd:
         logger.error(
-            "Worst case ${:.3f} is over the cap ${:.2f}; not sending", worst, ns.cap_usd
+            "Worst case ${:.3f} plus ${:.3f} already spent or possibly billed is over the cap ${:.2f}; not sending",
+            worst,
+            spent_before,
+            ns.cap_usd,
         )
         return 2
 
@@ -434,7 +445,7 @@ def run_smoke(ns: argparse.Namespace) -> int:
         ],
     }
     out_dir = _cache_dir(ns.video_id)
-    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    stamp = _run_stamp()
     (out_dir / f"{PROMPT_VERSION}-{stamp}-request.json").write_text(
         json.dumps(body, indent=1)
     )
@@ -1014,7 +1025,7 @@ def run_transcribe(ns: argparse.Namespace) -> int:
         logger.error("{} is not set", ns.key)
         return 2
     out_dir = _cache_dir(ns.video_id)
-    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    stamp = _run_stamp()
     lines: list[str] = []
     tot_in = tot_out = 0
     run_cost = 0.0
@@ -1123,6 +1134,21 @@ def run_transcribe(ns: argparse.Namespace) -> int:
                     run_cost += gemini_usage_cost(err.state.get("usage") or {})
                     ns.unconfirmed_usd -= worst
                     pending.settled(interaction_id=err.state.get("id") or first.get("id"))
+                    ended_cost = gemini_usage_cost(err.state.get("usage") or {})
+                    if ended_cost > worst:
+                        # Same stop as a completed slice over its worst case: the per-second assumption is wrong.
+                        logger.error(
+                            "slice {}-{}s ended incomplete at ${:.4f}, over its worst case ${:.4f}: stopping "
+                            "(check VIDEO_TOKENS_PER_SECOND)",
+                            start,
+                            end,
+                            ended_cost,
+                            worst,
+                        )
+                        over_worst_at = start
+                        if end < seconds:
+                            stopped_at = end
+                        break
                 # Still running at the poll limit, or the poll failed: its worst case stays counted, on disk too.
                 if not video_ended_before(start, end, seconds, lines):
                     raise
@@ -1342,7 +1368,8 @@ def run_batch(ns: argparse.Namespace) -> int:
     slice's worst case against the batch's spend on disk (:func:`spent_on_disk`, which counts every request that may
     have been billed without a reply at its worst case, from this run or an earlier one that crashed or timed out),
     and ``run_analyze`` gets only what is left. A meeting stopped at the cap stops the batch. A meeting whose transcript fails the caption check is still analysed and marked, so
-    the result can be looked at. Progress is written to ``--out`` after every meeting, so a stopped run loses nothing.
+    the result can be looked at. A ``stopped_over_worst_case`` row does not hold across a rerun: the meeting runs again
+    with the same ``VIDEO_TOKENS_PER_SECOND``, so fix that constant before rerunning. Progress is written to ``--out`` after every meeting, so a stopped run loses nothing.
     """
     from llm.claude import meeting_pass2 as p2
 
