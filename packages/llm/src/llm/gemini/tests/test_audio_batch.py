@@ -214,3 +214,27 @@ def test_a_slice_over_its_worst_case_fails_collect_and_blocks_submit(env, tmp_pa
         assert ab.over_worst_case_jobs() == []
     finally:
         ae.VIDEO_TOKENS_PER_SECOND -= 1
+
+
+def test_input_rate_over_reserved_is_flagged_even_with_small_output(env, tmp_path):
+    # 45 tokens a second with ordinary output: total cost is under the worst case, input is not
+    assert _submit(tmp_path, 5.0, meetings=[MEETINGS[1]]) == 0
+    env.results = _result_line("vidB:0", video=45, out=8500).encode()
+    assert ab.run_collect(argparse.Namespace(job=next(tmp_path.glob("2*.json")).stem)) == 5
+    manifest = json.loads(next(tmp_path.glob("2*.json")).read_text())
+    assert manifest["results"]["vidB:0"] == "saved_over_worst_case"
+    assert ab.over_worst_case_jobs() != []
+    assert _submit(tmp_path, 5.0, meetings=[MEETINGS[0]]) == 5
+
+
+def test_a_reply_with_no_usage_stays_counted_at_its_worst_case(env, tmp_path):
+    assert _submit(tmp_path, 5.0, meetings=[MEETINGS[1]]) == 0
+    worst = ae.slice_worst_usd(1800, ae.slice_max_output_tokens(1800), "batch")
+    env.results = json.dumps({
+        "key": "vidB:0",
+        "response": {"candidates": [{"content": {"parts": [{"text": "00:05 | S1 | official | - | Hi."}]}}]},
+    }).encode()
+    assert ab.run_collect(argparse.Namespace(job=next(tmp_path.glob("2*.json")).stem)) == 6
+    manifest = json.loads(next(tmp_path.glob("2*.json")).read_text())
+    assert manifest["results"]["vidB:0"] == "saved_no_usage"
+    assert ae.spent_on_disk(["vidB"]) == pytest.approx(worst, abs=1e-4)

@@ -210,3 +210,12 @@ Both fixes are a few lines in `collect_lines`. Verdict: **request-changes**.
 Worth doing in the same pass: skip slices that have an outstanding batch reservation (🟡 2), and make the verification
 run send the first 30 minutes of longer meetings so it tests the offsets (🟡 3). Once these are in and Backend Tests is
 green, the PR can merge. The verification run still waits on the owner's yes.
+
+## Fixes (2026-12-10)
+
+Both blocking findings reproduced with fakes, then fixed in `audio_batch.py`:
+
+- Input-rate hole: each manifest slice now stores `reserved_input_tokens` (slice seconds x `VIDEO_TOKENS_PER_SECOND` plus the prompt allowance; older manifests rebuild it from their saved rate). `collect_lines` marks a slice whose reported `total_input_tokens` is above it as `saved_over_worst_case`, whatever its total cost, so collect exits 5 and `over_worst_case_jobs()` blocks submit. Test: `test_input_rate_over_reserved_is_flagged_even_with_small_output` (45 tok/s, ordinary output).
+- Missing usage: a saved reply with no `usageMetadata` is no longer settled. Its reservation stays, so `spent_on_disk` counts the slice at its worst case; the result is `saved_no_usage` and collect exits 6. Test: `test_a_reply_with_no_usage_stays_counted_at_its_worst_case`.
+
+`audio_extract.py` untouched; cap rules unchanged. `test_audio_batch.py`: 15 passed.

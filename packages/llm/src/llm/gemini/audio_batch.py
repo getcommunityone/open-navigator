@@ -203,7 +203,13 @@ def plan_requests(
                 rates_mode,
                 prompt_tokens=max(ae.SLICE_PROMPT_TOKENS_MAX, len(prompt.encode("utf-8"))),
             )
-            mine.append({"video_id": m["video_id"], "start": start, "end": end, "worst": worst, "line": req})
+            reserved_in = (end - start) * ae.VIDEO_TOKENS_PER_SECOND + max(
+                ae.SLICE_PROMPT_TOKENS_MAX, len(prompt.encode("utf-8"))
+            )
+            mine.append(
+                {"video_id": m["video_id"], "start": start, "end": end, "worst": worst, "line": req,
+                 "reserved_input_tokens": reserved_in}
+            )
         need = sum(s["worst"] for s in mine)
         if committed + need > cap_usd:
             left.append(
@@ -292,6 +298,7 @@ def run_submit(ns: argparse.Namespace) -> int:
                 "start": s["start"],
                 "end": s["end"],
                 "worst_usd": s["worst"],
+                "reserved_input_tokens": s["reserved_input_tokens"],
                 "pending_file": s["pending_file"],
             }
             for s in slices
@@ -358,8 +365,27 @@ def collect_lines(manifest: dict[str, Any], lines: list[str], stamp: str) -> dic
             raw = saved_reply(manifest["job_id"], key, text, response or {})
             # saved before the reservation is settled: a crash between the two counts it twice, never not at all
             (out_dir / f"transcribe-{stamp}-{start:05d}-raw.json").write_text(json.dumps(raw, indent=1))
-            _settle(info.get("pending_file"))
-            results[key] = "saved"
+            reserved_in = info.get("reserved_input_tokens")
+            if reserved_in is None:  # a manifest from before the input check: rebuild it from the rate it was sent at
+                reserved_in = (info["end"] - start) * float(
+                    manifest.get("video_tokens_per_second") or ae.VIDEO_TOKENS_PER_SECOND
+                ) + ae.SLICE_PROMPT_TOKENS_MAX
+            if not usage["total_input_tokens"]:
+                # no usage came back, so the cost is unknown: keep the reservation (counted at the worst case)
+                results[key] = "saved_no_usage"
+                logger.error(
+                    "{} slice {}s: reply has no usageMetadata; its worst case ${:.4f} stays counted",
+                    info["video_id"], start, info["worst_usd"],
+                )
+            else:
+                _settle(info.get("pending_file"))
+                results[key] = "saved"
+            if usage["total_input_tokens"] > reserved_in and results[key] == "saved":
+                logger.error(
+                    "{} slice {}s read {} input tokens, over the {} reserved: check VIDEO_TOKENS_PER_SECOND",
+                    info["video_id"], start, usage["total_input_tokens"], int(reserved_in),
+                )
+                results[key] = "saved_over_worst_case"
             if cost > info["worst_usd"]:
                 logger.error(
                     "{} slice {}s cost ${:.4f}, over its worst case ${:.4f}: check VIDEO_TOKENS_PER_SECOND",
@@ -398,7 +424,8 @@ def collect_lines(manifest: dict[str, Any], lines: list[str], stamp: str) -> dic
 
 def run_collect(ns: argparse.Namespace) -> int:
     """Collect an ended job. Exit codes: 0 collected; 2 no such job; 3 ended without results (reservations kept);
-    4 not ended yet; 5 collected, but a slice cost over its worst case (later submits are refused)."""
+    4 not ended yet; 5 collected, but a slice cost over its worst case or read more input tokens than reserved (later submits are
+    refused); 6 collected, but a reply had no usage (its worst case stays counted)."""
     path = jobs_dir() / f"{ns.job}.json"
     if not path.is_file():
         logger.error("No manifest for job {}", ns.job)
@@ -446,4 +473,7 @@ def run_collect(ns: argparse.Namespace) -> int:
     if "saved_over_worst_case" in manifest["results"].values():
         logger.error("Job {}: a slice cost over its worst case; submit is refused until the token rate is raised", ns.job)
         return 5
+    if "saved_no_usage" in manifest["results"].values():
+        logger.error("Job {}: a reply came back with no usage; its worst case stays counted, check the Google console", ns.job)
+        return 6
     return 0
