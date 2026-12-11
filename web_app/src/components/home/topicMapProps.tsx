@@ -40,7 +40,7 @@ export interface TopicMapInput {
   /** A state is pointed at: warm what the story's scope needs. */
   onDrillStart?: (code: string) => void
   /** The numbers card rows for the drilled state's place card; the builder renders them for `mapState`. */
-  rows?: { city?: string | null; dataCenterStory?: boolean; hideMeetingsCount?: number | null }
+  rows?: { city?: string | null; dataCenterStory?: boolean }
 }
 
 export function buildTopicMapProps(i: TopicMapInput): { squares: SquaresProps; shape: ShapeProps } {
@@ -58,7 +58,6 @@ export function buildTopicMapProps(i: TopicMapInput): { squares: SquaresProps; s
       label={STATE_CODE_TO_NAME[i.mapState] ?? i.mapState}
       layout="grid"
       dataCenterStory={Boolean(i.rows?.dataCenterStory)}
-      hideMeetingsCount={i.rows?.hideMeetingsCount ?? null}
     />
   ) : undefined
   const squares: SquaresProps = {
