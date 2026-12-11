@@ -689,7 +689,7 @@ outputPorts:
   version: 1.0.0
   contractId: open-navigator-public-meeting_reading
   type: table
-  description: 'One Claude Pass 2 read of a meeting (#3076): the newest passed report per (video_id, prompt_version).'
+  description: 'One Claude Pass 2 read of a meeting (#3076): the newest passed report per video_id (any prompt version, #3260).'
 - name: meeting_reading_vote
   version: 1.0.0
   contractId: open-navigator-public-meeting_reading_vote

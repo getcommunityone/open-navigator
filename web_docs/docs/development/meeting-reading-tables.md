@@ -65,7 +65,7 @@ python -m llm.claude.meeting_pass2 sides --video-id <id> --from-stored --cap-usd
   `sides_windows`, and `prompt_version` is `pass2-v2`. `cost_usd` is this pass only. Items, votes and the summary are
   not read again.
 - **Loading.** `llm.claude.load_pass2` loads it like any report. Its key is `(video_id, prompt_version, run_at)`, so
-  the v1 and v2 reports sit side by side in bronze; see #3260 before building the marts from both.
+  the v1 and v2 reports sit side by side in bronze. The marts read one report per meeting: `stg_meeting_pass2.is_latest_passed` is the newest passed report for a `video_id` across prompt versions (#3260), so the v2 sides read replaces the v1 read and a meeting is never counted twice (a failed newer report does not win).
 
 ## Tables
 
@@ -73,7 +73,7 @@ python -m llm.claude.meeting_pass2 sides --video-id <id> --from-stored --cap-usd
 | --- | --- | --- |
 | `bronze.bronze_meeting_pass2` | one report | `(video_id, prompt_version, run_at)` |
 | `bronze.bronze_meeting_pass2_turn` | one transcript turn | `(video_id, transcript_id, turn_id)` |
-| `meeting_reading` | newest passed read of a meeting | `(video_id, prompt_version)` |
+| `meeting_reading` | newest passed read of a meeting, any prompt version (one row per meeting, #3260) | `(video_id, prompt_version)`; `video_id` is unique |
 | `meeting_reading_vote` | an item the body voted on | `(video_id, item_id)` |
 | `meeting_reading_side` | a speaker's side on a sub-question | `meeting_reading_side_id` = md5(video_id, slug, turn_id, speaker_label) |
 | `meeting_reading_turn` | a served turn of the speaker-turn transcript (#3090) | `(video_id, turn_id)`; FK `(video_id, prompt_version)` to `meeting_reading` |

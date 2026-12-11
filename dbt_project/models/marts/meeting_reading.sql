@@ -1,6 +1,6 @@
 /*
     public.meeting_reading — one Claude Pass 2 read of a meeting (#3076, plan #3040 section 7). Grain: one row per
-    (video_id, prompt_version): the newest report whose code checks passed (stg_meeting_pass2.is_latest_passed).
+    video_id (any prompt version, #3260): the newest report whose code checks passed (stg_meeting_pass2.is_latest_passed).
 
     PLACE: a meeting is placed on a government by the first of these that knows it (#3229):
       1. meeting_video_jurisdiction: the YouTube channel attribution, the one topic_place_meeting (the county map) uses;
