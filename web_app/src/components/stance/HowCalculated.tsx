@@ -125,6 +125,8 @@ export default function HowCalculated({ caption }: { caption: Pick<Caption, 'met
             ref={panel}
             role="note"
             className="how-calculated-panel"
+            // While open, StoryClose leaves Escape to this panel (#3071); a tap in the panel moves focus to body.
+            data-keeps-escape-open=""
             // Hidden for the one frame before it is measured, so it never flashes at the top of the page.
             style={pos ? { top: pos.top, left: pos.left } : { top: 0, left: 0, visibility: 'hidden' }}
           >

@@ -354,7 +354,7 @@ frame (`components/stance/StoryScreenFrame.tsx`), with `?screen=` deep links and
 confusing."):
 
 - **Close (×)** at the top right of the story's bar, the same box on every screen; it goes home keeping the scope
-  (`/?state=CA`), and **Escape** does the same (`components/stance/StoryClose.tsx`). There is no "← Data stories" crumb
+  (`/?state=CA`), and **Escape** does the same (`components/stance/StoryClose.tsx`). While a headline's ⓘ explanation is open, Escape closes only that panel and the story stays (the open panel carries `data-keeps-escape-open`, [#3071](https://github.com/getcommunityone/open-navigator/issues/3071)). There is no "← Data stories" crumb
   and no "Showing: … · National only" row: the place changes only through the title's place blank.
 - **One green Next →** fixed at the bottom right of every screen (`components/stance/StoryNextButton.tsx`). On a screen it
   goes to the next one; on the last screen it becomes a quiet **Done** that closes the
