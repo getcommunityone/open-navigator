@@ -107,3 +107,29 @@ captions cannot tell a passing mention from a short agenda item: a vote on a dat
 7 of the 60 meetings with no content also have 1 to 4 hits. So the default skips nothing the captions show (0 of 60,
 0 of 292 unread Alabama meetings). `--max-skip-hits N` loosens it; at 1 hit it skips 6 of 60 and loses 3 meetings with
 sides or votes, at 2 it skips 10 and loses 4. On the 292 unread Alabama meetings (285 caption hours) the same limits skip 0, 60 (52.8 caption hours) and 118 (100.7 hours); the 60-meeting loss rate says those skips would lose real content too, so they stay off. The Jev screen only rescues toward `read`; it does not separate them.
+
+## Haiku caption screen after the free gate (#3140)
+
+`python -m llm.claude.topic_screen --meetings <ids.json> --out <rows.json> --cap-usd <x>` reads each meeting's stored
+captions (`bronze.bronze_event_youtube_transcript.segments`, one line per about 30 seconds) once on Haiku 5.5. For each
+Tier 1 topic it says whether the meeting has an agenda item, hearing, vote, public comment or sustained discussion on it,
+and backs each yes with a quoted caption line and its timestamp; code checks the quote is in the captions and takes the
+timestamp from where it finds it. `decision` is `read` when any topic is yes, else `skip`. It errs toward `read`: no
+captions, captions too long to send, an unusable reply, or a yes whose quote is not in the captions all give `read`.
+
+How the two screens combine: the free gate comes first and costs nothing, but it reads everything by default (a
+passing mention and a one-line vote look alike in phrase hits). The Haiku screen is the one that skips. Run it on the
+meetings the free gate keeps, and send only its `read` rows to `audio_extract batch`. A Haiku read costs about
+a tenth of a cent to a cent and a half a meeting, against about $0.08 for a Gemini transcript. The cap is enforced like
+`audio_extract`: the worst case of each call is reserved on disk and checked against `--cap-usd` before it is sent, the
+spend goes to `record_llm_call`, and the instructions are a cached prefix. The cap covers the listed meetings in total:
+what earlier runs paid for them (saved rows) or may have paid (a reservation left by a crash) counts first, and an
+attempt with no usage is counted at its worst case. A saved row is reused on a rerun for free. A call the API refused
+(not billed) is not saved, so a rerun screens that meeting. A failed call, or a yes on a topic id the code doesn't
+know, gives `read`, never `skip`.
+
+Measured on the 60 meetings already read (truth: their Pass 2 report has an item, side or vote on a Tier 1 topic; 50 have
+content, 46 of them sides or votes): it flagged all 50 (recall 100%, including all 46 with sides or votes). It skipped 3
+of 60 (5%), all of them meetings with no Tier 1 content (3 of the 10 such meetings). The prompt leans toward `read`, so
+the skip rate is low by design. Cost was $0.149 for the 60 ($0.0025 a meeting). Five of the 60 have no stored captions
+and are `read` without a call.
