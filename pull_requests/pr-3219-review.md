@@ -50,3 +50,9 @@ None from automated heuristics.
 ## Verdict
 
 **approve**
+
+## Coordinator review (2026-12-11 09:5x CST)
+
+One index added to the config; no column or key change. The model was rebuilt by name after a dry count matched the live table (168,253), and its tests pass. EXPLAIN on gold shows the new index used (0.04 ms). The public view's window function still scans, which the PR states and leaves out of scope.
+
+Coordinator verdict: approve.
