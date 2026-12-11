@@ -736,3 +736,50 @@ def test_smoke_counts_spend_already_on_disk_against_the_cap(tmp_path, monkeypatc
     )
     assert ae.run_smoke(ns) == 2
     assert sent == []
+
+
+def test_batch_reads_the_side_vote_ranked_list_highest_first(tmp_path, monkeypatch):
+    """#3203: `batch --ranked` reads the scorer's highest scores first and drops the meetings it skips."""
+    import argparse
+    import json as _json
+
+    from llm.claude import meeting_pass2 as p2
+
+    monkeypatch.setattr(p2, "estimate_usd", lambda *a, **k: 0.0)
+    monkeypatch.setattr(ae, "spent_on_disk", lambda ids: 0.0)
+    monkeypatch.setattr(ae, "pending_on_disk", lambda ids: 0.0)
+    monkeypatch.setattr(ae, "_cache_dir", lambda vid: (tmp_path / vid).mkdir(exist_ok=True) or tmp_path / vid)
+    order = []
+
+    def fake_transcribe(ns):
+        order.append(ns.video_id)
+        ns.result = {"cost_usd": 0.0, "file": str(tmp_path / f"{ns.video_id}.txt")}
+        return 0
+
+    monkeypatch.setattr(ae, "run_transcribe", fake_transcribe)
+    monkeypatch.setattr(ae, "run_compare", lambda ns: 0)
+    monkeypatch.setattr(ae, "run_analyze", lambda ns: setattr(ns, "result", {"cost_usd": 0.0}) or 0)
+    meetings = [
+        {"video_id": v, "place": "Athens", "state": "AL", "date": "2025-04-27", "minutes": 1} for v in ("a", "b", "c", "d")
+    ]
+    mpath = tmp_path / "meetings.json"
+    mpath.write_text(_json.dumps(meetings))
+    ranked = tmp_path / "scores.jsonl"
+    rows = [
+        {"video_id": "a", "score": 0.1, "predicted": "read"},
+        {"video_id": "b", "score": 2.0, "predicted": "read"},
+        {"video_id": "c", "score": -3.0, "predicted": "skip"},
+    ]
+    ranked.write_text("".join(_json.dumps(r) + "\n" for r in rows))
+    ns = argparse.Namespace(
+        meetings=str(mpath), out=str(tmp_path / "p.json"), key="GEMINI_API_KEY_1", cap_usd=100.0, ranked=str(ranked)
+    )
+    assert ae.run_batch(ns) == 0
+    assert order == ["b", "a", "d"]  # highest first, the scorer's skip dropped, the unscored meeting last
+
+
+def test_batch_cli_accepts_ranked(monkeypatch):
+    seen = {}
+    monkeypatch.setattr(ae, "run_batch", lambda ns: seen.update(vars(ns)) or 0)
+    assert ae.main(["batch", "--meetings", "m.json", "--out", "o.json", "--cap-usd", "1", "--ranked", "s.jsonl"]) == 0
+    assert seen["ranked"] == "s.jsonl"
