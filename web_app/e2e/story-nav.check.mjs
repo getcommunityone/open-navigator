@@ -1,8 +1,9 @@
 // Story nav check (#1138, #1234): on a 1440x900 desktop, step through every screen of a data story and confirm the one
 // fixed Next (bottom right, `data-testid="story-next"`, owner 2026-11-27) sits in the same place, at the same size, on every
-// screen and on the cover (within 2px; on the last screen it is a quiet "Done" with the same right edge and bottom), and
+// screen and on the first screen (within 2px; on the last screen it is a quiet "Done" with the same right edge and bottom), and
 // that the inline Back sits in the same place from the second screen on. No inline Next button shows beside the fixed one.
-// The cover (#1182) is checked first: no Start/Next story button pair, one progress indicator, a Close (×); then Next.
+// Since #1282 a story has no separate cover: it opens on Overview. That first screen is checked for the old cover's rules
+// (no Start/Next story button pair, one progress indicator, a Close (×)) and then counted as screen 1, with Back hidden.
 //
 // Topic stories (#1224) have one fixed Next instead of the inline one: e2e/story-next.check.mjs checks them.
 //
@@ -48,8 +49,8 @@ for (const path of paths) {
   await page.goto(base + path, { waitUntil: 'networkidle', timeout: 120_000 })
   await page.waitForSelector('[data-panel="0"][data-live]', { timeout: 60_000 })
   await page.waitForTimeout(1500)
-  // The story opens on its cover (#1182): Start is the way forward there, so no floating Next; one progress indicator (the
-  // top bar's segments, no rail of numbered dots) and no Close (×) (#1192). Then Start lands on the first screen.
+  // The story opens on Overview (#1282, no cover): one fixed Next, no Start/Next story pair, one progress indicator (the top
+  // bar's segments, no rail of numbered dots) and a Close (×). Overview is screen 1 of the loop below, so Next is not clicked.
   const box = (sel) =>
     page.evaluate((sel) => {
       const el = document.querySelector(sel)
@@ -68,21 +69,24 @@ for (const path of paths) {
   const coverNext = await box('[data-testid="story-next"]')
   const coverProblems = []
   if (cover.pair) coverProblems.push('the Start / Next story button pair is back on the cover')
-  if (!coverNext) coverProblems.push('no fixed Next on the cover')
+  if (!coverNext) coverProblems.push('no fixed Next on the first screen')
   else if (coverNext.r > 40 || coverNext.b > 40 || coverNext.h < 44) coverProblems.push(`Next not at the bottom right: ${JSON.stringify(coverNext)}`)
   if (cover.progress !== 1) coverProblems.push(`${cover.progress} progress indicators`)
   // Close (×) is back, top right (owner 2026-11-27, reversing #1199's removal).
   if (!cover.close) coverProblems.push('no Close (×) button')
   failures += coverProblems.length ? 1 : 0
-  console.log(`\n${path}: cover ${coverProblems.length ? 'FAIL  <- ' + coverProblems.join('; ') : 'ok'} next=${JSON.stringify(coverNext)}`)
-  if (coverNext) {
-    await page.locator('[data-testid="story-next"]').click()
-    await page.waitForTimeout(1500)
-  }
+  console.log(`\n${path}: first screen ${coverProblems.length ? 'FAIL  <- ' + coverProblems.join('; ') : 'ok'} next=${JSON.stringify(coverNext)}`)
   const count = await page.locator('section[data-panel]').count()
   const rows = []
   for (let i = 0; i < count; i++) {
-    await page.waitForSelector(`[data-panel="${i}"][data-live]`, { timeout: 20_000 })
+    // Wait for screen i to be the live one. A key sent while the page is still settling on the last screen is dropped (the
+    // story pages one screen per key once it has settled), so press again only while the live screen has not moved.
+    for (let tries = 0; ; tries++) {
+      const live = await page.waitForSelector(`[data-panel="${i}"][data-live]`, { timeout: 4000 }).catch(() => null)
+      if (live) break
+      if (tries >= 4) throw new Error(`${path}: screen ${i + 1} of ${count} never became live`)
+      await page.keyboard.press('ArrowRight')
+    }
     await page.waitForTimeout(1200)
     if (i === count - 1) {
       // The last screen's primary action (the link to the records) shows once its question is answered.
@@ -108,9 +112,7 @@ for (const path of paths) {
     }, i)
     rows.push(r)
     if (shots) await page.screenshot({ path: `${shots}-${path.replace(/[^a-z0-9]+/gi, '_')}-${String(i + 1).padStart(2, '0')}-${r.id}.png` })
-    if (i < count - 1) {
-      await page.keyboard.press('ArrowRight')
-    }
+    if (i < count - 1) await page.keyboard.press('ArrowRight')
   }
   const ref = rows[0]?.next
   const refBack = rows.find((r) => r.back)?.back

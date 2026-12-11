@@ -3,7 +3,7 @@
 // and by touch, and (2) opens a KPI drill sheet, wheels and pages inside it, and closes it, asserting `?screen=` is the same
 // throughout. The screen only changes on Next/Back, a sideways swipe, a key or a progress segment.
 //
-//   node e2e/story-scroll.check.mjs [--base http://localhost:5173] [--long /stories/guns?state=AL&screen=decided] [--sheet /stories/data-centers?state=AL&screen=voices]
+//   node e2e/story-scroll.check.mjs [--base http://localhost:5173] [--long /stories/traffic-safety?state=AL&screen=decided] [--sheet /stories/data-centers?state=AL&screen=voices]
 //
 // Needs the app (and its API) running; it reads the page, it changes nothing. Exits 1 on a mismatch.
 import { chromium } from 'playwright'
@@ -13,7 +13,7 @@ const arg = (name, dflt) => {
   return i > 0 ? process.argv[i + 1] : dflt
 }
 const base = arg('base', 'http://localhost:5173')
-const longPath = arg('long', '/stories/guns?state=AL&screen=decided')
+const longPath = arg('long', '/stories/traffic-safety?state=AL&screen=decided')
 const sheetPath = arg('sheet', '/stories/data-centers?state=AL&screen=voices')
 
 const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--disable-gpu', '--disable-software-rasterizer'] })
@@ -37,6 +37,13 @@ async function open(path) {
 {
   const { page, screen } = await open(longPath)
   const want = screen()
+  // On a phone each screen is fitted to the window (useScreenFit, #1359): what does not fit waits behind "More on this
+  // screen", and only once that is open does the screen have a long scroller of its own.
+  const more = page.locator('[data-panel][data-live] .stance-screen-more').first()
+  if (await more.count()) {
+    await more.tap()
+    await page.waitForTimeout(1200)
+  }
   const idx = await page.evaluate(() => {
     const top = document.querySelector('.stance-top')?.getBoundingClientRect().bottom ?? 0
     const ps = [...document.querySelectorAll('[data-panel]')]
@@ -70,7 +77,15 @@ async function open(path) {
   await page.waitForSelector('.kpi-drill-value', { state: 'attached', timeout: 60_000 })
   await page.waitForTimeout(2000)
   const want = screen()
-  const value = page.locator('.kpi-drill-value').first()
+  // On a phone the screen fits itself to the window (useScreenFit) and keeps the figures behind "More on this screen" until
+  // the reader opens it, so open it when no number is drawn yet.
+  const drawn = () => page.evaluate(() => [...document.querySelectorAll('[data-panel][data-live] .kpi-drill-value')].some((v) => v.getClientRects().length > 0))
+  if (!(await drawn())) {
+    await page.locator('[data-panel][data-live] .stance-screen-more').first().tap()
+    await page.waitForTimeout(1200)
+    if (!(await drawn())) fail(`${sheetPath}: no number to drill into is drawn, even after "More on this screen"`)
+  }
+  const value = page.locator('[data-panel][data-live] .kpi-drill-value:visible').first()
   await value.scrollIntoViewIfNeeded()
   await page.waitForTimeout(600)
   if (screen() !== want) fail(`bringing the number into view changed ?screen= to "${screen()}"`)
@@ -114,11 +129,13 @@ async function open(path) {
   })
   await page.goto(base + '/stories/data-centers', { waitUntil: 'networkidle', timeout: 120_000 })
   await page.waitForTimeout(5000)
-  await page.locator('select[aria-label="Show one state"]').first().selectOption('AL')
+  // The Overview map has no state menu any more: the place is picked in the headline's place dialog ("the United States ▾").
+  await page.locator('.stance-top button.stance-blank').first().click()
+  await page.locator('select[aria-label="State"]').first().selectOption('AL')
   await page.waitForTimeout(4000)
-  if (screen() !== 'overview' || !/Overview/.test(await label())) fail(`picking Alabama on the map landed on "${screen()}" / "${await label()}", not Overview`)
-  else if ((await visible()) !== 'overview') fail(`picking Alabama on the map says Overview but shows "${await visible()}"`)
-  else console.log('ok   picking Alabama on the map lands on Overview')
+  if (screen() !== 'overview' || !/Overview/.test(await label())) fail(`picking Alabama in the place dialog landed on "${screen()}" / "${await label()}", not Overview`)
+  else if ((await visible()) !== 'overview') fail(`picking Alabama in the place dialog says Overview but shows "${await visible()}"`)
+  else console.log('ok   picking Alabama in the place dialog lands on Overview')
   // From another screen (a stale ?screen=), "National" in the header returns to Overview too.
   await page.goto(base + '/stories/data-centers?state=AL&screen=sites', { waitUntil: 'networkidle', timeout: 120_000 })
   await page.waitForTimeout(5000)
