@@ -48,6 +48,9 @@ fixture(case_name, raw_role, heard_name, turn_text, must_not_contain, must_be_se
     ('reply president kept',    'official', null,        'Thank you, Madam President.',                     'zzz',    true,  'official', null),
     ('reply then name',         'public',   null,        'Sure, Randall Pruitt can speak to that.',         'Pruitt', false, 'public',   null),
     ('president then name',     'official', null,        'President Alexander?',                            'Alexander', false, 'official', null),
+    -- known gap of the allowlist rule (#3116): a lone word opening a sentence before a lower-case word is served. A lone
+    -- surname is not a full name; a full name is still held back (above).
+    ('lone opener served',      'public',   null,        'Pruitt told me it was fine.',                     'zzz',    true,  'public',   null),
     -- a turn with no text is held back (nothing to serve)
     ('empty turn',              'public',   null,        '   ',                                             'zzz',    false, 'public',   null)
 ),

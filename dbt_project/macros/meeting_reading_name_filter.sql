@@ -29,7 +29,7 @@
   'could','let','um','uh','sir','madam','ladies','gentlemen','folks','everyone','everybody','monday','tuesday',
   'wednesday','thursday','friday','saturday','sunday','mr','mrs','ms','dr',
   'yeah','yep','nope','aye','nay','sure','second','seconded','motion','correct','sorry','oh','alright','absolutely',
-  'exactly','perfect','great','next','president','councilor','councilors'
+  'exactly','perfect','president','councilor','councilors'
 ]) }}
 {%- endmacro %}
 

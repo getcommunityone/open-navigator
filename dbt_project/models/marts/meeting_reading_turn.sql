@@ -12,7 +12,7 @@
            sentence turns);
          * every turn of a speaker who is not official or staff and was flagged on any turn (as meeting_reading_side
            drops a flagged speaker's sides);
-         * every turn whose role is 'student'.
+         * every turn of a speaker (speaker_label) Pass 2 gave the role 'student' on any turn.
       2. speaker_display: an official or staff speaker's roster name, only when the heard surname matches exactly one
          current person_government row of the meeting's own government (and a heard first name agrees); anyone else "First
          L." when a first and last name were heard, else null. The same rule as meeting_reading_side.
@@ -71,10 +71,16 @@ flagged_turn as (
     join flag as f on f.video_id = t.video_id and f.turn_id = t.turn_id
 ),
 
+student_speaker as (
+    select distinct video_id, speaker_label from turn where speaker_role = 'student'
+),
+
 kept as (
     select t.*
     from turn as t
-    where t.speaker_role <> 'student'
+    where not exists (
+        select 1 from student_speaker as s where s.video_id = t.video_id and s.speaker_label = t.speaker_label
+    )
       and not exists (
         select 1 from flagged_turn as f
         where f.video_id = t.video_id

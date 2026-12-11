@@ -113,7 +113,7 @@ Privacy, in this order (helpers in `dbt_project/macros/meeting_reading_turn_filt
 1. **Left out, no row:** a turn Pass 2 flagged (possible minor, student, a speaker's own illness or personal case); the
    rest of the same speaker's unbroken run of turns around it (one person's words are split into sentence turns); every
    turn of a speaker who is not official or staff and was flagged on any turn (as `meeting_reading_side` drops a flagged
-   speaker's sides); every turn whose role is `student`.
+   speaker's sides); every turn of a speaker Pass 2 gave the role `student` on any turn.
 2. **`speaker_display`:** the same rule as `meeting_reading_side`: an official's roster name only when it is confirmed,
    else "First L.", else null.
 3. **`text`:** the quote name filter above, per turn. Official and staff turns may also hold the roster and heard official
@@ -121,8 +121,12 @@ Privacy, in this order (helpers in `dbt_project/macros/meeting_reading_turn_filt
    Otherwise `text` is null and `text_filter` is `held_back`. A turn with no text is `held_back` too.
 
 Counts on the local warehouse, 2026-12-11 (271 meetings read): 154,829 turns in bronze; 5,462 left out (flagged, student,
-or a flagged speaker's); 149,367 served rows, of which 112,542 serve text and 36,825 are held back. Held back is
+or a flagged speaker's); 149,367 served rows, of which 112,468 serve text and 36,899 are held back. Held back is
 conservative by design: "Today is Tuesday, April 28th." is held back because April is also a given name.
+
+A known gap of the allowlist rule carries over (#3116): a lone capitalised word that opens a turn before a lower-case word
+is served ("Pruitt told me it was fine."). Turns are sentence-sized, so this shape is more common here than in quotes; a
+full name is still held back.
 
 Tests: `assert_meeting_reading_turn_filter_fixtures` (resident, official, odd-role and reply fixtures against the real
 Alabama allowlist; the strings live only in the test), `assert_meeting_reading_turn_excludes_flagged`,

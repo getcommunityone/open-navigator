@@ -68,7 +68,7 @@ wasn't read; 404 for an unknown meeting). `MeetingPlayer` then draws `SpeakerTur
 What a turn may show is decided in dbt (`meeting_reading_turn`, see
 [Meeting reading tables](./meeting-reading-tables.md#the-speaker-turn-transcript-3090)). The API adds its usual
 privacy redaction over `text` for the meeting's place. At a school board meeting, a speaker who isn't an official or
-staff is shown by role only (a resident there may be a student).
+staff is shown by role only and their words are held back (a resident there may be a student).
 
 ## The video page
 

@@ -1,8 +1,8 @@
 {{ config(tags=['data_quality', 'meeting_reading', 'privacy']) }}
 
 -- No served turn is one Pass 2 flagged (possible minor, student, individual case), sits in the same speaker's unbroken
--- run as a flagged turn, belongs to a flagged speaker who is not official or staff, or was spoken in a student role
--- (#3090, AGENTS.md privacy). Any row returned is a turn that should have been left out.
+-- run as a flagged turn, belongs to a flagged speaker who is not official or staff, or belongs to a speaker Pass 2 gave
+-- the student role on any turn (#3090, AGENTS.md privacy). Any row returned is a turn that should have been left out.
 
 with latest as (
     select video_id, transcript_id, flags from {{ ref('stg_meeting_pass2') }} where is_latest_passed
@@ -40,7 +40,7 @@ where f.role not in ('official', 'staff')
 
 union all
 
-select m.video_id, m.turn_id, 'student turn'
+select m.video_id, m.turn_id, 'student speaker'
 from {{ ref('meeting_reading_turn') }} as m
-join t on t.video_id = m.video_id and t.turn_id = m.turn_id
+join t on t.video_id = m.video_id and t.speaker_label = m.speaker_label
 where t.role = 'student'

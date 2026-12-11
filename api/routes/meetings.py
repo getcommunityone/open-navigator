@@ -529,8 +529,8 @@ async def get_meeting_turns(event_meeting_id: int = Path(..., ge=1)) -> list[Mee
     rules allow it), what they said, and when, in time order. Empty when the meeting wasn't read by Pass 2.
 
     The turns come privacy-filtered from ``meeting_reading_turn``. The served text also goes through the API's privacy
-    redaction for the meeting's place; at a school board, a speaker who isn't an official or staff is shown by role
-    only (a resident there may be a student).
+    redaction for the meeting's place. At a school board, a speaker who isn't an official or staff is shown by role only
+    and their words are held back (``text`` null): a resident there may be a student (AGENTS.md, minors).
     """
     with tracer.start_as_current_span("meeting-turns") as span:
         span.set_attribute("meeting.event_meeting_id", event_meeting_id)
@@ -563,9 +563,9 @@ async def get_meeting_turns(event_meeting_id: int = Path(..., ge=1)) -> list[Mee
     turns: list[MeetingTurn] = []
     for r in rows:
         role = r["speaker_role"] if r["speaker_role"] in ("official", "staff", "public") else "unknown"
-        display = r["speaker_display"]
+        display, text = r["speaker_display"], r["text"]
         if school and role not in ("official", "staff"):
-            display = None
+            display, text = None, None
         turns.append(MeetingTurn(
             turn_id=r["turn_id"],
             start_seconds=int(r["start_seconds"] or 0),
@@ -573,7 +573,7 @@ async def get_meeting_turns(event_meeting_id: int = Path(..., ge=1)) -> list[Mee
             speaker_label=r["speaker_label"],
             speaker_role=role,
             speaker_display=display,
-            text=r["text"],
+            text=text,
         ))
     await ensure_officials()
     redact_payload(turns, frozenset({"text"}), (state_code, juris, school), name_fields=frozenset())

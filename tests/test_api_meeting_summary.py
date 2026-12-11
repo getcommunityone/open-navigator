@@ -241,11 +241,13 @@ def test_turns_in_order_with_held_back_text_null(monkeypatch) -> None:
     assert "FROM meeting_reading_turn" in turns_sql and "turn_text" not in turns_sql
 
 
-def test_turns_school_board_shows_private_speakers_by_role_only(monkeypatch) -> None:
+def test_turns_school_board_holds_back_private_speakers(monkeypatch) -> None:
     meeting = {**BASE, "jurisdiction_name": "Tuscaloosa City Schools", "body_name": "Board of Education"}
     body = _get(monkeypatch, _Conn(meeting, turns=TURNS), "/api/meeting/3765/turns").json()
-    assert body[0]["speaker_display"] == "Sam Smith"
+    assert body[0]["speaker_display"] == "Sam Smith" and body[0]["text"]
+    # A resident at a school board may be a student: no name and no words.
     assert body[1]["speaker_display"] is None
+    assert body[2]["speaker_role"] == "unknown" and body[2]["text"] is None
 
 
 def test_turns_empty_when_not_read_or_not_published(monkeypatch) -> None:
