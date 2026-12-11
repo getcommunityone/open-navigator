@@ -27,6 +27,8 @@ export interface TopicMapInput {
   byState: SquaresProps['byState']
   quotes: SquaresProps['quotes']
   cardSlot: HTMLElement | null
+  /** #3107: the top of the left panel, where the map's meeting counts show on a wide screen; null: above the map. */
+  kpiSlot?: HTMLElement | null
   href: (code: string) => string
   strongVerbNote: string | null
   /** The topic's reading (side, compare, stance); absent: grey by meetings. */
@@ -54,6 +56,7 @@ export function buildTopicMapProps(i: TopicMapInput): { squares: SquaresProps; s
       stateCode={i.mapState}
       city={i.rows?.city ?? null}
       label={STATE_CODE_TO_NAME[i.mapState] ?? i.mapState}
+      layout="grid"
       dataCenterStory={Boolean(i.rows?.dataCenterStory)}
       hideMeetingsCount={i.rows?.hideMeetingsCount ?? null}
     />
@@ -82,6 +85,7 @@ export function buildTopicMapProps(i: TopicMapInput): { squares: SquaresProps; s
     compareControl: r?.compareControl,
     readingNotes: r?.readingNotes,
     cardSlot: i.cardSlot,
+    kpiSlot: i.kpiSlot ?? null,
   }
   const shape: ShapeProps = {
     topicSlug: i.slug,
@@ -109,6 +113,7 @@ export function buildTopicMapProps(i: TopicMapInput): { squares: SquaresProps; s
     strongVerbNote: i.strongVerbNote,
     highlight: i.highlight,
     cardSlot: i.cardSlot,
+    kpiSlot: i.kpiSlot ?? null,
     href: i.href,
   }
   return { squares, shape }

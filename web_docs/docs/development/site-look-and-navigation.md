@@ -98,6 +98,23 @@ names the side, for example "where voting officials took a side · Alabama". Pub
 reading it shows "—" and "officials’ side not read yet", never a 0.
 Like the county label it stays on one line, and on a county it names the county alone ("· Halifax County"), so moving over the map never grows the row or moves the map (#2917).
 
+## Decision (10 Dec 2026, #3107): the counts and the compact rows sit in the left panel, national and drilled alike
+
+The owner asked for the drilled state to use "the same compact side bar as national" and for "the top KPIs" to move into
+that left panel "to optimize space", consistent between the national map and a state. On a wide screen the left panel now
+reads, in both views: the headline, Start, then the meeting-count pair (`MapMeetingKpis`, `variant="column"`), then
+"What happens next" as compact rows three to a line (`HomeKpiRows layout="grid"`), then the hover quote card.
+
+- The counts go into `map-kpi-slot` (`HomeStoryKpiSlot`), which each home topic card puts above its rows, and the map
+  portals them there (`MapKpisInColumn`). The map keeps the same pair as its `ChartFrame` title for screen readers
+  (#1409), so nothing is drawn above the map and the map moves up.
+- The column pair is a three-column grid whose labels hold two lines, so pointing at a state or a county changes the
+  numbers only and nothing under them moves (#2630). The national pair leaves its third column empty so it lines up with
+  the rows.
+- The drilled numbers card in the column has no box (`calloutPlacement` returns no class there) and the same rule above
+  its rows as the national rows.
+- On a phone nothing changes: the pair stays the map's hidden title, and the rows are the strip under the story.
+
 ## Decision (8 Dec 2026, #2719): a drilled state is the home page's place
 
 Drilling a home topic map into a state (the URL's `map_state`, #2304) makes that state the page's place while it lasts: the

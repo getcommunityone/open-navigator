@@ -65,7 +65,7 @@ import { cardCountsLine, stateCountsLine } from './stateCountsLine'
 import { coverageCase, coverageCaseLine } from '../../utils/coverageCase'
 import { useStateCoverage } from '../../hooks/useStateCoverage'
 import { restrictsTopic } from '../../utils/propositionColor'
-import MapMeetingKpis, { nationalKpis } from './MapMeetingKpis'
+import MapMeetingKpis, { MapKpisInColumn, nationalKpis } from './MapMeetingKpis'
 import type { ColourWords } from '../../utils/allQuestionsWords'
 import { DIVERGENCE_COLORS, NOT_CHECKED, readingColor, topicReadingKey } from './readingKey'
 import NotCheckedPattern from './NotCheckedPattern'
@@ -198,6 +198,8 @@ interface Props {
   /** Where the desktop hover card goes (#1277): an element outside the map (the home page's text column, under Start).
    *  None → under the legend. The card never covers the map. */
   cardSlot?: HTMLElement | null
+  /** #3107: the home page's left panel top: the count title shows there on a wide screen, and the map keeps it for screen readers. */
+  kpiSlot?: HTMLElement | null
   /**
    * Zoom to one state (#1285): the place the story speaks for is a state or a city in it. Only that state is drawn, on a
    * finer grid; `pin` marks the asked city at its real coordinates, and `note` says why there is no pin.
@@ -408,7 +410,7 @@ const StateBox = memo(function StateBox(p: StateBoxProps) {
   )
 })
 
-export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, stanceLoading = false, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, positionReading = null, compareControl = null, readingNotes = null, strongVerbNote = null, cardSlot: cardSlotProp = null, zoom = null, insightExtras, officialsTotal, siteLayer = false, shelterLayer = false, jobLayer = false, cameraLayer = false, healthLayer = false, onMapState, plainDrill = false, onStateHover, phoneTitleHidden = false }: Props) {
+export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, stanceLoading = false, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, positionReading = null, compareControl = null, readingNotes = null, strongVerbNote = null, cardSlot: cardSlotProp = null, kpiSlot = null, zoom = null, insightExtras, officialsTotal, siteLayer = false, shelterLayer = false, jobLayer = false, cameraLayer = false, healthLayer = false, onMapState, plainDrill = false, onStateHover, phoneTitleHidden = false }: Props) {
   // The home page's place for the card, else a story screen's (#1768).
   const cardSlot = useMapCardSlot(cardSlotProp)
   const byMeetings = stanceUnit === 'meetings'
@@ -885,9 +887,10 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   // #2592 (owner, 2026-12-08): on the home topic cards the title leads with the meeting count in large type, the nation's,
   // or the hovered state's while one is hovered; the same number as the panel's Meetings row. Story pages keep the finding.
   const hoverState = hover != null ? boxes[hover]?.code ?? null : null
-  const countTitle = plainDrill ? (
-    <MapMeetingKpis subject={subjectPlural} kpis={nationalKpis(stateTotal, hoverState ? stateName(hoverState) : null, hoverState ? meetings.get(hoverState) ?? 0 : null)} />
-  ) : null
+  const countKpis = plainDrill ? nationalKpis(stateTotal, hoverState ? stateName(hoverState) : null, hoverState ? meetings.get(hoverState) ?? 0 : null) : null
+  const countTitle = countKpis ? <MapMeetingKpis subject={subjectPlural} kpis={countKpis} /> : null
+  // #3107: with the left panel's slot, the counts show there and the title row above the map is for screen readers only.
+  const kpisInColumn = Boolean(countKpis && kpiSlot)
   const title = countTitle ?? (insight.kind === 'none' ? `Meetings where ${subject} came up, by state` : insight.title)
   // #2080: the question every colour is for or against, first.
   // #2247, #2264: say what the colour bands mean; a square is part of the state's shape, never one meeting.
@@ -933,7 +936,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
       {...keyNav.stageProps}
     >
       {/* #2706: the title takes the whole first row, so the layer toggle never jumps beside or under it as the hover title changes. */}
-      <ChartFrame title={title} titleClassName={`basis-full min-w-0${phoneTitleHidden ? ' max-md:sr-only' : ''}`} titleSupport={countTitle ? null : insight.support} caption={!showSites && insight.kind === 'none' && !positionReading?.question ? undefined : caption} legend={legend} controls={locationsOn && siteList.length > 0 ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations={jobLayer ? 'jobs' : shelterLayer ? 'shelters' : 'sites'} />}{!showSites && compareControl}</>) : cameraLayer ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="cameras" />}{compareControl}</>) : healthLayer ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="health" />}{compareControl}</>) : compareControl}>
+      <ChartFrame title={title} titleClassName={`basis-full min-w-0${kpisInColumn ? ' sr-only' : phoneTitleHidden ? ' max-md:sr-only' : ''}`} titleSupport={countTitle ? null : insight.support} caption={!showSites && insight.kind === 'none' && !positionReading?.question ? undefined : caption} legend={legend} controls={locationsOn && siteList.length > 0 ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations={jobLayer ? 'jobs' : shelterLayer ? 'shelters' : 'sites'} />}{!showSites && compareControl}</>) : cameraLayer ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="cameras" />}{compareControl}</>) : healthLayer ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="health" />}{compareControl}</>) : compareControl}>
       <div style={{ position: 'relative' }}>
       {keyNav.sr}
       <svg
@@ -1124,6 +1127,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
       </div>
       </ChartFrame>
       {cardSlot && cardShown ? createPortal(cardShown, cardSlot) : null}
+      {kpisInColumn && countKpis && <MapKpisInColumn slot={kpiSlot} kpis={countKpis} subject={subjectPlural} />}
 
       {/* Not a live region: it changes on every pointer move. Keyboard and screen readers use the data table. */}
       {/* #2518: with nothing hovered the line (a count and a hover hint) is not drawn; the legend and the card say it. */}
