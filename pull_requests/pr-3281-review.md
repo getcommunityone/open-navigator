@@ -54,3 +54,14 @@ None from automated heuristics.
 ## Verdict
 
 **approve**
+
+## Coordinator review
+
+Checked by hand:
+- The unmapped-sites line is built only from two real counts: the card's `/api/data-centers/sites` and the map's `/site-points`. With either count missing, or nothing missing, it says nothing. No number is made up (CLAUDE.md, "No Fabricated Data").
+- The wording is "aren't shown on the map". The card count includes unpublished sites, so "have no map location" would be false for some of them.
+- Only one layer shows: counties are plain while locations are on (AGENTS.md "One thing at a time"). The key names every mark drawn, and the group-circle row appears only when a group circle is drawn (chart-title-and-legend rule).
+- Screenshots of Alabama and the national map look right. The Northeast circles are still close but no longer overlap (noted in the PR body).
+- vitest home + stance 827/827; tsc clean. The doc is updated in the same PR.
+
+Verdict: **approve**. No blocking findings.
