@@ -7,6 +7,20 @@ import { useRecentWrites } from './useRecentWrites'
 import { useScreenKeys } from './useScreenKeys'
 import { useSwipeNav } from '../../hooks/useSwipeNav'
 
+/**
+ * Where a jump that is under way should be aimed now (#1351), or null to leave the page alone. The top bar's height changes
+ * with the headline of the screen arriving, and every screen's height is the window minus that bar, so the screens move
+ * while the page scrolls to one: aimed at the old position, the page comes to rest short of the screen asked for (about 280px
+ * with the screens of a tall phone window) and the scroller reads the next one. `aimed` is where the page was last sent,
+ * `target` is where the screen is now, `idle` is true once the page has stopped moving.
+ */
+export function reaim(aimed: number, target: number | null, scrollY: number, idle: boolean): number | null {
+  if (target == null) return null
+  if (Math.abs(target - aimed) > 2) return target
+  if (idle && Math.abs(target - scrollY) > 2) return target
+  return null
+}
+
 interface Options {
   /** The screens in the story, in order (only their ids are read). */
   screens: ReadonlyArray<{ id: string }>
@@ -327,6 +341,34 @@ export function useStoryScreens(opts: Options): StoryScreensApi {
   }, [screenParam, screens, acts, recent])
 
   goToRef.current = acts.goToRound
+  /** For a second and a half after a jump, keeps the page aimed at the screen asked for while the screens move (#1351). It
+   *  stops when the reader takes over (`intent` is cleared) or another jump is asked for. */
+  const aimTimer = useRef(0)
+  useEffect(() => () => window.clearInterval(aimTimer.current), [])
+  const keepAim = useCallback(
+    (at: number, want: { id: string; tries: number }) => {
+      window.clearInterval(aimTimer.current)
+      const holdPos = () => acts.holds().find((x) => x.round === at && (x.kind === 'q' || x.kind === 'end'))?.pos ?? null
+      let aimed = holdPos() ?? window.scrollY
+      let last = window.scrollY
+      let still = 0
+      const started = performance.now()
+      aimTimer.current = window.setInterval(() => {
+        if (intent.current !== want || performance.now() - started > 1500) {
+          window.clearInterval(aimTimer.current)
+          return
+        }
+        still = Math.abs(window.scrollY - last) < 1 ? still + 1 : 0
+        last = window.scrollY
+        const to = reaim(aimed, holdPos(), window.scrollY, still >= 2)
+        if (to != null) {
+          aimed = to
+          window.scrollTo({ top: to, behavior: 'instant' as ScrollBehavior })
+        }
+      }, 100)
+    },
+    [acts],
+  )
   /** Every move the reader makes goes through here, so the intended screen is known when the page settles (#1208). */
   const goTo = useCallback(
     (i: number) => {
@@ -335,8 +377,9 @@ export function useStoryScreens(opts: Options): StoryScreensApi {
       // A move to the screen already shown sets no pending jump (it may never settle again to clear it).
       intent.current = id && at !== activeRef.current ? { id, tries: 0 } : null
       acts.goToRound(i)
+      if (intent.current) keepAim(at, intent.current)
     },
-    [acts],
+    [acts, keepAim],
   )
   // Swipe between screens on a touch screen (#1222): left = next (on the cover, Start), right = back.
   useSwipeNav({
