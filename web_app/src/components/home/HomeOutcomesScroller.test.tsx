@@ -53,8 +53,9 @@ const AL = { topic: 'data-centers', stateCode: 'AL', label: 'Alabama' }
 
 describe('the strip order', () => {
   it('lists the cards in order, with Locations only for a topic with a location source', () => {
-    expect(Object.keys(strip({ ...AL }))).toEqual(['Coming up', 'Meetings', 'Votes', 'State bills', 'Ballot measures', 'News', 'Data center sites'])
-    expect(Object.keys(strip({ topic: 'fluoride', stateCode: 'AL', label: 'Alabama', dc: false }))).toEqual(['Coming up', 'Meetings', 'Votes', 'State bills', 'Ballot measures', 'News'])
+    // #3134 (owner): no Meetings row; what happens next is what's coming, and the meeting count is at the top of the panel.
+    expect(Object.keys(strip({ ...AL }))).toEqual(['Coming up', 'Votes', 'State bills', 'Ballot measures', 'News', 'Data center sites'])
+    expect(Object.keys(strip({ topic: 'fluoride', stateCode: 'AL', label: 'Alabama', dc: false }))).toEqual(['Coming up', 'Votes', 'State bills', 'Ballot measures', 'News'])
     expect(Object.keys(strip({ topic: 'license-plate-readers', stateCode: 'AL', label: 'Alabama', dc: false })).pop()).toBe('Cameras')
   })
 })
@@ -159,7 +160,7 @@ describe('HomeKpiRows (the drilled map card)', () => {
     expect(html).toContain('home-kpi-rows')
     expect(html).toMatch(/home-kpi-num[^>]*>12</)
     expect(html).toContain('href="/stories/data-centers?state=AL&amp;screen=overview#news"')
-    for (const e of ['Meetings', 'Votes', 'State bills', 'Ballot measures', 'News', 'Data center sites']) expect(html).toContain(e)
+    for (const e of ['Votes', 'State bills', 'Ballot measures', 'News', 'Data center sites']) expect(html).toContain(e)
   })
 
   it('the home text column draws every row as a grid; the drilled card keeps plain rows (#3089, #2630)', () => {
@@ -173,7 +174,7 @@ describe('HomeKpiRows (the drilled map card)', () => {
       )
     const grid = draw('grid')
     expect(grid).toContain('class="home-kpi-rows is-grid"')
-    for (const e of ['Coming up', 'Meetings', 'Votes', 'State bills', 'Ballot measures', 'News', 'Data center sites']) expect(grid).toContain(e)
+    for (const e of ['Coming up', 'Votes', 'State bills', 'Ballot measures', 'News', 'Data center sites']) expect(grid).toContain(e)
     expect(draw()).toContain('class="home-kpi-rows"')
   })
 })
@@ -263,7 +264,7 @@ describe('topics a source was never built for (#2633)', () => {
 })
 
 // #3068: one card, one place. At rest the rows are the page's place; a county under the pointer swaps the heading and every
-// row to that county: its own meetings, "—" for each figure it has none of (never the state's number).
+// row to that county: "—" for each figure it has none of (never the state's number).
 describe('one place card (#3068)', () => {
   const rows = () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retryOnMount: false } } })
@@ -289,21 +290,22 @@ describe('one place card (#3068)', () => {
     expect(r.out['Votes']).toBe('4')
   })
 
-  it('a county under the pointer: its name, its own meetings, and a dash for every figure it has none of', () => {
+  it('a county under the pointer: its name and a dash for every figure it has none of (its meetings are the count above, #3134)', () => {
     setHoverPlace({ kind: 'county', name: 'Jefferson County, Alabama', meetings: 7 })
     const r = rows()
     setHoverPlace(null)
     expect(r.heading).toBe('Jefferson County, Alabama')
-    expect(r.out['Meetings']).toBe('7')
+    expect(r.out['Meetings']).toBeUndefined()
     for (const k of ['Coming up', 'Votes', 'State bills', 'Ballot measures', 'News', 'Data center sites']) expect(r.out[k]).toBe('—')
-    expect(Object.keys(r.out)).toHaveLength(7)
+    expect(Object.keys(r.out)).toHaveLength(6)
     expect(r.html).not.toMatch(/public|opposed|backed|no one spoke/i)
   })
 
-  it('a county whose meetings are not known yet shows a dash, not the state count', () => {
+  it('a county never shows the state figures in its rows', () => {
     setHoverPlace({ kind: 'county', name: 'Jefferson County, Alabama', meetings: null })
     const r = rows()
     setHoverPlace(null)
-    expect(r.out['Meetings']).toBe('—')
+    expect(r.out['Votes']).toBe('—')
+    expect(r.out['State bills']).toBe('—')
   })
 })
