@@ -454,7 +454,10 @@ Each step is its own issue and pull request.
    government body acted; the headline contains a word of its topic, which the card marks; and the name gate (macro
    `news_gate`) fires no rule. The gate withholds a headline with an incident or person word (seed
    `news_withhold_terms`), a given name (seed `news_given_names`) that is not an official of the story's state or a
-   public figure, an initial before a space, mostly capitals, a school topic, or a non-http link. It is conservative and does not
+   public figure (a given-name word directly followed by County, Parish or Borough in a story whose state is
+   known is a place name, not a person: "Walker County approves data center" passes, "John Walker arrested" does not;
+   #3211, the same suffix rule in the macro and in `core_lib.privacy.news_gate`, no `jurisdictions` lookup, city names
+   are not excused), an initial before a space, mostly capitals, a school topic, or a non-http link. It is conservative and does not
    look for bare surnames, so a surname with no other cue can pass. `GET /api/news?topic=&state=&city=&limit=` runs the
    same rules again with the place's own officials, plus `NameRedactor`. On the 178 candidates of December 4, 2026, 135
    rows (119 distinct headlines) are served. The passage, bill, official and decision parts of this design are not served yet.
