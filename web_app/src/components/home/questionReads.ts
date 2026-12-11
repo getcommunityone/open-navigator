@@ -165,7 +165,7 @@ export function readsBasis(o: {
   const lines = [
     `Read so far: ${meetingsWord(read)} on ${o.subject} in ${o.place}. A meeting read counts as on ${o.subject} when our transcripts tie it to the topic or our reading of it found a question on it.`,
     shown != null && shown >= 0
-      ? `The map counts ${meetingsWord(shown)} on ${o.subject} in ${o.place}, the ones whose transcripts name it. Not every meeting read is among them: our reading can find ${o.subject} in a meeting that count leaves out.`
+      ? `The map counts ${meetingsWord(shown)} on ${o.subject} in ${o.place}, the ones whose transcripts name it.${read > 0 ? ` Not every meeting read is among them: our reading can find ${o.subject} in a meeting that count leaves out.` : ''}`
       : null,
     `Meetings not read yet are not in the sides.`,
     o.comparable && o.questionLabel

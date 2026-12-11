@@ -147,6 +147,11 @@ describe('the plain words', () => {
     const c = readsBasis({ place: 'Jefferson County', subject: 'jobs and workforce', counts: { meetings_read: 4 }, mapMeetings: 2, comparable: false })
     expect(c).toContain('Read so far: 4 meetings on jobs and workforce in Jefferson County.')
     expect(c).toContain('The map counts 2 meetings on jobs and workforce in Jefferson County')
+    // Nothing read yet: the map's count stands alone, with no line about meetings read.
+    const z = readsBasis({ place: 'Madison County', subject: 'data centers', counts: { meetings_read: 0 }, mapMeetings: 12, comparable: false })
+    expect(z).toContain('Read so far: 0 meetings on data centers in Madison County.')
+    expect(z).toContain('The map counts 12 meetings on data centers in Madison County, the ones whose transcripts name it.')
+    expect(z).not.toContain('Not every meeting read')
   })
 
   it('names the states read on the national map, never the whole country', () => {
