@@ -51,3 +51,11 @@ None from automated heuristics.
 ## Verdict
 
 **approve**
+
+## Coordinator review
+
+- The call is the same one `/api/news` makes: `ensure_place_names(conn, [state, *row states])` runs inside the same connection block before the gate. The gate reads the cached names through `place_names_for`, so search can never pass more than the news route does.
+- Privacy holds: "Jackson Smith speaks at council" is still withheld in search, and a test checks it.
+- The search test fake now answers the jurisdictions query with no rows, the same as the news fake. 52 tests pass.
+
+Verdict: approve.
