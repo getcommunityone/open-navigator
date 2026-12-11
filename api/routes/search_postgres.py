@@ -3896,7 +3896,7 @@ async def news_matches(
     from core_lib.text import normalize_place_name, place_name_sql
 
     from api.privacy_redaction import ensure_officials
-    from api.routes.news import apply_gates
+    from api.routes.news import apply_gates, ensure_place_names
 
     state = normalize_state_input(state)
     params: list = []
@@ -3936,6 +3936,8 @@ async def news_matches(
         pool = await get_db_pool()
         async with pool.acquire() as conn:
             rows = await conn.fetch(sql, *params)
+            # City and town names for the name gate's place exception, loaded as /api/news does (#3258).
+            await ensure_place_names(conn, [state, *(r["state_code"] for r in rows)])
         await ensure_officials()
     except asyncpg.exceptions.UndefinedTableError as e:
         logger.warning(f"public.news_story not found, skipping news search: {e}")
