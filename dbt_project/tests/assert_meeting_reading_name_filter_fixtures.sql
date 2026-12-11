@@ -147,6 +147,11 @@ fixture(case_name, quote, must_not_contain, must_be_served, is_official) as (
     ('surname as tag word',    'Jane [Cross] said no.',                               'Cross',   false, false),
     ('surname as tag word 2',  'Mary (Music Cross) told us.',                         'Cross',   false, false),
     ('tag before date month',  'I talked to Florence [Applause] May 5 times.',        'May',     false, false),
+    ('lead tag then name',     '[Music] Jane Doe said it.',                           'Doe',     false, false),
+    ('tag before opener',      'Thank you. [Music] Pruitt said it.',                  'Pruitt',  false, false),
+    ('tag joins county run',   'Henry [Music] Walker spoke.',                         'Walker',  false, false),
+    ('tag then date then name', 'Since [Music] May 5 Jones said no.',                 'Jones',   false, false),
+    ('surname as tag word 3',  'Ruth [Static] said no.',                              'Static',  false, false),
     ('clock then name',        'At 9 AM Washington said no.',                         'Washington', false, false),
     ('clock initials',         'Then A.M. Pruitt spoke.',                             'Pruitt',  false, false),
     -- official quotes: roster and heard official names stay (Sam Smith here); any other full name is held back
@@ -158,7 +163,9 @@ fixture(case_name, quote, must_not_contain, must_be_served, is_official) as (
     ('official no-break pair', 'Thank you Henry' || chr(160) || 'Walker for coming.', 'Walker', false, true),
     ('official civic run kept', 'Good Evening Mayor Sam Smith, we can start.', 'zzz', true, true),
     ('official date kept',     'Today is Tuesday, April 28th. The time is now 9:41 AM.', 'zzz', true, true),
-    ('official month name',    'Thank you, April Jones, for coming.', 'Jones', false, true)
+    ('official month name',    'Thank you, April Jones, for coming.', 'Jones', false, true),
+    ('official tag roster kept', 'Councilman Sam [Applause] Smith said we wait.', 'zzz', true, true),
+    ('official tag resident',  'Thank you Sam [Applause] Pruitt for coming.', 'Pruitt', false, true)
 ),
 
 heard as (

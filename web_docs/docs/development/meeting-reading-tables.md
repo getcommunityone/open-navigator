@@ -90,7 +90,9 @@ and `state`. Foreign keys: to `meeting_reading`, `civicsearch_topic` and `jurisd
       a hidden mark that does not split a run, so "Jane [Applause] Doe" is still one run and held back, and that is not a
       lower-case word, so "Jane (Inaudible) said" is still held back (Jane is no sentence opener). Words that are also
       surnames (Cross, Talk, End, Sound ...) are not tag words, so "Jane [Cross] said" is held back, and a bracket with
-      any other word in it ("[Randall Pruitt]") is checked like the rest;
+      any other word in it ("[Randall Pruitt]") is checked like the rest. Dropping a tag that opens the text lets a lone
+      word after it open the quote ("[Music] Pruitt said it." is served): the same known lone-opener gap as below
+      (#3116), never a full name;
     - a month is a date when a day number, ordinal or year follows it ("April 28th", "May 5", "April 2026", "May first"),
       or a weekday stands right before it and only punctuation or the end follows ("Tuesday, April."), and nothing before it can
       be a first name it completes: the quote opens with it, or the token before is a lower-case word, a mark other than

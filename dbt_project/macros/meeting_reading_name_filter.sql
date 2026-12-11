@@ -101,7 +101,9 @@
 
 {#- The only words a bracketed or parenthesised caption tag may hold ("[Music]", "(Applause)", "[Speaking Spanish]").
     A bracket with any other word in it ("[Jane Doe]") is not a tag and is checked like the rest of the quote. Words that
-    are also surnames (Cross, Talk, End, Sound, Static, Gavel ...) are left out on purpose. -#}
+    are also surnames (Cross, Talk, End, Sound, Static, Gavel ...) are left out on purpose. A few left in (Music,
+    Silence, Cheers) are rare surnames: they stay safe only because a tag inside a quote becomes mr_tag_mark(), which
+    never makes the word before it a sentence opener. Keep that guard if this changes. -#}
 {% macro mr_caption_tag_words() -%}
 {{ return(['music','musical','playing','plays','applause','applauding','clapping','laughter','laughing','laughs',
   'cheering','cheers','inaudible','unintelligible','indistinct','crosstalk','chatter','silence','foreign','speaking',
