@@ -75,39 +75,39 @@ Reader priority for the site belt should follow document platforms we do not rea
 
 ### Website `blocked` (site belt)
 
-`bronze.bronze_jurisdiction_meeting_source` stores `website_status` but **not** the HTTP status code or reason string. The #460 write-up recorded **28× HTTP 403** and **1× HTTP 429** (Bexar County TX) among blocked governments. Per-government codes were not loaded into bronze — follow-up [#638](https://github.com/getcommunityone/open-navigator/issues/638). **Do not route around these blocks.**
+`bronze.bronze_jurisdiction_meeting_source` keeps `website_status`, `website_http_status` and `website_reason` since [#638](https://github.com/getcommunityone/open-navigator/issues/638); the Notes column shows the code and reason per government. The #460 write-up recorded **28× HTTP 403** and **1× HTTP 429** (Bexar County TX). A government surveyed before that change shows no code until the survey is run again with `--apply`. **Do not route around these blocks.**
 
 | Government | State | `jurisdiction_id` | Platforms found | Notes |
 |---|---|---|---|---|
-| Montgomery | AL | `montgomery_0151000` | youtube | website_status=blocked; HTTP status not stored in bronze (survey: mostly 403, one 429) |
-| Montgomery County | AL | `montgomery_01101` | youtube | website_status=blocked; HTTP status not stored in bronze (survey: mostly 403, one 429) |
-| Goodyear | AZ | `goodyear_0428380` | legistar | website_status=blocked; HTTP status not stored in bronze (survey: mostly 403, one 429); survey found readable docs=['legistar'] (vendor/YouTube path) |
-| Atlanta | GA | `atlanta_1304000` | granicus, legistar | website_status=blocked; HTTP status not stored in bronze (survey: mostly 403, one 429); survey found readable docs=['legistar'] (vendor/YouTube path); portal granicus/atlantaga.granicus.com: robots_disallowed |
-| Fayetteville | GA | `fayetteville_1328968` | youtube | website_status=blocked; HTTP status not stored in bronze (survey: mostly 403, one 429) |
-| Council Bluffs | IA | `council_bluffs_1916860` | none | website_status=blocked; HTTP status not stored in bronze (survey: mostly 403, one 429) |
-| Linn County | IA | `linn_19113` | youtube | website_status=blocked; HTTP status not stored in bronze (survey: mostly 403, one 429) |
-| Pottawattamie County | IA | `pottawattamie_19155` | youtube | website_status=blocked; HTTP status not stored in bronze (survey: mostly 403, one 429) |
-| Allen County | IN | `allen_18003` | none | website_status=blocked; HTTP status not stored in bronze (survey: mostly 403, one 429) |
-| Fort Wayne | IN | `fort_wayne_1825000` | none | website_status=blocked; HTTP status not stored in bronze (survey: mostly 403, one 429) |
-| Douglas County | NE | `douglas_31055` | youtube | website_status=blocked; HTTP status not stored in bronze (survey: mostly 403, one 429) |
-| Lancaster County | NE | `lancaster_31109` | youtube | website_status=blocked; HTTP status not stored in bronze (survey: mostly 403, one 429) |
-| Lincoln | NE | `lincoln_3128000` | none | website_status=blocked; HTTP status not stored in bronze (survey: mostly 403, one 429) |
-| Omaha | NE | `omaha_3137000` | none | website_status=blocked; HTTP status not stored in bronze (survey: mostly 403, one 429) |
-| Columbus | OH | `columbus_3918000` | none | website_status=blocked; HTTP status not stored in bronze (survey: mostly 403, one 429) |
-| Franklin County | OH | `franklin_39049` | none | website_status=blocked; HTTP status not stored in bronze (survey: mostly 403, one 429) |
-| New Albany | OH | `new_albany_3953970` | youtube | website_status=blocked; HTTP status not stored in bronze (survey: mostly 403, one 429) |
-| Hillsboro | OR | `hillsboro_4134100` | none | website_status=blocked; HTTP status not stored in bronze (survey: mostly 403, one 429) |
-| Trenton | SC | `trenton_4572520` | none | website_status=blocked; HTTP status not stored in bronze (survey: mostly 403, one 429) |
-| Memphis | TN | `memphis_4748000` | none | website_status=blocked; HTTP status not stored in bronze (survey: mostly 403, one 429) |
-| Shelby County | TN | `shelby_47157` | none | website_status=blocked; HTTP status not stored in bronze (survey: mostly 403, one 429) |
-| Bexar County | TX | `bexar_48029` | youtube | website_status=blocked; HTTP status not stored in bronze (survey: mostly 403, one 429) |
-| Denton | TX | `denton_4819972` | none | website_status=blocked; HTTP status not stored in bronze (survey: mostly 403, one 429) |
-| San Antonio | TX | `san_antonio_4865000` | none | website_status=blocked; HTTP status not stored in bronze (survey: mostly 403, one 429) |
-| Eagle Mountain | UT | `eagle_mountain_4920810` | youtube | website_status=blocked; HTTP status not stored in bronze (survey: mostly 403, one 429) |
-| Henrico County | VA | `henrico_51087` | none | website_status=blocked; HTTP status not stored in bronze (survey: mostly 403, one 429) |
-| Racine County | WI | `racine_55101` | none | website_status=blocked; HTTP status not stored in bronze (survey: mostly 403, one 429) |
-| Cheyenne | WY | `cheyenne_5613900` | youtube | website_status=blocked; HTTP status not stored in bronze (survey: mostly 403, one 429) |
-| Laramie County | WY | `laramie_56021` | granicus | website_status=blocked; HTTP status not stored in bronze (survey: mostly 403, one 429); portal granicus/laramiecounty.granicus.com: robots_disallowed |
+| Montgomery | AL | `montgomery_0151000` | youtube | website_status=blocked; HTTP status not recorded (survey ran before #638) |
+| Montgomery County | AL | `montgomery_01101` | youtube | website_status=blocked; HTTP status not recorded (survey ran before #638) |
+| Goodyear | AZ | `goodyear_0428380` | legistar | website_status=blocked; HTTP status not recorded (survey ran before #638); survey found readable docs=['legistar'] (vendor/YouTube path) |
+| Atlanta | GA | `atlanta_1304000` | granicus, legistar | website_status=blocked; HTTP status not recorded (survey ran before #638); survey found readable docs=['legistar'] (vendor/YouTube path); portal granicus/atlantaga.granicus.com: robots_disallowed |
+| Fayetteville | GA | `fayetteville_1328968` | youtube | website_status=blocked; HTTP status not recorded (survey ran before #638) |
+| Council Bluffs | IA | `council_bluffs_1916860` | none | website_status=blocked; HTTP status not recorded (survey ran before #638) |
+| Linn County | IA | `linn_19113` | youtube | website_status=blocked; HTTP status not recorded (survey ran before #638) |
+| Pottawattamie County | IA | `pottawattamie_19155` | youtube | website_status=blocked; HTTP status not recorded (survey ran before #638) |
+| Allen County | IN | `allen_18003` | none | website_status=blocked; HTTP status not recorded (survey ran before #638) |
+| Fort Wayne | IN | `fort_wayne_1825000` | none | website_status=blocked; HTTP status not recorded (survey ran before #638) |
+| Douglas County | NE | `douglas_31055` | youtube | website_status=blocked; HTTP status not recorded (survey ran before #638) |
+| Lancaster County | NE | `lancaster_31109` | youtube | website_status=blocked; HTTP status not recorded (survey ran before #638) |
+| Lincoln | NE | `lincoln_3128000` | none | website_status=blocked; HTTP status not recorded (survey ran before #638) |
+| Omaha | NE | `omaha_3137000` | none | website_status=blocked; HTTP status not recorded (survey ran before #638) |
+| Columbus | OH | `columbus_3918000` | none | website_status=blocked; HTTP status not recorded (survey ran before #638) |
+| Franklin County | OH | `franklin_39049` | none | website_status=blocked; HTTP status not recorded (survey ran before #638) |
+| New Albany | OH | `new_albany_3953970` | youtube | website_status=blocked; HTTP status not recorded (survey ran before #638) |
+| Hillsboro | OR | `hillsboro_4134100` | none | website_status=blocked; HTTP status not recorded (survey ran before #638) |
+| Trenton | SC | `trenton_4572520` | none | website_status=blocked; HTTP status not recorded (survey ran before #638) |
+| Memphis | TN | `memphis_4748000` | none | website_status=blocked; HTTP status not recorded (survey ran before #638) |
+| Shelby County | TN | `shelby_47157` | none | website_status=blocked; HTTP status not recorded (survey ran before #638) |
+| Bexar County | TX | `bexar_48029` | youtube | website_status=blocked; HTTP status not recorded (survey ran before #638) |
+| Denton | TX | `denton_4819972` | none | website_status=blocked; HTTP status not recorded (survey ran before #638) |
+| San Antonio | TX | `san_antonio_4865000` | none | website_status=blocked; HTTP status not recorded (survey ran before #638) |
+| Eagle Mountain | UT | `eagle_mountain_4920810` | youtube | website_status=blocked; HTTP status not recorded (survey ran before #638) |
+| Henrico County | VA | `henrico_51087` | none | website_status=blocked; HTTP status not recorded (survey ran before #638) |
+| Racine County | WI | `racine_55101` | none | website_status=blocked; HTTP status not recorded (survey ran before #638) |
+| Cheyenne | WY | `cheyenne_5613900` | youtube | website_status=blocked; HTTP status not recorded (survey ran before #638) |
+| Laramie County | WY | `laramie_56021` | granicus | website_status=blocked; HTTP status not recorded (survey ran before #638); portal granicus/laramiecounty.granicus.com: robots_disallowed |
 
 ### Platform portals `robots_disallowed`
 

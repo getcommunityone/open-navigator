@@ -4,7 +4,8 @@ import { StoryCard, TRANSCRIPT_LENS, type Lens, type RenderCard } from './StoryL
 import HeadlineSummary, { pickHeadline } from './HeadlineSummary'
 import { highlightSnippet } from '../lib/highlight'
 import { inferThumbnailKind } from '../lib/youtubeThumbnail'
-import { quoteWatchUrl } from '../lib/youtubeEmbed'
+import { meetingPageHref } from '../lib/meetingHref'
+import { useNavigate } from 'react-router-dom'
 
 const VIRAL_TOPIC_ID = 100902
 
@@ -81,7 +82,8 @@ export function toCard(m: TopicMeeting): RenderCard {
     stats,
     juris: place,
     when,
-    url: quoteWatchUrl(m.video_url, m.start_seconds, m.youtube_id) || m.peak_timestamp_url || undefined,
+    // #3069: our meeting page (video on top, summary below), never the recording's own site.
+    url: meetingPageHref({ url: m.meeting_url, videoId: m.video_id, youtubeId: m.youtube_id, startSeconds: m.start_seconds }),
     stateCode: m.state_code || undefined,
     videoId: m.youtube_id || m.video_id || undefined,
     date: m.date || undefined,
@@ -93,6 +95,7 @@ export function toCard(m: TopicMeeting): RenderCard {
 }
 
 export default function TopicMeetingList({ topicId, topicName, state, city, placeLabel }: TopicMeetingListProps) {
+  const navigate = useNavigate()
   const { data, isLoading, isError, isFetchingNextPage, hasNextPage, fetchNextPage } =
     useInfiniteQuery<TopicMeetingListData>({
       queryKey: ['topic-meetings', topicId, state ?? null, city ?? null],
@@ -150,8 +153,8 @@ export default function TopicMeetingList({ topicId, topicName, state, city, plac
                 saved={false}
                 onToggleSave={() => {}}
                 onOpen={() => {
-                  const target = quoteWatchUrl(m.video_url, m.start_seconds, m.youtube_id) || m.peak_timestamp_url
-                  if (target) window.open(target, '_blank', 'noopener,noreferrer')
+                  const target = meetingPageHref({ url: m.meeting_url, videoId: m.video_id, youtubeId: m.youtube_id, startSeconds: m.start_seconds })
+                  if (target) navigate(target)
                 }}
               />
             ))}

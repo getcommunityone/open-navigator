@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import ReactPlayer from 'react-player/youtube'
 import { useQuery } from '@tanstack/react-query'
 import {
@@ -51,10 +51,15 @@ interface MeetingPlayerProps {
    * The player seeks there once it's ready.
    */
   startAt?: number | null
+  /**
+   * Shown directly under the video, above the transcript: the meeting page's summary (#3090). Pages without one
+   * leave it out.
+   */
+  belowVideo?: ReactNode
 }
 
 
-export default function MeetingPlayer({ videoId, caption, targetText, startAt }: MeetingPlayerProps) {
+export default function MeetingPlayer({ videoId, caption, targetText, startAt, belowVideo }: MeetingPlayerProps) {
   const playerRef = useRef<ReactPlayer>(null)
   const activeCueRef = useRef<HTMLButtonElement>(null)
   const [playedSeconds, setPlayedSeconds] = useState(0)
@@ -188,6 +193,8 @@ export default function MeetingPlayer({ videoId, caption, targetText, startAt }:
           </span>
         </button>
       )}
+
+      {belowVideo}
 
       {/* Transcript */}
       {isLoading ? (

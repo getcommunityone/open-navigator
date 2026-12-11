@@ -231,3 +231,13 @@ def test_disagreement_meetings_link_open_publica_rows_to_their_own_recording(get
     page_sql = conn.calls[-1][0]
     assert "LIKE 'openpublica:%'" in page_sql
     assert "data_center_meeting_mention" in page_sql
+
+
+def test_comments_endpoint_gives_open_publica_rows_no_youtube_jump_link(get) -> None:
+    # #2943: an 'openpublica:<id>' key has no YouTube page, so the caption comment carries no jump link (not a broken one).
+    row = {"data_center_comment_id": "c", "speaker_display_name": "Rob D.", "possible_minor": False,
+           "jurisdiction_name": "Fairfax", "state_code": "VA", "meeting_date": date(2026, 3, 1),
+           "start_seconds": 10.0, "video_id": "openpublica:123", "concern_keys": [], "company_keys": [],
+           "mentions_ai": False}
+    b = get(_Conn({"n": 1}, [row]), "/api/data-centers/comments", {"state": "VA"}).json()
+    assert b["items"][0]["jump_url"] is None

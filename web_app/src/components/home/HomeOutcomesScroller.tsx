@@ -1,6 +1,6 @@
+import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
-import { fetchTopicCaptionFacts } from '../../api/topics'
 import { fetchAlprCameraStates } from '../../api/alprCameras'
 import { fetchDataCenterSites } from '../../api/dataCenters'
 import { useNews } from '../../hooks/useNews'
@@ -11,6 +11,8 @@ import { useTopicOutcomes } from '../../hooks/useTopicOutcomes'
 import { upcomingCardLine } from '../../utils/topicUpcoming'
 import { outcomeCardHref, rowIsLink, type OutcomeCard } from '../../utils/homeOutcomes'
 import { HOME_CARD_QUERY } from '../../utils/homeWindow'
+import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
+import { useHoverPlace } from './homePlaceHover'
 import './HomeOutcomesScroller.css'
 
 interface Props {
@@ -27,8 +29,8 @@ interface Props {
   dataCenterStory: boolean
   /** Stacked in the story card's text column (a wide screen), so each caption finishes; else the sideways strip (#2518). */
   column?: boolean
-  /** The meeting count the page's scope line already prints (#2518): the Meetings row with that same count is not drawn again. */
-  hideMeetingsCount?: number | null
+  /** #3089: the home text column's rows sit three to a line, so the hover card's video under them stays in the first screen. */
+  layout?: 'grid'
 }
 
 const fmt = (n: number) => n.toLocaleString('en-US')
@@ -52,19 +54,29 @@ export const NOT_TRACKED = 'Not tracked for this topic yet.'
 
 /**
  * The home page's strip from the story to what happens next (#1302): Coming up first (where a reader can still act), then
- * meetings on record, what local bodies did (#1314), the state bills still open, then statewide ballot measures, news and (for
+ * what local bodies did (#1314), the state bills still open, then statewide ballot measures, news and (for
  * cameras and data centers) listed locations (#2484). Each card is one real number and one line, and opens that screen of
  * the story at the same place (?state=&city= read from the home page, never changed here). Below the hero map, above
  * Browse topics; a sideways scroll on a phone.
  */
-function useHomeKpiCards({ topic, subject, stateCode, city, label, dataCenterStory, hideMeetingsCount = null }: Props) {
+function useHomeKpiCards({ topic, subject, stateCode: pageState, city: pageCity, label: pageLabel, dataCenterStory }: Props) {
+  // #3068: one card, one place. The state (or nation) the page is on, or the place under the pointer: a state on the national
+  // map reads its own figures; on a county every row is "—" (never the state's figure).
+  const pointed = useHoverPlace()
+  const [settledState, setSettledState] = useState<string | null>(null)
+  const pointedState = !pageState && pointed?.kind === 'state' ? pointed.code : null
+  // A sweep across the map must not ask for every state it crosses: the figures follow once the pointer rests (250 ms).
+  useEffect(() => {
+    if (!pointedState) return setSettledState(null)
+    const t = setTimeout(() => setSettledState(pointedState), 250)
+    return () => clearTimeout(t)
+  }, [pointedState])
+  const hoverState = pointedState && settledState === pointedState ? pointedState : null
+  const stateCode = hoverState ?? pageState
+  const city = hoverState ? null : pageCity
+  const county = pageState && pointed?.kind === 'county' ? pointed : null
+  const label = county ? county.name : hoverState ? (STATE_CODE_TO_NAME[hoverState] ?? hoverState) : pageLabel
   const upcoming = useTopicUpcoming(topic, stateCode, city)
-  const facts = useQuery({
-    queryKey: ['caption-facts', topic, stateCode ?? '', city ?? ''],
-    queryFn: () => fetchTopicCaptionFacts(topic, stateCode ?? undefined, city),
-    staleTime: 5 * 60_000,
-    ...HOME_CARD_QUERY,
-  })
   // What local bodies did (#1314), from the chain's counts.
   const outcomes = useTopicOutcomes(topic, stateCode, city)
   const acted = outcomes.data?.steps.actions
@@ -100,7 +112,6 @@ function useHomeKpiCards({ topic, subject, stateCode, city, label, dataCenterSto
   const billsStep = outcomes.data?.steps.bills
   const billsOff = billsStep ? !billsStep.available : upcomingOff
   const actedOff = !outcomes.isPending && !outcomes.isError && acted?.available === false
-  const meetings = facts.data?.meetings ?? null
   const bills = u?.pending_bills.total ?? null
   const scope = { stateCode, city: dataCenterStory ? city : null }
 
@@ -118,19 +129,6 @@ function useHomeKpiCards({ topic, subject, stateCode, city, label, dataCenterSto
             : upcomingCardLine(u, label),
       screen: 'upcoming',
       lead: true,
-    },
-    {
-      key: 'meetings',
-      eyebrow: 'Meetings',
-      value: facts.isPending || facts.isError ? null : (meetings ?? 0),
-      line: facts.isPending
-        ? 'Loading…'
-        : facts.isError
-          ? 'Could not be loaded right now. Try again below.'
-          : (meetings ?? 0) === 0
-            ? `No recorded meetings on ${subject} yet.`
-            : `${meetings === 1 ? 'Meeting' : 'Meetings'} where ${subject} came up.`,
-      screen: 'meetings',
     },
     {
       key: 'votes',
@@ -199,17 +197,19 @@ function useHomeKpiCards({ topic, subject, stateCode, city, label, dataCenterSto
     cards.push({ key: 'locations', eyebrow, value, line, screen: 'locations' })
   }
 
-  // Nationally the map title already prints the meeting count ("… came up in 2,493 meetings nationwide", #2518), and in a
-  // place the scope line may print it: either way the Meetings card is not drawn again.
-  {
-    const at = cards.findIndex((c) => c.key === 'meetings' && (!stateCode || (hideMeetingsCount != null && c.value === hideMeetingsCount)))
-    if (at >= 0) cards.splice(at, 1)
+  // A county: the rows have no county figure (its meetings are the count at the top of the panel, #3107).
+  if (county) {
+    const none = 'Not available for a single county.'
+    for (const c of cards) {
+      c.value = null
+      c.line = none
+      c.plain = true
+    }
   }
 
-  const failed = upcoming.isError || facts.isError || outcomes.isError || (!!stateCode && ballot.isError) || news.isError || (kind === 'cameras' && cameras.isError) || (kind === 'sites' && sites.isError)
+  const failed = upcoming.isError || outcomes.isError || (!!stateCode && ballot.isError) || news.isError || (kind === 'cameras' && cameras.isError) || (kind === 'sites' && sites.isError)
   const retryFailed = () => {
     if (upcoming.isError) void upcoming.refetch()
-    if (facts.isError) void facts.refetch()
     if (outcomes.isError) void outcomes.refetch()
     if (stateCode && ballot.isError) void ballot.refetch()
     if (news.isError) void news.refetch()
@@ -217,17 +217,17 @@ function useHomeKpiCards({ topic, subject, stateCode, city, label, dataCenterSto
     if (kind === 'sites' && sites.isError) void sites.refetch()
   }
 
-  return { cards, failed, retryFailed, scope }
+  return { cards, failed: failed && !county, retryFailed, scope, label }
 }
 
 export default function HomeOutcomesScroller(props: Props) {
   const { topic } = props
-  const { cards, failed, retryFailed, scope } = useHomeKpiCards(props)
+  const { cards, failed, retryFailed, scope, label } = useHomeKpiCards(props)
   const showLocations = useShowLocations()
   return (
     <section className={`home-outcomes${props.column ? ' is-column' : ''}`} aria-labelledby="home-outcomes-h">
       <p id="home-outcomes-h" className="home-outcomes-h">
-        What happens next · <span className="home-outcomes-scope">{props.label}</span>
+        What happens next · <span className="home-outcomes-scope">{label}</span>
       </p>
       <ol className="home-outcomes-list">
         {cards.map((c) => {
@@ -277,13 +277,13 @@ export default function HomeOutcomesScroller(props: Props) {
  * empty and error words as the strip; each row opens its screen of the story at the same place.
  */
 export function HomeKpiRows(props: Props) {
-  const { cards, failed, retryFailed, scope } = useHomeKpiCards(props)
+  const { cards, failed, retryFailed, scope, label } = useHomeKpiCards(props)
   const showLocations = useShowLocations()
   return (
-    <div className="home-kpi-rows" data-home-kpis="" aria-label={`What happens next, ${props.label}`}>
-      {/* #2631: the rows are the state's or the place's, never the hovered county's; the heading says whose. */}
+    <div className={`home-kpi-rows${props.layout === 'grid' ? ' is-grid' : ''}`} data-home-kpis="" aria-label={`What happens next, ${label}`}>
+      {/* #3068: the rows are the place the heading names: the state (or nation) at rest, the pointed-at county or state otherwise. */}
       <p className="home-kpi-whose" data-kpi-whose="">
-        What happens next · {props.label}
+        What happens next · {label}
       </p>
       {cards.map((c) => {
         const body = (

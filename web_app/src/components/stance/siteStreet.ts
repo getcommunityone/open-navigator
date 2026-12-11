@@ -46,14 +46,14 @@ export function outlinesToFetch(
 }
 
 /**
- * #2813: the building outline's colours. Amber, so the matched building stands out from the base map's own grey
+ * #2813: the building outline's colours. Blue since #3108 (amber before), so the matched building stands out from the base map's own grey
  * buildings (the site ink at a light fill looked like any other building). Not teal or red: those mean for and against
  * on our maps, and locations layers draw no teal (map colour rule, #2801).
  */
 export const OUTLINE_STROKE = BUILDING_INK // #2902: the building pin and its outline share one ink
-export const OUTLINE_FILL = '#f59e0b'
+export const OUTLINE_FILL = '#60A5FA'
 
-/** An operating site's building outline: an amber edge and fill, see-through enough that the street names stay readable. */
+/** An operating site's building outline: a blue edge and fill, see-through enough that the street names stay readable. */
 export function outlineStyle(): { color: string; weight: number; fillColor: string; fillOpacity: number } {
   return { color: OUTLINE_STROKE, weight: 3, fillColor: OUTLINE_FILL, fillOpacity: 0.45 }
 }
@@ -95,4 +95,38 @@ export function sitePinHtml(site: Pick<MapSite, 'status' | 'hasStructure'>): str
     `<path class="site-pin-glyph" d="${glyph}" fill="${planned ? '#ffffff' : '#ffffff'}" stroke="${planned ? st.stroke : 'none'}" stroke-width="${planned ? 2 : 0}" stroke-linejoin="round"/>` +
     `</svg></span>`
   )
+}
+
+/** A name's box on screen (px) with its rank; a lower `priority` number is placed first. */
+export interface LabelBox {
+  id: string
+  x: number
+  y: number
+  w: number
+  h: number
+  priority: number
+}
+
+/** #2812: the rank a site's name gets when names compete for room: an operating site with a building first, then operating, under construction, planned, anything else. */
+export function labelPriority(site: Pick<MapSite, 'status' | 'hasStructure'>): number {
+  const st = (site.status ?? '').toLowerCase()
+  if (st === 'operating') return site.hasStructure ? 0 : 1
+  if (st.includes('construction')) return 2
+  if (st === 'planned' || st.includes('propos')) return 3
+  return 4
+}
+
+/**
+ * #2812: which names to show when they would overlap. Greedy: boxes sorted by priority (ties by id, so the result never
+ * depends on input order), and a box is kept only if it misses every box already kept (`pad` px of breathing room). A
+ * name that can't be placed is left out; its pin stays and the name returns once the reader zooms in far enough.
+ */
+export function labelsToKeep(boxes: readonly LabelBox[], pad = 2): Set<string> {
+  const kept: LabelBox[] = []
+  const sorted = [...boxes].sort((a, b) => a.priority - b.priority || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+  for (const b of sorted) {
+    const clash = kept.some((k) => b.x < k.x + k.w + pad && k.x < b.x + b.w + pad && b.y < k.y + k.h + pad && k.y < b.y + b.h + pad)
+    if (!clash) kept.push(b)
+  }
+  return new Set(kept.map((k) => k.id))
 }

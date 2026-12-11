@@ -1,6 +1,7 @@
 // The What's New rail's card (#509, #2095), kept out of the page so it is tested on its own.
 import type { MeetingCard } from '../api/meetings'
 import type { ApiCard } from '../components/StoryLenses'
+import { meetingPageHref } from '../lib/meetingHref'
 import { AI_SUMMARY_LABEL, pickHeadline } from '../components/HeadlineSummary'
 
 // "What's New" rail renders the most recent meetings in the same tiles the topic
@@ -14,8 +15,8 @@ import { AI_SUMMARY_LABEL, pickHeadline } from '../components/HeadlineSummary'
 export const NOT_ANALYZED = 'Not yet analyzed'
 
 export function meetingHref(m: MeetingCard): string | undefined {
-  if (m.analyzed !== false && m.meeting_id != null) return `/meetings/${m.meeting_id}`
-  return m.jump_url || m.video_url || (m.video_id ? `https://www.youtube.com/watch?v=${m.video_id}` : undefined)
+  // #3069: always our own meeting page (video on top, summary below), never an off-site recording.
+  return meetingPageHref({ meetingId: m.analyzed !== false ? m.meeting_id : null, videoId: m.video_id, url: m.video_url }) ?? undefined
 }
 
 export function meetingToCard(m: MeetingCard): ApiCard {

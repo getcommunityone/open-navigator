@@ -68,7 +68,7 @@ def test_resolve_gemini_api_keys_filters_by_tier_tag(clean_key_env):
     clean_key_env.setenv("GEMINI_API_KEY_3", "AIzaUntagged")
 
     assert resolve_gemini_api_keys(env_path="/nonexistent/.env", tier="free") == ["AIzaFree"]
-    assert resolve_gemini_api_keys(env_path="/nonexistent/.env", tier="paid") == ["AIzaPaid"]
+    assert resolve_gemini_api_keys(env_path="/nonexistent/.env", tier="paid") == ["AIzaPaid", "AIzaUntagged"]  # untagged numbered key counts as paid (#3127)
     assert resolve_gemini_api_keys(env_path="/nonexistent/.env", tier="all") == [
         "AIzaFree",
         "AIzaPaid",

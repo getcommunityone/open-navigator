@@ -81,6 +81,8 @@ def _classify(
     agenda_docs: int,
     website_status: str,
     platforms: set[str],
+    http_status: Optional[int] = None,
+    reason: Optional[str] = None,
 ) -> tuple[str, str]:
     """Return (classification, notes). One label per government."""
     doc_plats = {p for p in platforms if p not in VIDEO_PLATFORMS and p != NONE_PLATFORM}
@@ -90,12 +92,18 @@ def _classify(
     if agenda_docs > 0:
         return "has_agenda", f"agenda_docs={agenda_docs}"
     if website_status == "blocked":
-        note = "website_status=blocked; HTTP status not stored in bronze (survey: mostly 403, one 429)"
+        note = "website_status=blocked"
+        if http_status is not None or reason:
+            note += f"; HTTP {http_status if http_status is not None else '?'}, reason={reason or '—'}"
+        else:
+            note += "; HTTP status not recorded (survey ran before #638)"
         if unread:
             note += f"; also reader_needed={sorted(unread)}"
         if readable_docs:
             note += f"; survey found readable docs={sorted(readable_docs)} (vendor/YouTube path)"
         return "blocked", note
+    if website_status == "robots_disallowed":
+        return "robots_disallowed", "website_status=robots_disallowed (robots.txt, #3048)"
     if website_status == "unreachable":
         return "unreachable", "website_status=unreachable"
     if unread and not readable_docs:
@@ -129,17 +137,29 @@ def build_scoreboard(conn) -> dict[str, Any]:
     )
     dc_videos_by_jid = dict(cur.fetchall())
 
+    # website_reason / website_http_status exist once the survey ran with #638.
     cur.execute(
-        """
-        SELECT jurisdiction_id, platform, website_status, url, media, found_on
+        "SELECT column_name FROM information_schema.columns "
+        "WHERE table_schema = 'bronze' AND table_name = 'bronze_jurisdiction_meeting_source' "
+        "AND column_name IN ('website_reason', 'website_http_status')"
+    )
+    have_cols = {r[0] for r in cur.fetchall()}
+    reason_sql = "website_reason" if "website_reason" in have_cols else "NULL::text"
+    http_sql = "website_http_status" if "website_http_status" in have_cols else "NULL::integer"
+    cur.execute(
+        f"""
+        SELECT jurisdiction_id, platform, website_status, url, media, found_on, {reason_sql}, {http_sql}
         FROM bronze.bronze_jurisdiction_meeting_source
         """
     )
+    block_by_jid: dict[str, tuple[Optional[int], Optional[str]]] = {}
     platforms_by_jid: dict[str, set[str]] = defaultdict(set)
     status_by_jid: dict[str, str] = {}
     urls_by_jid: dict[str, list[tuple]] = defaultdict(list)
-    for jid, plat, st, url, media, found_on in cur.fetchall():
+    for jid, plat, st, url, media, found_on, reason, http_status in cur.fetchall():
         platforms_by_jid[jid].add(plat)
+        if st == "blocked" and (http_status is not None or reason):
+            block_by_jid[jid] = (http_status, reason)
         # Prefer non-ok only when every row agrees; otherwise keep worst
         prev = status_by_jid.get(jid)
         if prev is None or _status_rank(st) < _status_rank(prev):
@@ -267,7 +287,11 @@ def build_scoreboard(conn) -> dict[str, Any]:
         if jid not in meeting_cov:
             known = int(yt_range.get(jid, (None, None, 0))[2])
             with_ag = 0
-        cls, notes = _classify(agenda_docs=agendas, website_status=st, platforms=set(plats))
+        http_status, reason = block_by_jid.get(jid, (None, None))
+        cls, notes = _classify(
+            agenda_docs=agendas, website_status=st, platforms=set(plats),
+            http_status=http_status, reason=reason,
+        )
         # Attach robots portal notes
         for platform, status, detail, portal, portal_url in portal_by_jid.get(jid, []):
             if status == "robots_disallowed":
@@ -422,11 +446,11 @@ def render_markdown(data: dict[str, Any]) -> str:
     a("### Website `blocked` (site belt)")
     a("")
     a(
-        "`bronze.bronze_jurisdiction_meeting_source` stores `website_status` but **not** "
-        "the HTTP status code or reason string. The #460 write-up recorded **28× HTTP 403** "
-        "and **1× HTTP 429** (Bexar County TX) among blocked governments. Per-government "
-        "codes were not loaded into bronze — follow-up "
-        "[#638](https://github.com/getcommunityone/open-navigator/issues/638). "
+        "`bronze.bronze_jurisdiction_meeting_source` keeps `website_status`, "
+        "`website_http_status` and `website_reason` since "
+        "[#638](https://github.com/getcommunityone/open-navigator/issues/638); the Notes "
+        "column shows the code and reason per government. A government surveyed before "
+        "that change shows no code until it is surveyed again. "
         "**Do not route around these blocks.**"
     )
     a("")

@@ -1,3 +1,4 @@
+import { usePublishHoverPlace } from './homePlaceHover'
 import { sumStances } from '../../utils/boxSplit'
 import { memo, startTransition, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
@@ -53,7 +54,7 @@ import { useFingerPress } from '../../hooks/useFingerPress'
 import { isCurrentPage } from '../../utils/currentPage'
 import { useMapKeyboard, westToEast } from '../../hooks/useMapKeyboard'
 import { STANCE_ORDER, bandSides, speakersOf, stanceCount, type Stance, type StanceCounts } from '../../utils/boxSplit'
-import { quoteForTile } from './quoteForTile'
+import { preferSpoken, quoteForTile, sameQuoteRun } from './quoteForTile'
 import { layoutHoverBadge } from '../../utils/mapHoverBadge'
 import { missingLegend, SPLIT_NOTE, type TopicPositions } from '../../utils/topicPositions'
 import { pickInsight, type InsightInput } from '../../utils/chartInsight'
@@ -64,7 +65,7 @@ import { cardCountsLine, stateCountsLine } from './stateCountsLine'
 import { coverageCase, coverageCaseLine } from '../../utils/coverageCase'
 import { useStateCoverage } from '../../hooks/useStateCoverage'
 import { restrictsTopic } from '../../utils/propositionColor'
-import MapMeetingKpis, { nationalKpis } from './MapMeetingKpis'
+import MapMeetingKpis, { MapKpisInColumn, nationalKpis } from './MapMeetingKpis'
 import type { ColourWords } from '../../utils/allQuestionsWords'
 import { DIVERGENCE_COLORS, NOT_CHECKED, readingColor, topicReadingKey } from './readingKey'
 import NotCheckedPattern from './NotCheckedPattern'
@@ -197,6 +198,8 @@ interface Props {
   /** Where the desktop hover card goes (#1277): an element outside the map (the home page's text column, under Start).
    *  None → under the legend. The card never covers the map. */
   cardSlot?: HTMLElement | null
+  /** #3107: the home page's left panel top: the count title shows there on a wide screen, and the map keeps it for screen readers. */
+  kpiSlot?: HTMLElement | null
   /**
    * Zoom to one state (#1285): the place the story speaks for is a state or a city in it. Only that state is drawn, on a
    * finer grid; `pin` marks the asked city at its real coordinates, and `note` says why there is no pin.
@@ -407,7 +410,7 @@ const StateBox = memo(function StateBox(p: StateBoxProps) {
   )
 })
 
-export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, stanceLoading = false, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, positionReading = null, compareControl = null, readingNotes = null, strongVerbNote = null, cardSlot: cardSlotProp = null, zoom = null, insightExtras, officialsTotal, siteLayer = false, shelterLayer = false, jobLayer = false, cameraLayer = false, healthLayer = false, onMapState, plainDrill = false, onStateHover, phoneTitleHidden = false }: Props) {
+export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, stanceLoading = false, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, positionReading = null, compareControl = null, readingNotes = null, strongVerbNote = null, cardSlot: cardSlotProp = null, kpiSlot = null, zoom = null, insightExtras, officialsTotal, siteLayer = false, shelterLayer = false, jobLayer = false, cameraLayer = false, healthLayer = false, onMapState, plainDrill = false, onStateHover, phoneTitleHidden = false }: Props) {
   // The home page's place for the card, else a story screen's (#1768).
   const cardSlot = useMapCardSlot(cardSlotProp)
   const byMeetings = stanceUnit === 'meetings'
@@ -580,6 +583,10 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
     },
   })
 
+  // #3068: on the home page the numbers card describes the state under the pointer (the nation when none).
+  const pointedCode = plainDrill && hover != null ? boxes?.[hover]?.code ?? null : null
+  usePublishHoverPlace(pointedCode ? { kind: 'state', code: pointedCode, name: STATE_CODE_TO_NAME[pointedCode] ?? pointedCode } : null)
+
   // #2518: the phone's "States that are small on this map" control is not drawn (the key and the data table are enough).
 
   // Loading (#1328): the map's own box and a quiet shimmer, no caption or counts; a failure says so with Try again.
@@ -663,7 +670,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   // The card (#1277, #2610): a state's tiles, west to east, are divided among its real passages in contiguous runs, so
   // moving across the state moves through its quotes, a small move keeps the recording playing, and the same tile always
   // shows the same quote. Desktop only.
-  const quote = !touch && shown && shownCode ? quoteForTile(quotes?.get(shownCode) ?? [], shown.rank, shown.stateCount) : undefined
+  const quote = !touch && shown && shownCode ? quoteForTile(preferSpoken(quotes?.get(shownCode) ?? []), shown.rank, shown.stateCount) : undefined
   const shownFeat = shownCode ? grid.feats.find((f) => STATE_FIPS_TO_CODE[f.id] === shownCode) : undefined
   // Autoplay only for the mouse, and not for a reader who asked for less motion or data: then the still image and a play button.
   const inlineVideo = keyNav.keyed || prefersStillMedia() ? 'click' : 'autoplay'
@@ -744,7 +751,8 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
           className="map-hover-card"
           compact
           speakerFirst
-          counts={cardCounts}
+          // #3057: a card with a quote leads with that meeting; the state's totals are the KPI row and the line under the map.
+          counts={null}
           inlineVideo={inlineVideo}
           place={quote.place}
           date={quote.date}
@@ -764,7 +772,8 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
           {opener}
         </QuoteCard>
       ) : (
-        <QuoteCard className="map-hover-card" compact counts={cardCounts} place="" quote="">
+        // #3089: in the wide slot the counts card keeps the video box (empty, saying so), so the card holds its shape.
+        <QuoteCard className="map-hover-card" compact layout={cardSlot ? 'media-meta-quote' : undefined} counts={cardCounts} place="" quote="">
           {opener}
         </QuoteCard>
       )
@@ -847,6 +856,11 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
       keyNav.pointed()
       const c = boxes[i]?.code
       if (c) onStateHover?.(c)
+      // #3057: a move to another tile of the same state and quote run changes nothing the card shows, so it does not re-render
+      // the map (each hover redrew all 2,240 boxes and took 100 to 300 ms).
+      const here = hover != null ? boxes[hover] : undefined
+      const next = boxes[i]
+      if (here && next && here.code && sameQuoteRun(quotes?.get(here.code)?.length ?? 0, here, next)) return
       setHover(i)
     },
     pick: onBox,
@@ -873,9 +887,10 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   // #2592 (owner, 2026-12-08): on the home topic cards the title leads with the meeting count in large type, the nation's,
   // or the hovered state's while one is hovered; the same number as the panel's Meetings row. Story pages keep the finding.
   const hoverState = hover != null ? boxes[hover]?.code ?? null : null
-  const countTitle = plainDrill ? (
-    <MapMeetingKpis subject={subjectPlural} kpis={nationalKpis(stateTotal, hoverState ? stateName(hoverState) : null, hoverState ? meetings.get(hoverState) ?? 0 : null)} />
-  ) : null
+  const countKpis = plainDrill ? nationalKpis(stateTotal, hoverState ? stateName(hoverState) : null, hoverState ? meetings.get(hoverState) ?? 0 : null) : null
+  const countTitle = countKpis ? <MapMeetingKpis subject={subjectPlural} kpis={countKpis} /> : null
+  // #3107: with the left panel's slot, the counts show there and the title row above the map is for screen readers only.
+  const kpisInColumn = Boolean(countKpis && kpiSlot)
   const title = countTitle ?? (insight.kind === 'none' ? `Meetings where ${subject} came up, by state` : insight.title)
   // #2080: the question every colour is for or against, first.
   // #2247, #2264: say what the colour bands mean; a square is part of the state's shape, never one meeting.
@@ -921,7 +936,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
       {...keyNav.stageProps}
     >
       {/* #2706: the title takes the whole first row, so the layer toggle never jumps beside or under it as the hover title changes. */}
-      <ChartFrame title={title} titleClassName={`basis-full min-w-0${phoneTitleHidden ? ' max-md:sr-only' : ''}`} titleSupport={countTitle ? null : insight.support} caption={!showSites && insight.kind === 'none' && !positionReading?.question ? undefined : caption} legend={legend} controls={locationsOn && siteList.length > 0 ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations={jobLayer ? 'jobs' : shelterLayer ? 'shelters' : 'sites'} />}{!showSites && compareControl}</>) : cameraLayer ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="cameras" />}{compareControl}</>) : healthLayer ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="health" />}{compareControl}</>) : compareControl}>
+      <ChartFrame title={title} titleClassName={`basis-full min-w-0${kpisInColumn ? ' sr-only' : phoneTitleHidden ? ' max-md:sr-only' : ''}`} titleSupport={countTitle ? null : insight.support} caption={!showSites && insight.kind === 'none' && !positionReading?.question ? undefined : caption} legend={legend} controls={locationsOn && siteList.length > 0 ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations={jobLayer ? 'jobs' : shelterLayer ? 'shelters' : 'sites'} />}{!showSites && compareControl}</>) : cameraLayer ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="cameras" />}{compareControl}</>) : healthLayer ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="health" />}{compareControl}</>) : compareControl}>
       <div style={{ position: 'relative' }}>
       {keyNav.sr}
       <svg
@@ -1112,6 +1127,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
       </div>
       </ChartFrame>
       {cardSlot && cardShown ? createPortal(cardShown, cardSlot) : null}
+      {kpisInColumn && countKpis && <MapKpisInColumn slot={kpiSlot} kpis={countKpis} subject={subjectPlural} />}
 
       {/* Not a live region: it changes on every pointer move. Keyboard and screen readers use the data table. */}
       {/* #2518: with nothing hovered the line (a count and a hover hint) is not drawn; the legend and the card say it. */}

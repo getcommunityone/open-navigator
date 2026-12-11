@@ -225,6 +225,10 @@
     'proposition_meeting_reading':         "_s.state_code in {{states}}",
     'proposition_place_summary':           "_s.state_code in {{states}}",
     'proposition_area_summary':            "(_s.state_code is null or _s.state_code in {{states}})",
+    'meeting_reading':                     "_s.state_code in {{states}}",
+    'meeting_reading_vote':                "_s.state_code in {{states}}",
+    'meeting_reading_side':                "_s.state_code in {{states}}",
+    'topic_place_reading':                 "_s.state_code in {{states}}",
     'meeting_video_kind':
         "_s.video_id in (select video_id from gold.topic_transcript_link where state_code in {{states}} "
         "union select video_id from gold.data_center_meeting_mention where state_code in {{states}})",
@@ -349,6 +353,7 @@
     'meeting_video_jurisdiction',
     'meeting_openpublica', 'data_center_openpublica_comment',
     'proposition_meeting_reading', 'proposition_place_summary', 'proposition_area_summary',
+    'meeting_reading', 'meeting_reading_vote', 'meeting_reading_side', 'topic_place_reading',
     'meeting_video_kind',
     'student_event_video',
     'recorded_meeting_year',
@@ -399,6 +404,11 @@
     evidence keeps its key but drops its title and video_url (every row is a YouTube recording; the API builds the link from video_id).
     Together they stay under 3 MB. -#}
 {%- set projections = {
+    'meeting_reading_side':
+        'select meeting_reading_side_id, video_id, prompt_version, proposition_slug, topic_id, side, quote_served, '
+        'quote_name_filter, turn_id, '
+        'start_seconds, speaker_label, speaker_group, speaker_display, speaker_roster_confirmed, jurisdiction_id, '
+        'state_code, state, video_url, loaded_at from gold.meeting_reading_side',
     'trending_term':
         'select trending_term_id, scope_code, state_code, term_key, term, year_a, year_b, meetings_a, meetings_b, '
         'recorded_a, recorded_b, share_a, share_b, rise, n_meetings, n_jurisdictions, latest_meeting_date, '

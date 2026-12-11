@@ -1,0 +1,106 @@
+import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { ArrowLeftIcon, BuildingLibraryIcon } from '@heroicons/react/24/outline'
+import MeetingPlayer from '../components/MeetingPlayer'
+import OpenPublicaPanel from '../components/OpenPublicaPanel'
+import { useQuery } from '@tanstack/react-query'
+import { fetchOpenPublicaByVideo } from '../api/openpublica'
+import { parseTimestamp } from '../lib/timestamp'
+import { useDocumentTitle } from '../utils/useDocumentTitle'
+import api from '../lib/api'
+
+/** GET /api/meeting/by-video/{video_id} (#3090): the meeting page for a recording, or 404 when there is none. */
+export interface MeetingByVideoLookup {
+  video_id: string
+  event_meeting_id: number
+}
+
+/** The recording's meeting page, or null when it has none (a 404 is "none", not an error). */
+export async function fetchMeetingByVideo(videoId: string): Promise<MeetingByVideoLookup | null> {
+  try {
+    const res = await api.get(`/meeting/by-video/${encodeURIComponent(videoId)}`)
+    return res.data as MeetingByVideoLookup
+  } catch (err) {
+    if ((err as { response?: { status?: number } })?.response?.status === 404) return null
+    throw err
+  }
+}
+
+/** Where a recording's link goes (#3090): its meeting page, keeping the query (?t= jumps the video); null to stay. */
+export function meetingRedirectPath(lookup: MeetingByVideoLookup | null | undefined, search: string): string | null {
+  const id = lookup?.event_meeting_id
+  if (id == null || !Number.isInteger(id) || id < 1) return null
+  return `/meetings/${id}${search && search !== '?' ? (search.startsWith('?') ? search : `?${search}`) : ''}`
+}
+
+/**
+ * A recording's link (#3069). When we hold a meeting page for the recording, it redirects there, keeping ?t= (#3090), so
+ * a headline click lands on the one page with the video, the summary and the transcript. Otherwise this page stays: the
+ * video on top, and below it whatever summary we hold (Open Publica's, when it has the recording) or a plain "No summary
+ * yet". The timed transcript sits under the player. Nothing is invented.
+ */
+export default function MeetingByVideo() {
+  const { videoId = '' } = useParams<{ videoId: string }>()
+  const [sp] = useSearchParams()
+  const { search } = useLocation()
+  const navigate = useNavigate()
+  const startAt = parseTimestamp(sp.get('t'))
+  const { data: page, isLoading: pageLoading } = useQuery({
+    queryKey: ['meeting-by-video', videoId],
+    queryFn: () => fetchMeetingByVideo(videoId),
+    enabled: Boolean(videoId),
+    staleTime: 10 * 60 * 1000,
+    retry: false,
+  })
+  const redirectTo = meetingRedirectPath(page, search)
+  const { data: op, isLoading } = useQuery({
+    queryKey: ['openpublica-by-video', videoId],
+    queryFn: () => fetchOpenPublicaByVideo(videoId),
+    enabled: Boolean(videoId) && !pageLoading && !redirectTo,
+    staleTime: 10 * 60 * 1000,
+    retry: false,
+  })
+  const title = op?.title || 'Meeting recording'
+  useDocumentTitle(title)
+  const caption = [op?.body_name, op?.meeting_date].filter(Boolean).join(' · ')
+
+  if (redirectTo) return <Navigate to={redirectTo} replace />
+  if (pageLoading) {
+    return (
+      <div className="min-h-screen page-bg py-8" data-testid="meeting-by-video-loading">
+        <div className="mx-auto max-w-4xl px-4">
+          <div className="h-40 animate-pulse rounded-lg bg-white shadow-sm" />
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="min-h-screen page-bg py-8">
+      <div className="mx-auto max-w-4xl px-4">
+        <button type="button" onClick={() => navigate(-1)} className="mb-4 inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-700">
+          <ArrowLeftIcon className="h-4 w-4" />
+          Back
+        </button>
+        <div className="mb-6 rounded-lg bg-white p-6 shadow-sm">
+          <div className="mb-2 flex items-center gap-2 text-[12px] font-semibold text-[#1d6b5f]">
+            <BuildingLibraryIcon className="h-4 w-4" />
+            Meeting
+          </div>
+          <h1 className="text-2xl font-bold text-gray-900">{title}</h1>
+          {caption && <p className="mt-2 text-sm text-gray-600">{caption}</p>}
+        </div>
+        <div className="mb-6 rounded-lg bg-white p-6 shadow-sm" data-testid="meeting-video">
+          <h2 className="mb-4 text-lg font-bold text-gray-900">Watch the meeting</h2>
+          <MeetingPlayer videoId={videoId} caption={caption} startAt={startAt} />
+        </div>
+        <OpenPublicaPanel videoId={videoId} />
+        {!isLoading && !op && (
+          <div className="rounded-lg border border-dashed border-gray-200 bg-white p-8 text-center text-sm text-gray-500" data-testid="no-summary">
+            No summary yet. The recording and its transcript, where we hold one, are above.{' '}
+            <Link to="/search" className="text-[#1d6b5f] hover:underline">Search meetings</Link>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

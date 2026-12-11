@@ -118,6 +118,12 @@ GENERATING_SELECTORS = (
     '[aria-label*="Generating" i]',
     'button[aria-label*="Stop" i]',
 )
+# The controls a send click or Enter would abort. Narrower than GENERATING_SELECTORS: a leftover
+# "thinking" block from part 1 must not stop part 2 from being sent (#625).
+STOP_CONTROL_SELECTORS = (
+    '[aria-label*="Generating" i]',
+    'button[aria-label*="Stop" i]',
+)
 CHAT_ROOT_SELECTORS = ("main", '[role="main"]', '[class*="conversation"]')
 # Policy prompt output sections — if present, Gemini is done (do not wait on sidebar spinners).
 RESPONSE_COMPLETE_MARKERS = (
@@ -928,18 +934,76 @@ def _first_visible_locator(page: Any, selectors: Sequence[str]) -> Any:
     )
 
 
-def _click_send_if_present(page: Any) -> None:
+# After a send, Gemini swaps Send for Stop on the same button (``button.send-button`` matches
+# both). A second click or an Enter then aborts the reply: "You stopped this response" (#625).
+SEND_START_TIMEOUT_S = 8.0
+SEND_START_POLL_S = 0.5
+
+
+def _looks_like_stop_control(btn: Any) -> bool:
+    """True when a send-selector match is really the Stop control (or we cannot tell)."""
+    from playwright.sync_api import Error as PwError
+
+    try:
+        label = (btn.get_attribute("aria-label") or "").lower()
+    except PwError:
+        return True
+    return "stop" in label
+
+
+def _click_send_if_present(page: Any) -> bool:
+    """Click Send once. Never click Stop and never press Enter while a reply is generating.
+
+    Returns True when a click or Enter was sent, False when it held back because a Stop /
+    Generating control is visible.
+    """
     from playwright.sync_api import TimeoutError as PwTimeout
 
+    if _stop_control_visible(page):
+        logger.info("Gemini generation running; not clicking send again")
+        return False
     for sel in SEND_BUTTON_SELECTORS:
         btn = page.locator(sel).first
         try:
-            if btn.is_visible(timeout=1_500):
-                btn.click()
-                return
+            if not btn.is_visible(timeout=1_500):
+                continue
         except PwTimeout:
             continue
+        if _looks_like_stop_control(btn):
+            logger.info("Send control is showing Stop; not clicking it")
+            return False
+        btn.click()
+        return True
+    if _stop_control_visible(page):
+        logger.info("Gemini generation running; not pressing Enter")
+        return False
     page.keyboard.press("Enter")
+    return True
+
+
+def _generation_started(page: Any, baseline_model_count: int) -> bool:
+    return _is_generating(page) or _model_response_count(page) > baseline_model_count
+
+
+def _submit_prompt_once(
+    page: Any,
+    baseline_model_count: int,
+    *,
+    start_timeout_s: float = SEND_START_TIMEOUT_S,
+    poll_s: float = SEND_START_POLL_S,
+) -> None:
+    """Send the typed prompt, retrying only if generation never started (#625)."""
+    if not _click_send_if_present(page):
+        return
+    deadline = time.monotonic() + start_timeout_s
+    while time.monotonic() < deadline:
+        if _generation_started(page, baseline_model_count):
+            return
+        time.sleep(poll_s)
+    if _generation_started(page, baseline_model_count):
+        return
+    logger.warning("Gemini generation did not start after send — trying send once more")
+    _click_send_if_present(page)
 
 
 USER_PROMPT_MARKERS = (
@@ -1036,10 +1100,9 @@ def _chat_root(page: Any) -> Any:
     return page.locator("body")
 
 
-def _is_generating(page: Any) -> bool:
-    """True only when a stop/thinking control is visible inside the chat panel."""
+def _any_visible_in_chat(page: Any, selectors: Sequence[str]) -> bool:
     root = _chat_root(page)
-    for sel in GENERATING_SELECTORS:
+    for sel in selectors:
         try:
             loc = root.locator(sel).first
             if loc.is_visible(timeout=300):
@@ -1047,6 +1110,16 @@ def _is_generating(page: Any) -> bool:
         except Exception:
             continue
     return False
+
+
+def _is_generating(page: Any) -> bool:
+    """True only when a stop/thinking control is visible inside the chat panel."""
+    return _any_visible_in_chat(page, GENERATING_SELECTORS)
+
+
+def _stop_control_visible(page: Any) -> bool:
+    """True when a Stop / Generating control is visible: a send click or Enter would abort it."""
+    return _any_visible_in_chat(page, STOP_CONTROL_SELECTORS)
 
 
 def _extract_broad_model_reply_js(page: Any, *, min_chars: int = 80) -> Optional[str]:
@@ -1735,9 +1808,7 @@ def _send_prompt_on_page(
         for i in range(0, len(prompt_text), chunk_size):
             input_field.type(prompt_text[i : i + chunk_size], delay=0)
     time.sleep(0.5)
-    _click_send_if_present(page)
-    time.sleep(1.0)
-    _click_send_if_present(page)
+    _submit_prompt_once(page, baseline_model_count)
     logger.info("Waiting for streamed response …")
     try:
         page.locator("text=MEDIA CONTEXT").first.wait_for(state="visible", timeout=120_000)

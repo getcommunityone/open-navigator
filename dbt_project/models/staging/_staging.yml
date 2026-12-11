@@ -2678,6 +2678,39 @@ sources:
           - name: answers
             description: "Jev's per-chunk answers (probabilities only)."
           - name: screened_at
+      - name: bronze_meeting_pass2
+        description: >
+          One Claude Pass 2 read of a meeting (#3042), the report JSON as written, loaded from
+          data/cache/gemini_audio/<video_id>/pass2-*-report.json by llm.claude.load_pass2 (#3076). PK (video_id,
+          prompt_version, run_at). Names stay whole here; privacy is applied where data is served.
+        loaded_at_field: loaded_at
+        columns:
+          - name: video_id
+          - name: prompt_version
+          - name: run_at
+          - name: report
+          - name: passed
+          - name: model
+          - name: cost_usd
+          - name: transcript_id
+          - name: source_file
+          - name: loaded_at
+      - name: bronze_meeting_pass2_turn
+        description: >
+          The Pass 1 transcript turns Pass 2 read, numbered T1, T2 ... in time order exactly as Pass 2 numbered them
+          (llm.claude.load_pass2, #3076). PK (video_id, transcript_id, turn_id). Heard names stay whole here.
+        loaded_at_field: loaded_at
+        columns:
+          - name: video_id
+          - name: transcript_id
+          - name: turn_id
+          - name: turn_no
+          - name: speaker_label
+          - name: role
+          - name: speaker_name
+          - name: start_seconds
+          - name: turn_text
+          - name: loaded_at
       - name: bronze_proposition_validation
         description: >
           The #1792 known-answer harness result per (proposition, axis, question_version, generated_at), loaded from
@@ -3052,13 +3085,13 @@ sources:
           - name: char_offset
             description: "0-based character offset of the introduction in raw_text (= event_documents.content)."
           - name: pattern_id
-            description: "my_name_is | i_am_live | this_is_from | greeting_name | next_speaker."
+            description: "my_name_is | i_am_live | i_am_name (#2967) | this_is_from | greeting_name | next_speaker (any chair call naming the speaker)."
           - name: start_seconds
             description: "Seconds into the recording, when the transcript has timed segments; else null."
           - name: end_seconds
             description: "End of the caption cue holding the last name word; else null."
           - name: confidence
-            description: "Pattern confidence: 0.9 my name is, 0.8 I'm ... I live, 0.6 this is/greeting, 0.5 chair call."
+            description: "Pattern confidence: 0.9 my name is, 0.8 I'm ... I live, 0.6 this is/greeting/hi I'm, 0.5 chair call."
           - name: name_tokens
             description: "Name words as heard, lower-cased (1-3 tokens). Private: never served."
           - name: title_token

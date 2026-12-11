@@ -1,6 +1,8 @@
 model_key,api_mode,rate_window,input_usd_per_1m,cached_input_usd_per_1m,output_usd_per_1m,source,read_date,valid_until
 claude-haiku-5-5,interactive,all,0.1,0.01,0.5,https://platform.claude.com/docs/en/about-claude/pricing,2026-11-24,
 claude-haiku-5-5,batch,all,0.05,0.005,0.25,https://platform.claude.com/docs/en/about-claude/pricing,2026-11-24,
+claude-sonnet-5-5,interactive,all,2,0.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-10,
+claude-sonnet-5-5,batch,all,1,0.05,5,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-10,
 deepseek-flash,interactive,peak,0.3,0.006,1.2,https://api-docs.deepseek.com/quick_start/pricing/,2026-11-14,
 deepseek-flash,interactive,off_peak,0.15,0.003,0.6,https://api-docs.deepseek.com/quick_start/pricing/,2026-11-14,
 deepseek-v4-flash,interactive,peak,0.3,0.006,1.2,https://api-docs.deepseek.com/quick_start/pricing/,2026-11-14,
@@ -11,6 +13,8 @@ gemini-2.5-flash,interactive,all,0.3,0.03,2.5,https://ai.google.dev/gemini-api/d
 gemini-2.5-flash,batch,all,0.15,0.03,1.25,https://ai.google.dev/gemini-api/docs/pricing,2026-11-14,
 gemini-2.5-flash-lite,interactive,all,0.1,0.01,0.4,https://ai.google.dev/gemini-api/docs/pricing,2026-11-14,
 gemini-2.5-flash-lite,batch,all,0.05,0.01,0.2,https://ai.google.dev/gemini-api/docs/pricing,2026-11-14,
+gemini-3.1-flash-lite,interactive,all,0.25,,1.5,https://aistudio.google.com/docs/pricing,2026-12-10,
+gemini-3.1-flash-lite,batch,all,0.125,,0.75,https://aistudio.google.com/docs/pricing,2026-12-10,
 gemini-3.5-flash-lite,interactive,all,0.3,0.03,2.5,https://ai.google.dev/gemini-api/docs/pricing,2026-11-14,
 gemini-3.5-flash-lite,batch,all,0.15,0.015,1.25,https://ai.google.dev/gemini-api/docs/pricing,2026-11-14,
 gemini-3.6-flash,interactive,all,0.75,0.075,3.75,https://ai.google.dev/gemini-api/docs/pricing,2026-11-14,2026-12-31

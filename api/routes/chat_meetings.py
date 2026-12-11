@@ -30,6 +30,7 @@ from api.routes.search_postgres import (
     resolve_county_city_names,
 )
 from api.privacy_redaction import TEXT_FIELDS, redact_response
+from api.topic_readings import youtube_watch_url
 
 router = APIRouter(prefix="/chat", tags=["chat"])
 tracer = trace.get_tracer(__name__)
@@ -843,7 +844,7 @@ async def _chat_passages(
                 title="Meeting transcript",
                 place="",
                 date="",
-                url=f"https://www.youtube.com/watch?v={video_id}",
+                url=youtube_watch_url(video_id) or "",  # #2943: no YouTube page for an openpublica: key
                 video_id=video_id,
             )
         ],

@@ -14,7 +14,7 @@ import { CAPTION_COPY, captionSubhead, captionText, isLongTitle, pickCaption, st
 import '../../styles/story-actions.css'
 import { askedStory as askedStoryOf, showsOtherStory, withStory } from '../../utils/homeTopic'
 import { storyTopicOptions } from '../../utils/storyNav'
-import HomeTopicStoryCard, { HomeStoryDrill } from './HomeTopicStoryCard'
+import HomeTopicStoryCard, { HomeStoryDrill, HomeStoryKpiSlot } from './HomeTopicStoryCard'
 import HomeCandidateTopicCard from './HomeCandidateTopicCard'
 import { useHotTopics } from '../../hooks/useHotTopics'
 import { allTopicPills, menuTopicPills, ROW_LIMIT, parsePillSort, sortHotPills, type HotPill } from '../../utils/hotTopics'
@@ -140,6 +140,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
   const pillSort = parsePillSort(sp.get('pillSort'))
   // The map's hover card goes in the text column, under Start (#1277), never over the map.
   const [cardSlot, setCardSlot] = useState<HTMLDivElement | null>(null)
+  const [kpiSlot, setKpiSlot] = useState<HTMLDivElement | null>(null)
   // Any live topic story can be shown (#1133); a rising or heated topic with no story gets the meeting view (#1416);
   // an unknown ?topic= shows data centers.
   const topicStories = useTopicStories()
@@ -285,7 +286,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
         startSeconds: m.start_seconds ?? null,
         // Only when the record attributes the quoted words to a person (#1124): "First L." and the recorded role.
         speakerName: m.speaker_display_name ?? null,
-        role: m.speaker_display_name ? (m.speaker_role ?? null) : null,
+        role: m.speaker_role ?? null,
         summary: m.meeting_summary ?? null,
         analysisUrl: scopedMeetingHref(m.meeting_url, { state: stateCode ?? null, city: scope.city }),
         relatedBills: m.related_bills ?? null,
@@ -321,7 +322,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
   }
   // #2857: every topic uses the compact KPI rows on a wide screen, as data centers does (#2712), so the hover card below them
   // stays in the first screen. The tall card grid pushed the playing video out of sight.
-  const factsColumn = <HomeKpiRows {...factsProps} />
+  const factsColumn = <HomeKpiRows {...factsProps} layout="grid" />
 
   return (
     <section id="data-stories" aria-label="Data stories" className="home-stories" style={{ scrollMarginTop: 'calc(var(--site-header-h, 104px) - 32px)' }}>
@@ -364,7 +365,9 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
             </div>
             {/* #2631: the numbers card first, then the hover card (the slot) below it. */}
             {/* #2712 (owner): on the national page the facts are compact rows, like the drilled card, so the map leads. */}
-            {!phone && !mapState && <HomeKpiRows {...factsProps} />}
+            {/* #3107: the map's meeting counts first, at the top of the panel, national and drilled alike. */}
+            {!phone && <HomeStoryKpiSlot slotRef={setKpiSlot} />}
+            {!phone && !mapState && <HomeKpiRows {...factsProps} layout="grid" />}
             <HomeStoryDrill
               slotRef={setCardSlot}
             />
@@ -391,6 +394,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
                   byState: topicStates.data?.states,
                   quotes,
                   cardSlot,
+                  kpiSlot,
                   href: (code) => `/stories/data-centers?state=${encodeURIComponent(code)}&screen=overview`,
                   strongVerbNote: strongVerbNote('data-centers'),
                   reading,
@@ -399,7 +403,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
                   // The count for the scope in effect, the one the paragraph above prints (#1760).
                   officialsTotal: dcFacts.data?.disagreement_meetings ?? null,
                   onDrillStart: (code) => prefetchStoryScope(qc, 'data-centers', code, null, topicId),
-                  rows: { city: scope.stateCode === mapState ? asked.city ?? null : null, dataCenterStory: true, hideMeetingsCount: placeScope.resolved.reason && placeScope.resolved.askedName ? placeScope.resolved.askedMeetings ?? null : null },
+                  rows: { city: scope.stateCode === mapState ? asked.city ?? null : null, dataCenterStory: true },
                 })}
               />
               </>

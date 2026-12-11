@@ -660,10 +660,19 @@ esac
 
 # Load the model-usage logs into bronze so llm_call_cost / llm_cost_daily see this run's calls (#2072).
 # Idempotent (rows are keyed by id); a failure here never fails the run.
-case "$STEP" in
-  analyze|analyze-light|analyze-full|reports-light|reports-full|each|all)
-    "$PYTHON" -m llm.usage.load_bronze || true
-    ;;
-esac
+# DRY_RUN=1 only counts the log rows: a dry run never writes to the warehouse (#2993).
+load_usage_logs() {
+  case "$STEP" in
+    analyze|analyze-light|analyze-full|reports-light|reports-full|each|all)
+      if [[ -n "${DRY_RUN:-}" ]]; then
+        echo "DRY_RUN: counting model-usage log rows only; nothing is written to bronze.bronze_llm_call (#2993)"
+        "$PYTHON" -m llm.usage.load_bronze --dry-run || true
+      else
+        "$PYTHON" -m llm.usage.load_bronze || true
+      fi
+      ;;
+  esac
+}
+load_usage_logs
 
 echo "Done ($STEP, N=$N captions, MAX_VIDEOS=$MAX_VIDEOS catalog, states=$STATES${DAYS:+, last $DAYS days})."

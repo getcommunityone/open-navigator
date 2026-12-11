@@ -104,6 +104,50 @@ def _public_meeting_host(url: str) -> bool:
     return any(host == suffix or host.endswith("." + suffix) for suffix in _PUBLIC_MEETING_HOSTS)
 
 
+def parse_robots(robots_url: str, status_code: int, text: str) -> RobotFileParser:
+    """A parser for a fetched robots.txt, by RFC 9309 (shared with the meeting-source survey, #3048).
+
+    A 5xx means "assume everything is disallowed", a 4xx means no rules, and an HTML page
+    served at /robots.txt means no rules. A robots.txt that could not be fetched at all is
+    the caller's to handle: it is not a disallow.
+    """
+    parser = RobotFileParser()
+    parser.set_url(robots_url)
+    if status_code >= 500:
+        parser.disallow_all = True
+    elif status_code >= 400:
+        parser.allow_all = True
+    elif "<html" in text[:500].lower():
+        parser.allow_all = True
+    else:
+        parser.parse(text.splitlines())
+    return parser
+
+
+def robots_allows(parser: RobotFileParser, url: str, agent: str) -> bool:
+    """Whether ``agent`` may fetch ``url``, with the AGENTS.md public-meeting-vendor exception.
+
+    A vendor robots.txt that admits only named search engines does not stop a read of the
+    government's own public meeting archive on those hosts.
+    """
+    if parser.can_fetch(agent, url):
+        return True
+    if _public_meeting_host(url) and any(parser.can_fetch(bot, url) for bot in _SEARCH_ENGINES):
+        logger.info("public meeting host allows search engines but not crawlers; reading {} as {}", url, agent)
+        return True
+    return False
+
+
+def robots_crawl_delay(parser: Optional[RobotFileParser], agent: str) -> float:
+    """The host's Crawl-delay for ``agent`` in seconds (0 when none or malformed)."""
+    if parser is None:
+        return 0.0
+    try:
+        return float(parser.crawl_delay(agent) or 0)
+    except Exception:  # noqa: BLE001 - a malformed Crawl-delay is just ignored
+        return 0.0
+
+
 class PoliteClient:
     """GETs that check robots.txt, keep a per-host pace and report blocks honestly."""
 
@@ -162,13 +206,8 @@ class PoliteClient:
 
     def _interval(self, host: str) -> float:
         parser = self._robots.get(f"https://{host}") or self._robots.get(f"http://{host}")
-        delay = None
-        if parser is not None:
-            try:
-                delay = parser.crawl_delay(ROBOT_NAME)
-            except Exception:  # noqa: BLE001 - a malformed Crawl-delay is just ignored
-                delay = None
-        return max(self.min_interval_s, float(delay or 0))
+        delay = robots_crawl_delay(parser, ROBOT_NAME)
+        return max(self.min_interval_s, delay)
 
     async def robots(self, url: str) -> RobotFileParser:
         origin = _origin(url)
@@ -193,33 +232,10 @@ class PoliteClient:
             self._robots_errors[origin] = repr(exc)
             parser.disallow_all = True
             return parser
-        if resp.status_code >= 500:
-            parser.disallow_all = True
-        elif resp.status_code >= 400:
-            parser.allow_all = True
-        else:
-            text = resp.text
-            # A host that serves an HTML page at /robots.txt has no robots rules.
-            if "<html" in text[:500].lower():
-                parser.allow_all = True
-            else:
-                parser.parse(text.splitlines())
-        return parser
+        return parse_robots(robots_url, resp.status_code, resp.text)
 
     async def allowed(self, url: str) -> bool:
-        parser = await self.robots(url)
-        if parser.can_fetch(ROBOT_NAME, url):
-            return True
-        # AGENTS.md: a vendor robots.txt that admits only named search engines does
-        # not stop a read of the government's own public meeting archive.
-        if _public_meeting_host(url) and any(parser.can_fetch(bot, url) for bot in _SEARCH_ENGINES):
-            logger.info(
-                "public meeting host allows search engines but not crawlers; reading {} as {}",
-                url,
-                ROBOT_NAME,
-            )
-            return True
-        return False
+        return robots_allows(await self.robots(url), url, ROBOT_NAME)
 
     # ------------------------------------------------------------------ GET
 

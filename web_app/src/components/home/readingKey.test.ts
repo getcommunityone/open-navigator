@@ -188,6 +188,14 @@ describe('one key for the national, state and county maps (#2016)', () => {
     // restrict flips for/against colours, never the grey
     expect(countyReadingKey({ restrict: true }).find((i) => i.key === 'for')!.color).toBe(readingColor('for', false, true))
   })
+  it('drops the Lighter row for a map that never draws it (#3014)', () => {
+    expect(countyReadingKey({ lighter: false }).map((i) => i.key)).toEqual(['for', 'against', 'unknown'])
+    expect(countyReadingKey({ divergence: 'exclude', lighter: false }).map((i) => i.key)).toEqual(['for', 'against', 'unknown', 'divergence'])
+    // The story county map fills a side with countyShade (never the lighter colour), so both of its keys pass lighter: false.
+    const calls = readFileSync(join(__dirname, '..', 'stance/StoryCountyMap.tsx'), 'utf8').match(/countyReadingKey\(\{[^)]*\}\)/g) ?? []
+    expect(calls).toHaveLength(2)
+    for (const call of calls) expect(call).toContain('lighter: false')
+  })
 })
 
 describe('topicStanceForMap on a v4 reading', () => {

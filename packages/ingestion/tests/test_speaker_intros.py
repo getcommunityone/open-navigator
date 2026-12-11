@@ -173,3 +173,112 @@ def test_bare_age_under_18():
 def test_two_short_intros_in_one_window():
     rows = find_intros("vid", "I'm Al Bo and I live here. I'm Cy Dunn and I live there.")
     assert [r.name_tokens for r in rows] == [("al", "bo"), ("cy", "dunn")]
+
+
+# --- #2967: more ways the chair and the speaker say the name ------------------------------------------------------
+
+
+def test_next_person_and_next_up():
+    assert _one("thank you. next person is nannon kelly followed by fred").name_tokens == ("nannon", "kelly")
+    assert _one("all right so next up is joe carter").name_tokens == ("joe", "carter")
+    assert _one("Our next speakers are Tim Lowe, followed by Misty").name_tokens == ("tim", "lowe")
+
+
+def test_chair_names_speaker_then_minutes_or_unmute():
+    r = _one("Thank you. Rob Cole, you have three minutes.")
+    assert r.pattern_id == "next_speaker" and r.name_tokens == ("rob", "cole")
+    assert _one("okay. Jason Dunn, please unmute yourself").name_tokens == ("jason", "dunn")
+    assert _one("next on the list. Kate Burns, followed by Rose").name_tokens == ("kate", "burns")
+
+
+def test_chair_sees_hand_up():
+    assert _one("I see Ryan Brooks has his hand up.").name_tokens == ("ryan", "brooks")
+
+
+def test_hi_im_name_without_i_live():
+    r = _one("thank you. >> Hello, I'm Joe Rivera. First off I want to thank you all")
+    assert r.pattern_id == "i_am_name" and r.name_tokens == ("joe", "rivera")
+    assert _one(">> I am Elsa Stone. I'm here about the budget").name_tokens == ("elsa", "stone")
+    assert _one("Good evening, Mayor and council. I'm Dana Pike and").name_tokens == ("dana", "pike")
+
+
+def test_i_am_name_never_doubles_a_stronger_intro():
+    r = _one("hello i am carla mendez a resident of ward three")
+    assert r.pattern_id == "i_am_live"
+    r = _one(">> hi my name's Tasha and i'm against the data center")
+    assert r.pattern_id == "my_name_is" and r.name_tokens == ("tasha",)
+
+
+def test_new_patterns_reject_non_names():
+    for text in (
+        "next up we have the consideration of resolution 8",
+        "all right next up i just wanted to highlight",
+        "Thank you. Damides. You have three minutes",  # a lone surname
+        "hello i'm going to be brief",
+        "hi i'm not sure",
+        "good evening i'm a resident",
+    ):
+        assert find_intros("vid", text) == [], text
+
+
+def test_names_ending_like_verbs_are_kept():
+    assert _one("my name is kelly reilly and i live on oak").name_tokens == ("kelly", "reilly")
+    assert _one("our next speaker is fred daly").name_tokens == ("fred", "daly")
+    for text in ("my name is spelled wrong on the list", "my name is listed twice"):
+        assert find_intros("vid", text) == [], text
+
+
+def test_possessive_is_not_a_name():
+    assert find_intros("vid", "good evening hi I'm Jeanette's aunt and") == []
+
+
+def test_next_up_announcing_an_agenda_item_is_not_a_name():
+    """A reviewer's sample of #2967: "next up is ..." announces agenda items about as often as speakers."""
+    for text in (
+        "all right. Next up is ordinance number 24-15 an ordinance",
+        "thank you. Next up is committee of the whole",
+        "okay next up is current events from the mayor",
+        "next up is joe",
+    ):
+        assert find_intros("v", text) == [], text
+
+
+def test_surnames_ending_in_ing_are_kept():
+    assert _one("my name is Nathan Blanding and I live on Oak Street").name_tokens == ("nathan", "blanding")
+    assert _one("MY NAME IS PAUL KEATING AND I LIVE ON OAK").name_tokens == ("paul", "keating")
+    assert _one("my name is Brianna King. I live in ward two").name_tokens == ("brianna", "king")
+    assert _one("my name is Dana Harness and I live here").name_tokens == ("dana", "harness")
+    # A listed gerund still ends the name.
+    assert _one("my name is Jane Doe speaking on item four").name_tokens == ("jane", "doe")
+
+
+def test_one_word_after_a_bare_turn_marker_is_not_a_name():
+    for text in (
+        ">> I'm Asian and I have lived here for years",
+        ">> I'm pretty sure that was last year",
+        ">> I'm told that the budget passed",
+        ">> I'm Foster and adoptive parent of three",
+    ):
+        assert find_intros("v", text) == [], text
+    assert _one(">> I'm Jane Doe. I wanted to talk about the park").name_tokens == ("jane", "doe")
+
+
+def test_a_sensitive_trait_is_never_a_name():
+    for text in (
+        "Hi, I'm Christian. I go to church down the road",
+        "Hello, I'm Asian American and I oppose this",
+        "Good evening, I'm black and I've been stopped twice",
+    ):
+        assert find_intros("v", text) == [], text
+    assert _one("Hi, I'm Christian Smith. I own the bakery").name_tokens == ("christian", "smith")
+    assert _one("my name is Betty White and I live on Elm").name_tokens[0] == "betty"
+
+
+def test_chair_address_needs_a_first_and_last_name_after_cleaning():
+    """Reviewer's v3 sample (#2967): one word left before "you have N minutes" / "followed by" is not a name."""
+    for text in (
+        "thank you. > Haitian again, you have 3 minutes",
+        "okay. Diana is followed by the next card",
+    ):
+        assert find_intros("v", text) == [], text
+    assert _one("thank you. Jane Doe, you have three minutes").name_tokens == ("jane", "doe")

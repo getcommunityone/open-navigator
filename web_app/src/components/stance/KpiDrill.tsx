@@ -15,6 +15,7 @@ import {
   type DrillVoteDecision,
   type DrillDisagreementMeeting,
 } from '../../api/storyDrill'
+import { internalMeetingUrl } from '../../lib/meetingHref'
 import { hasQuoteText, highlightSnippet } from '../../lib/highlight'
 import { useIsMobile } from '../../hooks/useMediaQuery'
 import { StanceShapeChip } from './StanceShapeChip'
@@ -81,7 +82,7 @@ const BASIS: Record<string, string> = {
 }
 
 function SpeakerRow({ s }: { s: DrillSpeaker }) {
-  const href = s.jump_url ?? s.video_url
+  const href = internalMeetingUrl(s.jump_url ?? s.video_url)
   return (
     <li className="kpi-drill-row">
       {hasQuoteText(s.quote_highlighted) || hasQuoteText(s.quote) ? (
@@ -96,9 +97,7 @@ function SpeakerRow({ s }: { s: DrillSpeaker }) {
         {href && (
           <>
             {' · '}
-            <a href={href} target="_blank" rel="noopener noreferrer">
-              {s.jump_url ? 'Watch this moment' : 'Watch the meeting'}
-            </a>
+            <Link to={href}>{s.jump_url ? 'Open this moment' : 'Open the meeting'}</Link>
           </>
         )}
       </p>
@@ -124,12 +123,10 @@ function VoteRow({ d }: { d: DrillVoteDecision }) {
         </strong>
         {d.outcome ? ` · ${d.outcome}` : ''} · {place(d.jurisdiction_name, d.state_code)}
         {d.meeting_date ? ` · ${d.meeting_date}` : ''}
-        {d.video_url && (
+        {internalMeetingUrl(d.video_url) && (
           <>
             {' · '}
-            <a href={d.video_url} target="_blank" rel="noopener noreferrer">
-              Watch the meeting
-            </a>
+            <Link to={internalMeetingUrl(d.video_url) as string}>Open the meeting</Link>
           </>
         )}
       </p>
@@ -165,12 +162,10 @@ function CommentRow({ c }: { c: DrillCaptionComment }) {
         />{' '}
         · {place(c.jurisdiction_name, c.state_code)}
         {c.meeting_date ? ` · ${c.meeting_date}` : ''}
-        {c.jump_url && (
+        {internalMeetingUrl(c.jump_url) && (
           <>
             {' · '}
-            <a href={c.jump_url} target="_blank" rel="noopener noreferrer">
-              Watch this comment
-            </a>
+            <Link to={internalMeetingUrl(c.jump_url) as string}>Open this comment</Link>
           </>
         )}
       </p>
@@ -196,12 +191,10 @@ function DisagreementRow({ m }: { m: DrillDisagreementMeeting }) {
       <p className="kpi-drill-meta">
         Public {leanWord(m.public_lean) ?? '—'}; officials {leanWord(m.official_lean) ?? '—'}
         {m.outcome ? ` · outcome: ${m.outcome.replace(/_/g, ' ')}` : ''}
-        {m.video_url && (
+        {internalMeetingUrl(m.video_url) && (
           <>
             {' · '}
-            <a href={m.video_url} target="_blank" rel="noopener noreferrer">
-              Watch the meeting
-            </a>
+            <Link to={internalMeetingUrl(m.video_url) as string}>Open the meeting</Link>
           </>
         )}
       </p>

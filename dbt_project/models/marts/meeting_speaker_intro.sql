@@ -91,8 +91,9 @@ official_match as (
         on o.state_code = m.state_code
        and o.jurisdiction_key = lower(btrim(m.jurisdiction_name))
        and i.name_token_count >= 2
-       -- Only the speaker's own "my name is" / "I'm ... I live": a greeting or chair call can name someone else.
-       and i.pattern_id in ('my_name_is', 'i_am_live')
+       -- Only the speaker's own "my name is" / "I'm ... I live" / "Hi, I'm ..." (#2967): a greeting or chair call can
+       -- name someone else.
+       and i.pattern_id in ('my_name_is', 'i_am_live', 'i_am_name')
        and o.name_words[1] = i.name_tokens[1]
        and o.name_words[array_length(o.name_words, 1)] = i.name_tokens[i.name_token_count]
     group by 1, 2, 3

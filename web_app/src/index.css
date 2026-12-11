@@ -798,6 +798,8 @@ body {
 }
 .leaflet-tooltip.site-name-label::before { display: none; }
 .site-street-map:not(.site-labels-on) .leaflet-tooltip.site-name-label { display: none; }
+/* #2812: a name that would overlap a higher-ranked one is hidden until a zoom gives it room; opacity keeps it measurable. */
+.leaflet-tooltip.site-name-label.site-name-collide { opacity: 0 !important; }
 .site-diamond-icon { background: none; border: none; }
 
 /* #2815: one data center's building in a large popup — map left, facts right; stacked on a phone. */
