@@ -159,8 +159,11 @@ Now on a drilled state's Comments map (home and story), each county shows one th
    the stance teal or red.
 3. **Else the plain base:** no meetings found.
 
-The key names the ramp with its range ("Meetings on data centers, no side taken: 1 to 38") in place of the grey
+The key names the ramp with its range ("Meetings on data centers, no clear side: 1 to 38") in place of the grey
 "Unknown" row (`withNoSideMeetings`, `meetingsNoSideKey`). With no side anywhere, the #2916 view is unchanged.
+
+**Changed 11 Dec 2026 (#3173):** the key said "no side taken", but a split county (the public spoke for and against)
+is on the ramp too, so the key now says "no clear side", which is true of both.
 
 ## Home topic maps read the checked Claude reads (#3077, 2026-12-11)
 
@@ -187,10 +190,11 @@ Jev.
 - **The ⓘ** gives the meetings read and the meetings found, what a side is, how the colours work, and the source:
   recordings transcribed by Gemini and read by Claude, every quote checked word for word against the transcript.
 
-`meetings_read` is every meeting read at the governments where the topic came up, whatever the meeting was about, so
-it can be larger than the meetings our transcripts found on the topic; the plain words therefore give only the sides,
-and the ⓘ says what each count is. The card's caption above the map reads the caption facts with every Jev reading
-taken out (`withoutJevReadings`: public lean, presence and silence, officials' positions, disagreement, wider scopes,
+`meetings_read` is the meetings read at the governments that are on the topic (#3157): a meeting our transcripts tie to
+the topic (`topic_transcript_link`) or one whose reading found a side or a vote on it. `meetings_found` includes those
+same meetings, so read is never more than found and the ⓘ can say "read N of the M meetings found on the topic". The
+plain words still give only the sides, and the ⓘ says what each count is. The card's caption above the map reads the
+caption facts with every Jev reading taken out (`withoutJevReadings`: public lean, presence and silence, officials' positions, disagreement, wider scopes,
 classifier sides), so it says only what our own records count (meetings, counted speakers, votes); the rest of the site
 is #3044.
 

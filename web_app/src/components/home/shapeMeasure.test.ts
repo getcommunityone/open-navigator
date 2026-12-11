@@ -400,7 +400,7 @@ describe('counties with no side shade by meetings (#2952)', () => {
     expect(noSideCountyFill(undefined, 38)).toBe(MEETINGS_NONE)
   })
   it('names the ramp with the real range, and draws no row without meetings', () => {
-    expect(meetingsNoSideKey('data centers', 38)).toEqual([expect.objectContaining({ label: 'Meetings on data centers, no side taken: 1 to 38', ramp: NO_SIDE_RAMP })])
+    expect(meetingsNoSideKey('data centers', 38)).toEqual([expect.objectContaining({ label: 'Meetings on data centers, no clear side: 1 to 38', ramp: NO_SIDE_RAMP })])
     expect(meetingsNoSideKey('data centers', 0)).toEqual([])
   })
   it('a county with a reading where no side leads counts as sideless; for and against do not', () => {

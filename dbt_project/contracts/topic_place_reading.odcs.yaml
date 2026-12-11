@@ -112,7 +112,7 @@ schema:
     name: meetings_read
     logicalType: integer
     physicalType: integer
-    description: Meetings read at the place (each read covers every sub-question).
+    description: 'Meetings read at the place that are on the topic (#3157): tied to it by topic_transcript_link, or with a Pass 2 side or vote on it. Not every meeting read there. Never more than meetings_discussed.'
     required: true
   - id: meetings_with_sides
     name: meetings_with_sides
@@ -176,7 +176,7 @@ schema:
     name: meetings_discussed
     logicalType: integer
     physicalType: integer
-    description: Meetings tied to the topic at the place (topic_place_meeting).
+    description: 'Meetings found on the topic at the place: topic_place_meeting plus read meetings only Pass 2 found; never less than meetings_read.'
     required: true
   - id: recorded_meetings
     name: recorded_meetings

@@ -57,19 +57,27 @@ and `state`. Foreign keys: to `meeting_reading`, `civicsearch_topic` and `jurisd
   shape that slipped past (surname-like place words, given names that are also months, states or directions). #3115 now
   decides the other way: a quote is served only when everything capitalised in it is provably safe, so a name nobody
   imagined cannot leak. Privacy wins over completeness: a held-back quote is a lost quote, a served name is a leak.
-  - **Official and staff** speakers: the quote is served as before (`quote_name_filter` `official`), contact details
-    removed, and a resident the chair called by name is still cut to "First L.".
+  - **Official and staff** speakers: contact details removed, and a resident the chair called by name is cut to
+    "First L.". Since #3162 the same allowlist runs over the quote too, with the meeting's roster names
+    (`person_government`) and the names heard on official and staff turns added, so a resident's full name the transcript
+    never heard as a speaker name ("Thank you, [full name], for coming") is no longer served. A quote that passes is
+    `official`; one that does not is `held_back` with `quote_served` null.
   - **Everyone else**: email, phone and street addresses are removed, then the quote is `kept` only if every capitalised
     word is safe. Safe means: (a) the word "I" and its contractions; (b) a word that opens a sentence (or the quote)
     and is followed by a lower-case word (not a comma or a capital); (c) a word on the allowlist, built in SQL from our
-    own data: the names of governments in the meeting's state (`jurisdictions`), every US state name, the words of the
+    own data: the names of governments in the meeting's state (`jurisdictions` rows with `is_government`, not census county
+    divisions or other places, #3162), every US state name, the words of the
     meeting's body and place, and the short civic list `mr_civic_words()` in the macro file (City, County, Council,
     Planning, Zoning, Mayor, Chairman, Police, Data, Center, Amazon, Google, Meta, Microsoft, Flock, Airbnb ... and a few
-    discourse words such as Yes, Thank, We); (d) a run of capitalised words needs EVERY word on the allowlist and a proof
-    that it is a place or body: it holds a word from `mr_run_proof_words()` (County, Commission, Street ...), or it is a
-    government or state name of the state, a phrase in `mr_civic_phrases()` ("Alabama Power"), or it sits inside the
-    meeting's body text. Titles (Mayor, Chairman) prove nothing. "Jane Montgomery" fails (Jane), and so does "Virginia
-    Washington" (two state names, no proof).
+    discourse words such as Yes, Thank, We); (d) a run of capitalised words needs EVERY word on the allowlist and a LOCAL proof that it is a place or
+    body (#3162). Dashes (including en and em), digits, brackets, slashes, ampersands and quotation marks end a run, like
+    a comma. Then either the whole run is a government or state name of the state, a phrase in `mr_civic_phrases()`
+    ("Alabama Power") or sits inside the meeting's body text; or it holds a proof word from `mr_run_proof_words()` and
+    the words left once the civic words are taken out are together one whole government name or sit inside the body text
+    ("Tuscaloosa City Council" leaves "tuscaloosa", a government, and passes; "Margaret Allen District" leaves "margaret
+    allen" and is held back). A street-type proof word (`mr_street_proof_words()`: Street, Road, Avenue ...) never clears
+    a leftover word, so "Margaret Street" is held back. Titles (Mayor, Chairman) prove nothing. "Jane Montgomery" fails
+    (Jane), and so does "Virginia Washington" (two state names, no proof).
   - Otherwise `quote_served` is null and `quote_name_filter` is `held_back` (the side is still counted).
   - `cut` remains only for a quote where a name the transcript heard was first shortened to "First L."; the shortening is
     optional and is never the guard (what is left must still pass the allowlist).
@@ -78,8 +86,8 @@ and `state`. Foreign keys: to `meeting_reading`, `civicsearch_topic` and `jurisd
     town name such as "Georgia" or "Marion"), and a lower-case name is not caught (transcripts are cased). Held-back cost:
     place names outside the state's governments and the civic list ("First Baptist Church", "Central Park") hold a
     quote back. Tracked in #3116.
-  Flagged sides never reach it. Tests: `assert_meeting_reading_name_filter_fixtures` (every leak shape the three reviews
-  found, plus plain civic quotes that must stay kept; the strings live in the test, never served, and run against the real
+  Flagged sides never reach it. Tests: `assert_meeting_reading_name_filter_fixtures` (every leak shape the reviews of #3115 found,
+  the run-proof and separator probes of #3162, official-quote cases, plus plain civic quotes that must stay kept; the strings live in the test, never served, and run against the real
   Alabama allowlist), `assert_meeting_reading_side_no_heard_private_name`,
   `assert_meeting_reading_side_held_back_has_no_quote`.
 - They are classified `NON_SERVING` for Neon and Lakebase: nothing is published until the owner decides.
@@ -91,7 +99,11 @@ keys the topic maps: `jurisdiction_id`, with `geoid`, `county_name`, `latitude` 
 a city is placed in its county on the map by point in polygon. A read meeting with no attached government is left out
 of `topic_place_reading` (20 of the 60 loaded on 2026-12-10).
 
-`meetings_read` counts every meeting read at the place; `meetings_discussed` is `topic_place_meeting.meetings`;
+`meetings_read` counts the meetings read at the place that are ON the topic (#3157): a read meeting that
+`topic_transcript_link` ties to the topic, or whose Pass 2 reading found a side or a vote on it (so a meeting the keyword
+linker missed still counts). It is not every meeting read at the government. `meetings_discussed` is
+`topic_place_meeting.meetings` plus the read meetings only Pass 2 found, and never less than `meetings_read`; a dbt test
+(`topic_place_reading_meetings_read_lte_found`) asserts `meetings_read <= meetings_discussed` on every row;
 `recorded_meetings` is all recorded meetings there; `meets_floor` is 20 recorded and 3 discussed. The counts belong to one
 load and are not a period: do not rank or compare them as raw counts (CLAUDE.md, "Trends Are Shares").
 Votes are on the `all` row only. Where an item has two votes, the earlier one is kept.
@@ -124,8 +136,9 @@ topic map's Comments layer and its Question menu:
   in scope (`default_reason` `most_sides`), else `all` (`no_sides`). A slug from another topic is a 422.
 - `areas`: one row per county of `state` (a county government under its geoid, a city or town under the county
   `jurisdiction_county_crosswalk` gives it), or one row per state without `state`. Each has `meetings_read`,
-  `meetings_found` (from `topic_place_meeting`), `public_for`, `public_against`, `public_both` (meetings), speaker
-  counts, the governments read, and up to 5 served quotes from `meeting_reading_side` with `start_seconds`.
+  `meetings_found` (from `topic_place_meeting`, or `topic_place_reading.meetings_discussed` where the meetings were
+  read, so read is never more than found), `public_for`, `public_against`, `public_both` (meetings), speaker counts,
+  the governments read, and up to 5 served quotes from `meeting_reading_side` with `start_seconds`.
 - `totals`, `unplaced` (governments with no county), `sides_comparable` (false under `all`: the questions point
   different ways, so nothing is coloured), `loaded_at`.
 
@@ -169,3 +182,15 @@ content, 46 of them sides or votes): it flagged all 50 (recall 100%, including a
 of 60 (5%), all of them meetings with no Tier 1 content (3 of the 10 such meetings). The prompt leans toward `read`, so
 the skip rate is low by design. Cost was $0.149 for the 60 ($0.0025 a meeting). Five of the 60 have no stored captions
 and are `read` without a call.
+
+### Name filter counts, local warehouse (#3162)
+
+| `quote_name_filter` | before | after |
+|---|---|---|
+| kept | 101 | 100 |
+| held_back | 13 | 43 |
+| official | 199 | 170 |
+| cut | 0 | 0 |
+
+The 29 official quotes now held back carry a capitalised street, place or organisation name off the allowlist, or a name
+that is neither on the roster nor heard as an official speaker. One resident quote moved from kept to held back.

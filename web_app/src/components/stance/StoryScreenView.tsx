@@ -17,6 +17,7 @@ import TopicCountyMap from './TopicCountyMap'
 import StoryStatesMap from '../home/StoryStatesMap'
 import ReadingScope from './ReadingScope'
 import type { TopicReading } from '../../hooks/useTopicReading'
+import SurveyMap from './SurveyMap'
 import { fetchTopicStates } from '../../api/topics'
 import { topicStateQuotes } from '../../utils/topicStateQuotes'
 import { questionPositions, topicPositions } from '../../utils/topicPositions'
@@ -222,6 +223,7 @@ export default function StoryScreenView(p: Props) {
       stance={reading?.stance}
       positionReading={reading?.positionReading ?? null}
       compareControl={reading?.compareControl ?? null}
+      survey={reading?.survey ?? null}
       readingNotes={reading?.readingNotes ?? null}
       stanceLoading={reading?.loading ?? false}
       stanceUnit="meetings"
@@ -291,6 +293,9 @@ export default function StoryScreenView(p: Props) {
                         // none of its meetings can be placed. #2304: also when only the map was drilled, with the story a link.
                         <>
                         {mapOnly && <MapDrillBar stateCode={mapState} onCountry={() => mapDrill.open(null)} storyHref={storyHref(mapState)} />}
+                        {reading.survey ? (
+                          <SurveyMap data={reading.survey} stateCode={mapState} controls={reading.compareControl} labelledBy={`story-h-${screen.id}`} />
+                        ) : (
                         <TopicCountyMap
                           topicId={topicId}
                           topicSlug={p.topicSlug}
@@ -313,6 +318,7 @@ export default function StoryScreenView(p: Props) {
                           onTown={mapOnly ? undefined : (city) => p.onBroaden(scope.stateCode ?? null, city)}
                           fallback={statesMap()}
                         />
+                        )}
                         </>
                       ) : (
                         statesMap()

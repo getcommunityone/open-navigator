@@ -147,8 +147,8 @@ export function readsBasis(o: { place: string; subject: string; counts: Partial<
   const read = o.counts?.meetings_read ?? 0
   const found = o.counts?.meetings_found ?? 0
   const lines = [
-    `Read so far: ${meetingsWord(read)} at the governments in ${o.place} where ${o.subject} came up. That is every meeting read there, whatever it was about, because each read answers every question on ${o.subject}.`,
-    `Found: our transcripts tie ${meetingsWord(found)} in ${o.place} to ${o.subject}. Meetings not read yet are not in the sides.`,
+    `Read so far: ${meetingsWord(read)} on ${o.subject} in ${o.place}, out of the ${meetingsWord(found)} found on it. A meeting counts as on ${o.subject} when our transcripts tie it to the topic or our reading of it found a question on it.`,
+    `Found: ${meetingsWord(found)} in ${o.place} on ${o.subject}. Meetings not read yet are not in the sides.`,
     o.comparable && o.questionLabel
       ? `A side is a member of the public speaking for or against the question shown ("for" means for: ${o.questionLabel}); a meeting where the public spoke both ways counts as both.`
       : `Under All questions the questions point different ways (for one can be against another), so the map shows meetings, not sides; pick a question to see sides.`,

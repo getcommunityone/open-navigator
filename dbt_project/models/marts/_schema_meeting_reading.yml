@@ -323,6 +323,10 @@ models:
     tests:
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [topic_id, proposition_slug, jurisdiction_id]
+      # #3157: a meeting read on the topic is a meeting found on it, so the home map never says "read 146 of 93 found".
+      - dbt_utils.expression_is_true:
+          name: topic_place_reading_meetings_read_lte_found
+          expression: "meetings_read <= meetings_discussed"
     columns:
       - name: topic_place_reading_id
         description: "md5(topic_id|proposition_slug|jurisdiction_id). Primary key."
@@ -375,7 +379,7 @@ models:
         description: "Government point."
         data_type: double precision
       - name: meetings_read
-        description: "Meetings read at the place (each read covers every sub-question)."
+        description: "Meetings read at the place that are on the topic (#3157): tied to it by topic_transcript_link, or with a Pass 2 side or vote on it. Not every meeting read there. Never more than meetings_discussed."
         data_type: integer
         constraints:
           - type: not_null
@@ -426,7 +430,7 @@ models:
         description: "Votes failed on items of the topic; null on a sub-question row."
         data_type: integer
       - name: meetings_discussed
-        description: "Meetings tied to the topic at the place (topic_place_meeting)."
+        description: "Meetings found on the topic at the place: topic_place_meeting plus read meetings only Pass 2 found; never less than meetings_read."
         data_type: integer
         constraints:
           - type: not_null

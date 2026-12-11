@@ -9,9 +9,12 @@
     its county by point-in-polygon (jurisdictions has no city -> county link). A read meeting with no attached government
     is not here.
 
-    COVERAGE (so a reader can say what the counts mean): meetings_read is every meeting read at the place, because each
-    read covers every sub-question; meetings_discussed is topic_place_meeting.meetings, the meetings our transcripts tie
-    to the topic there; recorded_meetings is every recorded meeting at the place (recorded_meeting_year, all years).
+    COVERAGE (so a reader can say what the counts mean): meetings_read is the meetings read at the place THAT ARE ON THE
+    TOPIC (#3157): a read meeting that topic_transcript_link ties to the topic, or whose Pass 2 reading found a side or
+    a vote on the topic (so a meeting the keyword linker missed but Pass 2 found still counts). It is not every meeting
+    read at the government. meetings_discussed is the meetings found on the topic there: topic_place_meeting.meetings
+    plus the read meetings only Pass 2 found, and never less than meetings_read, so read <= found on every row (a dbt
+    test); recorded_meetings is every recorded meeting at the place (recorded_meeting_year, all years).
     meets_floor = recorded_meetings >= 20 and meetings_discussed >= 3 (CLAUDE.md "Trends Are Shares"). These are counts
     for one load of the reads, not a period, and are never to be compared across places or over time as raw counts.
 
@@ -35,7 +38,7 @@ with read_meeting as (
 ),
 
 place_read as (
-    select jurisdiction_id, count(*) as meetings_read, max(loaded_at) as loaded_at
+    select jurisdiction_id, max(loaded_at) as loaded_at
     from read_meeting
     group by jurisdiction_id
 ),
@@ -124,6 +127,43 @@ sides as (
     join side_all_meeting_agg as m using (topic_id, proposition_slug, jurisdiction_id)
 ),
 
+-- #3157: the read meetings that are ON a topic: tied to it by the keyword linker, or found on it by Pass 2 (a side or a
+-- vote filed under it). A topic's 'all' row and its sub-question rows share the count (each read covers every question).
+read_linked as (
+    select distinct l.topic_id, m.jurisdiction_id, m.video_id
+    from read_meeting as m
+    join {{ ref('topic_transcript_link') }} as l on l.video_id = m.video_id
+),
+
+read_pass2 as (
+    select distinct topic_id, jurisdiction_id, video_id from side
+    union
+    select distinct v.topic_id, m.jurisdiction_id, v.video_id
+    from {{ ref('meeting_reading_vote') }} as v
+    join read_meeting as m on m.video_id = v.video_id and m.prompt_version = v.prompt_version
+    where v.topic_id is not null
+),
+
+read_on_topic as (
+    select topic_id, jurisdiction_id, count(*)::integer as meetings_read
+    from (
+        select topic_id, jurisdiction_id, video_id from read_linked
+        union
+        select topic_id, jurisdiction_id, video_id from read_pass2
+    ) as u
+    group by 1, 2
+),
+
+-- Pass 2 found these on the topic but the keyword linker did not, so topic_place_meeting does not count them as found.
+pass2_only as (
+    select p.topic_id, p.jurisdiction_id, count(*)::integer as meetings
+    from read_pass2 as p
+    where not exists (
+        select 1 from {{ ref('topic_transcript_link') }} as l where l.topic_id = p.topic_id and l.video_id = p.video_id
+    )
+    group by 1, 2
+),
+
 vote as (
     select
         v.topic_id, 'all'::text as proposition_slug, m.jurisdiction_id,
@@ -147,8 +187,16 @@ discussed as (
       and d.topic_id in (select topic_id from {{ ref('topic_question') }})
 ),
 
+on_topic as (
+    select topic_id, 'all'::text as proposition_slug, jurisdiction_id
+    from read_on_topic
+    where topic_id in (select topic_id from {{ ref('topic_question') }})
+),
+
 keys as (
     select topic_id, proposition_slug, jurisdiction_id from sides
+    union
+    select topic_id, proposition_slug, jurisdiction_id from on_topic
     union
     select topic_id, proposition_slug, jurisdiction_id from vote
     union
@@ -174,7 +222,7 @@ select
     j.county_name::text                                                    as county_name,
     j.latitude::double precision                                           as latitude,
     j.longitude::double precision                                          as longitude,
-    pr.meetings_read::integer                                              as meetings_read,
+    coalesce(rt.meetings_read, 0)::integer                                 as meetings_read,
     coalesce(s.meetings_with_sides, 0)::integer                            as meetings_with_sides,
     coalesce(s.meetings_public_for, 0)::integer                            as meetings_public_for,
     coalesce(s.meetings_public_against, 0)::integer                        as meetings_public_against,
@@ -185,9 +233,10 @@ select
     coalesce(s.speakers_official_against, 0)::integer                      as speakers_official_against,
     case when k.proposition_slug = 'all' then coalesce(v.votes_passed, 0) end::integer as votes_passed,
     case when k.proposition_slug = 'all' then coalesce(v.votes_failed, 0) end::integer as votes_failed,
-    coalesce(d.meetings, 0)::integer                                       as meetings_discussed,
+    greatest(coalesce(d.meetings, 0) + coalesce(po.meetings, 0), coalesce(rt.meetings_read, 0))::integer as meetings_discussed,
     coalesce(rc.recorded_meetings, 0)::integer                             as recorded_meetings,
-    (coalesce(rc.recorded_meetings, 0) >= 20 and coalesce(d.meetings, 0) >= 3)::boolean as meets_floor,
+    (coalesce(rc.recorded_meetings, 0) >= 20
+        and greatest(coalesce(d.meetings, 0) + coalesce(po.meetings, 0), coalesce(rt.meetings_read, 0)) >= 3)::boolean as meets_floor,
     pr.loaded_at::timestamptz                                              as loaded_at
 from keys as k
 join place_read as pr on pr.jurisdiction_id = k.jurisdiction_id
@@ -198,4 +247,6 @@ left join vote as v
     on v.topic_id = k.topic_id and v.proposition_slug = k.proposition_slug and v.jurisdiction_id = k.jurisdiction_id
 left join {{ ref('topic_place_meeting') }} as d
     on d.topic_id = k.topic_id and d.jurisdiction_id = k.jurisdiction_id
+left join read_on_topic as rt on rt.topic_id = k.topic_id and rt.jurisdiction_id = k.jurisdiction_id
+left join pass2_only as po on po.topic_id = k.topic_id and po.jurisdiction_id = k.jurisdiction_id
 left join recorded as rc on rc.jurisdiction_id = k.jurisdiction_id
