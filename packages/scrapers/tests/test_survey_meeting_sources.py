@@ -337,9 +337,32 @@ def test_bronze_rows_record_nothing_found_as_none():
     rows = sms.bronze_rows([blocked], datetime(2026, 11, 16, tzinfo=timezone.utc))
     assert rows == [{
         "jurisdiction_id": "abilene_1", "geoid": "1", "state_code": "TX", "jurisdiction_type": "municipality",
-        "website_status": "blocked", "data_center_site_id": "a", "surveyed_at": datetime(2026, 11, 16, tzinfo=timezone.utc),
+        "website_status": "blocked", "website_reason": "http_403", "website_http_status": 403,
+        "data_center_site_id": "a", "surveyed_at": datetime(2026, 11, 16, tzinfo=timezone.utc),
         "platform": "none", "url": "https://abilenetx.gov", "media": None, "found_on": None,
     }]
+
+
+def test_http_status_from_reason():
+    assert sms.http_status_from_reason("http_403") == 403
+    assert sms.http_status_from_reason("http_429") == 429
+    assert sms.http_status_from_reason("captcha") is None
+    assert sms.http_status_from_reason("ConnectError: http_500 x") is None
+    assert sms.http_status_from_reason(None) is None
+
+
+def test_write_rows_adds_reason_columns_idempotently(monkeypatch):
+    import psycopg2.extras
+
+    monkeypatch.setattr(psycopg2.extras, "execute_values", lambda *a, **k: None)
+    wh = object.__new__(sms.PgWarehouse)
+    wh._conn = _FakeConn()
+    wh.write_rows([_meeting_row("a_1")])
+    sql = [s for s, _ in wh._conn.log]
+    assert any("website_reason text" in s and "website_http_status integer" in s
+               and s.startswith("CREATE TABLE IF NOT EXISTS bronze.bronze_jurisdiction_meeting_source") for s in sql)
+    assert ("ALTER TABLE bronze.bronze_jurisdiction_meeting_source ADD COLUMN IF NOT EXISTS website_reason text, "
+            "ADD COLUMN IF NOT EXISTS website_http_status integer") in sql
 
 
 def test_cli_requires_a_target():
@@ -999,7 +1022,7 @@ _LINK_REPLACE_SQL = "DELETE FROM bronze.bronze_jurisdiction_page_link WHERE juri
 def _meeting_row(jid: str) -> dict:
     return {"jurisdiction_id": jid, "geoid": "1", "state_code": "TX", "jurisdiction_type": "municipality",
             "platform": "none", "url": "", "media": None, "found_on": None, "website_status": "ok",
-            "data_center_site_id": None, "surveyed_at": datetime(2026, 12, 10, tzinfo=timezone.utc)}
+            "website_reason": None, "website_http_status": None, "data_center_site_id": None, "surveyed_at": datetime(2026, 12, 10, tzinfo=timezone.utc)}
 
 
 def test_write_rows_replaces_a_governments_links_in_the_same_transaction(monkeypatch):
