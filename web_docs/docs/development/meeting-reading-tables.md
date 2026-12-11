@@ -201,6 +201,14 @@ A known gap of the allowlist rule carries over (#3116): a lone capitalised word 
 is served ("Pruitt told me it was fine."). Turns are sentence-sized, so this shape is more common here than in quotes; a
 full name is still held back.
 
+Build under the temp limit (#3229): the warehouse caps temp files at 5 GB (`temp_file_limit`, set on purpose for the
+C: disk). With the turn CTEs inlined, Postgres hashed every turn together with its meeting's word arrays (the allowlist,
+roster and heard words, tens of kB a row), which wrote past 5 GB at 175,161 turns. The `cut` CTE is now `materialized`,
+so the turns are fixed before the arrays join in, and the redaction reads each meeting's arrays from its one row. The
+filter macros and their order are unchanged; on a 30-meeting sample temp written fell from 352 MB to 42 MB. On the local
+warehouse, 2026-12-11, it built 169,132 rows from 175,161 turns in 387 s, and on the 149,367 rows the old build served
+every column (role, `speaker_display`, `text_filter`, `text`) came out byte for byte the same when run on the same places.
+
 Tests: `assert_meeting_reading_turn_filter_fixtures` (resident, official, odd-role and reply fixtures against the real
 Alabama allowlist; the strings live only in the test), `assert_meeting_reading_turn_excludes_flagged`,
 `assert_meeting_reading_turn_no_heard_private_name`, `assert_meeting_reading_turn_held_back_has_no_text` (no raw text
@@ -208,10 +216,28 @@ column in gold or public).
 
 ## Place and coverage
 
-The place is the government the recording is attached to (`meeting_video_jurisdiction`), keyed as `topic_place_meeting`
-keys the topic maps: `jurisdiction_id`, with `geoid`, `county_name`, `latitude` and `longitude`. A county has its geoid;
-a city is placed in its county on the map by point in polygon. A read meeting with no attached government is left out
-of `topic_place_reading` (20 of the 60 loaded on 2026-12-10).
+`meeting_reading.jurisdiction_id` comes from the first of these sources that knows the meeting (#3229):
+
+1. `meeting_video_jurisdiction`, the YouTube channel attribution (the one `topic_place_meeting`, the county map, uses);
+2. `meeting_openpublica`, for a meeting read from its OpenPublica recording (`openpublica:<id>`, #3217);
+3. the place the topic maps count the meeting under: its `topic_transcript_link` `state_code` and `jurisdiction_name`
+   (the `event_documents` place: the golden event, else the YouTube catalog, else LocalView's own record). It is used
+   only when exactly one government in that state has that name (else exactly one jurisdiction of any kind), so the
+   meeting lands on the government the maps name and never on a guess.
+
+Source 3 places the meetings that came from LocalView and have no channel attribution. On 2026-12-11 it placed all 89
+read Alabama meetings that had no government (28 of them new in the #3206 run); for every one whose source carries a
+GEOID (LocalView `st_fips`, or the YouTube catalog's `<type>_<geoid>` id), that GEOID is the chosen government's.
+`int_events_localview`'s own place resolution is not used: it files Alabama's Jackson County (GEOID 01071) under the
+city of Jackson. Some of these recordings are another state's meeting that the topic maps already count in Alabama
+(Montgomery County, Indiana and Jackson County, Michigan channels, #3008); they follow the maps and will move when #3008
+fixes the attribution. The test `assert_meeting_reading_placed_where_topic_maps_are` (warn) checks that every read
+meeting with a topic link has a government, in the state the maps count it in, and that a meeting the county map draws
+(`topic_place_meeting`'s rule) is on the same government.
+
+The map place is keyed as `topic_place_meeting` keys the topic maps: `jurisdiction_id`, with `geoid`, `county_name`,
+`latitude` and `longitude`. A county has its geoid; a city is placed in its county on the map by point in polygon. A
+read meeting with no government is left out of `topic_place_reading`.
 
 `meetings_read` counts the meetings read at the place that are ON the topic (#3157): a read meeting that
 `topic_transcript_link` ties to the topic, or whose Pass 2 reading found a side or a vote on it (so a meeting the keyword

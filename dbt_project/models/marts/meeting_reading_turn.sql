@@ -188,7 +188,10 @@ shown as (
        )
 ),
 
-cut as (
+-- materialized (#3229): the turns are fixed here, before the per-meeting word arrays join in. Inlined, the planner
+-- hashed every turn together with its meeting's arrays (tens of kB a row), which wrote over 5 GB of temp files at
+-- 175k turns and hit temp_file_limit. Materialized, the join below reads each meeting's arrays from its one row.
+cut as materialized (
     select
         s.*,
         {{ mr_cut_heard_names('s.text_scrubbed', 's.nonofficial_full_alt', 's.nonofficial_sur_alt') }} as text_cut
