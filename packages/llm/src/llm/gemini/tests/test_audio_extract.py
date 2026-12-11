@@ -374,3 +374,215 @@ def test_batch_holds_the_cap_on_real_spend(tmp_path, monkeypatch):
     assert ae.spent_on_disk([m["video_id"] for m in meetings]) <= cap
     # Claude is handed only what the real spend left (the first meeting's four slices)
     assert analyzed == [pytest.approx(cap - ae.spent_on_disk(["m0"]), abs=1e-4)]
+
+
+# --- reservations on disk (review refutation, 12-10): a request that may be billed is counted across runs ----------
+
+
+class TimeoutOnFirstPoll(FakeGemini):
+    """The first slice's poll gives up while the interaction still runs (Google may still finish and bill it)."""
+
+    def __init__(self, *a, **kw):
+        super().__init__(*a, **kw)
+        self.polls = 0
+
+    def poll(self, first, key, trace, **kw):
+        self.polls += 1
+        if self.polls == 1:
+            raise RuntimeError("interaction i1 still 'in_progress' after 1800s")
+        return super().poll(first, key, trace, **kw)
+
+
+def test_a_timed_out_slice_stays_counted_on_disk_for_the_next_run(tmp_path, monkeypatch):
+    import json as _json
+
+    import pytest
+
+    worst = ae.slice_worst_usd(1800, ae.slice_max_output_tokens(1800))
+    fake = TimeoutOnFirstPoll(out_tokens=None)
+    _fake_env(monkeypatch, tmp_path, fake)
+    ns = _transcribe_ns(60, cap=10)
+    with pytest.raises(RuntimeError):
+        ae.run_transcribe(ns)
+    pending = list(tmp_path.glob("transcribe-*-00000-pending.json"))
+    assert len(pending) == 1
+    rec = _json.loads(pending[0].read_text())
+    assert rec["requests"] == 1 and rec["interaction_ids"] == ["i1"]
+    # a fresh process knows nothing in memory, but the disk still holds the possibly billed slice
+    assert ae.spent_on_disk(["v1"]) == pytest.approx(worst, abs=1e-4)
+    assert ae.pending_on_disk(["v1"]) == pytest.approx(worst)
+
+
+def test_the_cap_holds_across_a_timed_out_run_and_a_fresh_batch(tmp_path, monkeypatch):
+    import argparse
+    import json as _json
+
+    from llm.claude import meeting_pass2 as p2
+
+    worst = ae.slice_worst_usd(1800, ae.slice_max_output_tokens(1800))
+    monkeypatch.setattr(p2, "estimate_usd", lambda *a, **k: 0.0)
+    monkeypatch.setattr(ae, "run_compare", lambda ns: 0)
+    monkeypatch.setattr(ae, "run_analyze", lambda ns: setattr(ns, "result", {"cost_usd": 0.0}) or 0)
+    meetings = [{"video_id": "m0", "place": "Athens", "state": "AL", "date": "2026-04-27", "minutes": 60}]
+    mpath = tmp_path / "meetings.json"
+    mpath.write_text(_json.dumps(meetings))
+    cap = 2.5 * worst  # room for two worst-case slices in all
+    fake = TimeoutOnFirstPoll(out_tokens=None)
+    _fake_env(monkeypatch, tmp_path, fake)
+    monkeypatch.setattr(ae, "_cache_dir", lambda vid: (tmp_path / vid).mkdir(exist_ok=True) or tmp_path / vid)
+
+    def run(out):
+        return ae.run_batch(argparse.Namespace(meetings=str(mpath), out=str(tmp_path / out), key="GEMINI_API_KEY_1", cap_usd=cap))
+
+    assert run("p1.json") == 0
+    assert _json.loads((tmp_path / "p1.json").read_text())[0]["status"] == "transcribe_failed_9"
+    assert len(fake.posts) == 1  # the slice that timed out
+    # A new process: the second run may send only one more slice (the timed-out one still counts), not two.
+    fake2 = FakeGemini(out_tokens=None)
+    monkeypatch.setattr(ae, "_http", fake2.http)
+    monkeypatch.setattr(ae, "_poll", fake2.poll)
+    assert run("p2.json") == 0
+    assert len(fake2.posts) == 1
+    assert _json.loads((tmp_path / "p2.json").read_text())[0]["status"] == "stopped_at_cap"
+    assert ae.spent_on_disk(["m0"]) <= cap
+
+
+def test_an_interaction_that_ends_incomplete_is_saved_and_priced(tmp_path, monkeypatch):
+    import pytest
+
+    usage = {
+        "total_input_tokens": 51_156,
+        "input_tokens_by_modality": [{"modality": "text", "tokens": 215}, {"modality": "video", "tokens": 50_941}],
+        "total_output_tokens": 65_532,
+        "total_thought_tokens": 0,
+    }
+
+    class EndsIncomplete(FakeGemini):
+        def poll(self, first, key, trace, **kw):
+            raise ae.InteractionEnded({"id": first["id"], "status": "incomplete", "usage": usage}, 60)
+
+    fake = EndsIncomplete(out_tokens=None)
+    _fake_env(monkeypatch, tmp_path, fake)
+    ns = _transcribe_ns(30, cap=10)
+    with pytest.raises(ae.InteractionEnded):
+        ae.run_transcribe(ns)
+    assert ns.unconfirmed_usd == pytest.approx(0)
+    assert not list(tmp_path.glob("*-pending.json"))  # settled at its real cost
+    assert len(list(tmp_path.glob("transcribe-*-00000-ended.json"))) == 1
+    assert ae.spent_on_disk(["v1"]) == pytest.approx(ae.gemini_usage_cost(usage), abs=1e-4)
+
+
+def test_a_legacy_poll_trace_with_usage_is_counted_once(tmp_path, monkeypatch):
+    import json as _json
+
+    import pytest
+
+    monkeypatch.setattr(ae, "_cache_dir", lambda vid: tmp_path)
+    usage = {"total_input_tokens": 1_000_000, "total_output_tokens": 0}
+    # the last poll state of a completed slice repeats its reply's id: not counted twice
+    (tmp_path / "transcribe-A-00000-raw.json").write_text(_json.dumps({"id": "i1", "status": "completed", "usage": usage}))
+    (tmp_path / "transcribe-A-poll.json").write_text(_json.dumps({"id": "i1", "status": "completed", "usage": usage}))
+    # an interaction that ended incomplete before 12-11 left only its poll trace
+    (tmp_path / "transcribe-B-poll.json").write_text(_json.dumps({"id": "i9", "status": "incomplete", "usage": usage}))
+    # a failed one reports no usage and costs nothing
+    (tmp_path / "transcribe-C-poll.json").write_text(_json.dumps({"id": "i8", "status": "failed"}))
+    per_m = ae.gemini_rates()["audio_input_usd_per_1m"]
+    assert ae.spent_on_disk(["v1"]) == pytest.approx(2 * per_m, abs=1e-4)
+
+
+def test_a_pending_request_whose_reply_was_saved_is_not_counted_twice(tmp_path, monkeypatch):
+    import json as _json
+
+    import pytest
+
+    monkeypatch.setattr(ae, "_cache_dir", lambda vid: tmp_path)
+    usage = {"total_input_tokens": 1_000_000, "total_output_tokens": 0}
+    (tmp_path / "transcribe-A-00000-raw.json").write_text(_json.dumps({"id": "i1", "status": "completed", "usage": usage}))
+    # a crash between saving the reply and settling the file, plus a dropped POST that may have been billed
+    (tmp_path / "transcribe-A-00000-pending.json").write_text(
+        _json.dumps({"worst_usd_per_request": 0.07, "requests": 2, "interaction_ids": ["i1"]})
+    )
+    per_m = ae.gemini_rates()["audio_input_usd_per_1m"]
+    assert ae.spent_on_disk(["v1"]) == pytest.approx(per_m + 0.07, abs=1e-4)
+
+
+def test_standalone_transcribe_counts_what_the_video_already_cost(tmp_path, monkeypatch):
+    import argparse
+    import json as _json
+
+    worst = ae.slice_worst_usd(1800, ae.slice_max_output_tokens(1800))
+    fake = FakeGemini(out_tokens=9_000)
+    _fake_env(monkeypatch, tmp_path, fake)
+    (tmp_path / "transcribe-OLD-00000-pending.json").write_text(
+        _json.dumps({"worst_usd_per_request": 1.0 - worst / 2, "requests": 1, "interaction_ids": []})
+    )
+    ns = argparse.Namespace(
+        video_id="v1", minutes=60, slice_minutes=30, place="Athens", state="AL", date="2026-04-27",
+        roster=[], key="GEMINI_API_KEY_1", cap_usd=1.0,
+    )  # no spent_before_usd: the CLI path
+    assert ae.run_transcribe(ns) == 4
+    assert fake.posts == []
+
+
+def test_a_long_roster_raises_the_slice_worst_case(tmp_path, monkeypatch):
+    fake = FakeGemini(out_tokens=9_000)
+    _fake_env(monkeypatch, tmp_path, fake)
+    worst = ae.slice_worst_usd(1800, ae.slice_max_output_tokens(1800))
+    ns = _transcribe_ns(30, cap=worst * 1.0001)
+    ns.roster = ["Commissioner Firstname Lastname of District Number"] * 200  # ~10k bytes of prompt
+    assert ae.run_transcribe(ns) == 4 and fake.posts == []
+    ns = _transcribe_ns(30, cap=worst * 1.0001)
+    assert ae.run_transcribe(ns) == 0 and len(fake.posts) == 1
+
+
+def test_smoke_cuts_the_video_at_the_minutes_its_worst_case_assumes(tmp_path, monkeypatch):
+    import argparse
+    import json as _json
+
+    import httpx
+
+    monkeypatch.setattr(ae, "_cache_dir", lambda vid: tmp_path)
+    monkeypatch.setattr(ae, "_api_keys", lambda: [("GEMINI_API_KEY_1", "k")])
+    sent = []
+
+    def refuse(url, **kw):
+        sent.append(kw["json"])
+        return httpx.Response(400, text="refused")
+
+    monkeypatch.setattr(ae.httpx, "post", refuse)
+    ns = argparse.Namespace(
+        video_id="v1", minutes=60, place="Athens", state="AL", date="2026-04-27", roster=[], jev_hint=[], cap_usd=5.0
+    )
+    assert ae.run_smoke(ns) == 1
+    proc = sent[0]["input"][0]["processing"]
+    assert proc["start_offset"] == "0s" and proc["end_offset"] == "3600s"
+    req = _json.loads(next(tmp_path.glob("*-request.json")).read_text())
+    assert req["input"][0]["processing"]["end_offset"] == "3600s"
+    assert not list(tmp_path.glob("*-pending.json"))  # refused, so nothing is reserved
+
+
+def test_a_claude_call_that_fails_with_no_usage_is_counted_at_its_worst_case(tmp_path, monkeypatch):
+    import argparse
+
+    import anthropic
+    import httpx
+    from llm.claude import meeting_pass2 as p2
+
+    monkeypatch.setattr("llm.usage.calls.record_llm_call", lambda **kw: None)
+    ns = argparse.Namespace(effort="medium", video_id="v1")
+    req = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
+
+    def dropped(**kw):
+        raise anthropic.APIConnectionError(request=req)
+
+    monkeypatch.setattr("llm.claude.text_client.call_claude_analysis", dropped)
+    a = ae._claude_attempt(None, p2.DEFAULT_MODEL, "s", "u", [], set(), ns, tmp_path / "r.txt", 40_000)
+    assert a["cost_estimated"] is True
+    assert a["cost_usd"] == p2.estimate_usd(p2.DEFAULT_MODEL, 40_000)
+
+    def refused(**kw):
+        raise anthropic.RateLimitError("slow down", response=httpx.Response(429, request=req), body=None)
+
+    monkeypatch.setattr("llm.claude.text_client.call_claude_analysis", refused)
+    a = ae._claude_attempt(None, p2.DEFAULT_MODEL, "s", "u", [], set(), ns, tmp_path / "r.txt", 40_000)
+    assert a["cost_estimated"] is False and a["cost_usd"] is None  # refused with a status: not run, not billed

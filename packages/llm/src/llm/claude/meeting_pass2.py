@@ -10,16 +10,17 @@ The checks are made in code, never by asking a model:
 - **Quotes (G7).** Every for / against / asked_question side carries a verbatim quote and the ``turn_id`` it came from.
   A side whose quote is not in that turn, or whose speaker is not that turn's speaker, is dropped.
 - **Outcome from votes (G13).** Each item's outcome is derived here from its vote, not taken from the summary's
-  prose. When the vote has a tally, a passed or failed result comes from the tally (more ayes than nays passes); a
-  stated passed or failed result that the tally contradicts is a contradiction. Tabled, continued and withdrawn are
-  kept as stated (the tally is then on the motion to table, continue or withdraw), and a result that is unclear or
-  missing is filled from the tally. A vote on an item the answer doesn't list is a problem. The summary lists the
-  outcome it states for each item it mentions; a stated outcome that differs from the derived one is a
-  contradiction.
+  prose (:func:`derive_outcome` has the exact rule). When the vote has a tally, the tally decides: a missing or
+  unclear result is filled from it (more ayes than nays passes); a stated passed or failed it contradicts, a stated
+  result outside OUTCOMES, or a stated no_vote is a contradiction; tabled, continued and withdrawn stand when their
+  motion's tally carries and are a contradiction when it doesn't. A count that is given but isn't a number is a
+  problem. A vote on an item the answer doesn't list is a problem. The summary lists the outcome it states for each
+  item it mentions; a stated outcome that differs from the derived one is a contradiction.
 - **Required summary.** A title and text, both non-empty.
 
 ``needs_escalation`` says whether a Haiku answer must be re-run on Sonnet: unparseable JSON, a missing summary, any
-contradiction (a result against its tally, a vote on an unlisted item, or a summary against the votes), or more than
+contradiction or vote problem (a result against its tally, a result the tally can't confirm, a count that isn't a
+number, a vote on an unlisted item, or a summary against the votes), or more than
 one in five quoted sides dropped. A supermajority vote or a chair's tie-break that a plain count misreads therefore
 fails the checks and is left for review rather than kept on the model's word.
 
@@ -318,33 +319,69 @@ def canonical_outcome(value: Any) -> str | None:
     return OUTCOME_SYNONYMS.get(word.replace("_", " "))
 
 
-def derive_outcome(vote: dict[str, Any]) -> tuple[str, str | None]:
-    """The item's outcome from its vote, and a problem when the stated result contradicts the tally.
+def _count(value: Any) -> int | None:
+    """A vote count as an int: an int, a whole-number float or a string of digits; None when it isn't one."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value if value >= 0 else None
+    if isinstance(value, float):
+        return int(value) if value.is_integer() and value >= 0 else None
+    if isinstance(value, str) and value.strip().isdigit():
+        return int(value.strip())
+    return None
 
-    With a tally (ayes and nays, not both zero), passed or failed comes from the tally: more ayes than nays passes, a
-    tie fails. A stated passed or failed that the tally contradicts returns the tally's outcome and a problem, which
-    escalates the answer (a rezoning that needs two thirds and fails 4-3 is such a case: the checks can't tell it from
-    a misread, so it goes to Sonnet and, if it still disagrees, to review). Tabled, continued and withdrawn are kept:
-    the tally is then the vote on that motion (a motion to table carries 5-0). Without a tally the stated result is
-    kept, and an unclear or missing result stays unclear."""
-    result = canonical_outcome(vote.get("result")) or "unclear"
-    ayes, nays = vote.get("ayes"), vote.get("nays")
-    has_count = (
-        isinstance(ayes, int)
-        and isinstance(nays, int)
-        and not isinstance(ayes, bool)
-        and (ayes or nays)
-    )
-    if not has_count:
-        return result, None
-    from_count = "passed" if ayes > nays else "failed"
-    if result == "unclear":
-        return from_count, None
-    if result in ("passed", "failed") and result != from_count:
-        return (
-            from_count,
-            f"stated result {result!r} contradicts the tally {ayes}-{nays} (supermajority or tie-break?)",
+
+#: Outcomes whose tally is the vote on a procedural motion (to table, continue or withdraw).
+MOTION_OUTCOMES = ("tabled", "continued", "withdrawn")
+
+
+def derive_outcome(vote: dict[str, Any]) -> tuple[str, str | None]:
+    """The item's outcome from its vote, and a problem when the stated result and the tally disagree.
+
+    The tally is ``ayes`` and ``nays``, both counts (an int, a whole float or a string of digits), not both zero. A
+    count that is given but isn't one is a problem. With a tally:
+
+    - a missing, empty or ``unclear`` result is filled from the tally (more ayes than nays passes, a tie fails);
+    - a stated passed or failed that the tally contradicts returns the tally's outcome and a problem (a rezoning that
+      needs two thirds and fails 4-3 is such a case: the checks can't tell it from a misread, so it goes to Sonnet
+      and, if it still disagrees, to review);
+    - a stated result that isn't one of OUTCOMES ("motion failed", "failed (two-thirds required)") returns the
+      tally's outcome and a problem;
+    - a stated ``no_vote`` returns the tally's outcome and a problem;
+    - tabled, continued and withdrawn are kept when the tally carries (it is the vote on that motion, e.g. 5-0 to
+      table); when nays are as many as ayes the motion failed, so the outcome is unclear and a problem is recorded.
+
+    Without a tally the stated result is kept, and a missing or unmappable one is unclear."""
+    raw_result = vote.get("result")
+    stated = str(raw_result or "").strip()
+    result = canonical_outcome(raw_result)
+    given = [k for k in ("ayes", "nays") if vote.get(k) is not None]
+    ayes, nays = _count(vote.get("ayes")), _count(vote.get("nays"))
+    bad = [k for k in given if _count(vote.get(k)) is None]
+    if bad:
+        return result or "unclear", (
+            f"{' and '.join(bad)} {', '.join(repr(vote.get(k)) for k in bad)} is not a count"
         )
+    if ayes is None or nays is None or not (ayes or nays):
+        return result or "unclear", None
+    tally = f"{ayes}-{nays}"
+    from_count = "passed" if ayes > nays else "failed"
+    if not stated or result == "unclear":
+        return from_count, None
+    if result is None:
+        return from_count, f"stated result {stated!r} is not one of {OUTCOMES}, with a tally {tally}"
+    if result == "no_vote":
+        return from_count, f"stated result 'no_vote' has a tally {tally}"
+    if result in ("passed", "failed"):
+        if result != from_count:
+            return (
+                from_count,
+                f"stated result {result!r} contradicts the tally {tally} (supermajority or tie-break?)",
+            )
+        return result, None
+    if result in MOTION_OUTCOMES and nays >= ayes:
+        return "unclear", f"stated result {result!r}, but the motion's tally {tally} did not carry"
     return result, None
 
 

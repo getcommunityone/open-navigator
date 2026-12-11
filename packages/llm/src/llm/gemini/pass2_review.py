@@ -8,7 +8,8 @@ What the page does for privacy (AGENTS.md "Privacy and data ethics"): it shows n
 sides from flagged speakers (possible minor, student, individual case); it strips phone numbers, emails and street
 addresses from quotes, the summary and the missed-items list; and in quotes from speakers who are not officials or
 staff it cuts a self-introduced full name ("my name is Jane Doe", "I'm Jane Doe", "this is Jane Doe", "Jane Doe,
-123 ...") and the turn's own heard name to "First L.". Officials' and staff's names in their own quotes are kept
+123 ...", "Jane Doe here", "Jane Doe, resident of ...") and the turn's own heard name to "First L."
+(:func:`shorten_names` lists the patterns; a pattern rule can miss an unusual introduction). Officials' and staff's names in their own quotes are kept
 (public role). The summary and agenda titles are shown as the model wrote them; it is told to name no member of the
 public there, and nothing here checks that.
 
@@ -35,8 +36,18 @@ PUBLIC_ROLES = ("official", "staff")
 
 _PHONE = re.compile(r"\b(?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b")
 _EMAIL = re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.-]+\b")
+_STREET_TYPES = (
+    "Street|St|Road|Rd|Avenue|Ave|Drive|Dr|Lane|Ln|Court|Ct|Way|Boulevard|Blvd|Circle|Cir|Place|Pl|Parkway|Pkwy|"
+    "Trail|Trl|Terrace|Ter|Loop|Cove|Cv|Highway|Hwy|Pike|Run|Path|Square|Sq|Point|Pt|Ridge|Bend|Crossing"
+)
 _ADDRESS = re.compile(
-    r"\b\d{2,6}\s+(?:[A-Z][a-z]+\s){1,3}(?:Street|St|Road|Rd|Avenue|Ave|Drive|Dr|Lane|Ln|Court|Ct|Way|Boulevard|Blvd)\b"
+    r"\b\d{1,6}\s+(?:"
+    # a numbered route: "1234 Highway 69 South", "1234 County Road 45"
+    r"(?:Highway|Hwy|County\s+Road|County\s+Rd|CR|State\s+Route|Route|US|U\.S\.)\s+\d+[A-Z]?"
+    r"(?:\s+(?:North|South|East|West|N|S|E|W)\b)?"
+    # a named street: "12 Oak Hill Circle", "1234 Elm Street"
+    rf"|(?:[A-Z][\w'-]*\s+){{1,3}}(?:{_STREET_TYPES})\b(?:\s+(?:North|South|East|West|NE|NW|SE|SW|N|S|E|W)\b)?"
+    r")"
 )
 
 
@@ -47,61 +58,159 @@ def scrub(text: str) -> str:
     return _ADDRESS.sub("[address removed]", text)
 
 
-# A capitalised name word: "Jane", "O'Brien", "McDonald", "Smith-Jones". Case matters here, so "I am against this"
-# is not read as a name; only the introduction words are matched without case.
-_NAME_WORD = r"(?:Mc|Mac|[A-Z]')?[A-Z][a-z]+(?:[-'][A-Z]?[a-z]+)*"
-_FULL_NAME = rf"(?P<first>{_NAME_WORD})(?:\s+{_NAME_WORD})?\s+(?P<last>{_NAME_WORD})"
+# A name word: any letters, with an apostrophe or hyphen inside ("O'Brien", "Smith-Jones"), so "LaShonda", "DeLuca"
+# and "Núñez" are words too. Case is checked in code (``_is_cap``), not in the pattern, because Python's ``re`` has
+# no Unicode upper-case class.
+_TOKEN = r"[^\W\d_](?:[^\W\d_]|['’-](?=[^\W\d_]))*"
+_INITIAL = r"[A-Z]\."
+_TITLE = r"(?i:dr|doctor|mr|mrs|ms|miss|pastor|rev|reverend|elder|minister|bishop)\.?"
+#: "my name is" and the like say a name follows, so a lower-case pair after them is a name too ("my name is jane doe").
+_STRONG_INTRO = r"my\s+name\s+is|my\s+name['’]s|name['’]s|name\s+is"
 _INTRO = re.compile(
-    r"\b(?P<intro>(?i:my\s+name\s+is|my\s+name's|name\s+is|i\s+am|i'm|i\u2019m|this\s+is))\s+"
-    + _FULL_NAME
-    + r"\b"
+    rf"\b(?P<intro>(?i:(?P<strong>{_STRONG_INTRO})|i\s+am|i['’]m|this\s+is))\s+"
+    rf"(?P<title>{_TITLE}\s+)?"
+    rf"(?:(?P<rep>{_TOKEN}),\s+(?=(?P=rep)\b))?"  # "I'm Jane, Jane Doe"
+    rf"(?P<name>{_TOKEN}(?:\s+(?:{_INITIAL}|{_TOKEN})){{0,3}})"
 )
-_NAME_THEN_NUMBER = re.compile(r"^\s*" + _FULL_NAME + r"(?P<tail>,\s*\d)")
-#: Second words that make a capitalised pair a place or body, not a person ("this is Tuscaloosa County").
+# A full name before an address, phone or email (scrubbed or not), "here", or "resident of", anywhere in the quote:
+# "Good evening, Jane Doe, 1234 Elm Street", "Jane Doe here, from Cottondale", "Jane Doe, resident of Tuscaloosa".
+_NAME_BEFORE = re.compile(
+    rf"(?P<name>{_TOKEN}(?:\s+(?:{_INITIAL}|{_TOKEN})){{1,3}})"
+    r"(?P<tail>,?\s*(?:\d|\[(?:address|phone|email) removed\])"
+    r"|\s+here\b"
+    r"|,\s*(?:a\s+|and\s+(?:I\s+am\s+a\s+)?)?(?i:resident)\s+of\b"
+    r"|,\s*(?:and\s+)?I\s+live\b)"
+)
+#: Capitalised words that end a name rather than belong to it ("I'm Jane And ...", "I am Very Concerned").
+_NOT_NAME_WORDS = {
+    "i", "and", "or", "but", "the", "a", "an", "of", "in", "on", "at", "to", "for", "from", "with", "by", "here",
+    "not", "very", "so", "just", "also", "really", "sure", "concerned", "strong", "strongly", "opposed", "against",
+    "glad", "happy", "proud", "grateful", "sorry", "afraid", "asking", "speaking", "calling", "representing",
+    "retired", "totally", "completely", "absolutely", "deeply", "truly", "honored", "honoured", "pleased", "worried",
+    "tired", "angry", "upset", "thankful", "requesting", "urging", "please", "thank", "thanks", "good", "evening",
+    "morning", "afternoon", "hello", "hi", "yes", "no", "okay", "ok", "chairman", "chair", "mayor", "council",
+    "commissioner", "commissioners", "members", "member", "today", "tonight", "now", "again", "still", "only",
+    "one", "two", "three", "first", "last", "new", "old", "big", "small", "all", "every", "your", "our", "my",
+}  # fmt: skip
+#: Second words that make a capitalised run a place, body or company, not a person ("this is Tuscaloosa County",
+#: "This is Black Warrior River water"). Words that are also common surnames (Park, Hall, Lane, Church, Way) are not
+#: listed: a mis-cut place reads oddly, a missed name is a privacy leak.
 _NOT_SURNAMES = {
     "County", "City", "Town", "Council", "Commission", "Board", "Department", "Street", "Road", "Avenue", "Drive",
-    "Lane", "Park", "School", "Schools", "District", "Committee", "Church", "Center", "Hall", "Way", "Boulevard",
+    "Boulevard", "School", "Schools", "District", "Committee", "Center", "Centre", "River", "Creek", "Lake", "Power",
+    "Company", "Bank", "Authority", "Association", "Water", "Electric", "Utilities", "University", "College",
+    "Hospital", "Patrol", "Police", "Sheriff", "Fire", "Corporation", "Inc", "LLC", "Alabama", "Georgia", "State",
+    "States", "America", "Highway", "Parkway", "Baptist", "Methodist", "Club", "Foundation", "Coalition", "Project",
 }  # fmt: skip
+#: Single words a transcript may put in the name field for a role, not a person: never cut.
+_ROLE_WORDS = {
+    "chairman", "chairwoman", "chair", "chairperson", "speaker", "mayor", "president", "commissioner", "councilman",
+    "councilwoman", "councilor", "councillor", "clerk", "attorney", "secretary", "treasurer", "manager", "member",
+    "resident", "citizen", "public", "unknown", "staff", "official", "vice", "pro", "tem", "dr", "mr", "mrs", "ms",
+}  # fmt: skip
+
+
+def _is_cap(word: str) -> bool:
+    return word[:1].isupper()
 
 
 def _short(first: str, last: str) -> str:
     return f"{first} {last[0]}."
 
 
+def _name_run(words: list[str], *, lower_ok: bool) -> tuple[int, int] | None:
+    """The span (start, end) of the person's name in ``words``: two or more name words, or None.
+
+    Name words are capitalised (or, after "my name is", a lower-case pair); the run stops at a non-name word. A run
+    with a possessive ("Alabama Power's") or a place, body or company word is not a person."""
+    run: list[str] = []
+    for w in words:
+        if w.lower().rstrip(".") in _NOT_NAME_WORDS and not re.fullmatch(_INITIAL, w):
+            break
+        if not (_is_cap(w) or (lower_ok and not run[1:] and w.isalpha())):
+            break
+        run.append(w)
+        if w.endswith(("'s", "’s")):
+            return None
+    if len(run) < 2 or any(w in _NOT_SURNAMES for w in run):
+        return None
+    if re.fullmatch(_INITIAL, run[-1]):  # a trailing initial is the end of a sentence, not a surname
+        run.pop()
+    return (0, len(run)) if len(run) >= 2 else None
+
+
 def shorten_names(text: str, known_name: str | None = None) -> str:
     """Cut private people's full names in ``text`` to "First L." (AGENTS.md "Privacy and data ethics").
 
-    Self-introductions ("my name is Jane Doe", "name is Jane Doe and", "I am / I'm Jane Doe", "this is Jane Doe"), a
-    quote that opens with "Jane Doe, 123 ...", and ``known_name`` (the name the transcript heard for the turn; a
-    surname alone becomes its initial) wherever it appears. A middle name is dropped with the surname. A pair whose
-    second word is a place or body ("Tuscaloosa County") is left alone."""
+    - Self-introductions: "my name is / my name's / name's / name is", "I am", "I'm", "this is", then the name, with
+      an optional title kept ("my name is Dr. Jane D.") and a repeated first name ("I'm Jane, Jane D."). After the
+      "my name is" forms a lower-case pair is a name too.
+    - A full name anywhere just before an address, phone or email (scrubbed or not), "here", "resident of" or
+      "I live".
+    - ``known_name``, the name the transcript heard for the turn, wherever it appears; its surname alone becomes its
+      initial, except before a street or place word ("Smith Street"). A heard name that is only a role word
+      ("Chairman") is ignored.
+
+    Name words may be any letters ("LaShonda", "DeLuca", "José Núñez"). A middle name or initial is dropped with the
+    surname. A run with a possessive or a place, body or company word ("Tuscaloosa County", "Alabama Power's") is left
+    alone, and so is a run that starts with an ordinary word ("I am Very Concerned"). This is a pattern rule, so it
+    can miss an unusual introduction; the heard name covers the turn's own speaker."""
+
+    def replace_run(m: re.Match[str], group: str, *, lower_ok: bool) -> str:
+        whole = m.group(0)
+        g0 = m.start(group) - m.start()
+        words = list(re.finditer(rf"{_INITIAL}|{_TOKEN}", m.group(group)))
+        texts = [w.group(0) for w in words]
+        span = _name_run(texts, lower_ok=lower_ok)
+        if span is None:
+            return whole
+        first, last = words[span[0]], words[span[1] - 1]
+        a, b = g0 + first.start(), g0 + last.end()
+        short = _short(first.group(0), last.group(0))
+        rest = whole[b:]
+        if rest.startswith(".") or (not rest and m.string[m.end() : m.end() + 1] == "."):
+            short = short[:-1]
+        return whole[:a] + short + rest
 
     def intro(m: re.Match[str]) -> str:
-        if m.group("last") in _NOT_SURNAMES:
-            return m.group(0)
-        short = _short(m.group("first"), m.group("last"))
-        if m.string[m.end() : m.end() + 1] == ".":  # "I am Tracy Etter." -> "I am Tracy E." not "E.."
-            short = short[:-1]
-        return f"{m.group('intro')} {short}"
+        return replace_run(m, "name", lower_ok=bool(m.group("strong")))
 
-    def opening(m: re.Match[str]) -> str:
-        if m.group("last") in _NOT_SURNAMES:
+    def before(m: re.Match[str]) -> str:
+        # the pattern may start on an ordinary word ("Thank you Jane Doe here"): use the capitalised words at its end
+        words = list(re.finditer(rf"{_INITIAL}|{_TOKEN}", m.group("name")))
+        k = len(words)
+        while k > 0 and _is_cap(words[k - 1].group(0)) and (
+            words[k - 1].group(0).lower() not in _NOT_NAME_WORDS
+        ):
+            k -= 1
+        tail_words = words[k:]
+        if len(tail_words) < 2:
             return m.group(0)
-        return m.group(0)[: m.start("first") - m.start()] + _short(
-            m.group("first"), m.group("last")
-        ) + m.group("tail")
+        texts = [w.group(0) for w in tail_words]
+        span = _name_run(texts, lower_ok=False)
+        if span is None or span[1] != len(texts):
+            return m.group(0)
+        g0 = m.start("name") - m.start()
+        a, b = g0 + tail_words[0].start(), g0 + tail_words[-1].end()
+        whole = m.group(0)
+        return whole[:a] + _short(texts[0], texts[-1]) + whole[b:]
 
     text = _INTRO.sub(intro, text or "")
-    text = _NAME_THEN_NUMBER.sub(opening, text)
-    words = [w for w in re.split(r"\s+", str(known_name or "").strip()) if w and w != "-"]
+    text = _NAME_BEFORE.sub(before, text)
+    words = [
+        w
+        for w in re.split(r"\s+", str(known_name or "").strip())
+        if w and w != "-" and w.lower().rstrip(".") not in _ROLE_WORDS
+    ]
+    not_place = r"(?!\s+(?:" + "|".join(sorted(_NOT_SURNAMES | {"Street", "Lane", "Park", "Hall", "Way"})) + r")\b)"
     if len(words) >= 2:
         # a following full stop is taken into the "L." so "Tracy Etter." doesn't become "Tracy E.."
         full = r"\b" + r"\s+".join(re.escape(w) for w in words) + r"\b\.?"
         text = re.sub(full, _short(words[0], words[-1]), text, flags=re.IGNORECASE)
         # the surname alone ("Ms. Doe") also identifies the speaker
-        text = re.sub(rf"\b{re.escape(words[-1])}\b\.?", f"{words[-1][0]}.", text)
+        text = re.sub(rf"\b{re.escape(words[-1])}\b{not_place}\.?", f"{words[-1][0]}.", text)
     elif len(words) == 1 and len(words[0]) > 1:
-        text = re.sub(rf"\b{re.escape(words[0])}\b\.?", f"{words[0][0]}.", text)
+        text = re.sub(rf"\b{re.escape(words[0])}\b{not_place}\.?", f"{words[0][0]}.", text)
     return text
 
 

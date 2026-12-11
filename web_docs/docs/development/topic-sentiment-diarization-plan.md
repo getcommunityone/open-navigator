@@ -456,6 +456,14 @@ The comparison transcripts are used to:
   slices, and any request that may have been billed without a reply (a dropped POST that was retried, a timed-out
   poll), each at its worst case. If the sum would pass the cap, the run stops before sending, keeps the slices already
   paid for and writes the partial transcript; a rerun reuses them. A batch stops at that meeting.
+- **Reservations live on disk (12-10, #3080 review).** Each request is written to a `transcribe-…-pending.json` file
+  before it is sent and settled once its reply or final state is saved, or the API refuses it. Real spend on disk
+  counts what is left at its worst case, so a timed-out poll, a dropped POST, a crash or a reboot still counts on the
+  next run. A slice that ends without completing has its final state saved as `…-ended.json` and is priced from its
+  usage (one did: an `incomplete` slice wrote 65,532 tokens under the old 65,536 cap, $0.12, and before this fix was on disk only in a poll
+  trace, which real spend on disk now also reads). A standalone `transcribe` counts the video's earlier spend against
+  `--cap-usd`, and `smoke` cuts the video at `--minutes` with `end_offset`, as its worst case assumes. A Claude call
+  that fails with no usage, unless the API refused it with a status, is counted at its worst case.
 - **Pricing.** Rates come from `llm/usage/prices.yaml` only. The Interactions API reports a YouTube URL's input as one
   `video` count (frames and soundtrack together; no `audio` count in any of the 199 saved replies), and at `fps` 0.05
   it is nearly all soundtrack, so `video` tokens are priced at the audio rate ($0.50 per million interactive), the
@@ -518,8 +526,9 @@ $0.1036 interactive. That is about $0.00084 a minute.
 
 **Re-priced from the saved replies (12-10, no new calls):** the pilot, Athens and the 39 Alabama data-center
 meetings (60 meetings, 87.6 hours by their listed lengths, 199 Gemini slices) cost $4.56 in Gemini at the video rate,
-or $6.76 with the video tokens at the audio rate, plus $2.14 in Claude: **$8.90 in all, about $0.10 per video hour**
-($0.077 Gemini, $0.024 Claude), against $6.70 ($0.0765 per hour) at the old pricing. The per-meeting and run estimates
+or $6.76 with the video tokens at the audio rate, plus $0.12 for one slice that ended `incomplete` and was saved only in
+a poll trace, plus $2.14 in Claude: **$9.03 in all, about $0.10 per video hour** ($0.079 Gemini, $0.024 Claude),
+against $6.70 ($0.0765 per hour) at the old pricing. The per-meeting and run estimates
 below were made at the video rate; Gemini's share is about 1.5 times what they show.
 
 **Per meeting** of average length (73.8 minutes, the mean of the 7,666 YouTube meetings since 2025-12-01 that have a

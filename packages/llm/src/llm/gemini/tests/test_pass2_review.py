@@ -50,6 +50,58 @@ def test_the_turns_heard_name_is_cut_wherever_it_appears():
     assert pr.shorten_names("no name heard", "-") == "no name heard"
 
 
+@pytest.mark.parametrize(
+    ("quote", "expected"),
+    [
+        # names with a capital inside, and non-ASCII names (review refutation, 12-10)
+        ("My name is LaShonda Jones.", "My name is LaShonda J."),
+        ("My name is DeShawn Williams, I live in District 3.", "My name is DeShawn W., I live in District 3."),
+        ("My name is Jane DeLuca.", "My name is Jane D."),
+        ("My name is José Núñez.", "My name is José N."),
+        ("I'm Ángela Pérez.", "I'm Ángela P."),
+        # a name beside an address anywhere in the quote, not only at its start
+        ("Good evening, Jane Doe, 1234 Elm Street.", "Good evening, Jane D., [address removed]."),
+        ("For the record, Jane Doe, 1234 Elm Street.", "For the record, Jane D., [address removed]."),
+        # other introductions
+        ("Name's Jane Doe", "Name's Jane D."),
+        ("Jane Doe here, from Cottondale.", "Jane D. here, from Cottondale."),
+        ("Jane Doe, resident of Tuscaloosa.", "Jane D., resident of Tuscaloosa."),
+        ("Hi, I'm Jane, Jane Doe, and I oppose this.", "Hi, I'm Jane, Jane D., and I oppose this."),
+        ("My name is Dr. Jane Doe.", "My name is Dr. Jane D."),
+        ("My name is jane doe.", "My name is jane d."),
+        ("My name is Jane Q. Doe.", "My name is Jane D."),
+        # addresses the old pattern missed
+        ("I live at 12 Oak Hill Circle", "I live at [address removed]"),
+        ("out at 1234 Highway 69 South", "out at [address removed]"),
+        ("at 1234 County Road 45 now", "at [address removed] now"),
+    ],
+)
+def test_names_the_first_rule_leaked_are_cut(quote, expected):
+    assert pr.private_quote(quote, "public", None) == expected
+
+
+@pytest.mark.parametrize(
+    "quote",
+    [
+        "I am Very Concerned",
+        "This is Black Warrior River water.",
+        "I'm Alabama Power's customer.",
+        "I'm Not Sure.",
+        "my name is not important.",
+    ],
+)
+def test_ordinary_capitalised_text_is_not_cut(quote):
+    assert pr.private_quote(quote, "public", None) == quote
+
+
+def test_a_heard_role_word_is_not_cut_and_a_street_keeps_the_surname():
+    assert pr.shorten_names("Thank you, Chairman. Go on.", "Chairman") == "Thank you, Chairman. Go on."
+    assert pr.shorten_names("John Smith lives on Smith Street. Mr. Smith.", "John Smith") == (
+        "John S. lives on Smith Street. Mr. S."
+    )
+    assert pr.shorten_names("LaShonda Jones speaking", "LaShonda Jones") == "LaShonda J. speaking"
+
+
 def test_only_officials_and_staff_keep_names_in_their_quotes():
     quote = "My name is Jane Doe, call me at 205-555-1234"
     assert (

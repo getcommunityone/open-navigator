@@ -2,6 +2,7 @@
 
 import json
 
+import pytest
 from llm.claude import meeting_pass2 as p2
 from llm.gemini.audio_extract import Turn
 
@@ -392,3 +393,48 @@ def test_same_speaker_compares_only_the_speaker_number():
     assert p2.same_speaker("s1:S8", "s2:S8")  # a different slice's S8 passes here; check_sides pins the turn
     assert not p2.same_speaker("s2:S9", "s2:S8")
     assert not p2.same_speaker("", "s2:S8")
+
+
+# --- the tally decides; anything it can't confirm escalates (review refutation, 12-10) -----------------------------
+
+
+@pytest.mark.parametrize(
+    ("vote", "outcome", "note_has"),
+    [
+        ({"ayes": 5, "nays": 2, "result": "motion failed"}, "passed", "is not one of"),
+        ({"ayes": 4, "nays": 3, "result": "failed (two-thirds required)"}, "passed", "is not one of"),
+        ({"ayes": 5, "nays": 2, "result": "failed for lack of a second"}, "passed", "is not one of"),
+        ({"ayes": 5, "nays": 2, "result": "no_vote"}, "passed", "'no_vote' has a tally 5-2"),
+        ({"ayes": 2, "nays": 5, "result": "tabled"}, "unclear", "did not carry"),
+        ({"ayes": 1, "nays": 6, "result": "continued"}, "unclear", "did not carry"),
+        ({"ayes": 0, "nays": 7, "result": "withdrawn"}, "unclear", "did not carry"),
+        ({"ayes": "2", "nays": "5", "result": "passed"}, "failed", "contradicts the tally 2-5"),
+        ({"ayes": 2.0, "nays": 5.0, "result": "passed"}, "failed", "contradicts the tally 2-5"),
+        ({"ayes": "two", "nays": 5, "result": "passed"}, "passed", "is not a count"),
+        ({"ayes": True, "nays": 0, "result": "passed"}, "passed", "is not a count"),
+    ],
+)
+def test_a_result_the_tally_cannot_confirm_is_a_problem(vote, outcome, note_has):
+    got, note = p2.derive_outcome(vote)
+    assert got == outcome
+    assert note is not None and note_has in note
+
+
+@pytest.mark.parametrize(
+    ("vote", "outcome"),
+    [
+        ({"ayes": 5, "nays": 0, "result": "tabled"}, "tabled"),
+        ({"ayes": 5, "nays": 2, "result": "passed"}, "passed"),
+        ({"ayes": "5", "nays": "2", "result": "approved"}, "passed"),
+        ({"ayes": 5, "nays": 2, "result": None}, "passed"),
+        ({"ayes": 5, "nays": 2, "result": ""}, "passed"),
+        ({"ayes": 2, "nays": 2, "result": "unclear"}, "failed"),
+    ],
+)
+def test_a_result_the_tally_confirms_or_fills_is_fine(vote, outcome):
+    assert p2.derive_outcome(vote) == (outcome, None)
+
+
+def test_motion_failed_on_a_winning_tally_escalates_the_answer():
+    reasons = p2.check_answer(_vote_answer(5, 2, "motion failed"), TURNS, SLUGS).needs_escalation()
+    assert any("'motion failed' is not one of" in r for r in reasons)
