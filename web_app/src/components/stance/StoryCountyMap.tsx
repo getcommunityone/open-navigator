@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import MapSkeleton, { useStateAspect } from './MapSkeleton'
 import { useQuery } from '@tanstack/react-query'
 import { useMapCardSlot } from './MapCardSlot'
-import { CARD_HOLD_MS, cardHoldDelay } from './mapCardHold'
+import { CARD_HOLD_MS } from './mapCardHold'
 import { tabBetweenMapAndCard } from './mapCardKeys'
 import { COUNTIES_ALBERS_TOPO, albersPoint, bboxOf, dotsFor, featAt, fetchTopo, toFeats } from '../../lib/dotMatrix'
 import { STATE_FIPS_TO_CODE } from '../../utils/stateFips'
@@ -554,20 +554,13 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const dims = (id: string) => Boolean(hover) && hover !== id && (over || touch || keyNav.keyed)
   const hoverFeat = hover ? grid.feats.find((f) => f.id === hover) : undefined
   const inlineVideo = keyNav.keyed || prefersStillMedia() ? 'click' : 'autoplay'
-  // The pointer entered a county. With a card up in the slot, a county that has no card of its own waits a moment before it
-  // replaces the shown one (#1715), so a mouse crossing the map to the card's button doesn't lose the card on the way.
+  // The pointer entered a county. #3057: the card moves with it at once. The 800 ms hold of #1715 kept the last county's card up
+  // while the numbers above had already moved to the new county, so a county's card could sit under another county's figures.
   const enterCounty = (id: string) => {
     if (finger.fingerNow()) return
     keepCard()
     keyNav.pointed()
-    const wait = cardHoldDelay({
-      inSlot: !!slot,
-      cardShown: !!passage,
-      same: id === hover,
-      nextHasCard: (passages ?? []).some((m) => m.evidence && (byCounty.get(id) ?? []).some((p) => norm(p.jurisdiction_name) === norm(m.jurisdiction_name))),
-    })
-    if (wait === 0) setHover(id)
-    else hideTimer.current = setTimeout(() => setHover(id), wait)
+    if (id !== hover) setHover(id)
   }
   // The town a county drills to: its town with the most meetings on record (a county government is not a town).
   const countyTown = (id: string) =>
@@ -602,7 +595,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
           startSeconds={passage.start_seconds ?? startFromUrl(passage.jump_url)}
           url={passage.jump_url ?? passage.video_url}
           speakerName={passage.speaker_display_name ?? null}
-          role={passage.speaker_display_name ? passage.speaker_role ?? null : null}
+          role={passage.speaker_role ?? null}
         >
           {passageEvidence && <p className="stance-note">{passageEvidence}</p>}
           {onDrill && hover && (

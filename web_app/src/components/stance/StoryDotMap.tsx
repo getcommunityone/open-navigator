@@ -304,7 +304,7 @@ export default function StoryDotMap({ byState, totalMeetings, stance, scopeState
           startSeconds={passage ? passage.start_seconds ?? startFromUrl(passage.jump_url) : null}
           url={passage ? passage.jump_url ?? passage.video_url : null}
           speakerName={passage?.speaker_display_name ?? null}
-          role={passage?.speaker_display_name ? passage.speaker_role ?? null : null}
+          role={passage?.speaker_role ?? null}
         >
           {/* The same action as a click on the state (#1277). */}
           <button type="button" className="map-hover-open" onClick={() => pick(hover)}>

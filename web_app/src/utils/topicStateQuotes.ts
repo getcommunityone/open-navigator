@@ -30,7 +30,7 @@ export function topicStateQuotes(newest: TopicStates['newest'] | null | undefine
       startSeconds: m.start_seconds ?? null,
       // Named only where the speaker introduced themselves on the record (#1231).
       speakerName: m.speaker_display_name ?? null,
-      role: m.speaker_display_name ? (m.speaker_role ?? null) : null,
+      role: m.speaker_role ?? null,
     })
   }
   return out
