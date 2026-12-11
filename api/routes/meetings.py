@@ -24,7 +24,8 @@ json.loads() it here.
 from __future__ import annotations
 
 import json
-from typing import Any, List, Optional
+import re
+from typing import Any, List, Literal, Optional
 
 from fastapi import APIRouter, HTTPException, Path
 from loguru import logger
@@ -197,6 +198,29 @@ class MeetingDocument(BaseModel):
     body_name: Optional[str] = None
 
 
+SummarySource = Literal["claude_pass2", "event_meeting", "openpublica"]
+
+
+class MeetingSummary(BaseModel):
+    """The one summary the meeting page shows under the video (#3090).
+
+    Picked in this order: ``claude_pass2`` (the checked Claude reading, #3076; not filled yet), else
+    ``event_meeting`` (``event_meeting.meeting_summary``, the AI summary of the recording), else ``openpublica``
+    (Open Publica's AI summary of the same recording). ``model`` and ``made_at`` are what the source recorded,
+    null when it recorded none. The whole object is null when no source has a summary: nothing is made up.
+    """
+    text: str
+    source: SummarySource
+    model: str | None = None
+    made_at: str | None = None
+
+
+class MeetingByVideo(BaseModel):
+    """The meeting page for one recording (#3090): ``/meetings/video/:videoId`` redirects to it."""
+    video_id: str
+    event_meeting_id: int
+
+
 class MeetingDetail(HeadlineFields):
     event_meeting_id: int
     c1_event_id: Optional[str] = None
@@ -215,6 +239,11 @@ class MeetingDetail(HeadlineFields):
     financial_items: List[MeetingFinancialItem] = []
     # How the meeting's AI summary was made (#1099), the same facts as the decision page's footer (#798).
     provenance: Optional[Provenance] = None
+    # The summary shown under the video (#3090); null when there is none.
+    summary: MeetingSummary | None = None
+    # What the transcript under the summary is made of: YouTube's caption cues for now; "speaker_turns" once the
+    # speaker-turn transcript is loaded (#3076, #3090 part 2).
+    transcript_kind: Literal["speaker_turns", "captions"] = "captions"
 
 
 def _meeting_iso_date(value: Any) -> Optional[str]:
@@ -235,10 +264,55 @@ _MEETING_SQL = """
         CASE WHEN COALESCE(NULLIF(event_date, ''), NULLIF(meeting_date, '')) ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}'
              THEN COALESCE(NULLIF(event_date, ''), NULLIF(meeting_date, '')) END AS meeting_date,
         video_id,
+        meeting_summary,
+        source_ai_model,
+        extracted_at,
         __MEETING_TYPE__
     FROM event_meeting
     WHERE event_meeting_id = $1
 """
+
+# Open Publica's summary of the same recording (#2191), used only when we hold no summary of our own (#3090).
+# Best-effort: meeting_openpublica may not be published.
+_MEETING_OPENPUBLICA_SUMMARY_SQL = """
+    SELECT summary
+    FROM meeting_openpublica
+    WHERE video_id = $1 AND NULLIF(btrim(summary), '') IS NOT NULL
+    ORDER BY meeting_date DESC NULLS LAST, meeting_id
+    LIMIT 1
+"""
+
+# One recording's meeting page (#3090). A few recordings sit on two event_meeting rows; the one with a summary
+# wins, then the lower id, so the redirect always lands on the same page.
+_MEETING_BY_VIDEO_SQL = """
+    SELECT event_meeting_id
+    FROM event_meeting
+    WHERE video_id = $1 AND event_meeting_id IS NOT NULL
+    ORDER BY (NULLIF(btrim(meeting_summary), '') IS NOT NULL) DESC, event_meeting_id
+    LIMIT 1
+"""
+
+_VIDEO_ID_RE = re.compile(r"^[A-Za-z0-9_-]{6,64}$")
+
+
+def pick_summary(row: Any, openpublica_summary: str | None) -> MeetingSummary | None:
+    """The summary the page shows (#3090): our own meeting summary, else Open Publica's, else None.
+
+    ``claude_pass2`` goes first once #3076 loads it (#3090 part 2).
+    """
+    get = row.get if hasattr(row, "get") else (lambda _k: None)
+    text = (get("meeting_summary") or "").strip()
+    if text:
+        return MeetingSummary(
+            text=text,
+            source="event_meeting",
+            model=(get("source_ai_model") or None),
+            made_at=_meeting_iso_date(get("extracted_at")),
+        )
+    op = (openpublica_summary or "").strip()
+    if op:
+        return MeetingSummary(text=op, source="openpublica")
+    return None
 
 # Decisions / financial items share the meeting's c1_event_id (the stable cross-
 # table meeting key), so join on that rather than the per-row analysis_id.
@@ -309,6 +383,13 @@ async def get_meeting(event_meeting_id: int = Path(..., ge=1)) -> MeetingDetail:
                     prov_row = await conn.fetchrow(_MEETING_PROVENANCE_SQL, event_meeting_id)
                 except Exception as pv_err:  # noqa: BLE001 - never fail the meeting for the footer
                     logger.warning("provenance lookup failed for meeting {}: {}", event_meeting_id, pv_err)
+                op_summary = None
+                if not (row.get("meeting_summary") or "").strip() and row["video_id"]:
+                    try:
+                        op_row = await conn.fetchrow(_MEETING_OPENPUBLICA_SUMMARY_SQL, row["video_id"])
+                        op_summary = op_row.get("summary") if op_row is not None else None
+                    except Exception as op_err:  # noqa: BLE001 - never fail the meeting for Open Publica
+                        logger.warning("Open Publica summary lookup failed for meeting {}: {}", event_meeting_id, op_err)
         except HTTPException:
             raise
         except Exception as e:  # noqa: BLE001
@@ -365,5 +446,32 @@ async def get_meeting(event_meeting_id: int = Path(..., ge=1)) -> MeetingDetail:
             provenance=build_provenance(
                 dict(prov_row) if prov_row is not None else None, video_id=row["video_id"]
             ),
+            summary=pick_summary(row, op_summary),
+            transcript_kind="captions",
             **headline_fields(row),
         ), SNIPPET_FIELDS | {"event_description"}, deep_fields=DECISION_JSON_FIELDS)
+
+
+@router.get("/by-video/{video_id}", response_model=MeetingByVideo)
+async def get_meeting_by_video(
+    video_id: str = Path(..., description="YouTube video id of the meeting recording"),
+) -> MeetingByVideo:
+    """The meeting page for one recording (#3090), so ``/meetings/video/:videoId`` can redirect to ``/meetings/:id``.
+
+    404 when no ``event_meeting`` holds the recording: the video-only page stays.
+    """
+    if not _VIDEO_ID_RE.match(video_id):
+        raise HTTPException(status_code=404, detail="No meeting page for this recording")
+    with tracer.start_as_current_span("meeting-by-video") as span:
+        span.set_attribute("meeting.video_id", video_id)
+        try:
+            pool = await get_db_pool()
+            async with pool.acquire() as conn:
+                emid = await conn.fetchval(_MEETING_BY_VIDEO_SQL, video_id)
+        except Exception as e:  # noqa: BLE001
+            span.record_exception(e)
+            logger.error("Meeting by-video lookup failed for {}: {}", video_id, e)
+            raise HTTPException(status_code=500, detail="Failed to look up the meeting")
+    if emid is None:
+        raise HTTPException(status_code=404, detail="No meeting page for this recording")
+    return MeetingByVideo(video_id=video_id, event_meeting_id=int(emid))

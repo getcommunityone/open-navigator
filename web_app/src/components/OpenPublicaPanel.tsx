@@ -10,8 +10,17 @@ import OpenPublicaTranscript from './OpenPublicaTranscript'
  * On one of our meeting pages: Open Publica's summary and transcript of the same recording (#2191; owner,
  * 2026-12-06: "it has transcripts and analysis we can use"). Renders nothing when Open Publica doesn't have it.
  * Clearly labelled as Open Publica's AI text, with their citation link.
+ *
+ * `showSummary={false}` (our meeting page, #3090): the page's own Summary section already shows the one summary (Open
+ * Publica's only when we hold none), so the panel keeps just the links, the transcript and the attribution.
  */
-export default function OpenPublicaPanel({ videoId }: { videoId: string | null | undefined }) {
+export default function OpenPublicaPanel({
+  videoId,
+  showSummary = true,
+}: {
+  videoId: string | null | undefined
+  showSummary?: boolean
+}) {
   const [openSummary, setOpenSummary] = useState(false)
   const [showTranscript, setShowTranscript] = useState(false)
   const { data } = useQuery({
@@ -42,7 +51,7 @@ export default function OpenPublicaPanel({ videoId }: { videoId: string | null |
           </a>
         </div>
       </div>
-      {data.summary && (
+      {showSummary && data.summary && (
         <div>
           <button
             type="button"

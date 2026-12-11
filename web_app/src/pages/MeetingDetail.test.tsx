@@ -1,0 +1,94 @@
+import type { ReactNode } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { describe, expect, it, vi } from 'vitest'
+import MeetingDetail from './MeetingDetail'
+
+vi.mock('../lib/api', () => ({ default: { get: vi.fn() } }))
+// The player draws whatever the page puts under the video, so the test can see where the summary lands.
+vi.mock('../components/MeetingPlayer', () => ({
+  default: ({ belowVideo }: { belowVideo?: ReactNode }) => (
+    <div data-testid="player">
+      <div data-testid="video" />
+      {belowVideo}
+    </div>
+  ),
+}))
+vi.mock('../components/OpenPublicaPanel', () => ({ default: () => null }))
+// The PDF viewer loads pdf.js, which needs a newer Node than CI's; the page only needs it on a click.
+vi.mock('../components/DocumentViewer', () => ({ default: () => null }))
+
+// Shaped like GET /api/meeting/4292 on the local warehouse: a summary, a headline and no decisions (#3114 review).
+const BASE = {
+  event_meeting_id: 4292,
+  body_name: 'City Council',
+  jurisdiction_name: 'Example City',
+  state: 'Alabama',
+  state_code: 'AL',
+  meeting_date: '2026-05-01',
+  video_id: 'abcdefghijk',
+  documents: [],
+  decisions: [],
+  financial_items: [],
+  headline_title: 'Council weighs the parks levy',
+  headline_summary: 'Members discussed a parks levy and a road contract.',
+  headline_decisions: [{ headline: 'Road contract', outcome: 'approved' }],
+  headline_source: 'ai_headline' as const,
+}
+const SUMMARY = {
+  text: 'The council heard the parks levy and approved the road contract.',
+  source: 'event_meeting' as const,
+  model: 'gemini-2.5-flash-lite',
+  made_at: '2026-05-27T22:01:18',
+}
+
+function render(data: object) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  qc.setQueryData(['meeting', '4292'], data)
+  return renderToStaticMarkup(
+    <QueryClientProvider client={qc}>
+      <MemoryRouter initialEntries={['/meetings/4292']}>
+        <Routes>
+          <Route path="/meetings/:id" element={<MeetingDetail />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+const count = (html: string, needle: string) => html.split(needle).length - 1
+
+describe('MeetingDetail shows exactly one summary, under the video (#3090, #3114 review)', () => {
+  it('a meeting with both a summary and an AI headline shows only the summary', () => {
+    const html = render({ ...BASE, summary: SUMMARY })
+    expect(count(html, 'data-testid="meeting-summary"')).toBe(1)
+    expect(html).toContain(SUMMARY.text)
+    expect(html).not.toContain(BASE.headline_title)
+    expect(html).not.toContain(BASE.headline_summary)
+    expect(html).not.toContain('data-testid="headline-summary"')
+    // Nothing summary-like sits above the video.
+    expect(html.indexOf('data-testid="video"')).toBeLessThan(html.indexOf('data-testid="meeting-summary"'))
+  })
+
+  it('a meeting with only an AI headline shows it in the Summary section under the video', () => {
+    const html = render({ ...BASE, summary: null })
+    expect(count(html, 'data-testid="meeting-summary"')).toBe(1)
+    expect(html).not.toContain('data-testid="headline-summary"')
+    expect(html).toContain('data-summary-source="ai_headline"')
+    expect(count(html, BASE.headline_title)).toBe(1)
+    expect(html).toContain('Road contract')
+    expect(html).not.toContain('No summary yet')
+    expect(html.indexOf('data-testid="video"')).toBeLessThan(html.indexOf(BASE.headline_title))
+  })
+
+  it('a meeting with analysed decisions keeps the headline off, as before (#1846)', () => {
+    const html = render({
+      ...BASE,
+      summary: null,
+      decisions: [{ event_decision_id: 'd1', headline: 'Approved the budget', outcome: 'approved' }],
+    })
+    expect(html).not.toContain(BASE.headline_title)
+    expect(html).toContain('No summary yet')
+  })
+})
