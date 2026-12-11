@@ -289,3 +289,6 @@ line.sc-track { stroke: var(--rule); stroke-width: 2; stroke-linecap: round; }
 .news-meta { display: block; font-size: var(--t-label, 13px); color: var(--ink-2); margin-bottom: 2px; }
 .news-link { color: var(--ink); font-size: 14px; line-height: 1.35; text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
 .news-link:hover { color: var(--accent, var(--ink)); }
+/* #3199: a pasted story's headline is text; its search link is separate and labelled, never the article. */
+span.news-link { text-decoration: none; }
+.news-search { font-size: var(--t-label, 13px); color: var(--ink-2); text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }

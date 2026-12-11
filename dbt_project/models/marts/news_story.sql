@@ -26,6 +26,16 @@
 
     jurisdiction_id: the place the headline names (news_item_jurisdiction.named_in_title), else null (national).
     When a headline names several, the lowest jurisdiction_id is kept so the grain holds.
+
+    Pasted stories (#3199): a person pastes Google News results on /admin/news-refresh and keeps the stories that are
+    about the topic (stg_news_paste_story). They skip gates 1 and 2 (a person chose them for the topic; match_text is
+    the topic word when the headline has one, else null) but pass news_gate like every other row. Their link is a
+    search for the exact headline (url_kind 'search'), never presented as the article; news_item_id is null and
+    paste_story_id names the pasted row. Their place was matched by code rules in the admin API (null = state-level).
+    source is 'paste' for them and the feed's name (news_item.source) for the rest.
+
+    De-duplication: one row per topic, publisher and normalised headline (lowercase letters and digits). A feed row
+    wins over a pasted one (it holds the publisher's own link), then the newest story_at.
 */
 
 with screened as (
@@ -77,21 +87,74 @@ place as (
     order by nj.news_item_id, nj.jurisdiction_id
 ),
 
-candidates as (
+feed as (
     select
         md5(m.news_item_id || '|' || m.topic_slug)::text   as news_story_id,
         m.news_item_id::text                                as news_item_id,
+        null::text                                          as paste_story_id,
+        p.source::text                                      as source,
         m.topic_slug::text                                  as topic_slug,
         p.title::text                                       as title,
         m.match_text::text                                  as match_text,
         p.url::text                                         as url,
+        'article'::text                                     as url_kind,
         p.publisher::text                                   as publisher,
         p.story_at::timestamptz                             as story_at,
+        (case when p.published_at is not null then 'exact' else 'about' end)::text as story_at_precision,
         place.state_code::text                              as state_code,
-        place.jurisdiction_id::text                         as jurisdiction_id
+        place.jurisdiction_id::text                         as jurisdiction_id,
+        1                                                   as source_rank
     from matched as m
     join passed as p on p.news_item_id = m.news_item_id
     left join place on place.news_item_id = m.news_item_id
+),
+
+pasted as (
+    select distinct on (ps.paste_story_id)
+        md5('paste|' || ps.paste_story_id)::text            as news_story_id,
+        null::text                                          as news_item_id,
+        ps.paste_story_id::text                             as paste_story_id,
+        'paste'::text                                       as source,
+        ps.topic_slug::text                                 as topic_slug,
+        ps.title::text                                      as title,
+        substring(ps.title from '(?i)\m' || kw.keyword_re || '\M')::text as match_text,
+        ps.url::text                                        as url,
+        ps.url_kind::text                                   as url_kind,
+        ps.publisher::text                                  as publisher,
+        ps.story_at::timestamptz                            as story_at,
+        ps.story_at_precision::text                         as story_at_precision,
+        ps.state_code::text                                 as state_code,
+        j.jurisdiction_id::text                             as jurisdiction_id,
+        2                                                   as source_rank
+    from {{ ref('stg_news_paste_story') }} as ps
+    join {{ ref('curated_topics') }} as t on t.query_id = ps.topic_slug
+    left join {{ ref('jurisdictions') }} as j on j.jurisdiction_id = ps.jurisdiction_id
+    left join keywords as kw
+        on kw.topic_slug = ps.topic_slug and ps.title ~* ('\m' || kw.keyword_re || '\M')
+    order by ps.paste_story_id, length(kw.keyword) desc nulls last
+),
+
+unioned as (
+    select * from feed
+    union all
+    select * from pasted
+),
+
+candidates as (
+    select distinct on (
+        u.topic_slug,
+        trim(regexp_replace(lower(coalesce(u.publisher, '')), '[^a-z0-9]+', ' ', 'g')),
+        trim(regexp_replace(lower(u.title), '[^a-z0-9]+', ' ', 'g'))
+    )
+        u.*
+    from unioned as u
+    order by
+        u.topic_slug,
+        trim(regexp_replace(lower(coalesce(u.publisher, '')), '[^a-z0-9]+', ' ', 'g')),
+        trim(regexp_replace(lower(u.title), '[^a-z0-9]+', ' ', 'g')),
+        u.source_rank,
+        u.story_at desc nulls last,
+        u.news_story_id
 ),
 
 gated as (
@@ -100,7 +163,7 @@ gated as (
 
 select
     c.news_story_id, c.news_item_id, c.topic_slug, c.title, c.match_text, c.url, c.publisher, c.story_at,
-    c.state_code, c.jurisdiction_id
+    c.state_code, c.jurisdiction_id, c.source, c.url_kind, c.story_at_precision, c.paste_story_id
 from candidates as c
 join gated as g on g.news_story_id = c.news_story_id
 where not (g.f_url or g.f_term or g.f_name or g.f_initial or g.f_caps or g.f_school)

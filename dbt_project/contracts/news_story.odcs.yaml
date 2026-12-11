@@ -19,8 +19,8 @@ schema:
   name: news_story
   physicalName: public.news_story
   logicalType: object
-  description: The news stories the "In the news" block may show (#1834), one row per news item and curated topic. Headlines only. A row exists only when Jev's headline screen says a local government body acted and the headline contains one of the topic's keywords (gates 1 and 2); the API applies the private-name gate (gate 3) when it serves. jurisdiction_id is the place the headline names, null for a story with no named place.
-  dataGranularityDescription: One row per news item and curated topic.
+  description: 'The news stories the "In the news" block may show (#1834), one row per story and curated topic, de-duplicated on topic, publisher and normalised headline. Headlines only. Feed rows (source = the feed''s name) exist only when Jev''s headline screen says a local government body acted and the headline contains one of the topic''s keywords (gates 1 and 2). Pasted rows (source ''paste'', #3199) are stories a person kept from a Google News search on /admin/news-refresh; their link is a search for the headline (url_kind ''search''). Every row passes news_gate, and the API applies the private-name gate (gate 3) again when it serves. jurisdiction_id is the place the story names, null for a state-level or national story.'
+  dataGranularityDescription: One row per story and curated topic, de-duplicated on topic, publisher and normalised headline.
   properties:
   - id: news_story_id
     name: news_story_id
@@ -46,8 +46,7 @@ schema:
     name: news_item_id
     logicalType: string
     physicalType: text
-    description: FK to news_item.
-    required: true
+    description: FK to news_item; null for a pasted story (source 'paste').
   - id: topic_slug
     name: topic_slug
     logicalType: string
@@ -64,13 +63,12 @@ schema:
     name: match_text
     logicalType: string
     physicalType: text
-    description: The topic keyword found in the title, in the title's own spelling.
-    required: true
+    description: The topic keyword found in the title, in the title's own spelling. Always set for feed rows; null for a pasted story whose headline has no topic word (the person filed it under the topic).
   - id: url
     name: url
     logicalType: string
     physicalType: text
-    description: The publisher's link.
+    description: The publisher's link (url_kind 'article'), or a search for the exact headline (url_kind 'search').
     required: true
   - id: publisher
     name: publisher
@@ -80,7 +78,7 @@ schema:
     name: story_at
     logicalType: timestamp
     physicalType: timestamptz
-    description: 'news_item.story_at: published_at, else first_seen_at.'
+    description: 'Feed rows: news_item.story_at (published_at, else first_seen_at). Pasted rows: counted back from the paste for a relative age ("3 weeks ago"), else the printed day; null when the paste was cut off before the age.'
   - id: state_code
     name: state_code
     logicalType: string
@@ -94,3 +92,57 @@ schema:
     relationships:
     - type: foreignKey
       to: jurisdictions.odcs.yaml#/schema/jurisdictions/properties/jurisdiction_id
+  - id: source
+    name: source
+    logicalType: string
+    physicalType: text
+    description: '''paste'' for a story a person pasted (#3199); else the feed that found it (news_item.source).'
+    required: true
+    quality:
+    - type: library
+      metric: nullValues
+      mustBe: 0
+      dimension: completeness
+      severity: error
+  - id: url_kind
+    name: url_kind
+    logicalType: string
+    physicalType: text
+    description: '''article'' (the publisher''s page) or ''search'' (a search for the headline, never shown as the article).'
+    required: true
+    quality:
+    - type: library
+      metric: nullValues
+      mustBe: 0
+      dimension: completeness
+      severity: error
+    - type: library
+      metric: invalidValues
+      arguments:
+        validValues:
+        - article
+        - search
+      mustBe: 0
+      dimension: conformity
+      severity: error
+  - id: story_at_precision
+    name: story_at_precision
+    logicalType: string
+    physicalType: text
+    description: '''exact'' (a published time), ''day'' (a printed date) or ''about'' (a relative age, or first seen); null when story_at is null.'
+    quality:
+    - type: library
+      metric: invalidValues
+      arguments:
+        validValues:
+        - exact
+        - day
+        - about
+      mustBe: 0
+      dimension: conformity
+      severity: error
+  - id: paste_story_id
+    name: paste_story_id
+    logicalType: string
+    physicalType: text
+    description: 'The pasted row (stg_news_paste_story / bronze.bronze_news_paste_story) for source ''paste''; null for feed rows. Checked by a relationships test: the staging model is a view, which a Postgres foreign key cannot target.'

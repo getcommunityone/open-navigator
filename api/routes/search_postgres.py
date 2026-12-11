@@ -3924,7 +3924,7 @@ async def news_matches(
         order = "s.story_at DESC NULLS LAST"
     cap = _p(NEWS_CANDIDATE_CAP)
     sql = f"""
-        SELECT s.news_story_id, s.news_item_id, s.topic_slug, s.title, s.url, s.publisher, s.story_at,
+        SELECT s.news_story_id, s.news_item_id, s.topic_slug, s.title, s.url, s.url_kind, s.publisher, s.story_at,
                s.state_code, s.jurisdiction_id, j.name AS jurisdiction_name, {snippet} AS snippet
         FROM news_story s
         LEFT JOIN jurisdictions j ON j.jurisdiction_id = s.jurisdiction_id
@@ -3971,7 +3971,10 @@ async def search_news_pg(
         results.append(SearchResult(
             result_type='news',
             title=re.sub(r"</?mark>", "", r["title"] or "", flags=re.IGNORECASE),
-            subtitle=" • ".join(p for p in (publisher, date_str, place) if p),
+            # #3199: a pasted story's link is a search for its headline, never presented as the article.
+            subtitle=" • ".join(
+                p for p in (publisher, date_str, place, "link searches for the headline" if r.get("url_kind") == "search" else None) if p
+            ),
             description=r.get("snippet") or r["title"] or '',
             url=r["url"],
             score=1.0,
@@ -3983,6 +3986,7 @@ async def search_news_pg(
                 'jurisdiction': r.get('jurisdiction_name'),
                 'jurisdiction_id': r.get('jurisdiction_id'),
                 'topic_slug': r.get('topic_slug'),
+                'url_kind': r.get('url_kind') or 'article',
             },
         ))
     logger.info(f"PostgreSQL news search: {len(results)} results")

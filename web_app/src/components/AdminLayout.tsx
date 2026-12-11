@@ -6,6 +6,7 @@ import {
   ADMIN_DATA_REQUESTS,
   ADMIN_LIGHTHOUSE_REPORT,
   ADMIN_MEETING_KINDS,
+  ADMIN_NEWS_REFRESH,
   ADMIN_READ_REVIEW,
   ADMIN_WEBSITE_LOOKUP,
 } from '../utils/adminPaths'
@@ -151,6 +152,13 @@ export default function AdminLayout() {
               className={({ isActive }) => `${tabCls({ isActive })} shrink-0 whitespace-nowrap`}
             >
               Website lookup
+            </NavLink>
+            <NavLink
+              to={ADMIN_NEWS_REFRESH}
+              end
+              className={({ isActive }) => `${tabCls({ isActive })} shrink-0 whitespace-nowrap`}
+            >
+              News refresh
             </NavLink>
             <NavLink
               to={ADMIN_LIGHTHOUSE_REPORT}

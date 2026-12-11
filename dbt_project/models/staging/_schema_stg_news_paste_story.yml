@@ -1,0 +1,49 @@
+version: 2
+
+models:
+  - name: stg_news_paste_story
+    description: >
+      Stories a person pasted from Google News on /admin/news-refresh (#3199), one row per paste_story_id, typed, with
+      the de-duplication keys news_story uses. Design: web_docs/docs/development/news-paste-refresh.md.
+    columns:
+      - name: paste_story_id
+        description: "Primary key: md5(topic | publisher | headline), normalised."
+        data_tests: [unique, not_null]
+      - name: paste_id
+        description: "FK to bronze.bronze_news_paste (the paste kept whole)."
+        data_tests: [not_null]
+      - name: topic_slug
+        description: "curated_topics.query_id the person filed the paste under."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('curated_topics')
+                field: query_id
+      - name: state_code
+        description: "2-letter state the person searched."
+        data_tests: [not_null]
+      - name: title
+        description: "The headline as pasted."
+        data_tests: [not_null]
+      - name: story_at
+        description: "Counted back from the paste for a relative age, else the printed day; null when cut off."
+      - name: story_at_precision
+        description: "'about' (relative age) or 'day' (printed date); null when story_at is null."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['about', 'day']
+      - name: jurisdiction_id
+        description: "The county, city or town named in the headline or snippet (code rules); null for state-level."
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: url_kind
+        description: "Always 'search': the link searches for the headline."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['search']

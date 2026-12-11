@@ -5,10 +5,13 @@ version: 2
 models:
   - name: news_story
     description: >
-      The news stories the "In the news" block may show (#1834), one row per news item and curated topic.
-      Headlines only. A row exists only when Jev's headline screen says a local government body acted and the
-      headline contains one of the topic's keywords (gates 1 and 2); the API applies the private-name gate (gate 3)
-      when it serves. jurisdiction_id is the place the headline names, null for a story with no named place.
+      The news stories the "In the news" block may show (#1834), one row per story and curated topic, de-duplicated
+      on topic, publisher and normalised headline. Headlines only. Feed rows (source = the feed's name) exist only when
+      Jev's headline screen says a local government body acted and the headline contains one of the topic's keywords
+      (gates 1 and 2). Pasted rows (source 'paste', #3199) are stories a person kept from a Google News search on
+      /admin/news-refresh; their link is a search for the headline (url_kind 'search'). Every row passes news_gate,
+      and the API applies the private-name gate (gate 3) again when it serves. jurisdiction_id is the place the
+      story names, null for a state-level or national story.
     config:
       materialized: table
       on_schema_change: fail
@@ -33,10 +36,8 @@ models:
           - type: primary_key
         data_tests: [unique, not_null]
       - name: news_item_id
-        description: "FK to news_item."
+        description: "FK to news_item; null for a pasted story (source 'paste')."
         data_type: text
-        constraints:
-          - type: not_null
         data_tests:
           - relationships:
               arguments:
@@ -58,24 +59,26 @@ models:
         constraints:
           - type: not_null
       - name: match_text
-        description: "The topic keyword found in the title, in the title's own spelling."
+        description: >
+          The topic keyword found in the title, in the title's own spelling. Always set for feed rows; null for a
+          pasted story whose headline has no topic word (the person filed it under the topic).
         data_type: text
-        constraints:
-          - type: not_null
         data_tests:
           - dbt_utils.expression_is_true:
               arguments:
                 # A column-level test puts the column first: "match_text <expression>".
-                expression: "is not null and lower(title) like '%' || lower(match_text) || '%'"
+                expression: "is null or lower(title) like '%' || lower(match_text) || '%'"
       - name: url
-        description: "The publisher's link."
+        description: "The publisher's link (url_kind 'article'), or a search for the exact headline (url_kind 'search')."
         data_type: text
         constraints:
           - type: not_null
       - name: publisher
         data_type: text
       - name: story_at
-        description: "news_item.story_at: published_at, else first_seen_at."
+        description: >
+          Feed rows: news_item.story_at (published_at, else first_seen_at). Pasted rows: counted back from the paste
+          for a relative age ("3 weeks ago"), else the printed day; null when the paste was cut off before the age.
         data_type: timestamptz
       - name: state_code
         description: "State of the place the headline names; null when it names none (national)."
@@ -88,3 +91,36 @@ models:
               arguments:
                 to: ref('jurisdictions')
                 field: jurisdiction_id
+      - name: source
+        description: "'paste' for a story a person pasted (#3199); else the feed that found it (news_item.source)."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests: [not_null]
+      - name: url_kind
+        description: "'article' (the publisher's page) or 'search' (a search for the headline, never shown as the article)."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['article', 'search']
+      - name: story_at_precision
+        description: "'exact' (a published time), 'day' (a printed date) or 'about' (a relative age, or first seen); null when story_at is null."
+        data_type: text
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['exact', 'day', 'about']
+      - name: paste_story_id
+        description: >
+          The pasted row (stg_news_paste_story / bronze.bronze_news_paste_story) for source 'paste'; null for feed rows.
+          Checked by a relationships test: the staging model is a view, which a Postgres foreign key cannot target.
+        data_type: text
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_news_paste_story')
+                field: paste_story_id

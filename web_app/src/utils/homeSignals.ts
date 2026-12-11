@@ -28,7 +28,9 @@ export function newsCardLine(d: NewsResponse | undefined, subject: string, label
   const dated = d.items.filter((i) => i.story_at).sort((a, b) => (b.story_at as string).localeCompare(a.story_at as string))
   const newest = dated[0] ?? d.items[0]
   if (!newest) return `${d.total === 1 ? 'Story' : 'Stories'} on ${subject}.`
-  const when = newest.story_at && !Number.isNaN(Date.parse(newest.story_at)) ? DATE.format(new Date(newest.story_at)) : null
+  const day = newest.story_at && !Number.isNaN(Date.parse(newest.story_at)) ? DATE.format(new Date(newest.story_at)) : null
+  // #3199: a date counted back from a pasted "3 days ago" is approximate.
+  const when = day && newest.story_at_precision === 'about' ? `about ${day}` : day
   const who = [newest.publisher, when].filter(Boolean).join(' · ')
   return who ? `Newest: ${who}` : `${d.total === 1 ? 'Story' : 'Stories'} on ${subject}.`
 }

@@ -14,12 +14,16 @@ interface Props {
   scopeLabel: string
 }
 
-/** "Dec 1, 2026" from an ISO timestamp, or null. Read in UTC so the day does not move with the reader's zone. */
-export function newsDate(iso: string | null | undefined): string | null {
+/**
+ * "Dec 1, 2026" from an ISO timestamp, or null. Read in UTC so the day does not move with the reader's zone. A date
+ * counted back from a relative age ("3 weeks ago", precision 'about', #3199) reads "about Dec 1, 2026".
+ */
+export function newsDate(iso: string | null | undefined, precision?: string | null): string | null {
   if (!iso) return null
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return null
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+  const day = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+  return precision === 'about' ? `about ${day}` : day
 }
 
 interface ViewProps {
@@ -51,9 +55,22 @@ export function NewsBlockView({ scopeLabel, status, items }: ViewProps) {
   return wrap(
     <ul className="news-list">
       {shown.map((n) => {
-        const when = newsDate(n.story_at)
+        const when = newsDate(n.story_at, n.story_at_precision)
+        // #3199: a pasted story has no article link yet, only a search for its headline. The headline is plain text and
+        // the search is its own, labelled link, so it is never presented as the article.
+        if (n.url_kind === 'search') {
+          return (
+            <li key={n.news_story_id}>
+              <span className="news-meta">{[n.publisher, when].filter(Boolean).join(' · ')}</span>
+              <span className="news-link">{highlightSnippet(n.title_marked)}</span>{' '}
+              <a className="news-search" href={n.url} target="_blank" rel="noopener noreferrer">
+                Search for this story ↗
+              </a>
+            </li>
+          )
+        }
         return (
-          <li key={n.news_item_id}>
+          <li key={n.news_story_id}>
             <span className="news-meta">{[n.publisher, when].filter(Boolean).join(' · ')}</span>
             <a className="news-link" href={n.url} target="_blank" rel="noopener noreferrer">
               {highlightSnippet(n.title_marked)}
