@@ -333,5 +333,5 @@ Locations layer (#2792): with Data center locations on, a drilled state draws it
 (`LOCATIONS_COUNTY_FILL`, the same grey as the meetings ramp's plain row) under the sites, never the comment colours. The
 key names every mark drawn, the numbered group circle included (`CLUSTER_KEY`, shown only when sites are grouped). The three
 statuses differ by shape and outline, not by new hues. Where the card's count (`/api/data-centers/sites`) is higher than the
-sites drawn (`/site-points`), one line under the map says how many have no map location; with either count missing it says
+sites drawn (`/site-points`), one line under the map says how many aren't shown on the map (no map point, or not published); with either count missing it says
 nothing. National state circles that touch are moved apart (`spreadBubbles`).

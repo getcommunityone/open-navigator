@@ -21,9 +21,9 @@ describe('#2792 locations layer', () => {
     expect(siteLayerKey(far, 5).some((k) => k.key === 'site-cluster')).toBe(false)
   })
 
-  it('says how many sites have no map location, from real counts only', () => {
-    expect(noMapLocationLine('Alabama', 28, 26)).toBe("2 of Alabama's 28 sites have no map location.")
-    expect(noMapLocationLine('Alabama', 28, 27)).toBe("1 of Alabama's 28 sites has no map location.")
+  it('says how many sites are not shown on the map, from real counts only', () => {
+    expect(noMapLocationLine('Alabama', 28, 26)).toBe("2 of Alabama's 28 sites aren't shown on the map.")
+    expect(noMapLocationLine('Alabama', 28, 27)).toBe("1 of Alabama's 28 sites isn't shown on the map.")
     expect(noMapLocationLine('Alabama', 26, 26)).toBeNull()
     expect(noMapLocationLine('Alabama', null, 26)).toBeNull()
     expect(noMapLocationLine('Alabama', 28, undefined)).toBeNull()

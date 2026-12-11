@@ -441,7 +441,7 @@ export function noMapLocationLine(place: string, cardCount: number | null | unde
   const missing = cardCount - drawnCount
   if (missing <= 0 || cardCount <= 0) return null
   const n = (v: number) => v.toLocaleString('en-US')
-  return `${n(missing)} of ${place}'s ${n(cardCount)} sites ${missing === 1 ? 'has' : 'have'} no map location.`
+  return `${n(missing)} of ${place}'s ${n(cardCount)} sites ${missing === 1 ? "isn't" : "aren't"} shown on the map.`
 }
 
 /**

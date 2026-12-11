@@ -286,7 +286,7 @@ export default function HomeShapeMap(p: Props) {
     enabled: Boolean(p.siteLayer),
     select: (d) => drawableSites(d.items),
   })
-  // #2792: the card's own count (same query key as the home card), to say how many sites have no map location.
+  // #2792: the card's own count (same query key as the home card), to say how many sites aren't shown on the map.
   const cardSites = useQuery({
     queryKey: ['data-center-sites-count', mapState ?? ''],
     queryFn: () => fetchDataCenterSites({ state: mapState ?? undefined, limit: 1 }),
