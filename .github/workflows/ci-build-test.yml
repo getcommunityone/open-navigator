@@ -162,7 +162,7 @@ jobs:
 
   # Test 5: API contract types (OpenAPI -> TypeScript)
   # Regenerates web_app/src/lib/api.types.ts from the live FastAPI schema
-  # (api.app:app) and type-checks the *regenerated* file against the frontend
+  # (api.main:app) and type-checks the *regenerated* file against the frontend
   # consumers. A backend contract change that would break a typed call site
   # (wrong path, missing field, renamed param) fails CI here rather than at
   # runtime. The committed api.types.ts is a snapshot for local DX/IDE; refresh
@@ -193,7 +193,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
           # Mirror backend-test: local workspace packages import as top-level modules.
-          # ingestion included so export_openapi.py -> api.app import resolves.
+          # ingestion included so export_openapi.py -> api.main import resolves.
           # llm included so the meeting_comparison route's `llm.gemini.*` import resolves.
           pip install --no-deps -e packages/core -e packages/core-lib -e packages/datamodels -e packages/agents -e packages/ingestion -e packages/llm
 
