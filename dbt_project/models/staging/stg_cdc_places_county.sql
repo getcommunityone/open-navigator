@@ -26,3 +26,5 @@ select
     source_url::text                               as source_url,
     fetched_at::timestamp                          as fetched_at
 from {{ source('bronze', 'bronze_cdc_places_county') }}
+-- One release at a time: a second release loaded into bronze must not duplicate (measure, county) downstream.
+where release = (select max(release) from {{ source('bronze', 'bronze_cdc_places_county') }})

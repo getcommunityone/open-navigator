@@ -108,6 +108,10 @@ comparable). A 2026 HTOPS cycle with a state figure for any topic does not exist
 - **Finest level, one scale.** A county measure draws every US county nationally and the state's counties on a drilled
   state; a state measure draws states, and a drilled state keeps its shade with "This survey isn't reported by county."
   The colour scale is always the whole country's range, so an area keeps its shade when the reader drills in.
+- **Connecticut.** CDC PLACES reports Connecticut's 9 planning regions (091xx), which match `jurisdictions`, but the map's
+  county shapes (us-atlas v3) are its 8 legacy counties (090xx). Planning regions don't nest in counties, so nothing is
+  blended: Connecticut's counties stay plain and the hover says "Not available: Connecticut reports by planning region
+  since 2022", as the census map does (#71).
 - **Plain words.** The title names where the share is highest ("Starr County, Texas has the largest share of adults
   without health insurance: 43.5%"). The source line under the map says how old the data is ("data from Aug 20 to Sep
   16, 2024"). Publisher, definition, population, the modelled-estimate note and the citation sit behind the ⓘ.

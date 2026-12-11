@@ -1,6 +1,7 @@
 import type { LegendItem } from '../chart/ChartFrame'
 import type { SurveyArea, SurveyMeasure } from '../../api/topics'
 import { COUNTY_LIGHT } from '../home/shapeMeasure'
+import { CT_PLANNING_REGION_UNAVAILABLE_TEXT, isConnecticutPlanningRegionGap } from '../../utils/censusMapTransforms'
 
 /**
  * The Survey option's colours (#3112). One hue, light to dark on the measure's value, never green and red (a survey
@@ -127,8 +128,11 @@ export function surveyLegend(m: SurveyMeasure, range: { min: number; max: number
 }
 
 /** One area's hover or tap line: name, value with %, and the 95% interval where the source gives one. */
-export function areaReadout(a: SurveyArea | null, fallbackName: string): string {
+export function areaReadout(a: SurveyArea | null, fallbackName: string, fips?: string): string {
   const name = a ? areaName(a) : fallbackName
+  // The county shapes are Connecticut's legacy counties; the survey reports its planning regions, which don't nest in them.
+  if ((!a || a.value_pct == null) && fips && fips.length === 5 && isConnecticutPlanningRegionGap(fips, null))
+    return `${name}: ${CT_PLANNING_REGION_UNAVAILABLE_TEXT}`
   if (!a || a.value_pct == null) return `${name}: no survey estimate`
   const ci = a.ci_low != null && a.ci_high != null ? ` (95% interval ${fmtPct(a.ci_low)} to ${fmtPct(a.ci_high)})` : ''
   return `${name}: ${fmtPct(a.value_pct)}${ci}`

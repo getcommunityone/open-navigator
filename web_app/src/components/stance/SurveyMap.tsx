@@ -54,7 +54,7 @@ export function SurveyMapFrame({ data, stateCode, feats, controls, labelledBy, o
   }, [stateCode, feats])
   const featName = (id: string) => feats.find((f) => f.id === id)?.name ?? ''
   const shownArea = active ? byFips.get(active) ?? null : null
-  const readout = active ? areaReadout(shownArea, featName(active) || stateName || 'This area') : 'Hover or tap an area for its value.'
+  const readout = active ? areaReadout(shownArea, featName(active) || stateName || 'This area', level === 'county' ? active : undefined) : 'Hover or tap an area for its value.'
   const pickCode = !stateCode && active ? STATE_FIPS_TO_CODE[active.slice(0, 2)] ?? null : null
   const title = (
     <>

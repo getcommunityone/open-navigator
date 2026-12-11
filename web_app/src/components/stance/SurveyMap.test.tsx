@@ -105,4 +105,8 @@ describe('survey helpers', () => {
   it('title falls back to a plain description with no estimates', () => {
     expect(surveyTitle(measure(), [], null)).toBe('Adults without health insurance: no survey estimate for the country')
   })
+  it('explains a Connecticut county with no estimate: the survey reports planning regions', () => {
+    expect(areaReadout(null, 'Hartford', '09003')).toBe('Hartford: Not available: Connecticut reports by planning region since 2022')
+    expect(areaReadout(null, 'Autauga', '01001')).toBe('Autauga: no survey estimate')
+  })
 })
