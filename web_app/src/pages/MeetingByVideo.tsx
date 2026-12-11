@@ -1,9 +1,10 @@
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeftIcon, BuildingLibraryIcon } from '@heroicons/react/24/outline'
 import MeetingPlayer from '../components/MeetingPlayer'
 import OpenPublicaPanel from '../components/OpenPublicaPanel'
 import { useQuery } from '@tanstack/react-query'
-import { fetchOpenPublicaByVideo } from '../api/openpublica'
+import { fetchMeetingByVideo, fetchOpenPublicaByVideo } from '../api/openpublica'
+import { resolvedMeetingPath } from '../lib/meetingHref'
 import { parseTimestamp } from '../lib/timestamp'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
 
@@ -23,9 +24,21 @@ export default function MeetingByVideo() {
     staleTime: 10 * 60 * 1000,
     retry: false,
   })
+  // An analyzed meeting has its own page with the headline, votes and sides: go there, at the quoted moment (#3069).
+  const { data: ref, isLoading: refLoading } = useQuery({
+    queryKey: ['meeting-by-video', videoId],
+    queryFn: () => fetchMeetingByVideo(videoId),
+    enabled: Boolean(videoId),
+    staleTime: 10 * 60 * 1000,
+    retry: false,
+  })
   const title = op?.title || 'Meeting recording'
   useDocumentTitle(title)
   const caption = [op?.body_name, op?.meeting_date].filter(Boolean).join(' · ')
+
+  const analyzed = ref?.event_meeting_id != null ? resolvedMeetingPath(ref, sp.get('t')) : undefined
+  if (analyzed) return <Navigate replace to={analyzed} />
+  if (refLoading) return <div className="min-h-screen page-bg py-8" data-testid="meeting-resolving" />
 
   return (
     <div className="min-h-screen page-bg py-8">

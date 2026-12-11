@@ -64,6 +64,7 @@ import DecisionDetail from './pages/DecisionDetail'
 import MeetingDetail from './pages/MeetingDetail'
 import OpenPublicaMeeting from './pages/OpenPublicaMeeting'
 import MeetingByVideo from './pages/MeetingByVideo'
+import MeetingRecording from './pages/MeetingRecording'
 import BodyDetail from './pages/BodyDetail'
 import MeetingDocuments from './pages/MeetingDocuments'
 import MeetingCompare from './pages/MeetingCompare'
@@ -350,6 +351,8 @@ function App() {
         <Route path="meetings/openpublica/:meetingId" element={<OpenPublicaMeeting />} />
         {/* A recording with no analyzed meeting: video on top, whatever summary we hold below (#3069). */}
         <Route path="meetings/video/:videoId" element={<MeetingByVideo />} />
+        {/* An Open Publica recording known only by its archive.org file: resolve to the meeting page (#3069). */}
+        <Route path="meetings/recording" element={<MeetingRecording />} />
         <Route path="bodies/:bodyId" element={<BodyDetail />} />
         <Route path="jurisdiction/:jurisdictionId/meetings" element={<MeetingDocuments />} />
         <Route

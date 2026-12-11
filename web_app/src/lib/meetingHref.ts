@@ -19,6 +19,17 @@ export interface MeetingRef {
 
 const withT = (path: string, s?: number | null) => (s != null && Number.isFinite(s) && s > 0 ? `${path}?t=${Math.floor(s)}` : path)
 
+const OP_PAGE = /^https?:\/\/(?:www\.)?openpublica\.com\/meetings\/([A-Za-z0-9_-]+)\/?(?:[?#].*)?$/
+const OP_ARCHIVE = /^https?:\/\/archive\.org\/download\/openpublica-/
+
+/** An Open Publica meeting page URL becomes our page; their archive.org recording goes to a resolver page that finds the meeting. */
+function openPublicaMeetingPath(url: string): string | undefined {
+  const page = OP_PAGE.exec(url)
+  if (page) return `/meetings/openpublica/${encodeURIComponent(page[1])}`
+  if (OP_ARCHIVE.test(url)) return `/meetings/recording?u=${encodeURIComponent(url)}`
+  return undefined
+}
+
 /** The in-app href of a meeting, or undefined when we hold neither an id nor a recording for it. */
 export function meetingPageHref(r: MeetingRef): string | undefined {
   if (r.url && r.url.startsWith('/') && !r.url.startsWith('//')) return r.url
@@ -27,6 +38,9 @@ export function meetingPageHref(r: MeetingRef): string | undefined {
     const id = r.videoId.slice('openpublica:'.length)
     if (id) return `/meetings/openpublica/${encodeURIComponent(id)}`
   }
+  // Open Publica rows are served as their openpublica.com page or the archive.org MP4 of the recording (#3069).
+  const op = r.url ? openPublicaMeetingPath(r.url) : undefined
+  if (op) return op
   const yt = [r.youtubeId, r.videoId].find((v): v is string => !!v && YT_ID.test(v)) ?? youtubeVideoId(r.url)
   return yt ? withT(`/meetings/video/${encodeURIComponent(yt)}`, r.startSeconds) : undefined
 }
@@ -42,4 +56,15 @@ export function internalMeetingUrl(url: string | null | undefined): string | und
     /* in-app path */
   }
   return meetingPageHref({ url, startSeconds: start })
+}
+
+/** Our page for a recording once the API has resolved it (#3069): the analyzed meeting (at the quoted second), else the
+ *  Open Publica meeting; undefined when we hold neither. */
+export function resolvedMeetingPath(
+  ref: { event_meeting_id?: number | null; openpublica_meeting_id?: string | null } | null | undefined,
+  t?: string | null,
+): string | undefined {
+  if (ref?.event_meeting_id != null) return `/meetings/${ref.event_meeting_id}${t ? `?t=${encodeURIComponent(t)}` : ''}`
+  if (ref?.openpublica_meeting_id) return `/meetings/openpublica/${encodeURIComponent(ref.openpublica_meeting_id)}`
+  return undefined
 }
