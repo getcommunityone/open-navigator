@@ -1,0 +1,130 @@
+/*
+    gold.meeting_reading_side — a side a speaker took on a sub-question in a meeting, from Pass 2 (#3076, plan #3040
+    section 7). Grain: one row per (video_id, proposition_slug, turn_id, speaker_label), taken from the meeting's latest
+    passed read (meeting_reading). Every row passed the code checks: the quote is verbatim in that turn and the speaker
+    is that turn's speaker (llm.claude.meeting_pass2). side is for, against or asked_question.
+
+    quote is verbatim from the transcript and is NOT in the public view (#3085 brings a filtered quote). It stays here
+    in gold only.
+
+    PRIVACY (AGENTS.md): a turn Pass 2 flagged (possible minor or student, a speaker's own illness or personal case) is
+    dropped before anything else. speaker_display is the name shown:
+      * an official or staff speaker: the roster's full name, only when the heard surname matches exactly one current
+        person_government row of the meeting's own government;
+      * anyone else (and an official the roster can't confirm): "First L." when a first and a last name were heard,
+        else null. A title and surname ("Mayor Marks") gives null.
+    speaker_group is the role Pass 2 gave the speaker: public, official, staff or unknown. No trait is inferred.
+
+    PK : meeting_reading_side_id = md5(video_id|proposition_slug|turn_id|speaker_label)
+    FK : (video_id, prompt_version) -> meeting_reading; topic_id -> civicsearch_topic; jurisdiction_id -> jurisdictions
+*/
+
+with latest as (
+    select * from {{ ref('stg_meeting_pass2') }} where is_latest_passed
+),
+
+flagged as (
+    select l.video_id, f.value ->> 'turn_id' as turn_id
+    from latest as l
+    cross join lateral jsonb_array_elements(l.flags) as f(value)
+),
+
+side as (
+    select
+        l.video_id,
+        l.prompt_version,
+        l.transcript_id,
+        l.loaded_at,
+        s.value ->> 'proposition_slug'   as proposition_slug,
+        s.value ->> 'side'               as side,
+        s.value ->> 'quote'              as quote,
+        s.value ->> 'turn_id'            as turn_id,
+        s.value ->> 'speaker_label'      as speaker_label,
+        s.value ->> 'role'               as role,
+        nullif(s.value ->> 't0_sec', '')::integer as t0_sec
+    from latest as l
+    cross join lateral jsonb_array_elements(l.sides_kept) as s(value)
+),
+
+kept as (
+    select s.*
+    from side as s
+    where s.side in ('for', 'against', 'asked_question')
+      and not exists (
+        select 1 from flagged as f where f.video_id = s.video_id and f.turn_id = s.turn_id
+    )
+),
+
+roster as (
+    select
+        p.jurisdiction_id,
+        lower(regexp_replace(trim(p.full_name), '^.*\s', '')) as last_name,
+        p.full_name
+    from {{ ref('person_government') }} as p
+    where p.is_current and p.full_name is not null and p.jurisdiction_id is not null
+),
+
+roster_unique as (
+    select jurisdiction_id, last_name, min(full_name) as full_name
+    from roster
+    group by jurisdiction_id, last_name
+    having count(*) = 1
+),
+
+named as (
+    select
+        k.*,
+        t.start_seconds,
+        nullif(trim(t.speaker_name), '')                                      as heard_name,
+        m.jurisdiction_id, m.state_code, m.state, m.video_url
+    from kept as k
+    join {{ ref('meeting_reading') }} as m on m.video_id = k.video_id and m.prompt_version = k.prompt_version
+    left join {{ ref('stg_meeting_pass2_turn') }} as t
+        on t.video_id = k.video_id and t.transcript_id = k.transcript_id and t.turn_id = k.turn_id
+),
+
+shown as (
+    select
+        n.*,
+        r.full_name as roster_name,
+        case
+            when n.heard_name ~ '^\S+\s+\S+'
+             and lower(split_part(n.heard_name, ' ', 1)) not in (
+                'mayor', 'councilman', 'councilwoman', 'councilmember', 'council', 'commissioner', 'chair',
+                'chairman', 'chairwoman', 'chairperson', 'president', 'vice', 'director', 'dr', 'dr.', 'mr', 'mr.',
+                'mrs', 'mrs.', 'ms', 'ms.', 'judge', 'sheriff', 'member', 'alderman', 'alderwoman', 'supervisor',
+                'manager', 'attorney', 'clerk', 'chief', 'captain', 'sergeant', 'officer', 'superintendent',
+                'representative', 'senator', 'rev', 'rev.', 'pastor', 'reverend'
+             )
+            then initcap(split_part(n.heard_name, ' ', 1)) || ' '
+                 || upper(left(regexp_replace(trim(n.heard_name), '^.*\s', ''), 1)) || '.'
+        end as first_last
+    from named as n
+    left join roster_unique as r
+        on r.jurisdiction_id = n.jurisdiction_id
+       and r.last_name = lower(regexp_replace(trim(coalesce(n.heard_name, '')), '^.*\s', ''))
+       and n.role in ('official', 'staff')
+)
+
+select
+    md5(s.video_id || '|' || s.proposition_slug || '|' || s.turn_id || '|' || s.speaker_label)::text as meeting_reading_side_id,
+    s.video_id::text                                                       as video_id,
+    s.prompt_version::text                                                 as prompt_version,
+    s.proposition_slug::text                                               as proposition_slug,
+    t.topic_id::integer                                                    as topic_id,
+    s.side::text                                                           as side,
+    s.quote::text                                                          as quote,
+    s.turn_id::text                                                        as turn_id,
+    coalesce(s.start_seconds, s.t0_sec)::integer                           as start_seconds,
+    s.speaker_label::text                                                  as speaker_label,
+    coalesce(nullif(s.role, ''), 'unknown')::text                          as speaker_group,
+    coalesce(s.roster_name, s.first_last)::text                            as speaker_display,
+    (s.roster_name is not null)::boolean                                   as speaker_roster_confirmed,
+    s.jurisdiction_id::text                                                as jurisdiction_id,
+    s.state_code::text                                                     as state_code,
+    s.state::text                                                          as state,
+    s.video_url::text                                                      as video_url,
+    s.loaded_at::timestamptz                                               as loaded_at
+from shown as s
+left join {{ ref('civicsearch_topic') }} as t
+    on t.query_id = split_part(s.proposition_slug, '.', 1) and t.source = 'curated'

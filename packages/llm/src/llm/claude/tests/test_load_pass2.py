@@ -1,0 +1,59 @@
+"""Offline tests for the Pass 2 bronze loader (#3076): stable keys, turn numbering, failed reports skipped."""
+
+import json
+from datetime import UTC, datetime
+
+from llm.claude import load_pass2 as lp
+
+TRANSCRIPT = (
+    "120 | s1:S2 | public | Etter | I am against this data center.\n"
+    "5 | s1:S1 | official | - | We'll call the meeting to order.\n"
+)
+
+
+def _write(tmp_path, stamp, passed=True):
+    d = tmp_path / "abc123"
+    d.mkdir(exist_ok=True)
+    (d / "transcribe-1-snapped.txt").write_text(TRANSCRIPT)
+    f = d / f"pass2-v1-{stamp}-report.json"
+    f.write_text(
+        json.dumps(
+            {
+                "video_id": "abc123",
+                "prompt_version": "pass2-v1",
+                "transcript": "/elsewhere/abc123/transcribe-1-snapped.txt",
+                "passed": passed,
+                "model_used": "claude-haiku-5-5",
+                "cost_usd": 0.008,
+            }
+        )
+    )
+    return f
+
+
+def test_run_at_from_name(tmp_path):
+    f = _write(tmp_path, "20261210T235106Z")
+    assert lp.run_at_from_name(f) == datetime(2026, 12, 10, 23, 51, 6, tzinfo=UTC)
+
+
+def test_turns_numbered_in_time_order_and_names_kept(tmp_path):
+    _write(tmp_path, "20261210T235106Z")
+    reports, turns, problems = lp.collect(tmp_path, include_failed=False)
+    assert problems == []
+    assert [t["turn_id"] for t in turns] == ["T1", "T2"]
+    assert turns[0]["start_seconds"] == 5 and turns[0]["speaker_name"] is None
+    assert turns[1]["speaker_name"] == "Etter"
+    assert reports[0]["transcript_id"] == "transcribe-1-snapped"
+
+
+def test_failed_report_skipped_unless_asked(tmp_path):
+    _write(tmp_path, "20261210T235106Z", passed=False)
+    assert lp.collect(tmp_path, include_failed=False)[0] == []
+    assert len(lp.collect(tmp_path, include_failed=True)[0]) == 1
+
+
+def test_same_transcript_loaded_once_for_two_runs(tmp_path):
+    _write(tmp_path, "20261210T235106Z")
+    _write(tmp_path, "20261210T235906Z")
+    reports, turns, _ = lp.collect(tmp_path, include_failed=False)
+    assert len(reports) == 2 and len(turns) == 2
