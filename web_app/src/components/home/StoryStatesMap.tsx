@@ -65,7 +65,7 @@ import { officialsMeetingsFor } from './officialsCount'
 import type { LayerPaint } from './compareLayers'
 import ChartFrame, { Swatch, type LegendItem } from '../chart/ChartFrame'
 import { splitCountyKey, withNoSideMeetings } from '../stance/countyMapKey'
-import { MEETINGS_NONE, areaShare, meetingsNoSideKey, noSideCountyFill, shareFill, shareKey, shareLine, shareScale, sharesServed } from './shapeMeasure'
+import { MEETINGS_NONE, areaShare, type AreaShare, meetingsNoSideKey, noSideCountyFill, shareFill, shareKey, shareLine, shareScale, sharesServed } from './shapeMeasure'
 import { readsDrawnKey, type SidesKpi } from './questionReads'
 import { cardCountsLine, stateCountsLine } from './stateCountsLine'
 import { coverageCase, coverageCaseLine } from '../../utils/coverageCase'
@@ -252,6 +252,12 @@ export { BOX_COLORS, STANCE_LABEL, PUBLIC_AGAINST_COLOR, PUBLIC_AGAINST_LABEL, D
 /** States with meetings but no stance on record, light to dark by their real meeting count (#1103). */
 export { MEETING_GREYS }
 /** A state's fill on a map with no reading of sides (#1818): grey by its real meeting count, never a stance colour. */
+/** #3202, #3216: a state's hover line on a share map, the counts from `shareLine`. Null with nothing to say. */
+export const stateShareLine = (name: string, sh: AreaShare, subject: string): string | null => {
+  const line = shareLine(sh, subject)
+  return line ? `${name}: ${line}` : null
+}
+
 export const noSidesFill = (n: number, max: number): string => meetingColor(n, max, MEETING_GREYS, BOX_COLORS.meetings)
 
 /** An SVG path for a state's outline (albers coordinates, as drawn by us-atlas). */
@@ -661,7 +667,9 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   // #3202: a state with no side shades by the share of its recorded meetings on the topic, never its raw count.
   const noSideShares = new Map(byState.filter((s) => !sidedCodes.has(s.state_code)).map((s) => [s.state_code, areaShare(s.meetings, s.recorded_meetings)] as const))
   const shareOn = readsMode && sharesServed(noSideShares.values())
-  const noSideScale = shareOn ? shareScale(noSideShares.values()) : null
+  // #3216: outside the reads the same share shades the meetings colour (never the raw count), unless a reading owns the grey.
+  const shareDraw = shareOn || (!readsMode && !positionReading && sharesServed(noSideShares.values()))
+  const noSideScale = shareDraw ? shareScale(noSideShares.values()) : null
   const colorOf = (b: Box): string => {
     if (!b.code) return BOX_COLORS.none
     if (showSites) return HOUSE_THEME.neutral
@@ -676,6 +684,10 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
     // #2635: under a reading the key names one grey, "Unknown", so a state with no reading of its own is that one grey,
     // never a darker-by-meetings shade the key can't explain. Without a reading the ramp and its "darker = more meetings" key stay.
     if (n > 0 && positionReading) return leanFill(stanceBy.get(b.code), BOX_COLORS.meetings)
+    if (n > 0 && shareDraw) {
+      const plain = shareFill(noSideShares.get(b.code), noSideScale)
+      return hasStance ? leanFill(stanceBy.get(b.code), plain) : plain
+    }
     if (n > 0) return hasStance ? leanFill(stanceBy.get(b.code), meetingColor(n, maxMeetings, MEETING_GREYS, BOX_COLORS.meetings)) : noSidesFill(n, maxMeetings)
     return BOX_COLORS.none
   }
@@ -731,9 +743,8 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
     lean: hasStance ? leanLine(stanceBy.get(code)) : null,
   })
   const shareFor = (code: string) => {
-    const sh = shareOn && (meetings.get(code) ?? 0) > 0 ? noSideShares.get(code) : undefined
-    const line = sh ? shareLine(sh, subject) : null
-    return line ? `${stateName(code)}: ${line}` : null
+    const sh = shareDraw && (meetings.get(code) ?? 0) > 0 ? noSideShares.get(code) : undefined
+    return sh ? stateShareLine(stateName(code), sh, subject) : null
   }
   const countsFor = (code: string) => shareFor(code) ?? coverageCaseLine(stateName(code), caseOf(code), recorded.get(code), subject) ?? stateCountsLine(countsOf(code))
   const shownMeetings = shownCode ? meetings.get(shownCode) ?? 0 : 0
@@ -985,9 +996,11 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   const fullKey: LegendItem[] = positionReading ? topicReadingKey({ notChecked: positionReading.notChecked, divergence: positionReading.divergence, neutral: positionReading.neutral, question: positionReading.question, restrict, colourWords: positionReading.colourWords }) : [
     ...(hasStance && split.length > 0 ? stanceMapKey.stances(words ? { ...LEGEND_LABEL, against: words.against, for: words.for, neutral: words.split } : byMeetings ? AI_LEGEND_LABEL : LEGEND_LABEL) : []),
     // #2275: no separate pink entry; those areas are drawn in the same red as Spoke against, and the note says why.
-    hasStance
-      ? stanceMapKey.meetingsRamp(words ? `${missingLegend(words)} (darker = more meetings)` : byMeetings ? 'Meetings, not read yet (darker = more meetings)' : undefined)
-      : stanceMapKey.meetingsRamp(`Meetings where ${subject} came up (darker = more meetings)`),
+    ...(shareDraw
+      ? shareKey(subject, { plain: boxes.some((b) => b.code && (meetings.get(b.code) ?? 0) > 0 && colorOf(b) === MEETINGS_NONE) })
+      : [hasStance
+        ? stanceMapKey.meetingsRamp(words ? `${missingLegend(words)} (darker = more meetings)` : byMeetings ? 'Meetings, not read yet (darker = more meetings)' : undefined)
+        : stanceMapKey.meetingsRamp(`Meetings where ${subject} came up (darker = more meetings)`)]),
     ...(anyQuiet || anyNone ? [...(anyQuiet ? [stanceMapKey.quiet()] : []), ...(anyNone ? [stanceMapKey.noRecordings()] : [])] : [stanceMapKey.empty()]),
   ]
   // #2122 (owner, 2026-12-06): when the map draws sides, the grey 'no side known' scale leaves the key for
