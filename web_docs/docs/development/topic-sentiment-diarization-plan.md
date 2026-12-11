@@ -471,6 +471,12 @@ The comparison transcripts are used to:
   `stopped_over_worst_case` and stops), because every later reservation would be too low. A standalone `analyze`
   counts the video's spend on disk against `--cap-usd`, as `transcribe` does; a batch hands it the whole cap and the
   batch's spend.
+- **Cost-cap edges (12-10, #3084).** A slice that ends incomplete (`InteractionEnded`) is held to the same stop: its
+  real cost over its worst case ends the run with exit 4 too. Every run's pending, poll and ended files carry a
+  per-run suffix (process id and random), so a rerun in the same second never overwrites a crashed run's pending file.
+  `smoke` counts the video's spend on disk against `--cap-usd`, as `transcribe` does. `stopped_over_worst_case` does
+  **not** hold across a rerun: a batch rerun runs that meeting again with the same per-second assumption, so fix
+  `VIDEO_TOKENS_PER_SECOND` before rerunning it.
 - **Claude calls are held on disk too (12-10, #3080 review).** Each Pass 2 call writes a `pass2-…-<model>-pending.json`
   at its worst case (the prompt plus the 16,000-token output cap) before it goes out, settles it with its cost when the
   call ends, and drops it once the report is saved. A kill during the Sonnet re-run therefore leaves the paid Haiku
