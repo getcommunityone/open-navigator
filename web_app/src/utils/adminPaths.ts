@@ -13,6 +13,9 @@ export const ADMIN_APPLICATION_LINKS = '/admin/application-links'
 /** Jev meeting-kind review / not_government overrides (#668). */
 export const ADMIN_MEETING_KINDS = '/admin/meeting-kinds'
 
+/** Owner checks of the Claude meeting reads (#3106). */
+export const ADMIN_READ_REVIEW = '/admin/read-review'
+
 /** Data requests to publishers, tracked as GitHub issues (#2579). */
 export const ADMIN_DATA_REQUESTS = '/admin/data-requests'
 

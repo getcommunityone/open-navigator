@@ -31,6 +31,7 @@ import {
   ADMIN_BATCH_JOBS,
   ADMIN_LIGHTHOUSE_REPORT,
   ADMIN_MEETING_KINDS,
+  ADMIN_READ_REVIEW,
 } from '../utils/adminPaths'
 
 type Section = 'account' | 'site' | 'admin'
@@ -498,6 +499,11 @@ export default function Settings() {
                     'Meeting kinds (not_government)',
                     'Sort by probability and override false skips',
                     ADMIN_MEETING_KINDS,
+                  )}
+                  {linkCard(
+                    'Read review',
+                    'Check the Claude meeting reads, one item at a time',
+                    ADMIN_READ_REVIEW,
                   )}
                   <div className="pt-2">
                     <div className="flex items-center gap-2 text-xs font-semibold text-slate-400 mb-2">

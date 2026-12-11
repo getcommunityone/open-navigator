@@ -36,3 +36,13 @@ An item is blind when the first 32 bits of its md5 fall in the lowest fifth. For
 ## How the gates read it
 
 Gates G5, G7 and G8 read `bronze_read_label_review`. Agreement for a field is `right / (right + wrong)`; `unsure` is left out. Use the blind rows (`was_blind`) for the headline number and report the rest next to it. Seconds per item are kept, and after 50 items the page shows the median.
+
+## The page
+
+Open it at `/admin/read-review?kind=side` (or `vote`, `role`). The link sits in the admin tab row ("Read review") and in the Settings admin list. The top shows Sides, Votes and Roles with reviewed of total.
+
+- **Keys:** Y right, N wrong (then the choice buttons show: press 1 to 9 to pick, or type the value for `motion_by` and press Enter), U can't tell. Yes/no fields take the opposite value on N.
+- **Blind items** show "Hidden — your answer" instead of the AI value and the choices straight away (no Y). Pick a value or press U.
+- **Saving:** when every field has an answer the page saves and loads the next item. Seconds on the item run from when it is shown to the save.
+- **Progress:** after 50 reviewed in a kind, the line adds the median seconds per item and agreement per field, with blind agreement listed apart.
+- Place and date show "—" where the warehouse has none. When `/next` has nothing left the page says it is done.
