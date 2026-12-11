@@ -257,13 +257,13 @@ _MS_PLACES = frozenset({"jackson", "marion", "mount vernon"})
 
 @pytest.mark.parametrize(
     "title",
-    ["Jackson council approves data center", "Data center plan heads to City of Jackson planning vote", "Data center fight in Marion"],
+    ["Jackson council approves data center", "Data center plan heads to City of Jackson planning vote", "Marion mayor backs data center"],
 )
 def test_a_city_name_in_a_place_phrase_passes_when_the_state_is_known(title):
     assert news_gate.headline_withheld(title, state_code="MS", place_names=_MS_PLACES) is None
 
 
-@pytest.mark.parametrize("title", ["Jackson Smith speaks at council", "Jackson Smith arrested", "Jackson Smith approves data center"])
+@pytest.mark.parametrize("title", ["Jackson Smith speaks at council", "Jackson Smith arrested", "Jackson Smith approves data center", "Neighbors gather in Jackson Smith's yard"])
 def test_a_person_with_a_city_surname_is_still_withheld(title):
     assert news_gate.headline_withheld(title, state_code="MS", place_names=_MS_PLACES) is not None
 

@@ -10,7 +10,7 @@
                  word as the first name, or a reviewed public figure (trending_term_public_figure) is, or the word is
                  directly followed by County, Parish or Borough and the story's state is known ("Walker County";
                  #3211), or the word is part of a city or town name of the story's state (public jurisdictions) that sits
-                 in a place phrase: preceded by "city of", "town of" or "in", or directly followed by city, council,
+                 in a place phrase: preceded by "city of" or "town of", or directly followed by city, council,
                  commission, mayor, board, police, schools or planning (#3251; "Jackson council" passes, "Jackson Smith"
                  does not). Same rules as core_lib.privacy.news_gate.
       f_initial  an initial before a space ("J. Smith", "John A. Smith"), not inside "U.S." or "D.C."
@@ -66,7 +66,7 @@ name_hit as (
               and pl.name_norm <> ''
               and pl.name_norm ~ ('(^| )' || h.w || '( |$)')
               and (' ' || trim(regexp_replace(lower(s.title), '[^a-z]+', ' ', 'g')) || ' ') ~
-                  (' ((city of|town of|in) ' || pl.name_norm || '|' || pl.name_norm
+                  (' ((city of|town of) ' || pl.name_norm || '|' || pl.name_norm
                    || ' (city|council|commission|mayor|board|police|schools|planning)) ')
         )
       and not exists (
