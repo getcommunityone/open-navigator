@@ -53,3 +53,14 @@ None from automated heuristics.
 ## Verdict
 
 **approve**
+
+## Coordinator review
+
+- I read the page diff. The submit now takes the batch and the text as an argument, so "Paste and submit" never depends on state set in the same tick. Both the `g` and `v` keys go through one window listener. That listener reads the current values from a ref, so it never acts on a stale batch, and it skips fields and modifier keys.
+- After a submit, the page asks the server for the next batch to do (`next_batch_no`) and never waits for the check. If the server names the batch just submitted, or nothing, the page moves on by one.
+- Clipboard: the page reads it only on a click or keypress, as browsers require. If the read fails or the clipboard is empty, the paste box takes focus. Text is sent only to our own submit endpoint.
+- Nothing ever fetches Google. The `g` key only opens the link we build, in a new tab.
+- Gap, not blocking: the page itself has no render test, because the frontend has no DOM test environment, and nobody has driven it in a browser. The owner's first batch on the local site is the first real use.
+- I merged main into this branch and resolved the docs conflict with #3227 by keeping both edits: the parallel checks and the review note.
+
+Verdict: approve-with-nits.
