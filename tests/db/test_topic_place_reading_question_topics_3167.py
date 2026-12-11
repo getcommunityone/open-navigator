@@ -57,6 +57,8 @@ def test_vote_under_a_topic_with_no_question_makes_no_row(seeded_db: str) -> Non
                     ({NOT_ASKED}, 'v1', 'p1', 'passed'), ({NOT_ASKED}, 'v2', 'p1', 'failed'),
                     ({ASKED}, 'v1', 'p1', 'passed');
                 CREATE TEMP TABLE tmp_topic_place_meeting (topic_id integer, jurisdiction_id text, meetings integer);
+                -- #3165: meetings_read counts read meetings the keyword linker ties to the topic; none needed here.
+                CREATE TEMP TABLE tmp_topic_transcript_link (topic_id integer, video_id text);
                 CREATE TEMP TABLE tmp_recorded_meeting_year (jurisdiction_id text, recorded_meetings integer);
                 INSERT INTO tmp_recorded_meeting_year VALUES ('j_city', 30);
                 CREATE TEMP TABLE tmp_jurisdictions (
@@ -76,6 +78,7 @@ def test_vote_under_a_topic_with_no_question_makes_no_row(seeded_db: str) -> Non
         assert NOT_ASKED not in topics
         asked = [r for r in rows if r["topic_id"] == ASKED]
         assert len(asked) == 1 and asked[0]["proposition_slug"] == "all"
-        assert asked[0]["votes_passed"] == 1 and asked[0]["meetings_read"] == 2
+        # #3165: meetings_read counts only the read meetings on the topic, here v1 (its vote on the asked topic)
+        assert asked[0]["votes_passed"] == 1 and asked[0]["meetings_read"] == 1
     finally:
         conn.close()
