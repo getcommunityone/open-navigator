@@ -420,3 +420,62 @@ export function zoomSplits(points: SiteBox, current: SiteBox, target: SiteBox, c
   const after = cw > 0 ? (clusterDist * (target[2] - target[0])) / cw : clusterDist
   return spread > after
 }
+
+/**
+ * #2792: the key of the data center locations layer: one row per mark drawn, plus the numbered circle when at least two
+ * sites sit close enough (within `radius`, map units) to be grouped. No circle drawn, no row.
+ */
+export function siteLayerKey(points: readonly { site: MapSite; x: number; y: number }[], radius: number): LegendItem[] {
+  const rows = siteKey(points.map((p) => p.site))
+  const grouped = clusterSites(points, radius).some((c) => c.members.length > 1)
+  return grouped ? [...rows, CLUSTER_KEY] : rows
+}
+
+/**
+ * #2792: one plain sentence for sites the card counts but the map cannot draw (no coordinates). `cardCount` is the card's
+ * count (`GET /api/data-centers/sites`), `drawnCount` the sites drawn (`/site-points`). A missing count, or a map that draws
+ * as many as the card counts, says nothing: never a guessed number.
+ */
+export function noMapLocationLine(place: string, cardCount: number | null | undefined, drawnCount: number | null | undefined): string | null {
+  if (cardCount == null || drawnCount == null || !Number.isFinite(cardCount) || !Number.isFinite(drawnCount)) return null
+  const missing = cardCount - drawnCount
+  if (missing <= 0 || cardCount <= 0) return null
+  const n = (v: number) => v.toLocaleString('en-US')
+  return `${n(missing)} of ${place}'s ${n(cardCount)} sites ${missing === 1 ? 'has' : 'have'} no map location.`
+}
+
+/**
+ * #2792: state circles on the national map that overlap (the Northeast's small states) are moved apart, each by the least
+ * that clears its neighbours by `gap`, so every number reads. Radii and counts are untouched; a circle moves only when it
+ * touches another.
+ */
+export function spreadBubbles<T extends { x: number; y: number; r: number }>(bubbles: readonly T[], gap: number, rounds = 80): T[] {
+  const out = bubbles.map((b) => ({ ...b }))
+  for (let round = 0; round < rounds; round++) {
+    let moved = false
+    for (let i = 0; i < out.length; i++) {
+      for (let j = i + 1; j < out.length; j++) {
+        const a = out[i]!
+        const b = out[j]!
+        let dx = b.x - a.x
+        let dy = b.y - a.y
+        let d = Math.hypot(dx, dy)
+        const need = a.r + b.r + gap
+        if (d >= need - 1e-6) continue
+        if (d < 1e-9) {
+          dx = 1
+          dy = 0
+          d = 1
+        }
+        const push = (need - d) / 2
+        a.x -= (dx / d) * push
+        a.y -= (dy / d) * push
+        b.x += (dx / d) * push
+        b.y += (dy / d) * push
+        moved = true
+      }
+    }
+    if (!moved) break
+  }
+  return out
+}
