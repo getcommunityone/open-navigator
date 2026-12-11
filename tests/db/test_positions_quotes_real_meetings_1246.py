@@ -27,6 +27,8 @@ CREATE TABLE data_center_public_comment (
     decision_headline text, match_basis text, event_meeting_id text, is_counted boolean
 );
 CREATE TABLE meeting_video_kind (video_id text, is_public_meeting boolean);
+-- #2943: caption quotes take an Open Publica meeting's recording from its mention rows.
+CREATE TABLE data_center_meeting_mention (video_id text, video_url text);
 CREATE TABLE data_center_comment (
     data_center_comment_id bigint, stance_shape text, shape_cue_text text, jurisdiction_name text,
     speaker_display_name text, state_code text, meeting_date date, video_id text, start_seconds numeric,

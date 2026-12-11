@@ -14,6 +14,7 @@ from datetime import datetime
 from dataclasses import dataclass
 from api.utils.formatters import format_organization_id, format_role_type, format_title
 from api.database import DATA_SEARCH_PATH
+from api.topic_readings import youtube_watch_url
 
 # Database configuration
 # Priority: NEON_DATABASE_URL_DEV (local) > NEON_DATABASE_URL (production)
@@ -2122,10 +2123,9 @@ async def search_events_pg(
                     # for the "Analysis pending" badge.
                     if row['video_url']:
                         url = row['video_url']
-                    elif row['video_id']:
-                        url = f"https://www.youtube.com/watch?v={row['video_id']}"
                     else:
-                        url = ''
+                        # #2943: None for an 'openpublica:<id>' key, which has no YouTube page.
+                        url = youtube_watch_url(row['video_id']) or ''
                     results.append(SearchResult(
                         result_type='meeting',
                         title=title,
@@ -2404,10 +2404,9 @@ async def search_documents_pg(
                     url = f"/documents?meeting_id={row['event_id']}"
                 elif row['video_url']:
                     url = row['video_url']
-                elif row['video_id']:
-                    url = f"https://www.youtube.com/watch?v={row['video_id']}"
                 else:
-                    url = ''
+                    # #2943: None for an 'openpublica:<id>' key, which has no YouTube page.
+                    url = youtube_watch_url(row['video_id']) or ''
 
                 results.append(SearchResult(
                     result_type='document',
