@@ -1,4 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { internalMeetingUrl } from '../../lib/meetingHref'
 import { hasQuoteText } from '../../lib/highlight'
 import type { Stance } from '../../utils/boxSplit'
 import MeetingVideoModal, { type MeetingVideo } from './MeetingVideoModal'
@@ -75,9 +77,15 @@ export function SideColumn({ title, items, side = null }: { title: string; items
                     <span aria-hidden="true">▶</span> {watchLabel(p)}
                   </button>
                 ) : href ? (
-                  <a className="stance-watch-btn" href={href} target="_blank" rel="noopener noreferrer">
-                    <span aria-hidden="true">▶</span> {watchLabel(p)}
-                  </a>
+                  internalMeetingUrl(href) ? (
+                    <Link className="stance-watch-btn" to={internalMeetingUrl(href) as string}>
+                      <span aria-hidden="true">▶</span> {watchLabel(p)}
+                    </Link>
+                  ) : (
+                    <a className="stance-watch-btn" href={href} target="_blank" rel="noopener noreferrer">
+                      <span aria-hidden="true">▶</span> {watchLabel(p)}
+                    </a>
+                  )
                 ) : null}
               </QuoteCard>
             </li>

@@ -1,3 +1,4 @@
+import { internalMeetingUrl } from '../../lib/meetingHref'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { fetchTopicCompanies, type TopicCompany } from '../../api/topics'
@@ -80,12 +81,11 @@ export default function TopicCompaniesPanel({ queryId, title, stateCode, city = 
                         <footer>
                           {[c.newest.jurisdiction_name, c.newest.state_code].filter(Boolean).join(', ')}
                           {fmtDate(c.newest.date) ? ` · ${fmtDate(c.newest.date)}` : ''}
-                          {c.newest.url &&
-                            (c.newest.url.startsWith('/') ? (
-                              <> · <Link to={c.newest.url}>Open</Link></>
-                            ) : (
-                              <> · <a href={c.newest.url} target="_blank" rel="noopener noreferrer" className="underline">Watch ↗</a></>
-                            ))}
+                          {/* #3069: our meeting page, never the recording's own site. */}
+                          {(() => {
+                            const to = c.newest.url?.startsWith('/') ? c.newest.url : internalMeetingUrl(c.newest.url)
+                            return to ? <> · <Link to={to}>Open</Link></> : null
+                          })()}
                         </footer>
                       </blockquote>
                     )}

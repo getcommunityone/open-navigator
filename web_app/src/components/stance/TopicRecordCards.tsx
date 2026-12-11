@@ -5,6 +5,7 @@ import { hasQuoteText, highlightSnippet } from '../../lib/highlight'
 import { commentersLine, decisionPeopleLines, positionChips, speakerLine } from '../../utils/saidCards'
 import { pickDisplay } from '../../utils/displayFit'
 import { quoteWatchUrl } from '../../lib/youtubeEmbed'
+import { internalMeetingUrl, meetingPageHref } from '../../lib/meetingHref'
 
 const fmtDate = (d?: string | null) => {
   if (!d) return null
@@ -35,14 +36,15 @@ export function SaidQuoteCard({ m, slug }: { m: TopicMeeting; slug: string }) {
   const linkText = [m.title ?? 'Meeting', date].filter(Boolean).join(' · ')
   // #2547: at the quoted moment when the captions are timed.
   const watch = quoteWatchUrl(m.video_url, m.start_seconds, m.youtube_id)
-  const primary = watch ?? m.meeting_url ?? null
+  // #3069: the headline opens our meeting page; the recording is the secondary link below.
+  const primary = meetingPageHref({ url: m.meeting_url, videoId: m.video_id, youtubeId: m.youtube_id, startSeconds: m.start_seconds }) ?? internalMeetingUrl(m.video_url) ?? null
   const chips = positionChips(slug, m)
   const who = speakerLine(m)
   const others = commentersLine(m, who ? 'Also spoke on it' : 'Spoke on it at this meeting')
   return (
     <li className={`topic-story-item topic-story-card${primary ? ' is-linked' : ''}`} data-testid="said-card">
       {primary ? (
-        <AnyLink href={primary} className="topic-story-item-title topic-story-card-link" label={`${linkText}${m.video_url ? ' (plays the recording)' : ' (opens the meeting)'}`}>
+        <AnyLink href={primary} className="topic-story-item-title topic-story-card-link" label={`${linkText} (opens the meeting)`}>
           {linkText}
         </AnyLink>
       ) : (
@@ -76,7 +78,6 @@ export function SaidQuoteCard({ m, slug }: { m: TopicMeeting; slug: string }) {
             Watch the meeting ↗
           </a>
         )}
-        {m.meeting_url && <Link to={m.meeting_url}>Meeting page</Link>}
       </p>
     </li>
   )
@@ -89,7 +90,7 @@ export function SaidQuoteCard({ m, slug }: { m: TopicMeeting; slug: string }) {
 export function TopicDecisionCard({ d }: { d: TopicDecision }) {
   const date = fmtDate(d.meeting_date)
   const meetingText = [d.meeting_name ?? 'Meeting', date].filter(Boolean).join(' · ')
-  const meetingHref = d.video_url ?? d.meeting_url ?? null
+  const meetingHref = (d.meeting_url ? meetingPageHref({ url: d.meeting_url }) : internalMeetingUrl(d.video_url)) ?? null
   return (
     <li className="topic-story-item topic-story-card is-linked" data-testid="decision-card" data-relevance={d.relevance}>
       <Link to={d.decision_url} className="topic-story-item-title topic-story-card-link">
@@ -109,14 +110,12 @@ export function TopicDecisionCard({ d }: { d: TopicDecision }) {
       )}
       <p className="topic-story-card-links">
         {meetingHref ? (
-          <AnyLink href={meetingHref} label={`${meetingText}${d.video_url ? ' (plays the recording)' : ' (opens the meeting)'}`}>
+          <AnyLink href={meetingHref} label={`${meetingText} (opens the meeting)`}>
             {meetingText}
-            {d.video_url ? ' ↗' : ''}
           </AnyLink>
         ) : (
           <span>{meetingText}</span>
         )}
-        {d.video_url && d.meeting_url && <Link to={d.meeting_url}>Meeting page</Link>}
         <Link to={d.decision_url}>Decision details</Link>
       </p>
     </li>

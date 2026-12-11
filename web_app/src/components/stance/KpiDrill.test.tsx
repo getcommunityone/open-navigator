@@ -78,8 +78,8 @@ describe('KPI drill-down (#1288)', () => {
             jurisdiction_name: 'Testville',
             state_code: 'ZZ',
             meeting_date: '2026-01-02',
-            video_url: 'https://example.test/v',
-            jump_url: 'https://example.test/v?t=9s',
+            video_url: 'https://www.youtube.com/watch?v=abcdefghijk',
+            jump_url: 'https://www.youtube.com/watch?v=abcdefghijk&t=9s',
             match_basis: 'own_words',
           },
           { public_comment_id: 'b', quote: 'Vote no.', quote_highlighted: 'Vote no.', match_basis: 'same_item', decision_headline: 'Rezoning' },
@@ -90,7 +90,7 @@ describe('KPI drill-down (#1288)', () => {
     expect(html).toContain('<mark')
     expect(html).toContain('Pat Q.')
     expect(html).toContain('Speaker not named')
-    expect(html).toContain('https://example.test/v?t=9s')
+    expect(html).toContain('/meetings/video/abcdefghijk?t=9')
     expect(html).toContain('2 speakers · Testland')
     expect(html).toContain('All 2 shown.')
     expect(html).not.toContain('dangerouslySetInnerHTML')

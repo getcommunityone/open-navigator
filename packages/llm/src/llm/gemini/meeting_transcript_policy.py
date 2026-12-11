@@ -1008,6 +1008,17 @@ def run_part2_only_batch(args: argparse.Namespace, api_key: str) -> None:
         logger.info("Part 2 only: nothing to do under {} (every report exists)", folder)
         return
 
+    if getattr(args, "dry_run", False):
+        # List what a real run would report on; no model call, no file written (#3021).
+        print(
+            f"Dry run: Part 2 only (tier={tier}) would report on {len(paths)} analysis file(s)"
+        )
+        for i, path in enumerate(paths, 1):
+            vid = _video_id_from_analysis_path(path) or "?"
+            print(f"{i:3}. {vid}  {path}")
+            print(f"     report file: {report_path_for_analysis(path)}")
+        return
+
     logger.info("Part 2 only (tier={}): {} analysis file(s)", tier, len(paths))
     for i, path in enumerate(paths, 1):
         logger.info("[{}/{}] {}", i, len(paths), path.name)
@@ -1833,9 +1844,9 @@ def run_pipeline(args: argparse.Namespace) -> None:
     if _conflict:
         raise SystemExit(_conflict)
 
-    # A dry run never calls a model, so it skips the key check too (the Gemini probe is a real call, #2688).
-    # --part-2-only does not honour --dry-run yet, so it keeps the check.
-    needs_api = not args.transcript_only and not (args.dry_run and not args.part_2_only)
+    # A dry run never calls a model, so it skips the key check too (the Gemini probe is a real call,
+    # #2688), in every mode including --part-2-only (#3021).
+    needs_api = not args.transcript_only and not args.dry_run
     api_key = ""
     if needs_api and uses_no_gemini_key(args.model, args.part_2_model):
         # DeepSeek and Anthropic keys are resolved inside call_gemini_text; probing a Gemini key
@@ -2163,7 +2174,8 @@ def build_parser() -> argparse.ArgumentParser:
         "--dry-run",
         action="store_true",
         help="List what would run (with --from-bronze: the videos; with --video-id: the video and "
-        "its planned analysis file). No model call, no file written (#2688).",
+        "its planned analysis file; with --part-2-only: the analyses it would report on and their "
+        "report files). No model call, no file written (#2688, #3021).",
     )
     parser.add_argument(
         "--stop-on-error",

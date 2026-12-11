@@ -1,3 +1,4 @@
+import { usePublishHoverPlace } from './homePlaceHover'
 import { calloutPlacement, calloutKpis } from './calloutPlacement'
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
@@ -68,8 +69,6 @@ import {
   fitFrame,
   rankOf,
   rankStrip,
-  SIDE_ROW_COLORS,
-  sideRows,
   sideRowWords,
   sidedKpiFor,
   stateSided,
@@ -445,6 +444,12 @@ export default function HomeShapeMap(p: Props) {
   }
   const featOfCounty = (id: string) => countyFeats.find((f) => f.id === id)
   const countyLabel = (id: string) => countyName(featOfCounty(id)?.name ?? id)
+  // #3068: a county under the pointer (or the finger) is the place the numbers card describes; its meetings are its places' own sum.
+  usePublishHoverPlace(
+    mapState && hover?.kind === 'county'
+      ? { kind: 'county', name: `${countyLabel(hover.id)}, ${stateName(mapState)}`, meetings: countyKpiCount(placesReady, hover.id, countyMeetings) }
+      : null,
+  )
   const countyLine = (id: string): string | null => {
     const m = measures.get(id)
     if (m) return readingLine(m.reading, p.side, rowWords)
@@ -495,10 +500,6 @@ export default function HomeShapeMap(p: Props) {
   // #2515: the public's and the officials' for and against, for the drilled state or a county in it.
   const areaOf = (d: typeof publicPlaces.data, id: string, kind: 'county' | 'state') =>
     kind === 'county' ? (d?.by_county ?? []).find((a) => a.area_id === id) : d?.state_area
-  const sides =
-    mapState && shown && (shown.kind === 'county' || shown.id === mapState) && publicPlaces.data && officialsPlaces.data
-      ? sideRows(areaOf(publicPlaces.data, shown.id, shown.kind), areaOf(officialsPlaces.data, shown.id, shown.kind))
-      : null
   // #2906: the third KPI follows Compare and reads the same state or county rows as the card's Public and Officials lines, so
   // it never says "no side on record" beside a card that shows the officials' 5 against and 3 for.
   const sidedKpi =
@@ -703,7 +704,7 @@ export default function HomeShapeMap(p: Props) {
               {/* #2712 (owner): on a drilled map the headline number and its label are on the KPI strip above the map. */}
               {!mapState && <p className="mt-0.5 text-3xl font-bold leading-none text-stone-900" data-callout-value="">{callout.value}</p>}
               {/* The Public and Officials rows below give the split, so the label doesn't say "all against" as well. */}
-              {!mapState && <p className="mt-1 text-sm text-stone-700 [text-wrap:balance]">{sides ? callout.plainLabel : callout.label}</p>}
+              {!mapState && <p className="mt-1 text-sm text-stone-700 [text-wrap:balance]">{callout.label}</p>}
               {callout.split && <p className="mt-0.5 text-sm font-semibold text-stone-700">{callout.split}</p>}
               {callout.rank && <p className="mt-1 text-sm font-bold text-stone-800" data-callout-rank="">{callout.rank}</p>}
               {callout.line && <p className="mt-1 text-sm text-stone-700">{callout.line}</p>}
@@ -712,30 +713,6 @@ export default function HomeShapeMap(p: Props) {
                 <p className="mt-1 text-xs text-stone-700" data-callout-question="">
                   {calloutQuestion(p.positionReading)}
                 </p>
-              )}
-              {sides && (
-                <dl className="mt-2 space-y-0.5 text-sm" data-callout-sides="">
-                  {sides.map((r) => (
-                    <div key={r.who} className="flex items-center gap-1.5">
-                      <dt className="w-[4.5rem] font-semibold text-stone-700">{r.who}</dt>
-                      {r.read ? (
-                        <dd className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-stone-800">
-                          {/* #2963: a count and its words stay on one line; the two counts wrap as wholes. */}
-                          <span className="inline-flex items-center gap-1 whitespace-nowrap">
-                            <span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: SIDE_ROW_COLORS.against }} aria-hidden="true" />
-                            {r.against.toLocaleString('en-US')} {rowWords.red}
-                          </span>
-                          <span className="inline-flex items-center gap-1 whitespace-nowrap">
-                            <span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: SIDE_ROW_COLORS.for }} aria-hidden="true" />
-                            {r.for.toLocaleString('en-US')} {rowWords.teal}
-                          </span>
-                        </dd>
-                      ) : (
-                        <dd className="text-stone-500">not read yet</dd>
-                      )}
-                    </div>
-                  ))}
-                </dl>
               )}
             </>
   )
@@ -746,18 +723,13 @@ export default function HomeShapeMap(p: Props) {
               data-callout=""
               aria-live="off"
             >
-              {calloutInColumn && kpisShown ? (
-                <div className="grid grid-cols-2 gap-4" data-callout-columns="">
-                  <div className="min-w-0">
-                    {readingNode}
-                    {stripNode}
-                  </div>
-                  <div className="min-w-0">{kpisShown}</div>
-                </div>
+              {kpisShown ? (
+                // #3068: one card, one place, in the column, over the map and on a phone. It is the numbers card alone: its heading names the place whose
+                // numbers it shows (the state when nothing is hovered, else the county), and the rows follow it.
+                <div className="min-w-0" data-callout-columns="">{kpisShown}</div>
               ) : (
                 <>
                   {readingNode}
-                  {/* #2631: the rows stay under a hovered county's reading; their heading says whose they are. */}
                   {kpisShown}
                   {stripNode}
                 </>

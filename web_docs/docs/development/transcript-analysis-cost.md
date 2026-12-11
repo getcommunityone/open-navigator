@@ -230,16 +230,18 @@ a run's `python -m llm.usage.report` rows against the DeepSeek and Gemini ones (
 `--model` and `--part-2-model` to `llm.gemini.meeting_transcript_policy`. An empty `LIGHT_MODEL=` means the Gemini
 default. A light run on a Claude or DeepSeek model needs no Gemini key.
 
-## Checking a run first with `--dry-run` (#2688)
+## Checking a run first with `--dry-run` (#2688, #3021)
 
-`--dry-run` never calls a model and never writes a file, in either mode:
+`--dry-run` never calls a model and never writes a file, in any mode:
 
 - With `--from-bronze` it lists the videos the run would analyze.
 - With `--video-id` it prints the video, its meeting date and title, the model, and the analysis file a real run
   would write (`02_analysis/<date>_<title>.json`).
+- With `--part-2-only` it lists the analyses the run would write a report for, each with the report file
+  (`03_reports/<name>.md`). It skips analyses that already have a report and applies `--limit`, `--video-id`,
+  `--days` and `--force-reports` the same way a real run does.
 
-A dry run also skips the API key check, because the Gemini key check is itself a small model call. `--part-2-only`
-does not honour `--dry-run` yet.
+A dry run also skips the API key check, because the Gemini key check is itself a small model call.
 
 In `--video-id` mode, `--title` and `--event-date` are optional. When either is left out, it is read from the video's
 bronze row (`event_youtube_with_jurisdiction`), so the analysis file is named by meeting date and title rather than
