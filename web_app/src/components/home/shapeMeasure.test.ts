@@ -6,7 +6,7 @@ import { topicStanceForMap } from '../../utils/topicStance'
 import { bandSides } from '../../utils/boxSplit'
 import { areaReading, readingColor, type AreaReading } from './readingKey'
 import { BOX_COLORS, MEETING_GREYS } from './storyColors'
-import { leanBand, leanLine, solidColour, acrossStateNote, areaMeasure, areaSlotColours, calloutFor, countyFills, countyMeasures, countySourceNote, fillStops, fitFrame, rankOf, rankStrip, stateSlotColours, NEITHER_COLOR, COUNTY_LIGHT, MEETINGS_RAMP, meetingsShade, meetingsKey, MEETINGS_NONE, countyShade, countySolid, threeColour, stateLean, leanColour, drilledMode, drilledCountyFill, COUNTY_LOADING, keepsCountyShading, sideRows, SIDE_ROW_COLORS, sidedKpiFor, noSideCountyFill, meetingsNoSideKey, NO_SIDE_RAMP, isSideless } from './shapeMeasure'
+import { leanBand, leanLine, solidColour, acrossStateNote, areaMeasure, areaSlotColours, calloutFor, countyFills, countyMeasures, countySourceNote, fillStops, fitFrame, rankOf, rankStrip, stateSlotColours, NEITHER_COLOR, COUNTY_LIGHT, MEETINGS_RAMP, meetingsShade, meetingsKey, MEETINGS_NONE, countyShade, countySolid, threeColour, stateLean, leanColour, drilledMode, drilledCountyFill, COUNTY_LOADING, keepsCountyShading, sideRows, SIDE_ROW_COLORS, noSideCountyFill, meetingsNoSideKey, NO_SIDE_RAMP, isSideless } from './shapeMeasure'
 import { withNoSideMeetings } from '../stance/countyMapKey'
 
 // Counts as the API serves them: 6 meetings read, all 6 for the "against" side (the test's own rows, not served data).
@@ -341,39 +341,6 @@ describe('stateSlotColours one grey (#2635)', () => {
     const few = stateSlotColours({ st: undefined, meetings: 1, maxMeetings: 500, hasStance: true, byMeetings: true, restrict: false })
     const many = stateSlotColours({ st: undefined, meetings: 500, maxMeetings: 500, hasStance: true, byMeetings: true, restrict: false })
     expect(new Set([...few, ...many])).toEqual(new Set([BOX_COLORS.meetings]))
-  })
-})
-
-describe('sidedKpiFor: the third KPI follows Compare (#2906)', () => {
-  const pub = area('AL', { area_level: 'state', meetings_read: 10, against_meetings: 4, for_meetings: 0 })
-  const off = area('AL', { area_level: 'state', axis: 'council', meetings_read: 25, against_meetings: 5, for_meetings: 3, split_meetings: 2 })
-  it('voting officials: counts the officials’ sided meetings (for, against and split, as the caption does) and names them', () => {
-    expect(sidedKpiFor({ side: 'council', publicArea: pub, officialsArea: off, place: 'Alabama' })).toEqual({
-      value: '10',
-      label: 'where voting officials took a side · Alabama',
-    })
-  })
-  it('the public (and All): counts the public’s sided meetings', () => {
-    const want = { value: '4', label: 'where the public took a side · Alabama' }
-    expect(sidedKpiFor({ side: 'public', publicArea: pub, officialsArea: off, place: 'Alabama' })).toEqual(want)
-    expect(sidedKpiFor({ side: 'all', publicArea: pub, officialsArea: off, place: 'Alabama' })).toEqual(want)
-  })
-  it('read but no side taken: a real 0', () => {
-    const none = area('AL', { area_level: 'state', axis: 'council', meetings_read: 6, against_meetings: 0, for_meetings: 0 })
-    expect(sidedKpiFor({ side: 'council', publicArea: pub, officialsArea: none, place: 'Alabama' })).toEqual({
-      value: '0',
-      label: 'where voting officials took a side · Alabama',
-    })
-  })
-  it('nothing read: an em dash and says the side is not read yet, never a made-up 0', () => {
-    expect(sidedKpiFor({ side: 'council', publicArea: pub, officialsArea: null, place: 'Alabama' })).toEqual({
-      value: '—',
-      label: 'officials’ side not read yet · Alabama',
-    })
-    expect(sidedKpiFor({ side: 'public', publicArea: undefined, officialsArea: off, place: 'Tuscaloosa County' })).toEqual({
-      value: '—',
-      label: 'public’s side not read yet · Tuscaloosa County',
-    })
   })
 })
 

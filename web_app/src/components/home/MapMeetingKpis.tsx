@@ -17,8 +17,6 @@ export interface MapKpi {
 export interface MapKpis {
   first: MapKpi
   second: MapKpi
-  /** #2712: drilled only: the meetings that took a side for the area the card reads (the state, or the hovered county). */
-  sided?: { value: string; label: string } | null
   /** The whole pair as one sentence, for the title attribute and screen readers. */
   words: string
 }
@@ -32,9 +30,9 @@ export function nationalKpis(total: number | null, hoverName: string | null, hov
 }
 
 /** Drilled: the state's meetings, and the hovered (else the page's own) county's. */
-export function drilledKpis(k: { stateName: string; stateCount: number | null; countyName: string | null; countyCount: number | null; sided?: { value: string; label: string } | null }): MapKpis {
+export function drilledKpis(k: { stateName: string; stateCount: number | null; countyName: string | null; countyCount: number | null }): MapKpis {
   const second: MapKpi = { count: k.countyCount, label: k.countyName ? `in ${k.countyName}` : 'in a county: point at one' }
-  return { first: { count: k.stateCount, label: `meetings in ${k.stateName}` }, second, sided: k.sided ?? null, words: `${fmt(k.stateCount)} meetings in ${k.stateName}, ${fmt(k.countyCount)} in ${k.countyName ?? 'the hovered county'}` }
+  return { first: { count: k.stateCount, label: `meetings in ${k.stateName}` }, second, words: `${fmt(k.stateCount)} meetings in ${k.stateName}, ${fmt(k.countyCount)} in ${k.countyName ?? 'the hovered county'}` }
 }
 
 /** #2917: the place a KPI label names: a county alone (the state is the first number), else the state. */
@@ -72,7 +70,6 @@ export default function MapMeetingKpis({ kpis, subject, variant = 'strip' }: { k
       <span className="grid grid-cols-3 gap-x-3" data-map-kpis="column" title={`${kpis.words}, where ${subject} came up`}>
         {cell('first', fmt(kpis.first.count), topicKpiLabel(subject, kpis.first.label))}
         {cell('second', fmt(kpis.second.count), kpis.second.label)}
-        {kpis.sided ? cell('sided', kpis.sided.value, kpis.sided.label) : <span aria-hidden="true" />}
       </span>
     )
   }
@@ -87,13 +84,6 @@ export default function MapMeetingKpis({ kpis, subject, variant = 'strip' }: { k
         <span className="text-3xl font-bold leading-none text-stone-900" data-kpi-value="">{fmt(kpis.second.count)}</span>
         <span className="mt-1 min-w-0 truncate text-sm font-normal text-stone-700" data-kpi-label="">{kpis.second.label}</span>
       </span>
-      {kpis.sided && (
-        // #2917: one line like the county label, so a long place never grows the row and moves the map.
-        <span className="inline-flex min-w-0 flex-col" data-kpi="sided">
-          <span className="text-3xl font-bold leading-none text-stone-900" data-kpi-value="">{kpis.sided.value}</span>
-          <span className="mt-1 min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-sm font-normal text-stone-700" data-kpi-label="" title={kpis.sided.label}>{kpis.sided.label}</span>
-        </span>
-      )}
     </span>
   )
 }
