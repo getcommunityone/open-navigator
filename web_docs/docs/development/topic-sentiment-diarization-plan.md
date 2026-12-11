@@ -535,15 +535,25 @@ A gate that neither Gemini nor the text routes pass stays off the map.
 
 ### Code
 
-`python -m llm.gemini.audio_extract` (#3042):
+`python -m llm.gemini.audio_extract` (#3042). As built, 2026-12-10:
 
-- `smoke` and `transcribe` exist.
-- To add:
-  - slice-relative times;
-  - `compare` (caption and Open Publica alignment, the completeness and invented-text gates);
-  - `analyze` (Pass 2, with a model flag);
-  - `submit` and `collect` (batch);
-  - `load` into `bronze.bronze_meeting_audio_extract_gemini`, plus a new `bronze.bronze_meeting_transcript_compare`.
+- `smoke`: one interactive request for one meeting, refused when the estimate is over `--cap-usd`.
+- `transcribe` (Pass 1): verbatim turns for the whole meeting in 30-minute slices, with slice-relative times.
+- `restitch`: rebuilds a transcript from one run's saved slice replies, at no cost.
+- `compare` (Pass 0 checks): snaps a stored transcript to captions and reports recall and match rate.
+- `analyze` (Pass 2, `llm.claude.meeting_pass2`): summary, items, votes and quoted sides from the stored transcript on
+  Claude Haiku 5.5, with code checks (quote verbatim and in the same speaker's turn, outcome derived from the votes)
+  and one Sonnet 5.5 re-run when a check fails. It reads the 26 Tier 1 sub-questions from `tier1_subquestions()`.
+- `recheck`: re-runs the Pass 2 checks on saved Claude replies, sending nothing.
+- `batch`: transcribe, compare and analyze a list of meetings under one cost cap. A rerun skips finished meetings and
+  reuses saved slices, and the cap counts real spend already on disk.
+- `python -m llm.gemini.pass2_review` writes a review page of meeting moments with video links.
+
+Runs so far: the 20-meeting pilot ($2.84), Athens ($0.23) and 39 Alabama 2026 data-center meetings (39 passed, $3.63).
+Every reply stays under `data/cache/gemini_audio/<video_id>/`. Loading the Pass 2 reports into bronze and dbt moved to
+#3076, and the home maps reading them to #3077. The Gemini batch `submit`, `collect` and the
+`bronze_meeting_audio_extract_gemini` load were not built: Pass 2 reads the stored transcript, so the bronze grain is
+the Pass 2 report (#3076).
 
 ## 4d. Cross-referencing the four types of local legislation (owner, 2026-12-10)
 
