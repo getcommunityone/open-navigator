@@ -1407,6 +1407,7 @@ def spent_on_disk(video_ids: Sequence[str]) -> float:
                 continue
             if "rechecked_from" not in rep:
                 total += rep.get("cost_usd") or 0
+                total += rep.get("unconfirmed_batch_usd") or 0  # a batch create that may have queued (#3124)
     total += pending_on_disk(video_ids, seen)
     return round(total, 4)
 
@@ -2381,13 +2382,30 @@ def _saved_attempt(a: dict[str, Any]) -> dict[str, Any]:
     return {k: v for k, v in a.items() if k not in ("check", "text", "usage")}
 
 
+# Per-batch progress kept on each manifest item, so an interrupted collect can be run again (#3124). Never copied into
+# the next stage's manifest.
+_COLLECT_KEYS = ("collected", "finished", "report_file", "stopped_at_cap")
+
+
+def _save_manifest(path: Path, manifest: dict[str, Any]) -> None:
+    tmp = path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(manifest, indent=1))
+    tmp.replace(path)
+
+
 def run_collect_analyze_batch(ns: argparse.Namespace) -> int:
     """Collect an ended Pass 2 batch: check each reply, write finished meetings' reports, submit the follow-ups.
 
     A meeting is finished when :func:`meeting_pass2.next_action` says done or stop; a retry or an escalation goes in
     the next batch (printed as ``next_batch_id``; collect that one the same way). A follow-up whose worst case would
     pass the cap is not sent: its meeting is finished with the attempts so far and ``stopped_at_cap`` set. Exit
-    codes: 0 collected; 4 the batch has not ended yet; 2 no such batch."""
+    codes: 0 collected; 4 the batch has not ended yet; 2 no such batch.
+
+    Progress is saved on each manifest item as it happens (``collected`` once its result is settled, ``finished`` and
+    ``report_file`` before its report is written), so a collect that dies partway through can be run again: a settled
+    result is not settled twice and a finished meeting is not reported twice (#3124). A follow-up ``create`` that
+    fails without a refusal may still have queued the batch, so its reservations are kept, recorded on the item as
+    ``unconfirmed_pending_files``, and end up in the meeting's report as ``unconfirmed_batch_usd``."""
     import anthropic
 
     from llm.claude import meeting_pass2 as p2
@@ -2410,57 +2428,104 @@ def run_collect_analyze_batch(ns: argparse.Namespace) -> int:
     cap = ns.cap_usd if getattr(ns, "cap_usd", None) is not None else manifest["cap_usd"]
     no_escalate = bool(manifest.get("no_escalate"))
     stamp = _run_stamp()
+    already_sent = "next_batch_id" in manifest  # an earlier collect created the follow-up batch
     follow: list[dict[str, Any]] = []
+    sent_follow: list[dict[str, Any]] = []
     finished: dict[str, str] = {}
+
+    def finish(item: dict[str, Any], history: list, turns: list, status: str, stopped_at_cap: str | None = None) -> None:
+        if not item.get("finished"):  # on disk before the report, so a rerun writes it at most once
+            item["finished"], item["report_file"] = status, str(_report_path(_cache_dir(item["video_id"]), stamp))
+            if stopped_at_cap:
+                item["stopped_at_cap"] = stopped_at_cap
+            _save_manifest(path, manifest)
+        _finish_batch_item(item, history, turns, stopped_at_cap=item.get("stopped_at_cap"))
+        finished[item["video_id"]] = item["finished"]
+
     for vid, item in manifest["items"].items():
-        out_dir = _cache_dir(vid)
         turns, _ = _meeting_inputs(item)
         history = [_rebuild_attempt(a, turns, slugs) for a in item["attempts"]]
-        history.append(_batch_attempt(item, results.get(vid), turns, slugs, out_dir, stamp))
-        item["attempts"] = [_saved_attempt(a) for a in history]
+        if not item.get("collected"):
+            history.append(_batch_attempt(item, results.get(vid), turns, slugs, _cache_dir(vid), stamp))
+            item["attempts"] = [_saved_attempt(a) for a in history]
+            item["collected"] = True  # settled on disk: a rerun must not settle it again
+            _save_manifest(path, manifest)
+        if item.get("finished"):
+            finish(item, history, turns, item["finished"])
+            continue
         action, model = p2.next_action(history, no_escalate=no_escalate)
         if action in ("retry", "escalate"):
             item["model"] = model
-            follow.append({**item, "_history": history})
+            if already_sent:
+                sent_follow.append(item)
+            else:
+                follow.append({**item, "_history": history})
             continue
-        _finish_batch_item(item, history, turns, out_dir, stamp)
-        finished[vid] = "passed" if history[-1]["check"].needs_escalation() == [] else "failed_checks"
-    next_id = None
-    sent_follow: list[dict[str, Any]] = []
+        finish(item, history, turns, "passed" if history[-1]["check"].needs_escalation() == [] else "failed_checks")
+    next_id = manifest.get("next_batch_id")
     if follow:
-        sendable = [{k: v for k, v in f.items() if k != "_history"} for f in follow]
-        next_id = _submit_stage(
-            anthropic.Anthropic(max_retries=0), sendable, stage=manifest["stage"] + 1,
-            effort=manifest["effort"], cap_usd=cap, no_escalate=no_escalate,
-            run_video_ids=manifest.get("run_video_ids") or list(manifest["items"]),
-        )
+        sendable = [{k: v for k, v in f.items() if k != "_history" and k not in _COLLECT_KEYS} for f in follow]
+        try:
+            next_id = _submit_stage(
+                anthropic.Anthropic(max_retries=0), sendable, stage=manifest["stage"] + 1,
+                effort=manifest["effort"], cap_usd=cap, no_escalate=no_escalate,
+                run_video_ids=manifest.get("run_video_ids") or list(manifest["items"]),
+            )
+        except Exception:
+            # A create that failed without a refusal keeps its reservations (it may have queued): record them on the
+            # item, so they are counted until its report and then carried in it, never left behind untracked.
+            for f, sent in zip(follow, sendable, strict=True):
+                item = manifest["items"][f["video_id"]]
+                kept = [p for p in sent.get("pending_files", []) if p not in item.get("pending_files", [])]
+                if kept:
+                    item["pending_files"] = [*item.get("pending_files", []), *kept]
+                    item["unconfirmed_pending_files"] = [*item.get("unconfirmed_pending_files", []), *kept]
+            _save_manifest(path, manifest)
+            raise
+        manifest["next_batch_id"] = next_id
+        for f, sent in zip(follow, sendable, strict=True):
+            if not sent.get("left_out"):
+                sent_follow.append(sent)
+        _save_manifest(path, manifest)
         for f, sent in zip(follow, sendable, strict=True):
             if sent.get("left_out"):  # no room under the cap: finish with what was paid for
-                vid = f["video_id"]
-                turns, _ = _meeting_inputs(f)
-                _finish_batch_item(f, f["_history"], turns, _cache_dir(vid), stamp, stopped_at_cap=sent["left_out"])
-                finished[vid] = "stopped_at_cap"
-            else:
-                sent_follow.append(sent)
+                item = manifest["items"][f["video_id"]]
+                turns, _ = _meeting_inputs(item)
+                finish(item, f["_history"], turns, "stopped_at_cap", stopped_at_cap=sent["left_out"])
     manifest["collected"] = True
     manifest["next_batch_id"] = next_id
-    path.write_text(json.dumps(manifest, indent=1))
+    _save_manifest(path, manifest)
     print(json.dumps({"batch_id": ns.batch_id, "finished": finished, "next_batch_id": next_id,
                       "followed_up": [i["video_id"] for i in sent_follow]}, indent=1))
     return 0
 
 
-def _finish_batch_item(
-    item: dict[str, Any], history: list[dict[str, Any]], turns: list, out_dir: Path, stamp: str,
-    stopped_at_cap: str | None = None,
-) -> None:
+def _report_path(out_dir: Path, stamp: str) -> Path:
     from llm.claude import meeting_pass2 as p2
 
-    report = pass2_report(item["video_id"], Path(item["transcript"]), len(turns), item["tokens"], history)
-    report["batch"] = True
-    if stopped_at_cap:
-        report["stopped_at_cap"] = stopped_at_cap
-    (out_dir / f"{p2.PROMPT_VERSION}-{stamp}-report.json").write_text(json.dumps(report, indent=1, ensure_ascii=False))
+    return out_dir / f"{p2.PROMPT_VERSION}-{stamp}-report.json"
+
+
+def _finish_batch_item(
+    item: dict[str, Any], history: list[dict[str, Any]], turns: list, stopped_at_cap: str | None = None
+) -> None:
+    """Write the meeting's report at ``item["report_file"]`` (unless an earlier collect already did) and drop its
+    reservations, now recorded in the report. Safe to run again."""
+    report_file = Path(item["report_file"])
+    if not report_file.is_file():
+        report = pass2_report(item["video_id"], Path(item["transcript"]), len(turns), item["tokens"], history)
+        report["batch"] = True
+        if stopped_at_cap:
+            report["stopped_at_cap"] = stopped_at_cap
+        # a follow-up create that failed without a refusal may have queued (and billed): keep its worst case
+        unconfirmed = sum(
+            PendingRequests.load(Path(f)).usd for f in item.get("unconfirmed_pending_files", []) if Path(f).is_file()
+        )
+        if unconfirmed:
+            report["unconfirmed_batch_usd"] = round(unconfirmed, 6)
+        tmp = report_file.with_suffix(".json.tmp")  # whole or absent: a half-written report must not clear the costs
+        tmp.write_text(json.dumps(report, indent=1, ensure_ascii=False))
+        tmp.replace(report_file)
     for f in item.get("pending_files", []):  # the report now records every attempt's cost
         if Path(f).is_file():
             PendingRequests.load(Path(f)).clear()
