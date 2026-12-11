@@ -79,7 +79,7 @@ def _get(monkeypatch, conn: _Conn, params: dict | None = None) -> httpx.Response
 
 def _row(**kw) -> dict[str, Any]:
     base = {
-        "news_item_id": "n1", "topic_slug": "data-centers", "title": "Council delays data center vote",
+        "news_story_id": "s1", "news_item_id": "n1", "topic_slug": "data-centers", "title": "Council delays data center vote",
         "match_text": "data center", "url": "https://news.example/a", "publisher": "Example Times",
         "story_at": datetime(2026, 12, 1, tzinfo=UTC), "state_code": "AL", "jurisdiction_name": "Tuscaloosa",
     }
@@ -135,6 +135,22 @@ def test_limit_trims_but_total_counts_every_served_story(monkeypatch):
     rows = [_row(news_item_id=f"n{i}", title=f"Council hears data center item {i}") for i in range(4)]
     body = _get(monkeypatch, _Conn(rows), {"limit": 2}).json()
     assert len(body["items"]) == 2 and body["total"] == 4
+
+
+def test_pasted_story_is_served_as_a_headline_search(monkeypatch):
+    """#3199: a pasted story has no feed item; its link is a search for the headline and says so."""
+    row = _row(
+        news_story_id="p1", news_item_id=None, url="https://www.google.com/search?q=%22Council+delays%22",
+        url_kind="search", source="paste", story_at_precision="about",
+    )
+    item = _get(monkeypatch, _Conn([row]), {"topic": "data-centers", "state": "AL"}).json()["items"][0]
+    assert item["news_story_id"] == "p1" and item["news_item_id"] is None
+    assert (item["url_kind"], item["source"], item["story_at_precision"]) == ("search", "paste", "about")
+
+
+def test_feed_story_defaults_to_an_article_link(monkeypatch):
+    item = _get(monkeypatch, _Conn([_row()]), {}).json()["items"][0]
+    assert item["url_kind"] == "article"
 
 
 def test_empty_result(monkeypatch):

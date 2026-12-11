@@ -2,10 +2,15 @@ import { useCallback, useEffect, useMemo, type ReactNode } from 'react'
 import type { SetURLSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { fetchQuestionReadings, type TopicQuestionReadings } from '../api/questionReadings'
+import { fetchTopicSurveyMap, type TopicSurveyMap } from '../api/topics'
 import QuestionMenu from '../components/stance/QuestionMenu'
+import ReadsLayerMenu from '../components/stance/ReadsLayerMenu'
 import ReadsSummary from '../components/home/ReadsSummary'
 import { nationalSidesKpi, readsBasis, readsHeadline, readsNationalPlace, readsStance, type SidesKpi } from '../components/home/questionReads'
+import { layerOptions, layerPaint, layerStance, parseReadsLayer, resolveReadsLayer, writeReadsLayer, type LayerPaint, type ReadsLayer } from '../components/home/compareLayers'
+import { BOX_COLORS } from '../components/home/storyColors'
 import { restrictsTopic } from '../utils/propositionColor'
+import { STATE_CODE_TO_NAME } from '../utils/stateMapping'
 import type { StateStance } from '../components/home/StoryStatesMap'
 
 /** The URL parameter of the question the map shows: the one the topic stories already use (#2080). */
@@ -16,8 +21,10 @@ export interface ShapeReads {
   /** The state's counties (null while loading or for another state). */
   data: TopicQuestionReadings | null
   subject: string
-  /** The Question menu, drawn in the map's controls. */
+  /** The Question menu and the Compare menu (#3195), drawn in the map's controls. */
   menu: ReactNode
+  /** #3195: the Compare layer the map draws (Public comments, Official votes, Officials vs. public; Survey is drawn apart). */
+  layer: ReadsLayer
 }
 
 export interface HomeReads {
@@ -36,6 +43,12 @@ export interface HomeReads {
    * and its name). Null under All questions and while the reads load.
    */
   sides: (code: string | null, name: string | null) => SidesKpi | null
+  /** #3195: the Compare layer drawn, the national map's paint for votes or divergence (null otherwise), and the survey. */
+  layer: ReadsLayer
+  paint: LayerPaint | null
+  survey: TopicSurveyMap | null
+  /** The Compare menu alone: the survey map's control (a survey has no question). */
+  surveyControl: ReactNode
 }
 
 const statusOf = (e: unknown): number | undefined => (e as { response?: { status?: number } } | null)?.response?.status
@@ -48,6 +61,15 @@ const statusOf = (e: unknown): number | undefined => (e as { response?: { status
  */
 export function useQuestionReads({ topic, subject, mapState, sp, setSp }: { topic: string; subject: string; mapState: string | null; sp: URLSearchParams; setSp: SetURLSearchParams }): HomeReads {
   const asked = sp.get(QUESTION_PARAM) || null
+  const askedLayer = parseReadsLayer(sp)
+  // #3195 (#3112): the Survey option exists only where the topic has a survey measure; one call answers both.
+  const surveyQ = useQuery({
+    queryKey: ['topic-survey-reads', topic],
+    queryFn: () => fetchTopicSurveyMap(topic),
+    staleTime: 10 * 60_000,
+    retry: 1,
+    enabled: Boolean(topic),
+  })
   const scoped = useQuery({
     queryKey: ['question-readings', topic, mapState ?? '', asked ?? ''],
     queryFn: () => fetchQuestionReadings(topic, { state: mapState, question: asked }),
@@ -96,36 +118,84 @@ export function useQuestionReads({ topic, subject, mapState, sp, setSp }: { topi
   )
   const d = scoped.data
   const questions = d?.questions ?? []
-  // The menu offers "All questions" first (#2592); with one question or none there is nothing to choose.
-  const menu: ReactNode = questions.length > 0 ? <QuestionMenu propositions={questions} value={question ?? undefined} onChange={onQuestion} withAll /> : null
+  // #3195: the Compare layer, from the URL, offered only where the scope has something to draw.
+  const surveyAvailable = surveyQ.data?.measure != null
+  const surveyPending = askedLayer === 'survey' && surveyQ.isPending
+  const scopePlace = mapState ? (STATE_CODE_TO_NAME[mapState] ?? mapState) : readsNationalPlace(d)
+  const options = useMemo(() => layerOptions(d, { place: scopePlace, subject, survey: surveyAvailable }), [d, scopePlace, subject, surveyAvailable])
+  const layer: ReadsLayer = surveyPending ? 'survey' : resolveReadsLayer(askedLayer, options)
+  const onLayer = useCallback(
+    (next: ReadsLayer) =>
+      setSp(
+        (prev) => writeReadsLayer(new URLSearchParams(prev), next),
+        { replace: true },
+      ),
+    [setSp],
+  )
+  const layerMenu: ReactNode = d?.available || surveyAvailable ? <ReadsLayerMenu value={layer} options={options} onChange={onLayer} /> : null
+  // The menu offers "All questions" first (#2592); with one question or none there is nothing to choose. Votes are on items,
+  // not questions (#3195), so under Official votes the Question menu would change nothing and is not drawn.
+  const questionMenu: ReactNode = questions.length > 0 && layer !== 'votes' && layer !== 'survey' ? <QuestionMenu propositions={questions} value={question ?? undefined} onChange={onQuestion} withAll /> : null
+  // One row on a wide screen: the question shrinks (its words end in "…", the full text is in the list), the Compare menu keeps
+  // its width, so the two menus don't push the map down a line.
+  const menu: ReactNode =
+    questionMenu || layerMenu ? (
+      <div className={`flex min-w-0 flex-wrap items-center justify-end gap-x-4 gap-y-1 md:flex-nowrap${questionMenu ? ' w-full' : ''}`} data-testid="reads-menus">
+        {questionMenu ? <div className="flex min-w-0 flex-1 justify-start">{questionMenu}</div> : null}
+        {layerMenu ? <div className="shrink-0">{layerMenu}</div> : null}
+      </div>
+    ) : null
   const comparable = d?.sides_comparable === true
   const label = comparable ? (d?.question_label ?? null) : null
   const nationalCounts = nationalData?.totals
   // The national line names the states read (Alabama so far), so it never speaks for states nobody read.
   // #3176: its ⓘ states the meetings read only, never a second total of meetings on the topic (the map's KPI is the count).
   const nationalPlace = readsNationalPlace(nationalData)
+  // #3195: votes or divergence paint the national map's states (every state not painted is the squares' grey).
+  const paint = useMemo(() => layerPaint(nationalData, layer, { subject, base: BOX_COLORS.none, baseIds: NATIONAL_IDS }), [nationalData, layer, subject])
   const control: ReactNode = (
     <>
       {menu}
       {nationalData?.available ? (
-        <ReadsSummary
-          text={readsHeadline({ place: nationalPlace, subject, counts: nationalCounts, comparable })}
-          basis={readsBasis({ place: nationalPlace, subject, counts: nationalCounts, comparable, questionLabel: label })}
-        />
+        paint ? (
+          <ReadsSummary text={paint.headline(nationalPlace, nationalCounts)} basis={paint.basis(nationalPlace, nationalCounts)} />
+        ) : (
+          <ReadsSummary
+            text={readsHeadline({ place: nationalPlace, subject, counts: nationalCounts, comparable })}
+            basis={readsBasis({ place: nationalPlace, subject, counts: nationalCounts, comparable, questionLabel: label })}
+          />
+        )
       ) : null}
     </>
   )
-  const stance = useMemo(() => readsStance(nationalData, subject), [nationalData, subject])
+  const stance = useMemo(() => (paint ? layerStance(nationalData, paint) : readsStance(nationalData, subject)), [nationalData, subject, paint])
   // #3179: the same question and colours as the map (a restrict question draws "for" red).
   const restrict = restrictsTopic(comparable ? question : null)
-  const sides = useCallback((code: string | null, name: string | null) => nationalSidesKpi(nationalData, code, name, restrict), [nationalData, restrict])
+  const sides = useCallback(
+    (code: string | null, name: string | null) => {
+      if (!paint) return nationalSidesKpi(nationalData, code, name, restrict)
+      if (!nationalData?.available) return null
+      // #3195: the row follows the layer: votes passed and failed, or the meetings where officials went against the public.
+      if (!code) return paint.kpi(nationalPlace, nationalData.totals)
+      const area = (nationalData.areas ?? []).find((a) => a.area_id === code)
+      return paint.kpi(area?.name ?? name ?? code, area ?? null)
+    },
+    [nationalData, restrict, paint, nationalPlace],
+  )
   return {
     stance,
-    loading: scoped.isLoading || (Boolean(question) && national.isLoading && !nationalData),
+    loading: scoped.isLoading || surveyPending || (Boolean(question) && national.isLoading && !nationalData),
     positionReading: { notChecked: false, divergence: null, neutral: 'exclude', question: label, proposition: comparable ? question : null, colourWords: null },
     control,
-    shape: { data: stateData, subject, menu },
+    shape: { data: stateData, subject, menu, layer },
     question,
     sides,
+    layer,
+    paint,
+    survey: layer === 'survey' && surveyAvailable ? surveyQ.data! : null,
+    surveyControl: layerMenu,
   }
 }
+
+/** Every state the national map draws, so the key names the plain grey a state with nothing to show is drawn in. */
+const NATIONAL_IDS = Object.keys(STATE_CODE_TO_NAME)

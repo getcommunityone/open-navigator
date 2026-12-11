@@ -300,6 +300,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/news-paste/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * News Paste Preview
+         * @description Parse the pasted Google News text and match places. Saves nothing.
+         */
+        post: operations["news_paste_preview_api_admin_news_paste_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/news-paste/save": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * News Paste Save
+         * @description Store the paste whole and the selected stories. The text is parsed again here: only stories found in it are
+         *     saved, with the server's own dates and places.
+         */
+        post: operations["news_paste_save_api_admin_news_paste_save_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/news-paste/topics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * News Paste Topics
+         * @description The active topics a paste can be filed under.
+         */
+        get: operations["news_paste_topics_api_admin_news_paste_topics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/read-review/next": {
         parameters: {
             query?: never;
@@ -11604,14 +11665,29 @@ export interface components {
         NeutralMode: "exclude" | "include";
         /** NewsItem */
         NewsItem: {
-            /** News Item Id */
-            news_item_id: string;
+            /**
+             * News Item Id
+             * @description The feed item; null for a story a person pasted (#3199).
+             */
+            news_item_id?: string | null;
+            /** News Story Id */
+            news_story_id: string;
             /** Publisher */
             publisher?: string | null;
+            /**
+             * Source
+             * @description Where the story came from: 'paste' (a person pasted it) or the feed's name.
+             */
+            source?: string | null;
             /** State Code */
             state_code?: string | null;
             /** Story At */
             story_at?: string | null;
+            /**
+             * Story At Precision
+             * @description 'exact', 'day' or 'about' (counted back from a relative age).
+             */
+            story_at_precision?: string | null;
             /** Title */
             title: string;
             /**
@@ -11621,9 +11697,15 @@ export interface components {
             title_marked: string;
             /**
              * Url
-             * @description The publisher's link.
+             * @description The publisher's link, or a search for the headline when url_kind is 'search'.
              */
             url: string;
+            /**
+             * Url Kind
+             * @description 'article' (the publisher's page) or 'search' (a search for the headline; not the article).
+             * @default article
+             */
+            url_kind: string;
         };
         /** NewsResponse */
         NewsResponse: {
@@ -12081,6 +12163,133 @@ export interface components {
          * @enum {string}
          */
         ParentIncomeEnum: "low" | "middle" | "high";
+        /** PasteIn */
+        PasteIn: {
+            /**
+             * Query
+             * @default
+             */
+            query: string;
+            /** State Code */
+            state_code: string;
+            /** Text */
+            text: string;
+            /** Topic Slug */
+            topic_slug: string;
+        };
+        /** PastePreviewOut */
+        PastePreviewOut: {
+            /** Query */
+            query: string;
+            /** Search Url */
+            search_url: string;
+            /** Skipped Lines */
+            skipped_lines: string[];
+            /** State Code */
+            state_code: string;
+            /** Stories */
+            stories: components["schemas"]["PastePreviewStory"][];
+            /** Topic Slug */
+            topic_slug: string;
+        };
+        /** PastePreviewStory */
+        PastePreviewStory: {
+            /**
+             * Age Text
+             * @description The age line as pasted ('3 weeks ago', 'Dec 3, 2025').
+             */
+            age_text?: string | null;
+            /**
+             * Duplicate
+             * @description Already saved under this topic (same publisher and headline).
+             * @default false
+             */
+            duplicate: boolean;
+            /** Jurisdiction Id */
+            jurisdiction_id?: string | null;
+            /** Jurisdiction Name */
+            jurisdiction_name?: string | null;
+            /**
+             * Match Text
+             * @description The topic keyword found in the headline, if any.
+             */
+            match_text?: string | null;
+            /** Notes */
+            notes?: string[];
+            /**
+             * Place Field
+             * @description 'title' or 'snippet': where the place was found.
+             */
+            place_field?: string | null;
+            /**
+             * Place Match
+             * @description The words that matched the place, as written.
+             */
+            place_match?: string | null;
+            /** Position */
+            position: number;
+            /** Publisher */
+            publisher?: string | null;
+            /** Snippet */
+            snippet?: string | null;
+            /** Story At */
+            story_at?: string | null;
+            /**
+             * Story At Precision
+             * @description 'about' for a relative age, 'day' for a printed date.
+             */
+            story_at_precision?: string | null;
+            /** Title */
+            title: string;
+            /**
+             * Url
+             * @description A search for the exact headline; never the article itself.
+             */
+            url: string;
+            /**
+             * Url Kind
+             * @default search
+             */
+            url_kind: string;
+        };
+        /** PasteSaveIn */
+        PasteSaveIn: {
+            /**
+             * Query
+             * @default
+             */
+            query: string;
+            /** State Code */
+            state_code: string;
+            /** Stories */
+            stories: components["schemas"]["SelectedStory"][];
+            /** Text */
+            text: string;
+            /** Topic Slug */
+            topic_slug: string;
+        };
+        /** PasteSaveOut */
+        PasteSaveOut: {
+            /** Duplicates */
+            duplicates: number;
+            /**
+             * Not In Paste
+             * @description Selected stories not found in the pasted text (ignored).
+             * @default 0
+             */
+            not_in_paste: number;
+            /** Paste Id */
+            paste_id: number;
+            /** Saved */
+            saved: number;
+        };
+        /** PasteTopic */
+        PasteTopic: {
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+        };
         /**
          * PayrollJobs
          * @description BLS QCEW payroll employment for one area and year (#1019): NAICS 518210, private ownership. Counts are
@@ -13085,6 +13294,23 @@ export interface components {
              */
             area_id: string;
             /**
+             * Both Sided Meetings
+             * @description Meetings where the officials and the public both took a side on the question.
+             * @default 0
+             */
+            both_sided_meetings: number;
+            /**
+             * Divergence Quotes
+             * @description The public's and the officials' quotes from the area's divergent meetings.
+             */
+            divergence_quotes?: components["schemas"]["ReadQuote"][];
+            /**
+             * Divergent Meetings
+             * @description Meetings where the officials took only one side of the question and the public only the other.
+             * @default 0
+             */
+            divergent_meetings: number;
+            /**
              * Governments
              * @description Governments read here, most meetings read first.
              */
@@ -13143,16 +13369,42 @@ export interface components {
             public_speakers_for: number;
             /** Quotes */
             quotes?: components["schemas"]["ReadQuote"][];
-            /** Votes Failed */
+            /**
+             * Same Side Meetings
+             * @description Meetings where the officials and the public took the same one side (none diverged).
+             * @default 0
+             */
+            same_side_meetings: number;
+            /**
+             * Votes
+             * @description The votes behind votes_passed / votes_failed (and any not decided), at most VOTES_PER_AREA.
+             */
+            votes?: components["schemas"]["ReadVote"][];
+            /**
+             * Votes Failed
+             * @description Votes on items of the topic that failed.
+             */
             votes_failed?: number | null;
             /**
              * Votes Passed
-             * @description Votes on items of the topic that passed (all questions only).
+             * @description Votes on items of the topic that passed (the same for every question: a vote is on an item).
              */
             votes_passed?: number | null;
         };
         /** ReadCounts */
         ReadCounts: {
+            /**
+             * Both Sided Meetings
+             * @description Meetings where the officials and the public both took a side on the question.
+             * @default 0
+             */
+            both_sided_meetings: number;
+            /**
+             * Divergent Meetings
+             * @description Meetings where the officials took only one side of the question and the public only the other.
+             * @default 0
+             */
+            divergent_meetings: number;
             /**
              * Meetings Found
              * @description Meetings found on the topic (transcript ties plus Pass 2 finds), at all of the area's governments.
@@ -13203,11 +13455,20 @@ export interface components {
              * @default 0
              */
             public_speakers_for: number;
-            /** Votes Failed */
+            /**
+             * Same Side Meetings
+             * @description Meetings where the officials and the public took the same one side (none diverged).
+             * @default 0
+             */
+            same_side_meetings: number;
+            /**
+             * Votes Failed
+             * @description Votes on items of the topic that failed.
+             */
             votes_failed?: number | null;
             /**
              * Votes Passed
-             * @description Votes on items of the topic that passed (all questions only).
+             * @description Votes on items of the topic that passed (the same for every question: a vote is on an item).
              */
             votes_passed?: number | null;
         };
@@ -13325,6 +13586,43 @@ export interface components {
             reviewed: number;
             /** Total */
             total: number;
+        };
+        /**
+         * ReadVote
+         * @description One vote on an item of the topic (#3195), as the read heard it: the item, the tally (null when none was said),
+         *     the outcome and the second the vote was taken, so the meeting can be opened there.
+         */
+        ReadVote: {
+            /** Abstain */
+            abstain?: number | null;
+            /** Ayes */
+            ayes?: number | null;
+            /** Citation */
+            citation?: string | null;
+            /** Item Title */
+            item_title?: string | null;
+            /** Jurisdiction Name */
+            jurisdiction_name?: string | null;
+            /**
+             * Motion By
+             * @description The mover as heard (officials in their role); a bare speaker label is left out.
+             */
+            motion_by?: string | null;
+            /** Nays */
+            nays?: number | null;
+            /**
+             * Result
+             * @description The derived outcome: passed, failed, continued, tabled, withdrawn, no_vote or unclear.
+             */
+            result?: string | null;
+            /** Second By */
+            second_by?: string | null;
+            /** Start Seconds */
+            start_seconds?: number | null;
+            /** Video Id */
+            video_id: string;
+            /** Video Url */
+            video_url?: string | null;
         };
         /** RecentSpeaker */
         RecentSpeaker: {
@@ -13806,6 +14104,13 @@ export interface components {
             state: string;
             /** Url */
             url: string;
+        };
+        /** SelectedStory */
+        SelectedStory: {
+            /** Publisher */
+            publisher?: string | null;
+            /** Title */
+            title: string;
         };
         /** ShelterPoint */
         ShelterPoint: {
@@ -16272,6 +16577,8 @@ export interface components {
             topic_slug: string;
             /**
              * @default {
+             *       "both_sided_meetings": 0,
+             *       "divergent_meetings": 0,
              *       "meetings_found": 0,
              *       "meetings_read": 0,
              *       "official_speakers_against": 0,
@@ -16280,12 +16587,15 @@ export interface components {
              *       "public_both": 0,
              *       "public_for": 0,
              *       "public_speakers_against": 0,
-             *       "public_speakers_for": 0
+             *       "public_speakers_for": 0,
+             *       "same_side_meetings": 0
              *     }
              */
             totals: components["schemas"]["ReadCounts"];
             /**
              * @default {
+             *       "both_sided_meetings": 0,
+             *       "divergent_meetings": 0,
              *       "meetings_found": 0,
              *       "meetings_read": 0,
              *       "official_speakers_against": 0,
@@ -16294,7 +16604,8 @@ export interface components {
              *       "public_both": 0,
              *       "public_for": 0,
              *       "public_speakers_against": 0,
-             *       "public_speakers_for": 0
+             *       "public_speakers_for": 0,
+             *       "same_side_meetings": 0
              *     }
              */
             unplaced: components["schemas"]["ReadCounts"];
@@ -16699,6 +17010,11 @@ export interface components {
              * @default 0
              */
             total: number;
+        };
+        /** TopicsOut */
+        TopicsOut: {
+            /** Topics */
+            topics: components["schemas"]["PasteTopic"][];
         };
         /** Totals */
         Totals: {
@@ -18155,6 +18471,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    news_paste_preview_api_admin_news_paste_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PastePreviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    news_paste_save_api_admin_news_paste_save_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasteSaveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasteSaveOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    news_paste_topics_api_admin_news_paste_topics_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TopicsOut"];
                 };
             };
         };

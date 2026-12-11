@@ -77,3 +77,39 @@ describe('the map counts and the rows sit in the left panel, national and drille
     expect(isValidElement(shape.kpis) && (shape.kpis.props as { layout?: string }).layout).toBe('grid')
   })
 })
+
+describe('the Compare layers in reads mode (#3195)', () => {
+  const reads = (over: Partial<NonNullable<TopicMapInput['reads']>> = {}) =>
+    ({
+      stance: undefined,
+      loading: false,
+      positionReading: { notChecked: false, divergence: null, neutral: 'exclude', question: null, proposition: null, colourWords: null },
+      control: 'national controls',
+      shape: { data: null, subject: 'data centers', menu: 'menus', layer: 'votes' },
+      question: 'all',
+      sides: () => null,
+      layer: 'votes',
+      paint: { layer: 'votes', fills: new Map([['AL', '#B07A12']]), legend: [], line: () => '', headline: () => '', basis: () => '', kpi: () => ({}) },
+      survey: null,
+      surveyControl: 'compare only',
+      ...over,
+    }) as unknown as NonNullable<TopicMapInput['reads']>
+  it('the national squares take the layer paint; the shape keeps the menus', () => {
+    const { squares, shape } = buildTopicMapProps(base({ slug: 'data-centers', reads: reads() }))
+    expect(squares.layerPaint?.fills.get('AL')).toBe('#B07A12')
+    expect(squares.compareControl).toBe('national controls')
+    expect(squares.readsMode).toBe(true)
+    expect(shape.compareControl).toBe('menus')
+    expect(shape.reads?.layer).toBe('votes')
+  })
+  it('Survey takes the map with the Compare menu alone, out of reads mode', () => {
+    const survey = { measure: { measure_id: 'm' }, areas: [] } as never
+    const { squares, shape } = buildTopicMapProps(base({ reads: reads({ survey, layer: 'survey', paint: null }) }))
+    expect(squares.survey).toBe(survey)
+    expect(shape.survey).toBe(survey)
+    expect(squares.compareControl).toBe('compare only')
+    expect(shape.compareControl).toBe('compare only')
+    expect(squares.readsMode).toBe(false)
+    expect(squares.layerPaint).toBeNull()
+  })
+})

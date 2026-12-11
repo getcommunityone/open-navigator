@@ -34,3 +34,6 @@ export const DATABRICKS_APP_URL = 'https://rag-chat-app-7405608833986267.7.azure
 
 /** Google AI Mode website lookup for governments missing a website (#2766). */
 export const ADMIN_WEBSITE_LOOKUP = '/admin/website-lookup'
+
+/** Pasted Google News results saved as news stories (#3199). */
+export const ADMIN_NEWS_REFRESH = '/admin/news-refresh'

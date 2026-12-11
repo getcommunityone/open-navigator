@@ -2,14 +2,21 @@
 import api from '../lib/api'
 
 export interface NewsItem {
-  news_item_id: string
+  news_story_id: string
+  /** The feed item; null for a story a person pasted (#3199). */
+  news_item_id: string | null
   title: string
   /** The headline with the topic word in <mark>; render with highlightSnippet. */
   title_marked: string
-  /** The publisher's link. */
+  /** The publisher's link, or a search for the headline when url_kind is 'search'. */
   url: string
+  /** 'article' (the publisher's page) or 'search' (a search for the headline, never shown as the article). */
+  url_kind?: string
+  source?: string | null
   publisher: string | null
   story_at: string | null
+  /** 'exact', 'day' or 'about' (counted back from a relative age, #3199). */
+  story_at_precision?: string | null
   state_code: string | null
 }
 

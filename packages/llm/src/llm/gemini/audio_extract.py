@@ -1451,6 +1451,13 @@ def run_batch(ns: argparse.Namespace) -> int:
         # most substantive first, so a cap that stops the run early has spent on the meetings that matter
         meetings = sorted((m for m in meetings if m["video_id"] in order), key=lambda m: -order[m["video_id"]])
         logger.info("Gate: reading {} of {} meetings", len(meetings), len(rows))
+    if getattr(ns, "ranked", None):
+        from llm.claude import side_vote_score
+
+        n = len(meetings)
+        # highest side-or-vote score first (#3203); the scorer's skips are dropped, unscored meetings go last
+        meetings = side_vote_score.rank_meetings(meetings, side_vote_score.load_rows(ns.ranked))
+        logger.info("Ranked: reading {} of {} meetings, highest score first", len(meetings), n)
     out_path = Path(ns.out)
     done: list[dict[str, Any]] = (
         json.loads(out_path.read_text()) if out_path.exists() else []
@@ -2603,6 +2610,12 @@ def main(argv: list[str] | None = None) -> int:
         "--gate",
         action="store_true",
         help="free gate first (#3099): skip passing-mention meetings, read the rest most substantive first",
+    )
+    b.add_argument(
+        "--ranked",
+        default=None,
+        help="JSON lines from `python -m llm.claude.side_vote_score score` (#3203): read the highest side-or-vote "
+        "scores first and drop the meetings it skips; with --gate, this order replaces the gate's",
     )
     g = sub.add_parser("gate", help="free: score meetings read or skip from captions and topic links (no paid call)")
     g.add_argument("--meetings", required=True, help="JSON list of video ids or of objects with video_id")

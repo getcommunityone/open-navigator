@@ -79,6 +79,7 @@ one is left out but isn't listed here.
 | `body_membership.legislator_person_uid` | `legislator.person_uid` | `legislator` (unserved) is published with a contract (#1445) |
 | `news_story.news_item_id` | `news_item.news_item_id` | `news_item` (gold only until its own serving step) is published with a contract (#1834) |
 | `news_story.topic_slug` | `curated_topics.query_id` | never on purpose: `curated_topics` is a seed, kept in gold (#1834) |
+| `news_story.paste_story_id` | `stg_news_paste_story.paste_story_id` | never on purpose: `stg_news_paste_story` is a staging view of pasted Google News stories, which Postgres can't reference; checked by a dbt relationships test instead (#3199) |
 | `meeting_headline.video_id` | `event_youtube_with_jurisdiction.video_id` | `event_youtube_with_jurisdiction` is a view, which Postgres can't reference; checked by a dbt relationships test instead (#1846) |
 | `meeting_openpublica.government_id` | `openpublica_jurisdiction_crosswalk.government_id` | never on purpose: the crosswalk is matching machinery and stays in gold; the served row already carries `jurisdiction_id` (#2190) |
 

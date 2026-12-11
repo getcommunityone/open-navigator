@@ -29,6 +29,9 @@ const counts = (o: Partial<ReadCounts>): ReadCounts => ({
   public_speakers_against: 0,
   official_speakers_for: 0,
   official_speakers_against: 0,
+  divergent_meetings: 0,
+  same_side_meetings: 0,
+  both_sided_meetings: 0,
   ...o,
 })
 

@@ -34,12 +34,16 @@ _MARK_TAG_RE = re.compile(r"</?mark>", re.IGNORECASE)
 
 
 class NewsItem(BaseModel):
-    news_item_id: str
+    news_story_id: str
+    news_item_id: str | None = Field(None, description="The feed item; null for a story a person pasted (#3199).")
     title: str
     title_marked: str = Field(..., description="The headline with the topic word in <mark>; render with highlightSnippet.")
-    url: str = Field(..., description="The publisher's link.")
+    url: str = Field(..., description="The publisher's link, or a search for the headline when url_kind is 'search'.")
+    url_kind: str = Field("article", description="'article' (the publisher's page) or 'search' (a search for the headline; not the article).")
+    source: str | None = Field(None, description="Where the story came from: 'paste' (a person pasted it) or the feed's name.")
     publisher: str | None = None
     story_at: datetime | None = None
+    story_at_precision: str | None = Field(None, description="'exact', 'day' or 'about' (counted back from a relative age).")
     state_code: str | None = None
 
 
@@ -97,14 +101,14 @@ def build_news_query(topic: str | None, state_code: str | None, city: str | None
     """SQL and params: candidate stories in scope, newest first, capped. The place name comes from ``jurisdictions``."""
     params: list = [topic, state_code, (normalize_place_name(city) or None) if city else None, CANDIDATE_CAP]
     sql = """
-    SELECT s.news_item_id, s.topic_slug, s.title, s.match_text, s.url, s.publisher, s.story_at, s.state_code,
-           j.name AS jurisdiction_name
+    SELECT s.news_story_id, s.news_item_id, s.topic_slug, s.title, s.match_text, s.url, s.url_kind, s.source,
+           s.publisher, s.story_at, s.story_at_precision, s.state_code, j.name AS jurisdiction_name
     FROM news_story s
     LEFT JOIN jurisdictions j ON j.jurisdiction_id = s.jurisdiction_id
     WHERE ($1::text IS NULL OR s.topic_slug = $1::text)
       AND ($2::text IS NULL OR s.state_code = $2::text)
       AND ($3::text IS NULL OR (j.name IS NOT NULL AND """ + place_name_sql("j.name", "$3::text") + """))
-    ORDER BY s.story_at DESC NULLS LAST, s.news_item_id
+    ORDER BY s.story_at DESC NULLS LAST, s.news_story_id
     LIMIT $4::int
     """
     return sql, params
@@ -147,12 +151,16 @@ async def news(
         span.set_attribute("news.withheld_by_name_gate", withheld)
         items = [
             NewsItem(
+                news_story_id=r["news_story_id"],
                 news_item_id=r["news_item_id"],
                 title=_MARK_TAG_RE.sub("", r["title"]),
                 title_marked=mark_title(r["title"], r["match_text"]),
                 url=r["url"],
+                url_kind=r.get("url_kind") or "article",
+                source=r.get("source"),
                 publisher=r["publisher"],
                 story_at=r["story_at"],
+                story_at_precision=r.get("story_at_precision"),
                 state_code=r["state_code"],
             )
             for r in kept[:limit]
