@@ -766,3 +766,29 @@ def test_a_host_queue_does_not_hold_global_concurrency_slots():
 def test_progress_line_reports_rate_and_eta():
     assert sms.progress_line(200, 36000, 0.0, 3600.0) == "200/36000 governments, 200/hour, ETA 179 h 0 min"
     assert "rate unknown" in sms.progress_line(0, 10, 0.0, 5.0)
+
+
+def test_user_agent_says_who_we_are_not_a_browser():
+    """AGENTS.md, Scraping: identify as open-navigator, never a spoofed browser identity (#3048)."""
+    assert sms.USER_AGENT.startswith("open-navigator")
+    assert "Mozilla" not in sms.USER_AGENT and "Chrome" not in sms.USER_AGENT
+
+
+def test_vendor_probe_fails_fast_with_no_direct_retry(monkeypatch):
+    """A guessed vendor host that never answers costs one short timeout, not a second try (#3048)."""
+    retried: list = []
+    monkeypatch.setattr(sms, "make_scrape_async_client", lambda *a, **k: retried.append(k) or None)
+
+    async def handler(req: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectTimeout("no answer", request=req)
+
+    async def go():
+        f, _ = _fetcher(handler)
+        try:
+            return await f.fetch("https://nowhere.primegov.com/public/portal", probe=True)
+        finally:
+            await f.close()
+
+    page = asyncio.run(go())
+    assert page.outcome == "unreachable"
+    assert retried == []

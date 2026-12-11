@@ -77,15 +77,15 @@ PLATFORMS_ALREADY_READ = frozenset({
     "vimeo",
 })
 
-# One ordinary desktop browser user agent, sent the same way on every request.
-USER_AGENT = (
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-    "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-)
+# We say who we are on every request, never a browser's identity (AGENTS.md, Scraping; #3048).
+USER_AGENT = "open-navigator/1.0 (+https://github.com/getcommunityone/open-navigator; public meeting index)"
 MAX_HTML_BYTES = 3_000_000
 # The robots.txt product token we are known by, and the least time between two requests to one host (#3048).
 ROBOTS_AGENT = "open-navigator"
 MIN_HOST_INTERVAL_S = 2.0
+# Vendor-host probes are guesses (most slugs don't exist), so they get a short timeout and
+# no direct-egress retry: a dead guess costs seconds, not 40 s (#3048).
+PROBE_TIMEOUT_S = 6.0
 # Governments surveyed at once. Pacing is per host, so different hosts run in parallel (#3048).
 DEFAULT_CONCURRENCY = 32
 MAX_CONNECTIONS = 64
@@ -716,11 +716,13 @@ class Fetcher:
         self._browser_sem = asyncio.Semaphore(2)
         self._browser_broken = False
 
-    async def _get(self, url: str) -> httpx.Response:
+    async def _get(self, url: str, probe: bool = False) -> httpx.Response:
         try:
+            if probe:
+                return await self._client.get(url, timeout=PROBE_TIMEOUT_S)
             return await self._client.get(url)
         except Exception as exc:
-            if not is_scrape_transport_or_vpn_failure(exc=exc):
+            if probe or not is_scrape_transport_or_vpn_failure(exc=exc):
                 raise
             # Ordinary connection failure: one retry outside the VPN/proxy. Never for an HTTP status.
             async with make_scrape_async_client(
@@ -742,7 +744,7 @@ class Fetcher:
             finally:
                 self._last_request[host] = self._clock()
 
-    async def _robots_for(self, url: str) -> Optional[RobotFileParser]:
+    async def _robots_for(self, url: str, probe: bool = False) -> Optional[RobotFileParser]:
         """The host's parsed robots.txt, read once (paced). None when it could not be fetched."""
         parts = urlsplit(url)
         origin = f"{parts.scheme or 'https'}://{(parts.netloc or '').lower()}"
@@ -751,7 +753,7 @@ class Fetcher:
             if origin not in self._robots:
                 robots_url = f"{origin}/robots.txt"
                 try:
-                    resp = await self._paced(host, lambda: self._get(robots_url))
+                    resp = await self._paced(host, lambda: self._get(robots_url, probe))
                 except Exception as exc:  # noqa: BLE001 - robots.txt that cannot be read tells us nothing
                     logger.info("robots.txt unreachable at {} ({!r}); not treated as a disallow", origin, exc)
                     self._robots[origin] = None
@@ -761,9 +763,10 @@ class Fetcher:
                     self._crawl_delay[host] = robots_crawl_delay(parser, ROBOTS_AGENT)
             return self._robots[origin]
 
-    async def fetch(self, url: str) -> Page:
+    async def fetch(self, url: str, probe: bool = False) -> Page:
+        """One page. ``probe``: a guessed vendor URL, fetched with a short timeout and no retry."""
         host = (urlsplit(url).hostname or "").lower()
-        parser = await self._robots_for(url)
+        parser = await self._robots_for(url, probe)
         if not is_government_host(host):
             if parser is None:
                 return Page(url, url, 0, "", "unreachable", "robots_unreachable")
@@ -772,15 +775,15 @@ class Fetcher:
         # Wait for the host first, then for a concurrency slot, so a queue on one host
         # does not use up the slots other governments need. The render below is a second
         # request to the same host, so it stays inside the pacing.
-        return await self._paced(host, lambda: self._fetch_paced(url))
+        return await self._paced(host, lambda: self._fetch_paced(url, probe))
 
-    async def _fetch_paced(self, url: str) -> Page:
+    async def _fetch_paced(self, url: str, probe: bool = False) -> Page:
         async with self._sem:
-            return await self._fetch_one(url)
+            return await self._fetch_one(url, probe)
 
-    async def _fetch_one(self, url: str) -> Page:
+    async def _fetch_one(self, url: str, probe: bool = False) -> Page:
         try:
-            resp = await self._get(url)
+            resp = await self._get(url, probe)
         except Exception as exc:  # noqa: BLE001 - every failure is an outcome to record
             return Page(url, url, 0, "", "unreachable", f"{type(exc).__name__}: {exc}"[:200])
         final_url = str(resp.url)
@@ -993,7 +996,7 @@ async def probe_vendor_hosts(gov: Government, fetcher: Fetcher) -> list[MeetingS
     """Probe the vendors' own hosts. The probes go to different hosts, so they run together;
     the Fetcher still paces and robots-checks each host (#3048)."""
     urls = vendor_probe_urls(gov)
-    pages = await asyncio.gather(*(fetcher.fetch(url) for url in urls))
+    pages = await asyncio.gather(*(fetcher.fetch(url, probe=True) for url in urls))
     found: list[MeetingSource] = []
     for url, page in zip(urls, pages):
         if page.outcome != "ok" or not page.html:
@@ -1341,24 +1344,38 @@ async def run(args: argparse.Namespace, wh: Warehouse) -> dict[str, Any]:
     results: list[GovernmentResult] = []
     rows: list[dict[str, Any]] = []
     started = time.monotonic()
+    async def save(chunk: list[GovernmentResult]) -> None:
+        nonlocal youtube_left
+        searched = await run_youtube_searches(chunk, youtube_left, os.getenv("YOUTUBE_API_KEY"), cache)
+        youtube_left = max(0, youtube_left - (searched or 0))
+        chunk_rows = bronze_rows(chunk, datetime.now(timezone.utc))
+        results.extend(chunk)
+        rows.extend(chunk_rows)
+        logger.info("Progress: {}", progress_line(len(results), len(governments), started, time.monotonic()))
+        if args.apply:
+            # History first: a crash before the rows are saved leaves these governments
+            # unskipped, so the next run reads them again rather than losing their history.
+            wh.record_history(chunk)  # type: ignore[attr-defined]
+            written = wh.write_rows(chunk_rows)  # type: ignore[attr-defined]
+            logger.success(
+                "Upserted {} rows into {} ({}/{} governments)", written, TABLE, len(results), len(governments)
+            )
+
+    # Results are saved in the order governments finish, so one slow site never holds up
+    # the batch: the other slots keep working and every N finished are written (#3048).
+    tasks = [asyncio.ensure_future(one(g)) for g in governments]
+    pending: list[GovernmentResult] = []
     try:
-        for start in range(0, len(governments), batch):
-            chunk = list(await asyncio.gather(*(one(g) for g in governments[start : start + batch])))
-            searched = await run_youtube_searches(chunk, youtube_left, os.getenv("YOUTUBE_API_KEY"), cache)
-            youtube_left = max(0, youtube_left - (searched or 0))
-            chunk_rows = bronze_rows(chunk, datetime.now(timezone.utc))
-            results += chunk
-            rows += chunk_rows
-            logger.info("Progress: {}", progress_line(len(results), len(governments), started, time.monotonic()))
-            if args.apply:
-                # History first: a crash before the rows are saved leaves these governments
-                # unskipped, so the next run reads them again rather than losing their history.
-                wh.record_history(chunk)  # type: ignore[attr-defined]
-                written = wh.write_rows(chunk_rows)  # type: ignore[attr-defined]
-                logger.success(
-                    "Upserted {} rows into {} ({}/{} governments)", written, TABLE, len(results), len(governments)
-                )
+        for fut in asyncio.as_completed(tasks):
+            pending.append(await fut)
+            if len(pending) >= batch:
+                chunk, pending = pending, []
+                await save(chunk)
+        if pending:
+            await save(pending)
     finally:
+        for t in tasks:
+            t.cancel()
         await fetcher.close()
 
     surveyed_at = datetime.now(timezone.utc)

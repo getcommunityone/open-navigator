@@ -186,6 +186,10 @@ python -m scrapers.discovery.survey_meeting_sources --types school_district --st
 - School districts skip the vendor-host probes (`<slug>.legistar.com` ...). Those slugs come from the place name, so
   for a district they reach the city's portal.
 - Scraping rules (#3048): the survey reads each host's robots.txt as `open-navigator` before any other request.
+  - Every request says who we are: `User-Agent: open-navigator/1.0 (+https://github.com/getcommunityone/open-navigator; public meeting index)`, never a browser's identity.
+  - Vendor-host probes (`<slug>.legistar.com` ...) are guesses, so they get a 6 s timeout and no direct-egress retry.
+  - Results are saved in the order governments finish (`--batch N` at a time), so one slow site never holds up the others.
+  - Measured 2026-12-10 (100 RI and DE governments, `--concurrency 32 --no-browser`, dry run): about 2,000 to 2,500 governments an hour once running, so about 16 hours for all ~36,000. 15 of the 100 were blocked (403, 429 or bot check) and left alone.
   - A **non-government host** (`.org`, `.com`, `.net`, `k12` ...) is not fetched where robots.txt disallows it. A
     disallowed homepage records `website_status = 'robots_disallowed'` and the government's other addresses are not
     tried; a disallowed sub-page is skipped. `--retry-failed` never re-reads `robots_disallowed` (nor `blocked`).
