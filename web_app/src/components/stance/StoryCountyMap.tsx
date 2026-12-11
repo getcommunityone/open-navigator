@@ -751,7 +751,8 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
           ? `American Job Centers, U.S. Department of Labor · ${stateName}`
           : `Data center sites from open inventories, by status · ${stateName}`
       : `${subjectCap} meetings by county · ${stateName}`
-  // The key (#1409): every colour and shape drawn, from the same constants the dots use.
+  // The key (#1409): every colour and shape drawn, from the same constants the dots use. #3014: `colorFor` fills a side with
+  // `countyShade`, which never draws the lighter small-sample colour, so neither key lists the "Lighter" row.
   const anySide = stances.size > 0 || captions.size > 0 || leanCounties > 0
   const sideWords = positions
     ? { ...LEGEND_LABEL, against: positions.against, for: positions.for, neutral: positions.split }
@@ -762,12 +763,12 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const fullKey: LegendItem[] = positionReading
     ? [
         ...(scopeCity ? [{ key: 'focus', label: `${scopeCity}’s county`, color: '#0f172a', shape: 'hatch' as const }] : []),
-        ...countyReadingKey({ divergence: showDivergenceKey ? positionReading?.neutral ?? 'exclude' : null, question: positionReading?.question, restrict, colourWords: positionReading?.colourWords }),
+        ...countyReadingKey({ divergence: showDivergenceKey ? positionReading?.neutral ?? 'exclude' : null, question: positionReading?.question, restrict, colourWords: positionReading?.colourWords, lighter: false }),
       ]
     : [
     ...(scopeCity ? [{ key: 'focus', label: `${scopeCity}’s county`, color: '#0f172a', shape: 'hatch' as const }] : []),
     // #2449: For, Against, Neither (grey); no graded meeting greys, plum or empty row.
-    ...countyReadingKey({}).filter((i) => anySide || i.key === 'unknown').map((i) => ({ ...i, label: i.key === 'unknown' && !anySide ? `Meetings on ${subjectWords}` : i.key === 'for' ? sideWords.for : i.key === 'against' ? sideWords.against : i.label })),
+    ...countyReadingKey({ lighter: false }).filter((i) => anySide || i.key === 'unknown').map((i) => ({ ...i, label: i.key === 'unknown' && !anySide ? `Meetings on ${subjectWords}` : i.key === 'for' ? sideWords.for : i.key === 'against' ? sideWords.against : i.label })),
     ...(rings.some((g) => isSchoolDistrict(g.place)) ? [{ key: 'school', label: SCHOOL_RING_LABEL, color: HOUSE_THEME.ramp[5] ?? '#0f766e', shape: 'box' as const }] : []),
   ]
   // The grey rows wait in "How to read this map" when sides are drawn (#1840, #2207): the v4 question maps always draw sides.
