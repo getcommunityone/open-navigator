@@ -135,7 +135,104 @@ codes and cap refusal, slice-relative time reading, caption snapping. Not covere
 its estimate (finding 1), and the review page's scrub on names (finding 3). The author reports 924 passing tests and a
 clean `ruff check`; they were not re-run in this review. No paid API was called.
 
+## Fixes after review (2026-12-10)
+Fixed in 3e8d9679e, 819f9feac and 43aaca694 (head before this note). The author ran the llm suite (claude/tests,
+gemini/tests, packages/llm/tests): 1057 passed. `ruff check` is clean on the changed files. No paid API was called and
+no run was started. Three verifiers then re-checked the head at 43aaca694 against the code, using fakes only.
+
+### Should fix
+1. **Gemini cap on real spend (fixed, one gap left).** Before each transcribe slice, the slice's worst case (video at
+   the audio rate, full output cap) is added to spend on disk, this run's slices and any request that may have been
+   billed without a reply. If the total would pass the cap, the run stops cleanly with exit 4, keeping the partial
+   transcript and the paid slices. Each request is written to a `-pending.json` reservation before it is sent.
+   `spent_on_disk` counts unsettled reservations at their worst case, and also counts `-ended.json` final states and
+   poll traces that carry usage. The batch passes its real spend in and gives Claude only what is left. A standalone
+   transcribe counts the video's spend on disk. Smoke checks its worst case at `SLICE_OUTPUT_TOKENS_MAX` and sends
+   `end_offset`. `max_output_tokens` per 30-minute slice dropped from 65,536 to 32,768; the 199 saved slices wrote at
+   most 12,619.
+   Claude Pass 2 calls get the same treatment: a pending file at `estimate_usd` before each call, settled when the call
+   ends, and cleared only after the report is saved. The messages client has `max_retries=0`. Only a 429 or 5xx refusal
+   before any output is retried (2 tries, waits of 10s then 20s), and it is settled at $0. An error event inside a 200
+   stream is counted at its worst case. New tests: `test_a_kill_during_sonnet_leaves_haiku_and_the_sonnet_worst_case_on_disk`,
+   `test_once_the_report_is_saved_its_cost_is_counted_once`, `test_an_error_event_mid_stream_is_counted_at_its_worst_case`,
+   `test_the_paid_call_gets_no_sdk_retries`, `test_a_refused_status_is_retried_free_and_not_counted`.
+   **Still open (verifier, confirmed with a fake-only probe):** `PendingRequests.settled()` does not remove the id of
+   the request it settles. Take a slice whose POST dropped (`sent`), was retried (`sent`, `started("X")`) and completed.
+   `pending_on_disk` subtracts X because its raw reply is saved, so `left = 1 - 1 = 0`, and the dropped request's worst
+   case ($0.075 in the probe) disappears from `spent_on_disk`. `run_batch` reads `spent_on_disk` again after every
+   meeting, and a rerun starts from it, so each billed dropped POST lets a batch pass `--cap-usd` by about one slice's
+   worst case. Fix: track settled ids (or unsettled ids) per request, and add the regression test sent, sent, started,
+   saved, settled, where `spent_on_disk` must equal the slice cost plus the worst case. Smaller points:
+   `VIDEO_TOKENS_PER_SECOND=29` is a measured margin over the 28.3 observed and only warns when exceeded; standalone
+   `run_analyze` ignores `spent_on_disk` for the video; the Sonnet reservation uses Haiku's `count_tokens`.
+2. **Audio rate (fixed).** Prices are read only from `prices.yaml` through `gemini_rates()`, which has a new
+   `audio_input_usd_per_1m`. The run refuses to start if that rate is missing. In the 60 meetings' saved usage, every
+   input token is VIDEO (8,867,290) or TEXT (42,974); no reply has an AUDIO count, because a YouTube URL's frames and
+   soundtrack come back as one video count. So VIDEO, and any input the breakdown doesn't cover, is priced at the audio
+   rate ($0.50/M, the upper bound), and TEXT at $0.25/M. `spent_on_disk` uses the same `gemini_usage_cost`.
+   Re-priced spend from disk for all 60 meetings (87.6 h): Gemini $4.67 at the old rate, $6.89 corrected; Claude $2.14;
+   total $6.81 old, $9.03 corrected. That is about $0.079 per video hour for Gemini and $0.103 with Pass 2. The plan
+   doc carries the figures.
+3. **Private names in review-page quotes (partly fixed, still open).** In quotes from anyone who isn't an official or
+   staff, `shorten_names` now reduces names to "First L." in these cases:
+   - self-introductions ("my name is", "I'm", "name's", "this is", "go by", "call me", "my last name is");
+   - a greeting, a word to the chair or a "Name:" label before the name;
+   - "<Name> here", "<Name>, resident of", "<Name> from <Place>";
+   - a name next to an address, phone or ZIP, and the title forms;
+   - spelled-out names and repeated surnames;
+   - names given to a neighbour, spouse or friend (a child's name is removed whole).
+   `scrub()` also removes 7-digit phones and "live at <number> <Street>". Name words may be any letters, and ordinary
+   capitalised phrases are protected (Holy Spirit, Catholic Charities, Black Lives Matter, Tuscaloosa County,
+   "Resolution 2024-123"). There are 27 leak tests and 16 false-positive tests. No kept quote among the 193 saved sides
+   changes, and no full private name is left in any saved public quote. The docstring and plan doc are reworded.
+   **Still open (verifier):**
+   - A full name that opens a quote still leaks when the turn has no heard name, and 31 of the 53 kept public quotes
+     have none. Examples: "Jane Doe, I'm against this.", "Jane Doe. I oppose.", "Jane Doe, Tuscaloosa.", "Yes, Jane
+     Doe, I've lived here", "Um, Jane Doe, uh,", "John Doe; I live on Oak.", "Jane Doe, my address is ...",
+     "It's Jane Doe here from Northport", "Sincerely, Jane Doe", "I'm john doe and I oppose."
+   - A one-word heard name is treated as a surname: heard "Jane" turns "Jane Doe" into "J. Doe".
+   - The role that decides whether names are cut is the Pass 1 role, so a resident labelled "official" is not cut.
+   - Summary and missed-items text are scrubbed for contact details only.
+   - "In 1995 Main Street" is read as an address.
+   Fix the opening-name and one-word cases with the regression tests above before the page is shared.
+4. **Outcome follows the tally (fixed, two gaps left).** In `derive_outcome`, a count decides when one exists. These
+   are now problems that escalate to Sonnet once: a passed/failed result the count contradicts, a result outside
+   OUTCOMES, a stated `no_vote`, a motion that didn't carry, and a count that isn't a number. `needs_escalation`
+   includes `outcome_notes`. A Sonnet answer that still fails is recorded with `passed=False`. The docstrings match the
+   code, and the page shows only derived outcomes. Tests: `test_passed_on_a_losing_tally_escalates`,
+   `test_passed_on_a_winning_tally_is_fine`, `test_without_a_tally_the_stated_result_is_kept`, the parametrised result
+   tests and `test_a_result_against_its_tally_escalates_to_sonnet`.
+   **Still open (verifier):** two votes on one item that disagree end with the last one winning and no note. A vote
+   that isn't an object, or `votes` given as a dict, is dropped without a note, so the item is served as `no_vote`.
+   Add notes for both, and tests for each.
+5. **Issue Done-when vs what ships (fixed).** #3042 has a dated contract-change line (2026-12-10). It records the CLI
+   as built (`smoke, transcribe, restitch, compare, analyze, recheck, batch`), that Pass 2 runs on Claude, that the
+   bronze load moved to #3076, and that Gemini batch submit/collect were not built. The original text is unchanged.
+6. **Topic labels (fixed).** Topic chips take their names from `dbt_project/seeds/curated_topics.csv` by `query_id`, so
+   `water-fluoridation` shows "Water fluoridation" and `local-taxation` shows "Local taxation". Test:
+   `test_topic_names_come_from_the_curated_topic_seed`.
+
+### Nits
+1. **Duplicated prices (fixed).** The `PRICES` dicts are gone from both modules. `meeting_pass2` reads `prices.yaml`
+   and raises if a model has no sourced price.
+2. **`same_speaker` (fixed).** The docstring now says only the speaker number is compared, not the slice.
+3. **Unused `PRICES["batch"]` (fixed).** Removed with the dict. `gemini_rates(mode)` reads the interactive or batch
+   entry from `prices.yaml`.
+4. **Vote on an unlisted item (fixed).** It now produces the problem "vote on X, which is not in items", which
+   escalates, and it stays out of `outcomes`.
+
+### Re-check of the head (43aaca694)
+| Lens | Refuted? | What is left |
+|---|---|---|
+| cost-cap | yes | A settled request's id isn't removed, so a billed dropped-and-retried POST drops out of `spent_on_disk` and a batch can pass the cap by about one slice's worst case each time |
+| privacy | yes | A bare full name at the start of a quote (or after yes/um/okay) leaks when no name was heard; a one-word heard name exposes the surname |
+| outcome-and-labels | yes | Conflicting duplicate votes on one item, and a non-object or dict `votes`, pass with no note |
+
 ## Verdict
-approve-with-nits. Nothing blocks the merge, since it adds code only and starts no paid run. Before the next paid
-batch, fix findings 1 and 2 (the cap must hold on real spend and price audio at its own rate), and before the review
-page is shared, finding 3. Findings 4 to 6 can follow as `action-item` issues.
+approve-with-nits (updated 2026-12-10, after the fixes above). Merging still adds code only: nothing is served and no
+paid run starts. Findings 2, 5 and 6 and all four nits are fixed. Findings 1, 3 and 4 are mostly fixed, but each still
+has a confirmed gap (see the re-check table):
+- the pending-id bug in `PendingRequests.settled()` (finding 1) must be fixed before the next paid batch;
+- the opening-name and one-word heard-name leaks (finding 3) must be fixed before the review page is shared;
+- the duplicate or malformed vote notes (finding 4) can follow.
+Fix each on this branch before merge, or open an `action-item` issue for it and link it from the PR.
