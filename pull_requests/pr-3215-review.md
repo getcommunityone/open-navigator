@@ -53,3 +53,9 @@ None from automated heuristics.
 ## Verdict
 
 **approve**
+
+## Coordinator review (2026-12-11 09:3x CST)
+
+Read the diff: three nullable fields from a LEFT JOIN on a unique key, so items cannot multiply and an unmatched meeting gets nulls, never invented coordinates. The numeric-to-float8 cast keeps the JSON plain. The query stays about 1 ms. The types diff is only the three fields. The design-preview line of the issue no longer applies (the directory is gone), as the PR says.
+
+Coordinator verdict: approve.
