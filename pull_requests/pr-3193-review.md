@@ -51,3 +51,9 @@ None from automated heuristics.
 ## Verdict
 
 **approve**
+
+## Coordinator review (overnight loop, 2026-12-11 05:5x CST)
+
+Test-only change plus one doc sentence. The test reads only refs (topic_transcript_link, topic_place_meeting), groups by topic and returns a row per topic with links but no place rows; it passes today (Traffic safety has 1,029 place rows). It checks presence per topic, not per state, which matches the Done-when line; a per-state gap would need its own rule. No model changed, nothing rebuilt or published.
+
+Coordinator verdict: approve.
