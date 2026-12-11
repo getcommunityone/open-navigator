@@ -60,7 +60,7 @@ and `state`. Foreign keys: to `meeting_reading`, `civicsearch_topic` and `jurisd
   - **Official and staff** speakers: contact details removed, and a resident the chair called by name is cut to
     "First L.". Since #3162 the same allowlist runs over the quote too, with the meeting's roster names
     (`person_government`) and the names heard on official and staff turns added, so a resident's full name the transcript
-    never heard as a speaker name ("Thank you, <full name>, for coming") is no longer served. A quote that passes is
+    never heard as a speaker name ("Thank you, [full name], for coming") is no longer served. A quote that passes is
     `official`; one that does not is `held_back` with `quote_served` null.
   - **Everyone else**: email, phone and street addresses are removed, then the quote is `kept` only if every capitalised
     word is safe. Safe means: (a) the word "I" and its contractions; (b) a word that opens a sentence (or the quote)

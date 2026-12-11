@@ -99,6 +99,12 @@ fixture(case_name, quote, must_not_contain, must_be_served, is_official) as (
     ('proof body after name',  'Margaret Allen District should wait.', 'Allen', false, false),
     ('proof comma control',    'My name is Margaret Allen, District 4, and I oppose it.', 'Allen', false, false),
     ('proof plain control',    'I talked to Douglas Jackson about it.', 'Jackson', false, false),
+    -- review of #3164: an invisible space is a space, not a run end (Henry and Walker are both Alabama county names), and
+    -- a resident's run of civic words alone still needs its proof word
+    ('no-break space pair',    'My name is Henry' || chr(160) || 'Walker and I oppose it.', 'Walker', false, false),
+    ('zero-width space pair',  'My name is Henry' || chr(8203) || ' Walker and I oppose it.', 'Walker', false, false),
+    ('narrow nbsp pair',       'My name is Henry' || chr(8239) || 'Walker and I oppose it.', 'Walker', false, false),
+    ('civic run no proof',     'I talked to Tesla Power about it.', 'Tesla', false, false),
     ('proof body kept',        'The Tuscaloosa City Council - and the County Commission - should wait.', 'zzz', true, false),
     ('proof body (4) kept',    'The Tuscaloosa County Commission (District 4) should wait.', 'zzz', true, false),
     -- official quotes: roster and heard official names stay (Sam Smith here); any other full name is held back
@@ -106,7 +112,9 @@ fixture(case_name, quote, must_not_contain, must_be_served, is_official) as (
     ('official resident name', 'Thank you, Randall Pruitt, for coming tonight.', 'Pruitt', false, true),
     ('official given+place',   'Thank you, Margaret Allen - Tuscaloosa County, for coming.', 'Allen', false, true),
     ('official cut name kept', 'Next up, Jane D. will speak on the data center.', 'zzz', true, true),
-    ('official plain kept',    'The Tuscaloosa City Council meets Tuesday.', 'zzz', true, true)
+    ('official plain kept',    'The Tuscaloosa City Council meets Tuesday.', 'zzz', true, true),
+    ('official no-break pair', 'Thank you Henry' || chr(160) || 'Walker for coming.', 'Walker', false, true),
+    ('official civic run kept', 'Good Evening Mayor Sam Smith, we can start.', 'zzz', true, true)
 ),
 
 heard as (

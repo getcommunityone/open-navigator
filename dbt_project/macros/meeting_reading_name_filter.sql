@@ -124,7 +124,9 @@ regexp_replace({{ e11 }}, '(\s[[:upper:]]\.)\.+', '\1', 'g')
 {%- set nw = name_words if name_words else 'array[]::text[]' -%}
 {#- Tokens: a word (a hyphen or apostrophe inside it stays in it), the sentence punctuation, and ANY other single mark
     (dash, en/em dash, digit, bracket, slash, ampersand, quote). Every one of them ends a run (#3162). -#}
-{%- set tokpat -%}[[:alpha:]](?:[[:alpha:]''’-]*[[:alpha:]''’])?|[.!?,;:]|[^[:alpha:][:space:].!?,;:]{%- endset -%}
+{#- A no-break, thin or zero-width space is a space, not a mark: as a mark it would split "Henry Walker" into two lone,
+    allowlisted words (review of #3164). -#}
+{%- set tokpat -%}[[:alpha:]](?:[[:alpha:]''’-]*[[:alpha:]''’])?|[.!?,;:]|[^[:alpha:][:space:].!?,;:\u00a0\u1680\u2000-\u200d\u2028\u2029\u202f\u205f\u2060\u3000\ufeff]{%- endset -%}
 {%- set strip -%}(?:''|’)s?${%- endset -%}
 {%- set proof = mr_run_proof_words() | map('tojson') | join(',') | replace('"', "'") -%}
 {%- set strongproof = mr_run_proof_words() | reject('in', mr_street_proof_words()) | map('tojson') | join(',') | replace('"', "'") -%}
@@ -179,7 +181,9 @@ exists (
             and _r.phrase <> all(coalesce({{ names }}, array[]::text[]))
             and _r.phrase <> all(array[{{ phrases }}])
             and position(_r.phrase in lower(coalesce({{ place_text }}, ''))) = 0
-            and not _r.all_name  -- official quotes: a run of roster or heard names (name_words) is the official's own
+            -- official quotes only: a run of roster or heard names (name_words) is the official's own. A resident's run of
+            -- civic words alone still needs its proof word (review of #3164).
+            and not (_r.all_name and cardinality(coalesce({{ nw }}, array[]::text[])) > 0)
             and not (
                 -- local proof (#3162): a proof word counts only for the words left once the civic words are taken out
                 (_r.remainder = '' and _r.has_proof)
