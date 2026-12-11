@@ -10,7 +10,11 @@ import { parseTimestamp } from '../lib/timestamp'
 import { MeetingVideoProvider, EvidenceLink } from '../components/MeetingVideoContext'
 import { DocumentViewerProvider, useDocumentViewer } from '../components/DocumentViewerContext'
 import OpenPublicaPanel from '../components/OpenPublicaPanel'
-import MeetingSummarySection, { type MeetingSummaryData } from '../components/MeetingSummarySection'
+import MeetingSummarySection, {
+  OpenPublicaSummarySection,
+  type MeetingOpenPublicaCopy,
+  type MeetingSummaryData,
+} from '../components/MeetingSummarySection'
 import {
   ArrowLeftIcon,
   BuildingLibraryIcon,
@@ -66,6 +70,8 @@ interface MeetingDetailData extends HeadlineFields {
   summary?: MeetingSummaryData | null
   /** What the transcript under the summary is made of: Claude Pass 2's speaker turns, else caption cues (#3090). */
   transcript_kind?: 'speaker_turns' | 'captions'
+  /** Open Publica's copy of the same meeting (#3218): its summary shows under ours, credited. */
+  openpublica?: MeetingOpenPublicaCopy | null
 }
 
 function money(value?: number | null): string {
@@ -258,7 +264,12 @@ function MeetingDetailBody() {
               caption={caption}
               targetText={playerTargetText}
               startAt={startAt}
-              belowVideo={<MeetingSummarySection summary={data.summary} headline={headline} />}
+              belowVideo={
+                <>
+                  <MeetingSummarySection summary={data.summary} headline={headline} />
+                  <OpenPublicaSummarySection copy={data.openpublica} mainSource={data.summary?.source} />
+                </>
+              }
               transcriptKind={data.transcript_kind}
               meetingId={data.event_meeting_id}
             />
@@ -269,6 +280,7 @@ function MeetingDetailBody() {
         {!data.video_id && (
           <div className="bg-white rounded-lg shadow-sm px-6 pb-6 pt-1 mb-6">
             <MeetingSummarySection summary={data.summary} headline={headline} />
+            <OpenPublicaSummarySection copy={data.openpublica} mainSource={data.summary?.source} />
           </div>
         )}
 
@@ -356,8 +368,8 @@ function MeetingDetailBody() {
           </div>
         )}
 
-        {/* Open Publica's links and transcript of the same recording (#2191). Its summary shows in the Summary
-            section above only when we hold none, so exactly one summary is on the page (#3090). */}
+        {/* Open Publica's links and transcript of the same meeting (#2191, #3218). Its summary shows above: the main
+            one when we hold none, else "Summary from OpenPublica" under ours. */}
         <OpenPublicaPanel videoId={data.video_id} showSummary={false} />
 
         {/* State bills its records name by number (#1072) */}

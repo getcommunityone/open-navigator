@@ -29,7 +29,11 @@ class _Conn:
         has_turns: bool = False,
         turns: list[dict] | None = None,
         pass2_error: bool = False,
+        key: str | None = None,
+        map_error: bool = False,
+        op_topics: str = "[]",
     ):
+        self.key, self.map_error, self.op_topics = key, map_error, op_topics
         self.meeting, self.op_summary, self.op_error, self.by_video = meeting, op_summary, op_error, by_video
         self.claude, self.has_turns, self.turns, self.pass2_error = claude, has_turns, turns or [], pass2_error
         self.sql: list[str] = []
@@ -43,9 +47,15 @@ class _Conn:
                 raise RuntimeError("relation meeting_reading does not exist")
             return self.claude
         if "meeting_openpublica" in sql:
+            if "meeting_source_map" in sql and self.map_error:
+                raise RuntimeError("relation meeting_source_map does not exist")
             if self.op_error:
                 raise RuntimeError("relation meeting_openpublica does not exist")
-            return {"summary": self.op_summary} if self.op_summary is not None else None
+            if self.op_summary is None:
+                return None
+            return {"meeting_id": "6a5d54cd439b9faf41408925", "title": "Birmingham City Council Regular Meeting",
+                    "meeting_date": datetime(2026, 4, 28).date(), "summary": self.op_summary, "topics": self.op_topics,
+                    "openpublica_url": "https://www.openpublica.com/meetings/6a5d54cd439b9faf41408925"}
         return self.meeting
 
     async def fetch(self, sql: str, *params: Any):
@@ -62,6 +72,10 @@ class _Conn:
             if self.pass2_error:
                 raise RuntimeError("relation meeting_reading_turn does not exist")
             return self.has_turns
+        if "meeting_source_map" in sql:
+            if self.map_error:
+                raise RuntimeError("relation meeting_source_map does not exist")
+            return self.key
         return self.by_video
 
 
@@ -121,8 +135,8 @@ def test_our_meeting_summary_comes_first(monkeypatch) -> None:
         "made_at": "2026-05-27T22:01:18",
     }
     assert body["transcript_kind"] == "captions"
-    # Our own summary wins, so Open Publica isn't even asked.
-    assert not any("meeting_openpublica" in s for s in conn.sql)
+    # Our own summary wins; Open Publica's copy rides along for "Summary from OpenPublica" (#3218).
+    assert body["openpublica"]["summary"] == "Open Publica text"
 
 
 def test_open_publica_summary_when_we_have_none(monkeypatch) -> None:
@@ -191,7 +205,7 @@ def test_claude_pass2_summary_comes_first(monkeypatch) -> None:
         "made_at": "2026-12-11T08:00:00",
     }
     assert body["transcript_kind"] == "speaker_turns"
-    assert not any("meeting_openpublica" in s for s in conn.sql)
+    assert body["openpublica"]["summary"] == "Open Publica text"
 
 
 def test_blank_claude_summary_falls_back_to_ours(monkeypatch) -> None:
@@ -258,3 +272,55 @@ def test_turns_empty_when_not_read_or_not_published(monkeypatch) -> None:
 
 def test_turns_404_for_unknown_meeting(monkeypatch) -> None:
     assert _get(monkeypatch, _Conn(None), "/api/meeting/999999/turns").status_code == 404
+
+
+# --- #3218: one meeting page, with Open Publica's summary under ours -----------------------------------------------
+
+
+def test_open_publica_copy_rides_under_the_claude_summary(monkeypatch) -> None:
+    row = {**BASE, "meeting_summary": None, "source_ai_model": None, "extracted_at": None}
+    topics = '[{"topic": "Zoning", "conversation_percentage": 10}, {"topic": "Data centers", "conversation_percentage": 40}]'
+    conn = _Conn(row, op_summary="## Summary\nThe council deferred the data center ordinance.", claude=CLAUDE,
+                 op_topics=topics)
+    body = _get(monkeypatch, conn).json()
+    assert body["summary"]["source"] == "claude_pass2"
+    op = body["openpublica"]
+    assert op["openpublica_url"] == "https://www.openpublica.com/meetings/6a5d54cd439b9faf41408925"
+    assert op["meeting_date"] == "2026-04-28"
+    assert [t["topic"] for t in op["topics"]] == ["Data centers", "Zoning"]
+    # The copy is found by meeting_key first.
+    assert any("meeting_source_map" in s and "k.meeting_key = $1" in s for s in conn.sql)
+
+
+def test_open_publica_copy_falls_back_to_their_source_video(monkeypatch) -> None:
+    row = {**BASE, "meeting_summary": "Our summary.", "source_ai_model": None, "extracted_at": None}
+    conn = _Conn(row, op_summary="Their text", map_error=True)
+    body = _get(monkeypatch, conn).json()
+    assert body["summary"]["source"] == "event_meeting"
+    assert body["openpublica"]["summary"] == "Their text"
+
+
+def test_no_open_publica_copy_is_null(monkeypatch) -> None:
+    row = {**BASE, "meeting_summary": "Our summary.", "source_ai_model": None, "extracted_at": None}
+    body = _get(monkeypatch, _Conn(row, op_summary=None)).json()
+    assert body["openpublica"] is None
+
+
+def test_open_publica_id_resolves_to_its_youtube_meeting_page(monkeypatch) -> None:
+    conn = _Conn(BASE, by_video=4014, key="g6umyGE8XoI")
+    r = _get(monkeypatch, conn, "/api/meeting/by-video/openpublica:6a5d54cd439b9faf41408925")
+    assert r.status_code == 200
+    assert r.json() == {"video_id": "g6umyGE8XoI", "event_meeting_id": 4014}
+
+
+def test_open_publica_id_merged_onto_a_video_without_a_page_goes_to_the_video(monkeypatch) -> None:
+    conn = _Conn(BASE, by_video=None, key="f5v1aF_9h4o")
+    r = _get(monkeypatch, conn, "/api/meeting/by-video/openpublica:6a5edb0ced023225c82786d2")
+    assert r.status_code == 200
+    assert r.json() == {"video_id": "f5v1aF_9h4o", "event_meeting_id": None}
+
+
+def test_unmatched_open_publica_id_stays_on_its_own_page(monkeypatch) -> None:
+    conn = _Conn(BASE, by_video=None, key="openpublica:6a5d4afe439b9faf414088e7")
+    r = _get(monkeypatch, conn, "/api/meeting/by-video/openpublica:6a5d4afe439b9faf414088e7")
+    assert r.status_code == 404

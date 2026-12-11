@@ -129,7 +129,16 @@ def test_by_video_links_our_meeting(client) -> None:
     body = client(conn, "/api/openpublica/meetings/by-video/55VBttrpjRM").json()
     assert body["our_event_meeting_id"] == 4321 and body["meeting_id"] == MID
     assert "John Smith" not in body["summary"]
-    assert conn.calls[0][1] == ("55VBttrpjRM",)
+    assert all(params == ("55VBttrpjRM",) for _sql, params in conn.calls)
+
+
+def test_by_video_finds_the_copy_by_meeting_key_first(client) -> None:
+    # #3218: Open Publica's copy of the same meeting comes from meeting_source_map (same recording, clip or spoken
+    # lines), so a YouTube meeting they didn't name as their source still shows their summary.
+    conn = _Conn([_row()])
+    body = client(conn, "/api/openpublica/meetings/by-video/g6umyGE8XoI").json()
+    assert body["meeting_id"] == MID
+    assert "meeting_source_map" in conn.calls[0][0] and conn.calls[0][1] == ("g6umyGE8XoI",)
 
 
 def test_by_video_unknown_is_null(client) -> None:

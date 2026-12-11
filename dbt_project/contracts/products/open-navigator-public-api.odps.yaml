@@ -670,6 +670,11 @@ outputPorts:
   contractId: open-navigator-public-data_center_openpublica_comment
   type: table
   description: '#2980: one row per Open Publica public comment on a data center item: not from an official, and the comment or its linked vote says a data center word (data_center_regex, the #2904 selection).'
+- name: meeting_source_map
+  version: 1.0.0
+  contractId: open-navigator-public-meeting_source_map
+  type: table
+  description: 'One row per source id: every recorded meeting in int_recorded_meeting (a YouTube video id, ''<platform>:<uid>'' or ''openpublica:<meeting_id>'') plus every Open Publica meeting with no usable transcript.'
 - name: proposition_meeting_reading
   version: 1.0.0
   contractId: open-navigator-public-proposition_meeting_reading
@@ -729,7 +734,7 @@ outputPorts:
   version: 1.0.0
   contractId: open-navigator-public-recorded_meeting_year
   type: table
-  description: 'One row per (state_code, jurisdiction_id, jurisdiction_name, meeting_year): distinct meeting videos in event_youtube_with_jurisdiction that have a usable transcript.'
+  description: 'One row per (state_code, jurisdiction_id, jurisdiction_name, meeting_year): distinct recorded meetings (every dated transcript in event_documents plus the YouTube catalog''s transcribed videos), one per meeting_key in meeting_source_map (#3218), so a meeting held as both a YouTube video and an Open Publica copy counts once.'
 - name: legislative_item
   version: 1.0.0
   contractId: open-navigator-public-legislative_item

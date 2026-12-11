@@ -222,10 +222,34 @@ class MeetingSummary(BaseModel):
     made_at: str | None = None
 
 
+class MeetingOpenPublicaTopic(BaseModel):
+    topic: str
+    conversation_percentage: Optional[float] = None
+
+
+class MeetingOpenPublicaCopy(BaseModel):
+    """Open Publica's copy of the same meeting (#3218): their AI summary and topics, credited with a link.
+
+    Found by ``meeting_source_map`` (the same ``meeting_key``: same recording, same Granicus clip, or the same spoken
+    lines in both transcripts), else by Open Publica naming this YouTube video as its source. Null when they have none.
+    """
+    meeting_id: str
+    title: Optional[str] = None
+    meeting_date: Optional[str] = None
+    summary: Optional[str] = None
+    topics: List[MeetingOpenPublicaTopic] = []
+    openpublica_url: str
+
+
 class MeetingByVideo(BaseModel):
-    """The meeting page for one recording (#3090): ``/meetings/video/:videoId`` redirects to it."""
+    """The meeting page for one recording (#3090): ``/meetings/video/:videoId`` redirects to it.
+
+    ``video_id`` is the meeting's main copy (#3218): for an Open Publica id merged onto a YouTube meeting, that YouTube
+    id. ``event_meeting_id`` is null when the main copy has no analysed meeting page; the link then goes to
+    ``/meetings/video/<video_id>``.
+    """
     video_id: str
-    event_meeting_id: int
+    event_meeting_id: Optional[int] = None
 
 
 class MeetingDetail(HeadlineFields):
@@ -251,6 +275,9 @@ class MeetingDetail(HeadlineFields):
     # What the transcript under the summary is made of: "speaker_turns" when the meeting was read by Pass 2 and at
     # least one turn is served (GET /api/meeting/{id}/turns), else YouTube's caption cues (#3090 part 2).
     transcript_kind: Literal["speaker_turns", "captions"] = "captions"
+    # Open Publica's copy of the same meeting (#3218). The page shows its summary under ours, "Summary from
+    # OpenPublica", unless it is already the main summary (``summary.source == "openpublica"``).
+    openpublica: MeetingOpenPublicaCopy | None = None
 
 
 class MeetingTurn(BaseModel):
@@ -295,10 +322,21 @@ _MEETING_SQL = """
     WHERE event_meeting_id = $1
 """
 
-# Open Publica's summary of the same recording (#2191), used only when we hold no summary of our own (#3090).
-# Best-effort: meeting_openpublica may not be published.
-_MEETING_OPENPUBLICA_SUMMARY_SQL = """
-    SELECT summary
+# Open Publica's copy of the same meeting (#3218): every Open Publica meeting meeting_source_map gives this recording's
+# meeting_key, the best-evidenced first. Best-effort: the map or meeting_openpublica may not be published.
+_MEETING_OPENPUBLICA_SQL = """
+    SELECT o.meeting_id, o.title, o.meeting_date, o.summary, o.topics, o.openpublica_url
+    FROM meeting_source_map k
+    JOIN meeting_openpublica o ON 'openpublica:' || o.meeting_id = k.source_id
+    WHERE k.meeting_key = $1 AND k.source = 'openpublica' AND NULLIF(btrim(o.summary), '') IS NOT NULL
+    ORDER BY CASE k.match_rule WHEN 'same_recording' THEN 0 WHEN 'same_clip' THEN 1 ELSE 2 END,
+             k.match_score DESC NULLS LAST, o.meeting_id
+    LIMIT 1
+"""
+
+# Fallback when meeting_source_map isn't published: Open Publica names this YouTube video as its source (#2191).
+_MEETING_OPENPUBLICA_BY_VIDEO_SQL = """
+    SELECT meeting_id, title, meeting_date, summary, topics, openpublica_url
     FROM meeting_openpublica
     WHERE video_id = $1 AND NULLIF(btrim(summary), '') IS NOT NULL
     ORDER BY meeting_date DESC NULLS LAST, meeting_id
@@ -345,7 +383,62 @@ _MEETING_BY_VIDEO_SQL = """
     LIMIT 1
 """
 
+# The main copy of a meeting (#3218): an Open Publica id ('openpublica:<id>') or another copy resolves to the
+# meeting_key meeting_source_map gives it, so its link lands on the one meeting page.
+_MEETING_KEY_SQL = """
+    SELECT meeting_key FROM meeting_source_map WHERE source_id = $1
+"""
+
 _VIDEO_ID_RE = re.compile(r"^[A-Za-z0-9_-]{6,64}$")
+# An Open Publica copy's id in our catalogs (#3218): 'openpublica:<meeting_id>'.
+_OPENPUBLICA_SOURCE_RE = re.compile(r"^openpublica:[A-Za-z0-9]{6,64}$")
+
+
+def _op_topics(raw: Any) -> List[MeetingOpenPublicaTopic]:
+    """Open Publica's topics JSON ([{topic, conversation_percentage}]), largest share first; [] when unreadable."""
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except ValueError:
+            return []
+    out = [
+        MeetingOpenPublicaTopic(topic=str(t["topic"]), conversation_percentage=t.get("conversation_percentage"))
+        for t in (raw if isinstance(raw, list) else [])
+        if isinstance(t, dict) and t.get("topic")
+    ]
+    out.sort(key=lambda t: -(t.conversation_percentage or 0))
+    return out
+
+
+def openpublica_copy(row: Any) -> MeetingOpenPublicaCopy | None:
+    """The page's Open Publica block from a meeting_openpublica row, or None when there is no row or no link."""
+    if row is None:
+        return None
+    get = row.get if hasattr(row, "get") else (lambda k: row[k])
+    url = get("openpublica_url")
+    if not url:
+        return None
+    return MeetingOpenPublicaCopy(
+        meeting_id=str(get("meeting_id")),
+        title=get("title"),
+        meeting_date=_meeting_iso_date(get("meeting_date")),
+        summary=(get("summary") or None),
+        topics=_op_topics(get("topics")),
+        openpublica_url=url,
+    )
+
+
+async def _openpublica_row(conn: Any, video_id: str, event_meeting_id: int) -> Any:
+    """Open Publica's copy of the meeting: by meeting_key, else by their source video. Never fails the page."""
+    try:
+        return await conn.fetchrow(_MEETING_OPENPUBLICA_SQL, video_id)
+    except Exception as err:  # noqa: BLE001 - meeting_source_map not published: fall back to the source video
+        logger.warning("meeting_source_map lookup failed for meeting {}: {}", event_meeting_id, err)
+    try:
+        return await conn.fetchrow(_MEETING_OPENPUBLICA_BY_VIDEO_SQL, video_id)
+    except Exception as err:  # noqa: BLE001 - never fail the meeting for Open Publica
+        logger.warning("Open Publica lookup failed for meeting {}: {}", event_meeting_id, err)
+        return None
 
 
 def pick_summary(row: Any, openpublica_summary: str | None, claude: Any = None) -> MeetingSummary | None:
@@ -454,13 +547,9 @@ async def get_meeting(event_meeting_id: int = Path(..., ge=1)) -> MeetingDetail:
                         has_turns = bool(await conn.fetchval(_MEETING_HAS_TURNS_SQL, row["video_id"]))
                     except Exception as ht_err:  # noqa: BLE001 - the caption transcript still works
                         logger.warning("Speaker-turn lookup failed for meeting {}: {}", event_meeting_id, ht_err)
-                op_summary = None
-                if row["video_id"] and pick_summary(row, None, claude_row) is None:
-                    try:
-                        op_row = await conn.fetchrow(_MEETING_OPENPUBLICA_SUMMARY_SQL, row["video_id"])
-                        op_summary = op_row.get("summary") if op_row is not None else None
-                    except Exception as op_err:  # noqa: BLE001 - never fail the meeting for Open Publica
-                        logger.warning("Open Publica summary lookup failed for meeting {}: {}", event_meeting_id, op_err)
+                op = None
+                if row["video_id"]:
+                    op = openpublica_copy(await _openpublica_row(conn, row["video_id"], event_meeting_id))
         except HTTPException:
             raise
         except Exception as e:  # noqa: BLE001
@@ -517,8 +606,9 @@ async def get_meeting(event_meeting_id: int = Path(..., ge=1)) -> MeetingDetail:
             provenance=build_provenance(
                 dict(prov_row) if prov_row is not None else None, video_id=row["video_id"]
             ),
-            summary=pick_summary(row, op_summary, claude_row),
+            summary=pick_summary(row, op.summary if op else None, claude_row),
             transcript_kind="speaker_turns" if has_turns else "captions",
+            openpublica=op,
             **headline_fields(row),
         ), SNIPPET_FIELDS | {"event_description"}, deep_fields=DECISION_JSON_FIELDS)
 
@@ -583,24 +673,33 @@ async def get_meeting_turns(event_meeting_id: int = Path(..., ge=1)) -> list[Mee
 
 @router.get("/by-video/{video_id}", response_model=MeetingByVideo)
 async def get_meeting_by_video(
-    video_id: str = Path(..., description="YouTube video id of the meeting recording"),
+    video_id: str = Path(..., description="YouTube video id, or 'openpublica:<id>', of a meeting recording"),
 ) -> MeetingByVideo:
     """The meeting page for one recording (#3090), so ``/meetings/video/:videoId`` can redirect to ``/meetings/:id``.
 
-    404 when no ``event_meeting`` holds the recording: the video-only page stays.
+    An Open Publica copy ('openpublica:<id>') resolves to its meeting's main copy first (#3218, ``meeting_source_map``),
+    so its links land on the one meeting page. 404 when there is no other page to go to: the page asked for stays.
     """
-    if not _VIDEO_ID_RE.match(video_id):
+    is_op = bool(_OPENPUBLICA_SOURCE_RE.match(video_id))
+    if not is_op and not _VIDEO_ID_RE.match(video_id):
         raise HTTPException(status_code=404, detail="No meeting page for this recording")
     with tracer.start_as_current_span("meeting-by-video") as span:
         span.set_attribute("meeting.video_id", video_id)
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
-                emid = await conn.fetchval(_MEETING_BY_VIDEO_SQL, video_id)
+                key = video_id
+                try:
+                    key = (await conn.fetchval(_MEETING_KEY_SQL, video_id)) or video_id
+                except Exception as k_err:  # noqa: BLE001 - map not published: the recording is its own meeting
+                    logger.warning("meeting_source_map lookup failed for {}: {}", video_id, k_err)
+                emid = await conn.fetchval(_MEETING_BY_VIDEO_SQL, key) if _VIDEO_ID_RE.match(key) else None
         except Exception as e:  # noqa: BLE001
             span.record_exception(e)
             logger.error("Meeting by-video lookup failed for {}: {}", video_id, e)
             raise HTTPException(status_code=500, detail="Failed to look up the meeting")
-    if emid is None:
-        raise HTTPException(status_code=404, detail="No meeting page for this recording")
-    return MeetingByVideo(video_id=video_id, event_meeting_id=int(emid))
+    if emid is not None:
+        return MeetingByVideo(video_id=key, event_meeting_id=int(emid))
+    if key != video_id and _VIDEO_ID_RE.match(key):
+        return MeetingByVideo(video_id=key, event_meeting_id=None)
+    raise HTTPException(status_code=404, detail="No meeting page for this recording")

@@ -306,3 +306,15 @@ def test_fit_recovers_the_direction_of_a_signal():
     pairs, _ = _synthetic_pairs(90)
     w = svs.fit(pairs)
     assert w["signals"]["vote_markers"] > 0 and w["signals"]["topic_hits"] > 0
+
+
+def test_candidates_read_one_copy_per_meeting() -> None:
+    # #3218: a copy whose meeting (any copy with the same meeting_key) was read is skipped, and an Open Publica copy
+    # gives way to its YouTube copy when both are candidates for the topic.
+    from llm.claude import side_vote_score as svs
+
+    sql = " ".join(svs.CANDIDATES_SQL.split())
+    assert "left join gold.meeting_source_map k on k.source_id = l.video_id" in sql
+    assert "where k2.meeting_key = l.meeting_key" in sql
+    assert "y.video_id = l.meeting_key and y.topic_id = l.topic_id" in sql
+    assert sql.count("%s") == 4

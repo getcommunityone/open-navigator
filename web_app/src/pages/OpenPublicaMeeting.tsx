@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
   ArrowLeftIcon,
@@ -16,6 +16,7 @@ import MeetingThumbnail from '../components/MeetingThumbnail'
 import MeetingPlayer from '../components/MeetingPlayer'
 import { parseTimestamp } from '../lib/timestamp'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
+import { fetchMeetingByVideo, meetingRedirectPath } from './MeetingByVideo'
 
 /**
  * An Open Publica meeting (#2191, story #2186): a meeting for a place we don't record ourselves.
@@ -24,21 +25,34 @@ import { useDocumentTitle } from '../utils/useDocumentTitle'
  * Open Publica page (their citation rule), the government's own recording and the archive copy; and the transcript,
  * loaded only when asked for (it is fetched from Open Publica on first view). Text is privacy-redacted by the API,
  * and speakers are "Speaker N", never names.
+ *
+ * When the meeting is a copy of a YouTube meeting we hold (#3218, meeting_source_map), this page redirects to that one
+ * meeting page, which shows Open Publica's summary under ours.
  */
 
 export default function OpenPublicaMeeting() {
   const { meetingId = '' } = useParams<{ meetingId: string }>()
   const [showTranscript, setShowTranscript] = useState(false)
   const startAt = parseTimestamp(useSearchParams()[0].get('t'))
+  const { search } = useLocation()
+  const { data: page, isLoading: pageLoading } = useQuery({
+    queryKey: ['meeting-by-video', `openpublica:${meetingId}`],
+    queryFn: () => fetchMeetingByVideo(`openpublica:${meetingId}`),
+    enabled: Boolean(meetingId),
+    staleTime: 10 * 60 * 1000,
+    retry: false,
+  })
+  const redirectTo = meetingRedirectPath(page, search)
   const { data, isLoading, isError } = useQuery({
     queryKey: ['openpublica-meeting', meetingId],
     queryFn: () => fetchOpenPublicaMeeting(meetingId),
-    enabled: Boolean(meetingId),
+    enabled: Boolean(meetingId) && !pageLoading && !redirectTo,
     retry: false,
   })
   useDocumentTitle(data?.title || 'Meeting')
 
-  if (isLoading) {
+  if (redirectTo) return <Navigate to={redirectTo} replace />
+  if (isLoading || pageLoading) {
     return (
       <div className="mx-auto max-w-4xl px-4 py-8">
         <div className="h-64 animate-pulse rounded-lg bg-gray-100" />

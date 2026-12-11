@@ -26,6 +26,10 @@
       CivicSearch topics count their `>= 2` multi-word phrase hits without
       requiring a curated-only `topic_transcript_link` build.
 
+    One meeting, one count (#3218): each row carries meeting_source_map's meeting_key, one row is kept per topic and
+    key (the main copy first, so a meeting is placed where its YouTube copy is), and meetings counts distinct keys. The
+    date is meeting_source_map.meeting_date, as in recorded_meeting_year, so the share's two sides agree.
+
     Undated and future-dated meetings (`> current_date`) are left out (#472).
     `state_code` and `jurisdiction_name` are trimmed and null-normalized before
     grouping so NULL and '' never collide in the MD5 primary key.
@@ -93,6 +97,35 @@ all_meetings as (
     select * from dc_meetings
     union all
     select * from other_meetings
+),
+
+keyed as (
+    select
+        m.topic_id,
+        m.video_id,
+        -- A merged copy is placed where its main copy is, so the topic count and recorded_meeting_year's denominator
+        -- land under the same place even when only the Open Publica copy is linked to the topic.
+        case when km.source_id is not null then km.state_code else m.state_code end               as state_code,
+        case when km.source_id is not null then coalesce(km.state, m.state) else m.state end      as state,
+        case when km.source_id is not null then km.jurisdiction_name else m.jurisdiction_name end as jurisdiction_name,
+        coalesce(k.meeting_date, m.event_date)  as event_date,
+        coalesce(k.meeting_key, m.video_id)     as meeting_key
+    from all_meetings as m
+    left join {{ ref('meeting_source_map') }} as k on k.source_id = m.video_id
+    left join {{ ref('meeting_source_map') }} as km on km.source_id = k.meeting_key and k.meeting_key <> m.video_id
+    -- #2030: keep student-event ceremonies out of precomputed topic counts (AGENTS.md, Minors and students), every
+    -- copy of one included (#3218).
+    where not exists (
+        select 1 from {{ ref('student_event_video') }} as sv
+        where sv.video_id in (m.video_id, coalesce(k.meeting_key, m.video_id))
+    )
+),
+
+-- #3218: one row per topic and meeting, the main copy first.
+one_per_meeting as (
+    select distinct on (topic_id, meeting_key) *
+    from keyed
+    order by topic_id, meeting_key, (video_id = meeting_key) desc, video_id
 )
 
 select
@@ -105,11 +138,8 @@ select
     max(state)::text                                as state,
     jurisdiction_name::text                         as jurisdiction_name,
     extract(year from event_date)::integer          as meeting_year,
-    count(distinct video_id)::integer               as meetings,
+    count(distinct meeting_key)::integer            as meetings,
     max(event_date)::date                           as latest_meeting_date
-from all_meetings as m
--- #2030: keep student-event ceremonies out of precomputed topic counts (AGENTS.md, Minors and students).
-where not exists (
-    select 1 from {{ ref('student_event_video') }} as sv where sv.video_id = m.video_id
-)
+from one_per_meeting as m
+where m.event_date <= current_date
 group by m.topic_id, m.state_code, m.jurisdiction_name, extract(year from m.event_date)

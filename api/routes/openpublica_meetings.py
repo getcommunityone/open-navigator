@@ -374,7 +374,10 @@ _VIDEO_ID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
 
 @router.get("/by-video/{video_id}", response_model=Optional[OpenPublicaMeetingDetail])
 async def get_openpublica_meeting_by_video(video_id: str) -> Optional[OpenPublicaMeetingDetail]:
-    """Open Publica's copy of one of our recordings (a YouTube id), or null when they don't have it."""
+    """Open Publica's copy of one of our recordings (a YouTube id), or null when they don't have it.
+
+    The copy is the Open Publica meeting with the same ``meeting_key`` in ``meeting_source_map`` (#3218), else the one
+    whose source is this video."""
     if not _VIDEO_ID_RE.match(video_id):
         return None
     with tracer.start_as_current_span("openpublica-meeting-by-video") as span:
@@ -382,11 +385,28 @@ async def get_openpublica_meeting_by_video(video_id: str) -> Optional[OpenPublic
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
-                row = await conn.fetchrow(
-                    f"""SELECT {_DETAIL_COLS} FROM meeting_openpublica m WHERE m.video_id = $1
-                        ORDER BY m.meeting_date DESC NULLS LAST, m.meeting_id LIMIT 1""",
-                    video_id,
-                )
+                row = None
+                try:
+                    # #3218: Open Publica's copy of the same meeting, by meeting_key (same recording, same clip or
+                    # the same spoken lines), best evidence first.
+                    row = await conn.fetchrow(
+                        f"""SELECT {_DETAIL_COLS} FROM meeting_source_map k
+                            JOIN meeting_openpublica m ON 'openpublica:' || m.meeting_id = k.source_id
+                            WHERE k.meeting_key = $1 AND k.source = 'openpublica'
+                            ORDER BY CASE k.match_rule WHEN 'same_recording' THEN 0 WHEN 'same_clip' THEN 1 ELSE 2 END,
+                                     k.match_score DESC NULLS LAST, m.meeting_id
+                            LIMIT 1""",
+                        video_id,
+                    )
+                except Exception as map_err:  # noqa: BLE001 - map not published: their named source video only
+                    if map_err.__class__.__name__ != "UndefinedTableError":
+                        logger.warning("meeting_source_map lookup failed for {}: {}", video_id, map_err)
+                if row is None:
+                    row = await conn.fetchrow(
+                        f"""SELECT {_DETAIL_COLS} FROM meeting_openpublica m WHERE m.video_id = $1
+                            ORDER BY m.meeting_date DESC NULLS LAST, m.meeting_id LIMIT 1""",
+                        video_id,
+                    )
         except Exception as e:  # noqa: BLE001
             if e.__class__.__name__ == "UndefinedTableError":
                 return None
