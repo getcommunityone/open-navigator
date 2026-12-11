@@ -6,7 +6,7 @@ sidebar_label: Meeting reading tables
 
 # Meeting reading tables (#3076)
 
-Pass 2 (`python -m llm.gemini.audio_extract analyze`, #3042) reads a stored transcript on Claude and writes
+Pass 2 (`python -m llm.gemini.audio_extract analyze`, #3042; its sides are re-read by `python -m llm.claude.meeting_pass2 sides`, #3255) reads a stored transcript on Claude and writes
 `data/cache/gemini_audio/<video_id>/pass2-v1-<stamp>-report.json`. These tables put those reads in the warehouse so the
 home maps and topic pages can use them. Plan: [topic sentiment and diarization](topic-sentiment-diarization-plan.md)
 section 7.
@@ -26,6 +26,39 @@ applied in dbt where data is served. Then build only the new models:
 ```bash
 cd dbt_project && dbt build --profiles-dir . --select stg_meeting_pass2 stg_meeting_pass2_turn meeting_reading meeting_reading_vote meeting_reading_side meeting_reading_turn topic_place_reading
 ```
+
+## Sides in windows and the recall check (#3255)
+
+One call over a long hearing listed only some of the residents who spoke: on video `u2u5LVKGJPk` (1,689 turns, 99k
+prompt tokens) 39 residents spoke on data centers and the reply had 6 sides, with nothing dropped by the quote check.
+`meeting_pass2.py` therefore has a sides pass that reads only the sides, again, from the stored Pass 1 transcript:
+
+```bash
+python -m llm.claude.meeting_pass2 sides --video-id <id> --from-stored --cap-usd 1.00
+```
+
+- **Windows.** The turns are split in order at turn boundaries into windows of about 20k tokens
+  (`WINDOW_TOKENS`, estimated at 2.5 characters a token; a turn is never cut). Each window is one call. The
+  sub-question list and the rules are the same bytes in every call, sent as the cached system prefix, so the first
+  window writes the cache and the rest read it.
+- **One entry per speaker and sub-question.** The prompt asks for every speaker in the window who speaks to a
+  sub-question: for, against, asked_question, no_side or unclear. Entries from all windows are quote-checked once
+  together (so a flag raised in one window covers the same speaker in the others), then merged: a speaker read in
+  several windows keeps the clearest entry (for, against, asked_question over unclear over no_side).
+- **Recall check.** `topic_speakers` is the number of speakers with role `public` whose turns mention a keyword of a
+  Tier 1 topic (`keywords` in `dbt_project/seeds/curated_topics.csv`). `side_speakers` is how many of them have any
+  side entry. `sides_recall` is their ratio (1.0 when no resident mentions a keyword); `sides_missing` lists the rest.
+  Speaker labels are per transcript slice, so someone who returns in another slice counts twice.
+- **Fails below 80%.** A read under `MIN_SIDES_RECALL` (0.8), with a window that could not be read, or with more than a
+  fifth of the quoted sides failing the quote check, fails its checks and is read again once on Sonnet (the failed-check
+  route; `--no-escalate` turns that off). A failed report is not loaded.
+- **Report.** The new `pass2-v2-<stamp>-report.json` keeps `summary`, `meeting`, `items`, `votes`, `outcomes` and
+  `missed_items_audit` from the newest earlier report (`sides_from` names it) and replaces `sides_kept` and
+  `sides_dropped`. Flags from both reads are kept. It adds `sides_recall`, `topic_speakers`, `side_speakers`,
+  `sides_windows`, and `prompt_version` is `pass2-v2`. `cost_usd` is this pass only. Items, votes and the summary are
+  not read again.
+- **Loading.** `llm.claude.load_pass2` loads it like any report. Its key is `(video_id, prompt_version, run_at)`, so
+  the v1 and v2 reports sit side by side in bronze; see #3260 before building the marts from both.
 
 ## Tables
 
