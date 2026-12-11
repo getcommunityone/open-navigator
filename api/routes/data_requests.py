@@ -110,12 +110,20 @@ def status_from_labels(labels: list[str]) -> Status:
 
 
 def parse_request_table(body: str | None) -> dict[str, str]:
-    """Rows of the leading two-column markdown table, keyed by the bold row name."""
+    """Rows of the leading two-column markdown table, keyed by the bold row name.
+
+    Only the first table counts: the request's draft follows it in the body, and its own
+    tables and images must not change a tracker field (#3235).
+    """
     rows: dict[str, str] = {}
+    in_table = False
     for line in (body or "").splitlines():
         line = line.strip()
         if not line.startswith("|"):
+            if in_table:
+                break
             continue
+        in_table = True
         cells = [c.strip() for c in line.strip("|").split("|", 1)]
         if len(cells) != 2:
             continue

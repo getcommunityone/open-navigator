@@ -163,3 +163,35 @@ def test_response_categories_2847():
     assert f(["request: bounced"]) == "bounced"
     assert f(["request: bounced", "request: no contact"]) == "bounced"
     assert f(["request: drafted", "request: bounced"]) == "bounced"
+
+
+DRAFT_WITH_TABLE_AND_IMAGES = """Tech grant follow-up. The owner sends it.
+
+| | |
+|---|---|
+| **Organization** | VidNavigator |
+| **Source** | [VidNavigator API](https://vidnavigator.com/) |
+| **Type** | Tech grant |
+| **Value** | 5 trial credits |
+
+## Draft
+
+| Source | What we saw |
+|---|---|
+| **Type** | not a tracker row |
+| **Value** | 84 speakers |
+
+![Data center votes each system found](https://raw.githubusercontent.com/x/y/main/web_docs/static/img/data-requests/v/chart_votes.png)
+"""
+
+
+def test_3235_only_the_leading_table_is_read():
+    """A draft's own table rows and images later in the body never change a tracker field."""
+    row = dr.parse_issue(_issue(["data-request"], body=DRAFT_WITH_TABLE_AND_IMAGES))
+    assert row.organization == "VidNavigator"
+    assert row.source == "VidNavigator API"
+    assert row.source_url == "https://vidnavigator.com/"
+    assert row.kind == "grant"
+    assert row.value == "5 trial credits"
+    rows = dr.parse_request_table(DRAFT_WITH_TABLE_AND_IMAGES)
+    assert "what we saw" not in rows and not any("chart" in v for v in rows.values())

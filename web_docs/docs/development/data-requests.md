@@ -50,6 +50,23 @@ shows a dash; never guess a date.
 | **Value** | Seats, credit or discount, in words, as the program states it | `$2,000 a year` |
 | **Related** | Issue numbers, linked from the page | `#2854, #2612` |
 
+## Images in a request
+
+A request or a follow-up can carry images, such as charts of a trial's results ([#3235](https://github.com/getcommunityone/open-navigator/issues/3235)).
+An image must not show a private person's name (AGENTS.md, "Privacy and data ethics").
+
+- **The files:** commit the PNGs to `web_docs/static/img/data-requests/<slug>/`, one folder per request, in the same
+  pull request that files or updates it.
+- **The issue:** embed each image in the draft text below the table, by its URL on `main`:
+  `![What it shows](https://raw.githubusercontent.com/getcommunityone/open-navigator/main/web_docs/static/img/data-requests/<slug>/<name>.png)`.
+  The page reads only the leading table, so the draft's own tables and images never change a tracker field.
+- **The Drive draft:** upload the draft as HTML with the images embedded as data URIs; Drive turns it into a Google Doc
+  with the images in place. Check that the doc has the images before linking it.
+- **The Gmail draft:** attach each PNG as an inline attachment and point an `<img>` at it with `src="cid:attN"`, where
+  `N` is its position in the attachment list. Other image sources are removed. Before sending, read the draft back:
+  the Gmail connector turns a bare domain such as `archive.org` into a `google.com/url` redirect, so write the name in
+  words or as a full link.
+
 ## Labels, in order
 
 `request: drafted` → `request: sent` → `request: replied` → `request: granted`, `request: declined` or `request: referred`.
