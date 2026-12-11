@@ -1398,6 +1398,19 @@ def spent_on_disk(video_ids: Sequence[str]) -> float:
     return round(total, 4)
 
 
+def run_gate(ns: argparse.Namespace) -> int:
+    """Score each meeting for free (warehouse reads only, no paid call) and write ``read`` or ``skip`` with the reason."""
+    from llm.gemini import topic_gate
+
+    meetings = json.loads(Path(ns.meetings).read_text())
+    ids = [m if isinstance(m, str) else m["video_id"] for m in meetings]
+    rows = topic_gate.gate_meetings(ids, read_minutes=ns.read_minutes, max_skip_hits=ns.max_skip_hits)
+    Path(ns.out).write_text(json.dumps(rows, indent=1))
+    skipped = [r for r in rows if r["decision"] == "skip"]
+    logger.success("Gate: {} read, {} skip of {}", len(rows) - len(skipped), len(skipped), len(rows))
+    return 0
+
+
 def run_batch(ns: argparse.Namespace) -> int:
     """Run transcribe, compare and analyze for each meeting in a JSON list, stopping before the total passes the cap.
 
@@ -1413,6 +1426,17 @@ def run_batch(ns: argparse.Namespace) -> int:
     from llm.claude import meeting_pass2 as p2
 
     meetings = json.loads(Path(ns.meetings).read_text())
+    if getattr(ns, "gate", False):
+        from llm.gemini import topic_gate
+
+        rows = topic_gate.gate_meetings([m["video_id"] for m in meetings])
+        for r in rows:
+            if r["decision"] == "skip":
+                logger.info("Gate skips {}: {}", r["video_id"], r["reason"])
+        order = {r["video_id"]: r["priority"] for r in rows if r["decision"] == "read"}
+        # most substantive first, so a cap that stops the run early has spent on the meetings that matter
+        meetings = sorted((m for m in meetings if m["video_id"] in order), key=lambda m: -order[m["video_id"]])
+        logger.info("Gate: reading {} of {} meetings", len(meetings), len(rows))
     out_path = Path(ns.out)
     done: list[dict[str, Any]] = (
         json.loads(out_path.read_text()) if out_path.exists() else []
@@ -2497,6 +2521,18 @@ def main(argv: list[str] | None = None) -> int:
     )
     b.add_argument("--key", default="GEMINI_API_KEY_1")
     b.add_argument("--cap-usd", type=float, required=True)
+    b.add_argument(
+        "--gate",
+        action="store_true",
+        help="free gate first (#3099): skip passing-mention meetings, read the rest most substantive first",
+    )
+    g = sub.add_parser("gate", help="free: score meetings read or skip from captions and topic links (no paid call)")
+    g.add_argument("--meetings", required=True, help="JSON list of video ids or of objects with video_id")
+    g.add_argument("--out", required=True)
+    g.add_argument("--read-minutes", type=float, default=3.0, help="substantive minutes that make a meeting read")
+    g.add_argument(
+        "--max-skip-hits", type=int, default=0, help="a meeting with more phrase hits than this is always read"
+    )
     r = sub.add_parser(
         "restitch",
         help="rebuild a transcript from one run's saved slice replies (no cost)",
@@ -2545,6 +2581,8 @@ def main(argv: list[str] | None = None) -> int:
         return run_analyze(ns)
     if ns.cmd == "restitch":
         return run_restitch(ns)
+    if ns.cmd == "gate":
+        return run_gate(ns)
     if ns.cmd == "batch":
         return run_batch(ns)
     if ns.cmd == "recheck":
