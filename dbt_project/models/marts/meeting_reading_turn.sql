@@ -1,0 +1,221 @@
+/*
+    public.meeting_reading_turn — the speaker-turn transcript of a meeting Claude Pass 2 read, for the meeting page
+    (#3090 part 2, data #3076, privacy #3085). Grain: one row per (video_id, turn_id), from the transcript the meeting's
+    latest passed read used (meeting_reading). turn_id is Pass 2's T1, T2 ... time-order number.
+
+    end_seconds is the next turn's start in the whole transcript (before anything is left out); null for the last turn.
+
+    PRIVACY (AGENTS.md "Privacy and data ethics"), in this order:
+      1. Left out (no row):
+         * a turn Pass 2 flagged (possible minor, student, a speaker's own illness or personal case);
+         * the rest of the same speaker's unbroken run of turns around a flagged turn (one person's words are split into
+           sentence turns);
+         * every turn of a speaker who is not official or staff and was flagged on any turn (as meeting_reading_side
+           drops a flagged speaker's sides);
+         * every turn whose role is 'student'.
+      2. speaker_display: an official or staff speaker's roster name, only when the heard surname matches exactly one
+         current person_government row of the meeting's own government (and a heard first name agrees); anyone else "First
+         L." when a first and last name were heard, else null. The same rule as meeting_reading_side.
+      3. text goes through the quote name filter (macros/meeting_reading_name_filter.sql): contact details scrubbed, names
+         the transcript heard for private people cut to "First L.", then the ALLOWLIST check. A turn in which any
+         capitalised word or run can't be proven safe is held back: text is null and text_filter is 'held_back'. An
+         official's turn may also hold the meeting's roster and heard official names. The raw turn text is not in this
+         model (it stays in bronze).
+    speaker_role is the role Pass 2 gave the speaker (official, staff, public, or unknown for anything else). No trait is
+    inferred.
+
+    SOURCE: video_id and video_url point to the recording; transcript_id and loaded_at say which transcript and when it
+    reached bronze (AGENTS.md, context).
+
+    PK : (video_id, turn_id)
+    FK : (video_id, prompt_version) -> meeting_reading (its primary key is the pair); jurisdiction_id -> jurisdictions
+*/
+
+with latest as (
+    select video_id, prompt_version, transcript_id, flags
+    from {{ ref('stg_meeting_pass2') }}
+    where is_latest_passed
+),
+
+turn as (
+    select
+        t.video_id,
+        l.prompt_version,
+        t.transcript_id,
+        t.turn_id,
+        t.turn_no,
+        t.start_seconds,
+        lead(t.start_seconds) over (partition by t.video_id order by t.turn_no) as next_start,
+        coalesce(nullif(trim(t.speaker_label), ''), '?')                        as speaker_label,
+        {{ mr_turn_role('t.role') }}                                            as speaker_role,
+        nullif(trim(t.speaker_name), '')                                        as heard_name,
+        t.turn_text,
+        t.loaded_at,
+        -- one speaker's unbroken run of turns (islands on turn_no)
+        t.turn_no - row_number() over (
+            partition by t.video_id, coalesce(nullif(trim(t.speaker_label), ''), '?') order by t.turn_no
+        )                                                                       as run_no
+    from {{ ref('stg_meeting_pass2_turn') }} as t
+    join latest as l on l.video_id = t.video_id and l.transcript_id = t.transcript_id
+),
+
+flag as (
+    select distinct l.video_id, f.value ->> 'turn_id' as turn_id
+    from latest as l
+    cross join lateral jsonb_array_elements(l.flags) as f(value)
+),
+
+flagged_turn as (
+    select t.video_id, t.turn_id, t.speaker_label, t.run_no, t.speaker_role
+    from turn as t
+    join flag as f on f.video_id = t.video_id and f.turn_id = t.turn_id
+),
+
+kept as (
+    select t.*
+    from turn as t
+    where t.speaker_role <> 'student'
+      and not exists (
+        select 1 from flagged_turn as f
+        where f.video_id = t.video_id
+          and f.speaker_label = t.speaker_label
+          and (f.run_no = t.run_no or f.speaker_role not in ('official', 'staff'))
+    )
+),
+
+reading as (
+    select video_id, prompt_version, jurisdiction_id, state_code, state, video_url, body_heard, place_heard
+    from {{ ref('meeting_reading') }}
+),
+
+roster_unique as (
+    select jurisdiction_id, last_name, min(full_name) as full_name
+    from (
+        select
+            p.jurisdiction_id,
+            lower(regexp_replace(trim(p.full_name), '^.*\s', '')) as last_name,
+            p.full_name
+        from {{ ref('person_government') }} as p
+        where p.is_current and p.full_name is not null and p.jurisdiction_id is not null
+    ) as r
+    group by jurisdiction_id, last_name
+    having count(*) = 1
+),
+
+heard as (
+    select * from {{ ref('int_meeting_reading_heard_name') }}
+),
+
+-- words an OFFICIAL turn may hold besides the allowlist (#3162): the meeting's roster names, the names heard on the
+-- official and staff turns and a resident's first name (the heard-name cut leaves "Jane D."), plus the letters
+roster_words as (
+    select p.jurisdiction_id, array_agg(distinct w.word) as words
+    from {{ ref('person_government') }} as p
+    cross join lateral regexp_split_to_table(lower(p.full_name), '[^[:alpha:]''’]+') as w(word)
+    where p.is_current and p.full_name is not null and p.jurisdiction_id is not null and w.word <> ''
+    group by p.jurisdiction_id
+),
+
+heard_words as (
+    select t.video_id, array_agg(distinct w.word) as words
+    from turn as t
+    cross join lateral regexp_split_to_table(lower(coalesce(t.heard_name, '')), '[^[:alpha:]''’]+') with ordinality as w(word, n)
+    where w.word <> '' and (t.speaker_role in ('official', 'staff') or w.n = 1)
+    group by t.video_id
+),
+
+{{ mr_state_allow_ctes() }},
+
+civic as (
+    select array[{{ mr_civic_words() | map('tojson') | join(',') | replace('"', "'") }}]::text[] as words
+),
+
+-- per meeting: the allowlist and the official extras, built once
+meeting_words as (
+    select
+        r.video_id,
+        sa.names as safe_names,
+        (
+            coalesce(sa.words, array[]::text[]) || c.words
+            || regexp_split_to_array(lower(coalesce(r.body_heard, '') || ' ' || coalesce(r.place_heard, '')), '[^[:alpha:]''’]+')
+        ) as safe_words,
+        (
+            coalesce(rw.words, array[]::text[]) || coalesce(hw.words, array[]::text[])
+            || array['a','b','c','d','e','f','g','h','i','j','k','l','m','n','o','p','q','r','s','t','u','v','w','x','y','z']
+        ) as official_extra_words
+    from reading as r
+    cross join civic as c
+    left join state_allow as sa on sa.state_code = r.state_code
+    left join roster_words as rw on rw.jurisdiction_id = r.jurisdiction_id
+    left join heard_words as hw on hw.video_id = r.video_id
+),
+
+shown as (
+    select
+        k.*,
+        r.jurisdiction_id, r.state_code, r.state, r.video_url, r.body_heard, r.place_heard,
+        (k.speaker_role in ('official', 'staff'))                       as is_official_voice,
+        ru.full_name                                                    as roster_name,
+        {{ mr_first_last('k.heard_name') }}                             as first_last,
+        {{ mr_scrub('k.turn_text') }}                                   as text_scrubbed,
+        h.nonofficial_full_alt,
+        h.nonofficial_sur_alt
+    from kept as k
+    join reading as r on r.video_id = k.video_id and r.prompt_version = k.prompt_version
+    left join heard as h on h.video_id = k.video_id
+    left join roster_unique as ru
+        on ru.jurisdiction_id = r.jurisdiction_id
+       and ru.last_name = lower(regexp_replace(trim(coalesce(k.heard_name, '')), '^.*\s', ''))
+       and k.speaker_role in ('official', 'staff')
+       -- when a first name was heard it must agree with the roster's, so a surname alone never gives a full name
+       and (
+            k.heard_name !~ '^\S+\s+\S+'
+            or lower(split_part(ru.full_name, ' ', 1)) = lower(split_part(k.heard_name, ' ', 1))
+       )
+),
+
+cut as (
+    select
+        s.*,
+        {{ mr_cut_heard_names('s.text_scrubbed', 's.nonofficial_full_alt', 's.nonofficial_sur_alt') }} as text_cut
+    from shown as s
+),
+
+filtered as (
+    select
+        c.*,
+        (
+            nullif(trim(coalesce(c.turn_text, '')), '') is null
+            or {{ mr_turn_text_unsafe('c.text_cut', 'c.is_official_voice', 'mw.safe_words', 'mw.official_extra_words',
+                                      'mw.safe_names', "c.body_heard || ' ' || c.place_heard") }}
+        ) as unsafe
+    from cut as c
+    left join meeting_words as mw on mw.video_id = c.video_id
+)
+
+select
+    f.turn_id::text                                                        as turn_id,
+    f.video_id::text                                                       as video_id,
+    f.prompt_version::text                                                 as prompt_version,
+    f.transcript_id::text                                                  as transcript_id,
+    f.turn_no::integer                                                     as turn_no,
+    f.start_seconds::integer                                               as start_seconds,
+    f.next_start::integer                                                  as end_seconds,
+    f.speaker_label::text                                                  as speaker_label,
+    (case when f.speaker_role in ('official', 'staff', 'public') then f.speaker_role else 'unknown' end)::text
+                                                                           as speaker_role,
+    coalesce(f.roster_name, f.first_last)::text                            as speaker_display,
+    (f.roster_name is not null)::boolean                                   as speaker_roster_confirmed,
+    (case when f.unsafe then null else f.text_cut end)::text               as text,
+    (case
+        when f.unsafe then 'held_back'
+        when f.is_official_voice then 'official'
+        when f.text_cut <> f.text_scrubbed then 'cut'
+        else 'kept'
+    end)::text                                                             as text_filter,
+    f.jurisdiction_id::text                                                as jurisdiction_id,
+    f.state_code::text                                                     as state_code,
+    f.state::text                                                          as state,
+    f.video_url::text                                                      as video_url,
+    f.loaded_at::timestamptz                                               as loaded_at
+from filtered as f

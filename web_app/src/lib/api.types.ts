@@ -3184,6 +3184,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/meeting/{event_meeting_id}/turns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Meeting Turns
+         * @description The speaker-turn transcript of one meeting (#3090 part 2): who spoke (role, and a name only where the privacy
+         *     rules allow it), what they said, and when, in time order. Empty when the meeting wasn't read by Pass 2.
+         *
+         *     The turns come privacy-filtered from ``meeting_reading_turn``. The served text also goes through the API's privacy
+         *     redaction for the meeting's place; at a school board, a speaker who isn't an official or staff is shown by role
+         *     only (a resident there may be a student).
+         */
+        get: operations["get_meeting_turns_api_meeting__event_meeting_id__turns_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/meeting/{video_id}/transcript": {
         parameters: {
             query?: never;
@@ -4775,6 +4800,23 @@ export interface paths {
         };
         /** Topic Question Readings */
         get: operations["topic_question_readings_api_topics__topic__question_readings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/topics/{topic}/survey-map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Topic Survey Map */
+        get: operations["topic_survey_map_api_topics__topic__survey_map_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -11302,7 +11344,7 @@ export interface components {
          * MeetingSummary
          * @description The one summary the meeting page shows under the video (#3090).
          *
-         *     Picked in this order: ``claude_pass2`` (the checked Claude reading, #3076; not filled yet), else
+         *     Picked in this order: ``claude_pass2`` (the checked Claude Pass 2 reading in ``meeting_reading``, #3076), else
          *     ``event_meeting`` (``event_meeting.meeting_summary``, the AI summary of the recording), else ``openpublica``
          *     (Open Publica's AI summary of the same recording). ``model`` and ``made_at`` are what the source recorded,
          *     null when it recorded none. The whole object is null when no source has a summary: nothing is made up.
@@ -11341,6 +11383,34 @@ export interface components {
             segments: components["schemas"]["TranscriptCue"][];
             /** Video Id */
             video_id: string;
+        };
+        /**
+         * MeetingTurn
+         * @description One turn of the speaker-turn transcript (#3090 part 2), from ``public.meeting_reading_turn``.
+         *
+         *     ``speaker_display`` is a roster-confirmed official's name, else "First L." or null. ``text`` is the name-filtered
+         *     turn text, or null when the filter held it back to protect a private person. ``speaker_label`` is the transcript's
+         *     own speaker id (no name), so a page can tell two unnamed speakers apart.
+         */
+        MeetingTurn: {
+            /** End Seconds */
+            end_seconds?: number | null;
+            /** Speaker Display */
+            speaker_display?: string | null;
+            /** Speaker Label */
+            speaker_label?: string | null;
+            /**
+             * Speaker Role
+             * @default unknown
+             * @enum {string}
+             */
+            speaker_role: "official" | "staff" | "public" | "unknown";
+            /** Start Seconds */
+            start_seconds: number;
+            /** Text */
+            text?: string | null;
+            /** Turn Id */
+            turn_id: string;
         };
         /** MissingYoutubeChannelRow */
         MissingYoutubeChannelRow: {
@@ -14556,6 +14626,84 @@ export interface components {
             /** Label */
             label: string;
         };
+        /** SurveyArea */
+        SurveyArea: {
+            /** Ci High */
+            ci_high?: number | null;
+            /** Ci Low */
+            ci_low?: number | null;
+            /** County Name */
+            county_name?: string | null;
+            /** Fips Code */
+            fips_code: string;
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /** Sample Size */
+            sample_size?: number | null;
+            /** State */
+            state?: string | null;
+            /** State Code */
+            state_code: string;
+            /** Value Pct */
+            value_pct?: number | null;
+        };
+        /** SurveyMeasure */
+        SurveyMeasure: {
+            /**
+             * Area Level
+             * @description 'county' or 'state': the finest level the source publishes.
+             */
+            area_level: string;
+            /** Citation Text */
+            citation_text?: string | null;
+            /**
+             * Definition
+             * @description The question or measure wording, as the publisher gives it.
+             */
+            definition: string;
+            /** Fetched At */
+            fetched_at?: string | null;
+            /**
+             * Higher Means
+             * @description What a higher value means, in plain words.
+             */
+            higher_means?: string | null;
+            /**
+             * Is Modelled
+             * @description True for model-based small-area estimates (CDC PLACES).
+             * @default false
+             */
+            is_modelled: boolean;
+            /**
+             * Kind
+             * @description 'experience' (what residents report, e.g. uninsured) or 'opinion' (for or against).
+             */
+            kind: string;
+            /** Measure Id */
+            measure_id: string;
+            /**
+             * Measure Label
+             * @description The measure in plain words.
+             */
+            measure_label: string;
+            /** Period End */
+            period_end?: string | null;
+            /** Period Start */
+            period_start?: string | null;
+            /** Population */
+            population?: string | null;
+            /** Publisher */
+            publisher: string;
+            /** Source Url */
+            source_url: string;
+            /** Survey Name */
+            survey_name: string;
+            /**
+             * Unit
+             * @default percent
+             */
+            unit: string;
+        };
         /**
          * SystemStatus
          * @description System status information.
@@ -16379,6 +16527,24 @@ export interface components {
              * @default 0
              */
             transcript_occurrences: number;
+        };
+        /** TopicSurveyMap */
+        TopicSurveyMap: {
+            /** Areas */
+            areas?: components["schemas"]["SurveyArea"][];
+            /**
+             * Available
+             * @description False when the survey tables aren't published yet.
+             * @default true
+             */
+            available: boolean;
+            measure?: components["schemas"]["SurveyMeasure"] | null;
+            /** State Code */
+            state_code?: string | null;
+            /** Topic Id */
+            topic_id?: number | null;
+            /** Topic Slug */
+            topic_slug: string;
         };
         /** TopicTimelineResponse */
         TopicTimelineResponse: {
@@ -22439,6 +22605,37 @@ export interface operations {
             };
         };
     };
+    get_meeting_turns_api_meeting__event_meeting_id__turns_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_meeting_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingTurn"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_meeting_transcript_api_meeting__video_id__transcript_get: {
         parameters: {
             query?: never;
@@ -25202,6 +25399,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TopicQuestionReadings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    topic_survey_map_api_topics__topic__survey_map_get: {
+        parameters: {
+            query?: {
+                /** @description Optional 2-letter state: only its areas. */
+                state?: string | null;
+            };
+            header?: never;
+            path: {
+                /** @description Curated topic slug or numeric id. */
+                topic: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TopicSurveyMap"];
                 };
             };
             /** @description Validation Error */

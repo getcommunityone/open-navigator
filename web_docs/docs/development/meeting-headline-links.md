@@ -1,6 +1,6 @@
 ---
 title: Meeting headlines open our meeting page
-description: Where a meeting headline or title links (#3069) - always one of our own meeting pages, video on top and summary below, never an external site - the one helper that decides, and the summary the meeting page shows under the video (#3090).
+description: Where a meeting headline or title links (#3069) - always one of our own meeting pages, video on top and summary below, never an external site - the one helper that decides, the summary the meeting page shows under the video, and the speaker-turn transcript under it (#3090).
 ---
 
 # Meeting headlines open our meeting page (#3069)
@@ -28,7 +28,7 @@ The API picks the summary and returns it as `summary {text, source, model, made_
 
 | Order | `source` | Where it comes from | `model`, `made_at` |
 | --- | --- | --- | --- |
-| 1 | `claude_pass2` | Claude's checked reading of the whole meeting (#3076, #3080). Reserved: filled in #3090 part 2. | the run's model and time |
+| 1 | `claude_pass2` | Claude's checked Pass 2 reading of the whole meeting (`public.meeting_reading.summary_text`, newest read for the recording; #3076, #3080) | `model`, `read_at` |
 | 2 | `event_meeting` | `public.event_meeting.meeting_summary`, the AI summary of the recording | `source_ai_model`, `extracted_at` |
 | 3 | `openpublica` | Open Publica's AI summary of the same recording (`public.meeting_openpublica.summary`) | `null`: Open Publica doesn't say |
 
@@ -45,8 +45,30 @@ headline fills the Summary section instead (title, summary and up to three decis
 it from part of the transcript. When a summary exists the headline is not shown (on the local warehouse on 2026-12-10,
 116 meetings have both, for example `/meetings/4292`; #3114 review).
 
-The response also carries `transcript_kind`: `"captions"` today (YouTube's caption cues under the summary).
-`"speaker_turns"` comes with the speaker-turn transcript in #3090 part 2.
+Each lookup for a summary source is best effort: a missing table never fails the page, it only drops that source.
+
+## The speaker-turn transcript (#3090 part 2)
+
+The response also carries `transcript_kind`. It is `"speaker_turns"` when Claude Pass 2 read the meeting and at least
+one turn of `public.meeting_reading_turn` has served text for the recording, else `"captions"` (YouTube's caption cues,
+as before).
+
+With `"speaker_turns"`, the page reads `GET /api/meeting/{event_meeting_id}/turns`, which returns, in time order,
+`[{turn_id, start_seconds, end_seconds, speaker_label, speaker_role, speaker_display, text}]` (`[]` when the meeting
+wasn't read; 404 for an unknown meeting). `MeetingPlayer` then draws `SpeakerTurnTranscript`
+(`web_app/src/components/SpeakerTurnTranscript.tsx`) under the summary, in place of the caption cues:
+
+- Consecutive turns by the same speaker (`speaker_label`) read as one block, with its start time and who spoke:
+  "Official · Sam Smith", "Public speaker · Jane D.", or the role alone ("Staff", "Speaker"). Click a block to jump the
+  video there; the block under the playhead is highlighted. `?t=` still starts the video at the cited second.
+- A turn whose text was held back (`text: null`) shows as "[held back for privacy]"; a run of them folds into one marker.
+- The heading's ⓘ says it is an AI transcript split by speaker, how names are shown, and what is held back or left out.
+- If the turns come back empty, the caption cues show instead.
+
+What a turn may show is decided in dbt (`meeting_reading_turn`, see
+[Meeting reading tables](./meeting-reading-tables.md#the-speaker-turn-transcript-3090)). The API adds its usual
+privacy redaction over `text` for the meeting's place. At a school board meeting, a speaker who isn't an official or
+staff is shown by role only (a resident there may be a student).
 
 ## The video page
 

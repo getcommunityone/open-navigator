@@ -145,6 +145,7 @@ NON_SERVING = frozenset(
         # Claude meeting reads (#3076): local only until the owner chooses to publish them
         "meeting_reading",
         "meeting_reading_side",
+        "meeting_reading_turn",  # the speaker-turn transcript (#3090)
         "meeting_reading_vote",
         "topic_place_reading",
         "topic_question",

@@ -41,7 +41,14 @@ from api.meeting_type import (
 from api.provenance import Provenance, build_provenance
 from api.routes.search_postgres import get_db_pool
 from core_lib.privacy import default_redactor, is_school_board
-from api.privacy_redaction import DECISION_JSON_FIELDS, ensure_officials, officials_for, SNIPPET_FIELDS, redact_response
+from api.privacy_redaction import (
+    DECISION_JSON_FIELDS,
+    SNIPPET_FIELDS,
+    ensure_officials,
+    officials_for,
+    redact_payload,
+    redact_response,
+)
 
 router = APIRouter(prefix="/meeting", tags=["meeting"])
 
@@ -204,7 +211,7 @@ SummarySource = Literal["claude_pass2", "event_meeting", "openpublica"]
 class MeetingSummary(BaseModel):
     """The one summary the meeting page shows under the video (#3090).
 
-    Picked in this order: ``claude_pass2`` (the checked Claude reading, #3076; not filled yet), else
+    Picked in this order: ``claude_pass2`` (the checked Claude Pass 2 reading in ``meeting_reading``, #3076), else
     ``event_meeting`` (``event_meeting.meeting_summary``, the AI summary of the recording), else ``openpublica``
     (Open Publica's AI summary of the same recording). ``model`` and ``made_at`` are what the source recorded,
     null when it recorded none. The whole object is null when no source has a summary: nothing is made up.
@@ -241,9 +248,25 @@ class MeetingDetail(HeadlineFields):
     provenance: Optional[Provenance] = None
     # The summary shown under the video (#3090); null when there is none.
     summary: MeetingSummary | None = None
-    # What the transcript under the summary is made of: YouTube's caption cues for now; "speaker_turns" once the
-    # speaker-turn transcript is loaded (#3076, #3090 part 2).
+    # What the transcript under the summary is made of: "speaker_turns" when the meeting was read by Pass 2 and at
+    # least one turn is served (GET /api/meeting/{id}/turns), else YouTube's caption cues (#3090 part 2).
     transcript_kind: Literal["speaker_turns", "captions"] = "captions"
+
+
+class MeetingTurn(BaseModel):
+    """One turn of the speaker-turn transcript (#3090 part 2), from ``public.meeting_reading_turn``.
+
+    ``speaker_display`` is a roster-confirmed official's name, else "First L." or null. ``text`` is the name-filtered
+    turn text, or null when the filter held it back to protect a private person. ``speaker_label`` is the transcript's
+    own speaker id (no name), so a page can tell two unnamed speakers apart.
+    """
+    turn_id: str
+    start_seconds: int
+    end_seconds: int | None = None
+    speaker_label: str | None = None
+    speaker_role: Literal["official", "staff", "public", "unknown"] = "unknown"
+    speaker_display: str | None = None
+    text: str | None = None
 
 
 def _meeting_iso_date(value: Any) -> Optional[str]:
@@ -282,6 +305,36 @@ _MEETING_OPENPUBLICA_SUMMARY_SQL = """
     LIMIT 1
 """
 
+# Claude's checked Pass 2 summary of the same recording (#3076), preferred over every other summary (#3090 part 2).
+# Best-effort: meeting_reading may not be published.
+_MEETING_READING_SUMMARY_SQL = """
+    SELECT summary_text, model, read_at
+    FROM meeting_reading
+    WHERE video_id = $1 AND NULLIF(btrim(summary_text), '') IS NOT NULL
+    ORDER BY read_at DESC NULLS LAST, prompt_version DESC
+    LIMIT 1
+"""
+
+# Whether the speaker-turn transcript has a served turn for the recording (#3090 part 2). Best-effort.
+_MEETING_HAS_TURNS_SQL = """
+    SELECT EXISTS (SELECT 1 FROM meeting_reading_turn WHERE video_id = $1 AND text IS NOT NULL)
+"""
+
+# The meeting the turns belong to, with the place facts the privacy redaction needs.
+_MEETING_FOR_TURNS_SQL = """
+    SELECT video_id, state_code, jurisdiction_name, jurisdiction_type, body_name
+    FROM event_meeting
+    WHERE event_meeting_id = $1
+"""
+
+# The speaker-turn transcript (#3090 part 2): already privacy-filtered in dbt (meeting_reading_turn).
+_MEETING_TURNS_SQL = """
+    SELECT turn_id, start_seconds, end_seconds, speaker_label, speaker_role, speaker_display, text
+    FROM meeting_reading_turn
+    WHERE video_id = $1
+    ORDER BY turn_no, turn_id
+"""
+
 # One recording's meeting page (#3090). A few recordings sit on two event_meeting rows; the one with a summary
 # wins, then the lower id, so the redirect always lands on the same page.
 _MEETING_BY_VIDEO_SQL = """
@@ -295,11 +348,18 @@ _MEETING_BY_VIDEO_SQL = """
 _VIDEO_ID_RE = re.compile(r"^[A-Za-z0-9_-]{6,64}$")
 
 
-def pick_summary(row: Any, openpublica_summary: str | None) -> MeetingSummary | None:
-    """The summary the page shows (#3090): our own meeting summary, else Open Publica's, else None.
-
-    ``claude_pass2`` goes first once #3076 loads it (#3090 part 2).
-    """
+def pick_summary(row: Any, openpublica_summary: str | None, claude: Any = None) -> MeetingSummary | None:
+    """The summary the page shows (#3090): Claude's Pass 2 summary (``claude``, a ``meeting_reading`` row), else our
+    own meeting summary, else Open Publica's, else None. Nothing is made up."""
+    cget = claude.get if hasattr(claude, "get") else (lambda _k: None)
+    ctext = (cget("summary_text") or "").strip()
+    if ctext:
+        return MeetingSummary(
+            text=ctext,
+            source="claude_pass2",
+            model=(cget("model") or None),
+            made_at=_meeting_iso_date(cget("read_at")),
+        )
     get = row.get if hasattr(row, "get") else (lambda _k: None)
     text = (get("meeting_summary") or "").strip()
     if text:
@@ -383,8 +443,19 @@ async def get_meeting(event_meeting_id: int = Path(..., ge=1)) -> MeetingDetail:
                     prov_row = await conn.fetchrow(_MEETING_PROVENANCE_SQL, event_meeting_id)
                 except Exception as pv_err:  # noqa: BLE001 - never fail the meeting for the footer
                     logger.warning("provenance lookup failed for meeting {}: {}", event_meeting_id, pv_err)
+                claude_row = None
+                has_turns = False
+                if row["video_id"]:
+                    try:
+                        claude_row = await conn.fetchrow(_MEETING_READING_SUMMARY_SQL, row["video_id"])
+                    except Exception as cr_err:  # noqa: BLE001 - never fail the meeting for the Pass 2 summary
+                        logger.warning("Pass 2 summary lookup failed for meeting {}: {}", event_meeting_id, cr_err)
+                    try:
+                        has_turns = bool(await conn.fetchval(_MEETING_HAS_TURNS_SQL, row["video_id"]))
+                    except Exception as ht_err:  # noqa: BLE001 - the caption transcript still works
+                        logger.warning("Speaker-turn lookup failed for meeting {}: {}", event_meeting_id, ht_err)
                 op_summary = None
-                if not (row.get("meeting_summary") or "").strip() and row["video_id"]:
+                if row["video_id"] and pick_summary(row, None, claude_row) is None:
                     try:
                         op_row = await conn.fetchrow(_MEETING_OPENPUBLICA_SUMMARY_SQL, row["video_id"])
                         op_summary = op_row.get("summary") if op_row is not None else None
@@ -446,10 +517,68 @@ async def get_meeting(event_meeting_id: int = Path(..., ge=1)) -> MeetingDetail:
             provenance=build_provenance(
                 dict(prov_row) if prov_row is not None else None, video_id=row["video_id"]
             ),
-            summary=pick_summary(row, op_summary),
-            transcript_kind="captions",
+            summary=pick_summary(row, op_summary, claude_row),
+            transcript_kind="speaker_turns" if has_turns else "captions",
             **headline_fields(row),
         ), SNIPPET_FIELDS | {"event_description"}, deep_fields=DECISION_JSON_FIELDS)
+
+
+@router.get("/{event_meeting_id}/turns", response_model=list[MeetingTurn])
+async def get_meeting_turns(event_meeting_id: int = Path(..., ge=1)) -> list[MeetingTurn]:
+    """The speaker-turn transcript of one meeting (#3090 part 2): who spoke (role, and a name only where the privacy
+    rules allow it), what they said, and when, in time order. Empty when the meeting wasn't read by Pass 2.
+
+    The turns come privacy-filtered from ``meeting_reading_turn``. The served text also goes through the API's privacy
+    redaction for the meeting's place; at a school board, a speaker who isn't an official or staff is shown by role
+    only (a resident there may be a student).
+    """
+    with tracer.start_as_current_span("meeting-turns") as span:
+        span.set_attribute("meeting.event_meeting_id", event_meeting_id)
+        try:
+            pool = await get_db_pool()
+            async with pool.acquire() as conn:
+                meeting = await conn.fetchrow(_MEETING_FOR_TURNS_SQL, event_meeting_id)
+                if meeting is None:
+                    raise HTTPException(
+                        status_code=404,
+                        detail=f"No meeting found for event_meeting_id {event_meeting_id}",
+                    )
+                rows: list[Any] = []
+                if meeting["video_id"]:
+                    try:
+                        rows = await conn.fetch(_MEETING_TURNS_SQL, meeting["video_id"])
+                    except Exception as t_err:  # noqa: BLE001 - not published yet: no turns
+                        logger.warning("Speaker turns unavailable for meeting {}: {}", event_meeting_id, t_err)
+                        rows = []
+        except HTTPException:
+            raise
+        except Exception as e:  # noqa: BLE001
+            span.record_exception(e)
+            logger.error("Meeting turns error for {}: {}", event_meeting_id, e)
+            raise HTTPException(status_code=500, detail="Failed to load the meeting transcript")
+
+    get = meeting.get if hasattr(meeting, "get") else (lambda k: meeting[k])
+    state_code, juris = get("state_code"), get("jurisdiction_name")
+    school = is_school_board(juris, get("jurisdiction_type"), get("body_name"))
+    turns: list[MeetingTurn] = []
+    for r in rows:
+        role = r["speaker_role"] if r["speaker_role"] in ("official", "staff", "public") else "unknown"
+        display = r["speaker_display"]
+        if school and role not in ("official", "staff"):
+            display = None
+        turns.append(MeetingTurn(
+            turn_id=r["turn_id"],
+            start_seconds=int(r["start_seconds"] or 0),
+            end_seconds=int(r["end_seconds"]) if r["end_seconds"] is not None else None,
+            speaker_label=r["speaker_label"],
+            speaker_role=role,
+            speaker_display=display,
+            text=r["text"],
+        ))
+    await ensure_officials()
+    redact_payload(turns, frozenset({"text"}), (state_code, juris, school), name_fields=frozenset())
+    logger.info("🗣️ Meeting {} -> {} speaker turns", event_meeting_id, len(turns))
+    return turns
 
 
 @router.get("/by-video/{video_id}", response_model=MeetingByVideo)

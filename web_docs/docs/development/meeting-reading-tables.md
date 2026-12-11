@@ -24,7 +24,7 @@ T1, T2 ... exactly as Pass 2 numbered them. A rerun upserts onto the same keys. 
 applied in dbt where data is served. Then build only the new models:
 
 ```bash
-cd dbt_project && dbt build --profiles-dir . --select stg_meeting_pass2 stg_meeting_pass2_turn meeting_reading meeting_reading_vote meeting_reading_side topic_place_reading
+cd dbt_project && dbt build --profiles-dir . --select stg_meeting_pass2 stg_meeting_pass2_turn meeting_reading meeting_reading_vote meeting_reading_side meeting_reading_turn topic_place_reading
 ```
 
 ## Tables
@@ -36,6 +36,7 @@ cd dbt_project && dbt build --profiles-dir . --select stg_meeting_pass2 stg_meet
 | `meeting_reading` | newest passed read of a meeting | `(video_id, prompt_version)` |
 | `meeting_reading_vote` | an item the body voted on | `(video_id, item_id)` |
 | `meeting_reading_side` | a speaker's side on a sub-question | `meeting_reading_side_id` = md5(video_id, slug, turn_id, speaker_label) |
+| `meeting_reading_turn` | a served turn of the speaker-turn transcript (#3090) | `(video_id, turn_id)`; FK `(video_id, prompt_version)` to `meeting_reading` |
 | `topic_place_reading` | topic, sub-question (or `all`), government | `topic_place_reading_id` |
 | `topic_question` | a sub-question Pass 2 asks, under its topic (#3077) | `(topic_id, proposition_slug)` |
 
@@ -48,7 +49,8 @@ and `state`. Foreign keys: to `meeting_reading`, `civicsearch_topic` and `jurisd
   `meeting_reading_side`. Only for, against and asked-question sides are kept.
 - `speaker_display` is a roster official's full name only when the heard surname matches exactly one current
   `person_government` row of the meeting's own government. Otherwise "First L.", or null (a title and surname gives null).
-- The `public` views are `meeting_reading`, `meeting_reading_vote`, `meeting_reading_side` and `topic_place_reading`.
+- The `public` views are `meeting_reading`, `meeting_reading_vote`, `meeting_reading_side`, `meeting_reading_turn`
+  (#3090) and `topic_place_reading`.
   `public.meeting_reading_side` has **no raw quote**. It serves `quote_served`, the name-filtered quote (#3085), and
   `quote_name_filter` (`kept`, `cut`, `held_back`, `official`). The raw `quote` stays in gold.
 - **The name filter is an allowlist** (dbt macro `dbt_project/macros/meeting_reading_name_filter.sql`, run inside the
@@ -69,7 +71,8 @@ and `state`. Foreign keys: to `meeting_reading`, `civicsearch_topic` and `jurisd
     divisions or other places, #3162), every US state name, the words of the
     meeting's body and place, and the short civic list `mr_civic_words()` in the macro file (City, County, Council,
     Planning, Zoning, Mayor, Chairman, Police, Data, Center, Amazon, Google, Meta, Microsoft, Flock, Airbnb ... and a few
-    discourse words such as Yes, Thank, We); (d) a run of capitalised words needs EVERY word on the allowlist and a LOCAL proof that it is a place or
+    discourse words such as Yes, Thank, We; since #3090 also spoken replies and floor words such as Yeah, Aye, Second,
+    Sure, Motion, President, Councilor, which the speaker-turn transcript is full of); (d) a run of capitalised words needs EVERY word on the allowlist and a LOCAL proof that it is a place or
     body (#3162). Dashes (including en and em), digits, brackets, slashes, ampersands and quotation marks end a run, like
     a comma. Then either the whole run is a government or state name of the state, a phrase in `mr_civic_phrases()`
     ("Alabama Power") or sits inside the meeting's body text; or it holds a proof word from `mr_run_proof_words()` and
@@ -91,6 +94,40 @@ and `state`. Foreign keys: to `meeting_reading`, `civicsearch_topic` and `jurisd
   Alabama allowlist), `assert_meeting_reading_side_no_heard_private_name`,
   `assert_meeting_reading_side_held_back_has_no_quote`.
 - They are classified `NON_SERVING` for Neon and Lakebase: nothing is published until the owner decides.
+
+## The speaker-turn transcript (#3090)
+
+`meeting_reading_turn` is the transcript the meeting page shows under the summary
+([meeting page](./meeting-headline-links.md#the-speaker-turn-transcript-3090-part-2)). Grain: one row per `(video_id,
+turn_id)`, from the transcript the meeting's latest passed read used. Columns: `turn_id`, `video_id`, `prompt_version`,
+`transcript_id`, `turn_no`, `start_seconds`, `end_seconds` (the next turn's start in the whole transcript; null for the
+last), `speaker_label` (the transcript's own speaker id, no name), `speaker_role` (`official`, `staff`, `public`, or
+`unknown` for any other role Pass 2 wrote), `speaker_display`, `speaker_roster_confirmed`, `text`, `text_filter`,
+`jurisdiction_id`, `state_code`, `state`, `video_url`, `loaded_at`. PK `(video_id, turn_id)`; FK `(video_id,
+prompt_version)` to `meeting_reading` (the issue named `video_id` alone, but `meeting_reading`'s key is the pair, so a
+one-column FK can't be declared in Postgres) and `jurisdiction_id` to `jurisdictions`. The raw turn text and the heard
+name are not in the model at all; they stay in bronze.
+
+Privacy, in this order (helpers in `dbt_project/macros/meeting_reading_turn_filter.sql`, shared with the fixture test):
+
+1. **Left out, no row:** a turn Pass 2 flagged (possible minor, student, a speaker's own illness or personal case); the
+   rest of the same speaker's unbroken run of turns around it (one person's words are split into sentence turns); every
+   turn of a speaker who is not official or staff and was flagged on any turn (as `meeting_reading_side` drops a flagged
+   speaker's sides); every turn whose role is `student`.
+2. **`speaker_display`:** the same rule as `meeting_reading_side`: an official's roster name only when it is confirmed,
+   else "First L.", else null.
+3. **`text`:** the quote name filter above, per turn. Official and staff turns may also hold the roster and heard official
+   names (`text_filter` `official`); anyone else's turn is `kept` (or `cut`) only when every capitalised word is safe.
+   Otherwise `text` is null and `text_filter` is `held_back`. A turn with no text is `held_back` too.
+
+Counts on the local warehouse, 2026-12-11 (271 meetings read): 154,829 turns in bronze; 5,462 left out (flagged, student,
+or a flagged speaker's); 149,367 served rows, of which 112,542 serve text and 36,825 are held back. Held back is
+conservative by design: "Today is Tuesday, April 28th." is held back because April is also a given name.
+
+Tests: `assert_meeting_reading_turn_filter_fixtures` (resident, official, odd-role and reply fixtures against the real
+Alabama allowlist; the strings live only in the test), `assert_meeting_reading_turn_excludes_flagged`,
+`assert_meeting_reading_turn_no_heard_private_name`, `assert_meeting_reading_turn_held_back_has_no_text` (no raw text
+column in gold or public).
 
 ## Place and coverage
 
