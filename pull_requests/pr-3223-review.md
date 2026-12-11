@@ -56,3 +56,13 @@ None from automated heuristics.
 ## Verdict
 
 **approve**
+
+## Coordinator review
+
+- Read the diff and both screenshots (`.playwright-mcp/3221-national.png`, `3221-drilled.png`). One hover card sits by the pointer; on the national map it holds the drill line, the step row and the sound button, and it stays inside the map frame in both views.
+- Hook order in `useRestedPlace` is kept and the #3197 hold-release counter bump is still there; moving onto the card holds the place, so it can't switch under the mouse.
+- The step label is "quotes", or "votes" under the Official votes layer, and matches what a step moves through. No numbers are made up: the counts come from the existing quote list.
+- AGENTS.md: one dated line, recording the owner's own 2026-12-11 feedback (#3221). It adds no new rule.
+- Nit, not blocking: the drill line's click went through tests only, not through the browser. It reuses the existing `onBox` handler.
+
+Verdict: approve.
