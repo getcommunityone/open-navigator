@@ -126,6 +126,7 @@ function developersTechnicalItems() {
         'development/meeting-audio-source-decision',
         'development/ai-model-evaluation',
         'development/ai-policy-analysis',
+        'development/browser-gemini-send-once',
         'development/ai-model-merging',
       ],
     },
