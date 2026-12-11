@@ -81,6 +81,26 @@ and `state`. Foreign keys: to `meeting_reading`, `civicsearch_topic` and `jurisd
     allen" and is held back). A street-type proof word (`mr_street_proof_words()`: Street, Road, Avenue ...) never clears
     a leftover word, so "Margaret Street" is held back. Titles (Mayor, Chairman) prove nothing. "Jane Montgomery" fails
     (Jane), and so does "Virginia Washington" (two state names, no proof).
+  - **Dates, times and caption tags (#3187).** Month words (April, May, June ...) are never on the allowlist, because
+    they are also given names. The check takes out only what is provably a date, a time or a tag, and every other word
+    is checked as before:
+    - a bracketed or parenthesised caption tag made only of sound and caption words (`mr_caption_tag_words()`:
+      "[Music]", "(Applause)", "[Laughter]", "[inaudible]", "[Speaking Spanish]") is taken out of the check. A tag that
+      opens the text is dropped, so "[Music] Welcome everyone." reads as "Welcome everyone.". A tag anywhere else becomes
+      a hidden mark that does not split a run, so "Jane [Applause] Doe" is still one run and held back, and that is not a
+      lower-case word, so "Jane (Inaudible) said" is still held back (Jane is no sentence opener). Words that are also
+      surnames (Cross, Talk, End, Sound ...) are not tag words, so "Jane [Cross] said" is held back, and a bracket with
+      any other word in it ("[Randall Pruitt]") is checked like the rest;
+    - a month is a date when a day number, ordinal or year follows it ("April 28th", "May 5", "April 2026", "May first"),
+      or a weekday stands right before it and only punctuation or the end follows ("Tuesday, April."), and nothing before it can
+      be a first name it completes: the quote opens with it, or the token before is a lower-case word, a mark other than
+      a sentence end, a sentence end not after a title, a weekday, or a date lead word from `mr_date_lead_words()` ("On
+      May 5th", "Since June 1st"). "April Jones said", "Thank you, May Smith", "Florence May 5 times", "Mrs. May 5" and
+      "On Friday May Washington spoke" stay held back;
+    - AM or PM right after a digit, before no capitalised word but a weekday ("9:41 AM"; "9:41 A.M." is read as "9:41
+      AM"), and a capitalised ordinal suffix after a digit ("28TH").
+    A date month, a time or a suffix taken out ends a run like a comma, so a capitalised word next to it must pass on its
+    own. Weekdays were already on the civic list.
   - Otherwise `quote_served` is null and `quote_name_filter` is `held_back` (the side is still counted).
   - `cut` remains only for a quote where a name the transcript heard was first shortened to "First L."; the shortening is
     optional and is never the guard (what is left must still pass the allowlist).
@@ -122,7 +142,9 @@ Privacy, in this order (helpers in `dbt_project/macros/meeting_reading_turn_filt
 
 Counts on the local warehouse, 2026-12-11 (271 meetings read): 154,829 turns in bronze; 5,462 left out (flagged, student,
 or a flagged speaker's); 149,367 served rows, of which 112,468 serve text and 36,899 are held back. Held back is
-conservative by design: "Today is Tuesday, April 28th." is held back because April is also a given name.
+conservative by design. Until #3187 "[Music]", "Today is Tuesday, April 28th." and "The time is now 9:41 AM." were held
+back too, because April and AM were read as possible names; the date, time and tag exceptions above now serve them (counts
+below).
 
 A known gap of the allowlist rule carries over (#3116): a lone capitalised word that opens a turn before a lower-case word
 is served ("Pruitt told me it was fine."). Turns are sentence-sized, so this shape is more common here than in quotes; a
@@ -235,3 +257,19 @@ and are `read` without a call.
 
 The 29 official quotes now held back carry a capitalised street, place or organisation name off the allowlist, or a name
 that is neither on the roster nor heard as an official speaker. One resident quote moved from kept to held back.
+
+### Date, time and tag exceptions, local warehouse (#3187)
+
+Held-back turns in `meeting_reading_turn`, 2026-12-11, the same 149,367 rows filtered by the old and the new macro:
+
+| `speaker_role` | turns | held back before | held back after |
+|---|---:|---:|---:|
+| official | 110,280 | 25,665 (23.3%) | 24,950 (22.6%) |
+| staff | 18,055 | 5,440 (30.1%) | 5,309 (29.4%) |
+| public | 20,047 | 5,480 (27.3%) | 5,431 (27.1%) |
+| unknown | 985 | 314 (31.9%) | 303 (30.8%) |
+| all | 149,367 | 36,899 | 35,993 |
+
+906 turns now serve text and none moved the other way. `meeting_reading_side` did not change (41 `held_back`, 100 `kept`,
+172 `official` under both macros). Most turns still held back carry a capitalised word off the allowlist (a person's or
+an organisation's name, or an ordinary word starting a clause); the exceptions only take out dates, times and caption tags.
