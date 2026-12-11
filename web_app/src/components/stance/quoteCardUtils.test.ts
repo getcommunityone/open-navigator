@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { aiSummary, playLabel, quoteDate, resolveVideoId, scopedMeetingHref, startFromUrl } from './quoteCardUtils'
+import { aiSummary, dateBesideTitle, playLabel, quoteDate, resolveVideoId, scopedMeetingHref, startFromUrl, titleHasDate } from './quoteCardUtils'
 
 describe('resolveVideoId (#1108)', () => {
   it('keeps a given id', () => {
@@ -47,6 +47,48 @@ describe('quoteDate', () => {
   it('is null when missing', () => {
     expect(quoteDate(null)).toBeNull()
     expect(quoteDate('garbage')).toBeNull()
+  })
+})
+
+describe('titleHasDate / dateBesideTitle (#2979)', () => {
+  it('finds the date in a title in its common written forms', () => {
+    for (const title of [
+      'Tuscaloosa Projects Committee Meeting - Apr 21, 2026',
+      'Council meeting April 21st, 2026',
+      'Work session Apr. 21 2026',
+      'Commission 21 April 2026',
+      'Regular Meeting 4/21/2026',
+      'Regular Meeting 04-21-26',
+      '2026-04-21 Board of Supervisors',
+      'Board 2026.04.21',
+    ])
+      expect(titleHasDate(title, '2026-04-21'), title).toBe(true)
+  })
+  it('does not match another day, month or year, or a title with no date', () => {
+    for (const title of [
+      'City Council',
+      'Projects Committee Meeting - Apr 2, 2026',
+      'Projects Committee Meeting - Apr 21, 2025',
+      'Projects Committee Meeting - May 21, 2026',
+      'Regular Meeting 4/2/2026',
+      'Regular Meeting 14/21/2026',
+      'Regular Meeting 4/21/20261',
+    ])
+      expect(titleHasDate(title, '2026-04-21'), title).toBe(false)
+    expect(titleHasDate('Apr 2, 2026', '2026-04-21')).toBe(false)
+    expect(titleHasDate('Council Sept 9, 2026', '2026-09-09')).toBe(true)
+  })
+  it('is false when the title or the date is missing', () => {
+    expect(titleHasDate(null, '2026-04-21')).toBe(false)
+    expect(titleHasDate('Meeting - Apr 21, 2026', null)).toBe(false)
+    expect(titleHasDate('Meeting - Apr 21, 2026', 'garbage')).toBe(false)
+  })
+  it('drops the date only when the title already holds it', () => {
+    expect(dateBesideTitle('2026-04-21', 'Tuscaloosa Projects Committee Meeting - Apr 21, 2026')).toBeNull()
+    expect(dateBesideTitle('2026-04-21T18:00:00Z', 'Meeting 4/21/2026')).toBeNull()
+    expect(dateBesideTitle('2026-04-21', 'City Council')).toBe('Apr 21, 2026')
+    expect(dateBesideTitle('2026-04-21', null)).toBe('Apr 21, 2026')
+    expect(dateBesideTitle(null, 'City Council')).toBeNull()
   })
 })
 

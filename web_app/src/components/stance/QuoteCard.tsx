@@ -3,7 +3,7 @@ import { highlightSnippet } from '../../lib/highlight'
 import { clockTime, youtubeEmbedUrl, youtubeHoverEmbedUrl } from '../../lib/youtubeEmbed'
 import type { Stance } from '../../utils/boxSplit'
 import { speakerRole, type SpeakerRoleKind } from '../../utils/speakerRole'
-import { aiSummary, playLabel, POSITION_CHIP_LABEL, positionChipColors, quoteDate } from './quoteCardUtils'
+import { aiSummary, dateBesideTitle, playLabel, POSITION_CHIP_LABEL, positionChipColors, quoteDate } from './quoteCardUtils'
 import './QuoteCard.css'
 
 /** A state bill on the story's subject matched to the meeting (#1136): from the record, never guessed. */
@@ -165,8 +165,10 @@ export default function QuoteCard({
   layout,
 }: QuoteCardProps) {
   const when = quoteDate(date)
+  // #2979: wherever the meeting's title shows too, its date is left off when the title already holds it.
+  const whenByTitle = dateBesideTitle(date, meeting)
   const from = variant === 'header' && startSeconds != null && startSeconds > 0 ? `from ${clockTime(startSeconds)}` : null
-  const where = [place, when, from].filter(Boolean).join(' · ')
+  const where = [place, whenByTitle, from].filter(Boolean).join(' · ')
   const name = (speakerName ?? '').trim() || null
   const roleChip = speakerRole(role)
   // A speaker is on the card when the record names one, a side, or a role; the chips then always show (a role that is not
@@ -174,7 +176,7 @@ export default function QuoteCard({
   const hasSpeaker = Boolean(name || side || roleChip.kind !== 'unknown')
   const line = item ? `On: ${item}` : null
   // Name, place and date as one line (#1675); the compact map card puts the meeting's title first, after the name.
-  const placeLine = [compact ? meeting : null, place, when, from].filter(Boolean).join(' · ')
+  const placeLine = [compact ? meeting : null, place, compact ? whenByTitle : when, from].filter(Boolean).join(' · ')
   // Speaker first (#2450): the line under the quote is where and when (the full card adds the meeting); the name leads.
   const leadPlace = compact ? placeLine : [where, meeting].filter(Boolean).join(' · ')
   const showImage = variant === 'card' && Boolean(videoId)
@@ -245,7 +247,7 @@ export default function QuoteCard({
   if (layout === 'media-meta-quote' && showImage) {
     // #2609: the details beside the video (the place's counts, else the place; the meeting, place and date; the drill link),
     // then the speaker and the passage in full under both. The quote is never cut here: it is as long as the API serves it.
-    const details = [meeting, counts?.trim() ? place : null, when].filter(Boolean).join(' · ')
+    const details = [meeting, counts?.trim() ? place : null, whenByTitle].filter(Boolean).join(' · ')
     return (
       <figure className={`qcard qcard--${variant} qcard--mmq${className ? ` ${className}` : ''}`} style={style} data-layout="media-meta-quote">
         <div className="qcard-mmq-top">

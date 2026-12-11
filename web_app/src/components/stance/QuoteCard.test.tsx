@@ -258,6 +258,18 @@ describe('QuoteCard speaker first (#2450, the map quote cards)', () => {
     expect(html).toContain('Council · Testville, AL · May 7, 2026')
     expect(html).not.toContain('qcard-lead-name')
   })
+  it('shows the date once when the meeting title already holds it (#2979)', () => {
+    const title = 'Tuscaloosa Projects Committee Meeting - Apr 21, 2026'
+    const html = renderToStaticMarkup(<QuoteCard compact speakerFirst place="Tuscaloosa County, AL" date="2026-04-21" quote="words" meeting={title} speakerName="Test P." />)
+    expect(html).toContain(`${title} · Tuscaloosa County, AL`)
+    expect(html.match(/Apr 21, 2026/g)).toHaveLength(1)
+    const full = renderToStaticMarkup(<QuoteCard place="Tuscaloosa County, AL" date="2026-04-21" quote="words" meeting={title} />)
+    expect(full.match(/Apr 21, 2026/g)).toHaveLength(1)
+    const wide = renderToStaticMarkup(
+      <QuoteCard layout="media-meta-quote" compact speakerFirst place="Tuscaloosa County, AL" date="2026-04-21" meeting={title} counts="Alabama · 9 meetings" quote="words" videoId="7VghnjHd_1w" />,
+    )
+    expect(wide.match(/Apr 21, 2026/g)).toHaveLength(1)
+  })
   it('a counts-only card has no speaker line', () => {
     const html = renderToStaticMarkup(<QuoteCard compact speakerFirst place="" quote="" counts="Testville · 5 meetings" />)
     expect(html).not.toContain('qcard-lead')
