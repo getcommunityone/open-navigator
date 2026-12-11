@@ -176,6 +176,10 @@ recorded meetings that were on the topic**: meetings on the topic (`topic_meetin
 - **Where:** the no-side ramp (`NO_SIDE_RAMP`) and the no-sides meetings view (`MEETINGS_RAMP`), on the national map
   (states), a drilled state (counties) on the home page, and the story pages' county map (`StoryCountyMap`). Teal and
   red are unchanged.
+- **Also (#3216):** the story pages' national square map (`StoryStatesMap`) outside the reads view now shades its
+  meetings colour the same way, through `areaShare` / `shareFill` / `shareKey` / `shareLine`, with the same floor and a
+  plain "Too few meetings to compare" row. Its key no longer says "darker = more meetings" where a share is drawn. A
+  state with no recorded count served keeps the plain treatment, never a count shade, when the share is drawn.
 - **The floor:** an area with fewer than 20 recorded meetings, or fewer than 3 on the topic, stays plain
   (`MEETINGS_NONE`). Its hover says so in plain words ("2 of 70 meetings we recorded were on jobs and workforce: too few
   to compare"; "Too few recorded meetings here (12) to compare").
