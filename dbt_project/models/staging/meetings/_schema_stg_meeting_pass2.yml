@@ -1,0 +1,33 @@
+version: 2
+
+models:
+  - name: stg_meeting_pass2
+    description: >
+      One Claude Pass 2 read of a meeting (#3042, loaded by llm.claude.load_pass2, #3076), typed. One row per
+      (video_id, prompt_version, run_at). is_latest_passed marks the report the marts read. Names whole (bronze keeps
+      the source whole); the marts apply the privacy rules.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [video_id, prompt_version, run_at]
+    columns:
+      - name: video_id
+        tests: [not_null]
+      - name: prompt_version
+        tests: [not_null]
+      - name: run_at
+        tests: [not_null]
+      - name: is_latest_passed
+        description: "True for the newest passed report per (video_id, prompt_version)."
+        tests: [not_null]
+  - name: stg_meeting_pass2_turn
+    description: >
+      The transcript turns Pass 2 read (#3076). One row per (video_id, transcript_id, turn_id); turn_id is Pass 2's
+      T1, T2 ... time-order number.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [video_id, transcript_id, turn_id]
+    columns:
+      - name: video_id
+        tests: [not_null]
+      - name: turn_id
+        tests: [not_null]
