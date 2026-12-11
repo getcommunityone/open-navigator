@@ -19,6 +19,7 @@ export const DOCS_INTRO = docsUrl('/intro')
 export const ADMIN_GUIDE_BY_PATH: Readonly<Record<string, string>> = {
   '/admin/batch-jobs': '/development/ai-policy-analysis',
   '/admin/meeting-kinds': '/development/jev-meeting-kind-gate',
+  '/admin/read-review': '/development/read-review',
   '/admin/application-links': '/development/data-center-application-links',
   '/admin/data-requests': '/development/data-requests',
   '/admin/website-lookup': '/data-sources/google-website-lookup',
