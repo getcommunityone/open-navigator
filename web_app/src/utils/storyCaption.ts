@@ -1177,6 +1177,31 @@ export function withoutHeadlineCount(caption: Caption): Caption {
   return { ...caption, template: [...caption.template.slice(0, -1), last.replace(/ in [\d,]+ meetings?\.$/, '.')] }
 }
 
+/**
+ * #2604: the hero title shown at once, while the caption facts load. It states no claim and needs no data, only the
+ * place in scope and the topic's name ("What America said about traffic safety"); the data-bearing words replace it when
+ * the reading arrives. No basis, so it carries no ⓘ.
+ */
+export function pendingCaption(scope: StoryScope): Caption {
+  return {
+    kind: 'question',
+    template: ['What ', P, ' said about ', T],
+    place: scope.stateName ? storyScopeLabel(scope) : 'America',
+    basis: null,
+    ai: false,
+  }
+}
+
+/** #2604: the hero caption: the neutral one while the facts are pending, else the picked (data) one. */
+export function heroCaption(pending: boolean, picked: Caption, scope: StoryScope): Caption {
+  return pending ? pendingCaption(scope) : picked
+}
+
+/** #2604: the hero H1's reserved height while the neutral title shows (two lines at the headline's line-height), so the swap doesn't jump. Never `visibility: hidden`. */
+export function heroTitleStyle(pending: boolean): { minHeight: string } | undefined {
+  return pending ? { minHeight: '2.16em' } : undefined
+}
+
 export function captionText(caption: Caption, topic: string): string {
   return caption.template.map((p) => (typeof p === 'string' ? p : p.blank === 'place' ? caption.place : topic)).join('')
 }
