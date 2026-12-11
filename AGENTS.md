@@ -122,8 +122,9 @@ When you design or change anything a person sees, simplicity and usability come 
   - A hover changes only the reading at the top of the card. It never removes the KPI rows, never swaps the card for
     another card, and never moves the card over the map.
   - The hover quote card, with its video, goes below the numbers card in the same column. Nothing is laid over the video
-    or the map, with one exception: the card's own Previous, Next and sound buttons sit in a small pill on the map right
-    beside the state or county the card is playing, so the mouse barely moves (owner, 2026-12-11, #3197).
+    or the map, with one exception: the card's own Previous, Next and sound buttons sit in one small hover card right
+    beside the pointer, together with "Click to drill down", each button labelled in plain words, so the mouse barely
+    moves (owner, 2026-12-11, #3197, #3221).
   - A polish round may restyle the card, but it may not remove the card or its rows. Fixing a layout problem by dropping
     them breaks this rule.
 
