@@ -83,12 +83,12 @@ schema:
     name: motion_by
     logicalType: string
     physicalType: text
-    description: Local speaker label of the mover.
+    description: 'Mover as the model gave it: a local speaker label or the name heard (an official acting in their role).'
   - id: second_by
     name: second_by
     logicalType: string
     physicalType: text
-    description: Local speaker label of the seconder.
+    description: 'Seconder as the model gave it: a local speaker label or the name heard (an official acting in their role).'
   - id: ayes
     name: ayes
     logicalType: integer

@@ -129,6 +129,9 @@ discussed as (
     select d.topic_id, 'all'::text as proposition_slug, d.jurisdiction_id
     from {{ ref('topic_place_meeting') }} as d
     where d.meetings > 0 and d.jurisdiction_id in (select jurisdiction_id from place_read)
+      -- only topics Pass 2 asks sub-questions about (a topic with a side anywhere); for the rest meetings_read
+      -- would read as measured when nothing was asked
+      and d.topic_id in (select topic_id from {{ ref('meeting_reading_side') }} where topic_id is not null)
 ),
 
 keys as (

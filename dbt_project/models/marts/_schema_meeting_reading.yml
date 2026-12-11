@@ -245,10 +245,10 @@ models:
         description: "Curated topic of the item (FK); null when none."
         data_type: integer
       - name: motion_by
-        description: "Local speaker label of the mover."
+        description: "Mover as the model gave it: a local speaker label or the name heard (an official acting in their role)."
         data_type: text
       - name: second_by
-        description: "Local speaker label of the seconder."
+        description: "Seconder as the model gave it: a local speaker label or the name heard (an official acting in their role)."
         data_type: text
       - name: ayes
         description: "Ayes heard; null when no count was said."

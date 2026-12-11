@@ -5,7 +5,7 @@
 
     result is the vote's stated result as the model gave it; derived_outcome is the code's (llm.claude.meeting_pass2.
     derive_outcome, from the vote's tally), which is the one to show. ayes, nays and abstain are the heard count, null
-    when none was said. motion_by and second_by are local speaker labels, never names. When the model gave two votes
+    when none was said. motion_by and second_by are the mover and seconder as the model gave them: a local speaker label or the name heard (officials acting in their role, public record). When the model gave two votes
     on one item, the earlier one (by transcript turn) is kept.
 
     PK : (video_id, item_id)

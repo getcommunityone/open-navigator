@@ -174,3 +174,13 @@ the other loader pages do.
 target URL through `core_lib.db.target_url` so the DSN guard test passes. Then rebuild only `meeting_reading_side` and
 `topic_place_reading` and refresh the PR counts. S1 and S2 should land in the same PR if they are quick. Otherwise
 open `action-item` issues for them before merging.
+
+## Fixes (2026-12-10)
+
+- B1 fixed. `meeting_reading_side` now drops a kept side that carries Pass 2's `flagged` key, as well as the turn-id match. New singular test `assert_meeting_reading_side_excludes_flagged` passes. Rebuilt only `meeting_reading_side` and `topic_place_reading`; the 6 named sides (I2PsxTgk39k T488/T506, 9Z82kOV1AJM T309, B4Yz2RTVXaI T224, zh_Hs7_SmzA T98/T277) are no longer in `public.meeting_reading_side`.
+- B2 fixed. `load_pass2.database_url()` uses `core_lib.db.target_url.resolve_target_database_url("dev")` (no DSN f-string, no `DATABASE_URL`); `--database-url` stays as the override. `pytest tests/` passes (2,376 passed, 92 skipped); the `llm.claude` tests pass.
+- S1 fixed. The `discussed` leg of `topic_place_reading` is limited to topics that have a Pass 2 side, so 67 topics became 6. The remaining `all` rows with no side at a place are measured (the meeting was read and no one took a side).
+- S2: the review was right that the descriptions were wrong. I corrected the model comment, schema.yml and the ODCS contract: `motion_by` and `second_by` are the mover and seconder as the model gave them (a speaker label or the name heard; officials acting in their role). I did not map them to labels in dbt, since the names are public-record officials and no private person is named.
+- N1 fixed. A roster name is used only when the heard first name agrees with the roster's (when a first name was heard).
+- N4 fixed. The docs command is now `cd dbt_project && dbt build --profiles-dir . ...`, and the load line names the dev target.
+- N2 (`DC Boakle` shown as `Dc B.`) and N3 (the PR's count is governments, not Alabama counties) not changed in code. N2 is a cosmetic initcap case and is left for a follow-up; N3 is PR text.

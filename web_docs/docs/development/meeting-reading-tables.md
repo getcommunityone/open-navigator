@@ -15,7 +15,7 @@ section 7.
 
 ```bash
 python -m llm.claude.load_pass2 --dry-run          # count only
-python -m llm.claude.load_pass2                    # local warehouse, localhost:5433
+python -m llm.claude.load_pass2                    # dev target: OPEN_NAVIGATOR_DATABASE_URL or NEON_DATABASE_URL_DEV; --database-url overrides
 python -m llm.claude.load_pass2 --dir <cache dir> --include-failed
 ```
 
@@ -24,7 +24,7 @@ T1, T2 ... exactly as Pass 2 numbered them. A rerun upserts onto the same keys. 
 applied in dbt where data is served. Then build only the new models:
 
 ```bash
-dbt build --select stg_meeting_pass2 stg_meeting_pass2_turn meeting_reading meeting_reading_vote meeting_reading_side topic_place_reading
+cd dbt_project && dbt build --profiles-dir . --select stg_meeting_pass2 stg_meeting_pass2_turn meeting_reading meeting_reading_vote meeting_reading_side topic_place_reading
 ```
 
 ## Tables

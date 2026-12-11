@@ -8,7 +8,8 @@
     in gold only.
 
     PRIVACY (AGENTS.md): a turn Pass 2 flagged (possible minor or student, a speaker's own illness or personal case) is
-    dropped before anything else. speaker_display is the name shown:
+    dropped before anything else, and so is a side Pass 2 itself marked `flagged` (its source turn is flagged, or its speaker
+    is flagged on any turn). speaker_display is the name shown:
       * an official or staff speaker: the roster's full name, only when the heard surname matches exactly one current
         person_government row of the meeting's own government;
       * anyone else (and an official the roster can't confirm): "First L." when a first and a last name were heard,
@@ -35,6 +36,7 @@ side as (
         l.prompt_version,
         l.transcript_id,
         l.loaded_at,
+        s.value                          as value,
         s.value ->> 'proposition_slug'   as proposition_slug,
         s.value ->> 'side'               as side,
         s.value ->> 'quote'              as quote,
@@ -47,9 +49,11 @@ side as (
 ),
 
 kept as (
-    select s.*
+    select s.video_id, s.prompt_version, s.transcript_id, s.loaded_at, s.proposition_slug, s.side, s.quote,
+           s.turn_id, s.speaker_label, s.role, s.t0_sec
     from side as s
     where s.side in ('for', 'against', 'asked_question')
+      and not (s.value ? 'flagged')
       and not exists (
         select 1 from flagged as f where f.video_id = s.video_id and f.turn_id = s.turn_id
     )
@@ -104,6 +108,11 @@ shown as (
         on r.jurisdiction_id = n.jurisdiction_id
        and r.last_name = lower(regexp_replace(trim(coalesce(n.heard_name, '')), '^.*\s', ''))
        and n.role in ('official', 'staff')
+       -- when a first name was heard it must agree with the roster's, so a surname alone never gives a full name
+       and (
+            n.heard_name !~ '^\S+\s+\S+'
+            or lower(split_part(r.full_name, ' ', 1)) = lower(split_part(n.heard_name, ' ', 1))
+       )
 )
 
 select

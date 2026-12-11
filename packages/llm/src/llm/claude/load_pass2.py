@@ -24,7 +24,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import re
 from collections.abc import Iterable, Sequence
 from datetime import UTC, datetime
@@ -179,15 +178,10 @@ def collect(
 
 
 def database_url() -> str:
-    """Local warehouse unless DATABASE_URL says otherwise (host and port default to localhost:5433)."""
-    if os.environ.get("DATABASE_URL"):
-        return os.environ["DATABASE_URL"]
-    user = os.environ.get("POSTGRES_USER", "postgres")
-    pw = os.environ.get("POSTGRES_PASSWORD", "")
-    host = os.environ.get("POSTGRES_HOST", "localhost")
-    port = os.environ.get("POSTGRES_PORT", "5433")
-    db = os.environ.get("POSTGRES_DB", "open_navigator")
-    return f"postgresql://{user}:{pw}@{host}:{port}/{db}"
+    """The dev database target (OPEN_NAVIGATOR_DATABASE_URL or NEON_DATABASE_URL_DEV); --database-url overrides."""
+    from core_lib.db.target_url import resolve_target_database_url
+
+    return resolve_target_database_url("dev")
 
 
 def write(
@@ -227,7 +221,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--dry-run", action="store_true", help="read and count; write nothing"
     )
     p.add_argument(
-        "--database-url", default="", help="default: POSTGRES_* env, localhost:5433"
+        "--database-url", default="", help="default: the dev target (OPEN_NAVIGATOR_DATABASE_URL / NEON_DATABASE_URL_DEV)"
     )
     return p
 
