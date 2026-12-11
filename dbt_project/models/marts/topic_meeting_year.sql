@@ -103,16 +103,21 @@ keyed as (
     select
         m.topic_id,
         m.video_id,
-        m.state_code,
-        m.state,
-        m.jurisdiction_name,
+        -- A merged copy is placed where its main copy is, so the topic count and recorded_meeting_year's denominator
+        -- land under the same place even when only the Open Publica copy is linked to the topic.
+        case when km.source_id is not null then km.state_code else m.state_code end               as state_code,
+        case when km.source_id is not null then coalesce(km.state, m.state) else m.state end      as state,
+        case when km.source_id is not null then km.jurisdiction_name else m.jurisdiction_name end as jurisdiction_name,
         coalesce(k.meeting_date, m.event_date)  as event_date,
         coalesce(k.meeting_key, m.video_id)     as meeting_key
     from all_meetings as m
     left join {{ ref('meeting_source_map') }} as k on k.source_id = m.video_id
-    -- #2030: keep student-event ceremonies out of precomputed topic counts (AGENTS.md, Minors and students).
+    left join {{ ref('meeting_source_map') }} as km on km.source_id = k.meeting_key and k.meeting_key <> m.video_id
+    -- #2030: keep student-event ceremonies out of precomputed topic counts (AGENTS.md, Minors and students), every
+    -- copy of one included (#3218).
     where not exists (
-        select 1 from {{ ref('student_event_video') }} as sv where sv.video_id = m.video_id
+        select 1 from {{ ref('student_event_video') }} as sv
+        where sv.video_id in (m.video_id, coalesce(k.meeting_key, m.video_id))
     )
 ),
 

@@ -150,8 +150,10 @@ keyed as (
     left join known_jurisdiction as kj on kj.jurisdiction_id = m0.jurisdiction_id
     left join {{ ref('meeting_source_map') }} as k on k.source_id = m0.video_id
     where m0.meeting_date is not null
+      -- #2030, every copy of a student event included (#3218).
       and not exists (
-          select 1 from {{ ref('student_event_video') }} as sv where sv.video_id = m0.video_id
+          select 1 from {{ ref('student_event_video') }} as sv
+          where sv.video_id in (m0.video_id, coalesce(k.meeting_key, m0.video_id))
       )
 ),
 
