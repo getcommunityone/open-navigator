@@ -45,7 +45,9 @@ import { CLUSTER_KEY, JOB_CLUSTER_KEY, JOB_STATE_BUBBLE_KEY, SHELTER_CLUSTER_KEY
 import SiteCreditLine from '../stance/SiteCreditLine'
 import { SHELTER_PRIVACY_NOTE, layerNote, ownLayer, parseLayer, resolveLayer, type LayerChoice, type PickableLayer } from '../stance/mapLayer'
 import CameraLayerFrame from '../stance/CameraLayerFrame'
+import type { TopicSurveyMap } from '../../api/topics'
 import HealthLayerFrame from '../stance/HealthLayerFrame'
+import SurveyMap from '../stance/SurveyMap'
 import LayerSwitch from '../stance/LayerSwitch'
 import SiteMarks, { StateSiteBubbles } from '../stance/SiteMarks'
 import SiteCard, { useSiteCard } from '../stance/SiteCard'
@@ -191,6 +193,8 @@ interface Props {
   positionReading?: { notChecked: boolean; divergence?: 'exclude' | 'include' | null; neutral?: 'exclude' | 'include'; question?: string | null; proposition?: string | null; colourWords?: ColourWords | null } | null
   /** The Compare menu (#2038), drawn in the frame's top-right control slot. */
   compareControl?: ReactNode
+  /** #3112: the survey the map draws while Compare is on Survey; it replaces the meeting map. */
+  survey?: TopicSurveyMap | null
   /** What the map is filtered to and why (#2038), shown in "How to read this map". */
   readingNotes?: ReactNode
   /** When the title may say "hates" / "loves" (#1711, `strongVerbNote(topicKey)`); shown in the method note. Absent: no such verbs. */
@@ -410,7 +414,7 @@ const StateBox = memo(function StateBox(p: StateBoxProps) {
   )
 })
 
-export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, stanceLoading = false, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, positionReading = null, compareControl = null, readingNotes = null, strongVerbNote = null, cardSlot: cardSlotProp = null, kpiSlot = null, zoom = null, insightExtras, officialsTotal, siteLayer = false, shelterLayer = false, jobLayer = false, cameraLayer = false, healthLayer = false, onMapState, plainDrill = false, onStateHover, phoneTitleHidden = false }: Props) {
+export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, stanceLoading = false, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, positionReading = null, compareControl = null, survey = null, readingNotes = null, strongVerbNote = null, cardSlot: cardSlotProp = null, kpiSlot = null, zoom = null, insightExtras, officialsTotal, siteLayer = false, shelterLayer = false, jobLayer = false, cameraLayer = false, healthLayer = false, onMapState, plainDrill = false, onStateHover, phoneTitleHidden = false }: Props) {
   // The home page's place for the card, else a story screen's (#1768).
   const cardSlot = useMapCardSlot(cardSlotProp)
   const byMeetings = stanceUnit === 'meetings'
@@ -912,6 +916,8 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
 
   // #2229/#2308: the camera layer is its own server-clustered map in the same frame, with the switch to go back to comments.
   // #2960: the health center layer is its own server-clustered map in the same frame, as the camera layer.
+  // #3112: Survey is one layer on its own: no locations switch.
+  if (survey) return <SurveyMap data={survey} stateCode={zoom?.stateCode ?? null} controls={compareControl} onPickState={onMapState ? (c) => onMapState(c) : null} />
   if (choice.layer === 'health') {
     const hcState = zoom?.stateCode ?? null
     return <HealthLayerFrame stateCode={hcState} scopeLabel={hcState ? stateName(hcState) : 'United States'} note={layerLine} controls={<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="health" />} />

@@ -49,7 +49,7 @@ const EDGE = 8
  * part of the page can paint over it, whatever stacking context the headline sits in. It opens below the "i", or above
  * when there isn't room below, and is kept inside the window; it follows the "i" on scroll and resize.
  */
-export default function HowCalculated({ caption }: { caption: Pick<Caption, 'method' | 'basis'> }) {
+export default function HowCalculated({ caption, link }: { caption: Pick<Caption, 'method' | 'basis'>; /** A source link shown under the lines (#3112, the survey's publisher page). */ link?: { href: string; label: string } | null }) {
   const [open, setOpen] = useState(false)
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null)
   const root = useRef<HTMLSpanElement>(null)
@@ -129,6 +129,11 @@ export default function HowCalculated({ caption }: { caption: Pick<Caption, 'met
             style={pos ? { top: pos.top, left: pos.left } : { top: 0, left: 0, visibility: 'hidden' }}
           >
             <HowCalculatedBody lines={lines} />
+            {link && (
+              <a className="how-calculated-link" href={link.href} target="_blank" rel="noopener noreferrer">
+                {link.label}
+              </a>
+            )}
           </div>,
           document.body,
         )}

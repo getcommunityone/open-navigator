@@ -32,7 +32,7 @@ export interface TopicMapInput {
   href: (code: string) => string
   strongVerbNote: string | null
   /** The topic's reading (side, compare, stance); absent: grey by meetings. */
-  reading?: Pick<TopicReading, 'positionReading' | 'side' | 'compare' | 'choice' | 'officialsValidated' | 'divergence' | 'propositionParam' | 'compareControl' | 'readingNotes' | 'stance' | 'stanceQ'>
+  reading?: Pick<TopicReading, 'positionReading' | 'side' | 'compare' | 'choice' | 'officialsValidated' | 'divergence' | 'propositionParam' | 'compareControl' | 'readingNotes' | 'stance' | 'stanceQ' | 'survey' | 'surveyPending'>
   positions?: TopicPositions
   /** The title's extra findings and the paragraph's own count (data center and story cards). */
   insightExtras?: SquaresProps['insightExtras']
@@ -76,12 +76,13 @@ export function buildTopicMapProps(i: TopicMapInput): { squares: SquaresProps; s
     // The data center card has always spoken in the squares' own default subject ("a data center"); keep its wording.
     subject: siteLayer ? undefined : i.subject,
     stance,
-    stanceLoading: r?.stanceQ.isLoading ?? false,
+    stanceLoading: (r?.stanceQ.isLoading ?? false) || (r?.surveyPending ?? false),
     officialsTotal: i.officialsTotal ?? null,
     stanceUnit: 'meetings',
     positions: i.positions,
     positionReading: r?.positionReading,
     compareControl: r?.compareControl,
+    survey: r?.survey ?? null,
     readingNotes: r?.readingNotes,
     cardSlot: i.cardSlot,
     kpiSlot: i.kpiSlot ?? null,
@@ -97,7 +98,7 @@ export function buildTopicMapProps(i: TopicMapInput): { squares: SquaresProps; s
     byState: i.byState,
     quotes: i.quotes,
     stance,
-    stanceLoading: r?.stanceQ.isLoading ?? false,
+    stanceLoading: (r?.stanceQ.isLoading ?? false) || (r?.surveyPending ?? false),
     subject: i.subject,
     positions: i.positions,
     positionReading: r?.positionReading,
@@ -108,6 +109,7 @@ export function buildTopicMapProps(i: TopicMapInput): { squares: SquaresProps; s
     divergence: r?.divergence,
     proposition: r?.propositionParam,
     compareControl: r?.compareControl,
+    survey: r?.survey ?? null,
     readingNotes: r?.readingNotes,
     strongVerbNote: i.strongVerbNote,
     highlight: i.highlight,
