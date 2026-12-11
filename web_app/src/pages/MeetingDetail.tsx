@@ -4,12 +4,13 @@ import api from '../lib/api'
 import { expandStateName } from '../utils/formatters'
 import MeetingPlayer from '../components/MeetingPlayer'
 import { BillsMentioned } from '../components/bills/MeetingBillLinks'
-import HeadlineSummary, { pickHeadline, type HeadlineFields } from '../components/HeadlineSummary'
+import { pickHeadline, type HeadlineFields } from '../components/HeadlineSummary'
 import AnalysisProvenance, { type Provenance } from '../components/AnalysisProvenance'
 import { parseTimestamp } from '../lib/timestamp'
 import { MeetingVideoProvider, EvidenceLink } from '../components/MeetingVideoContext'
 import { DocumentViewerProvider, useDocumentViewer } from '../components/DocumentViewerContext'
 import OpenPublicaPanel from '../components/OpenPublicaPanel'
+import MeetingSummarySection, { type MeetingSummaryData } from '../components/MeetingSummarySection'
 import {
   ArrowLeftIcon,
   BuildingLibraryIcon,
@@ -61,6 +62,10 @@ interface MeetingDetailData extends HeadlineFields {
   financial_items: MeetingFinancialItem[]
   /** How the meeting's AI summary was made (#1099); facts the run didn't record are absent. */
   provenance?: Provenance | null
+  /** The one summary shown under the video (#3090); null when no source has one. */
+  summary?: MeetingSummaryData | null
+  /** What the transcript is made of: caption cues now, speaker turns once #3076 loads them (#3090 part 2). */
+  transcript_kind?: 'speaker_turns' | 'captions'
 }
 
 function money(value?: number | null): string {
@@ -175,6 +180,8 @@ function MeetingDetailBody() {
 
   const place = data.jurisdiction_name || data.state || ''
   const caption = [data.body_name, data.meeting_date].filter(Boolean).join(' · ')
+  // The AI headline (#1846) fills the Summary section under the video only when there is no summary (#3090).
+  const headline = pickHeadline(data.decisions.length > 0, data)
   const docs = data.documents ?? []
   const agenda = pickDoc(docs, 'agenda')
   const minutes = pickDoc(docs, 'minutes')
@@ -242,18 +249,24 @@ function MeetingDetailBody() {
           </div>
         </div>
 
-        {/* AI headline (#1846): only where the meeting has no analysed decisions, labelled as AI-written. */}
-        {pickHeadline(data.decisions.length > 0, data) && (
-          <div className="bg-white rounded-lg shadow-sm p-6 mb-6">
-            <HeadlineSummary hasAnalysis={data.decisions.length > 0} headline={data} showTitle clamp={false} />
-          </div>
-        )}
-
         {/* Recording + transcript */}
         {data.video_id && (
           <div className="bg-white rounded-lg shadow-sm p-6 mb-6">
             <h2 className="text-lg font-bold text-gray-900 mb-4">Watch the meeting</h2>
-            <MeetingPlayer videoId={data.video_id} caption={caption} targetText={playerTargetText} startAt={startAt} />
+            <MeetingPlayer
+              videoId={data.video_id}
+              caption={caption}
+              targetText={playerTargetText}
+              startAt={startAt}
+              belowVideo={<MeetingSummarySection summary={data.summary} headline={headline} />}
+            />
+          </div>
+        )}
+
+        {/* No recording: the summary still shows, or "No summary yet" (#3090). */}
+        {!data.video_id && (
+          <div className="bg-white rounded-lg shadow-sm px-6 pb-6 pt-1 mb-6">
+            <MeetingSummarySection summary={data.summary} headline={headline} />
           </div>
         )}
 
@@ -341,8 +354,9 @@ function MeetingDetailBody() {
           </div>
         )}
 
-        {/* Open Publica's summary and transcript of the same recording (#2191). */}
-        <OpenPublicaPanel videoId={data.video_id} />
+        {/* Open Publica's links and transcript of the same recording (#2191). Its summary shows in the Summary
+            section above only when we hold none, so exactly one summary is on the page (#3090). */}
+        <OpenPublicaPanel videoId={data.video_id} showSummary={false} />
 
         {/* State bills its records name by number (#1072) */}
         <BillsMentioned endpoint={`/meeting/${data.event_meeting_id}/bills`} showEmpty />
