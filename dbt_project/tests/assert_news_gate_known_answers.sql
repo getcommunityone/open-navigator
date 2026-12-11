@@ -17,7 +17,12 @@ with cases (case_id, title, topic_slug, state_code, url, must_withhold) as (
     (13, 'Duluth could set new data center regulations',                        'data-centers', null, 'https://n.example/13', false),
     (14, 'Providence City Council passes license plate reader ban, Smiley vows veto', 'license-plate-readers', null, 'https://n.example/14', false),
     (15, 'Tulsa City Council extends data center moratorium',                   'data-centers', null, 'https://n.example/15', false),
-    (16, 'U.S. cities weigh data center limits as the council will vote',       'data-centers', null, 'https://n.example/16', false)
+    (16, 'U.S. cities weigh data center limits as the council will vote',       'data-centers', null, 'https://n.example/16', false),
+    (17, 'Walker County approves data center',                                  'data-centers', 'AL', 'https://n.example/17', false),
+    (18, 'Marion County Commission delays data center vote',                    'data-centers', 'AL', 'https://n.example/18', false),
+    (19, 'John Walker arrested after data center vote',                         'data-centers', 'AL', 'https://n.example/19', true),
+    (20, 'John Walker speaks against data center rezoning',                     'data-centers', 'AL', 'https://n.example/20', true),
+    (21, 'Walker County approves data center',                                  'data-centers', null, 'https://n.example/21', true)
 ),
 
 src as (

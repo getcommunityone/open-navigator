@@ -231,3 +231,19 @@ def test_word_lists_match_the_dbt_seeds():
     assert set(ordinary) == set(news_gate.ORDINARY_WORDS)
     names = (_SEEDS / "news_given_names.csv").read_text(encoding="utf-8").split()[1:]
     assert set(names) == set(news_gate.given_names())
+
+
+@pytest.mark.parametrize("title", ["Walker County approves data center", "Marion County Commission delays data center vote"])
+def test_a_given_name_in_a_county_name_passes_when_the_state_is_known(title):
+    assert news_routes.passes_name_gate(title, "AL", "Tuscaloosa")
+    assert news_gate.headline_withheld(title, state_code="AL") is None
+
+
+def test_a_person_with_a_place_surname_is_still_withheld():
+    assert not news_routes.passes_name_gate("John Walker arrested after data center vote", "AL", "Tuscaloosa")
+    assert news_gate.headline_withheld("John Walker speaks against data center rezoning", state_code="AL") == "name"
+
+
+def test_a_county_name_gets_no_exception_when_the_state_is_unknown():
+    assert news_gate.headline_withheld("Walker County approves data center", state_code=None) == "name"
+    assert not news_routes.passes_name_gate("Walker County approves data center", None, None)

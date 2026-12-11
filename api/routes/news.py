@@ -71,7 +71,7 @@ def passes_name_gate(title: str, state_code: str | None, jurisdiction: str | Non
     mart's (incident words, a given name no official or public figure accounts for, initials, mostly capitals) plus the
     redactor's own check, with the officials of the story's place and state. Call ``ensure_officials()`` first; with no
     officials loaded every name fails. A bare surname with no other cue can pass."""
-    if headline_withheld(title, officials_for(state_code, jurisdiction), public_figures()):
+    if headline_withheld(title, officials_for(state_code, jurisdiction), public_figures(), state_code):
         return False
     return redact_text(title, state_code, jurisdiction) == title
 

@@ -7,7 +7,9 @@
       f_term     a word of news_withhold_terms is in the headline (an individual person or incident)
       f_name     a word of news_given_names is in the headline (hyphens split; words that are also ordinary words
                  excepted), unless a roster official of the story's state is named in full ("first last") with that
-                 word as the first name, or a reviewed public figure (trending_term_public_figure) is
+                 word as the first name, or a reviewed public figure (trending_term_public_figure) is, or the word is
+                 directly followed by County, Parish or Borough and the story's state is known ("Walker County";
+                 #3211, same rule as core_lib.privacy.news_gate)
       f_initial  an initial before a space ("J. Smith", "John A. Smith"), not inside "U.S." or "D.C."
       f_caps     the headline is mostly capital letters
       f_school   the topic is about schools (slug has school, education or student): no headline is served
@@ -45,7 +47,8 @@ name_hit as (
     select distinct h.news_story_id
     from hit as h
     join src as s on s.news_story_id = h.news_story_id
-    where not exists (
+    where not (s.state_code is not null and s.title ~* ('\m' || h.w || '\s+(county|parish|borough)\M'))
+      and not exists (
             select 1 from official as o
             where o.state_code = upper(s.state_code)
               and o.first_name = h.w
