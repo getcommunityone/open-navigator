@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { internalMeetingUrl } from '../../lib/meetingHref'
 import { useTopicOutcomes } from '../../hooks/useTopicOutcomes'
 import { highlightSnippet } from '../../lib/highlight'
 import { GROUP_COLORS } from '../../utils/houseTheme'
@@ -107,8 +108,9 @@ export default function OutcomesChain({ topic, stateCode, city, scopeLabel, subj
                         {[upcomingDate(e.date), [e.jurisdiction_name, e.state_code].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}
                       </span>
                       {e.url ? (
-                        e.url.startsWith('/') ? (
-                          <Link to={e.url} className="oc-ex-title">{e.title ?? 'Open'}</Link>
+                        // A meeting title stays on our site (#3069); only a non-meeting source (a bill, a ballot page) leaves it.
+                        internalMeetingUrl(e.url) ? (
+                          <Link to={internalMeetingUrl(e.url) as string} className="oc-ex-title">{e.title ?? 'Open'}</Link>
                         ) : (
                           <a href={e.url} target="_blank" rel="noopener noreferrer" className="oc-ex-title">
                             {e.title ?? 'Open'}

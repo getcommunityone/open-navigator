@@ -1,4 +1,6 @@
 import ChartFrame, { type LegendItem } from '../chart/ChartFrame'
+import { Link } from 'react-router-dom'
+import { internalMeetingUrl } from '../../lib/meetingHref'
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { fetchTopicLocalActions, type ActionGroup, type TopicLocalActionsResponse } from '../../api/topicPolicy'
@@ -197,11 +199,11 @@ export default function LocalActionsTracker({ topic, stateCode, scopeLabel, subj
             <span className="lm-swatch" style={{ background: ACTION_FILL[m.outcome_group] }} aria-hidden="true" />
             <span className="la-when">{fmtDate(m.meeting_date)}</span>
             <span className="la-where">
-              {m.url ? (
-                <a href={m.url} target="_blank" rel="noopener noreferrer">
+              {internalMeetingUrl(m.url) ? (
+                <Link to={internalMeetingUrl(m.url) as string}>
                   {m.jurisdiction_name ?? 'Meeting'}
                   {m.state_code ? `, ${m.state_code}` : ''}
-                </a>
+                </Link>
               ) : (
                 <>
                   {m.jurisdiction_name ?? 'Meeting'}
