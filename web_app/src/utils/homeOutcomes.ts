@@ -13,6 +13,8 @@ export interface OutcomeCard {
   screen: OutcomeList
   /** The first, most prominent card. */
   lead?: boolean
+  /** A county's row: never a link, whatever its number (#3068). */
+  plain?: boolean
 }
 
 /** Only the Data Center Story is drawn on its own page; every other topic is a topic story (App.tsx, #1133). */
@@ -55,6 +57,6 @@ export function outcomeCardHref(topic: string, scope: { stateCode: string | null
 }
 
 /** #2594: a card links only when it counts something real: 0 or "—" (loading, unavailable) is plain text. */
-export function rowIsLink(card: Pick<OutcomeCard, 'value'>): boolean {
-  return card.value != null && card.value > 0
+export function rowIsLink(card: Pick<OutcomeCard, 'value' | 'plain'>): boolean {
+  return !card.plain && card.value != null && card.value > 0
 }
