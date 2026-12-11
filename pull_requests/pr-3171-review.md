@@ -1,41 +1,45 @@
 ---
 pr: 3171
+issue: 3167
 branch: fix/3167-place-reading-no-vote-only
 title: "fix(dbt): topic_place_reading drops votes on topics with no questions"
 author: jcbowyer
 reviewed_at: 2026-12-11
-reviewer: github-actions
-head_sha: 3b02450063404adbc61e85d295d71dd2ee51c81f
-verdict: approve
+reviewer: claude-code (nightly self-patch)
+verdict: approve-with-nits
 ---
 
 # PR Review: fix(dbt): topic_place_reading drops votes on topics with no questions
 
 ## Summary
 
-Automated review (#648) for PR #3171 on `fix/3167-place-reading-no-vote-only`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+The `vote` CTE in `topic_place_reading.sql` now keeps only topics in `topic_question`, the same filter `discussed`
+already had. A vote on an item of Local taxation (no questions) can no longer make an `all` row whose `meetings_read`
+reads as measured. A dbt `relationships` test (`topic_id` -> `topic_question.topic_id`) asserts the invariant, and the
+ODCS contract was regenerated to match. The decision and its evidence are in `meeting-reading-tables.md`.
 
 ## Scope of Change
 
-- `dbt_project/contracts/topic_place_reading.odcs.yaml`
-- `dbt_project/models/marts/_schema_meeting_reading.yml`
-- `dbt_project/models/marts/topic_place_reading.sql`
-- `tests/db/test_topic_place_reading_question_topics_3167.py`
-- `web_docs/docs/development/meeting-reading-tables.md`
+`topic_place_reading.sql` (+4/-1, filter and header), `_schema_meeting_reading.yml` (description and relationships
+test), `contracts/topic_place_reading.odcs.yaml` (generated), the doc page, and a new seeded-Postgres test.
 
 ## CI Status
 
-See the PR checks on `3b0245006340`.
+Not waited on (nightly self-patch). Local runs: new db test red before the fix, green after. `tests/db` 69 passed.
+Full backend 5,897 passed, 97 skipped (the two ODCS/ODPS staleness failures were fixed by the regenerated contract).
+`packages/datamodels/tests` 38 passed.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
+Clean. The test uses synthetic rows only (one AL city, made-up video ids), and nothing is served from them. Dropping rows
+from a mart is a rebuild, not a data deletion: the votes remain in `meeting_reading_vote`.
 
 ## Strengths
 
-- Automated scans found no secret/credential patterns in added lines.
+- The test renders the model's own SQL rather than copying it, and proves both sides: the unasked topic loses its row,
+  and the asked topic keeps its `all` row with `votes_passed` and `meetings_read`.
+- No downstream dbt model refs `topic_place_reading`. The API route already returned empty for topics with no
+  questions, so the change in served behaviour is limited to dropping the orphan rows.
 
 ## Findings
 
@@ -43,14 +47,36 @@ See the PR checks on `3b0245006340`.
 
 None.
 
-### 🟡 Should fix (Important)
+### 🟡 Should fix (Important, non-blocking)
 
-None from automated heuristics.
+1. `dbt build`/`dbt test` was not run here. The new relationships test is error-severity. The `side` CTE still
+   falls back to a slug's prefix topic when no topic asks that slug. If such a slug's prefix topic also had no questions,
+   the test would fail the build (the model header says no such slug exists today). Run
+   `dbt build --select topic_place_reading` on the next local rebuild to confirm.
 
-### 🔵 Nit (Minor)
+### 🔵 Nits / suggestions (Minor)
 
-None from automated heuristics.
+None.
+
+## Repo-Rule Compliance
+
+| Rule | Status |
+|---|---|
+| Issue first | Pass: branch `fix/3167-...`, `Closes #3167`, the issue has all four parts |
+| Conventional Commits | Pass, with trailers |
+| No fabricated data | Pass |
+| New Python in `packages/` | N/A (test only) |
+| dbt for transformations | Pass (the filter is in the dbt model) |
+| Naming / Keys | Unchanged PK and FKs; new relationships test added |
+| Docs | Pass: `meeting-reading-tables.md` updated |
+| Tests | Pass: a regression test that failed before the fix |
+| Shared libraries | `packages/datamodels` contract regenerated; its tests pass |
+
+## Test Coverage
+
+`tests/db/test_topic_place_reading_question_topics_3167.py` (seeded Postgres) covers the vote filter. The dbt
+relationships test covers the invariant on real data once dbt runs.
 
 ## Verdict
 
-**approve**
+**approve-with-nits**
