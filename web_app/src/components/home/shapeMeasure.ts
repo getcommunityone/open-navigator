@@ -510,7 +510,7 @@ export function noSideCountyFill(n: number | null | undefined, max: number): str
 }
 
 /**
- * #2952: the "meetings, no side taken" ramp beside the for and against colours. Blue, from the house light blue
+ * #2952: the "meetings, no clear side" ramp beside the for and against colours. Blue, from the house light blue
  * (#7FA6D6), so it never reads as the stance teal ("for") or red ("against").
  */
 export const NO_SIDE_RAMP: readonly string[] = ['#DCE7F5', '#B8CDEA', '#7FA6D6', '#4F7DB8', '#2C4F8C']
@@ -521,7 +521,7 @@ export const isSideless = (fill: { own: boolean; colour: string } | undefined): 
 /** #2952: the key row for those counties, named with the real range; nothing when no such county has meetings. */
 export function meetingsNoSideKey(subject: string, max: number): LegendItem[] {
   if (max <= 0) return []
-  return [{ key: 'meetings-ramp', label: `Meetings on ${subject}, no side taken: 1 to ${fmt(max)}`, color: NO_SIDE_RAMP[NO_SIDE_RAMP.length - 1]!, shape: 'ramp', ramp: NO_SIDE_RAMP }]
+  return [{ key: 'meetings-ramp', label: `Meetings on ${subject}, no clear side: 1 to ${fmt(max)}`, color: NO_SIDE_RAMP[NO_SIDE_RAMP.length - 1]!, shape: 'ramp', ramp: NO_SIDE_RAMP }]
 }
 
 /** The key for the meetings shading: the ramp itself, named with the real range, and the plain base for none. */
