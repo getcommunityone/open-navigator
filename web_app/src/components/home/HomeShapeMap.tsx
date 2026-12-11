@@ -14,7 +14,7 @@ import { STATE_FIPS_TO_CODE } from '../../utils/stateFips'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import { HOUSE_THEME } from '../../utils/houseTheme'
 import { restrictsTopic } from '../../utils/propositionColor'
-import MapMeetingKpis, { countyKpiCount, drilledKpis, kpiPlaceName, nationalKpis } from './MapMeetingKpis'
+import MapMeetingKpis, { MapKpisInColumn, countyKpiCount, drilledKpis, kpiPlaceName, nationalKpis } from './MapMeetingKpis'
 import { calloutQuestion } from './calloutQuestion'
 import type { ColourWords } from '../../utils/allQuestionsWords'
 import { sumStances, speakersOf } from '../../utils/boxSplit'
@@ -147,6 +147,8 @@ interface Props {
   readingNotes?: ReactNode
   strongVerbNote?: string | null
   cardSlot?: HTMLElement | null
+  /** #3107: the home page's left panel top: the meeting counts show there on a wide screen, and the map keeps them for screen readers. */
+  kpiSlot?: HTMLElement | null
   siteLayer?: boolean
   /** #2431: the topic's slug; only data centers read the speaker positions and show sites. */
   topicSlug?: string
@@ -661,14 +663,13 @@ export default function HomeShapeMap(p: Props) {
   // #2665: a drilled state's title is two numbers, the state's meetings and the hovered (else the page's own) county's.
   const kpiCounty = hover?.kind === 'county' ? hover.id : mine?.county ?? null
   const countySum = [...countyMeetings.values()].reduce((a, n) => a + n, 0)
-  const title = mapState ? (
-    <MapMeetingKpis
-      subject={subject}
-      kpis={drilledKpis({ stateName: stateName(mapState), stateCount: meetings.get(mapState) ?? null, countyName: kpiCounty ? countyLabel(kpiCounty) : null, countyCount: countyKpiCount(placesReady, kpiCounty, countyMeetings), sided: sidedKpi })}
-    />
-  ) : (
-    <MapMeetingKpis subject={subject} kpis={nationalKpis(byState ? byState.reduce((a, s) => a + Math.max(0, s.meetings), 0) : null, titleState ? stateName(titleState) : null, titleState ? meetings.get(titleState) ?? 0 : null)} />
-  )
+  const mapKpis = mapState
+    ? drilledKpis({ stateName: stateName(mapState), stateCount: meetings.get(mapState) ?? null, countyName: kpiCounty ? countyLabel(kpiCounty) : null, countyCount: countyKpiCount(placesReady, kpiCounty, countyMeetings), sided: sidedKpi })
+    : nationalKpis(byState ? byState.reduce((a, s) => a + Math.max(0, s.meetings), 0) : null, titleState ? stateName(titleState) : null, titleState ? meetings.get(titleState) ?? 0 : null)
+  const title = <MapMeetingKpis subject={subject} kpis={mapKpis} />
+  // #3107 (owner): on a wide screen with the left panel's slot, the counts sit at the top of the panel (as on the national
+  // map) and the title row above the map is for screen readers only, so the map moves up.
+  const kpisInColumn = !phone && Boolean(p.kpiSlot)
 
   // The notes under the map. Never "no public comments took a side" for a state the national map coloured.
   const stateNote =
@@ -721,6 +722,7 @@ export default function HomeShapeMap(p: Props) {
             <aside
               className={calloutClass}
               data-callout=""
+              data-callout-in-column={calloutInColumn ? '' : undefined}
               aria-live="off"
             >
               {kpisShown ? (
@@ -743,7 +745,7 @@ export default function HomeShapeMap(p: Props) {
         // #2518: on a phone the line repeats the headline; the scope line above it carries the scope label (kept for screen readers).
         // #2706: the title takes the whole first row, so the layer toggle never moves up beside a short hover title (or down
         // under a long one) and the map stays put while the reader points at it.
-        titleClassName="max-md:sr-only basis-full min-w-0"
+        titleClassName={`${kpisInColumn ? 'sr-only' : 'max-md:sr-only'} basis-full min-w-0`}
         legend={legend}
         controls={
           <>
@@ -906,6 +908,7 @@ export default function HomeShapeMap(p: Props) {
       {phone && (slot ? cardSlotPortal(slot, calloutNode) : calloutNode)}
       {calloutInColumn && cardSlotPortal(slot, calloutNode)}
       {cardSlotPortal(slot, cardShown)}
+      {kpisInColumn && <MapKpisInColumn slot={p.kpiSlot} kpis={mapKpis} subject={subject} />}
       {/* #2518: the hover hint is not drawn (the card and the key say it); a touch screen keeps its one tap line. */}
       {touch && (
         <p className="mt-1 text-sm leading-snug text-stone-700" aria-live="off">

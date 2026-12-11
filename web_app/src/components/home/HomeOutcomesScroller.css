@@ -49,6 +49,10 @@
 .home-outcomes.is-column .home-outcome-line { display: block; -webkit-line-clamp: unset; overflow: visible; }
 /* #2611: as the right-hand column of the wide numbers card, the rows start at the top with no rule above them. */
 [data-callout-columns] .home-kpi-rows { margin-top: 0; padding-top: 0; border-top: 0; }
+/* #3107: in the home text column the drilled rows are the national map's: the same rule above them and no box around. */
+[data-callout-in-column] [data-callout-columns] .home-kpi-rows { margin-top: 8px; padding-top: 6px; border-top: 1px solid #e7e5e4; }
+/* #3107: the map's meeting counts at the top of the panel, under Start. */
+.map-kpi-slot:not(:empty) { margin-top: 14px; }
 /* #2594: the locations row is a button (it switches the map's layer); a row with 0 or "—" is plain text, not a link. */
 .home-kpi-btn { width: 100%; background: none; border-left: 0; border-right: 0; border-top: 0; font: inherit; text-align: left; cursor: pointer; }
 .home-outcome-btn { width: 100%; font: inherit; text-align: left; cursor: pointer; }
