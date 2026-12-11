@@ -43,6 +43,13 @@ suites passed, plus 16 search tests. Ruff: no new findings in the touched files.
   `_YOUTUBE_ID` in `topic_readings.py`.
 - Search keeps the row's own `video_url` first, so an Open Publica search result still links to its recording.
 
+## Update after CI (5468e1022)
+
+Backend Tests failed on the first run. `tests/db/test_positions_quotes_real_meetings_1246.py` builds its own
+schema, and that schema had no `data_center_meeting_mention`, which the caption-quote query now reads
+(`relation "data_center_meeting_mention" does not exist`). The fix adds that table (`video_id`, `video_url`) to the
+fixture. The real table exists in the warehouse (information_schema, 2026-12-11). The route code is unchanged.
+
 ## Findings
 
 ### 🔴 Blocking (Critical)
