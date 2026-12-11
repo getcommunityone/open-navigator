@@ -35,9 +35,17 @@ describe('SurveyMapFrame (#3112)', () => {
   const feats = [sq('01001', 0), sq('01003', 10), sq('01005', 20), sq('01007', 30)]
   const html = renderToStaticMarkup(<SurveyMapFrame data={data(measure(), rows)} stateCode="AL" feats={feats} />)
 
-  it('titles the map from the real range and the highest area, inside a ChartFrame', () => {
+  it('titles the map in plain words from the real rows: where the share is highest, inside a ChartFrame', () => {
     expect(html).toContain('data-chart-frame')
-    expect(html).toContain("Adults without health insurance runs from 8% to 20% across Alabama&#x27;s counties, highest in Baldwin County")
+    expect(html).toContain('In Alabama, Baldwin County has the largest share of adults without health insurance: 20%')
+  })
+  it('names the county with its state on the national map', () => {
+    const rowsUS = [area('01001', 8, 'Autauga'), { ...area('48427', 43.5, 'Starr'), state_code: 'TX', state: 'Texas' }]
+    const us = renderToStaticMarkup(<SurveyMapFrame data={data(measure(), rowsUS)} stateCode={null} feats={feats} />)
+    expect(us).toContain('Starr County, Texas has the largest share of adults without health insurance: 43.5%')
+  })
+  it('says how old the data is under the map, not only behind the ⓘ', () => {
+    expect(html).toMatch(/data-survey-credit[^>]*>[^<]*· data from /)
   })
   it('names Survey and the place in the scope label', () => {
     expect(html).toContain('Survey: Adults without health insurance · Alabama, by county')
@@ -73,7 +81,7 @@ describe('SurveyMapFrame (#3112)', () => {
     ]
     const h = renderToStaticMarkup(<SurveyMapFrame data={data(st, rowsS)} stateCode="AL" feats={[sq('01', 0)]} />)
     expect(h).toContain('This survey isn’t reported by county.')
-    expect(h).toContain('Adults behind on rent: 10% in Alabama')
+    expect(h).toContain('10% of adults behind on rent in Alabama')
     expect(h).toContain(`fill="${SURVEY_RAMP[0]}"`)
   })
 })

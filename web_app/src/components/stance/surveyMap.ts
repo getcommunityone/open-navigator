@@ -94,19 +94,20 @@ export function surveyScopeLabel(m: SurveyMeasure, stateName: string | null): st
 }
 
 /**
- * The takeaway title, from the real rows in scope: the measure and its range, with the highest area. Without estimates
- * it is a plain description; nothing is made up.
+ * The takeaway title, in plain words from the real rows in scope (AGENTS.md "Plain words up front"): where the share is
+ * highest. The range goes in the key and the method behind the ⓘ. Without estimates it is a plain description; nothing
+ * is made up.
  */
 export function surveyTitle(m: SurveyMeasure, areas: readonly SurveyArea[], stateName: string | null): string {
   const r = surveyRange(areas)
-  const place = stateName ?? 'the country'
-  if (!r) return `${m.measure_label}: no survey estimate for ${place}`
-  const unit = m.area_level === 'county' ? 'counties' : 'states'
-  if (m.area_level === 'state' && stateName) return `${m.measure_label}: ${fmtPct(r.top.value_pct!)} in ${stateName}`
+  const what = m.measure_label.charAt(0).toLowerCase() + m.measure_label.slice(1)
+  if (!r) return `${m.measure_label}: no survey estimate for ${stateName ?? 'the country'}`
+  if (m.area_level === 'state' && stateName) return `${fmtPct(r.top.value_pct!)} of ${what} in ${stateName}`
   if (r.n === 1) return `${m.measure_label}: ${fmtPct(r.top.value_pct!)} in ${areaName(r.top)}`
-  const scope = stateName ? `${stateName}'s ${unit}` : `the country's ${unit}`
-  const range = r.min === r.max ? `${fmtPct(r.min)} everywhere` : `from ${fmtPct(r.min)} to ${fmtPct(r.max)}`
-  return `${m.measure_label} runs ${range} across ${scope}, highest in ${areaName(r.top)}`
+  // A county is named with its state on the national map ("Starr County, Texas"); inside a state the state is the scope.
+  const top = m.area_level === 'county' && !stateName && r.top.state ? `${areaName(r.top)}, ${r.top.state}` : areaName(r.top)
+  const where = stateName ? `In ${stateName}, ${top}` : top
+  return `${where} has the largest share of ${what}: ${fmtPct(r.top.value_pct!)}`
 }
 
 /** The key: the ramp from the real low to the real high, and the plain colour for no estimate. */

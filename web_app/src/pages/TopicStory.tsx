@@ -670,7 +670,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
               ) : (
                 statesMap
               )}
-              {!mapState && <p className="stance-note">Drawn by state: click a state to see its counties.</p>}
+              {!mapState && !reading.survey && <p className="stance-note">Drawn by state: click a state to see its counties.</p>}
               <NewsBlock topic={def.slug} stateCode={stateCode} city={city} scopeLabel={label} />
             </>
           ),

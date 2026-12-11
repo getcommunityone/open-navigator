@@ -94,4 +94,21 @@ comparable). A 2026 HTOPS cycle with a state figure for any topic does not exist
   marts `survey_measure` (PK `measure_id`) and `survey_area_estimate` (PK `measure_id, jurisdiction_id`; FK to
   `survey_measure` and `jurisdictions`), served in `public`. Areas match `jurisdictions` on `fips_code` (state 2 digits,
   county 5 digits). An area the source publishes with no jurisdiction, or with a suppressed estimate, has no row.
-- API and UI: follow-up work in #3112 (`GET /api/topics/{topic}/survey-map`, the Compare option).
+- API: `GET /api/topics/{topic}/survey-map?state=` (`api/routes/topic_survey.py`) returns the topic's measure and its
+  area estimates; a topic with no measure returns `measure: null` and no areas.
+
+## What the reader sees
+
+- **Compare menu.** Survey appears only on a topic with a measure. Homelessness adds it to its existing choices; health
+  care and jobs, which have no for-or-against reading, get a two-choice menu, Meetings (the default) and Survey. An old
+  `?compare=survey` link on a topic without a measure opens the default view.
+- **One map, one measure.** `SurveyMap` replaces the meeting map while Survey is chosen, and the locations layer switch is
+  hidden. Areas shade light to dark blue (`SURVEY_RAMP`, read by both the fill and the key); an area with no estimate
+  stays plain and the key says so.
+- **Finest level, one scale.** A county measure draws every US county nationally and the state's counties on a drilled
+  state; a state measure draws states, and a drilled state keeps its shade with "This survey isn't reported by county."
+  The colour scale is always the whole country's range, so an area keeps its shade when the reader drills in.
+- **Plain words.** The title names where the share is highest ("Starr County, Texas has the largest share of adults
+  without health insurance: 43.5%"). The source line under the map says how old the data is ("data from Aug 20 to Sep
+  16, 2024"). Publisher, definition, population, the modelled-estimate note and the citation sit behind the ⓘ.
+- Survey values never enter the meeting shares or the divergence reading.

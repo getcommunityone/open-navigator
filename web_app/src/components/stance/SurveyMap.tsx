@@ -8,7 +8,7 @@ import { STATE_FIPS_TO_CODE } from '../../utils/stateFips'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import { fitFrame } from '../home/shapeMeasure'
 import type { SurveyArea, TopicSurveyMap } from '../../api/topics'
-import { areaReadout, surveyFill, surveyHowText, surveyLegend, surveyRange, surveyScopeLabel, surveyTitle } from './surveyMap'
+import { areaReadout, formatPeriod, surveyFill, surveyHowText, surveyLegend, surveyRange, surveyScopeLabel, surveyTitle } from './surveyMap'
 
 // The same cache keys the topic maps use, so a drill from the home map finds these shapes already loaded.
 const countiesTopo = { queryKey: ['us-atlas-counties-albers'], queryFn: () => fetchTopo(COUNTIES_ALBERS_TOPO), staleTime: 1000 * 60 * 60, retry: 1 }
@@ -43,8 +43,9 @@ export function SurveyMapFrame({ data, stateCode, feats, controls, labelledBy, o
   const [active, setActive] = useState<string | null>(null)
   const byFips = useMemo(() => new Map(data.areas.map((a) => [fipsKey(a, level), a] as const)), [data.areas, level])
   const inScope = useMemo(() => (stateCode ? data.areas.filter((a) => a.state_code === stateCode) : data.areas), [data.areas, stateCode])
-  // A state-level survey keeps the colour scale of the whole country on a drilled state, so its one shade means what it did nationally.
-  const scale = surveyRange(level === 'state' ? data.areas : inScope)
+  // One colour scale, the whole country's, at every level: an area keeps the shade it had on the national map when the
+  // reader drills into its state (as the meeting maps do, #2420).
+  const scale = surveyRange(data.areas)
   const missing = feats.some((f) => byFips.get(f.id)?.value_pct == null)
   const stateOnly = level === 'state' && stateCode != null
   const viewBox = useMemo(() => {
@@ -69,7 +70,7 @@ export function SurveyMapFrame({ data, stateCode, feats, controls, labelledBy, o
         title={title}
         legend={surveyLegend(m, scale, missing || inScope.length === 0)}
         controls={controls}
-        source={<span data-survey-credit="">{m.publisher}, {m.survey_name}</span>}
+        source={<span data-survey-credit="">{m.publisher}, {m.survey_name}{formatPeriod(m.period_start, m.period_end) ? ` · data from ${formatPeriod(m.period_start, m.period_end)}` : ''}</span>}
       >
         <p className="m-0 mb-1 min-h-[1.25rem] text-xs text-stone-800" aria-live="polite" data-testid="survey-readout">
           {readout}
