@@ -70,7 +70,7 @@ def archive_identifier(url: str | None) -> str | None:
     if not url:
         return None
     p = urlparse(url)
-    if not (p.hostname or "").endswith("archive.org"):
+    if (p.hostname or "").lower() not in ("archive.org", "www.archive.org"):
         return None
     parts = [x for x in p.path.split("/") if x]
     if len(parts) >= 2 and parts[0] in ("download", "details"):

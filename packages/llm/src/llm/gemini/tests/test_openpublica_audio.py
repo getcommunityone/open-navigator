@@ -24,6 +24,8 @@ MEDIA = f"https://archive.org/download/{ITEM}/civicclerk-pelhamal-3397.mp4"
 def test_archive_identifier_and_audio_pick():
     assert op.archive_identifier(MEDIA) == ITEM
     assert op.archive_identifier(f"https://archive.org/details/{ITEM}") == ITEM
+    assert op.archive_identifier(f"https://evilarchive.org/download/{ITEM}/x.mp4") is None
+    assert op.archive_identifier(f"https://archive.org.example.com/download/{ITEM}/x.mp4") is None
     assert (
         op.archive_identifier(
             "https://bhamal.granicus.com/DownloadFile.php?view_id=2&clip_id=1935"
