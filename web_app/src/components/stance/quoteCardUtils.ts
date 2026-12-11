@@ -42,6 +42,38 @@ export function quoteDate(iso: string | null | undefined): string | null {
   return Number.isNaN(d.getTime()) ? null : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 }
 
+const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december']
+
+/**
+ * True when a meeting title already holds the meeting's date (#2979) in a common written form: "Apr 21, 2026",
+ * "April 21st, 2026", "21 April 2026", "4/21/2026", "04-21-26", "2026-04-21" or "2026.04.21". False when either is missing.
+ */
+export function titleHasDate(title: string | null | undefined, iso: string | null | undefined): boolean {
+  if (!title || !iso) return false
+  const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})/)
+  if (!m) return false
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])]
+  if (mo < 1 || mo > 12 || d < 1 || d > 31) return false
+  const t = title.toLowerCase()
+  const name = MONTHS[mo - 1]!
+  // The month's name, full or cut to three letters (Sept too), with or without a full stop.
+  const month = `(?:${name}|${name.slice(0, 3)}${name === 'september' ? '|sept' : ''})\\.?`
+  const day = `0?${d}(?:st|nd|rd|th)?`
+  const yy = String(y).slice(2)
+  const patterns = [
+    `\\b${month}\\s+${day},?\\s+${y}\\b`, // Apr 21, 2026
+    `\\b${day}\\s+(?:of\\s+)?${month},?\\s+${y}\\b`, // 21 April 2026
+    `(?<!\\d)0?${mo}[/.-]0?${d}[/.-](?:${y}|${yy})(?!\\d)`, // 4/21/2026, 04-21-26
+    `(?<!\\d)${y}[/.-]0?${mo}[/.-]0?${d}(?!\\d)`, // 2026-04-21
+  ]
+  return patterns.some((p) => new RegExp(p).test(t))
+}
+
+/** The card's date beside a meeting title (#2979): `quoteDate`, or null when the title already holds that date. */
+export function dateBesideTitle(iso: string | null | undefined, title: string | null | undefined): string | null {
+  return titleHasDate(title, iso) ? null : quoteDate(iso)
+}
+
 /** The meeting's AI summary as served, trimmed; null when there is none (#1124). Never a stand-in line. */
 export function aiSummary(text: string | null | undefined): string | null {
   const t = (text ?? '').replace(/\s+/g, ' ').trim()
