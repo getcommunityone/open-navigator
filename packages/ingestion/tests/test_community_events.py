@@ -165,6 +165,63 @@ def test_robots_server_error_means_disallow() -> None:
     assert not _fetcher(handler).allowed("https://example.com/page")
 
 
+def _disallow_all_robots(seen: list[str]):
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(f"{request.url.host}{request.url.path}")
+        if request.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nDisallow: /\nCrawl-delay: 7\n",
+                                  headers={"content-type": "text/plain"})
+        return httpx.Response(200, text="<p>Public hearing on the data center ordinance.</p>",
+                              headers={"content-type": "text/html"})
+
+    return handler
+
+
+def test_government_host_ignores_robots_disallow_but_com_does_not() -> None:
+    """#2955 / #2736: a government's own site is public record; its Disallow doesn't stop us."""
+    seen: list[str] = []
+    slept: list[float] = []
+    client = httpx.Client(transport=httpx.MockTransport(_disallow_all_robots(seen)))
+    fetcher = ce.PoliteFetcher(min_interval=0, client=client, sleep=slept.append)
+
+    gov = "https://raleighnc.gov/news/next-steps-raleighs-temporary-data-center-moratorium"
+    assert fetcher.allowed(gov)
+    assert fetcher.get(gov).status_code == 200
+    assert "raleighnc.gov/news/next-steps-raleighs-temporary-data-center-moratorium" in seen
+    assert slept and max(slept) > 6  # Crawl-delay: 7 is still honoured on the government host
+
+    assert fetcher.allowed("https://www.co.fairfax.va.us/agenda")  # a local .us government
+    assert not fetcher.allowed("https://www.example.com/news/hearing")  # same robots.txt, .com host
+    assert not fetcher.allowed("https://example.us/news")  # a plain commercial .us name
+    try:
+        fetcher.get("https://www.example.com/news/hearing")
+    except PermissionError:
+        pass
+    else:  # pragma: no cover
+        raise AssertionError("expected PermissionError")
+    assert "www.example.com/news/hearing" not in seen
+
+
+def test_government_host_refused_robots_does_not_stop_it_but_429_does() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/robots.txt":
+            status = 403 if request.url.host.startswith("refused.") else 429
+            return httpx.Response(status, text="no")
+        return httpx.Response(200, text="ok")
+
+    fetcher = _fetcher(handler)
+    assert fetcher.allowed("https://refused.nc.gov/agenda")
+    assert not fetcher.allowed("https://limited.nc.gov/agenda")  # a 429 still keeps us out
+    assert not fetcher.allowed("https://refused.example.com/agenda")  # a refused robots.txt stops a .com
+
+
+def test_blocked_hosts_win_even_when_robots_allows() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:  # pragma: no cover - never called
+        raise AssertionError("a blocked host is never fetched")
+
+    assert not _fetcher(handler).allowed("https://www.datacentermap.com/usa/")
+
+
 def test_release_page_error_keeps_the_feed_item() -> None:
     feed_xml = (b'<?xml version="1.0"?><rss><channel><item><title>Data center town hall set</title>'
                 b'<link>https://ir.example.com/r/1</link><pubDate>Mon, 05 Oct 26 08:00:00 -0400</pubDate>'
