@@ -197,3 +197,16 @@ Verdict: **request-changes**. The fixes are small.
 
 Also worth doing in the same pass: keep the worst case counted for a reply with no usage block (🟡 2). Once these are
 in and Backend Tests is green, the PR can merge. The verification run still waits on the owner's yes.
+
+## Fixes (2026-12-10)
+
+- 🔴 1, duplicate `video_id`: confirmed with fakes (two slices on one key and one pending file). `dedupe_meetings` now
+  keeps the first entry in `run_submit` and `plan_requests`, with a warning. Test:
+  `test_a_duplicate_video_id_is_sent_and_reserved_once`.
+- 🔴 2, over-worst-case slice: confirmed. `collect` now exits 5 when any slice is `saved_over_worst_case`. The manifest
+  records `video_tokens_per_second`, and `submit` exits 5 while any manifest holds such a slice at a rate at or above
+  the code's current `VIDEO_TOKENS_PER_SECOND` (raising the rate lifts it). The plan doc says the verification run sends
+  one slice per meeting and qualifies the cap claim. Test:
+  `test_a_slice_over_its_worst_case_fails_collect_and_blocks_submit`.
+- Not changed here: 🟡 1 (`Refs #3098` in the PR body) and 🟡 2 (reply with no usage block).
+- Checks: `pytest packages/llm/src/llm/gemini/tests packages/llm/tests` 1073 passed; ruff clean.

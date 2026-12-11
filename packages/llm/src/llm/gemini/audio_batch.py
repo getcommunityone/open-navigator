@@ -137,6 +137,40 @@ def _pending_path(video_id: str, job_stamp: str, start: int) -> Path:
     return ae._cache_dir(video_id) / f"transcribe-{job_stamp}-{start:05d}-batch-pending.json"
 
 
+def dedupe_meetings(meetings: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Keep the first entry of each ``video_id``. Two entries would send the same slice twice under one request key and
+    one pending file, so two slices would be billed and only one counted."""
+    seen: set[str] = set()
+    out: list[dict[str, Any]] = []
+    for m in meetings:
+        if m["video_id"] in seen:
+            logger.warning("{}: listed more than once; sending it once", m["video_id"])
+            continue
+        seen.add(m["video_id"])
+        out.append(m)
+    return out
+
+
+def over_worst_case_jobs() -> list[str]:
+    """Jobs whose collected slice cost more than its reserved worst case at the video token rate now in the code.
+
+    The reservation rate (``VIDEO_TOKENS_PER_SECOND``) was too low for those jobs, and a new submit would reserve at the
+    same too-low rate, so the cap could be passed. Raising the rate in ``audio_extract`` (above the one the job was
+    submitted at) clears it."""
+    bad: list[str] = []
+    for f in sorted(jobs_dir().glob("*.json")):
+        try:
+            m = json.loads(f.read_text())
+        except (OSError, ValueError):
+            continue
+        if not isinstance(m, dict) or "slices" not in m:
+            continue
+        over = any(v == "saved_over_worst_case" for v in (m.get("results") or {}).values())
+        if over and float(m.get("video_tokens_per_second", 0)) >= ae.VIDEO_TOKENS_PER_SECOND:
+            bad.append(f.stem)
+    return bad
+
+
 def plan_requests(
     meetings: list[dict[str, Any]], cap_usd: float, slice_len: int, rates_mode: str = "batch"
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, float]]:
@@ -146,6 +180,7 @@ def plan_requests(
     worst cases, added to everything spent or reserved on disk for the list and for the meetings chosen before it, must
     stay under ``cap_usd``. ``slices`` are ``{"video_id", "start", "end", "worst", "meeting"}``; ``left_out`` are
     ``{"video_id", "reason"}``."""
+    meetings = dedupe_meetings(meetings)
     ids = [m["video_id"] for m in meetings]
     spent = ae.spent_on_disk(ids)
     committed = spent
@@ -186,7 +221,14 @@ def plan_requests(
 def run_submit(ns: argparse.Namespace) -> int:
     """Create one batch job for the Pass 1 slices of a meeting list. Exit codes: 0 job created (or dry run); 2 nothing to send."""
     ae.gemini_rates(API_MODE)  # raises when prices.yaml has no sourced batch rate: never guess a price
-    meetings = json.loads(Path(ns.meetings).read_text())
+    bad = over_worst_case_jobs()
+    if bad:
+        logger.error(
+            "Refusing to submit: job(s) {} had a slice cost over its worst case, so reservations at "
+            "VIDEO_TOKENS_PER_SECOND={} are too low. Raise it in audio_extract first", ", ".join(bad), ae.VIDEO_TOKENS_PER_SECOND,
+        )
+        return 5
+    meetings = dedupe_meetings(json.loads(Path(ns.meetings).read_text()))
     slice_len = int(ns.slice_minutes * 60)
     slices, left, totals = plan_requests(meetings, ns.cap_usd, slice_len)
     for row in left:
@@ -240,6 +282,7 @@ def run_submit(ns: argparse.Namespace) -> int:
         "key": ns.key,
         "cap_usd": ns.cap_usd,
         "slice_len": slice_len,
+        "video_tokens_per_second": ae.VIDEO_TOKENS_PER_SECOND,
         "prompt_version": ae.PROMPT_VERSION,
         "requests_file": str(requests_file),
         "meetings": {m["video_id"]: m for m in meetings},
@@ -355,7 +398,7 @@ def collect_lines(manifest: dict[str, Any], lines: list[str], stamp: str) -> dic
 
 def run_collect(ns: argparse.Namespace) -> int:
     """Collect an ended job. Exit codes: 0 collected; 2 no such job; 3 ended without results (reservations kept);
-    4 not ended yet."""
+    4 not ended yet; 5 collected, but a slice cost over its worst case (later submits are refused)."""
     path = jobs_dir() / f"{ns.job}.json"
     if not path.is_file():
         logger.error("No manifest for job {}", ns.job)
@@ -400,4 +443,7 @@ def run_collect(ns: argparse.Namespace) -> int:
     logger.success("Job {}: {} of {} slices saved, {} meetings stitched", ns.job, saved, len(manifest["slices"]), len(stitched))
     print(json.dumps({"job": ns.job, "slices_saved": saved, "slices": len(manifest["slices"]),
                       "stitched": stitched, "spent_on_disk_usd": spent}, indent=1))
+    if "saved_over_worst_case" in manifest["results"].values():
+        logger.error("Job {}: a slice cost over its worst case; submit is refused until the token rate is raised", ns.job)
+        return 5
     return 0

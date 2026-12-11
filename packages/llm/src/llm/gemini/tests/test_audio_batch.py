@@ -188,3 +188,29 @@ def test_a_refused_create_releases_the_reservations_but_a_dropped_one_keeps_them
     with pytest.raises(ConnectionError):
         _submit(tmp_path, 5.0)
     assert len(list(tmp_path.rglob("*-batch-pending.json"))) == 3
+
+
+def test_a_duplicate_video_id_is_sent_and_reserved_once(env, tmp_path):
+    assert _submit(tmp_path, 5.0, meetings=[MEETINGS[1], MEETINGS[1]]) == 0
+    (_, _, lines), = env.created
+    assert [json.loads(x)["key"] for x in lines] == ["vidB:0"]
+    worst = ae.slice_worst_usd(1800, ae.slice_max_output_tokens(1800), "batch")
+    assert ae.spent_on_disk(["vidB"]) == pytest.approx(worst, abs=1e-4)
+    slices, _, _ = ab.plan_requests([MEETINGS[1], MEETINGS[1]], 5.0, 1800)
+    assert len(slices) == 1
+
+
+def test_a_slice_over_its_worst_case_fails_collect_and_blocks_submit(env, tmp_path):
+    assert _submit(tmp_path, 5.0, meetings=[MEETINGS[1]]) == 0
+    env.results = _result_line("vidB:0", video=400, out=9000).encode()  # far over the 29 tokens a second reserved
+    assert ab.run_collect(argparse.Namespace(job=next(tmp_path.glob("2*.json")).stem)) == 5
+    manifest = json.loads(next(tmp_path.glob("2*.json")).read_text())
+    assert manifest["results"]["vidB:0"] == "saved_over_worst_case"
+    assert _submit(tmp_path, 5.0, meetings=[MEETINGS[0]]) == 5
+    assert len(env.created) == 1  # no second job
+    # raising the rate above the one the job was submitted at lifts the block
+    ae.VIDEO_TOKENS_PER_SECOND += 1
+    try:
+        assert ab.over_worst_case_jobs() == []
+    finally:
+        ae.VIDEO_TOKENS_PER_SECOND -= 1
