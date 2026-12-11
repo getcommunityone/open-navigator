@@ -53,11 +53,14 @@ _NEGATIVE = re.compile(
     r"agendas?|minutes|meetings?|videos?|watch|livestream|live stream|packets?|"
     r"apply|applications?|forms?|register|registration|donate|volunteer|subscribe|sign ?up|login|log in|"
     r"proclamations?|faq|search results|privacy|accessibility|sitemap|"
-    r"arts council|youth council|student council|garden club|proposed|public notices?)\b",
+    r"arts council|youth council|student council|garden club|proposed|public notices?|maps?)\b",
     re.IGNORECASE,
 )
 
 _DATED_POST = re.compile(r"^/(?:19|20)\d\d/\d\d/")
+# A language switch (?oc_lang=es, ?lang=fr, Google Translate) repeats a page in another language.
+_LANG_QUERY = re.compile(r"(?:^|&)(?:oc_lang|lang|language|hl|_x_tr_tl)=", re.IGNORECASE)
+_LANG_TEXT = re.compile(r"preferred language|\btranslate\b", re.IGNORECASE)
 
 _CODE_TEXT = re.compile(
     r"\bcode of (?:ordinances|laws)\b|\b(?:municipal|city|town|county|village|borough|township|codified|"
@@ -127,8 +130,11 @@ def classify_link(url: str, text: str) -> str | None:
         return None
     if _DATED_POST.search(path):
         return None  # a WordPress news post (/2026/03/04/...), not a section of the site
+    if _LANG_QUERY.search(urlsplit(url).query) or _LANG_TEXT.search(text):
+        return None
     if _host_in(host, _CODE_HOSTS):
-        return "code"
+        # A publisher's /documents/ area holds minutes and attachments, not the code itself.
+        return None if "/documents/" in path else "code"
     text = " ".join(text.split()).lower()
     slug = _slug(url)
     if _CODE_TEXT.search(text) or _CODE_TEXT.search(slug):
@@ -140,6 +146,8 @@ def classify_link(url: str, text: str) -> str | None:
     hay = f"{text} | {slug}"
     if _NEGATIVE.search(text) or (_NEGATIVE.search(slug) and not legistar_legislation):
         return None
+    if re.search(r"\bcommittees?\b", text) and not legistar_legislation:
+        return "bodies"  # "Ordinance Committee Members" is a body, not legislation
     if legistar_legislation or _LEGISLATION.search(hay):
         return "legislation"
     if _DIRECTORY.search(text) or _DIRECTORY.search(slug):

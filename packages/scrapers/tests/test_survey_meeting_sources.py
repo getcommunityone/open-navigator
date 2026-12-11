@@ -1072,3 +1072,19 @@ def test_run_saves_links_with_the_batch_and_reports_counts(tmp_path, monkeypatch
     assert saved == [(1, ["bodies"])]
     assert summary["page_links_by_kind"]["bodies"] == 1
     assert len(list(tmp_path.glob("survey_*_links.csv"))) == 1
+
+
+def test_page_links_review_fixes():
+    """Misreadings seen in the RI/DE dry run (#3051)."""
+    from scrapers.discovery.page_links import classify_link
+
+    assert classify_link("https://www.kentcountyde.gov/My-Government/Boards-and-Committees?oc_lang=es",
+                         "Spanish Select this as your preferred language") is None
+    assert classify_link("https://www.kentcountyde.gov/My-Government/Boards-and-Committees", "Boards and Committees") == "bodies"
+    assert classify_link("http://ecode360.com/documents/pub/NE1562/Minutes/", "here") is None
+    assert classify_link("https://ecode360.com/EL1489", "Town Code") == "code"
+    assert classify_link("https://www.kentcountyde.gov/My-Government/Elected-Officials/Election-District-Map",
+                         "Election District Map") is None
+    assert classify_link("https://bethel.delaware.gov/information/bethel-ordinance-committee-members/",
+                         "Bethel Ordinance Committee Members") == "bodies"
+    assert classify_link("https://blades.delaware.gov/ordinances/", "Ordinances") == "legislation"
