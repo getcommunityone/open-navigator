@@ -5,7 +5,7 @@ version: 2
 models:
   - name: meeting_reading
     description: >
-      One Claude Pass 2 read of a meeting (#3076): the newest passed report per (video_id, prompt_version). Summary,
+      One Claude Pass 2 read of a meeting (#3076): the newest passed report per video_id (any prompt version, #3260). Summary,
       body and place heard, the government it is placed on (null when none; #3229), model, cost and when it was read.
       video_id and video_url point to the source recording; loaded_at says how current the load is.
     config:
