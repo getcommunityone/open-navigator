@@ -198,7 +198,8 @@ function headlineText(o: { place: string; subject: string; counts: ReadCounts | 
 }
 
 /**
- * What the ⓘ says (one sentence per bullet): what was read, what a side is, how the colours work, the source and the gap.
+ * What the ⓘ says, one plain sentence per bullet (#3194): how many meetings we listened to, what a colour means, how the
+ * rest are shaded, and that quotes are checked.
  *
  * #3176: the screen has one count of meetings on the topic, the card's, which the map draws too (its meetings KPI, county
  * hover line and shading, all `topic_meeting_year`). The ⓘ never prints a second total (the reads' `meetings_found`), and it
@@ -215,20 +216,17 @@ export function readsBasis(o: {
   questionLabel?: string | null
 }): string {
   const read = Math.max(0, o.counts?.meetings_read ?? 0)
-  const shown = o.mapMeetings
+  // #3194 (owner, 2026-12-11: "too much and complicated for regular people"): four plain sentences, everyday words. The
+  // map's own meeting count (`mapMeetings`) is on the map already; the ⓘ doesn't explain how the two counts differ.
   const lines = [
-    `Read so far: ${meetingsWord(read)} on ${o.subject} in ${o.place}. A meeting read counts as on ${o.subject} when our transcripts tie it to the topic or our reading of it found a question on it.`,
-    shown != null && shown >= 0
-      ? `The map counts ${meetingsWord(shown)} on ${o.subject} in ${o.place}, the ones whose transcripts name it.${read > 0 ? ` Not every meeting read is among them: our reading can find ${o.subject} in a meeting that count leaves out.` : ''}`
-      : null,
-    `Meetings not read yet are not in the sides.`,
+    read > 0
+      ? `We've listened to ${meetingsWord(read)} about ${o.subject} in ${o.place} so far.`
+      : `We haven't listened to any meetings about ${o.subject} in ${o.place} yet.`,
     o.comparable && o.questionLabel
-      ? `A side is a member of the public speaking for or against the question shown ("for" means for: ${o.questionLabel}); a meeting where the public spoke both ways counts as both.`
-      : `Under All questions the questions point different ways (for one can be against another), so the map shows meetings, not sides; pick a question to see sides.`,
-    `A county or state is coloured only where its meetings were read and the public took a side; with fewer than ${POSITION_FLOOR} such meetings, all one way, the colour is lighter, and a split is not coloured.`,
-    `Every other one is shaded by its count of meetings on ${o.subject}, light to dark; one with none stays plain.`,
-    `Source: our meeting recordings, transcribed by Gemini and read by Claude; every side's quote is checked word for word against the transcript.`,
-    `The counts are from one load of the reads, not a trend.`,
+      ? `A place is coloured by which way the public leaned at its meetings on: ${o.questionLabel} (a lighter colour means fewer than ${POSITION_FLOOR} meetings).`
+      : `Pick a question to see where the public was for or against it.`,
+    `Other places are shaded by how many meetings mentioned ${o.subject}: darker means more.`,
+    `Every quote is checked word for word against the meeting recording.`,
   ]
   return lines.filter(Boolean).join(' ')
 }
