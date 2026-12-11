@@ -88,3 +88,25 @@ describe('the first number names the topic (#2961)', () => {
     expect(renderToStaticMarkup(<MapMeetingKpis subject="health care" kpis={nationalKpis(900, null, null)} />)).toContain('health care meetings nationwide')
   })
 })
+
+describe('the counts at the top of the left panel (#3107)', () => {
+  const col = (k: ReturnType<typeof drilledKpis>) => renderToStaticMarkup(<MapMeetingKpis subject="data centers" kpis={k} variant="column" />)
+  it('the drilled pair and the sided count are three columns, the same numbers as the strip', () => {
+    const k = drilledKpis({ stateName: 'Alabama', stateCount: 107, countyName: 'Lauderdale County', countyCount: 0, sided: { value: '5', label: 'where the public took a side · Alabama' } })
+    const h = col(k)
+    expect(h).toContain('data-map-kpis="column"')
+    expect(h).toContain('grid-cols-3')
+    expect(values(h)).toEqual(['107', '0', '5'])
+    expect(values(h)).toEqual(values(html(k)))
+    expect(h).toContain('data centers meetings in Alabama')
+  })
+  it('each label holds two lines, so a hover never changes the height and nothing under it moves', () => {
+    const h = col(drilledKpis({ stateName: 'Alabama', stateCount: 107, countyName: 'A Very Long Named County Somewhere', countyCount: 3 }))
+    expect((h.match(/line-clamp-2 min-h-\[2\.5em\]/g) ?? []).length).toBe(2)
+  })
+  it('national: the nation and the pointed-at state, with the third column kept empty so the grid lines up with the rows', () => {
+    const h = renderToStaticMarkup(<MapMeetingKpis subject="data centers" kpis={nationalKpis(7978, null, null)} variant="column" />)
+    expect(values(h)).toEqual(['7,978', '—'])
+    expect(h).toContain('point at a state')
+  })
+})

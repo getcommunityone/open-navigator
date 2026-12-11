@@ -62,3 +62,18 @@ describe('one props builder for every home topic map (#2717)', () => {
     expect(buildTopicMapProps(base()).shape.cameraLayer).toBe(false)
   })
 })
+
+describe('the map counts and the rows sit in the left panel, national and drilled alike (#3107)', () => {
+  it('both maps get the left panel slot for their counts', () => {
+    const slot = {} as HTMLElement
+    for (const mapState of [null, 'AL']) {
+      const { squares, shape } = buildTopicMapProps(base({ mapState, kpiSlot: slot }))
+      expect(squares.kpiSlot).toBe(slot)
+      expect(shape.kpiSlot).toBe(slot)
+    }
+  })
+  it('the drilled rows are the compact three-across rows the national panel uses', () => {
+    const { shape } = buildTopicMapProps(base({ mapState: 'AL' }))
+    expect(isValidElement(shape.kpis) && (shape.kpis.props as { layout?: string }).layout).toBe('grid')
+  })
+})

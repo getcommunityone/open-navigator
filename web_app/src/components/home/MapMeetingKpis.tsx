@@ -1,3 +1,5 @@
+import { createPortal } from 'react-dom'
+
 /**
  * #2716 (owner, 8 Dec 2026: the meeting counts "all up top and similar"): one pair of big numbers above every home topic map,
  * national and drilled, in one style. National: the nation's meetings and the pointed-at state's. Drilled (#2665): the state's
@@ -52,7 +54,28 @@ export function topicKpiLabel(subject: string, label: string): string {
   return topic && /^meetings\b/.test(label) ? `${topic} ${label}` : label
 }
 
-export default function MapMeetingKpis({ kpis, subject }: { kpis: MapKpis; subject: string }) {
+/**
+ * #3107 (owner, 10 Dec 2026: "the top KPIs should be on the same left panel to optimize space"): on a wide screen the pair sits
+ * at the top of the home page's left panel, national and drilled alike. `column` is a three-column grid whose labels hold two
+ * lines, so a hover never changes its height and the rows and the hover card under it never move. `strip` is the old row
+ * above the map (the map's title for screen readers, and anywhere without a left panel).
+ */
+export default function MapMeetingKpis({ kpis, subject, variant = 'strip' }: { kpis: MapKpis; subject: string; variant?: 'strip' | 'column' }) {
+  if (variant === 'column') {
+    const cell = (key: string, value: string, label: string) => (
+      <span className="flex min-w-0 flex-col" data-kpi={key}>
+        <span className="text-2xl font-bold leading-none text-stone-900" data-kpi-value="">{value}</span>
+        <span className="mt-1 line-clamp-2 min-h-[2.5em] text-sm font-normal leading-tight text-stone-700" data-kpi-label="" title={label}>{label}</span>
+      </span>
+    )
+    return (
+      <span className="grid grid-cols-3 gap-x-3" data-map-kpis="column" title={`${kpis.words}, where ${subject} came up`}>
+        {cell('first', fmt(kpis.first.count), topicKpiLabel(subject, kpis.first.label))}
+        {cell('second', fmt(kpis.second.count), kpis.second.label)}
+        {kpis.sided ? cell('sided', kpis.sided.value, kpis.sided.label) : <span aria-hidden="true" />}
+      </span>
+    )
+  }
   return (
     // #2706: one row always, so a long county name never pushes the map down; its label shortens instead.
     <span className="flex flex-nowrap items-end gap-x-8" data-map-kpis="" title={`${kpis.words}, where ${subject} came up`}>
@@ -73,4 +96,12 @@ export default function MapMeetingKpis({ kpis, subject }: { kpis: MapKpis; subje
       )}
     </span>
   )
+}
+
+/**
+ * #3107: the pair in the home page's left panel (`kpiSlot`, above "What happens next"). The map keeps the same pair as its
+ * ChartFrame title for screen readers, so this visible copy is hidden from them. No slot: nothing.
+ */
+export function MapKpisInColumn({ slot, kpis, subject }: { slot: HTMLElement | null | undefined; kpis: MapKpis; subject: string }) {
+  return slot ? createPortal(<div aria-hidden="true" data-map-kpis-column=""><MapMeetingKpis kpis={kpis} subject={subject} variant="column" /></div>, slot) : null
 }

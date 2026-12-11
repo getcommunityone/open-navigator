@@ -58,6 +58,7 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
   const natHeatConcern = useInsightHeatConcern(def.slug, scope.stateCode ?? undefined)
   // The map's hover card goes in the text column, under Start (#1277), never over the map.
   const [cardSlot, setCardSlot] = useState<HTMLDivElement | null>(null)
+  const [kpiSlot, setKpiSlot] = useState<HTMLDivElement | null>(null)
   // #2960: the counts that colour the map come alone (no passages, about 0.1 s) and the map draws from them; the hover
   // quotes follow in their own request (1 to 10 s) and never hold the map back.
   const stateCounts = useQuery({
@@ -168,6 +169,7 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
           </Link>
         </div>
         {/* #2631: the numbers card first, then the hover card (the slot) below it. */}
+        {!phone && <HomeStoryKpiSlot slotRef={setKpiSlot} />}
         {!phone && !mapState && whatNext}
         <HomeStoryDrill slotRef={setCardSlot} />
         </>}
@@ -191,6 +193,7 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
               byState: stateCounts.data?.states ?? states.data?.states,
               quotes,
               cardSlot,
+              kpiSlot,
               href: (code) => `/stories/${encodeURIComponent(def.slug)}?state=${encodeURIComponent(code)}&screen=overview`,
               strongVerbNote: strongVerbNote(def.slug),
               reading,
@@ -207,6 +210,14 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
       />
     </div>
   )
+}
+
+/**
+ * #3107: where the map's meeting counts go on a wide screen: the top of the left panel, above "What happens next" (national)
+ * or the drilled numbers card. A phone has none, and the map keeps the counts as its own (hidden) title.
+ */
+export function HomeStoryKpiSlot({ slotRef }: { slotRef: (el: HTMLDivElement | null) => void }) {
+  return <div className="map-kpi-slot" ref={slotRef} />
 }
 
 /**

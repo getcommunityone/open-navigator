@@ -25,6 +25,11 @@ number, a vote on an unlisted item, or a summary against the votes), or more tha
 one in five quoted sides dropped. A supermajority vote or a chair's tie-break that a plain count misreads therefore
 fails the checks and is left for review rather than kept on the model's word.
 
+A failed *transport* is not a failed check (#3097). A dropped connection, a timeout or an empty reply, and a reply that
+isn't JSON at all, are retried once on the same model (:func:`next_action`); only a reply that parsed and failed a content
+check above (quote, speaker, outcome, orphan vote, summary) goes to Sonnet. The fixed instructions are a cached prefix
+(:func:`build_system_blocks`), and the cost prices cache reads and writes separately (:func:`cost_usd`).
+
 Full names stay in bronze and the cache; served data applies "First L." (AGENTS.md "Privacy and data ethics").
 """
 
@@ -163,6 +168,20 @@ Return ONLY one JSON object, no markdown fences, with exactly these keys:
  "flags": [{{"turn_id": str, "reason": "possible_minor"|"student"|"individual_case"}}],
  "missed_items_audit": [{{"turn_id": str, "what": str, "why_it_matters": str}}]
 }}"""
+
+
+def build_system_blocks(subquestions: Sequence[tuple[str, str, str]]) -> list[dict[str, Any]]:
+    """:func:`build_system` as one content block marked ``cache_control``: the instructions and the sub-question list
+    are the cached prefix, the same bytes for every meeting. The transcript goes in the user message, after the
+    breakpoint, and is never cached (it never repeats). Keep anything that varies out of this text, or no meeting
+    reads the cache."""
+    return [
+        {
+            "type": "text",
+            "text": build_system(subquestions),
+            "cache_control": {"type": "ephemeral"},
+        }
+    ]
 
 
 def build_user(*, place: str, state: str, meeting_date: str, transcript: str) -> str:
@@ -474,6 +493,8 @@ class Pass2Check:
     outcome_notes: list[str] = field(default_factory=list)
     summary_problems: list[str] = field(default_factory=list)
     parse_error: str | None = None
+    #: True when the reply was text with no usable JSON in it (not a transport failure, not a wrong shape).
+    unparseable: bool = False
 
     @property
     def quoted_dropped(self) -> list[dict[str, Any]]:
@@ -505,7 +526,7 @@ def check_answer(
     try:
         data = parse_json_reply(text)
     except ValueError as err:  # json.JSONDecodeError is a ValueError
-        return Pass2Check(parsed=False, parse_error=str(err))
+        return Pass2Check(parsed=False, parse_error=str(err), unparseable=True)
     try:
         kept, dropped = check_sides(data, turns, slugs)
         outcomes, notes = derive_outcomes(data)
@@ -529,8 +550,8 @@ def check_answer(
     )
 
 
-def rates(model: str, mode: str = "interactive") -> tuple[float, float]:
-    """(input, output) USD per 1M tokens for ``model`` from ``llm/usage/prices.yaml``, the one place prices live.
+def price_row(model: str, mode: str = "interactive") -> dict[str, Any]:
+    """The sourced price row for ``model`` from ``llm/usage/prices.yaml``, the one place prices live.
 
     These are the rates for prompts up to 100k tokens; ``run_analyze`` refuses longer prompts. Raises when the model
     has no sourced price: a paid run never guesses one."""
@@ -539,7 +560,26 @@ def rates(model: str, mode: str = "interactive") -> tuple[float, float]:
     price = model_price(model, mode, load_prices())
     if price is None:
         raise RuntimeError(f"prices.yaml has no sourced {mode} price for {model}")
+    return price
+
+
+def rates(model: str, mode: str = "interactive") -> tuple[float, float]:
+    """(input, output) USD per 1M tokens for ``model``."""
+    price = price_row(model, mode)
     return float(price["input_usd_per_1m"]), float(price["output_usd_per_1m"])
+
+
+def cache_rates(model: str, mode: str = "interactive") -> tuple[float, float]:
+    """(cache read, cache write) USD per 1M tokens. A rate missing from prices.yaml errs high: a read is priced at the
+    plain input rate, a write at twice it (the dearest cache lifetime)."""
+    price = price_row(model, mode)
+    plain = float(price["input_usd_per_1m"])
+    read = price.get("cached_input_usd_per_1m")
+    write = price.get("cache_write_usd_per_1m")
+    return (
+        float(read) if read is not None else plain,
+        float(write) if write is not None else 2 * plain,
+    )
 
 
 def estimate_usd(
@@ -547,13 +587,28 @@ def estimate_usd(
     input_tokens: int,
     mode: str = "interactive",
     output_tokens: int = MAX_OUTPUT_TOKENS,
+    cache_write_tokens: int = 0,
 ) -> float:
+    """The most one call can cost: every input token at the input rate, the output at its cap, and
+    ``cache_write_tokens`` of the input (the cached prefix, at most) at the cache-write rate instead of the input
+    rate, as if no read ever hit. A cache read costs less than either, so this stays an upper bound."""
     rate_in, rate_out = rates(model, mode)
-    return round(input_tokens * rate_in / 1e6 + output_tokens * rate_out / 1e6, 5)
+    _, rate_write = cache_rates(model, mode)
+    written = min(max(int(cache_write_tokens), 0), input_tokens)
+    return round(
+        (input_tokens - written) * rate_in / 1e6
+        + written * max(rate_write, rate_in) / 1e6
+        + output_tokens * rate_out / 1e6,
+        5,
+    )
 
 
 def cost_usd(model: str, usage: Any, mode: str = "interactive") -> float | None:
-    """Cost of a finished call from its LLMCallUsage (cache reads counted at the input rate: a high estimate)."""
+    """Cost of a finished call from its usage: plain input at the input rate, cache reads and cache writes at their
+    own rates from prices.yaml, output (thinking included) at the output rate. ``None`` when the usage is incomplete.
+
+    ``usage.input_token_count`` is all input; ``cached_input_token_count`` the cache reads and
+    ``cache_write_token_count`` (a ``ClaudeUsage``) the writes, both inside that total."""
     if (
         usage is None
         or usage.input_token_count is None
@@ -561,8 +616,107 @@ def cost_usd(model: str, usage: Any, mode: str = "interactive") -> float | None:
     ):
         return None
     rate_in, rate_out = rates(model, mode)
+    rate_read, rate_write = cache_rates(model, mode)
+    read = int(getattr(usage, "cached_input_token_count", None) or 0)
+    write = int(getattr(usage, "cache_write_token_count", None) or 0)
+    plain = max(usage.input_token_count - read - write, 0)
     return round(
-        usage.input_token_count * rate_in / 1e6
+        plain * rate_in / 1e6
+        + read * rate_read / 1e6
+        + write * rate_write / 1e6
         + usage.output_token_count * rate_out / 1e6,
         5,
     )
+
+
+# --- What to do after an attempt (#3097) ------------------------------------------------------------------------
+#
+# The interactive run (``audio_extract analyze``) and the batch run (``analyze-batch``) both ask :func:`next_action`
+# after every attempt, so they follow one rule.
+
+#: Why an attempt is worth repeating on the same model: the call, not the model's reading, failed.
+RETRY_NETWORK = "network"
+RETRY_EMPTY = "empty reply"
+RETRY_UNPARSEABLE = "unparseable reply"
+#: Retries of one model per meeting. Each is counted at its worst case under the cap.
+RETRIES_PER_MODEL = 1
+
+
+def retry_reason(check: Pass2Check, *, transport_error: bool, empty: bool = False) -> str | None:
+    """Why the attempt should be repeated on the same model, or ``None``.
+
+    A dropped connection, a timeout or an error event mid-stream (``transport_error``), an empty reply, and a reply
+    with no JSON in it. A refusal, a cut-off answer, a wrong shape and every content-check failure are not: those go
+    to :func:`next_action`'s escalation rule."""
+    if transport_error:
+        return RETRY_NETWORK
+    if empty:
+        return RETRY_EMPTY
+    if check.unparseable:
+        return RETRY_UNPARSEABLE
+    return None
+
+
+def next_action(
+    attempts: Sequence[dict[str, Any]], *, no_escalate: bool = False
+) -> tuple[str, str | None]:
+    """``("done" | "retry" | "escalate" | "stop", model)`` after the attempts so far (oldest first).
+
+    Each attempt has ``model``, ``check`` (a :class:`Pass2Check`), ``retry_reason`` and ``api_error``.
+
+    - an API error that no retry can fix (credit, auth, a refused status already retried): stop;
+    - a transport failure or an unparseable reply: retry the same model once (``RETRIES_PER_MODEL``); if the retry
+      fails the same way, stop (a rerun is the operator's call, Sonnet would not fix a dead connection);
+    - a parsed reply that fails a content check: escalate to Sonnet once, unless the model already is Sonnet or
+      ``no_escalate``; a Sonnet reply that still fails ends the run ("done", its checks say so);
+    - otherwise done."""
+    last = attempts[-1]
+    model = last["model"]
+    reason = last.get("retry_reason")
+    if reason:
+        tried = sum(1 for a in attempts if a["model"] == model and a.get("retry_reason"))
+        return ("retry", model) if tried <= RETRIES_PER_MODEL else ("stop", None)
+    if last.get("api_error"):
+        return "stop", None
+    if last["check"].needs_escalation() and not no_escalate and model != ESCALATION_MODEL:
+        return "escalate", ESCALATION_MODEL
+    return "done", None
+
+
+def attempt_rows(attempts: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The ``attempts`` list of a Pass 2 report.
+
+    ``kind`` is first, retry (same model, after a transport failure or an unparseable reply) or escalation (Sonnet,
+    after a content failure). ``escalation_reasons`` is why this attempt was run when it is an escalation (the failed
+    checks of the attempt before it), else the attempt's own failed checks; it is always filled for a Sonnet escalation
+    (#3097: 8 of 17 used to be blank). ``problems`` is the attempt's own failed checks."""
+    rows = []
+    for i, a in enumerate(attempts):
+        own = a["check"].needs_escalation()
+        kind = "first"
+        why = own
+        if i:
+            prev = attempts[i - 1]
+            if prev["model"] == a["model"]:
+                kind = "retry"
+            else:
+                kind = "escalation"
+                why = prev["check"].needs_escalation() or prev.get("recorded_reasons") or [
+                    f"retry of {prev['model']}: {prev.get('retry_reason') or 'no reason recorded'}"
+                ]
+        rows.append(
+            {
+                "model": a["model"],
+                "kind": kind,
+                "error": a["error"],
+                "cost_usd": a["cost_usd"],
+                "cost_estimated": a.get("cost_estimated", False),
+                "reply_file": a["reply_file"],
+                "retry_reason": a.get("retry_reason"),
+                "problems": own,
+                "escalation_reasons": why,
+                "cache_read_tokens": a.get("cache_read_tokens"),
+                "cache_write_tokens": a.get("cache_write_tokens"),
+            }
+        )
+    return rows
