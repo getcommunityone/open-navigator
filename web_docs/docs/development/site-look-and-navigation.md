@@ -190,3 +190,28 @@ them on the map rather than in the left column, "so the user does not have to mo
   goes on the map, and the pill never covers the video.
 - **Code.** `web_app/src/components/home/MapQuoteControls.tsx` (the pill, its placement and the rested-place hook), used
   by `StoryStatesMap.tsx` and `HomeShapeMap.tsx`; tests in `MapQuoteControls.test.tsx`.
+
+## Decision (11 Dec 2026, #3221): one hover card, beside the pointer, in plain words
+
+The owner found the controls "awkward and unclear": too far from the pointer, on a different hover from the click to
+drill down, and with no light explanation of what the buttons do. This replaces the "Where", "Which place" and "What
+shows" placement in the #3197 decision above; the rest of that decision stands.
+
+- **One card.** On the home page's national map the drill-down line ("Alabama · Click to drill down →") and the step
+  and sound buttons are one hover card; the old badge drawn on the map is gone there (it stays on pages with no home
+  slot). On a drilled state the same card has the buttons and no drill line. Clicking the drill line drills exactly as
+  a click on the state does; the step and sound buttons never drill.
+- **Where.** Beside the pointer's resting point on the place (right of and below it, `CARD_GAP` = 10 px), not beside the
+  place's bounding box. Near the right edge it flips to the left of the pointer, near the bottom it flips above, and it
+  stays inside the map's frame (`cardPosition`, pure, tested).
+- **Which place.** As in #3197: the card follows the place the pointer rested on for a quarter of a second, and takes
+  the pointer's position at that moment; with the mouse on the card it stays on that place and on that spot, so moving
+  from the place to the card never switches places on the way (`useRestedPlace`).
+- **Words.** The buttons read "◀ Previous", "2 of 5 quotes" (or "votes" under Official votes) and "Next ▶"; sound reads
+  "🔇 Sound off" or "🔊 Sound on". Every button has a `title` and an `aria-label` that says what it does ("Show the next
+  quote from Alabama", "Turn sound on").
+- **The rule.** The card replaces the #3197 pill as the one thing laid over the map: a fewer-elements change. The dated
+  exception in `AGENTS.md` still names "the pill"; its wording is for the owner to update (flagged on #3221).
+- **Phones.** No hover card, so nothing changes.
+- **Code.** `MapQuoteControls.tsx` (`cardPosition`, `pointInWrap`, `useRestedPlace`), `StoryStatesMap.tsx`,
+  `HomeShapeMap.tsx`; tests in `MapQuoteControls.test.tsx`.
