@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import SiteMarks, { StateSiteBubbles } from './SiteMarks'
 import { CLUSTER_FILL } from './siteMarkers'
 
-// #2801: a national state circle and a drilled cluster circle are drawn the same way: solid slate, a white ring, a shadow.
+// #2801: a national state circle and a drilled cluster circle are drawn the same way: solid navy (#3101), a white ring, a shadow.
 const circleOf = (html: string, selector: RegExp) => html.match(selector)?.[0] ?? ''
 
 describe('state circles are drawn like cluster circles (#2801)', () => {
@@ -22,7 +22,7 @@ describe('state circles are drawn like cluster circles (#2801)', () => {
   const stateCircle = circleOf(state, /<circle[^>]*>/)
   const clusterCircle = circleOf(drilled, /<g[^>]*data-site-cluster[^>]*><circle[^>]*>/)
 
-  it('a state circle is solid slate with a white ring and a shadow', () => {
+  it('a state circle is solid navy with a white ring and a shadow', () => {
     expect(stateCircle).toContain(`fill="${CLUSTER_FILL}"`)
     expect(stateCircle).not.toContain('fill-opacity')
     expect(stateCircle).toContain('stroke="#ffffff"')

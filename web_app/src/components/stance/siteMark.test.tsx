@@ -60,4 +60,26 @@ describe('siteMark (#2845)', () => {
     const sides = Object.values(BOX_COLORS as Record<string, string>).map((c) => String(c).toLowerCase())
     for (const c of colours) expect(sides).not.toContain(c)
   })
+
+  it('the locations ink, bubbles, construction mark and health layer read as no side: none is a green (#3101)', async () => {
+    const { SITE_INK, CLUSTER_FILL, CONSTRUCTION_INK, SITE_STYLE } = await import('./siteMarkers')
+    const { HEALTH_COLOR } = await import('./healthColor')
+    expect(SITE_INK).toBe('#1E3A8A')
+    expect(CLUSTER_FILL).toBe(SITE_INK)
+    expect(HEALTH_COLOR).toBe(SITE_INK)
+    expect(SITE_STYLE.under_construction.fill).toBe(CONSTRUCTION_INK)
+    // Green to teal is a hue of about 75° to 200°; the old slate (#354F52, 186°) and the health teal (#0F766E, 175°) were in it.
+    const hue = (hex: string) => {
+      const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as [number, number, number]
+      const max = Math.max(r, g, b)
+      const d = max - Math.min(r, g, b)
+      if (d === 0) return -1
+      const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4
+      return (h * 60 + 360) % 360
+    }
+    const isGreen = (hex: string) => hue(hex) >= 75 && hue(hex) <= 200
+    expect(isGreen('#354F52')).toBe(true)
+    expect(isGreen('#0F766E')).toBe(true)
+    for (const c of [SITE_INK, CONSTRUCTION_INK, HEALTH_COLOR, SITE_STYLE.operating.fill, SITE_STYLE.under_construction.fill]) expect(isGreen(c), c).toBe(false)
+  })
 })

@@ -51,8 +51,11 @@ export interface MapSite {
   hasStructure?: boolean
 }
 
-/** The Data explorer's slate green (#2255): the maps share one palette. */
-export const SITE_INK = '#354F52'
+/**
+ * The locations layers' one ink (#3101, owner 2026-12-10): navy. It was the Data explorer's slate green (#2255), which read
+ * as green on a map where teal means "for". Navy reads as neither side.
+ */
+export const SITE_INK = '#1E3A8A'
 
 /** A `/api/data-centers/site-points` item as a map site (#2233). */
 export function toMapSite(p: { id: string; name: string; status: string; latitude: number; longitude: number; operator?: string | null; state_code?: string | null; source_name?: string | null; license?: string | null; city?: string | null; address?: string | null; source_url?: string | null; county?: string | null; status_as_of?: string | null; capacity_mw_planned?: number | null; capacity_mw_operational?: number | null; source_count?: number | null; coordinate_precision?: string | null; has_structure?: boolean }): MapSite {
@@ -75,24 +78,24 @@ export const JOB_SOURCE_URL = 'https://www.careeronestop.org/Developers/Data/com
 export const OSM_GEOCODING_CREDIT = 'Geocoding © OpenStreetMap contributors'
 export const OSM_COPYRIGHT_URL = 'https://www.openstreetmap.org/copyright'
 
-/** One job center colour, apart from the data center slate green, the shelter amber and the state bubbles' teal. */
+/** One job center colour, apart from the data center navy, the shelter amber and the state bubbles' teal. */
 export const JOB_INK = '#1D4ED8'
 
-/** One shelter colour, apart from the data center slate green and the state bubbles' teal. */
+/** One shelter colour, apart from the data center navy and the state bubbles' teal. */
 export const SHELTER_INK = '#B45309'
 
 /**
  * #2902: each data center mark has its own colour as well as its own shape (#2845), so pins are told apart at a glance.
  * An operating site with a matched building is amber, the same ink as its building outline on the street map ("amber
- * means we have its building"); under construction is blue. Never teal or red, which mean for and against (map colour
- * rule). Shelters share the amber, but a shelter layer and a data center layer are never drawn together.
+ * means we have its building"); under construction is purple. Never teal or red, which mean for and against (map colour
+ * rule). #3101: under construction moved from blue to purple when the locations ink became navy. Shelters share the amber, but a shelter layer and a data center layer are never drawn together.
  */
 export const BUILDING_INK = '#B45309'
-export const CONSTRUCTION_INK = '#2563EB'
+export const CONSTRUCTION_INK = '#7C3AED'
 
 export const SITE_STYLE: Record<SiteStatus, { fill: string; stroke: string; shape: 'diamond' | 'diamond-outline'; words: string }> = {
   operating: { fill: SITE_INK, stroke: '#ffffff', shape: 'diamond', words: 'operating' },
-  under_construction: { fill: '#52796F', stroke: '#ffffff', shape: 'diamond', words: 'under construction' },
+  under_construction: { fill: CONSTRUCTION_INK, stroke: '#ffffff', shape: 'diamond', words: 'under construction' },
   planned: { fill: '#ffffff', stroke: SITE_INK, shape: 'diamond-outline', words: 'planned' },
   shelter: { fill: SHELTER_INK, stroke: '#ffffff', shape: 'diamond', words: 'shelter' },
   job_center: { fill: JOB_INK, stroke: '#ffffff', shape: 'diamond', words: 'job center' },
@@ -202,7 +205,7 @@ export interface SiteCluster<T extends { site: { status: string | null } } = { s
   counts: SiteCounts
 }
 
-/** The cluster bubble's colour: the explorer's slate green, the same for every status (the hover lists them). */
+/** The cluster bubble's colour: the locations navy (#3101), the same for every status (the hover lists them). */
 export const CLUSTER_FILL = SITE_INK
 
 /**
@@ -281,7 +284,7 @@ export interface StateSiteBubble {
 }
 
 /**
- * The state bubble's fill (#2801, owner): the same slate as a drilled map's cluster circle, so a count of sites looks the same
+ * The state bubble's fill (#2801, owner): the same navy as a drilled map's cluster circle, so a count of sites looks the same
  * at every level. Never teal, which the map colour rule keeps for "for".
  */
 export const STATE_BUBBLE_FILL = CLUSTER_FILL

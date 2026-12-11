@@ -4,7 +4,7 @@ import { CLUSTER_FILL, SITE_INK } from './siteMarkers'
 import { CAMERA_KEY } from './CameraLayerFrame'
 
 describe('camera layer colour (#2976)', () => {
-  it('is the maps’ shared slate green, the data center bubbles’ ink', () => {
+  it('is the locations layers’ shared navy, the data center bubbles’ ink', () => {
     expect(CAMERA_COLOR).toBe(SITE_INK)
     expect(CAMERA_COLOR).toBe(CLUSTER_FILL)
   })

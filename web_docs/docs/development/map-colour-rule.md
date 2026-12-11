@@ -122,8 +122,8 @@ counties are grey too. Only data centers (sites) and plate readers (cameras) hav
 ## Locations layers draw no teal (#2801, 2026-12-09)
 
 A locations layer (data center sites, shelters, job centers) is not a reading, so it never uses the reading colours. A count of
-places, whether a state's circle on the national map or a cluster of nearby places on a state's map, is one solid slate
-circle (`CLUSTER_FILL`, `#354F52`) with a white ring, a shadow and the number in white. The national circles used to be
+places, whether a state's circle on the national map or a cluster of nearby places on a state's map, is one solid navy
+circle (`CLUSTER_FILL`, `#1E3A8A` since #3101; slate `#354F52` before) with a white ring, a shadow and the number in white. The national circles used to be
 teal (`#2A9D8F`), which read as "for" (owner, 2026-12-09).
 
 ## Site marks differ by shape, not only colour (#2845, 9 Dec 2026)
@@ -136,6 +136,17 @@ who can't tell the two slate greens apart still reads every status. Still no tea
 (`BUILDING_INK` #B45309, shared with its building outline), operating without is slate (#354F52), under construction is
 blue (`CONSTRUCTION_INK` #2563EB), and planned is white with a slate edge. A test keeps all four distinct and off the
 for and against colours (`BOX_COLORS`).
+
+## Locations layers are navy (#3101, 2026-12-10)
+
+Owner, 2026-12-10, on the Seattle street map of data center sites: the slate bubbles and pins read as green, the map's
+"for" colour, and the location colours should be "blue or something that would not confuse with green and red". So the
+locations ink (`SITE_INK`, `CLUSTER_FILL`) is navy `#1E3A8A`: count bubbles at every level, the operating diamond, the
+planned outline, the building dialog's pin, the plate-reader cameras and the health center layer (which was teal
+`#0F766E`). Under construction moved from blue to purple (`CONSTRUCTION_INK` `#7C3AED`) so two blues are not drawn side
+by side; it stays a triangle. Amber (building mapped, shelters) and the job center blue are unchanged. A test keeps every
+locations ink out of the green-to-teal hues (about 75° to 200°). Slate stays the colour of controls and buttons, which are
+not map marks.
 
 ## Counties with no side shade by their meetings (#2952, 2026-12-09)
 
