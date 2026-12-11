@@ -60,3 +60,14 @@ None from automated heuristics.
 ## Verdict
 
 **approve**
+
+## Agent review (`/pr-review`, rubric pass)
+
+- **No fabricated data:** the placeholder is text only ("No video of this meeting" / "No video to show"), with no stand-in thumbnail, and the tests assert no `<img>` or `<iframe>`. Every KPI value still comes from the existing queries; only the layout changes.
+- **Home numbers card stays (#2630):** all seven rows render in the grid, which a test asserts. Hovering changes only the reading. Nothing is laid over the video or the map.
+- **Scope:** the grid applies only to `HomeDataStories`' two text-column uses. `topicMapProps` (the drilled card beside the map) keeps its single-column rows. The `header` variant of `QuoteCard` is untouched.
+- **New element on home:** the placeholder box was asked for by the owner (2026-12-10). It takes the video's place and adds no new row.
+- **Privacy:** speaker handling is unchanged.
+- 🔵 Nit: the KPI values load slowly on a cold dev server, so "—" shows for a few seconds. That was already true before this change.
+
+verdict (agent): approve-with-nits
