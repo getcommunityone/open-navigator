@@ -109,6 +109,15 @@ class _Pool:
         return _Acquire(self.conn)
 
 
+@pytest.fixture(autouse=True)
+def _no_places_cache(monkeypatch):
+    """Each test reads its own mocked warehouse: start with the in-process places cache empty (#2539)."""
+    topics._places_cache.clear()
+    monkeypatch.setenv("TOPIC_PLACES_CACHE_TTL_S", "0")
+    yield
+    topics._places_cache.clear()
+
+
 @pytest.fixture
 def get(monkeypatch):
     def _get(conn: _Conn, topic_id: int, params: dict[str, Any]) -> httpx.Response:
@@ -483,3 +492,64 @@ def test_states_carry_recorded_meetings_only_from_topic_meeting_year_3202(monkey
     assert run(_StatesConn(True))["states"] == [{"state_code": "AL", "state": "Alabama", "meetings": 479, "recorded_meetings": 10388}]
     # A fallback count from another catalog is never divided by recorded_meeting_year.
     assert run(_StatesConn(False))["states"][0]["recorded_meetings"] is None
+
+
+def test_places_answer_is_cached_per_topic_state_side_2539(get, monkeypatch):
+    topics._places_cache.clear()
+    monkeypatch.setenv("TOPIC_PLACES_CACHE_TTL_S", "900")
+    conn = _Conn(total=12, rows=ROWS)
+    first = get(conn, 100, {"state": "AL"})
+    n = len(conn.calls)
+    assert first.status_code == 200 and n > 0
+    again = get(conn, 100, {"state": "al"})
+    assert again.json() == first.json()
+    assert len(conn.calls) == n, "a repeat must not read the warehouse"
+    get(conn, 100, {"state": "AL", "side": "council"})
+    assert len(topics._places_cache) == 2, "another side is its own entry"
+    topics._places_cache.clear()
+
+
+def test_places_cache_off_and_never_keeps_an_unavailable_outline_2539(get, monkeypatch):
+    topics._places_cache.clear()
+    monkeypatch.setenv("TOPIC_PLACES_CACHE_TTL_S", "0")
+    conn = _Conn(total=12, rows=ROWS)
+    get(conn, 100, {"state": "AL"})
+    assert not topics._places_cache
+    monkeypatch.setenv("TOPIC_PLACES_CACHE_TTL_S", "900")
+    get(_Conn(total=12, rows=None, error=True), 101, {"state": "AL"})
+    assert not topics._places_cache
+
+
+def test_places_reads_run_at_once_not_in_a_row_2539(monkeypatch):
+    topics._places_cache.clear()
+    monkeypatch.setenv("TOPIC_PLACES_CACHE_TTL_S", "0")
+    live = {"now": 0, "peak": 0}
+
+    class _Slow(_Conn):
+        async def fetchval(self, sql, *p):
+            live["now"] += 1
+            live["peak"] = max(live["peak"], live["now"])
+            await asyncio.sleep(0.05)
+            live["now"] -= 1
+            return await super().fetchval(sql, *p)
+
+        async def fetch(self, sql, *p):
+            live["now"] += 1
+            live["peak"] = max(live["peak"], live["now"])
+            await asyncio.sleep(0.05)
+            live["now"] -= 1
+            return await super().fetch(sql, *p)
+
+    async def pool():
+        return _Pool(_Slow(total=12, rows=ROWS))
+
+    monkeypatch.setattr(topics, "get_db_pool", pool)
+    app = FastAPI()
+    app.include_router(topics.router)
+
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
+            return await c.get(PATH.format(100), params={"state": "AL"})
+
+    assert asyncio.run(go()).status_code == 200
+    assert live["peak"] >= 2
