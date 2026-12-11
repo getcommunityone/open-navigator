@@ -189,8 +189,8 @@ export interface ReadPassage {
   side: 'for' | 'against'
   speaker_display_name: string | null
   jurisdiction_name: string | null
-  /** Our meeting page at the quoted second (#3069). */
-  meeting_href: string
+  /** Our meeting page at the quoted second (#3069); null when the quote has no video_id (#3161). */
+  meeting_href: string | null
 }
 
 const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/
@@ -205,7 +205,9 @@ export function readsPassages(area: Pick<ReadArea, 'quotes'> | null | undefined)
     side: q.side,
     speaker_display_name: q.speaker_display ?? null,
     jurisdiction_name: q.jurisdiction_name ?? null,
-    meeting_href: `/meetings/video/${encodeURIComponent(q.video_id)}${q.start_seconds != null ? `?t=${q.start_seconds}` : ''}`,
+    meeting_href: q.video_id?.trim()
+      ? `/meetings/video/${encodeURIComponent(q.video_id.trim())}${q.start_seconds != null ? `?t=${q.start_seconds}` : ''}`
+      : null,
   }))
 }
 
