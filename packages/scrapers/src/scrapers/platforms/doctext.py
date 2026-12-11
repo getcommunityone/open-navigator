@@ -48,7 +48,7 @@ import httpx
 from loguru import logger
 
 from scrapers.net.direct import get_with_direct_fallback
-from scrapers.suiteone.doctext import _DDL, _TEXT_TABLE, _UA, _UPSERT, extract_pdf_text
+from scrapers.suiteone.doctext import _DDL, _TEXT_TABLE, _UA, extract_pdf_text
 from scrapers.suiteone.scrape import _resolve_dsn
 
 PLATFORMS: tuple[str, ...] = ("legistar", "granicus", "civicplus_agenda_center", "swagit", "civicclerk")
@@ -81,6 +81,10 @@ def build_select_sql(*, skip_done: bool = True, with_platforms: bool = False) ->
     ``bronze_meeting_document_text`` also requires a geoid and a state, so meetings
     without them are left out. A document already in the text table is skipped
     unless its last attempt was an ``error``, which is retried.
+
+    #2026: an agenda is posted days before its meeting and often amended at the same URL, so a document of a meeting
+    dated today or later is read again once its last read is ``%(reread_hours)s`` hours old. Past meetings keep the
+    skip-if-done rule.
     """
     done = (
         f"""
@@ -89,6 +93,8 @@ def build_select_sql(*, skip_done: bool = True, with_platforms: bool = False) ->
           WHERE t.jurisdiction_id = k.jurisdiction_id
             AND t.url_sha256 = k.url_sha256
             AND t.extraction_method <> 'error'
+            AND NOT (k.meeting_date >= current_date
+                     AND t.extracted_at < now() - make_interval(hours => %(reread_hours)s))
       )"""
         if skip_done
         else ""
@@ -252,16 +258,36 @@ def read_document(resp: Any) -> tuple[str, int | None, str]:
     return "", None, "not_pdf"
 
 
-def process(doc: PortalDoc, fetcher: PoliteFetcher) -> tuple[str, int | None, str] | None:
+@dataclass(frozen=True)
+class SourceStamp:
+    """#2026: what the server said about the document when it was read, kept to see when an agenda changed."""
+
+    etag: str | None = None
+    last_modified: str | None = None
+    length: int | None = None
+
+
+def source_stamp(resp: Any) -> SourceStamp:
+    """The response's ETag, Last-Modified and size (Content-Length, else the body read)."""
+    headers = getattr(resp, "headers", {}) or {}
+    raw_len = headers.get("content-length")
+    try:
+        length: int | None = int(raw_len) if raw_len is not None else len(resp.content)
+    except (TypeError, ValueError):
+        length = None
+    return SourceStamp(etag=headers.get("etag"), last_modified=headers.get("last-modified"), length=length)
+
+
+def process(doc: PortalDoc, fetcher: PoliteFetcher) -> tuple[str, int | None, str, SourceStamp] | None:
     """Read one document. None means the host is stopped: write nothing, retry next run."""
     try:
         resp = fetcher.get(doc.url)
         if resp is None:
             return None
-        return read_document(resp)
+        return (*read_document(resp), source_stamp(resp))
     except Exception as exc:  # noqa: BLE001 — one bad document must not abort the run
         logger.warning("Read failed {} {}: {}", doc.jurisdiction_id, doc.url, exc)
-        return "", None, "error"
+        return "", None, "error", SourceStamp()
 
 
 def _table_exists(cur: Any) -> bool:
@@ -269,11 +295,43 @@ def _table_exists(cur: Any) -> bool:
     return bool(cur.fetchone()[0])
 
 
+# #2026: columns that record what the server said at the last read (nullable; older rows have none).
+_SOURCE_DDL = f"""
+ALTER TABLE {_TEXT_TABLE}
+    ADD COLUMN IF NOT EXISTS source_etag text,
+    ADD COLUMN IF NOT EXISTS source_last_modified text,
+    ADD COLUMN IF NOT EXISTS source_length bigint;
+"""
+
+_UPSERT_WITH_SOURCE = f"""
+INSERT INTO {_TEXT_TABLE} (
+    jurisdiction_id, census_geoid, state_code, url, url_sha256, doc_type,
+    meeting_date, content, content_length, word_count, page_count, extraction_method,
+    source_etag, source_last_modified, source_length
+) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+ON CONFLICT (jurisdiction_id, url_sha256) DO UPDATE SET
+    meeting_date         = EXCLUDED.meeting_date,
+    content              = EXCLUDED.content,
+    content_length       = EXCLUDED.content_length,
+    word_count           = EXCLUDED.word_count,
+    page_count           = EXCLUDED.page_count,
+    extraction_method    = EXCLUDED.extraction_method,
+    source_etag          = EXCLUDED.source_etag,
+    source_last_modified = EXCLUDED.source_last_modified,
+    source_length        = EXCLUDED.source_length,
+    extracted_at         = now()
+"""
+
+#: Hours after which an upcoming meeting's document is read again (#2026). Below a day, so a nightly run that starts a
+#: little earlier than the night before still re-reads it.
+REREAD_HOURS = 20
+
+
 def select_docs(
-    cur: Any, *, platforms: Sequence[str], doc_types: Sequence[str], skip_done: bool
+    cur: Any, *, platforms: Sequence[str], doc_types: Sequence[str], skip_done: bool, reread_hours: int = REREAD_HOURS
 ) -> list[PortalDoc]:
     sql = build_select_sql(skip_done=skip_done, with_platforms=bool(platforms))
-    cur.execute(sql, {"platforms": list(platforms), "doc_types": list(doc_types)})
+    cur.execute(sql, {"platforms": list(platforms), "doc_types": list(doc_types), "reread_hours": reread_hours})
     return [PortalDoc(*row) for row in cur.fetchall()]
 
 
@@ -290,7 +348,8 @@ def run(
     import psycopg2
 
     conn = psycopg2.connect(dsn)
-    processed = with_text = 0
+    processed = with_text = upcoming_read = 0
+    today = date.today()
     try:
         if dry_run:
             with conn.cursor() as cur:
@@ -301,6 +360,7 @@ def run(
         else:
             with conn, conn.cursor() as cur:
                 cur.execute(_DDL)  # idempotent; recreates the table lost in the 2026-11-30 drop
+                cur.execute(_SOURCE_DDL)
             with conn.cursor() as cur:
                 docs = select_docs(cur, platforms=platforms, doc_types=doc_types, skip_done=True)
         if limit:
@@ -321,15 +381,18 @@ def run(
                 result = process(doc, fetcher)
                 if result is None:
                     continue
-                text, pages, method = result
+                text, pages, method, stamp = result
                 processed += 1
                 with_text += bool(text)
+                upcoming_read += doc.meeting_date >= today
                 with conn, conn.cursor() as cur:
-                    cur.execute(_UPSERT, (
+                    cur.execute(_UPSERT_WITH_SOURCE, (
                         doc.jurisdiction_id, doc.census_geoid, doc.state_code, doc.url,
                         doc.url_sha256, doc.doc_type, doc.meeting_date, text or None,
                         len(text), len(text.split()), pages, method,
+                        stamp.etag, stamp.last_modified, stamp.length,
                     ))
+        logger.info("Documents of meetings today or later read this run (new or re-read, #2026): {}", upcoming_read)
         if fetcher.stopped_hosts:
             logger.warning("Hosts stopped this run (rerun later): {}", fetcher.stopped_hosts)
         return processed, with_text
