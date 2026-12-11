@@ -4,8 +4,8 @@ import type { Feat } from '../../lib/dotMatrix'
 /**
  * Data center sites on a topic's state map (#2212, owner 2026-12-06): where public comment is too thin to colour the map,
  * the sites we hold (US Data Center Registry, Epoch AI; `GET /api/data-centers/sites`) still show where data centers are.
- * Diamonds, so they never read as a town's circle or a school district's square. One dark ink in three fills, so the
- * marks never read as a side's teal or red: operating filled, under construction grey, planned outlined. Cancelled sites and sites with no coordinates are not drawn.
+ * Each status has its own shape and colour (#2845, #2902, #3108): operating blue, under construction orange, planned
+ * outlined, so the marks never read as a side's teal or red or as the slate cluster circles. Cancelled sites and sites with no coordinates are not drawn.
  */
 export type DataCenterStatus = 'operating' | 'under_construction' | 'planned'
 /** #2675: a shelter on the homelessness map has no status; it is drawn as one kind of mark. */
@@ -83,16 +83,18 @@ export const SHELTER_INK = '#B45309'
 
 /**
  * #2902: each data center mark has its own colour as well as its own shape (#2845), so pins are told apart at a glance.
- * An operating site with a matched building is amber, the same ink as its building outline on the street map ("amber
- * means we have its building"); under construction is blue. Never teal or red, which mean for and against (map colour
- * rule). Shelters share the amber, but a shelter layer and a data center layer are never drawn together.
+ * #3108 (owner, 2026-12-10): operating is blue and under construction is orange, like a roadwork sign. An operating site
+ * with a matched building is bright blue, the same ink as its building outline on the street map; an operating site
+ * without one is navy. Neither is the slate of the numbered cluster circles (`CLUSTER_FILL`), so a pin never reads as a
+ * bubble. Never teal or red, which mean for and against (map colour rule).
  */
-export const BUILDING_INK = '#B45309'
-export const CONSTRUCTION_INK = '#2563EB'
+export const BUILDING_INK = '#2563EB'
+export const OPERATING_INK = '#1E3A8A'
+export const CONSTRUCTION_INK = '#EA580C'
 
 export const SITE_STYLE: Record<SiteStatus, { fill: string; stroke: string; shape: 'diamond' | 'diamond-outline'; words: string }> = {
-  operating: { fill: SITE_INK, stroke: '#ffffff', shape: 'diamond', words: 'operating' },
-  under_construction: { fill: '#52796F', stroke: '#ffffff', shape: 'diamond', words: 'under construction' },
+  operating: { fill: OPERATING_INK, stroke: '#ffffff', shape: 'diamond', words: 'operating' },
+  under_construction: { fill: CONSTRUCTION_INK, stroke: '#ffffff', shape: 'diamond', words: 'under construction' },
   planned: { fill: '#ffffff', stroke: SITE_INK, shape: 'diamond-outline', words: 'planned' },
   shelter: { fill: SHELTER_INK, stroke: '#ffffff', shape: 'diamond', words: 'shelter' },
   job_center: { fill: JOB_INK, stroke: '#ffffff', shape: 'diamond', words: 'job center' },
@@ -111,7 +113,7 @@ export type MarkShape = 'square' | 'diamond' | 'triangle' | 'diamond-outline'
 
 export const MARK_STYLE: Record<SiteMark, { fill: string; stroke: string; shape: MarkShape; words: string }> = {
   building: { fill: BUILDING_INK, stroke: '#ffffff', shape: 'square', words: 'operating, building mapped' },
-  operating: { fill: SITE_INK, stroke: '#ffffff', shape: 'diamond', words: 'operating' },
+  operating: { fill: OPERATING_INK, stroke: '#ffffff', shape: 'diamond', words: 'operating' },
   construction: { fill: CONSTRUCTION_INK, stroke: '#ffffff', shape: 'triangle', words: 'under construction' },
   planned: { fill: '#ffffff', stroke: SITE_INK, shape: 'diamond-outline', words: 'planned' },
   shelter: { fill: SHELTER_INK, stroke: '#ffffff', shape: 'diamond', words: 'shelter' },

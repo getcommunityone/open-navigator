@@ -50,7 +50,7 @@ describe('which building outlines to fetch (#2563)', () => {
 })
 
 describe('street drill marks (#2563)', () => {
-  it('outlines are amber, not the site ink that blends into the base map, and never teal (#2813)', () => {
+  it('outlines are blue like the building pin, not the site ink that blends into the base map, and never teal (#2813)', () => {
     expect(outlineStyle()).toMatchObject({ color: OUTLINE_STROKE, fillColor: OUTLINE_FILL })
     expect(OUTLINE_STROKE).not.toBe(SITE_INK)
     expect(OUTLINE_FILL).not.toBe(SITE_INK)
