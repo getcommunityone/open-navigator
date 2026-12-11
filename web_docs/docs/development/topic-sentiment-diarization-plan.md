@@ -1167,7 +1167,7 @@ rebuilds a mart includes "Stage 0 rebuild checklist run and recorded".
 | D12 | What gets covered for bodies | Cover city, county, town, planning and school bodies of the confirmed jurisdiction first. Industrial development boards, utility boards and state bodies are named as not covered in the map caption until they are in `governing_body`. |
 | D13 | Locations layers for short-term rentals and traffic safety | FARS fatal crashes for traffic safety now, because it is federal, public domain and national. Short-term rental permit lists city by city, starting where a city publishes one. |
 | D14 | People mentioned | Public-role people only, matched without a model, local coverage growing with rosters. |
-| D15 | Codified code fetching for legislation links | Only the chapters that Tier 1 ordinances and amendments touch, from the government's own site first, then a code publisher, under AGENTS.md "Public laws". |
+| D15 | Codified code fetching for legislation links | **Decided 12-10 (owner): for now,** only the chapters that Tier 1 features touch, from the government's own site first, then a code publisher, under AGENTS.md "Public laws". **Stored so it can grow:** a code is a tree of sections with text versions, and rules for any topic are rows in one table ([Codified law storage](./codified-law-storage.md), [#3104](https://github.com/getcommunityone/open-navigator/issues/3104)). |
 | D16 | Open Publica-only meetings in the Gemini pass | Hold. Their video is mostly on archive.org, so Gemini needs a download and a Files API upload. Use their own transcript and speaker numbers for now. Revisit after the YouTube pilot. |
 
 ## Appendix A. The pasted plan, as received
