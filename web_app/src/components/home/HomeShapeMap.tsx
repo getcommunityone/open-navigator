@@ -723,8 +723,8 @@ export default function HomeShapeMap(p: Props) {
               data-callout=""
               aria-live="off"
             >
-              {calloutInColumn && kpisShown ? (
-                // #3068: one card, one place. In the column it is the numbers card alone: its heading names the place whose
+              {kpisShown ? (
+                // #3068: one card, one place, in the column, over the map and on a phone. It is the numbers card alone: its heading names the place whose
                 // numbers it shows (the state when nothing is hovered, else the county), and the rows follow it.
                 <div className="min-w-0" data-callout-columns="">{kpisShown}</div>
               ) : (

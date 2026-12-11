@@ -403,6 +403,14 @@ describe('the card carries no public or officials reading (#3068)', () => {
     expect(src).not.toContain('data-callout-sides')
     expect(src).not.toContain('not read yet</dd>')
   })
+  it('whenever the rows are drawn the card is the rows alone, on a phone and over the map too', () => {
+    const src = readFileSync(join(__dirname, 'HomeShapeMap.tsx'), 'utf8')
+    const card = src.slice(src.indexOf('const calloutNode = callout'), src.indexOf('return (', src.indexOf('const calloutNode = callout')))
+    expect(card).toContain('{kpisShown ? (')
+    expect(card).not.toContain('calloutInColumn && kpisShown')
+    // the reading and the rank strip are only the fallback when there are no rows
+    expect(card.indexOf('{readingNode}')).toBeGreaterThan(card.indexOf('{kpisShown ? ('))
+  })
 })
 
 describe('hovering a county never fades the others (#2957)', () => {
