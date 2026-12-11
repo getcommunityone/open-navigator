@@ -6,7 +6,7 @@ author: jcbowyer
 reviewed_at: 2026-12-10
 reviewer: python-packages-specialist subagent (read-only) and coordinator (Claude Opus 5.5)
 head_sha: f60c2a9a8efa3861d3a272fbe32b307512a04acb
-verdict: request-changes
+verdict: approve-with-nits
 ---
 
 # PR Review: perf(llm): Haiku caption screen picks meetings that substantively discuss a topic
@@ -131,3 +131,36 @@ these are fixed.
 ## Verdict
 **request-changes.** Fix findings 1 and 2, the cap holes, with tests first. Findings 3 to 5 are small and should go in
 the same change.
+
+## Fixes (2026-12-10, coordinator, on this branch)
+
+All five findings (1 to 5) are fixed, with tests. No paid call was made and the screen was not run.
+
+1. `call_screen` counts every attempt that wasn't refused at its worst case when its usage is missing
+   (`if cost is None and not refused`). Test: `test_a_reply_with_no_usage_is_counted_at_its_worst_case`.
+2. The new `spent_on_disk(video_ids, model)` adds up the saved rows' `cost_usd` and every leftover
+   `topic-screen-v1-*-pending.json` (unsettled requests at their worst case, plus settled `paid_usd`). `run()` starts
+   `spent` from it, so the cap covers the listed meetings in total, as `audio_extract` does. An unreadable reservation
+   raises. The docstring, the `--cap-usd` help and the docs page say so. Tests:
+   `test_cap_counts_saved_rows_and_leftover_reservations` (a $0.60 cap with $0.60 on disk sends nothing and exits 2)
+   and `test_an_unreadable_reservation_stops_the_run`.
+3. A row with an unknown topic id, or a malformed row, goes to `unverified`, so the meeting is `read`. Test:
+   `test_unknown_topic_still_reads`, which replaces `test_unknown_topic_is_ignored`.
+4. When a call fails, the decision is `read` even if its text parses. Test:
+   `test_a_failed_call_whose_text_parses_still_reads` (a `max_tokens` stop with `{"topics": []}`).
+5. A row is not saved when every attempt was refused (no cost, no text), so a rerun screens that meeting. Test:
+   `test_a_refused_call_reads_is_free_and_is_not_saved` (529 three times: `read`, $0, no row or pending file, and the
+   rerun skips).
+
+Re-check:
+- Each of the 6 new or changed tests fails on the old `topic_screen.py` and passes on the new one.
+- `pytest packages/llm/src/llm/claude/tests/test_topic_screen.py`: 18 passed.
+- `pytest packages/llm/src/llm/claude packages/llm/src/llm/gemini/tests/test_audio_extract.py
+  packages/llm/src/llm/gemini/tests/test_topic_gate.py`: 141 passed.
+- `pytest packages/llm`: 799 passed.
+- `ruff check` and `ruff format`: clean.
+
+Nits 6 and 7 stay as they are, and nit 8 is #3144. Verdict after the fixes: **approve-with-nits**.
+
+Effect on the calibration numbers: none for the 60 meetings already screened, because their rows are reused. On a
+rerun over the same 60 with a cap, the $0.21 already saved there now counts toward that cap.

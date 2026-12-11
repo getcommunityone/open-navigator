@@ -11,8 +11,9 @@ found all give ``read``.
 Run: ``python -m llm.claude.topic_screen --meetings <json list with video_id> --out <json> --cap-usd <float>``.
 
 Cost: the worst case of a call (prompt at the input rate, the cached prefix at the cache-write rate, output at its cap)
-is reserved on disk before the call and checked against ``--cap-usd`` together with what the run has spent; the spend is
-recorded with ``record_llm_call``. The instructions are a cached prefix. A paid answer is saved per meeting and reused
+is reserved on disk before the call and checked against ``--cap-usd`` together with what these meetings have already
+cost (this run, earlier runs' saved rows, and leftover reservations of a crashed run); the spend is recorded with
+``record_llm_call``. The instructions are a cached prefix. A paid answer is saved per meeting and reused
 on a rerun, so a meeting is never paid for twice under one prompt version.
 """
 
@@ -209,24 +210,27 @@ def check_topics(
     data: dict[str, Any], index: CaptionIndex, valid: Sequence[str]
 ) -> tuple[list[dict], list[dict]]:
     """Split the model's yes answers into ``(kept, unverified)``. Kept: a known topic, a known kind, and a quote that is
-    in the captions (``t_sec`` is the line the quote begins in, found by code, not the model's time). One per topic."""
+    in the captions (``t_sec`` is the line the quote begins in, found by code, not the model's time). One per topic.
+    Any other row the model listed (a quote not found, a topic id it misspelled, a malformed entry) is unverified, so
+    the meeting is still read: a yes is never dropped into a skip."""
     kept: list[dict] = []
     unverified: list[dict] = []
     seen: set[str] = set()
     for row in data.get("topics") or []:
-        if (
-            not isinstance(row, dict)
-            or row.get("topic_id") not in valid
-            or row["topic_id"] in seen
-        ):
+        if not isinstance(row, dict):
+            unverified.append(
+                {"topic_id": None, "kind": None, "quote": str(row), "t_sec": None}
+            )
+            continue
+        if row.get("topic_id") in seen:
             continue
         kind = row.get("kind") if row.get("kind") in KINDS else "sustained_discussion"
         quote = str(row.get("quote") or "").strip()
-        t_sec = index.find(quote)
+        t_sec = index.find(quote) if row.get("topic_id") in valid else None
         if t_sec is None:
             unverified.append(
                 {
-                    "topic_id": row["topic_id"],
+                    "topic_id": row.get("topic_id"),
                     "kind": kind,
                     "quote": quote,
                     "t_sec": parse_stamp(row.get("t")),
@@ -327,7 +331,9 @@ def call_screen(
             usage = getattr(err, "usage", None)
             text = getattr(err, "text", "") or ""
         cost = p2.cost_usd(model, usage)
-        if cost is None and error is not None and not refused:
+        if (
+            cost is None and not refused
+        ):  # no usable usage: count the attempt at its worst case, never at $0
             cost = p2.estimate_usd(
                 model,
                 prompt_tokens,
@@ -527,7 +533,8 @@ def screen_meeting(
         decision = "read"
     else:
         decision = decide(kept, unverified)
-        if res["error"]:
+        if res["error"]:  # a failed call is never a skip, even if its text parses
+            decision = "read"
             note = res["error"]
         elif unverified and not kept:
             note = "yes with no quote found in the captions; read to be safe"
@@ -542,9 +549,45 @@ def screen_meeting(
         row["unverified"] = unverified
     if note:
         row["note"] = note
+    if res["error"] and not res["cost_usd"] and not res["text"]:
+        # every attempt was refused (not billed): nothing to keep, so a rerun screens it instead of reusing a `read`
+        pending.clear()
+        return row
     saved.write_text(json.dumps(row, indent=1, ensure_ascii=False))
     pending.clear()  # the row now records the cost
     return row
+
+
+def spent_on_disk(video_ids: Sequence[str], model: str) -> float:
+    """Dollars already paid, or possibly paid, for screening these meetings under this prompt version, from disk.
+
+    Each saved row counts its ``cost_usd`` once; each leftover ``*-pending.json`` of this screen (a crash between the
+    call and the saved row) counts its unsettled requests at their worst case plus what settled calls cost, as
+    :func:`llm.gemini.audio_extract.pending_on_disk` does. An unreadable reservation stops the run: a cap never guesses
+    low."""
+    total = 0.0
+    for vid in video_ids:
+        out_dir = _cache_dir(vid)
+        saved = out_dir / f"{PROMPT_VERSION}-{model}-row.json"
+        if saved.exists():
+            try:
+                total += float(json.loads(saved.read_text()).get("cost_usd") or 0)
+            except (OSError, ValueError, TypeError, AttributeError) as err:
+                raise RuntimeError(
+                    f"unreadable saved screen row {saved}: {err}"
+                ) from err
+        for f in out_dir.glob(f"{PROMPT_VERSION}-*-pending.json"):
+            try:
+                rec = json.loads(f.read_text())
+                total += int(rec.get("requests") or 0) * float(
+                    rec.get("worst_usd_per_request") or 0
+                )
+                total += float(rec.get("paid_usd") or 0)
+            except (OSError, ValueError, TypeError, AttributeError) as err:
+                raise RuntimeError(
+                    f"unreadable pending request file {f}: {err}"
+                ) from err
+    return round(total, 6)
 
 
 class CapReached(RuntimeError):
@@ -559,6 +602,9 @@ def run(
     cues_by_video: dict | None = None,
 ) -> int:
     """Screen each meeting in ``ns.meetings``; write rows to ``ns.out`` after every meeting.
+
+    The cap covers these meetings in total, like ``audio_extract``: what earlier runs paid or may have paid for them
+    (saved rows, leftover reservations) counts first, so a rerun never pays for them again out of the same cap.
 
     Exit codes: 0 every meeting screened; 2 stopped at the cap with meetings left (they are not in the output)."""
     meetings = json.loads(Path(ns.meetings).read_text())
@@ -576,7 +622,12 @@ def run(
         count_client = anthropic.Anthropic(max_retries=2)  # counting tokens is free
     count_client = count_client or client
     rows: list[dict[str, Any]] = []
-    spent = 0.0
+    spent = spent_on_disk(ids, ns.model)
+    if spent:
+        logger.info(
+            "${:.4f} already spent or reserved on these meetings counts against the cap",
+            spent,
+        )
     out = Path(ns.out)
     for n, vid in enumerate(ids, 1):
         try:
@@ -607,7 +658,7 @@ def run(
         )
     skipped = sum(1 for r in rows if r["decision"] == "skip")
     logger.success(
-        "Screen: {} read, {} skip of {} for ${:.4f}",
+        "Screen: {} read, {} skip of {}; ${:.4f} spent on these meetings in total",
         len(rows) - skipped,
         skipped,
         len(rows),
@@ -631,7 +682,8 @@ def main(argv: list[str] | None = None) -> int:
         "--cap-usd",
         type=float,
         required=True,
-        help="most the run may spend, worst case reserved per call",
+        help="most these meetings may cost in total (earlier runs' saved rows and reservations count), worst case "
+        "reserved per call",
     )
     ap.add_argument("--model", default=DEFAULT_MODEL)
     ap.add_argument("--effort", default="low")

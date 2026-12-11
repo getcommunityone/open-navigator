@@ -113,7 +113,7 @@ def test_an_invented_quote_is_not_kept_but_still_reads(env):
     assert row["decision"] == "read" and row["topics"] == [] and row["unverified"]
 
 
-def test_unknown_topic_is_ignored(env):
+def test_unknown_topic_still_reads(env):
     reply = json.dumps(
         {
             "topics": [
@@ -126,7 +126,9 @@ def test_unknown_topic_is_ignored(env):
             ]
         }
     )
-    assert run_one(fake_client([reply]))["decision"] == "skip"
+    row = run_one(fake_client([reply]))
+    assert row["decision"] == "read" and row["topics"] == []
+    assert row["unverified"][0]["topic_id"] == "pickleball"
 
 
 def test_no_captions_reads_without_a_call():
@@ -208,3 +210,117 @@ def test_parse_stamp():
         and ts.parse_stamp("[12:34]") == 754
         and ts.parse_stamp("x") is None
     )
+
+
+# --- Review fixes (PR #3142) ------------------------------------------------------------------------------------------
+
+
+class NoUsage:
+    input_tokens = None
+    output_tokens = None
+
+
+def test_a_reply_with_no_usage_is_counted_at_its_worst_case(env):
+    client = fake_client(['{"topics": []}'])
+    real_stream = client.messages.stream
+
+    def stream(**kw):
+        s = real_stream(**kw)
+        msg = s.get_final_message()
+        msg.usage = NoUsage()
+        s.get_final_message = lambda: msg
+        return s
+
+    client.messages.stream = stream
+    row = run_one(client)
+    from llm.claude import meeting_pass2 as p2
+
+    worst_one = p2.estimate_usd(
+        ts.DEFAULT_MODEL,
+        3000,
+        output_tokens=ts.MAX_OUTPUT_TOKENS,
+        cache_write_tokens=min(3000, len(ts.build_system()) // 2),
+    )
+    assert row["cost_usd"] == pytest.approx(worst_one) and row["cost_usd"] > 0
+
+
+def refusing_client(status=529):
+    import anthropic
+    import httpx
+
+    client = fake_client(['{"topics": []}'])
+
+    def stream(**kw):
+        client.sent.append(kw)
+        req = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
+        raise anthropic.APIStatusError(
+            "overloaded", response=httpx.Response(status, request=req), body=None
+        )
+
+    client.messages.stream = stream
+    return client
+
+
+def test_a_refused_call_reads_is_free_and_is_not_saved(env, monkeypatch):
+    monkeypatch.setattr(ae, "CLAUDE_RETRY_WAIT_S", 0)
+    client = refusing_client()
+    row = run_one(client)
+    assert row["decision"] == "read" and row["cost_usd"] == 0 and row["note"]
+    assert len(client.sent) == 1 + ae.CLAUDE_RETRIES
+    assert not list(env.glob("*/*-row.json")) and not list(env.glob("*/*-pending.json"))
+    # a rerun screens it instead of reusing the `read`
+    again = run_one(fake_client(['{"topics": []}']))
+    assert again["decision"] == "skip"
+
+
+def test_a_failed_call_whose_text_parses_still_reads(env):
+    from llm.claude.text_client import ClaudeTruncatedError
+
+    client = fake_client(['{"topics": []}'])
+    real_stream = client.messages.stream
+
+    def stream(**kw):
+        s = real_stream(**kw)
+        msg = s.get_final_message()
+        msg.stop_reason = "max_tokens"
+        s.get_final_message = lambda: msg
+        return s
+
+    client.messages.stream = stream
+    assert ClaudeTruncatedError  # the client raises it on max_tokens
+    row = run_one(client)
+    assert row["decision"] == "read" and row["note"] and row["cost_usd"] > 0
+
+
+def test_cap_counts_saved_rows_and_leftover_reservations(env, tmp_path):
+    vid_dir = ae._cache_dir("a")
+    (vid_dir / f"{ts.PROMPT_VERSION}-{ts.DEFAULT_MODEL}-row.json").write_text(
+        json.dumps({"video_id": "a", "decision": "read", "topics": [], "cost_usd": 0.3})
+    )
+    stale = ae._cache_dir("b") / f"{ts.PROMPT_VERSION}-20261210T000000Z-pending.json"
+    stale.write_text(
+        json.dumps({"worst_usd_per_request": 0.2, "requests": 1, "paid_usd": 0.1})
+    )
+    assert ts.spent_on_disk(["a", "b"], ts.DEFAULT_MODEL) == pytest.approx(0.6)
+
+    meetings = tmp_path / "m.json"
+    meetings.write_text(json.dumps(["a", "b"]))
+    ns = SimpleNamespace(
+        meetings=str(meetings),
+        out=str(tmp_path / "out.json"),
+        cap_usd=0.6,
+        model=ts.DEFAULT_MODEL,
+        effort="low",
+    )
+    client = fake_client(['{"topics": []}'])
+    code = ts.run(
+        ns, client=client, count_client=client, cues_by_video={"a": CUES, "b": CUES}
+    )
+    # "a" is reused for free; "b" would pass the cap with $0.60 already on disk, so nothing is sent
+    assert code == 2 and client.sent == []
+
+
+def test_an_unreadable_reservation_stops_the_run(env):
+    (ae._cache_dir("a") / f"{ts.PROMPT_VERSION}-x-pending.json").write_text("{not json")
+    with pytest.raises(RuntimeError, match="unreadable pending"):
+        ts.spent_on_disk(["a"], ts.DEFAULT_MODEL)

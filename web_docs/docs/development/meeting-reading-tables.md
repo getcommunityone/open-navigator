@@ -90,7 +90,11 @@ passing mention and a one-line vote look alike in phrase hits). The Haiku screen
 meetings the free gate keeps, and send only its `read` rows to `audio_extract batch`. A Haiku read costs about
 a tenth of a cent to a cent and a half a meeting, against about $0.08 for a Gemini transcript. The cap is enforced like
 `audio_extract`: the worst case of each call is reserved on disk and checked against `--cap-usd` before it is sent, the
-spend goes to `record_llm_call`, and the instructions are a cached prefix. A saved row is reused on a rerun.
+spend goes to `record_llm_call`, and the instructions are a cached prefix. The cap covers the listed meetings in total:
+what earlier runs paid for them (saved rows) or may have paid (a reservation left by a crash) counts first, and an
+attempt with no usage is counted at its worst case. A saved row is reused on a rerun for free. A call the API refused
+(not billed) is not saved, so a rerun screens that meeting. A failed call, or a yes on a topic id the code doesn't
+know, gives `read`, never `skip`.
 
 Measured on the 60 meetings already read (truth: their Pass 2 report has an item, side or vote on a Tier 1 topic; 50 have
 content, 46 of them sides or votes): it flagged all 50 (recall 100%, including all 46 with sides or votes). It skipped 3
