@@ -45,7 +45,7 @@ Then say "next website batch" in a Claude Code session. The loop:
 
 1. `lookup_next_batch`: Claude shows the batch number, its places and the **Google AI Mode link**.
 2. You open the link, copy Google's whole answer and paste it into the chat.
-3. `lookup_submit_answer`: Claude stores the paste and runs the same checks as the page, several sites at once, which takes seconds for a
+3. `lookup_submit_answer`: Claude stores the paste and runs the same checks as the page, up to 8 sites at once rather than one by one, for a
    batch. It reports each place: verified, blank, unreachable, bot check, or rejected with the reason.
 4. `lookup_review_queue` and `lookup_record_reviews`: Claude reviews the sites that passed, marking each official,
    not official or unsure with a reason.
