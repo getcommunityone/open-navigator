@@ -35,7 +35,9 @@ A share is only shown when both sides rest on enough meetings. Otherwise a singl
   `api/routes/topic_timeline.py`);
 - at least `MIN_TOPIC_MEETINGS` (3) meetings on the topic across the two periods.
 
-A row below them is listed as not comparable, never shown as a trend.
+A row below them is listed as not comparable, never shown as a trend. The same minimums hold for places compared on a
+map: a state or county with fewer than 20 recorded meetings or fewer than 3 on the topic is left plain, and its hover says
+it is too few to compare (#3202).
 
 ## Where each feature stands
 
@@ -45,6 +47,7 @@ A row below them is listed as not comparable, never shown as a trend.
 | Topic timeline and dumbbell ([story charts](story-charts-timeline-dumbbell.md)) | The same share, per year, state or government | Follows the rule |
 | Story captions, "where it is rising" (`/api/topics/{slug}/caption-facts`) | The same share | Follows the rule |
 | Trending terms, "rising" ([trending terms](trending-terms-and-hot-words.md)) | Rise in the share of recorded meetings that say the term (`trending_term.share_a`, `share_b`) | Follows the rule |
+| Topic maps' meetings shading, home and story ([map colour rule](map-colour-rule.md), #3202) | `topic_meeting_year` ÷ `recorded_meeting_year` per state or county, all years, same governments; plain below the minimums | Follows the rule |
 | Mentions per meeting | Not measured yet; `n_keyword_hits` counts distinct phrases, not mentions | #2559 |
 
 ## For new work

@@ -32,4 +32,11 @@ describe('newsToCardFields (#1941)', () => {
     expect(newsToCardFields({ title: 'T', url: 'javascript:alert(1)' }).external).toBe(false)
     expect(newsToCardFields({ title: 'T', url: '/meetings/1' }).url).toBeUndefined()
   })
+
+  it('says a pasted story\'s link is a search for the headline, not the article (#3199)', () => {
+    const f = newsToCardFields({ ...row, url: 'https://www.google.com/search?q=%22x%22', metadata: { ...row.metadata, url_kind: 'search' } })
+    expect(f.searchLink).toBe(true)
+    expect(f.juris).toBe('Example Times · Tuscaloosa · opens a search for the headline')
+    expect(newsToCardFields(row).searchLink).toBe(false)
+  })
 })

@@ -1,0 +1,33 @@
+version: 2
+
+sources:
+  - name: bronze
+    schema: bronze
+    tables:
+      - name: bronze_news_paste
+        description: >
+          Google News result pages a person copied and pasted on /admin/news-refresh (#3199), one row per paste, kept
+          whole: who pasted (the admin's user id), when, the topic and state, the search typed and the raw text.
+          Written by the admin API (ingestion.news.paste_store). We never fetch Google.
+        columns:
+          - name: paste_id
+            description: "Primary key."
+            tests: [unique, not_null]
+      - name: bronze_news_paste_story
+        description: >
+          One row per story the person kept from a paste (#3199). paste_story_id = md5(topic | publisher | headline),
+          both normalised, so the same story pasted again is not a second row. story_at is counted back from the paste
+          for a relative age (precision 'about') or the printed day (precision 'day'); null when the paste was cut off.
+          url is a search for the exact headline (url_kind 'search'), never the article.
+        columns:
+          - name: paste_story_id
+            description: "Primary key."
+            tests: [unique, not_null]
+          - name: paste_id
+            description: "FK to bronze_news_paste."
+            tests:
+              - not_null
+              - relationships:
+                  arguments:
+                    to: source('bronze', 'bronze_news_paste')
+                    field: paste_id

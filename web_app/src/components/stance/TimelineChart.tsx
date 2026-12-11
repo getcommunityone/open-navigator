@@ -4,6 +4,7 @@ import { internalMeetingUrl } from '../../lib/meetingHref'
 import { createPortal } from 'react-dom'
 import { useQuery } from '@tanstack/react-query'
 import { pickDisplay } from '../../utils/displayFit'
+import { canonicalScopeCity } from '../../utils/dataStory'
 import { fetchTopicTimeline, type TimelineMilestone, type TopicTimelineResponse } from '../../api/topicTimeline'
 import {
   boxUnit,
@@ -72,6 +73,16 @@ export function useTopicTimeline(topic: string, stateCode?: string, city?: strin
     staleTime: 5 * 60_000,
     retry: 1,
   })
+}
+
+/**
+ * The city a story's scope label names (#2175): the timeline response's canonical `scope.city` once it arrives, the city
+ * asked before that. The same query (and cache entry) the Meetings screen's timeline reads; only asked at city scope.
+ */
+export function useScopeCityLabel(topic: string, stateCode?: string | null, city?: string | null): string | null {
+  const st = stateCode ?? undefined
+  const q = useTopicTimeline(topic, st, city, Boolean(st && city))
+  return canonicalScopeCity(city, st, q.data)
 }
 
 function prettyDate(iso: string): string {

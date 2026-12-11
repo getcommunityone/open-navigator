@@ -214,7 +214,9 @@ def test_yoy_states_and_places_read_the_same_source_and_agree(monkeypatch):
 
         async def fetch(self, sql: str, *params: Any):
             self.queries.append(sql)
-            if "recorded_meeting_year" in sql:
+            if "recorded_meeting_year" in sql and "GROUP BY r.state_code" in sql:
+                return [{"state_code": "FL", "recorded_meetings": 900}]  # #3202: the state's denominator
+            if "recorded_meeting_year" in sql and "j_cand" not in sql:
                 return [
                     {
                         "topic_id": 100015,
@@ -398,3 +400,86 @@ def test_missing_comment_mart_keeps_the_meetings_map_2961(get):
     body = r.json()
     assert body["available"] is True and all(p["comments"] == 0 for p in body["by_place"])
     assert sum(p["meetings"] for p in body["by_place"]) == 12
+
+
+# --- #3202: the share's denominator (recorded meetings per government, and per state). Stand-in rows, not warehouse figures.
+
+
+class _RecordedConn(_Conn):
+    """The places query with recorded meetings: every row carries recorded_meetings; a government with none on the topic
+    comes back with meetings 0. ``recorded_missing`` makes recorded_meeting_year unreadable."""
+
+    def __init__(self, total: int, rows: list[dict[str, Any]], recorded_missing: bool = False):
+        super().__init__(total, rows)
+        self.recorded_missing = recorded_missing
+
+    async def fetch(self, sql: str, *params: Any):
+        if "recorded_meeting_year" in sql:
+            self.calls.append(sql)
+            if self.recorded_missing:
+                raise asyncpg.exceptions.UndefinedTableError('relation "recorded_meeting_year" does not exist')
+            return self.rows or []
+        return await super().fetch(sql, *params)
+
+
+def test_places_carry_recorded_meetings_and_every_recorded_government_3202(get):
+    rows = [
+        {**_row("c1", "city", 9, geoid="0177256", lat=33.2, lon=-87.5), "recorded_meetings": 120},
+        {**_row("k1", "county", 2, geoid="01125"), "recorded_meetings": 40},
+        # Recorded meetings, none on the topic: in the denominator, never a place on the map.
+        {**_row("c9", "city", 0, geoid="0100009", lat=33.1, lon=-87.4), "recorded_meetings": 60},
+    ]
+    conn = _RecordedConn(11, rows)
+    conn.crosswalk = [{"geoid": "0177256", "county_fips": "01125"}, {"geoid": "0100009", "county_fips": "01125"}]
+    body = get(conn, 100145, {"state": "AL"}).json()
+    assert [p["jurisdiction_id"] for p in body["by_place"]] == ["c1", "k1"]
+    assert {p["jurisdiction_id"]: p["recorded_meetings"] for p in body["by_place"]} == {"c1": 120, "k1": 40}
+    rec = {r["jurisdiction_id"]: r for r in body["recorded_places"]}
+    assert set(rec) == {"c1", "k1", "c9"}
+    assert rec["c9"]["meetings"] == 0 and rec["c9"]["recorded_meetings"] == 60 and rec["c9"]["county_geoid"] == "01125"
+    # Numerator and denominator are the same governments: the county's share is 11 / 220.
+    assert sum(r["meetings"] for r in rec.values()) == 11 and sum(r["recorded_meetings"] for r in rec.values()) == 220
+    assert body["unplaced_meetings"] == 0
+    assert any("recorded_meeting_year" in s for s in conn.calls)
+
+
+def test_missing_recorded_mart_serves_places_without_a_share_3202(get):
+    conn = _RecordedConn(12, ROWS, recorded_missing=True)
+    body = get(conn, 100145, {"state": "AL"}).json()
+    assert body["available"] is True and len(body["by_place"]) == 3
+    assert body["recorded_places"] is None and all(p["recorded_meetings"] is None for p in body["by_place"])
+
+
+def test_states_carry_recorded_meetings_only_from_topic_meeting_year_3202(monkeypatch):
+    class _StatesConn:
+        def __init__(self, yoy: bool):
+            self.yoy = yoy
+
+        async def fetch(self, sql: str, *params: Any):
+            if "recorded_meeting_year" in sql:
+                return [{"state_code": "AL", "recorded_meetings": 10388}, {"state_code": "CA", "recorded_meetings": 42832}]
+            if "topic_meeting_year" in sql:
+                return [{"state_code": "AL", "state": "Alabama", "meetings": 479, "from_topic_meeting_year": True}] if self.yoy else []
+            if "topic_transcript_link" in sql:
+                return [{"state_code": "AL", "state": "Alabama", "meetings": 470}]
+            return []
+
+    def run(conn: Any) -> dict[str, Any]:
+        async def pool():
+            return _Pool(conn)
+
+        monkeypatch.setattr(topics, "get_db_pool", pool)
+        app = FastAPI()
+        app.include_router(topics.router)
+
+        async def go():
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
+                return await c.get("/api/topics/100145/states", params={"quotes_per_state": 0})
+
+        r = asyncio.run(go())
+        assert r.status_code == 200, r.text
+        return r.json()
+
+    assert run(_StatesConn(True))["states"] == [{"state_code": "AL", "state": "Alabama", "meetings": 479, "recorded_meetings": 10388}]
+    # A fallback count from another catalog is never divided by recorded_meeting_year.
+    assert run(_StatesConn(False))["states"][0]["recorded_meetings"] is None

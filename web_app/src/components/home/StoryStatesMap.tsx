@@ -56,15 +56,17 @@ import { useFingerPress } from '../../hooks/useFingerPress'
 import { isCurrentPage } from '../../utils/currentPage'
 import { useMapKeyboard, westToEast } from '../../hooks/useMapKeyboard'
 import { STANCE_ORDER, bandSides, speakersOf, stanceCount, type Stance, type StanceCounts } from '../../utils/boxSplit'
-import { preferSpoken, quoteForTile, sameQuoteRun } from './quoteForTile'
+import { preferSpoken, quoteForTile, quoteRun, sameQuoteRun } from './quoteForTile'
+import MapQuoteControls, { pointInWrap, useCardSound, useRestedPlace, type Point } from './MapQuoteControls'
 import { layoutHoverBadge } from '../../utils/mapHoverBadge'
 import { missingLegend, SPLIT_NOTE, type TopicPositions } from '../../utils/topicPositions'
 import { pickInsight, type InsightInput } from '../../utils/chartInsight'
 import { officialsMeetingsFor } from './officialsCount'
+import type { LayerPaint } from './compareLayers'
 import ChartFrame, { Swatch, type LegendItem } from '../chart/ChartFrame'
 import { splitCountyKey, withNoSideMeetings } from '../stance/countyMapKey'
-import { meetingsNoSideKey, noSideCountyFill } from './shapeMeasure'
-import { readsDrawnKey } from './questionReads'
+import { MEETINGS_NONE, areaShare, meetingsNoSideKey, noSideCountyFill, shareFill, shareKey, shareLine, shareScale, sharesServed } from './shapeMeasure'
+import { readsDrawnKey, type SidesKpi } from './questionReads'
 import { cardCountsLine, stateCountsLine } from './stateCountsLine'
 import { coverageCase, coverageCaseLine } from '../../utils/coverageCase'
 import { useStateCoverage } from '../../hooks/useStateCoverage'
@@ -79,6 +81,8 @@ export interface StateMarker {
   state_code: string
   state?: string | null
   meetings: number
+  /** #3202: the state's recorded meetings, all years (the share's denominator); null or absent when not served. */
+  recorded_meetings?: number | null
   /** #1603: filtered per-state official-action counts from meeting-mentions `by_state` (same site/strength filter as `meetings`). */
   official_action_for_meetings?: number | null
   official_action_against_meetings?: number | null
@@ -200,6 +204,9 @@ interface Props {
   /** #3077: the colours come from the checked Claude meeting reads: a state with no side shades by its meetings (the
    *  no-side ramp), and the key names only the colours drawn. */
   readsMode?: boolean
+  /** #3195: a Compare layer other than Public comments (Official votes, Officials vs. public): each state's colour and the key
+   *  come from it, never a side. */
+  layerPaint?: LayerPaint | null
   /** What the map is filtered to and why (#2038), shown in "How to read this map". */
   readingNotes?: ReactNode
   /** When the title may say "hates" / "loves" (#1711, `strongVerbNote(topicKey)`); shown in the method note. Absent: no such verbs. */
@@ -209,6 +216,8 @@ interface Props {
   cardSlot?: HTMLElement | null
   /** #3107: the home page's left panel top: the count title shows there on a wide screen, and the map keeps it for screen readers. */
   kpiSlot?: HTMLElement | null
+  /** #3179: the sides row under the counts in `kpiSlot`: the national totals, or the hovered state's (null: none drawn). */
+  sides?: ((code: string | null, name: string | null) => SidesKpi | null) | null
   /**
    * Zoom to one state (#1285): the place the story speaks for is a state or a city in it. Only that state is drawn, on a
    * finer grid; `pin` marks the asked city at its real coordinates, and `note` says why there is no pin.
@@ -419,7 +428,7 @@ const StateBox = memo(function StateBox(p: StateBoxProps) {
   )
 })
 
-export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, stanceLoading = false, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, positionReading = null, compareControl = null, readsMode = false, survey = null, readingNotes = null, strongVerbNote = null, cardSlot: cardSlotProp = null, kpiSlot = null, zoom = null, insightExtras, officialsTotal, siteLayer = false, shelterLayer = false, jobLayer = false, cameraLayer = false, healthLayer = false, onMapState, plainDrill = false, onStateHover, phoneTitleHidden = false }: Props) {
+export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, stanceLoading = false, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, positionReading = null, compareControl = null, readsMode = false, layerPaint = null, survey = null, readingNotes = null, strongVerbNote = null, cardSlot: cardSlotProp = null, kpiSlot = null, sides = null, zoom = null, insightExtras, officialsTotal, siteLayer = false, shelterLayer = false, jobLayer = false, cameraLayer = false, healthLayer = false, onMapState, plainDrill = false, onStateHover, phoneTitleHidden = false }: Props) {
   // The home page's place for the card, else a story screen's (#1768).
   const cardSlot = useMapCardSlot(cardSlotProp)
   const byMeetings = stanceUnit === 'meetings'
@@ -455,6 +464,12 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
     )
   const mapWrapRef = useRef<HTMLDivElement>(null)
   const [hover, setHover] = useState<number | null>(null)
+  // #3197: the quote the reader stepped to with the pill, for one state; the last quote each state showed.
+  const [picked, setPicked] = useState<{ code: string; i: number } | null>(null)
+  const lastShown = useRef(new Map<string, number>())
+  const svgRef = useRef<SVGSVGElement>(null)
+  const mapBoxRef = useRef<HTMLDivElement>(null)
+  const [sound, toggleSound] = useCardSound()
   const siteCard = useSiteCard()
   // Leaving the map hides the card after a moment, so the mouse can cross to the card (in the home page's text column,
   // #1277) and click its link; entering the map or the card again keeps it.
@@ -596,6 +611,11 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   const pointedCode = plainDrill && hover != null ? boxes?.[hover]?.code ?? null : null
   usePublishHoverPlace(pointedCode ? { kind: 'state', code: pointedCode, name: STATE_CODE_TO_NAME[pointedCode] ?? pointedCode } : null)
 
+  // #3197: the state the map's quote controls sit under (rested on 250 ms); a hook, so above the loading returns.
+  // #3221: and the card sits beside where the pointer rested on it, so the pointer's last position is kept in a ref.
+  const pointerRef = useRef<Point | null>(null)
+  const { rested: restedCode, anchor: restedAnchor, hold: holdRested } = useRestedPlace(hover != null ? boxes?.[hover]?.code ?? null : null, 250, () => pointerRef.current)
+
   // #2518: the phone's "States that are small on this map" control is not drawn (the key and the data table are enough).
 
   // Loading (#1328): the map's own box and a quiet shimmer, no caption or counts; a failure says so with Try again.
@@ -638,14 +658,20 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
     : []
   const sidedCodes = new Set((boxes ?? []).filter((b) => b.code && (b.side === 'for' || b.side === 'against')).map((b) => b.code!))
   const maxNoSide = Math.max(0, ...byState.filter((s) => !sidedCodes.has(s.state_code)).map((s) => s.meetings))
+  // #3202: a state with no side shades by the share of its recorded meetings on the topic, never its raw count.
+  const noSideShares = new Map(byState.filter((s) => !sidedCodes.has(s.state_code)).map((s) => [s.state_code, areaShare(s.meetings, s.recorded_meetings)] as const))
+  const shareOn = readsMode && sharesServed(noSideShares.values())
+  const noSideScale = shareOn ? shareScale(noSideShares.values()) : null
   const colorOf = (b: Box): string => {
     if (!b.code) return BOX_COLORS.none
     if (showSites) return HOUSE_THEME.neutral
+    // #3195: under Official votes or Officials vs. public a state is the layer's colour, else the plain grey.
+    if (layerPaint) return layerPaint.fills.get(b.code) ?? BOX_COLORS.none
     if (b.notChecked) return NOT_CHECKED.fill
     if (b.side) return b.side === 'for' || b.side === 'against' ? readingColor(b.side, b.thin === true, restrict) : BOX_COLORS[b.side]
     const n = meetings.get(b.code) ?? 0
     // #3077: with the reads, a state whose public took no side shades by its meetings, light to dark (#2952's ramp).
-    if (n > 0 && readsMode) return noSideCountyFill(n, maxNoSide)
+    if (n > 0 && readsMode) return shareOn ? shareFill(noSideShares.get(b.code), noSideScale) : noSideCountyFill(n, maxNoSide)
     if (n > 0 && hasStance && b.official) return OFFICIAL_COLORS[b.official]
     // #2635: under a reading the key names one grey, "Unknown", so a state with no reading of its own is that one grey,
     // never a darker-by-meetings shade the key can't explain. Without a reading the ramp and its "darker = more meetings" key stay.
@@ -683,7 +709,11 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   // The card (#1277, #2610): a state's tiles, west to east, are divided among its real passages in contiguous runs, so
   // moving across the state moves through its quotes, a small move keeps the recording playing, and the same tile always
   // shows the same quote. Desktop only.
-  const quote = !touch && shown && shownCode ? quoteForTile(preferSpoken(quotes?.get(shownCode) ?? []), shown.rank, shown.stateCount) : undefined
+  // #3197: Previous and Next on the map step through the state's quotes; a tile still opens on its own quote first.
+  const shownList = !touch && shownCode ? preferSpoken(quotes?.get(shownCode) ?? []) : []
+  const shownIdx = shown && shownCode ? (picked?.code === shownCode ? Math.min(picked.i, Math.max(0, shownList.length - 1)) : quoteRun(shownList.length, shown.rank, shown.stateCount)) : 0
+  const quote = !touch && shown && shownCode ? (picked?.code === shownCode ? shownList[shownIdx] : quoteForTile(shownList, shown.rank, shown.stateCount)) : undefined
+  if (shownCode && quote) lastShown.current.set(shownCode, shownIdx)
   const shownFeat = shownCode ? grid.feats.find((f) => STATE_FIPS_TO_CODE[f.id] === shownCode) : undefined
   // Autoplay only for the mouse, and not for a reader who asked for less motion or data: then the still image and a play button.
   const inlineVideo = keyNav.keyed || prefersStillMedia() ? 'click' : 'autoplay'
@@ -700,7 +730,12 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
     missing: hasStance ? (byMeetings ? noReading : 'no side known') : null,
     lean: hasStance ? leanLine(stanceBy.get(code)) : null,
   })
-  const countsFor = (code: string) => coverageCaseLine(stateName(code), caseOf(code), recorded.get(code), subject) ?? stateCountsLine(countsOf(code))
+  const shareFor = (code: string) => {
+    const sh = shareOn && (meetings.get(code) ?? 0) > 0 ? noSideShares.get(code) : undefined
+    const line = sh ? shareLine(sh, subject) : null
+    return line ? `${stateName(code)}: ${line}` : null
+  }
+  const countsFor = (code: string) => shareFor(code) ?? coverageCaseLine(stateName(code), caseOf(code), recorded.get(code), subject) ?? stateCountsLine(countsOf(code))
   const shownMeetings = shownCode ? meetings.get(shownCode) ?? 0 : 0
   const shownCounts = shownCode ? countsFor(shownCode) : null
   // The card's own line: nothing when the state has no counted meeting, even if it has a quote.
@@ -715,7 +750,9 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   // Desktop hover drill-down pill anchored right beside the hovered state (#1360) so clicking to drill down is unmistakable.
   // Not on one state's outline (#1811): the map is that state, and the card and the line under it offer the same click.
   const drillCueLabel = !touch && !grid.zoomed && shownCode && shownFeat && !shownIsHere ? `${stateName(shownCode)} · Click to drill down →` : null
-  const drillCue = drillCueLabel && shownFeat ? layoutHoverBadge(shownFeat.bbox, vbTuple, drillCueLabel, grid.step) : null
+  // #3221: in the page's slot (desktop) the drill-down line lives in the hover card beside the pointer, not as a badge on the map.
+  const cueInCard = cardSlot && !touch
+  const drillCue = drillCueLabel && shownFeat && !cueInCard ? layoutHoverBadge(shownFeat.bbox, vbTuple, drillCueLabel, grid.step) : null
 
   const summary =
     `Map of the United States drawn as small boxes in each state's shape. ${plural(withMeetings, 'state has', 'states have')} at least one meeting where ${subject} came up.` +
@@ -781,6 +818,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
           videoId={resolveVideoId(quote.videoId, quote.url)}
           startSeconds={quote.startSeconds ?? startFromUrl(quote.url)}
           url={quote.url}
+          sound={sound}
         >
           {opener}
         </QuoteCard>
@@ -791,6 +829,42 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
         </QuoteCard>
       )
     ) : null
+  // #3197 (owner): Previous, Next and sound sit on the map under the state the card plays (the drill cue is above it), not
+  // in the left column. The pill follows the state rested on for 250 ms; the pointer on it brings the card back to that
+  // state, on the quote it was showing, so a state crossed on the way never takes the card. Home page (the slot) only.
+  const pillFeat = cardSlot && !touch && card && restedCode ? grid.feats.find((f) => STATE_FIPS_TO_CODE[f.id] === restedCode) : undefined
+  const restedList = restedCode ? preferSpoken(quotes?.get(restedCode) ?? []) : []
+  const restedIdx = restedCode ? (picked?.code === restedCode ? picked.i : lastShown.current.get(restedCode) ?? 0) : 0
+  const restedHasVideo = Boolean(restedList[restedIdx] && resolveVideoId(restedList[restedIdx]!.videoId, restedList[restedIdx]!.url))
+  // #3221: the card's drill line names the rested state (the card follows it), with the same wording the badge had.
+  const restedDrill = pillFeat && restedCode && !grid.zoomed && !(!onMapState && isCurrentPage(href(restedCode), location.pathname, location.search))
+  const restedDrillLabel = restedDrill ? `${stateName(restedCode!)} · Click to drill down` : null
+  const quotePill = pillFeat && restedCode && (restedList.length > 0 || restedDrillLabel) ? (
+    <MapQuoteControls
+      wrapRef={mapBoxRef}
+      anchor={restedAnchor}
+      drillLabel={restedDrillLabel}
+      onDrill={() => {
+        const i = firstBox.get(restedCode)
+        if (i != null) onBox(i)
+      }}
+      step={restedIdx}
+      total={restedList.length}
+      onStep={(i) => setPicked({ code: restedCode, i })}
+      sound={sound}
+      onSound={toggleSound}
+      showSound={inlineVideo === 'autoplay' && restedHasVideo}
+      placeName={stateName(restedCode)}
+      onHold={() => {
+        keepCard()
+        holdRested()
+        if (shownCode !== restedCode) {
+          setPicked((p) => (p?.code === restedCode ? p : { code: restedCode, i: lastShown.current.get(restedCode) ?? 0 }))
+          setHover(firstBox.get(restedCode) ?? null)
+        }
+      }}
+    />
+  ) : null
   const quoteCardShown = card && (
     <div className="map-hover-wrap" onMouseEnter={keepCard} onMouseLeave={hideSoon}>
       {card}
@@ -920,7 +994,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   // "How to read this map"; it stays in the key when it is the map's only colour scale.
   const anySide = Boolean(positionReading) || (hasStance && split.length > 0) || (hasLean && leanStates.length > 0)
   // #3077: the reads' key: the side rows only where drawn, and the no-side meetings ramp in place of "Unknown".
-  const readsKey = readsMode && !showSites ? withNoSideMeetings(splitCountyKey(readsDrawnKey(fullKey, new Set(boxes.map(colorOf)), restrict), true), meetingsNoSideKey(subject, maxNoSide)) : null
+  const readsKey = layerPaint && !showSites ? { key: layerPaint.legend, reading: [] as LegendItem[] } : readsMode && !showSites ? withNoSideMeetings(splitCountyKey(readsDrawnKey(fullKey, new Set(boxes.map(colorOf)), restrict), true), shareOn ? shareKey(subject, { plain: boxes.some((b) => colorOf(b) === MEETINGS_NONE) }) : meetingsNoSideKey(subject, maxNoSide)) : null
   const { key: legend, reading: readingKey } = readsKey ?? (siteBubblesOn ? { key: siteBubbles.length > 0 ? [jobLayer ? JOB_STATE_BUBBLE_KEY : shelterLayer ? SHELTER_STATE_BUBBLE_KEY : STATE_BUBBLE_KEY] : [], reading: [] as LegendItem[] } : showSites ? { key: [...siteKey(siteMarks.map((m) => m.site)), ...(siteMarks.length > 1 ? [jobLayer ? JOB_CLUSTER_KEY : shelterLayer ? SHELTER_CLUSTER_KEY : CLUSTER_KEY] : [])], reading: [] as LegendItem[] } : splitCountyKey(fullKey, anySide))
   // #2675: domestic violence shelters are never mapped or counted, and the layer says so.
   const layerLine = shelterLayer && showSites ? [layerNote(choice), SHELTER_PRIVACY_NOTE].filter(Boolean).join(' ') : layerNote(choice)
@@ -954,9 +1028,16 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
     >
       {/* #2706: the title takes the whole first row, so the layer toggle never jumps beside or under it as the hover title changes. */}
       <ChartFrame title={title} titleClassName={`basis-full min-w-0${kpisInColumn ? ' sr-only' : phoneTitleHidden ? ' max-md:sr-only' : ''}`} titleSupport={countTitle ? null : insight.support} caption={!showSites && insight.kind === 'none' && !positionReading?.question ? undefined : caption} legend={legend} controls={locationsOn && siteList.length > 0 ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations={jobLayer ? 'jobs' : shelterLayer ? 'shelters' : 'sites'} />}{!showSites && compareControl}</>) : cameraLayer ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="cameras" />}{compareControl}</>) : healthLayer ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="health" />}{compareControl}</>) : compareControl}>
-      <div style={{ position: 'relative' }}>
+      <div
+        ref={mapBoxRef}
+        style={{ position: 'relative' }}
+        onMouseMove={(e) => {
+          if (mapBoxRef.current) pointerRef.current = pointInWrap(mapBoxRef.current, e.clientX, e.clientY)
+        }}
+      >
       {keyNav.sr}
       <svg
+        ref={svgRef}
         viewBox={vb}
         className="block h-auto w-full"
         style={grid.zoomed ? { maxHeight: 'min(60vh, 520px)' } : gridPending ? { visibility: 'hidden' } : undefined}
@@ -1134,6 +1215,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
           </g>
         )}
       </svg>
+      {quotePill}
       {grid.zoomed && (
         <p className="mt-1 text-xs text-stone-600" data-zoom-note="">
           {`${stateName(zoom!.stateCode)}: ${plural(meetings.get(zoom!.stateCode) ?? 0, 'meeting', 'meetings')} on record. These meetings aren't mapped by county or town yet, so the state is drawn as its outline.`}
@@ -1144,7 +1226,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
       </div>
       </ChartFrame>
       {cardSlot && cardShown ? createPortal(cardShown, cardSlot) : null}
-      {kpisInColumn && countKpis && <MapKpisInColumn slot={kpiSlot} kpis={countKpis} subject={subjectPlural} />}
+      {kpisInColumn && countKpis && <MapKpisInColumn slot={kpiSlot} kpis={countKpis} subject={subjectPlural} sides={sides ? sides(hoverState, hoverState ? stateName(hoverState) : null) : null} />}
 
       {/* Not a live region: it changes on every pointer move. Keyboard and screen readers use the data table. */}
       {/* #2518: with nothing hovered the line (a count and a hover hint) is not drawn; the legend and the card say it. */}

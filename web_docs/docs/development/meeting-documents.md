@@ -55,6 +55,17 @@ python -m scrapers.platforms.doctext --platform granicus --min-interval 2
 Already-read documents are skipped, so a rerun resumes. Scanned rows can be read later with
 `python -m scrapers.meetings.doctext --state XX --ocr`.
 
+### Upcoming agendas are read again (#2026)
+
+An agenda is posted a few days before its meeting and is often amended at the same address. So a document of a
+meeting dated today or later is read again once its last read is 20 hours old (`REREAD_HOURS`, under a day so the
+next night's run always picks it up). Past meetings keep the skip-if-done rule. Each read stores what the server said
+about the file: `source_etag`, `source_last_modified` and `source_length` (nullable; rows read before #2026 have
+none), so a changed agenda can be seen in the table. The run logs how many documents of upcoming meetings it read.
+
+The nightly crawl reads the portals and then their documents every night (`.claude/commands/nightly-crawl.md`,
+step 1b, #3180).
+
 ## The table was lost and must be refilled
 
 `bronze.bronze_meeting_document_text` was lost in the 2026-11-30 bronze drop. Each reader recreates it from the

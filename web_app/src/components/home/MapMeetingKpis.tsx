@@ -1,4 +1,6 @@
 import { createPortal } from 'react-dom'
+import SidesKpiRow from './SidesKpiRow'
+import type { SidesKpi } from './questionReads'
 
 /**
  * #2716 (owner, 8 Dec 2026: the meeting counts "all up top and similar"): one pair of big numbers above every home topic map,
@@ -90,8 +92,20 @@ export default function MapMeetingKpis({ kpis, subject, variant = 'strip' }: { k
 
 /**
  * #3107: the pair in the home page's left panel (`kpiSlot`, above "What happens next"). The map keeps the same pair as its
- * ChartFrame title for screen readers, so this visible copy is hidden from them. No slot: nothing.
+ * ChartFrame title for screen readers, so this visible copy is hidden from them. No slot: nothing. #3179: the sides row
+ * (`SidesKpiRow`) follows, for the same place, when the map shows one question.
  */
-export function MapKpisInColumn({ slot, kpis, subject }: { slot: HTMLElement | null | undefined; kpis: MapKpis; subject: string }) {
-  return slot ? createPortal(<div aria-hidden="true" data-map-kpis-column=""><MapMeetingKpis kpis={kpis} subject={subject} variant="column" /></div>, slot) : null
+export function MapKpisInColumn({ slot, kpis, subject, sides = null }: { slot: HTMLElement | null | undefined; kpis: MapKpis; subject: string; sides?: SidesKpi | null }) {
+  return slot
+    ? createPortal(
+        <>
+          <div aria-hidden="true" data-map-kpis-column="">
+            <MapMeetingKpis kpis={kpis} subject={subject} variant="column" />
+          </div>
+          {/* #3179: the meetings where the public took a side, for the same place; null (All questions, not loaded): none. */}
+          <SidesKpiRow sides={sides} />
+        </>,
+        slot,
+      )
+    : null
 }

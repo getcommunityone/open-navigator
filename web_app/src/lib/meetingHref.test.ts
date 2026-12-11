@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { internalMeetingUrl, meetingPageHref } from './meetingHref'
+import { internalMeetingUrl, meetingPageHref, readMeetingHref } from './meetingHref'
 
 describe('meetingPageHref', () => {
   it('opens an analyzed meeting', () => expect(meetingPageHref({ meetingId: 12 })).toBe('/meetings/12'))
@@ -20,4 +20,15 @@ describe('internalMeetingUrl', () => {
   it('keeps the moment of a YouTube link', () =>
     expect(internalMeetingUrl('https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=61s')).toBe('/meetings/video/dQw4w9WgXcQ?t=61'))
   it('is undefined for nothing', () => expect(internalMeetingUrl(null)).toBeUndefined())
+})
+
+describe('readMeetingHref (#3217)', () => {
+  it('opens a YouTube read on the video page at its second', () =>
+    expect(readMeetingHref('AqiDrz7i1Mg', 4758)).toBe('/meetings/video/AqiDrz7i1Mg?t=4758'))
+  it('opens an Open Publica read on its own page, never the YouTube player', () =>
+    expect(readMeetingHref('openpublica:6a5d54cd439b9faf41408925', 120)).toBe('/meetings/openpublica/6a5d54cd439b9faf41408925?t=120'))
+  it('has nothing without an id', () => {
+    expect(readMeetingHref('  ', 5)).toBeNull()
+    expect(readMeetingHref('openpublica:', 5)).toBeNull()
+  })
 })

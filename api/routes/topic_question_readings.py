@@ -20,9 +20,22 @@ What the checked Claude meeting reads found on a topic's questions, per county o
     side or vote on it; #3157); ``meetings_found`` is every meeting found on the topic at all of the area's governments
     (our transcripts' ties plus the read meetings only Pass 2 found), so read is never more than found. The home map
     does not print ``meetings_found`` (#3176): its one count of meetings on the topic is ``topic_meeting_year``, the
-    card's and the map's (``/caption-facts``, ``/places``), so the screen never shows two totals. Votes
-    are on ``all`` only. Under ``all`` the questions point different ways (for one can be against another), so
-    ``sides_comparable`` is false and a map must not colour for or against from it.
+    card's and the map's (``/caption-facts``, ``/places``), so the screen never shows two totals. Under ``all`` the
+    questions point different ways (for one can be against another), so ``sides_comparable`` is false and a map must
+    not colour for or against from it.
+
+    Compare layers (#3195), from the same checked reads:
+
+    - ``votes_passed`` / ``votes_failed``: votes on agenda items Pass 2 filed under the topic (``meeting_reading_vote``
+      derived outcome, as ``topic_place_reading`` counts them). A vote is on an item, not on a question (Pass 2 ties
+      almost no item to a question), so the counts are the same whatever ``question`` is, and "passed" is never "for".
+      Each area carries its ``votes`` (item title, tally, result, the second it was taken), at most
+      ``VOTES_PER_AREA``. Movers are given only as a heard name (a bare speaker label such as ``S4`` is dropped).
+    - ``divergent_meetings``: meetings where the officials took only one side of the question shown and the public
+      only the other; ``same_side_meetings``: both took the same one side (and none diverged); ``both_sided_meetings``:
+      both took a side at all. Under ``all``, a meeting counts once, divergent on any question first. The officials'
+      sides are what they said (``meeting_reading_side``), never a vote. Each area carries ``divergence_quotes``: the
+      public's and the officials' quotes from its divergent meetings.
 
     Never Jev: nothing here reads the Jev readings (#3044). Built only from our own meetings. Counts belong to one load
     of the reads, not a period (CLAUDE.md, "Trends Are Shares"): they are never compared across places as a trend.
@@ -47,10 +60,13 @@ tracer = trace.get_tracer(__name__)
 ALL = "all"
 #: Quotes returned per area: the hover card steps through them.
 QUOTES_PER_AREA = 5
+#: Votes returned per area (#3195): the votes layer's hover card steps through them.
+VOTES_PER_AREA = 10
 
 _COUNT_FIELDS = (
     "meetings_read", "meetings_found", "public_for", "public_against", "public_both", "public_speakers_for",
-    "public_speakers_against", "official_speakers_for", "official_speakers_against",
+    "public_speakers_against", "official_speakers_for", "official_speakers_against", "divergent_meetings",
+    "same_side_meetings", "both_sided_meetings",
 )  # fmt: skip
 
 
@@ -71,6 +87,30 @@ class ReadQuote(BaseModel):
     speaker_group: str
     speaker_display: str | None = None
     quote: str
+    jurisdiction_name: str | None = None
+
+
+class ReadVote(BaseModel):
+    """One vote on an item of the topic (#3195), as the read heard it: the item, the tally (null when none was said),
+    the outcome and the second the vote was taken, so the meeting can be opened there."""
+
+    video_id: str
+    video_url: str | None = None
+    start_seconds: int | None = None
+    item_title: str | None = None
+    citation: str | None = None
+    ayes: int | None = None
+    nays: int | None = None
+    abstain: int | None = None
+    result: str | None = Field(
+        None,
+        description="The derived outcome: passed, failed, continued, tabled, withdrawn, no_vote or unclear.",
+    )
+    motion_by: str | None = Field(
+        None,
+        description="The mover as heard (officials in their role); a bare speaker label is left out.",
+    )
+    second_by: str | None = None
     jurisdiction_name: str | None = None
 
 
@@ -99,9 +139,23 @@ class ReadCounts(BaseModel):
     official_speakers_against: int = 0
     votes_passed: int | None = Field(
         None,
-        description="Votes on items of the topic that passed (all questions only).",
+        description="Votes on items of the topic that passed (the same for every question: a vote is on an item).",
     )
-    votes_failed: int | None = None
+    votes_failed: int | None = Field(
+        None, description="Votes on items of the topic that failed."
+    )
+    divergent_meetings: int = Field(
+        0,
+        description="Meetings where the officials took only one side of the question and the public only the other.",
+    )
+    same_side_meetings: int = Field(
+        0,
+        description="Meetings where the officials and the public took the same one side (none diverged).",
+    )
+    both_sided_meetings: int = Field(
+        0,
+        description="Meetings where the officials and the public both took a side on the question.",
+    )
 
 
 class ReadArea(ReadCounts):
@@ -115,6 +169,14 @@ class ReadArea(ReadCounts):
         description="Governments read here, most meetings read first.",
     )
     quotes: list[ReadQuote] = Field(default_factory=list)
+    votes: list[ReadVote] = Field(
+        default_factory=list,
+        description="The votes behind votes_passed / votes_failed (and any not decided), at most VOTES_PER_AREA.",
+    )
+    divergence_quotes: list[ReadQuote] = Field(
+        default_factory=list,
+        description="The public's and the officials' quotes from the area's divergent meetings.",
+    )
 
 
 class TopicQuestionReadings(BaseModel):
@@ -260,6 +322,124 @@ _QUOTES_SQL = (
 )
 
 
+# The governments the topic's reads cover, with the fields _AREA places them by.
+_READ_PLACES = """(
+    SELECT DISTINCT jurisdiction_id, jurisdiction_name, jurisdiction_type, geoid, state_code
+    FROM topic_place_reading WHERE topic_id = $1
+)"""
+
+# #3195: the votes on the topic's items in the scope, as topic_place_reading counts them (the latest read of a public
+# meeting at a placed government), at most VOTES_PER_AREA per area: decided votes first, then by meeting and second.
+# $1 topic_id, $2 state (or null).
+_VOTES_SQL = (
+    """
+    WITH v AS (
+        SELECT v.video_id, v.video_url, v.start_seconds, v.item_title, v.citation, v.ayes, v.nays, v.abstain,
+               v.derived_outcome AS result,
+               CASE WHEN v.motion_by ~* '^(s|speaker[ _]?)[0-9]+$' THEN NULL ELSE v.motion_by END AS motion_by,
+               CASE WHEN v.second_by ~* '^(s|speaker[ _]?)[0-9]+$' THEN NULL ELSE v.second_by END AS second_by,
+               r.jurisdiction_name,
+               """
+    + _AREA.format(a="r")
+    + """ AS area_id
+        FROM meeting_reading_vote v
+        JOIN meeting_reading m
+          ON m.video_id = v.video_id AND m.prompt_version = v.prompt_version AND m.is_public_meeting IS NOT FALSE
+        JOIN """
+    + _READ_PLACES
+    + """ r ON r.jurisdiction_id = v.jurisdiction_id
+        LEFT JOIN jurisdiction_county_crosswalk x ON x.geoid = r.geoid AND x.state_code = r.state_code
+        WHERE v.topic_id = $1 AND ($2::text IS NULL OR r.state_code = $2::text)
+          -- #3167: only topics Pass 2 asks questions about, as topic_place_reading counts votes
+          AND v.topic_id IN (SELECT topic_id FROM topic_question)
+    )
+    SELECT * FROM (
+        SELECT v.*, row_number() OVER (
+            PARTITION BY v.area_id
+            ORDER BY (v.result IN ('passed', 'failed')) DESC, v.video_id, v.start_seconds NULLS LAST
+        ) AS n
+        FROM v
+    ) t WHERE n <= """
+    + str(VOTES_PER_AREA)
+    + """
+"""
+)
+
+# #3195: per meeting and question, the sides the public and the officials took (said, not voted), on the question $3
+# (under all, any of the topic's questions, $4). Same read meetings as topic_place_reading counts.
+_MEETING_SIDES = (
+    """
+    WITH s AS (
+        SELECT s.video_id, s.prompt_version, s.proposition_slug, s.jurisdiction_id,
+               bool_or(s.speaker_group = 'public' AND s.side = 'for')       AS pf,
+               bool_or(s.speaker_group = 'public' AND s.side = 'against')   AS pa,
+               bool_or(s.speaker_group = 'official' AND s.side = 'for')     AS ofr,
+               bool_or(s.speaker_group = 'official' AND s.side = 'against') AS oa
+        FROM meeting_reading_side s
+        JOIN meeting_reading m
+          ON m.video_id = s.video_id AND m.prompt_version = s.prompt_version AND m.is_public_meeting IS NOT FALSE
+        WHERE s.side IN ('for', 'against') AND s.speaker_group IN ('public', 'official')
+          AND ($2::text IS NULL OR s.state_code = $2::text)
+          AND (s.proposition_slug = $3 OR ($3 = 'all' AND s.proposition_slug = ANY($4::text[])))
+        GROUP BY 1, 2, 3, 4
+    ),
+    q AS (
+        SELECT s.*,
+               (pf AND NOT pa AND oa AND NOT ofr) OR (pa AND NOT pf AND ofr AND NOT oa) AS divergent,
+               (pf AND NOT pa AND ofr AND NOT oa) OR (pa AND NOT pf AND oa AND NOT ofr) AS same,
+               (pf OR pa) AND (ofr OR oa)                                                 AS both_sided
+        FROM s
+    ),
+    placed AS (
+        SELECT q.*, r.jurisdiction_name, """
+    + _AREA.format(a="r")
+    + """ AS area_id
+        FROM q
+        JOIN """
+    + _READ_PLACES
+    + """ r ON r.jurisdiction_id = q.jurisdiction_id
+        LEFT JOIN jurisdiction_county_crosswalk x ON x.geoid = r.geoid AND x.state_code = r.state_code
+    )
+"""
+)
+
+_DIVERGENCE_SQL = (
+    _MEETING_SIDES
+    + """
+    , meeting AS (
+        SELECT area_id, video_id, bool_or(divergent) AS divergent, bool_or(same) AS same, bool_or(both_sided) AS both_sided
+        FROM placed GROUP BY 1, 2
+    )
+    SELECT area_id,
+           count(*) FILTER (WHERE divergent)::int                AS divergent_meetings,
+           count(*) FILTER (WHERE same AND NOT divergent)::int   AS same_side_meetings,
+           count(*) FILTER (WHERE both_sided)::int               AS both_sided_meetings
+    FROM meeting
+    GROUP BY 1
+"""
+)
+
+# The quotes behind divergent_meetings: the public's and the officials' sides on each divergent (meeting, question),
+# served text only, at most QUOTES_PER_AREA per area, ordered by meeting and second.
+_DIVERGENCE_QUOTES_SQL = (
+    _MEETING_SIDES
+    + """
+    SELECT * FROM (
+        SELECT s.video_id, s.video_url, s.start_seconds, s.proposition_slug, s.side, s.speaker_group,
+               s.speaker_display, s.quote_served AS quote, p.jurisdiction_name, p.area_id,
+               row_number() OVER (PARTITION BY p.area_id ORDER BY s.video_id, s.start_seconds NULLS LAST) AS n
+        FROM placed p
+        JOIN meeting_reading_side s
+          ON s.video_id = p.video_id AND s.prompt_version = p.prompt_version AND s.proposition_slug = p.proposition_slug
+        WHERE p.divergent AND s.side IN ('for', 'against') AND s.speaker_group IN ('public', 'official')
+          AND s.quote_served IS NOT NULL
+    ) t WHERE n <= """
+    + str(QUOTES_PER_AREA)
+    + """
+"""
+)
+
+
 def pick_question(
     asked: str | None, slugs: list[str], sided: dict[str, int]
 ) -> tuple[str, str]:
@@ -277,36 +457,46 @@ def pick_question(
     return ALL, "no_sides"
 
 
+def _quote(q: dict[str, Any]) -> ReadQuote:
+    return ReadQuote(**{k: q.get(k) for k in ReadQuote.model_fields})
+
+
 def shape_area(
-    row: dict[str, Any], quotes: list[dict[str, Any]], question: str
+    row: dict[str, Any],
+    quotes: list[dict[str, Any]],
+    votes: list[dict[str, Any]] | None = None,
+    divergence_quotes: list[dict[str, Any]] | None = None,
 ) -> ReadArea:
     counts = {f: int(row.get(f) or 0) for f in _COUNT_FIELDS}
-    votes = (
-        {
-            "votes_passed": row.get("votes_passed"),
-            "votes_failed": row.get("votes_failed"),
-        }
-        if question == ALL
-        else {}
-    )
+    # #3195: votes are on the topic's items, the same for every question.
     return ReadArea(
         area_id=str(row["area_id"]),
         name=row.get("name"),
         governments=[g for g in (row.get("governments") or []) if g],
-        quotes=[
-            ReadQuote(**{k: q.get(k) for k in ReadQuote.model_fields}) for q in quotes
+        quotes=[_quote(q) for q in quotes],
+        votes=[
+            ReadVote(**{k: v.get(k) for k in ReadVote.model_fields})
+            for v in votes or []
         ],
+        divergence_quotes=[_quote(q) for q in divergence_quotes or []],
+        votes_passed=int(row.get("votes_passed") or 0),
+        votes_failed=int(row.get("votes_failed") or 0),
         **counts,
-        **{k: (int(v) if v is not None else 0) for k, v in votes.items()},
     )
 
 
-def sum_counts(rows: list[dict[str, Any]], question: str) -> ReadCounts:
+def sum_counts(rows: list[dict[str, Any]]) -> ReadCounts:
     out = {f: sum(int(r.get(f) or 0) for r in rows) for f in _COUNT_FIELDS}
-    if question == ALL:
-        out["votes_passed"] = sum(int(r.get("votes_passed") or 0) for r in rows)
-        out["votes_failed"] = sum(int(r.get("votes_failed") or 0) for r in rows)
+    out["votes_passed"] = sum(int(r.get("votes_passed") or 0) for r in rows)
+    out["votes_failed"] = sum(int(r.get("votes_failed") or 0) for r in rows)
     return ReadCounts(**out)
+
+
+def _by_area(rows: list[dict[str, Any]]) -> dict[str | None, list[dict[str, Any]]]:
+    out: dict[str | None, list[dict[str, Any]]] = {}
+    for r in rows:
+        out.setdefault(r.get("area_id"), []).append(r)
+    return out
 
 
 @router.get("/{topic}/question-readings", response_model=TopicQuestionReadings)
@@ -370,6 +560,21 @@ async def topic_question_readings(
                         _QUOTES_SQL, topic_id, state_code, chosen, slugs
                     )
                 ]
+                vote_rows = [
+                    dict(r) for r in await conn.fetch(_VOTES_SQL, topic_id, state_code)
+                ]
+                divergence = {
+                    r["area_id"]: dict(r)
+                    for r in await conn.fetch(
+                        _DIVERGENCE_SQL, topic_id, state_code, chosen, slugs
+                    )
+                }
+                divergence_quote_rows = [
+                    dict(r)
+                    for r in await conn.fetch(
+                        _DIVERGENCE_QUOTES_SQL, topic_id, state_code, chosen, slugs
+                    )
+                ]
         except HTTPException:
             raise
         except (
@@ -388,19 +593,34 @@ async def topic_question_readings(
                 status_code=503, detail="The meeting reads are unavailable right now."
             ) from exc
 
-        by_area: dict[str | None, list[dict[str, Any]]] = {}
-        for q in quote_rows:
-            by_area.setdefault(q.get("area_id"), []).append(q)
+        by_area = _by_area(quote_rows)
+        votes_by_area = _by_area(vote_rows)
+        divergence_quotes_by_area = _by_area(divergence_quote_rows)
+        for r in rows:
+            for f in (
+                "divergent_meetings",
+                "same_side_meetings",
+                "both_sided_meetings",
+            ):
+                r[f] = (divergence.get(r.get("area_id")) or {}).get(f, 0)
         placed = [r for r in rows if r.get("area_id")]
         unplaced = [r for r in rows if not r.get("area_id")]
         for r in placed:
             if level == "state":
                 r["name"] = _state_name(None, r["area_id"])
         areas = sorted(
-            (shape_area(r, by_area.get(r["area_id"], []), chosen) for r in placed),
+            (
+                shape_area(
+                    r,
+                    by_area.get(r["area_id"], []),
+                    votes_by_area.get(r["area_id"], []),
+                    divergence_quotes_by_area.get(r["area_id"], []),
+                )
+                for r in placed
+            ),
             key=lambda a: (-a.meetings_read, a.area_id),
         )
-        totals = sum_counts(rows, chosen)
+        totals = sum_counts(rows)
         # meetings_found in the totals is the whole scope's, every government included (an area row has only the
         # areas where something was read).
         totals.meetings_found = found_total
@@ -419,7 +639,7 @@ async def topic_question_readings(
             sides_comparable=chosen != ALL,
             questions=questions,
             totals=totals,
-            unplaced=sum_counts(unplaced, chosen),
+            unplaced=sum_counts(unplaced),
             areas=areas,
             loaded_at=_iso(loaded),
         )

@@ -352,7 +352,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
             {/* The subhead speaks only for the caption's scope (#1134): never a national claim on a place's page. */}
             {!pending && <HomeStorySubhead caption={dcCaption} topic={dcTopic} scope={scope} onPlaceApply={applyPlace} subhead={dcSubhead} />}
             {/* One sentence shows; the rest of the counts and the recordings line wait behind "How we counted". */}
-            <BasisLine text={dcCaption.basis} className="home-story-basis" hideLead={!scope.stateCode || titleSaysCount || phoneHeadlineSaysCount || subheadSaysCount(dcSubhead, dcCaption.basis)}>
+            <BasisLine text={dcCaption.basis} className="home-story-basis" hideLead={!scope.stateCode || titleSaysCount || phoneHeadlineSaysCount || subheadSaysCount(dcSubhead, dcCaption.basis)} foldLead={!phone}>
               {!pending && <CoverageLine scope={scope} className="home-story-coverage" />}
             </BasisLine>
             {/* Next steps first (#1176): Start, Next story and the drill-down hint sit in the first screen. */}

@@ -65,7 +65,8 @@ export interface QuoteCardProps {
   onPlay?: () => void
   /** The meeting's AI summary from the record (#1124), clamped to about 3 lines and labelled; none → nothing shown. */
   summary?: string | null
-  /** The meeting page in the app, with the scope already in its query (#1124); none → no link. */
+  /** The meeting page in the app, with the scope already in its query (#1124); none → no link. The compact map card and the
+   *  `media-meta-quote` slot show it too (#3161), as "Open the meeting at m:ss →" when the passage has a start second. */
   analysisUrl?: string | null
   /** State bills matched to the meeting by state and date (#1136); none or empty → no block. The compact map card names
    *  the closest one as plain text (it holds nothing to click); the full card lists them as links. */
@@ -78,8 +79,8 @@ export interface QuoteCardProps {
    *  in place (YouTube IFrame API command), never reloading it. Unset → muted, as before. */
   sound?: boolean
   /** The map hover card (#1277), person-first: the recording, the quote, who said it, then the meeting, place and date;
-   *  tighter text, the quote clamped, no AI summary or analysis link (the card lets the mouse through to the map, so it
-   *  holds nothing to click but the recording). */
+   *  tighter text, the quote clamped, no AI summary. It links our meeting page only when the caller gives `analysisUrl`
+   *  (#3161, the home map's county reads). */
   compact?: boolean
   /** Speaker first (#2450, the map quote cards): the speaker's name large above a big quote mark and the passage at reading
    *  size, or "Speaker not named in the record" in one small line when the record has no name. Never a guessed name. */
@@ -130,7 +131,7 @@ function PlayGlyph() {
   )
 }
 
-/** #3089: a video camera with a line through it, for the hover card's empty video box. */
+/** #3089: a video camera with a line through it; since #3179 a small icon on the hover card's "No video" note. */
 function VideoOffGlyph() {
   return (
     <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
@@ -201,6 +202,12 @@ export default function QuoteCard({
   const showImage = variant === 'card' && Boolean(videoId)
   const label = playLabel(startSeconds)
   const summaryShown = compact ? null : aiSummary(summary)
+  // #3161: the map card's link to our meeting page says where in the meeting it opens.
+  const meetingLink = analysisUrl ? (
+    <p className="qcard-analysis">
+      <a href={analysisUrl}>{startSeconds != null && startSeconds > 0 ? `Open the meeting at ${clockTime(startSeconds)} →` : 'Open the meeting →'}</a>
+    </p>
+  ) : null
   // Which recording the reader pressed play on (`click`): keyed by video and moment, so a card that moves to another
   // passage shows its still image again instead of carrying the play over.
   const [playing, setPlaying] = useState<string | null>(null)
@@ -287,14 +294,14 @@ export default function QuoteCard({
   ) : null
 
   if (layout === 'media-meta-quote' && variant === 'card') {
-    // #3089: the box keeps its size when there is no recording, so the card holds its shape from tile to tile; it says so
-    // plainly and never shows a stand-in picture.
-    const noVideo = (
-      <div className="qcard-media qcard-media--none" data-no-video="">
+    // #3179 (AGENTS.md "No colour without data"): with no recording there is no empty video box (#3089 kept one); the
+    // details take the card's width and a small note says there is no video, so the card is short and the column fits.
+    const noVideo = !mediaNode ? (
+      <p className="qcard-novideo" data-no-video="">
         <VideoOffGlyph />
-        <span>{quote.trim() ? 'No video of this meeting' : 'No video to show'}</span>
-      </div>
-    )
+        <span>No video</span>
+      </p>
+    ) : null
     // #2609: the details beside the video (the place's counts, else the place; the meeting, place and date; the drill link),
     // then the speaker and the passage in full under both. The quote is never cut here: it is as long as the API serves it.
     // #3057: the meeting leads (place, then the meeting and date); the place's totals, when the caller gives them, come after
@@ -302,8 +309,8 @@ export default function QuoteCard({
     const details = [meeting, whenByTitle].filter(Boolean).join(' · ')
     return (
       <figure className={`qcard qcard--${variant} qcard--mmq${className ? ` ${className}` : ''}`} style={style} data-layout="media-meta-quote">
-        <div className="qcard-mmq-top">
-          {mediaNode ?? noVideo}
+        <div className={`qcard-mmq-top${mediaNode ? '' : ' is-novideo'}`}>
+          {mediaNode}
           <div className="qcard-mmq-meta">
             {place && (
               <p className="qcard-counts" data-place="">
@@ -316,6 +323,8 @@ export default function QuoteCard({
                 {counts.trim()}
               </p>
             )}
+            {noVideo}
+            {meetingLink}
             {children}
           </div>
         </div>
@@ -447,6 +456,7 @@ export default function QuoteCard({
               <a href={analysisUrl}>Open the meeting analysis →</a>
             </p>
           )}
+          {compact && meetingLink}
           {children}
         </div>
       </div>

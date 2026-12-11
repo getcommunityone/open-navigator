@@ -74,7 +74,8 @@ export function CountBars({ rows, label }: { rows: CategoryCount[]; label: strin
           <span className="stance-fit-bar-label">{r.label}</span>
           <span className="stance-fit-bar-track" aria-hidden="true">
             {/* A stance keeps its own colour whatever its rank (#1674); any other group is the default teal. */}
-            <span className="stance-fit-bar" style={{ width: `${(100 * r.count) / max}%`, ...(stanceGroupColor(r.label) ? { background: stanceGroupColor(r.label)! } : {}) }} />
+            {/* One bar is one real count, so it is a box a particle flight can land on (#3188); never drawn for a zero. */}
+            <span className="stance-fit-bar" style={{ width: `${(100 * r.count) / max}%`, ...(stanceGroupColor(r.label) ? { background: stanceGroupColor(r.label)! } : {}) }} data-box="" data-group={r.label} />
           </span>
           <span className="stance-fit-bar-n">
             {fmt(r.count)}

@@ -7,6 +7,15 @@
     topic_transcript_link, topic 100003), for meetings Jev read as a government meeting or town hall. A row is kept when Jev put P(debated) >= 0.5 or read an action
     (approved, denied, tabled_or_deferred, moratorium).
 
+    Rows that drop out (#3207): the screen keeps one reading per (video, question_version) and a re-screen under a new
+    wording (version 9ca6a89fe6e4, 2026-12-05) replaces the old one, so a row the earlier reading kept (version
+    76faa6b27b3d: debated_p >= 0.5 or an action) is dropped when the current reading is below 0.5 with no action
+    (outcome 'discussed_no_action' or 'no_*_item'). Nine such rows are intended, not bugs: allow_data_centers
+    0PODe1nRw88 (0.54 -> 0.47), Dm_OLcgMVs0 (approved -> 0.25), FgGds_x34wQ (0.53 -> 0.48), Qcf2Ei5-8NE (0.53 -> 0.49),
+    TIdq1E3GRBE (tabled -> 0.06), bMa_-9xskmQ (approved -> 0.11), iK89EiTyGT8 (tabled -> 0.33), nH7yMbXwdGA
+    (0.55 -> 0.49); and allow_short_term_rentals K3Wl9SzcrDA (0.36 -> 0.39, tabled -> no_short_term_rental_item).
+    The row filter in the final WHERE is the rule; no other step removes them.
+
     outcome is Jev's reading (a classifier), never an extracted decision; evidence is the verbatim transcript passage
     that put the meeting in the cohort, with the matched words in <mark>. Nothing is paraphrased.
 */

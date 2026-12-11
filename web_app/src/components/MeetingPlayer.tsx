@@ -10,6 +10,7 @@ import {
 import api from '../lib/api'
 import { extractKeywords, findBestMatch } from '../lib/transcriptMatch'
 import { formatTimestamp } from '../lib/timestamp'
+import SpeakerTurnTranscript, { type SpeakerTurn } from './SpeakerTurnTranscript'
 
 /**
  * Embedded meeting recording (react-player) plus a timed, clickable transcript.
@@ -21,6 +22,9 @@ import { formatTimestamp } from '../lib/timestamp'
  *
  * Reused on the decision and legislation drilldowns — anywhere a meeting has a
  * `meeting_video_id`.
+ *
+ * On a meeting page whose meeting Claude Pass 2 read (`transcriptKind === 'speaker_turns'`), the transcript is the
+ * speaker-turn one from /meeting/{id}/turns instead (#3090 part 2); if that comes back empty, the caption cues show.
  */
 
 interface TranscriptCue {
@@ -56,10 +60,25 @@ interface MeetingPlayerProps {
    * leave it out.
    */
   belowVideo?: ReactNode
+  /** What the meeting page's transcript is made of (GET /api/meeting/{id} `transcript_kind`, #3090). */
+  transcriptKind?: 'speaker_turns' | 'captions'
+  /** The meeting whose speaker turns to read when `transcriptKind` is 'speaker_turns'. */
+  meetingId?: number | string
 }
 
 
-export default function MeetingPlayer({ videoId, caption, targetText, startAt, belowVideo }: MeetingPlayerProps) {
+const NO_TURNS: SpeakerTurn[] = []
+const NO_CUES: TranscriptCue[] = []
+
+export default function MeetingPlayer({
+  videoId,
+  caption,
+  targetText,
+  startAt,
+  belowVideo,
+  transcriptKind = 'captions',
+  meetingId,
+}: MeetingPlayerProps) {
   const playerRef = useRef<ReactPlayer>(null)
   const activeCueRef = useRef<HTMLButtonElement>(null)
   const [playedSeconds, setPlayedSeconds] = useState(0)
@@ -67,17 +86,39 @@ export default function MeetingPlayer({ videoId, caption, targetText, startAt, b
   const [query, setQuery] = useState('')
   const startedAtRef = useRef(false)
 
-  const { data, isLoading } = useQuery<MeetingTranscript>({
+  const wantTurns = transcriptKind === 'speaker_turns' && meetingId != null && meetingId !== ''
+  const { data: turnsData, isLoading: turnsLoading } = useQuery<SpeakerTurn[]>({
+    queryKey: ['meeting-turns', meetingId],
+    queryFn: async () => {
+      const response = await api.get(`/meeting/${meetingId}/turns`)
+      return Array.isArray(response.data) ? response.data : []
+    },
+    enabled: wantTurns,
+    staleTime: 5 * 60 * 1000,
+  })
+  const turns = turnsData ?? NO_TURNS
+  const showTurns = wantTurns && turns.length > 0
+
+  const { data, isLoading: captionsLoading } = useQuery<MeetingTranscript>({
     queryKey: ['meeting-transcript', videoId],
     queryFn: async () => {
       const response = await api.get(`/meeting/${videoId}/transcript`)
       return response.data
     },
-    enabled: !!videoId,
+    // Captions only when there is no speaker-turn transcript to show.
+    enabled: !!videoId && (!wantTurns || (!turnsLoading && turns.length === 0)),
     staleTime: 5 * 60 * 1000,
   })
+  const isLoading = wantTurns ? turnsLoading || (!showTurns && captionsLoading) : captionsLoading
 
-  const cues = data?.segments ?? []
+  // With speaker turns, their served text stands in for the cues, so "jump to where this was discussed" still works.
+  const cues = useMemo<TranscriptCue[]>(
+    () =>
+      showTurns
+        ? turns.filter((t) => !!t.text).map((t) => ({ start: t.start_seconds, text: t.text as string }))
+        : (data?.segments ?? NO_CUES),
+    [showTurns, turns, data],
+  )
 
   // Best-guess location of *this* decision/bill within the transcript, derived
   // by IDF-weighted keyword matching against the page's target text.
@@ -199,6 +240,8 @@ export default function MeetingPlayer({ videoId, caption, targetText, startAt, b
       {/* Transcript */}
       {isLoading ? (
         <div className="mt-4 text-sm text-gray-500">Loading transcript…</div>
+      ) : showTurns ? (
+        <SpeakerTurnTranscript turns={turns} playedSeconds={playedSeconds} playing={playing} onSeek={seekTo} />
       ) : cues.length > 0 ? (
         <div className="mt-5">
           <div className="flex items-center justify-between gap-3 mb-2">

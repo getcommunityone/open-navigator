@@ -14,6 +14,7 @@ import ScopeNote from '../components/stance/ScopeNote'
 import SentenceHeading from '../components/stance/SentenceHeading'
 import HowCalculated from '../components/stance/HowCalculated'
 import StoryScreenView from '../components/stance/StoryScreenView'
+import { useScopeCityLabel } from '../components/stance/TimelineChart'
 import StoryScreenFrame from '../components/stance/StoryScreenFrame'
 import { recordFor } from '../utils/recordNames'
 import UpcomingPanel from '../components/stance/UpcomingPanel'
@@ -160,7 +161,9 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
   const stateCode = placeScope.effective.stateCode
   const stateName = placeScope.effective.stateName
   const city = placeScope.effective.city
-  const scope: StoryScope = useMemo(() => ({ stateCode, stateName, city }), [stateCode, stateName, city])
+  // The label names the API's canonical city once the timeline answers (#2175); queries keep the city asked.
+  const cityLabel = useScopeCityLabel(storyId, stateCode, city)
+  const scope: StoryScope = useMemo(() => ({ stateCode, stateName, city, cityLabel }), [stateCode, stateName, city, cityLabel])
   const scopeKey = `${stateCode ?? ''}|${city ?? ''}`
   const screenParam = sp.get('screen') ?? ''
 

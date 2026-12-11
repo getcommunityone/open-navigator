@@ -1,7 +1,7 @@
 import { useMediaQuery } from '../../hooks/useMediaQuery'
 import HomeStoryCardBody, { HOME_CARD_PHONE_QUERY } from './HomeStoryCardBody'
 import StepUpScopeLine from './StepUpScopeLine'
-import { useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import BasisLine from '../stance/BasisLine'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -158,7 +158,7 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
             (caption.kind === 'wider_position' || caption.kind === 'wider_sentiment' ? captionSubhead(caption, def.slug, scope) : def.lede)
           }
         />
-        <BasisLine text={caption.basis ?? 'Counted from local meeting recordings and transcripts that mention the topic.'} className="home-story-basis" hideLead={!scope.stateCode} />
+        <BasisLine text={caption.basis ?? 'Counted from local meeting recordings and transcripts that mention the topic.'} className="home-story-basis" hideLead={!scope.stateCode} foldLead={!phone} />
         <div className="home-story-actions">
           <Link
             to={href}
@@ -227,9 +227,73 @@ export function HomeStoryKpiSlot({ slotRef }: { slotRef: (el: HTMLDivElement | n
  * hovered, and the slot keeps its height so the page doesn't jump.
  */
 export function HomeStoryDrill({ slotRef, hint }: { slotRef?: (el: HTMLDivElement | null) => void; hint?: string }) {
+  const [el, setEl] = useState<HTMLDivElement | null>(null)
+  useCardRoom(el)
+  const ref = useCallback(
+    (node: HTMLDivElement | null) => {
+      setEl(node)
+      slotRef?.(node)
+    },
+    [slotRef],
+  )
   return (
-    <div className="map-card-slot" ref={slotRef}>
+    <div className="map-card-slot" ref={ref}>
       {hint && <p className="home-story-drill map-card-slot-hint">{hint}</p>}
     </div>
   )
+}
+
+/** The least room the hover card keeps (px): its video and details, even on a very short screen (the page scrolls then). */
+export const CARD_ROOM_MIN = 140
+/** The gap kept under the card (px): its top margin in the slot and a little air above the screen's edge. */
+const CARD_ROOM_GAP = 16
+
+/** #3179: the room under the slot to the bottom of the screen, never below `CARD_ROOM_MIN`. */
+export function cardRoom(viewportHeight: number, slotBottom: number): number {
+  return Math.max(CARD_ROOM_MIN, Math.round(viewportHeight - slotBottom - CARD_ROOM_GAP))
+}
+
+/**
+ * #3179 (owner: "not cut off the bottom content"): the hover card hangs under the slot, over the page; it may be no taller
+ * than the room left on the screen, so its foot is never cut off. Kept in `--map-card-room` on the slot (QuoteCard.css),
+ * measured again when the window is resized or scrolled and when the column above the slot changes height.
+ */
+function useCardRoom(slot: HTMLElement | null) {
+  useEffect(() => {
+    if (!slot || typeof window === 'undefined') return
+    let frame = 0
+    const measure = () => {
+      frame = 0
+      slot.style.setProperty('--map-card-room', `${cardRoom(window.innerHeight, slot.getBoundingClientRect().bottom)}px`)
+    }
+    const soon = () => {
+      if (!frame) frame = window.requestAnimationFrame(measure)
+    }
+    measure()
+    window.addEventListener('resize', soon)
+    window.addEventListener('scroll', soon, { passive: true })
+    // The column and each block in it: a stretched column keeps its height while a block above the slot grows.
+    const column = slot.parentElement
+    const ro = typeof ResizeObserver !== 'undefined' && column ? new ResizeObserver(soon) : null
+    const watch = () => {
+      if (ro && column) for (const node of [column, ...Array.from(column.children)]) if (node !== slot) ro.observe(node)
+    }
+    watch()
+    // A block added to the column later (a portal's content, the sides row) is watched too.
+    const mo =
+      typeof MutationObserver !== 'undefined' && column
+        ? new MutationObserver(() => {
+            watch()
+            soon()
+          })
+        : null
+    if (mo && column) mo.observe(column, { childList: true })
+    return () => {
+      window.removeEventListener('resize', soon)
+      window.removeEventListener('scroll', soon)
+      ro?.disconnect()
+      mo?.disconnect()
+      if (frame) window.cancelAnimationFrame(frame)
+    }
+  }, [slot])
 }

@@ -11,6 +11,8 @@ import type { TopicCaptionFacts } from '../../api/topics'
 import type { StateStance } from './StoryStatesMap'
 import type { LegendItem } from '../chart/ChartFrame'
 import { POSITION_FLOOR, READING_WORDS, readingColor, readingFill, readingSquareCounts, readingThin, shownFill, type AreaReading } from './readingKey'
+import { shareBasis } from './shapeMeasure'
+import { readMeetingHref } from '../../lib/meetingHref'
 
 const fmt = (n: number) => n.toLocaleString('en-US')
 const meetingsWord = (n: number) => `${fmt(n)} ${n === 1 ? 'meeting' : 'meetings'}`
@@ -83,6 +85,63 @@ export function readsStance(d: TopicQuestionReadings | null | undefined, subject
   return out
 }
 
+/**
+ * #3179 (owner, 11 Dec 2026: "some kind of kpi for the counts that are green and red on the left based on what is selected
+ * national or state"): the left column's sides row. The meetings where the public took a side on the question shown, for
+ * only, against only, or both ways, for one place: the national reads' totals, a hovered state's row, the drilled state's
+ * totals or a hovered county's row. They are the same counts the plain-words line over the map prints (`readsHeadline`,
+ * `readsAreaLine`), coloured with the map's own swatches (`readingColor`: on a restrict question "for" is red).
+ */
+export interface SidesKpi {
+  /** The place the counts are for ("Alabama", "Jefferson County"). */
+  place: string
+  /** True when at least one meeting there was read; false: the counts are unknown ("—"), never 0. */
+  read: boolean
+  for: number | null
+  against: number | null
+  both: number | null
+  /** The map's colour for "for" and for "against" on this question. */
+  forColor: string
+  againstColor: string
+  /** The row as one sentence, for its title and screen readers. */
+  words: string
+  /** #3195: another Compare layer's row (votes, divergence): its own heading and cells in place of for / against / both. */
+  heading?: string
+  cells?: { key: string; value: number | null; label: string; color: string | null }[]
+}
+
+/**
+ * The sides row for one place, or null where there is nothing to show: under All questions (the questions point different
+ * ways, so the map draws no side either) and while the reads are not in. A place with no meeting read gets "—", not 0.
+ */
+export function sidesKpi(o: { place: string; counts: Partial<ReadCounts> | null | undefined; comparable: boolean; restrict: boolean }): SidesKpi | null {
+  if (!o.comparable) return null
+  const c = o.counts
+  const read = (c?.meetings_read ?? 0) > 0
+  const n = (v: number | null | undefined) => (read ? Math.max(0, v ?? 0) : null)
+  const k = { for: n(c?.public_for), against: n(c?.public_against), both: n(c?.public_both) }
+  const words = read
+    ? `In the meetings we read in ${o.place}, the public spoke for it in ${fmt(k.for!)}, against it in ${fmt(k.against!)} and both ways in ${fmt(k.both!)}.`
+    : `We haven't read any meetings in ${o.place} yet.`
+  return {
+    place: o.place,
+    read,
+    ...k,
+    forColor: readingColor('for', false, o.restrict),
+    againstColor: readingColor('against', false, o.restrict),
+    words,
+  }
+}
+
+/** The national map's sides row: the reads' totals, or the hovered state's own row (none read there: "—"). */
+export function nationalSidesKpi(d: TopicQuestionReadings | null | undefined, hoverCode: string | null, hoverName: string | null, restrict: boolean): SidesKpi | null {
+  if (!d?.available || d.area_level !== 'state') return null
+  const comparable = d.sides_comparable === true
+  if (!hoverCode) return sidesKpi({ place: readsNationalPlace(d), counts: d.totals, comparable, restrict })
+  const area = (d.areas ?? []).find((a) => a.area_id === hoverCode)
+  return sidesKpi({ place: area?.name ?? hoverName ?? hoverCode, counts: area ?? null, comparable, restrict })
+}
+
 /** "the public spoke for it in 1, against it in 2 and both ways in 2" (only the parts that are there). */
 function sidesWords(c: ReadCounts): string {
   const parts = [
@@ -144,7 +203,8 @@ function headlineText(o: { place: string; subject: string; counts: ReadCounts | 
 }
 
 /**
- * What the ⓘ says (one sentence per bullet): what was read, what a side is, how the colours work, the source and the gap.
+ * What the ⓘ says, one plain sentence per bullet (#3194): how many meetings we listened to, what a colour means, how the
+ * rest are shaded, and that quotes are checked.
  *
  * #3176: the screen has one count of meetings on the topic, the card's, which the map draws too (its meetings KPI, county
  * hover line and shading, all `topic_meeting_year`). The ⓘ never prints a second total (the reads' `meetings_found`), and it
@@ -159,22 +219,24 @@ export function readsBasis(o: {
   mapMeetings?: number | null
   comparable: boolean
   questionLabel?: string | null
+  /** #3202: the place's own counts behind its share (meetings on the topic, recorded meetings); null leaves them out. */
+  share?: { topic: number; recorded: number | null } | null
+  /** #3202: true when the map fell back to the raw count (no recorded-meeting totals served): the ⓘ says so. */
+  counted?: boolean
 }): string {
   const read = Math.max(0, o.counts?.meetings_read ?? 0)
-  const shown = o.mapMeetings
+  // #3194 (owner, 2026-12-11: "too much and complicated for regular people"): four plain sentences, everyday words. The
+  // map's own meeting count (`mapMeetings`) is on the map already; the ⓘ doesn't explain how the two counts differ.
   const lines = [
-    `Read so far: ${meetingsWord(read)} on ${o.subject} in ${o.place}. A meeting read counts as on ${o.subject} when our transcripts tie it to the topic or our reading of it found a question on it.`,
-    shown != null && shown >= 0
-      ? `The map counts ${meetingsWord(shown)} on ${o.subject} in ${o.place}, the ones whose transcripts name it.${read > 0 ? ` Not every meeting read is among them: our reading can find ${o.subject} in a meeting that count leaves out.` : ''}`
-      : null,
-    `Meetings not read yet are not in the sides.`,
+    read > 0
+      ? `We've listened to ${meetingsWord(read)} about ${o.subject} in ${o.place} so far.`
+      : `We haven't listened to any meetings about ${o.subject} in ${o.place} yet.`,
     o.comparable && o.questionLabel
-      ? `A side is a member of the public speaking for or against the question shown ("for" means for: ${o.questionLabel}); a meeting where the public spoke both ways counts as both.`
-      : `Under All questions the questions point different ways (for one can be against another), so the map shows meetings, not sides; pick a question to see sides.`,
-    `A county or state is coloured only where its meetings were read and the public took a side; with fewer than ${POSITION_FLOOR} such meetings, all one way, the colour is lighter, and a split is not coloured.`,
-    `Every other one is shaded by its count of meetings on ${o.subject}, light to dark; one with none stays plain.`,
-    `Source: our meeting recordings, transcribed by Gemini and read by Claude; every side's quote is checked word for word against the transcript.`,
-    `The counts are from one load of the reads, not a trend.`,
+      ? `A place is coloured by which way the public leaned at its meetings on: ${o.questionLabel} (a lighter colour means fewer than ${POSITION_FLOOR} meetings).`
+      : `Pick a question to see where the public was for or against it.`,
+    // #3202: the shading is the share of recorded meetings, never the raw count (the measure, years, floor and counts).
+    shareBasis(o.subject, { place: o.place, topic: o.share?.topic ?? null, recorded: o.share?.recorded ?? null, counted: o.counted }),
+    `Every quote is checked word for word against the meeting recording.`,
   ]
   return lines.filter(Boolean).join(' ')
 }
@@ -188,9 +250,11 @@ export interface ReadPassage {
   excerpt: string
   side: 'for' | 'against'
   speaker_display_name: string | null
+  /** Who spoke: `public` or `official` (#3195: the divergence card names which). */
+  speaker_group: string | null
   jurisdiction_name: string | null
-  /** Our meeting page at the quoted second (#3069). */
-  meeting_href: string
+  /** Our meeting page at the quoted second (#3069); null when the quote has no video_id (#3161). */
+  meeting_href: string | null
 }
 
 const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/
@@ -204,8 +268,9 @@ export function readsPassages(area: Pick<ReadArea, 'quotes'> | null | undefined)
     excerpt: q.quote,
     side: q.side,
     speaker_display_name: q.speaker_display ?? null,
+    speaker_group: q.speaker_group ?? null,
     jurisdiction_name: q.jurisdiction_name ?? null,
-    meeting_href: `/meetings/video/${encodeURIComponent(q.video_id)}${q.start_seconds != null ? `?t=${q.start_seconds}` : ''}`,
+    meeting_href: readMeetingHref(q.video_id, q.start_seconds),
   }))
 }
 

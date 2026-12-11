@@ -56,6 +56,12 @@ kind over the whole scope, `pending_bills` (total, the newest action date in our
 when the scope has nothing upcoming, `broader`: the count one level up (city → state → national) so the page can say
 "Nothing upcoming on record for Georgia" and link to the wider view.
 
+Each item also carries `jurisdiction_id`, `latitude` and `longitude` (#2046), each `null` when unmatched, so a map
+places the item by id rather than by name ("Montgomery" the city and the county differ). They come from a `LEFT JOIN`
+of `topic_upcoming.jurisdiction_id` to `public.jurisdictions` (one row per id); an item with no matched jurisdiction, or
+a jurisdiction with no coordinates, gets nulls, never a guessed point. On 11 Dec 2026, 118 of 462 mart rows had no
+`jurisdiction_id`.
+
 ## What the warehouse had (27 Nov 2026)
 
 | Source | Future-dated rows | Freshness |

@@ -333,20 +333,23 @@ describe('QuoteCard layout="media-meta-quote" (#2609)', () => {
     expect(card({ speakerName: null, role: '  ' })).toContain('Speaker not named in the record:')
   })
 
-  it('a card with no video keeps the layout and says there is no video, with no stand-in picture (#3089)', () => {
+  it('a card with no video draws no empty video box, only a small "No video" note with the details (#3179)', () => {
     const html = card({ videoId: null })
     expect(html).toContain('data-layout="media-meta-quote"')
     expect(html).toContain('data-no-video=""')
-    expect(html).toContain('No video of this meeting')
+    expect(html).toContain('No video')
+    expect(html).not.toContain('No video of this meeting')
+    expect(html).not.toContain('qcard-media')
+    expect(html).toContain('is-novideo')
     expect(html).not.toContain('<img')
     expect(html).not.toContain('<iframe')
     expect(card()).not.toContain('data-no-video')
   })
 
-  it('a counts card with no quote keeps the same empty video box (#3089)', () => {
+  it('a counts card with no quote has the note and its counts, no empty video box (#3179)', () => {
     const html = renderToStaticMarkup(<QuoteCard layout="media-meta-quote" compact counts="California · 1,194 meetings" place="" quote="" />)
     expect(html).toContain('data-no-video=""')
-    expect(html).toContain('No video to show')
+    expect(html).not.toContain('qcard-media')
     expect(html).toContain('California · 1,194 meetings')
     expect(html).not.toContain('data-quote')
   })
@@ -376,5 +379,36 @@ describe('QuoteCard map hover card without a video (#3057)', () => {
 
   it('a quote with neither name nor role says it was not named', () => {
     expect(card()).toContain('Speaker not named in the record')
+  })
+})
+
+// Test-only wording: nothing here is served by the app.
+describe('QuoteCard meeting link on the home map card (#3161)', () => {
+  const href = '/meetings/video/AqiDrz7i1Mg?t=4758'
+  it('the compact hover card links our meeting page at the quoted second', () => {
+    const html = renderToStaticMarkup(
+      <QuoteCard compact speakerFirst place="Testville County, AL" quote="a passage" videoId="AqiDrz7i1Mg" startSeconds={4758} analysisUrl={href} />,
+    )
+    expect(html).toContain(`href="${href}"`)
+    expect(html).toContain('Open the meeting at 1:19:18 →')
+  })
+  it('the media-meta-quote slot card links it too, beside the video', () => {
+    const html = renderToStaticMarkup(
+      <QuoteCard layout="media-meta-quote" compact speakerFirst place="Testville County, AL" quote="a passage" videoId="AqiDrz7i1Mg" startSeconds={4758} analysisUrl={href} />,
+    )
+    expect(html).toContain('data-layout="media-meta-quote"')
+    expect(html).toContain(`href="${href}"`)
+    expect(html).toContain('Open the meeting at 1:19:18 →')
+  })
+  it('no link without a meeting page', () => {
+    for (const layout of [undefined, 'media-meta-quote'] as const) {
+      const html = renderToStaticMarkup(<QuoteCard layout={layout} compact speakerFirst place="T" quote="q" videoId="AqiDrz7i1Mg" analysisUrl={null} />)
+      expect(html).not.toContain('/meetings/video/')
+      expect(html).not.toContain('qcard-analysis')
+    }
+  })
+  it('without a start second the link says only the meeting', () => {
+    const html = renderToStaticMarkup(<QuoteCard compact place="T" quote="q" analysisUrl="/meetings/video/AqiDrz7i1Mg" />)
+    expect(html).toContain('Open the meeting →')
   })
 })

@@ -113,6 +113,27 @@ reads, in both views: the headline, Start, then the meeting-count pair (`MapMeet
   its rows as the national rows.
 - On a phone nothing changes: the pair stays the map's hidden title, and the rows are the strip under the story.
 
+## Decision (11 Dec 2026, #3179): the hover card higher, never cut off, and a sides row under the counts
+
+Owner, 11 Dec 2026, on a short laptop screen (about 1229x543): "we still need the youtube meeting to show up higher on the
+left and not cut off the bottom content and we need some kind of kpi for the counts that are green and red on the left based
+on what is selected national or state". Every row of the numbers card stays (#2630); the hover card stays under it.
+
+- **A tighter column on a screen up to 1000px tall** (`HomeV9.tsx`): a smaller headline (scaled by the screen's height), a
+  compact Start, closed "How we counted" at the right of Start's row instead of on its own line, one-line count labels (the
+  first label has two columns' room), and closer gaps. At 1280x600 the card now starts at 397px (was 556px), at 1280x800
+  at 452px (was 556px), at 1440x900 at 462px (was 568px).
+- **The lead sentence under the subhead moves behind "How we counted" on a wide screen** (`BasisLine foldLead`): on a state
+  it said the state's meeting count, the number the counts at the top of the panel already show (#3176). Nothing is dropped;
+  a phone keeps the line, since it has no counts in a panel.
+- **The card never runs past the bottom of the screen.** The slot measures the room under it (`--map-card-room`,
+  `HomeStoryDrill`, at least 140px); the video and its details keep their size and the passage scrolls inside the card.
+- **No video, no box** (AGENTS.md "No colour without data"). A meeting with no recording shows its place, meeting and link
+  with a small "No video" note; the empty "No video of this meeting" box of #3089 is gone, so the card is short.
+- **The sides row** (`SidesKpiRow`, under the meeting counts): the meetings where the public spoke for it, against it and
+  both ways on the question shown, with the map's swatches. Its rule and its numbers are in
+  [Map colour rule, #3179](map-colour-rule.md#the-left-columns-sides-row-3179-2026-12-11).
+
 ## Decision (10 Dec 2026, #3134): no Meetings row in "What happens next"
 
 With the meeting count at the top of the left panel (#3107), the Meetings row under it said the same number again. The owner
@@ -139,10 +160,58 @@ muted at the quoted moment. The card is meant to be used, not only glanced at:
 - **It stays put.** The card shows the county the mouse rested on for a quarter of a second. When the mouse leaves the
   map, the card keeps that county. Passing over other counties on the way to the card doesn't change it. A new drill or the
   national map clears it. Under the map (no left column) the card follows the hover as before.
-- **Previous and Next** step through up to five of the county's real passages (each place's top three, in the same best-first
+- **Previous and Next** (on the map since #3197, see below) step through up to five of the county's real passages (each place's top three, in the same best-first
   order as the single passage before: a side taken, then a vote or a named speaker, then the rest, newest first), with
   "2 of 5" between them. With one passage there are no step buttons.
 - **Turn sound on** unmutes the playing video in place (YouTube IFrame API), without reloading it. The choice is kept for
   the visit, so the next quote or county starts with sound when it is on.
 
 Phones show no hover card, so none of this changes there.
+
+## Decision (11 Dec 2026, #3197): the quote controls sit on the map, beside the place
+
+The owner asked for simple controls to go back and forward through a place's meetings, with the sound button next to
+them on the map rather than in the left column, "so the user does not have to move their mouse so much".
+
+- **Where.** On the home page, on the national map and on a drilled state, the hover card's Previous, "2 of 5", Next and
+  sound buttons sit in one small pill just under the state or county the card is playing. When there is no room under
+  it (Texas, Florida, a county on the bottom edge) the pill goes above it, and on the national map it goes above the
+  "Click to drill down" badge, never on it. It is kept inside the map's frame. The card itself, with the video and the
+  quote, stays in the left column under the numbers card; its own buttons are gone.
+- **Which place.** The pill follows the place the mouse rested on for a quarter of a second, as the county card does
+  (#2975), so crossing other places on the way to the pill doesn't move it. With the mouse on the pill, the card stays
+  on that place and on the quote it was showing.
+- **National map.** Previous and Next step through the state's quotes. A state still opens on the quote for the tile
+  under the mouse (#1277); once the reader steps, the state keeps the quote they stepped to.
+- **What shows.** Previous and Next only when the place has more than one quote; the sound button only when a recording
+  is playing on its own (a mouse, without reduced motion or data). With neither, there is no pill. Phones show no hover
+  card, so nothing changes there.
+- **The rule.** `AGENTS.md` says nothing is laid over the map; this pill is the one dated owner exception. Nothing else
+  goes on the map, and the pill never covers the video.
+- **Code.** `web_app/src/components/home/MapQuoteControls.tsx` (the pill, its placement and the rested-place hook), used
+  by `StoryStatesMap.tsx` and `HomeShapeMap.tsx`; tests in `MapQuoteControls.test.tsx`.
+
+## Decision (11 Dec 2026, #3221): one hover card, beside the pointer, in plain words
+
+The owner found the controls "awkward and unclear": too far from the pointer, on a different hover from the click to
+drill down, and with no light explanation of what the buttons do. This replaces the "Where", "Which place" and "What
+shows" placement in the #3197 decision above; the rest of that decision stands.
+
+- **One card.** On the home page's national map the drill-down line ("Alabama · Click to drill down →") and the step
+  and sound buttons are one hover card; the old badge drawn on the map is gone there (it stays on pages with no home
+  slot). On a drilled state the same card has the buttons and no drill line. Clicking the drill line drills exactly as
+  a click on the state does; the step and sound buttons never drill.
+- **Where.** Beside the pointer's resting point on the place (right of and below it, `CARD_GAP` = 10 px), not beside the
+  place's bounding box. Near the right edge it flips to the left of the pointer, near the bottom it flips above, and it
+  stays inside the map's frame (`cardPosition`, pure, tested).
+- **Which place.** As in #3197: the card follows the place the pointer rested on for a quarter of a second, and takes
+  the pointer's position at that moment; with the mouse on the card it stays on that place and on that spot, so moving
+  from the place to the card never switches places on the way (`useRestedPlace`).
+- **Words.** The buttons read "◀ Previous", "2 of 5 quotes" (or "votes" under Official votes) and "Next ▶"; sound reads
+  "🔇 Sound off" or "🔊 Sound on". Every button has a `title` and an `aria-label` that says what it does ("Show the next
+  quote from Alabama", "Turn sound on").
+- **The rule.** The card replaces the #3197 pill as the one thing laid over the map: a fewer-elements change. The dated
+  exception in `AGENTS.md` still names "the pill"; its wording is for the owner to update (flagged on #3221).
+- **Phones.** No hover card, so nothing changes.
+- **Code.** `MapQuoteControls.tsx` (`cardPosition`, `pointInWrap`, `useRestedPlace`), `StoryStatesMap.tsx`,
+  `HomeShapeMap.tsx`; tests in `MapQuoteControls.test.tsx`.

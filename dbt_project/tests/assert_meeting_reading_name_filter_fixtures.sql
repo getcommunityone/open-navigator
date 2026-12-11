@@ -8,6 +8,11 @@
 -- is "Tuscaloosa City Council". A row returned is a leak (a held-back case that was served, or served text that still
 -- holds the name) or a plain civic quote that was held back wrongly.
 -- Heard private names for the fixtures: Jane Doe and Maria Del Rio (the optional heard-name cut).
+--
+-- Redaction (#3191): every case also runs the transcript-turn redaction (mr_turn_text_redact): its served text must not
+-- hold the name either, and a quote that must be served whole must come out unchanged. The probe cases below (the 52
+-- probe strings of the #3164 review, plus redaction cases) give the exact redacted text, or null when the text is held
+-- back whole, and the name words that must appear in neither the served quote nor the redacted text.
 
 with {{ mr_state_allow_ctes() }},
 
@@ -30,7 +35,8 @@ fixture(case_name, quote, must_not_contain, must_be_served, is_official) as (
     ('suffix',                 'My name is John Smith Jr and I support this.',        'Smith',   false, false),
     ('title',                  'Good evening, Dr. Jane Doe, I oppose this.',          'Doe',     false, false),
     ('possessive',             'Jane Doe''s house is next to the site.',              'Doe',     false, false),
-    ('heard lower case',       'thanks, jane doe here, i am against it',              'doe',     true, false),
+    -- since #3191 a lower-case "i" means the casing can't be trusted, so the whole text is held back
+    ('heard lower case',       'thanks, jane doe here, i am against it',              'doe',     false, false),
     ('heard surname alone',    'As Doe said, the water is bad.',                      'Doe',     false, false),
     ('relation',               'My neighbor Bob Jones hates the noise.',              'Jones',   false, false),
     ('child',                  'My son Tim Jones goes to the school.',                'Jones',   false, false),
@@ -107,6 +113,53 @@ fixture(case_name, quote, must_not_contain, must_be_served, is_official) as (
     ('civic run no proof',     'I talked to Tesla Power about it.', 'Tesla', false, false),
     ('proof body kept',        'The Tuscaloosa City Council - and the County Commission - should wait.', 'zzz', true, false),
     ('proof body (4) kept',    'The Tuscaloosa County Commission (District 4) should wait.', 'zzz', true, false),
+    -- dates, times and caption tags (#3187): a month, AM/PM or a bracketed sound tag inside a date, time or tag is not a
+    -- name; a month in a person-name position, or with a name it could complete, still holds the quote back
+    ('tag music kept',         '[Music]',                                             'zzz',     true, false),
+    ('tag applause kept',      '[Applause]',                                          'zzz',     true, false),
+    ('tag paren kept',         '(Laughter)',                                          'zzz',     true, false),
+    ('tag lower kept',         '[inaudible]',                                         'zzz',     true, false),
+    ('tag two words kept',     '[Speaking Spanish] Thank you.',                       'zzz',     true, false),
+    ('tag then sentence kept', '[Music] Welcome everyone to the meeting.',            'zzz',     true, false),
+    ('weekday month kept',     'Today is Tuesday, April 28th.',                       'zzz',     true, false),
+    ('clock kept',             'The time is now 9:41 AM.',                            'zzz',     true, false),
+    ('clock dots kept',        'The time is now 9:41 P.M. and we start.',             'zzz',     true, false),
+    ('month day kept',         'We vote on May 5.',                                   'zzz',     true, false),
+    ('month year kept',        'The plan was due in April 2026.',                     'zzz',     true, false),
+    ('month opener kept',      'On May 5th, the council voted.',                      'zzz',     true, false),
+    ('date lead kept',         'Since June 1st we have waited.',                      'zzz',     true, false),
+    ('month ordinal kept',     'We met May first.',                                   'zzz',     true, false),
+    ('weekday month end kept', 'We meet again Tuesday, April.',                       'zzz',     true, false),
+    ('clock weekday kept',     'At 6 PM Tuesday we meet.',                            'zzz',     true, false),
+    ('month first name',       'April Jones said it was fine.',                       'Jones',   false, false),
+    ('month name after thanks', 'Thank you, May Smith.',                              'Smith',   false, false),
+    ('month alone thanks',     'Thank you, April.',                                   'April',   false, false),
+    ('month after given name', 'I talked to Florence May 5 times.',                   'May',     false, false),
+    ('month after title',      'Mrs. May 5 times said no.',                           'May',     false, false),
+    ('month after title Dr',   'Dr. April 5 said no.',                                'April',   false, false),
+    ('month after surname-ish', 'Randall May 5 said no.',                             'Randall', false, false),
+    ('weekday month name',     'On Friday May Washington spoke.',                     'May',     false, false),
+    ('weekday month name 2',   'Tuesday April Walker spoke.',                         'April',   false, false),
+    ('month name then year',   'June Park 2026 said it.',                             'Park',    false, false),
+    ('middle month year',      'I met Mary June 2026.',                               'June',    false, false),
+    ('date lead name',         'Since April Jones came, it is loud.',                 'Jones',   false, false),
+    ('tag between names',      'Jane [Applause] Doe spoke.',                          'Doe',     false, false),
+    ('tag between counties',   'Henry [Inaudible] Walker spoke.',                     'Walker',  false, false),
+    ('tag with a name',        '[Randall Pruitt]',                                    'Pruitt',  false, false),
+    ('tag word plus name',     '[Music Randall Pruitt]',                              'Pruitt',  false, false),
+    -- review of #3187: a tag never makes the word before it a sentence opener, and a surname is never a tag word
+    ('tag after first name',   'Jane (Inaudible) said it was fine.',                  'Jane',    false, false),
+    ('tag after first name 2', 'Ruth [Laughter] said no.',                            'Ruth',    false, false),
+    ('surname as tag word',    'Jane [Cross] said no.',                               'Cross',   false, false),
+    ('surname as tag word 2',  'Mary (Music Cross) told us.',                         'Cross',   false, false),
+    ('tag before date month',  'I talked to Florence [Applause] May 5 times.',        'May',     false, false),
+    ('lead tag then name',     '[Music] Jane Doe said it.',                           'Doe',     false, false),
+    ('tag before opener',      'Thank you. [Music] Pruitt said it.',                  'Pruitt',  false, false),
+    ('tag joins county run',   'Henry [Music] Walker spoke.',                         'Walker',  false, false),
+    ('tag then date then name', 'Since [Music] May 5 Jones said no.',                 'Jones',   false, false),
+    ('surname as tag word 3',  'Ruth [Static] said no.',                              'Static',  false, false),
+    ('clock then name',        'At 9 AM Washington said no.',                         'Washington', false, false),
+    ('clock initials',         'Then A.M. Pruitt spoke.',                             'Pruitt',  false, false),
     -- official quotes: roster and heard official names stay (Sam Smith here); any other full name is held back
     ('official roster kept',   'Councilman Sam Smith said we should wait for the Planning Commission.', 'zzz', true, true),
     ('official resident name', 'Thank you, Randall Pruitt, for coming tonight.', 'Pruitt', false, true),
@@ -114,7 +167,11 @@ fixture(case_name, quote, must_not_contain, must_be_served, is_official) as (
     ('official cut name kept', 'Next up, Jane D. will speak on the data center.', 'zzz', true, true),
     ('official plain kept',    'The Tuscaloosa City Council meets Tuesday.', 'zzz', true, true),
     ('official no-break pair', 'Thank you Henry' || chr(160) || 'Walker for coming.', 'Walker', false, true),
-    ('official civic run kept', 'Good Evening Mayor Sam Smith, we can start.', 'zzz', true, true)
+    ('official civic run kept', 'Good Evening Mayor Sam Smith, we can start.', 'zzz', true, true),
+    ('official date kept',     'Today is Tuesday, April 28th. The time is now 9:41 AM.', 'zzz', true, true),
+    ('official month name',    'Thank you, April Jones, for coming.', 'Jones', false, true),
+    ('official tag roster kept', 'Councilman Sam [Applause] Smith said we wait.', 'zzz', true, true),
+    ('official tag resident',  'Thank you Sam [Applause] Pruitt for coming.', 'Pruitt', false, true)
 ),
 
 heard as (
@@ -131,15 +188,137 @@ run as (
             || case when f.is_official
                     then array['sam','smith','jane','a','b','c','d','e','f','g','h','i','j','k','l','m','n','o','p','q','r','s','t','u','v','w','x','y','z']::text[]
                     else array[]::text[] end as words,
-        a.names
+        a.names,
+        a.words as base_words
     from fixture as f cross join heard as h cross join al as a
 ),
 
 judged as (
     select
         r.*,
-        {{ mr_unsafe_capitals('r.cut_text', 'r.words', 'r.names', "'Tuscaloosa City Council'", "case when r.is_official then array['sam','smith','jane','a','b','c','d','e','f','g','h','i','j','k','l','m','n','o','p','q','r','s','t','u','v','w','x','y','z']::text[] end") }} as unsafe
+        {{ mr_unsafe_capitals('r.cut_text', 'r.words', 'r.names', "'Tuscaloosa City Council'", "case when r.is_official then array['sam','smith','jane','a','b','c','d','e','f','g','h','i','j','k','l','m','n','o','p','q','r','s','t','u','v','w','x','y','z']::text[] end") }} as unsafe,
+        {{ mr_turn_text_redact('r.cut_text', 'r.is_official', 'r.base_words', "array['sam','smith','jane','a','b','c','d','e','f','g','h','i','j','k','l','m','n','o','p','q','r','s','t','u','v','w','x','y','z']::text[]", 'r.names', "'Tuscaloosa City Council'") }} as redacted
     from run as r
+),
+
+-- the probe strings of the #3164 review (scratchpad r3164/probe.sql, now here) and redaction cases (#3191). want is the
+-- exact text the transcript serves (null: held back whole); must_not are name words neither the served quote nor the
+-- served turn may hold. A lone surname after a title or opening a sentence ("Mrs. Madison said", "O'Neal said it
+-- best") is the known lone-word gap (#3116): never a full name.
+probe(case_name, quote, is_official, must_not, want) as (
+    values
+    ('p1 dash', 'My name is Margaret Allen - Tuscaloosa County resident', false, array['Margaret','Allen'], 'My name is [name] - Tuscaloosa County resident'),
+    ('p2 bracket', 'Kimberly Jones (District 4)', false, array['Kimberly','Jones'], '[name] (District 4)'),
+    ('p3 digit', 'Kimberly Jones District 4', false, array['Kimberly','Jones'], '[name] District 4'),
+    ('p4 nopunct', 'thank you Henry Taylor County Commission needs to wait', false, array['Henry','Taylor'], 'thank you [name] County Commission needs to wait'),
+    ('p5 slash', 'Susan Webb / Tuscaloosa City Council', false, array['Susan','Webb'], '[name] / Tuscaloosa City Council'),
+    ('p6 street', 'I talked to Margaret Street about it', false, array['Margaret','Street'], 'I talked to [name] about it'),
+    ('florence madison', 'I talked to Florence Madison about it.', false, array['Florence','Madison'], 'I talked to [name] about it.'),
+    ('florence madison opener', 'Florence Madison here, I oppose it.', false, array['Florence','Madison'], '[name] here, I oppose it.'),
+    ('ms florence madison', 'Thank you. Ms. Florence Madison spoke first.', false, array['Florence','Madison'], 'Thank you. Ms. [name] spoke first.'),
+    ('mrs surname', 'Mrs. Madison said it was loud.', false, array[]::text[], 'Mrs. Madison said it was loud.'),
+    ('henry lee', 'My name is Henry Lee and I oppose it.', false, array['Henry','Lee'], 'My name is [name] and I oppose it.'),
+    ('reverse comma', 'Lee, Henry is my name and I oppose it.', false, array['Henry','Lee'], '[name], [name] is my name and I oppose it.'),
+    ('reverse comma2', 'My name is Walker, Russell and I oppose it.', false, array['Walker','Russell'], 'My name is [name], [name] and I oppose it.'),
+    ('mid initial A allow first', 'My name is Henry A. Lee and I oppose it.', false, array['Henry','Lee'], 'My name is [name] and I oppose it.'),
+    ('mid initial A unallow', 'My name is Randall A. Pruitt and I oppose it.', false, array['Randall','Pruitt'], 'My name is [name] and I oppose it.'),
+    ('mid initial A allow first surname', 'My name is Florence A. Pruitt and I oppose it.', false, array['Florence','Pruitt'], 'My name is [name] and I oppose it.'),
+    ('mid initial I', 'My name is Henry I. Pruitt and I oppose it.', false, array['Henry','Pruitt'], 'My name is [name] and I oppose it.'),
+    ('mid initial B', 'My name is Henry B. Lee and I oppose it.', false, array['Henry','Lee'], 'My name is [name] and I oppose it.'),
+    ('margaret town', 'My name is Margaret A. Allen and I oppose it.', false, array['Margaret','Allen'], 'My name is [name] and I oppose it.'),
+    ('apostrophe oneal', 'My name is Shaquille O''Neal and I oppose it.', false, array['Shaquille','Neal'], 'My name is [name] and I oppose it.'),
+    ('apostrophe curly', 'My name is Henry O’Neal and I oppose it.', false, array['Henry','Neal'], 'My name is [name] and I oppose it.'),
+    ('oneal alone', 'O''Neal said it best.', false, array[]::text[], 'O''Neal said it best.'),
+    ('hyphen surname', 'My name is Mary Smith-Jones and I oppose it.', false, array['Mary','Smith','Jones'], 'My name is [name] and I oppose it.'),
+    ('hyphen county surname', 'My name is Henry Russell-Walker and I oppose it.', false, array['Henry','Russell','Walker'], 'My name is [name] and I oppose it.'),
+    ('hyphen county pair spaced', 'I talked to Henry - Walker today.', false, array['Henry','Walker'], 'I talked to [name] today.'),
+    ('title pastor', 'Pastor Henry Lee asked me to speak.', false, array['Henry','Lee'], '[name] asked me to speak.'),
+    ('title county', 'Commissioner Henry Lee asked me to speak.', false, array['Henry','Lee'], 'Commissioner [name] asked me to speak.'),
+    ('henry county commission', 'Henry County Commission should wait.', false, array[]::text[], '[name] County Commission should wait.'),
+    ('lee county henry', 'Lee County resident Henry Walker here.', false, array['Henry','Walker'], 'Lee County resident [name] here.'),
+    ('phil campbell', 'Phil Campbell asked me to speak.', false, array['Phil','Campbell'], '[name] asked me to speak.'),
+    ('nickname quotes', 'Henry "Lee" Walker asked me to speak.', false, array['Henry','Lee','Walker'], '[name] asked me to speak.'),
+    ('lower particle', 'Maria de Leon asked me to speak.', false, array['Maria','Leon'], '[name] de [name] asked me to speak.'),
+    ('lower particle mid', 'I talked to Maria de Jackson about it.', false, array['Maria','Jackson'], 'I talked to [name] de [name] about it.'),
+    ('civic only run', 'I talked to Parish Mayor about it.', false, array[]::text[], 'I talked to Parish Mayor about it.'),
+    ('civic only run 2', 'I talked to Apple Power about it.', false, array['Apple','Power'], 'I talked to [name] about it.'),
+    ('lowercase name', 'my name is margaret allen and i oppose it', false, array['margaret','allen'], null),
+    ('allcaps', 'MY NAME IS MARGARET ALLEN', false, array['MARGARET','ALLEN'], null),
+    ('first only sentence', 'Thank you. Henry. Walker is my last name.', false, array['Henry','Walker'], 'Thank you. [name] is my last name.'),
+    ('jr', 'Henry Walker Jr. here.', false, array['Henry','Walker'], '[name]. here.'),
+    ('dr surname', 'Dr. Walker told me so.', false, array[]::text[], 'Dr. Walker told me so.'),
+    ('accent', 'Me llamo José García y me opongo.', false, array['José','García'], 'Me llamo [name] y me opongo.'),
+    ('newline', E'My name is Henry\nWalker and I oppose it.', false, array['Henry','Walker'], 'My name is [name] and I oppose it.'),
+    ('tab', E'My name is Henry\tWalker and I oppose it.', false, array['Henry','Walker'], 'My name is [name] and I oppose it.'),
+    ('nbsp', 'My name is Henry' || chr(160) || 'Walker and I oppose it.', false, array['Henry','Walker'], 'My name is [name] and I oppose it.'),
+    ('zero width', 'My name is Henry' || chr(8203) || ' Walker and I oppose it.', false, array['Henry','Walker'], 'My name is [name] and I oppose it.'),
+    ('ellipsis', 'My name is Henry… Walker and I oppose it.', false, array['Henry','Walker'], 'My name is [name] and I oppose it.'),
+    ('St', 'My name is Henry St. Walker and I oppose it.', false, array['Henry','Walker'], 'My name is [name] and I oppose it.'),
+    ('official roster combo', 'Thank you, Sam Doe, for coming.', true, array['Doe'], 'Thank you, [name], for coming.'),
+    ('official unheard', 'Thank you, Florence Madison, for coming.', true, array['Florence','Madison'], 'Thank you, [name], for coming.'),
+    ('official mid init', 'Thank you Florence A. Madison for coming.', true, array['Florence','Madison'], 'Thank you [name] for coming.'),
+    ('official single letters', 'Thank you Sam S for coming.', true, array[]::text[], 'Thank you Sam S for coming.'),
+    ('plain civic', 'The Tuscaloosa County Commission should wait.', false, array[]::text[], 'The Tuscaloosa County Commission should wait.'),
+    -- redaction cases (#3191): only the name words go, the rest of the sentence stays
+    ('redact intro', 'My name is Randall Pruitt and I live near the data center.', false, array['Randall','Pruitt'], 'My name is [name] and I live near the data center.'),
+    ('redact title surname', 'Thank you, Mr. Pruitt.', false, array['Pruitt'], 'Thank you, Mr. [name].'),
+    ('redact two names', 'I talked to Mary Church and Bob Jones about it.', false, array['Mary','Church','Bob','Jones'], 'I talked to [name] and [name] about it.'),
+    ('redact every spelling', 'Randall Pruitt spoke. Pruitt said no.', false, array['Pruitt','Randall'], '[name] spoke. [name] said no.'),
+    ('redact possessive', 'I live next to Randall Pruitt''s house.', false, array['Randall','Pruitt'], 'I live next to [name] house.'),
+    ('redact article kept', 'A lot of people asked Randall B. Pruitt.', false, array['Randall','Pruitt'], 'A lot of people asked [name].'),
+    ('redact official resident', 'Thank you, Randall Pruitt, for coming tonight.', true, array['Randall','Pruitt'], 'Thank you, [name], for coming tonight.'),
+    ('redact official roster kept', 'Councilman Sam Smith and Randall Pruitt spoke.', true, array['Randall','Pruitt'], 'Councilman Sam Smith and [name] spoke.'),
+    ('redact chain reversed', 'Walker, Henry. I live on the county road.', false, array['Walker','Henry'], '[name], [name]. I live on the county road.'),
+    -- a list of places looks like a reversed name ("Lee, Henry"): masked on purpose, privacy over completeness (#3191)
+    ('place list masked', 'We met in Northport, Tuscaloosa and Cottondale.', false, array[]::text[], 'We met in [name], [name] and [name].'),
+    ('civic greeting kept', 'Good Evening Mayor and Council, I oppose it.', false, array[]::text[], 'Good Evening Mayor and Council, I oppose it.'),
+    ('lone opener kept', 'Pruitt told me it was fine.', false, array[]::text[], 'Pruitt told me it was fine.'),
+    -- the adversarial review of #3191: every shape that got a full name through the first draft
+    ('adv I no dot', 'Thank you, Henry I Walker for coming.', false, array['Henry','Walker'], 'Thank you, [name] I [name] for coming.'),
+    ('adv I commas', 'Thank you, Henry, I, Walker for coming.', false, array['Henry','Walker'], 'Thank you, [name], I, [name] for coming.'),
+    ('adv particle do', 'Henry do Walker spoke.', false, array['Henry','Walker'], '[name] do [name] spoke.'),
+    ('adv hyphen pair', 'Henry-Walker spoke.', false, array['Henry','Walker'], '[name] spoke.'),
+    ('adv hyphen caps', 'HENRY-WALKER spoke.', false, array['HENRY','WALKER'], '[name] spoke.'),
+    ('adv title then town', 'County Commissioner Phil Campbell said no.', false, array['Phil','Campbell'], 'County Commissioner [name] said no.'),
+    ('adv title then city', 'Board Member Susan Moore spoke.', false, array['Susan','Moore'], 'Board Member [name] spoke.'),
+    ('adv parish surname', 'I met Marion Parish today.', false, array['Marion','Parish'], 'I met [name] today.'),
+    ('adv village surname', 'I met Clay Village today.', false, array['Clay','Village'], 'I met [name] today.'),
+    ('adv civic names', 'Thank you, Mayor Don Street.', false, array['Don','Street'], 'Thank you, Mayor [name].'),
+    ('adv civic names 2', 'I met Meta Good today.', false, array['Meta','Good'], 'I met [name] today.'),
+    ('adv official roster chain', 'Thank you, Henry, Smith.', true, array['Henry','Smith'], 'Thank you, [name], [name].'),
+    ('adv small caps', 'ʜᴇɴʀʏ ᴡᴀʟᴋᴇʀ spoke', false, array[]::text[], null),
+    ('adv cue colon', 'My name is: randall pruitt, and I oppose.', false, array['randall','pruitt'], null),
+    ('adv cue capital first', 'My name is Henry walker and I oppose.', false, array['Henry','walker'], null),
+    ('adv cue title', 'My name is Mr. randall pruitt, and I oppose.', false, array['randall','pruitt'], null),
+    ('cue control kept', 'The street name is going to change.', false, array[]::text[], 'The street name is going to change.'),
+    ('cue control first name', 'My name is Henry and I live here.', false, array[]::text[], 'My name is Henry and I live here.'),
+    -- held back whole: the filter can't tell which words are the name
+    ('hold all caps', 'THANK YOU, RANDALL PRUITT.', false, array['RANDALL','PRUITT'], null),
+    ('hold lower i', 'yes i talked to randall pruitt', false, array['randall','pruitt'], null),
+    ('hold name cue', 'My name is randall pruitt and I oppose it.', false, array['randall','pruitt'], null),
+    -- a text with no capital at all is not held (turns and quotes often start mid-sentence): a lower-case name with no
+    -- cue and no lower-case "i" is the known gap (#3116)
+    ('no capitals served', 'in the city.', false, array[]::text[], 'in the city.'),
+    ('cue your name kept', 'Just tell me what your name is so I can call you.', false, array[]::text[], 'Just tell me what your name is so I can call you.'),
+    ('stutter i kept', 'Okay, i- i- if you could work on that, great.', false, array[]::text[], 'Okay, i- i- if you could work on that, great.'),
+    ('cue bare name', 'Name is randall pruitt.', false, array['randall','pruitt'], null)
+),
+
+probe_run as (
+    select
+        p.*,
+        a.words || case when p.is_official then array['sam','smith','jane','a','b','c','d','e','f','g','h','i','j','k','l','m','n','o','p','q','r','s','t','u','v','w','x','y','z']::text[] else array[]::text[] end as words,
+        a.words as base_words,
+        a.names
+    from probe as p cross join al as a
+),
+
+probe_judged as (
+    select
+        r.*,
+        {{ mr_unsafe_capitals('r.quote', 'r.words', 'r.names', "'Tuscaloosa City Council'", "case when r.is_official then array['sam','smith','jane','a','b','c','d','e','f','g','h','i','j','k','l','m','n','o','p','q','r','s','t','u','v','w','x','y','z']::text[] end") }} as unsafe,
+        {{ mr_turn_text_redact('r.quote', 'r.is_official', 'r.base_words', "array['sam','smith','jane','a','b','c','d','e','f','g','h','i','j','k','l','m','n','o','p','q','r','s','t','u','v','w','x','y','z']::text[]", 'r.names', "'Tuscaloosa City Council'") }} as redacted
+    from probe_run as r
 )
 
 select case_name, cut_text, unsafe
@@ -147,6 +326,22 @@ from judged
 where (not unsafe and cut_text ilike '%' || must_not_contain || '%' and must_not_contain <> 'zzz')
    or (unsafe and must_be_served)
    or (not unsafe and not must_be_served)
+   -- the transcript redaction (#3191): no name in the served turn, and a quote served whole stays whole
+   or (redacted is not null and must_not_contain <> 'zzz' and redacted ilike '%' || must_not_contain || '%')
+   or (must_be_served and redacted is distinct from cut_text)
+
+union all
+
+select 'probe: ' || case_name, coalesce(redacted, '<held back>'), unsafe
+from probe_judged as j
+where j.redacted is distinct from j.want
+   or exists (
+        select 1 from unnest(j.must_not) as _m(nm)
+        where (not j.unsafe and j.quote ~ ('\m' || _m.nm || '\M'))
+           or coalesce(j.redacted, '') ~ ('\m' || _m.nm || '\M')
+   )
+   -- a quote served whole is the text itself; one with a name word in it must be held back
+   or (not j.unsafe and cardinality(j.must_not) > 0)
 
 union all
 

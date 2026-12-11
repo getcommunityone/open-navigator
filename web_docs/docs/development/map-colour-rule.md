@@ -165,6 +165,41 @@ The key names the ramp with its range ("Meetings on data centers, no clear side:
 **Changed 11 Dec 2026 (#3173):** the key said "no side taken", but a split county (the public spoke for and against)
 is on the ramp too, so the key now says "no clear side", which is true of both.
 
+**Changed 11 Dec 2026 (#3202, owner): the ramp is a share, not a count.** Owner, on the home map's key "Meetings on jobs
+and workforce, no clear side: 1 to 4,051": "we need the colors to be weighted ... otherwise it will always look skewed.
+Put details of the calculation in the (i), not on the legend." A raw count ranks our recording coverage (California,
+where we record 42,832 meetings, was always the darkest state), so the ramp now shades by the **share of an area's
+recorded meetings that were on the topic**: meetings on the topic (`topic_meeting_year`) divided by recorded meetings
+(`recorded_meeting_year`), the same governments matched by the same name, over every year we have (see
+[Trend measures](trend-measures.md)).
+
+- **Where:** the no-side ramp (`NO_SIDE_RAMP`) and the no-sides meetings view (`MEETINGS_RAMP`), on the national map
+  (states), a drilled state (counties) on the home page, and the story pages' county map (`StoryCountyMap`). Teal and
+  red are unchanged.
+- **The floor:** an area with fewer than 20 recorded meetings, or fewer than 3 on the topic, stays plain
+  (`MEETINGS_NONE`). Its hover says so in plain words ("2 of 70 meetings we recorded were on jobs and workforce: too few
+  to compare"; "Too few recorded meetings here (12) to compare").
+- **The steps:** areas are ranked by share, lowest the lightest step and highest the darkest (ties share a step), so
+  one outlier does not wash the rest into the lightest step.
+- **The key is short:** "Share of meetings on jobs and workforce: lower → higher", plus "Too few meetings to compare"
+  when an area is left plain. No numbers on the key.
+- **The ⓘ** (`shareBasis`, in the reads' `HowCalculated`) gives it in one plain sentence, keeping the ⓘ to four
+  (#3194): the measure, the years, the floor and the place's own counts ("Other places are shaded by the share of all
+  the meetings we recorded there, every year we have, that mentioned jobs and workforce (in Alabama, 479 of 10,388, or
+  4.6%): darker means a larger share, and a place stays plain with fewer than 20 recorded meetings or 3 on jobs and
+  workforce, too few to compare."). A place below the floor gets its counts and "too few to compare", never a
+  percentage.
+- **Maps without the reads** carry the same sentence behind an ⓘ: "How the shading works ⓘ" over the home map, and the
+  title's ⓘ on the story pages' county map. Where the map fell back to the count, the sentence says it is a count.
+- **Raw counts stay in the hover** ("99 of 1,307 meetings we recorded were on jobs and workforce (7.6%)") and in the
+  numbers card. The ramp falls back to the raw count only where the API serves no recorded meetings for the whole scope;
+  the key then keeps the old "1 to N" count wording.
+- **Contract:** `GET /api/topics/{id}/states` gives each state `recorded_meetings`; `GET /api/topics/{id}/places`
+  gives `recorded_places` (every government with recorded meetings in the state, with its meetings on the topic, placed
+  on a county like `by_place`) and `by_place[].recorded_meetings`. Both are null when `recorded_meeting_year` can't be
+  read. Code: `areaShare`, `shareFill`, `shareKey`, `shareLine`, `recordedCountyShares` in
+  `web_app/src/components/home/shapeMeasure.ts`.
+
 ## Home topic maps read the checked Claude reads (#3077, 2026-12-11)
 
 Owner, 2026-12-10: "I want the maps to make sense for Alabama" and "I don't see the new questions here". The home topic
@@ -179,21 +214,26 @@ Jev.
   input: 5 or more meetings where the public took a side and a majority one way is full colour; 1 to 4, all one way, is
   the lighter tint; a split is not coloured. Under All questions nothing is coloured, because one question's for can be
   another's against.
-- **Everything else is the meetings shading** of #2952: counties (states, on the national map) light to dark by their
-  meetings on the topic, the map's own count (#3176, below); none stays plain.
+- **Everything else is the meetings shading** of #2952: counties (states, on the national map) light to dark by the
+  share of their recorded meetings on the topic (#3202, above); below 20 recorded or 3 topic meetings stays plain.
 - **The key names only what is drawn.** For and against rows show only when a county has that full colour, and the
   lighter row names its side ("Lighter: 1–4 meetings took a side, all for") (`readsDrawnKey`).
 - **Plain words over the map** say what the reads show: a lean only with 5 or more sided meetings and a majority
   ("Most Alabama meetings where the public took a side were for it: 8 of 8"); below that the plain count and "Too few to
   say which way Alabama leans"; a split is called split. Hovering a county gives its own line and quotes, each opening
-  our meeting page at the quoted second.
-- **The ⓘ** gives the meetings read and the map's own count for the place (#3176), what a side is, how the colours work, and the source:
-  recordings transcribed by Gemini and read by Claude, every quote checked word for word against the transcript.
+  our meeting page at the quoted second: the hover card, on phone and in the desktop left-column slot, carries
+  "Open the meeting at m:ss →" to `/meetings/video/<video_id>?t=<start_seconds>`, and no link when a quote has no
+  `video_id` (#3161).
+- **The ⓘ is four plain sentences** (owner, 2026-12-11, #3194: the earlier eight-sentence version was "too much and
+  complicated for regular people"). It says how many meetings we listened to here, what a colour means for the question
+  shown (and that a lighter colour means fewer than 5 meetings), how the other places are shaded, and that every quote is
+  checked word for word against the recording (`readsBasis`). It doesn't explain the read count against the map's count,
+  or the pipeline. Under All questions, the second sentence asks the reader to pick a question.
 
 `meetings_read` is the meetings read at the governments that are on the topic (#3157): a meeting our transcripts tie to
 the topic (`topic_transcript_link`) or one whose reading found a side or a vote on it. `meetings_found` includes those
 same meetings, so read is never more than found (a dbt test). Since #3176 the ⓘ no longer prints `meetings_found` (see
-below). The plain words still give only the sides, and the ⓘ says what each count is. The card's caption above the map reads the
+below), and since #3194 it doesn't explain the counts at all. The plain words still give only the sides. The card's caption above the map reads the
 caption facts with every Jev reading taken out (`withoutJevReadings`: public lean, presence and silence, officials' positions, disagreement, wider scopes,
 classifier sides), so it says only what our own records count (meetings, counted speakers, votes); the rest of the site
 is #3044.
@@ -218,3 +258,69 @@ On `/?state=AL`, data centers, the card said "107 meetings in Alabama where data
   county): "The map counts 107 meetings on data centers in Alabama, the ones whose transcripts name it. Not every meeting
   read is among them: our reading can find data centers in a meeting that count leaves out." The national ⓘ states the
   reads only (`readsBasis`, `web_app/src/components/home/questionReads.ts`).
+
+## The left column's sides row (#3179, 2026-12-11)
+
+Owner, 2026-12-11: "we need some kind of kpi for the counts that are green and red on the left based on what is selected
+national or state". Under the meeting counts at the top of the home page's left panel (wide screens), a row gives the
+meetings where the public took a side on the question shown: "Meetings we read in Alabama where the public spoke: 1 for it,
+2 against it, 2 both ways".
+
+- **The same counts as the plain words over the map.** It reads the same `question-readings` answer
+  (`useQuestionReads`): the national totals with nothing pointed at (named by the states read, as the headline is), the
+  hovered state's own row on the national map, the drilled state's totals, and the hovered county's row on a drilled map.
+  Pointing changes only the reading (#2630). Helpers: `sidesKpi`, `nationalSidesKpi` in
+  `web_app/src/components/home/questionReads.ts`; the row is `SidesKpiRow.tsx`.
+- **The map's colours.** For and against carry the swatches the map draws them in (`readingColor`, full colour), so on a
+  restrict question "for" is red. Both ways has no swatch: the map does not colour a split.
+- **Nothing made up.** Under All questions there is no row (the map draws no side either); while the reads load there is
+  none; a place with no meeting read shows "No meetings read in California yet" and "—", never 0.
+- The measure, the source and what isn't read yet stay behind the ⓘ on the line over the map.
+
+
+## Compare layers on the home topic maps (#3195, 2026-12-11)
+
+Owner, 2026-12-11, on the Alabama data-centers map: "our map is still pretty much worthless. We want to add our old
+filters of public comment, official votes and divergence, plus new ones for where we have surveys on the subject." Since
+#3158 the home maps read the checked Claude meeting reads and showed only Public comments. A Compare menu now sits beside
+the Question menu, national and drilled, kept in the URL as `?compare=` (`public` is the default and is left out;
+the story pages' `officials` reads as `votes`). One layer is drawn at a time, all from the checked reads
+(`/api/topics/{topic}/question-readings`), never Jev (#3044). Code: `web_app/src/components/home/compareLayers.ts`,
+the menu `ReadsLayerMenu.tsx`.
+
+| Layer | Drawn from | Colours |
+|---|---|---|
+| Public comments (default) | the public's sides, as above | teal / red, the no-side meetings ramp |
+| Official votes | `meeting_reading_vote`, votes on agenda items Pass 2 filed under the topic | ochre `#B07A12` passed, navy `#36489F` failed, slate `#354F52` some of each |
+| Officials vs. public | `meeting_reading_side`, officials' and the public's sides in the same meeting on the question shown | orange `#C2410C` officials went against the public, grey `#9AA5A9` same side |
+| Survey | `survey_measure` (#3112), only on a topic with a measure | the survey map's own ramp |
+
+- **Votes are coloured by outcome, never by side.** A vote is on an item, not on a question: of the 30 data-center
+  agenda items read, Pass 2 tied 1 to a question (Athens's M2 conditional-use amendment, `p2-siting`), and
+  `meeting_reading_vote` does not carry that link, so one vote could not make a side layer. "Passed" is not "for": in
+  Alabama 5 of the 11 data-center votes that passed were moratoria, a suspension or a referral to prohibit them, and
+  others approved a project, regulated them in the zoning code or lifted a moratorium. So the key says "Votes passed" and the ⓘ says passed is not a side. The votes are the same whichever
+  question is picked, so under Official votes the Question menu is not drawn. A vote put off, tabled or withdrawn is
+  listed in the county's card and not coloured.
+- **Officials vs. public counts meetings, not votes.** A meeting counts where officials and members of the public both
+  took a side on the question (under All questions, on any of the topic's questions). Officials went against the public
+  where the officials took only one side and the public only the other; the same side where both took only the same one.
+  A meeting where either spoke both ways is counted as both taking a side, and neither colour.
+- **No colour without data.** Each layer colours only the areas with something to show; the rest are a pale grey
+  (`LAYER_BASE` `#E7EBEE`, the squares' grey nationally), with no meetings shading under them, and the key names only the
+  colours drawn. An option with nothing to draw for the scope is disabled in the menu with plain words
+  ("Official votes (no vote on data centers read in Texas yet)"), and a URL that asks for it shows Public comments.
+- **Plain words and the ⓘ follow the layer.** "In the meetings we read in Alabama, 11 votes on data centers passed and
+  none failed." The left column's row (#3179) follows it too: passed and failed under votes; officials against, same
+  side and in all under Officials vs. public, each with the map's swatch only beside a count it draws.
+- **The county card shows the evidence.** Under votes: the vote's outcome and tally (or "no tally heard"), the item, the
+  mover where a name was heard (a bare speaker label is not served), and our meeting page at the second of the vote.
+  Under Officials vs. public: the public's and the officials' quotes from the divergent meetings, each labelled.
+- **API.** `question-readings` areas and totals carry `votes_passed` and `votes_failed` under every question (no longer
+  only `all`), `divergent_meetings`, `same_side_meetings` and `both_sided_meetings`, and per area `votes` (at most 10) and
+  `divergence_quotes` (at most 5). No new mart: the API reads the served `meeting_reading_vote` and
+  `meeting_reading_side` with the same read meetings `topic_place_reading` counts.
+
+Alabama, data centers, 2026-12-11 (local warehouse): Public comments colours 3 counties; Official votes colours 8
+counties (11 votes passed, none failed, 1 put off in Birmingham); Officials vs. public colours 1 county (Jefferson: 2
+meetings where both took a side, the same side in 1, against the public in none); Survey is not offered (no measure).

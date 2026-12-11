@@ -700,6 +700,11 @@ outputPorts:
   contractId: open-navigator-public-meeting_reading_side
   type: table
   description: A side a speaker took on a sub-question, with the verbatim quote (#3076).
+- name: meeting_reading_turn
+  version: 1.0.0
+  contractId: open-navigator-public-meeting_reading_turn
+  type: table
+  description: The speaker-turn transcript of a meeting Pass 2 read, for the meeting page (#3090).
 - name: topic_place_reading
   version: 1.0.0
   contractId: open-navigator-public-topic_place_reading
@@ -844,4 +849,4 @@ outputPorts:
   version: 1.0.0
   contractId: open-navigator-public-news_story
   type: table
-  description: The news stories the "In the news" block may show (#1834), one row per news item and curated topic.
+  description: The news stories the "In the news" block may show (#1834), one row per story and curated topic, de-duplicated on topic, publisher and normalised headline.

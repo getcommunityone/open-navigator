@@ -58,7 +58,7 @@ import { useMapDrill } from '../hooks/useMapDrill'
 import { MAP_STATE_PARAM } from '../utils/mapDrill'
 import type { MapPassage } from '../components/stance/StoryDotMap'
 import { overviewLead } from '../utils/overviewLead'
-import TimelineChart from '../components/stance/TimelineChart'
+import TimelineChart, { useScopeCityLabel } from '../components/stance/TimelineChart'
 import HeatYearBoxes from '../components/stance/HeatYearBoxes'
 import DumbbellChart from '../components/stance/DumbbellChart'
 import PlaceControl from '../components/stance/PlaceControl'
@@ -284,11 +284,13 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
   const stateCode = placeScope.effective.stateCode ?? null
   const stateName = placeScope.effective.stateName ?? (stateCode ? (STATE_CODE_TO_NAME[stateCode] ?? stateCode) : null)
   const city = placeScope.effective.city ?? null
-  const label = city && stateName ? `${city}, ${stateName}` : (stateName ?? 'National')
+  // The label names the API's canonical city once the timeline answers (#2175); queries keep the city asked.
+  const cityName = useScopeCityLabel(def.slug, stateCode, city) ?? city
+  const label = city && stateName ? `${cityName}, ${stateName}` : (stateName ?? 'National')
   const stateLabel = stateName ?? 'National'
   // The scope every story link carries (#1186): keeps the effective state + city so links and labels move together.
   const scopeQ = scopeQuery({ stateCode: stateCode ?? undefined, city })
-  const scope: StoryScope = useMemo(() => ({ stateCode: stateCode ?? undefined, stateName, city }), [stateCode, stateName, city])
+  const scope: StoryScope = useMemo(() => ({ stateCode: stateCode ?? undefined, stateName, city, cityLabel: cityName }), [stateCode, stateName, city, cityName])
   const scopeKey = `${stateCode ?? ''}|${city ?? ''}`
   const screenParam = sp.get('screen') ?? ''
   const subject = def.subject.toLowerCase()
@@ -506,7 +508,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
   // #2240: "America’s ▾ meetings …": a possessive after the place goes inside the place control.
   const folded = foldPlacePossessive(withTopicBlank(template, topicWord))
   const titleTemplate = folded.template
-  const placeWord = city && stateName ? `${city}, ${stateName}` : (stateName ?? 'America')
+  const placeWord = city && stateName ? `${cityName}, ${stateName}` : (stateName ?? 'America')
   const placeDisplay = placeWithPossessive(noMeetings ? placeWord : caption.place, folded.possessive)
   const subhead = noMeetings ? null : captionSubhead(caption, def.slug, scope)
   // The Overview says "where it came up" once (#1349): its headline. A subhead or lede that only restates it is dropped.
@@ -521,8 +523,8 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
   const loadingOr = (q: { isPending: boolean; isError: boolean }, what: string, ready: () => string) =>
     q.isPending ? `Loading ${what}…` : q.isError ? `The ${what} could not be loaded right now.` : ready()
   const verdict = counts ? positionVerdict(counts, HATES_MIN_MEETINGS[city ? 'city' : stateCode ? 'state' : 'national']) : null
-  const where = city && stateName ? `in ${city}, ${stateName}` : stateName ? `in ${stateName}` : 'nationally'
-  const whereHeading = city && stateName ? `in ${city}, ${stateName}` : stateName ? `in ${stateName}` : 'across America'
+  const where = city && stateName ? `in ${cityName}, ${stateName}` : stateName ? `in ${stateName}` : 'nationally'
+  const whereHeading = city && stateName ? `in ${cityName}, ${stateName}` : stateName ? `in ${stateName}` : 'across America'
   const decisionsSearch = `/search?types=decisions&topic_id=${def.topicId}&sort=date_desc${stateCode ? `&state=${stateCode}` : ''}${stateCode && city ? `&city=${encodeURIComponent(city)}` : ''}`
 
   // The map drills on its own (#2332, as #2304 on the home cards): `map_state` is the state the map shows, the story keeps its
@@ -608,7 +610,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
           // Never the header title again (owner 2026-11-26): the Overview says what the map shows.
           // A chosen place is the story's place (#1316, #1186): the headline names it, never "state by state".
           headline: city && stateName
-            ? `Where ${topicWord} came up in ${city}, ${stateName}.`
+            ? `Where ${topicWord} came up in ${cityName}, ${stateName}.`
             : stateName
               ? `Where ${topicWord} came up in ${stateName}.`
               : `Where ${topicWord} came up, state by state.`,
@@ -782,7 +784,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
                 ? `Neither the public nor officials took a side on ${topicWord} in the meetings read ${where}.`
                 : `The public didn't speak on ${topicWord} in the meetings read ${where}.`
               : verdict.kind === 'majority'
-                ? `${city && stateName ? `In ${city}, ${stateName}` : stateName ? `In ${stateName}` : 'Across America'}, ${positionsMajorityClause(verdict.side === 'against' ? words.againstVerb : words.forVerb, topicWord, allSides)}.`
+                ? `${city && stateName ? `In ${cityName}, ${stateName}` : stateName ? `In ${stateName}` : 'Across America'}, ${positionsMajorityClause(verdict.side === 'against' ? words.againstVerb : words.forVerb, topicWord, allSides)}.`
                 : verdict.kind === 'split'
                   ? `${placeWord} is divided on ${topicWord}.`
                   : allSides
@@ -1001,7 +1003,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
                 </li>
               )}
               <li>
-                <Link to={`/browse-topics${scopeQ}`}>Browse every topic{city && stateName ? ` in ${city}, ${stateName}` : stateName ? ` in ${stateName}` : ''} →</Link>
+                <Link to={`/browse-topics${scopeQ}`}>Browse every topic{city && stateName ? ` in ${cityName}, ${stateName}` : stateName ? ` in ${stateName}` : ''} →</Link>
               </li>
               <li>
                 <Link to={`/stories${scopeQ}`}>All data stories →</Link>
@@ -1021,7 +1023,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
     ...screenShareParts({ overview: !activeId || activeId === 'overview', heading: cur?.headline, context: cur?.context }),
     headline: titleTemplate.map((p) => (typeof p === 'string' ? p : p.blank === 'place' ? placeDisplay : topicWord)).join(''),
     topic: topicWord,
-    placeLabel: sharePlaceLabel(stateName, city),
+    placeLabel: sharePlaceLabel(stateName, cityName),
     facts: [noMeetings ? null : basis],
   })
   useExactDocumentTitle(shareCopy.title)

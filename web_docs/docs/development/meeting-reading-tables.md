@@ -24,7 +24,7 @@ T1, T2 ... exactly as Pass 2 numbered them. A rerun upserts onto the same keys. 
 applied in dbt where data is served. Then build only the new models:
 
 ```bash
-cd dbt_project && dbt build --profiles-dir . --select stg_meeting_pass2 stg_meeting_pass2_turn meeting_reading meeting_reading_vote meeting_reading_side topic_place_reading
+cd dbt_project && dbt build --profiles-dir . --select stg_meeting_pass2 stg_meeting_pass2_turn meeting_reading meeting_reading_vote meeting_reading_side meeting_reading_turn topic_place_reading
 ```
 
 ## Tables
@@ -36,6 +36,7 @@ cd dbt_project && dbt build --profiles-dir . --select stg_meeting_pass2 stg_meet
 | `meeting_reading` | newest passed read of a meeting | `(video_id, prompt_version)` |
 | `meeting_reading_vote` | an item the body voted on | `(video_id, item_id)` |
 | `meeting_reading_side` | a speaker's side on a sub-question | `meeting_reading_side_id` = md5(video_id, slug, turn_id, speaker_label) |
+| `meeting_reading_turn` | a served turn of the speaker-turn transcript (#3090) | `(video_id, turn_id)`; FK `(video_id, prompt_version)` to `meeting_reading` |
 | `topic_place_reading` | topic, sub-question (or `all`), government | `topic_place_reading_id` |
 | `topic_question` | a sub-question Pass 2 asks, under its topic (#3077) | `(topic_id, proposition_slug)` |
 
@@ -48,7 +49,8 @@ and `state`. Foreign keys: to `meeting_reading`, `civicsearch_topic` and `jurisd
   `meeting_reading_side`. Only for, against and asked-question sides are kept.
 - `speaker_display` is a roster official's full name only when the heard surname matches exactly one current
   `person_government` row of the meeting's own government. Otherwise "First L.", or null (a title and surname gives null).
-- The `public` views are `meeting_reading`, `meeting_reading_vote`, `meeting_reading_side` and `topic_place_reading`.
+- The `public` views are `meeting_reading`, `meeting_reading_vote`, `meeting_reading_side`, `meeting_reading_turn`
+  (#3090) and `topic_place_reading`.
   `public.meeting_reading_side` has **no raw quote**. It serves `quote_served`, the name-filtered quote (#3085), and
   `quote_name_filter` (`kept`, `cut`, `held_back`, `official`). The raw `quote` stays in gold.
 - **The name filter is an allowlist** (dbt macro `dbt_project/macros/meeting_reading_name_filter.sql`, run inside the
@@ -69,7 +71,8 @@ and `state`. Foreign keys: to `meeting_reading`, `civicsearch_topic` and `jurisd
     divisions or other places, #3162), every US state name, the words of the
     meeting's body and place, and the short civic list `mr_civic_words()` in the macro file (City, County, Council,
     Planning, Zoning, Mayor, Chairman, Police, Data, Center, Amazon, Google, Meta, Microsoft, Flock, Airbnb ... and a few
-    discourse words such as Yes, Thank, We); (d) a run of capitalised words needs EVERY word on the allowlist and a LOCAL proof that it is a place or
+    discourse words such as Yes, Thank, We; since #3090 also spoken replies and floor words such as Yeah, Aye, Second,
+    Sure, Motion, President, Councilor, which the speaker-turn transcript is full of); (d) a run of capitalised words needs EVERY word on the allowlist and a LOCAL proof that it is a place or
     body (#3162). Dashes (including en and em), digits, brackets, slashes, ampersands and quotation marks end a run, like
     a comma. Then either the whole run is a government or state name of the state, a phrase in `mr_civic_phrases()`
     ("Alabama Power") or sits inside the meeting's body text; or it holds a proof word from `mr_run_proof_words()` and
@@ -78,19 +81,130 @@ and `state`. Foreign keys: to `meeting_reading`, `civicsearch_topic` and `jurisd
     allen" and is held back). A street-type proof word (`mr_street_proof_words()`: Street, Road, Avenue ...) never clears
     a leftover word, so "Margaret Street" is held back. Titles (Mayor, Chairman) prove nothing. "Jane Montgomery" fails
     (Jane), and so does "Virginia Washington" (two state names, no proof).
-  - Otherwise `quote_served` is null and `quote_name_filter` is `held_back` (the side is still counted).
+  - **Dates, times and caption tags (#3187).** Month words (April, May, June ...) are never on the allowlist, because
+    they are also given names. The check takes out only what is provably a date, a time or a tag, and every other word
+    is checked as before:
+    - a bracketed or parenthesised caption tag made only of sound and caption words (`mr_caption_tag_words()`:
+      "[Music]", "(Applause)", "[Laughter]", "[inaudible]", "[Speaking Spanish]") is taken out of the check. A tag that
+      opens the text is dropped, so "[Music] Welcome everyone." reads as "Welcome everyone.". A tag anywhere else becomes
+      a hidden mark that does not split a run, so "Jane [Applause] Doe" is still one run and held back, and that is not a
+      lower-case word, so "Jane (Inaudible) said" is still held back (Jane is no sentence opener). Words that are also
+      surnames (Cross, Talk, End, Sound ...) are not tag words, so "Jane [Cross] said" is held back, and a bracket with
+      any other word in it ("[Randall Pruitt]") is checked like the rest. Dropping a tag that opens the text lets a lone
+      word after it open the quote ("[Music] Pruitt said it." is served): the same known lone-opener gap as below
+      (#3116), never a full name;
+    - a month is a date when a day number, ordinal or year follows it ("April 28th", "May 5", "April 2026", "May first"),
+      or a weekday stands right before it and only punctuation or the end follows ("Tuesday, April."), and nothing before it can
+      be a first name it completes: the quote opens with it, or the token before is a lower-case word, a mark other than
+      a sentence end, a sentence end not after a title, a weekday, or a date lead word from `mr_date_lead_words()` ("On
+      May 5th", "Since June 1st"). "April Jones said", "Thank you, May Smith", "Florence May 5 times", "Mrs. May 5" and
+      "On Friday May Washington spoke" stay held back;
+    - AM or PM right after a digit, before no capitalised word but a weekday ("9:41 AM"; "9:41 A.M." is read as "9:41
+      AM"), and a capitalised ordinal suffix after a digit ("28TH").
+    A date month, a time or a suffix taken out ends a run like a comma, so a capitalised word next to it must pass on its
+    own. Weekdays were already on the civic list.
+  - **Name chains and the other shapes that passed (#3191).** A word that is safe alone is no longer safe next to another
+    name word across a mark. A chain links capitalised words (a word in a one-word run, or in a run that failed) with
+    nothing between them but marks (comma, quote, dash, bracket, slash, colon, ellipsis, a caption tag), a name particle
+    (`mr_name_particle_words()`: de, van, do, ter ...), the dot of an initial or a title, the "I" of an initial ("Henry I.
+    Pruitt", "Henry I Walker"), or a sentence end next to a one-word sentence ("Thank you. Henry. Walker is my last name."). A chain with two
+    or more name words (anything but a civic word that is never a name; a roster or heard official name in official
+    text; a roster name counts once the chain holds one other name word) fails: "Lee, Henry", 'Henry "Lee" Walker',
+    "Henry - Walker", "Henry… Walker" and "Maria de Jackson" are no longer served. Also:
+    - a word after the dot of a title or an initial other than I does not open a sentence ("Henry B. Lee and");
+    - a hyphenated word with two capitalised name parts ("Smith-Jones", "Henry-Walker") is a name unless it is a whole
+      government name of the state or sits in the meeting's own place text;
+    - a run proven only because it is a whole government name needs a place word (`mr_place_name_words()`: New, North,
+      Lake, Springs ...) or must be the meeting's own place, so "Phil Campbell" (an Alabama town) is read as a name;
+    - a proof word clears the leftover words only when the run ends on a civic word (or holds a place word): "Tuscaloosa
+      City Council" is a body, "County Commissioner Phil Campbell" and "Board Member Susan Moore" are a title and a
+      name. A name-like proof word (Parish, Town, Village) proves no leftover word ("Marion Parish");
+    - a run of civic words alone passes with at most one civic word that is also a name (`mr_name_like_civic_words()`:
+      Power, Street, Parish, Good, Don, Meta ...), so "Good Evening Mayor" passes and "Don Street" does not.
+    A text is held back whole when the filter can't tell which words are the name: it is all capitals and something is
+    flagged; it has the lower-case pronoun "i" (casing is not to be trusted, so a lower-case name would pass; a stutter
+    "i-" or a zone "i3" does not count); it uses small-capital, modifier, circled or full-width letters; or "my name
+    is", "name was", "name's" (also with his, her, your, first, last, full, or at the start) is followed, past any
+    punctuation or a title, by a lower-case word that is not a common one, or by a capitalised word and then such a
+    word ("My name is Henry walker"). A text with no capital at all is not held: turns and quotes often start
+    mid-sentence ("in the city."), and holding them cost 1,865 served turns in a trial.
+  - Otherwise `quote_served` is null and `quote_name_filter` is `held_back` (the side is still counted). **Quotes are held
+    back whole, not redacted (decision, 2026-12-11, #3191).** A quote is the evidence for a side on the map's quote
+    card, a sentence or two long, shown without the turns around it. A "[name]" there can change what the quote says
+    ("I agree with [name]", "[name] is right") and the reader can't check it on the card. A held quote costs little: the
+    side is still counted and another quote of the same area takes its card. The speaker-turn transcript redacts instead
+    (below), where the words around the mask are in view.
   - `cut` remains only for a quote where a name the transcript heard was first shortened to "First L."; the shortening is
     optional and is never the guard (what is left must still pass the allowlist).
   - Known gaps, by design of the rule: a lone capitalised word that opens a sentence before a lower-case word is served
-    ("Pruitt said it was fine"), a lone allowlisted word is served even if it is also a given name (a state, county or
-    town name such as "Georgia" or "Marion"), and a lower-case name is not caught (transcripts are cased). Held-back cost:
+    ("Pruitt said it was fine", "O'Neal said it best"), a lone surname after a title is served when it is on the allowlist
+    ("Mrs. Madison said"), a lone allowlisted word is served even if it is also a given name (a state, county or
+    town name such as "Georgia" or "Marion"), a lower-case name inside a cased text is not caught, and a full name split
+    by an ordinary sentence end ("My name is Henry. Pruitt is my last name."), a digit or an ordinary lower-case word
+    ("Henry of Walker") passes, and so does a lower-case name after "I am" or "this is". None of these is a full name
+    in one run or chain. Held-back cost:
     place names outside the state's governments and the civic list ("First Baptist Church", "Central Park") hold a
     quote back. Tracked in #3116.
   Flagged sides never reach it. Tests: `assert_meeting_reading_name_filter_fixtures` (every leak shape the reviews of #3115 found,
-  the run-proof and separator probes of #3162, official-quote cases, plus plain civic quotes that must stay kept; the strings live in the test, never served, and run against the real
-  Alabama allowlist), `assert_meeting_reading_side_no_heard_private_name`,
+  the run-proof and separator probes of #3162, official-quote cases, plus plain civic quotes that must stay kept; since
+  #3191 also the 52 probe strings of the #3164 review and the redaction cases, each with the exact text the transcript
+  serves; the strings live in the test, never served, and run against the real Alabama allowlist), `assert_meeting_reading_side_no_heard_private_name`,
   `assert_meeting_reading_side_held_back_has_no_quote`.
 - They are classified `NON_SERVING` for Neon and Lakebase: nothing is published until the owner decides.
+
+## The speaker-turn transcript (#3090)
+
+`meeting_reading_turn` is the transcript the meeting page shows under the summary
+([meeting page](./meeting-headline-links.md#the-speaker-turn-transcript-3090-part-2)). Grain: one row per `(video_id,
+turn_id)`, from the transcript the meeting's latest passed read used. Columns: `turn_id`, `video_id`, `prompt_version`,
+`transcript_id`, `turn_no`, `start_seconds`, `end_seconds` (the next turn's start in the whole transcript; null for the
+last), `speaker_label` (the transcript's own speaker id, no name), `speaker_role` (`official`, `staff`, `public`, or
+`unknown` for any other role Pass 2 wrote), `speaker_display`, `speaker_roster_confirmed`, `text`, `text_filter`,
+`jurisdiction_id`, `state_code`, `state`, `video_url`, `loaded_at`. PK `(video_id, turn_id)`; FK `(video_id,
+prompt_version)` to `meeting_reading` (the issue named `video_id` alone, but `meeting_reading`'s key is the pair, so a
+one-column FK can't be declared in Postgres) and `jurisdiction_id` to `jurisdictions`. The raw turn text and the heard
+name are not in the model at all; they stay in bronze.
+
+Privacy, in this order (helpers in `dbt_project/macros/meeting_reading_turn_filter.sql`, shared with the fixture test):
+
+1. **Left out, no row:** a turn Pass 2 flagged (possible minor, student, a speaker's own illness or personal case); the
+   rest of the same speaker's unbroken run of turns around it (one person's words are split into sentence turns); every
+   turn of a speaker who is not official or staff and was flagged on any turn (as `meeting_reading_side` drops a flagged
+   speaker's sides); every turn of a speaker Pass 2 gave the role `student` on any turn.
+2. **`speaker_display`:** the same rule as `meeting_reading_side`: an official's roster name only when it is confirmed,
+   else "First L.", else null.
+3. **`text`:** the quote name filter above, per turn, but it **redacts instead of holding back (#3191)**. Every word
+   the scan flags (each word of a failed run except the civic words that are never a name, and every name word of a
+   name chain) is replaced by `[name]`, everywhere that spelling appears in the turn, with a possessive; masks next to
+   each other become one ("My name is Randall Pruitt and I oppose it." serves "My name is [name] and I oppose it.";
+   "Councilman Randall Pruitt" serves "Councilman [name]"). The redacted text is then checked again with the same
+   allowlist (the mask reads like a caption tag, so it never splits a run or opens a sentence), so a served turn passes
+   the same check a kept turn passes. `text_filter` is `redacted` when any word was replaced (any role), else `official`
+   (official or staff), `cut` or `kept`. The turn is held back whole (`text` null, `held_back`) only when the scan holds
+   it (all capitals, a lower-case "i", "my name is" before a lower-case word, lookalike letters), when the re-check
+   fails, or when the turn has no text. Official and staff turns may also hold the roster and heard official names.
+   `GET /api/meeting/{id}/turns` keeps its shape: `text` carries the mask, and the meeting page shows it as written.
+
+Counts on the local warehouse, 2026-12-11 (271 meetings read): 154,829 turns in bronze; 5,462 left out (flagged, student,
+or a flagged speaker's); 149,367 served rows, of which 112,468 serve text and 36,899 are held back. Held back is
+conservative by design. Until #3187 "[Music]", "Today is Tuesday, April 28th." and "The time is now 9:41 AM." were held
+back too, because April and AM were read as possible names; the date, time and tag exceptions above now serve them (counts
+below).
+
+Since #3191 (local warehouse, 2026-12-11, the same 149,367 rows): turns held back whole fell from 35,993 (24.1%) to
+234 (0.2%); 35,694 turns (23.9%) are served with "[name]" in place of the doubtful words and 113,439 are served
+unchanged. By role, held back whole before and after: official 24,950 to 124, staff 5,309 to 39, public 5,431 to 67,
+unknown 303 to 4. 491 turns that were served before are now redacted (the name chains, title and hyphen rules above).
+The map quotes in `meeting_reading_side`, which keep whole-quote holding, went from 41 to 42 held back of 313.
+
+A known gap of the allowlist rule carries over (#3116): a lone capitalised word that opens a turn before a lower-case word
+is served ("Pruitt told me it was fine."). Turns are sentence-sized, so this shape is more common here than in quotes; a
+full name is still held back.
+
+Tests: `assert_meeting_reading_turn_filter_fixtures` (resident, official, odd-role and reply fixtures against the real
+Alabama allowlist; the strings live only in the test), `assert_meeting_reading_turn_excludes_flagged`,
+`assert_meeting_reading_turn_no_heard_private_name`, `assert_meeting_reading_turn_held_back_has_no_text` (no raw text
+column in gold or public).
 
 ## Place and coverage
 
@@ -107,6 +221,11 @@ linker missed still counts). It is not every meeting read at the government. `me
 `recorded_meetings` is all recorded meetings there; `meets_floor` is 20 recorded and 3 discussed. The counts belong to one
 load and are not a period: do not rank or compare them as raw counts (CLAUDE.md, "Trends Are Shares").
 Votes are on the `all` row only. Where an item has two votes, the earlier one is kept.
+
+Rows exist only for topics Pass 2 asks questions about (`topic_question`). A vote on an item of any other topic is
+dropped from `topic_place_reading`, so it can't make a row whose `meetings_read` reads as measured when nothing was
+asked: before #3167, 12 votes under Local taxation (no questions) made 4 `all` rows in Alabama. A dbt `relationships`
+test asserts every `topic_id` is in `topic_question.topic_id`. The votes stay in `meeting_reading_vote`.
 
 ## Which topic a question belongs to (#3077)
 
@@ -189,3 +308,19 @@ and are `read` without a call.
 
 The 29 official quotes now held back carry a capitalised street, place or organisation name off the allowlist, or a name
 that is neither on the roster nor heard as an official speaker. One resident quote moved from kept to held back.
+
+### Date, time and tag exceptions, local warehouse (#3187)
+
+Held-back turns in `meeting_reading_turn`, 2026-12-11, the same 149,367 rows filtered by the old and the new macro:
+
+| `speaker_role` | turns | held back before | held back after |
+|---|---:|---:|---:|
+| official | 110,280 | 25,665 (23.3%) | 24,950 (22.6%) |
+| staff | 18,055 | 5,440 (30.1%) | 5,309 (29.4%) |
+| public | 20,047 | 5,480 (27.3%) | 5,431 (27.1%) |
+| unknown | 985 | 314 (31.9%) | 303 (30.8%) |
+| all | 149,367 | 36,899 | 35,993 |
+
+906 turns now serve text and none moved the other way. `meeting_reading_side` did not change (41 `held_back`, 100 `kept`,
+172 `official` under both macros). Most turns still held back carry a capitalised word off the allowlist (a person's or
+an organisation's name, or an ordinary word starting a clause); the exceptions only take out dates, times and caption tags.

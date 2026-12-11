@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { Dot, DotsSpec } from '../../utils/stanceGame'
-import { RecordList } from './FitDisplay'
+import { CountBars, RecordList } from './FitDisplay'
 
 // Test-only wording: nothing here is served by the app.
 const spec = (dots: Dot[]): DotsSpec => ({
@@ -50,5 +50,17 @@ describe('RecordList', () => {
   it('still links the title of a dot that is not a record dot', () => {
     const html = renderToStaticMarkup(<RecordList spec={spec([dot()])} showStatus={false} />)
     expect(html).toMatch(/<a href="https:\/\/example.test[^>]*>Test Board meeting<\/a>/)
+  })
+})
+
+// #3188: a count bar is a real count, so each one is a box a particle flight can land on.
+describe('CountBars boxes', () => {
+  it('draws one data-box per real bar, grouped by its label', () => {
+    const html = renderToStaticMarkup(<CountBars label="Test counts" rows={[{ label: 'Alpha', count: 5 }, { label: 'Beta', count: 3 }]} />)
+    expect(html.match(/data-box=""/g)).toHaveLength(2)
+    expect(html).toMatch(/data-box="" data-group="Alpha"/)
+  })
+  it('draws no box when there are no counts', () => {
+    expect(renderToStaticMarkup(<CountBars label="Test counts" rows={[]} />)).not.toContain('data-box')
   })
 })

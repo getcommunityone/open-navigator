@@ -16,6 +16,7 @@ import type {
 } from '../api/dataCenters'
 import { communityEventKindLabel, concernLabel, siteSourcesText, siteTotal } from '../lib/dataCenterJobs'
 import type { StanceQuestion } from '../api/stance'
+import type { TimelineScope } from '../api/topicTimeline'
 import { questionText } from './storyQuestion'
 import { countClauses, joinClauses } from './clauses'
 import { recordName } from './recordNames'
@@ -41,6 +42,11 @@ export interface StoryScope {
   stateCode?: string
   stateName: string | null
   city: string | null
+  /**
+   * The city as the label names it (#2175): the API's canonical `scope.city` once a response has it, else the city asked.
+   * Labels only; queries keep `city`.
+   */
+  cityLabel?: string | null
 }
 
 export type StoryData = Partial<Record<ChartKey, ChartData | null | undefined>>
@@ -176,7 +182,25 @@ export const STORY_CHARTS: ChartKey[] = DATA_CENTER_STORY.flatMap((s) => (s.char
 /** "Tuscaloosa, Alabama" / "Alabama" / "National": exactly what the story shows. */
 export function storyScopeLabel(scope: StoryScope): string {
   if (!scope.stateName) return 'National'
-  return scope.city ? `${scope.city}, ${scope.stateName}` : scope.stateName
+  return scope.city ? `${scope.cityLabel || scope.city}, ${scope.stateName}` : scope.stateName
+}
+
+/**
+ * The city a scope label names (#2175). The topic timeline and yoy endpoints answer `scope.city` with the government's
+ * canonical name (#1354), so once that response is here for this state at city scope the label uses it ("tuscaloosa" ->
+ * "Tuscaloosa"). Until then, and for a response about another state or level, it is the city asked, as typed: nothing is
+ * guessed. An unknown city comes back echoed as passed, so it stays as typed. Null without a city or a state.
+ */
+export function canonicalScopeCity(
+  askedCity: string | null | undefined,
+  stateCode: string | null | undefined,
+  res: { scope: Pick<TimelineScope, 'level' | 'state_code' | 'city'> } | null | undefined,
+): string | null {
+  if (!askedCity || !stateCode) return null
+  const s = res?.scope
+  const name = s?.city?.trim()
+  if (!s || s.level !== 'city' || (s.state_code ?? '').toUpperCase() !== stateCode.toUpperCase() || !name) return askedCity
+  return name
 }
 
 /**

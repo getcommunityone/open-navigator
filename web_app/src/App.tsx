@@ -42,6 +42,7 @@ import ApplicationLinksAdminPage from './pages/ApplicationLinksAdminPage'
 import MeetingKindsAdminPage from './pages/MeetingKindsAdminPage'
 import ReadReviewPage from './pages/ReadReviewPage'
 import WebsiteLookupAdminPage from './pages/WebsiteLookupAdminPage'
+import NewsRefreshAdminPage from './pages/NewsRefreshAdminPage'
 import DataRequestsAdminPage from './pages/DataRequestsAdminPage'
 import Hackathons from './pages/Hackathons'
 import OpenSource from './pages/OpenSource'
@@ -341,6 +342,7 @@ function App() {
           <Route path="read-review" element={<ReadReviewPage />} />
           <Route path="data-requests" element={<DataRequestsAdminPage />} />
           <Route path="website-lookup" element={<WebsiteLookupAdminPage />} />
+          <Route path="news-refresh" element={<NewsRefreshAdminPage />} />
         </Route>
         <Route path="bill/:billId" element={<BillDetail />} />
         <Route path="grants/:id" element={<GrantDetail />} />

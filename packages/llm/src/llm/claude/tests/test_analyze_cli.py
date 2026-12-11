@@ -509,3 +509,83 @@ def test_a_follow_up_batch_counts_the_whole_runs_spend_against_the_cap(batch, tm
     assert collect(batch, bid) == 0
     assert len(batch.fake.created) == 1  # the Sonnet follow-up did not fit under the cap, so none was sent
     assert ae.spent_on_disk(["v1", "v2"]) <= cap
+
+
+def _two_meetings(batch, tmp_path):
+    for v in ("v1", "v2"):
+        (tmp_path / v).mkdir()
+        (tmp_path / v / "transcribe-1-snapped.txt").write_text(TRANSCRIPT)
+    batch.mp.setattr(ae, "_cache_dir", lambda vid: tmp_path / vid)
+    vids = tmp_path / "two.json"
+    vids.write_text(json.dumps([{"video_id": v, "place": "A", "state": "AL", "date": "2026-04-27"} for v in ("v1", "v2")]))
+    assert ae.main(["analyze-batch", "--videos", str(vids), "--cap-usd", "1"]) == 0
+    bid = batch.fake.created[0][0]
+    batch.fake.outcomes[bid] = {"v1": ok_result("v1", GOOD), "v2": ok_result("v2", BAD)}
+    return bid
+
+
+def _pending(tmp_path):
+    return sorted(tmp_path.glob("v*/*-pending.json"))
+
+
+def test_a_collect_that_dies_on_the_follow_up_create_can_be_run_again(batch, tmp_path):
+    """v1 passes and gets its report, v2 escalates; the Sonnet follow-up create drops its connection. A second collect
+    finishes the batch: no FileNotFoundError, no second report for v1, v2's Haiku cost counted once, and the dropped
+    create's Sonnet reservation recorded (it may have queued, so it is never released) (#3124)."""
+    from llm.claude import meeting_pass2 as p2
+
+    bid = _two_meetings(batch, tmp_path)
+    create = batch.fake.create
+
+    def drop(*, requests):
+        raise anthropic.APIConnectionError(request=httpx.Request("POST", "https://api.anthropic.com/v1/messages/batches"))
+
+    batch.mp.setattr(batch.fake, "create", drop)
+    with pytest.raises(anthropic.APIConnectionError):
+        collect(batch, bid)
+    v1_report = json.loads(next((tmp_path / "v1").glob("*-report.json")).read_text())
+    spent_after_crash = ae.spent_on_disk(["v1", "v2"])
+    sonnet_worst = p2.estimate_usd("claude-sonnet-5-5", 2_000, "batch", cache_write_tokens=PREFIX)
+
+    batch.mp.setattr(batch.fake, "create", create)
+    assert collect(batch, bid) == 0  # the rerun finishes
+    assert len(list((tmp_path / "v1").glob("*-report.json"))) == 1  # v1 is not reported twice
+    assert len(batch.fake.created) == 2  # the rerun sent the Sonnet follow-up
+    bid2, requests = batch.fake.created[1]
+    assert [r["custom_id"] for r in requests] == ["v2"] and requests[0]["params"]["model"] == "claude-sonnet-5-5"
+    # nothing settled twice: only the new Sonnet reservation was added
+    assert ae.spent_on_disk(["v1", "v2"]) == pytest.approx(spent_after_crash + sonnet_worst, abs=1e-4)
+    assert collect(batch, bid) == 0  # a third run does nothing more
+    assert len(batch.fake.created) == 2
+
+    batch.fake.outcomes[bid2] = {"v2": ok_result("v2", GOOD)}
+    assert collect(batch, bid2) == 0
+    r2 = json.loads(next((tmp_path / "v2").glob("*-report.json")).read_text())
+    assert r2["passed"] and [a["model"] for a in r2["attempts"]] == ["claude-haiku-5-5", "claude-sonnet-5-5"]
+    assert r2["unconfirmed_batch_usd"] == pytest.approx(sonnet_worst, abs=1e-5)  # the dropped create, recorded
+    assert not _pending(tmp_path)
+    assert ae.spent_on_disk(["v1", "v2"]) == pytest.approx(
+        v1_report["cost_usd"] + r2["cost_usd"] + r2["unconfirmed_batch_usd"], abs=1e-4
+    )
+    assert ae.spent_on_disk(["v1", "v2"]) <= 1
+
+
+def test_a_kill_after_a_report_is_written_does_not_write_a_second_one(batch, tmp_path):
+    """Killed between writing v1's report and dropping its reservations: the rerun drops them and writes no second
+    report, and the follow-up is sent once (#3124)."""
+    bid = _two_meetings(batch, tmp_path)
+    clear = ae.PendingRequests.clear
+
+    def killed(self):
+        raise Killed
+
+    batch.mp.setattr(ae.PendingRequests, "clear", killed)
+    with pytest.raises(Killed):
+        collect(batch, bid)
+    assert len(list((tmp_path / "v1").glob("*-report.json"))) == 1
+    batch.mp.setattr(ae.PendingRequests, "clear", clear)
+    assert collect(batch, bid) == 0
+    v1 = json.loads(next((tmp_path / "v1").glob("*-report.json")).read_text())
+    assert len(list((tmp_path / "v1").glob("*-report.json"))) == 1
+    assert not list((tmp_path / "v1").glob("*-pending.json"))
+    assert len(batch.fake.created) == 2 and "unconfirmed_batch_usd" not in v1

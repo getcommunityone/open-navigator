@@ -84,13 +84,18 @@ describe('Ballot measures card', () => {
 
 describe('News card', () => {
   const items = [
-    { news_item_id: 'a', title: 't', title_marked: 't', url: 'u', publisher: 'Old Paper', story_at: '2026-11-01T00:00:00Z', state_code: 'AL' },
-    { news_item_id: 'b', title: 't', title_marked: 't', url: 'u', publisher: 'New Paper', story_at: '2026-12-03T00:00:00Z', state_code: 'AL' },
+    { news_story_id: 'a', news_item_id: 'a', title: 't', title_marked: 't', url: 'u', publisher: 'Old Paper', story_at: '2026-11-01T00:00:00Z', state_code: 'AL' },
+    { news_story_id: 'b', news_item_id: 'b', title: 't', title_marked: 't', url: 'u', publisher: 'New Paper', story_at: '2026-12-03T00:00:00Z', state_code: 'AL' },
   ]
   it('shows the API total, not the list length, and the newest story', () => {
     const c = strip({ ...AL, seed: { news: { total: 12, items, checked_through: null } } }).News
     expect(c.num).toBe('12')
     expect(c.line).toBe('Newest: New Paper · Dec 3, 2026')
+  })
+  it('marks a pasted story\'s counted-back date as about (#3199)', () => {
+    const pasted = [{ ...items[1], news_item_id: null, url_kind: 'search', story_at_precision: 'about' }]
+    const c = strip({ ...AL, seed: { news: { total: 1, items: pasted, checked_through: null } } }).News
+    expect(c.line).toBe('Newest: New Paper · about Dec 3, 2026')
   })
   it('says so when there are none', () => {
     const c = strip({ ...AL, seed: { news: { total: 0, items: [], checked_through: null } } }).News

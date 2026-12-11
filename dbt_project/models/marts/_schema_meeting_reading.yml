@@ -35,7 +35,7 @@ models:
           - type: not_null
         tests: [not_null]
       - name: video_url
-        description: "Link to the source recording; null for a non-YouTube source."
+        description: "Link to the source recording: the YouTube watch URL, or for an openpublica:<id> meeting its OpenPublica recording (archive.org copy, else the government's page; #3217)."
         data_type: text
       - name: summary_title
         description: "Plain-words title of the meeting (at most 12 words)."
@@ -53,7 +53,7 @@ models:
         description: "Whether the model judged it a public meeting."
         data_type: boolean
       - name: jurisdiction_id
-        description: "The government the recording is attached to (FK to jurisdictions); null when none."
+        description: "The government the recording is attached to (FK to jurisdictions): meeting_video_jurisdiction, or meeting_openpublica for an openpublica:<id> meeting (#3217); null when none."
         data_type: text
       - name: state_code
         description: "2-letter state code of that government."
@@ -335,10 +335,15 @@ models:
           - type: not_null
         tests: [unique, not_null]
       - name: topic_id
-        description: "Curated topic (FK to civicsearch_topic)."
+        description: "Curated topic (FK to civicsearch_topic); only topics with a question in topic_question (#3167)."
         data_type: integer
         constraints:
           - type: not_null
+        tests:
+          - relationships:
+              arguments:
+                to: ref('topic_question')
+                field: topic_id
       - name: proposition_slug
         description: "Sub-question slug, or all for the whole topic."
         data_type: text
@@ -441,4 +446,108 @@ models:
           - type: not_null
       - name: loaded_at
         description: "When the newest report at the place reached bronze (freshness)."
+        data_type: timestamptz
+  - name: meeting_reading_turn
+    description: >
+      The speaker-turn transcript of a meeting Pass 2 read, for the meeting page (#3090). One row per (video_id,
+      turn_id), from the transcript the latest passed read used. Turns Pass 2 flagged for privacy (and the rest of that
+      speaker's run, or every turn of a flagged private speaker) and student turns are left out. speaker_display is a
+      roster-confirmed official's name, else "First L." or null. text is the name-filtered turn text (#3085); null when
+      held back. The raw turn text is not in this model.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+      tags: ['marts', 'meetings', 'serving', 'meeting_reading']
+    constraints:
+      - type: primary_key
+        columns: [video_id, turn_id]
+      - type: foreign_key
+        columns: [video_id, prompt_version]
+        to: ref('meeting_reading')
+        to_columns: [video_id, prompt_version]
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [video_id, turn_id]
+    columns:
+      - name: turn_id
+        description: "Pass 2 turn id (T1, T2 ...), in time order. Part of the primary key."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [not_null]
+      - name: video_id
+        description: "Source recording (FK with prompt_version to meeting_reading). Part of the primary key."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [not_null]
+      - name: prompt_version
+        description: "Pass 2 prompt version of the read the turns belong to."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: transcript_id
+        description: "The transcript the read used."
+        data_type: text
+      - name: turn_no
+        description: "Turn number in time order (sort key)."
+        data_type: integer
+      - name: start_seconds
+        description: "Second the turn starts in the recording."
+        data_type: integer
+      - name: end_seconds
+        description: "Second the next turn starts (the whole transcript); null for the last turn."
+        data_type: integer
+      - name: speaker_label
+        description: "The transcript's own speaker label (diarization id, e.g. s1:S3); no name."
+        data_type: text
+      - name: speaker_role
+        description: "The role Pass 2 gave the speaker: official, staff, public, or unknown."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [{accepted_values: {values: ['official', 'staff', 'public', 'unknown']}}]
+      - name: speaker_display
+        description: >
+          The name shown: a roster-confirmed official's full name, else "First L." when a first and last name were
+          heard, else null.
+        data_type: text
+      - name: speaker_roster_confirmed
+        description: "True when speaker_display is a roster-confirmed official's name."
+        data_type: boolean
+      - name: text
+        description: >
+          The turn text the public view serves (#3085 name filter): contact details removed, heard private names cut
+          to "First L.", and since #3191 the words the filter can't prove safe replaced by "[name]"; null when held back.
+        data_type: text
+      - name: text_filter
+        description: >
+          What the name filter did: redacted (#3191; the words the filter could not prove safe are served as "[name]",
+          the rest of the turn kept; any role), official (an official or staff turn, nothing redacted), kept, cut (a heard
+          name shortened to "First L."), held_back (the filter can't tell which words are the name, the redacted text
+          fails the check again, or no text; text null).
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [{accepted_values: {values: ['official', 'kept', 'cut', 'redacted', 'held_back']}}]
+      - name: jurisdiction_id
+        description: "The government the recording is attached to (FK to jurisdictions); null when none."
+        data_type: text
+      - name: state_code
+        description: "2-letter state code of that government."
+        data_type: text
+      - name: state
+        description: "Full state name of that government."
+        data_type: text
+      - name: video_url
+        description: "Link to the source recording."
+        data_type: text
+      - name: loaded_at
+        description: "When the transcript turns reached bronze (freshness)."
         data_type: timestamptz
