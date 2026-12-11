@@ -124,6 +124,7 @@ function developersTechnicalItems() {
         'development/data-freshness',
         'development/gpu-compute-decisions',
         'development/meeting-audio-source-decision',
+        'development/topic-sentiment-diarization-plan',
         'development/ai-model-evaluation',
         'development/ai-policy-analysis',
         'development/browser-gemini-send-once',
