@@ -57,7 +57,7 @@ import { isCurrentPage } from '../../utils/currentPage'
 import { useMapKeyboard, westToEast } from '../../hooks/useMapKeyboard'
 import { STANCE_ORDER, bandSides, speakersOf, stanceCount, type Stance, type StanceCounts } from '../../utils/boxSplit'
 import { preferSpoken, quoteForTile, quoteRun, sameQuoteRun } from './quoteForTile'
-import MapQuoteControls, { useCardSound, useRestedPlace } from './MapQuoteControls'
+import MapQuoteControls, { pointInWrap, useCardSound, useRestedPlace, type Point } from './MapQuoteControls'
 import { layoutHoverBadge } from '../../utils/mapHoverBadge'
 import { missingLegend, SPLIT_NOTE, type TopicPositions } from '../../utils/topicPositions'
 import { pickInsight, type InsightInput } from '../../utils/chartInsight'
@@ -612,7 +612,9 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   usePublishHoverPlace(pointedCode ? { kind: 'state', code: pointedCode, name: STATE_CODE_TO_NAME[pointedCode] ?? pointedCode } : null)
 
   // #3197: the state the map's quote controls sit under (rested on 250 ms); a hook, so above the loading returns.
-  const { rested: restedCode, hold: holdRested } = useRestedPlace(hover != null ? boxes?.[hover]?.code ?? null : null)
+  // #3221: and the card sits beside where the pointer rested on it, so the pointer's last position is kept in a ref.
+  const pointerRef = useRef<Point | null>(null)
+  const { rested: restedCode, anchor: restedAnchor, hold: holdRested } = useRestedPlace(hover != null ? boxes?.[hover]?.code ?? null : null, 250, () => pointerRef.current)
 
   // #2518: the phone's "States that are small on this map" control is not drawn (the key and the data table are enough).
 
@@ -748,7 +750,9 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   // Desktop hover drill-down pill anchored right beside the hovered state (#1360) so clicking to drill down is unmistakable.
   // Not on one state's outline (#1811): the map is that state, and the card and the line under it offer the same click.
   const drillCueLabel = !touch && !grid.zoomed && shownCode && shownFeat && !shownIsHere ? `${stateName(shownCode)} · Click to drill down →` : null
-  const drillCue = drillCueLabel && shownFeat ? layoutHoverBadge(shownFeat.bbox, vbTuple, drillCueLabel, grid.step) : null
+  // #3221: in the page's slot (desktop) the drill-down line lives in the hover card beside the pointer, not as a badge on the map.
+  const cueInCard = cardSlot && !touch
+  const drillCue = drillCueLabel && shownFeat && !cueInCard ? layoutHoverBadge(shownFeat.bbox, vbTuple, drillCueLabel, grid.step) : null
 
   const summary =
     `Map of the United States drawn as small boxes in each state's shape. ${plural(withMeetings, 'state has', 'states have')} at least one meeting where ${subject} came up.` +
@@ -832,17 +836,18 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   const restedList = restedCode ? preferSpoken(quotes?.get(restedCode) ?? []) : []
   const restedIdx = restedCode ? (picked?.code === restedCode ? picked.i : lastShown.current.get(restedCode) ?? 0) : 0
   const restedHasVideo = Boolean(restedList[restedIdx] && resolveVideoId(restedList[restedIdx]!.videoId, restedList[restedIdx]!.url))
-  // The drill cue sits above (or below) the same state: the pill goes outside both, never on the cue.
-  const pillBox: [number, number, number, number] | undefined = pillFeat
-    ? drillCue && shownCode === restedCode
-      ? [Math.min(pillFeat.bbox[0], drillCue.x), Math.min(pillFeat.bbox[1], drillCue.y), Math.max(pillFeat.bbox[2], drillCue.x + drillCue.width), Math.max(pillFeat.bbox[3], drillCue.y + drillCue.height)]
-      : [pillFeat.bbox[0], pillFeat.bbox[1], pillFeat.bbox[2], pillFeat.bbox[3]]
-    : undefined
-  const quotePill = pillFeat && restedCode && restedList.length > 0 ? (
+  // #3221: the card's drill line names the rested state (the card follows it), with the same wording the badge had.
+  const restedDrill = pillFeat && restedCode && !grid.zoomed && !(!onMapState && isCurrentPage(href(restedCode), location.pathname, location.search))
+  const restedDrillLabel = restedDrill ? `${stateName(restedCode!)} · Click to drill down` : null
+  const quotePill = pillFeat && restedCode && (restedList.length > 0 || restedDrillLabel) ? (
     <MapQuoteControls
-      svgRef={svgRef}
       wrapRef={mapBoxRef}
-      bbox={pillBox!}
+      anchor={restedAnchor}
+      drillLabel={restedDrillLabel}
+      onDrill={() => {
+        const i = firstBox.get(restedCode)
+        if (i != null) onBox(i)
+      }}
       step={restedIdx}
       total={restedList.length}
       onStep={(i) => setPicked({ code: restedCode, i })}
@@ -1023,7 +1028,13 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
     >
       {/* #2706: the title takes the whole first row, so the layer toggle never jumps beside or under it as the hover title changes. */}
       <ChartFrame title={title} titleClassName={`basis-full min-w-0${kpisInColumn ? ' sr-only' : phoneTitleHidden ? ' max-md:sr-only' : ''}`} titleSupport={countTitle ? null : insight.support} caption={!showSites && insight.kind === 'none' && !positionReading?.question ? undefined : caption} legend={legend} controls={locationsOn && siteList.length > 0 ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations={jobLayer ? 'jobs' : shelterLayer ? 'shelters' : 'sites'} />}{!showSites && compareControl}</>) : cameraLayer ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="cameras" />}{compareControl}</>) : healthLayer ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="health" />}{compareControl}</>) : compareControl}>
-      <div ref={mapBoxRef} style={{ position: 'relative' }}>
+      <div
+        ref={mapBoxRef}
+        style={{ position: 'relative' }}
+        onMouseMove={(e) => {
+          if (mapBoxRef.current) pointerRef.current = pointInWrap(mapBoxRef.current, e.clientX, e.clientY)
+        }}
+      >
       {keyNav.sr}
       <svg
         ref={svgRef}

@@ -3,8 +3,12 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObje
 /**
  * #3197 (owner, 11 Dec 2026: "simple controls to go next back through meetings and put volume indicator there not on
  * left - so user does not have to move their mouse so much"): the quote card's Previous / Next and sound buttons sit on
- * the map, in a small pill right beside the place whose meeting the card is playing. The video and the quote stay in the
+ * the map, in a small card beside the place whose meeting the card is playing. The video and the quote stay in the
  * left column. Nothing else is laid over the map (AGENTS.md, the home numbers card rule's dated exception).
+ *
+ * #3221 (owner: "awkward and unclear, should be closer to pointer, on the same hover as the click to drill down, with a
+ * better light explanation"): that card is now ONE hover card. It sits beside the pointer's resting point on the place
+ * (not the place's bounding box), carries the national map's "Click to drill down" line, and names every button in words.
  */
 
 /** The sound choice for the map cards, shared by the national and drilled maps for the visit. */
@@ -33,48 +37,46 @@ export function useCardSound(): [boolean, () => void] {
   return [sound, toggle]
 }
 
-export interface Rect {
-  left: number
-  top: number
-  width: number
-  height: number
+export interface Point {
+  x: number
+  y: number
 }
 
-/** The gap between the place and the pill, in pixels: close, so the mouse goes straight from one to the other. */
-export const PILL_GAP = 6
+/** The gap between the pointer and the card, in pixels: close, so the mouse goes straight from the place to the card. */
+export const CARD_GAP = 10
 
 /**
- * Where the pill goes, in pixels inside the map's frame: centred under the place, flipped above it when there is no room
- * below, and kept inside the frame so a border place never pushes it off the map.
+ * Where the card goes, in pixels inside the map's frame: beside the pointer (right of it and below it), flipped to the
+ * left of it near the right edge and above it near the bottom, and kept inside the frame.
  */
-export function controlsPosition(place: Rect, frame: { width: number; height: number }, pill: { width: number; height: number }): { left: number; top: number; placed: 'below' | 'above' } {
-  const below = place.top + place.height + PILL_GAP
-  const above = place.top - pill.height - PILL_GAP
-  const placed: 'below' | 'above' = below + pill.height <= frame.height || above < 0 ? 'below' : 'above'
-  const rawTop = placed === 'below' ? below : above
-  const top = Math.max(0, Math.min(frame.height - pill.height, rawTop))
-  const centre = place.left + place.width / 2
-  const left = Math.max(0, Math.min(frame.width - pill.width, centre - pill.width / 2))
-  return { left, top, placed }
+export function cardPosition(point: Point, frame: { width: number; height: number }, card: { width: number; height: number }): { left: number; top: number; flipX: boolean; flipY: boolean } {
+  const flipX = point.x + CARD_GAP + card.width > frame.width && point.x - CARD_GAP - card.width >= 0
+  const flipY = point.y + CARD_GAP + card.height > frame.height && point.y - CARD_GAP - card.height >= 0
+  const rawLeft = flipX ? point.x - CARD_GAP - card.width : point.x + CARD_GAP
+  const rawTop = flipY ? point.y - CARD_GAP - card.height : point.y + CARD_GAP
+  return {
+    left: Math.max(0, Math.min(frame.width - card.width, rawLeft)),
+    top: Math.max(0, Math.min(frame.height - card.height, rawTop)),
+    flipX,
+    flipY,
+  }
 }
 
-/** A box in the svg's user units ([x0, y0, x1, y1]) as pixels inside `wrap`, through the svg's own screen matrix. */
-export function bboxInWrap(svg: SVGSVGElement, wrap: HTMLElement, bbox: readonly [number, number, number, number]): Rect | null {
-  const m = svg.getScreenCTM?.()
-  if (!m) return null
+/** The pointer's position inside `wrap`, in pixels. */
+export function pointInWrap(wrap: HTMLElement, clientX: number, clientY: number): Point {
   const w = wrap.getBoundingClientRect()
-  const corner = (x: number, y: number) => ({ x: m.a * x + m.c * y + m.e - w.left, y: m.b * x + m.d * y + m.f - w.top })
-  const p0 = corner(bbox[0], bbox[1])
-  const p1 = corner(bbox[2], bbox[3])
-  return { left: Math.min(p0.x, p1.x), top: Math.min(p0.y, p1.y), width: Math.abs(p1.x - p0.x), height: Math.abs(p1.y - p0.y) }
+  return { x: clientX - w.left, y: clientY - w.top }
 }
 
 /**
- * The place the pill follows: the pointed-at place once the pointer has rested on it for `ms`, so crossing other places
- * on the way to the pill never moves it. `hold()` keeps the current one (the pointer is on the pill).
+ * The place the card follows: the pointed-at place once the pointer has rested on it for `ms`, so crossing other places
+ * on the way to the card never moves it. `anchor` is where the pointer was (from `getPoint`) when the place was rested
+ * on, and stays there while the same place stays rested. `hold()` keeps the current place (the pointer is on the card).
  */
-export function useRestedPlace<T>(pointed: T | null, ms = 250): { rested: T | null; hold: () => void } {
+export function useRestedPlace<T>(pointed: T | null, ms = 250, getPoint?: () => Point | null): { rested: T | null; anchor: Point | null; hold: () => void } {
   const [rested, setRested] = useState<T | null>(pointed)
+  const [anchor, setAnchor] = useState<Point | null>(null)
+  const restedRef = useRef<T | null>(pointed)
   const held = useRef(false)
   const release = useRef<ReturnType<typeof setTimeout> | null>(null)
   // Bumped when a hold ends, so the place the pointer is on by then is picked up even if it never changed after.
@@ -82,8 +84,16 @@ export function useRestedPlace<T>(pointed: T | null, ms = 250): { rested: T | nu
   useEffect(() => {
     if (pointed == null) return
     if (held.current) return
-    const t = setTimeout(() => setRested(pointed), ms)
+    const t = setTimeout(() => {
+      if (restedRef.current !== pointed) {
+        const pt = getPoint?.() ?? null
+        if (pt) setAnchor(pt)
+      }
+      restedRef.current = pointed
+      setRested(pointed)
+    }, ms)
     return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pointed, ms, released])
   useEffect(() => () => {
     if (release.current) clearTimeout(release.current)
@@ -96,14 +106,13 @@ export function useRestedPlace<T>(pointed: T | null, ms = 250): { rested: T | nu
       setReleased((n) => n + 1)
     }, ms * 2)
   }, [ms])
-  return { rested, hold }
+  return { rested, anchor, hold }
 }
 
 interface Props {
-  svgRef: RefObject<SVGSVGElement | null>
   wrapRef: RefObject<HTMLElement | null>
-  /** The place's box in the svg's user units. */
-  bbox: readonly [number, number, number, number]
+  /** Where the pointer rested on the place, in pixels inside the wrapper. */
+  anchor: Point | null
   /** 0-based quote shown, of `total`. */
   step: number
   total: number
@@ -112,39 +121,44 @@ interface Props {
   onSound: () => void
   /** Only a playing recording has sound to turn on. */
   showSound: boolean
-  /** The place's name, for screen readers ("Quotes from Jefferson County"). */
+  /** The place's name, for screen readers and button titles ("Quotes from Jefferson County"). */
   placeName: string
   /** #3195: what the card steps through (the Official votes layer steps through votes). */
   noun?: 'quote' | 'vote'
-  /** The pointer is on the pill: keep the card on this place. */
+  /** The pointer is on the card: keep it on this place. */
   onHold: () => void
+  /** #3221: the national map's "<State> · Click to drill down" line, in the same card; absent on a drilled map. */
+  drillLabel?: string | null
+  onDrill?: () => void
 }
 
-export default function MapQuoteControls({ svgRef, wrapRef, bbox, step, total, onStep, sound, onSound, showSound, placeName, noun = 'quote', onHold }: Props) {
-  const pillRef = useRef<HTMLDivElement>(null)
+export default function MapQuoteControls({ wrapRef, anchor, step, total, onStep, sound, onSound, showSound, placeName, noun = 'quote', onHold, drillLabel = null, onDrill }: Props) {
+  const cardRef = useRef<HTMLDivElement>(null)
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null)
-  const [x0, y0, x1, y1] = bbox
+  const ax = anchor?.x
+  const ay = anchor?.y
+  const many = total > 1
   useLayoutEffect(() => {
     const place = () => {
-      const svg = svgRef.current
       const wrap = wrapRef.current
-      const pill = pillRef.current
-      if (!svg || !wrap || !pill) return
-      const box = bboxInWrap(svg, wrap, [x0, y0, x1, y1])
-      if (!box) return
-      const p = controlsPosition(box, { width: wrap.clientWidth, height: wrap.clientHeight }, { width: pill.offsetWidth, height: pill.offsetHeight })
+      const card = cardRef.current
+      if (!wrap || !card || ax == null || ay == null) return
+      const p = cardPosition({ x: ax, y: ay }, { width: wrap.clientWidth, height: wrap.clientHeight }, { width: card.offsetWidth, height: card.offsetHeight })
       setPos({ left: p.left, top: p.top })
     }
     place()
     window.addEventListener('resize', place)
     return () => window.removeEventListener('resize', place)
-  }, [svgRef, wrapRef, x0, y0, x1, y1, total, showSound])
-  const many = total > 1
-  if (!many && !showSound) return null
+  }, [wrapRef, ax, ay, total, showSound, drillLabel])
+  if (!many && !showSound && !drillLabel) return null
   const shown = Math.min(step, Math.max(0, total - 1))
+  const nouns = noun === 'vote' ? 'votes' : 'quotes'
+  const prevTitle = `Show the previous ${noun} from ${placeName}`
+  const nextTitle = `Show the next ${noun} from ${placeName}`
+  const soundTitle = sound ? 'Turn sound off' : 'Turn sound on'
   return (
     <div
-      ref={pillRef}
+      ref={cardRef}
       className="map-quote-controls"
       role="group"
       aria-label={`${noun === 'vote' ? 'Votes' : 'Quotes'} from ${placeName}`}
@@ -153,22 +167,27 @@ export default function MapQuoteControls({ svgRef, wrapRef, bbox, step, total, o
       onMouseEnter={onHold}
       onMouseMove={onHold}
     >
+      {drillLabel ? (
+        <button type="button" className="map-quote-drill" onClick={onDrill} title={`Open ${placeName} on the map`} data-hover-drill-cue="">
+          {drillLabel} <span aria-hidden="true">→</span>
+        </button>
+      ) : null}
       {many ? (
-        <>
-          <button type="button" className="map-card-btn" disabled={shown === 0} onClick={() => onStep(Math.max(0, shown - 1))} aria-label={`Previous ${noun}`}>
-            <span aria-hidden="true">‹</span>
+        <div className="map-quote-row">
+          <button type="button" className="map-card-btn" disabled={shown === 0} onClick={() => onStep(Math.max(0, shown - 1))} aria-label={prevTitle} title={prevTitle}>
+            <span aria-hidden="true">◀ Previous</span>
           </button>
           <span className="map-card-step" aria-live="polite">
-            {shown + 1} of {total}
+            {shown + 1} of {total} {nouns}
           </span>
-          <button type="button" className="map-card-btn" disabled={shown >= total - 1} onClick={() => onStep(Math.min(total - 1, shown + 1))} aria-label={`Next ${noun}`}>
-            <span aria-hidden="true">›</span>
+          <button type="button" className="map-card-btn" disabled={shown >= total - 1} onClick={() => onStep(Math.min(total - 1, shown + 1))} aria-label={nextTitle} title={nextTitle}>
+            <span aria-hidden="true">Next ▶</span>
           </button>
-        </>
+        </div>
       ) : null}
       {showSound ? (
-        <button type="button" className="map-card-btn" aria-pressed={sound} onClick={onSound} aria-label={sound ? 'Turn sound off' : 'Turn sound on'} title={sound ? 'Turn sound off' : 'Turn sound on'}>
-          <span aria-hidden="true">{sound ? '🔊' : '🔇'}</span>
+        <button type="button" className="map-card-btn map-quote-sound" aria-pressed={sound} onClick={onSound} aria-label={soundTitle} title={soundTitle}>
+          <span aria-hidden="true">{sound ? '🔊 Sound on' : '🔇 Sound off'}</span>
         </button>
       ) : null}
     </div>
