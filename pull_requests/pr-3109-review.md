@@ -4,184 +4,146 @@ branch: perf/3097-pass2-cost
 title: "perf(llm): cut Pass 2 cost with a transport retry, cached prefix and Message Batches"
 author: jcbowyer
 reviewed_at: 2026-12-10
-reviewer: coordinator (read-only review agent, findings reproduced with fakes)
-head_sha: 2752ce24c
-verdict: request-changes
+reviewer: coordinator (re-review after the blocking fix; findings traced in code and reproduced with fakes)
+head_sha: 9265a8d2c
+verdict: approve-with-nits
 ---
 
 # PR Review: perf(llm): cut Pass 2 cost with a transport retry, cached prefix and Message Batches
 
 ## Summary
 
-The PR adds one retry-or-escalate rule (`meeting_pass2.next_action`), a cached system prefix, cache-aware pricing from
-`prices.yaml`, always-filled escalation reasons, and a Message Batches path (`analyze-batch` /
-`collect-analyze-batch`). The interactive `analyze` path is sound. Its worst case covers the most attempts
-`next_action` allows (Haiku, a Haiku retry, Sonnet, a Sonnet retry), and I could not find a path there that passes
-`--cap-usd` or under-counts spend. The measured figures match the 60 saved reports: 60 Haiku reads cost $0.390, 17
-Sonnet attempts cost $1.753, 13 of those have blank reasons, and there are 4 `RemoteProtocolError` drops. The batch path
-has one blocking bug. `collect-analyze-batch` checks a follow-up batch against the spend of the follow-up meetings
-alone, so the run's total can pass the cap. I reproduced it with fakes. The verdict is **request-changes** until the
-follow-up stage counts the whole run against the cap.
+The PR cuts Pass 2 (Claude) cost in three ways:
+
+- One rule (`meeting_pass2.next_action`) decides what happens after each attempt. A dropped connection or an unreadable reply is retried once on Haiku. Only a reply that parsed and failed a content check goes to Sonnet.
+- The instructions are a cached prefix, and cache reads and writes are priced separately from `prices.yaml`.
+- A Message Batches path (`analyze-batch` / `collect-analyze-batch`) runs Pass 2 at half price.
+
+The earlier review found one blocking bug: a follow-up batch checked the cap against the follow-up meetings' spend only. Commit 9265a8d2c fixes it. The manifest now carries every meeting in the run, and each follow-up stage checks the cap against the whole run. I re-ran my earlier repro, and it now holds the cap. The new regression test fails on the code before the fix and passes on it.
+
+I found no remaining path where `--cap-usd` can be passed. I found one theoretical under-count, recorded as nit 6, and it needs a reply with no usage, which the API doesn't send. All prices come from `prices.yaml`. One should-fix remains: collect can't be rerun after it fails partway through. It only over-counts, so it is filed as #3124. The verdict is **approve-with-nits**. Merge once the required checks pass on 9265a8d2c.
 
 ## Scope of Change
 
-- Files changed: 7 (+1,045 / -90, excluding this review file)
+- Files changed: 7 (+1,073 / -90, excluding this review file)
 - Areas touched: packages (`llm.claude`, `llm.gemini`, `llm.usage`), web_docs
 - Commits:
   - 9bd1f0976 perf(llm): cut Pass 2 cost with a transport retry, cached prefix and Message Batches (#3097)
+  - 681438311, 6476c40e9 merges of `origin/main`
   - 2752ce24c docs(pr-3109): auto-write rubric review [skip review] (CI bot; replaced by this file)
-  - plus two merges of `origin/main`
-- Range reviewed: `b8589e710..2752ce24c`
+  - 349a9582f docs(pr-3109): rubric review, request changes on the follow-up batch cap
+  - 9265a8d2c fix(llm): count the whole run's spend when a follow-up batch checks the cap
+- Range reviewed: `b8589e710..9265a8d2c`
 
 ## CI Status
 
 | Check | Status |
 |---|---|
-| Frontend Build | pass |
+| Frontend Build | pending on 9265a8d2c (passed on 2752ce24c) |
 | Documentation Build | pass |
-| Backend Tests | pending at review time |
-| API Types | pass |
+| Backend Tests | pending on 9265a8d2c (passed on 2752ce24c) |
+| API Types | pending on 9265a8d2c (passed on 2752ce24c) |
 | PR conventions (linked issue) | pass |
 | CodeQL | pass |
+
+GitHub reports the branch as mergeable, two commits behind `main`. Neither of those commits touches `packages/llm`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
 - **Secrets:** clean. There are no keys, tokens or credentialed URLs in the added lines.
-- **Fabricated data in a served path:** clean. Nothing in `api/` or `web_app/` changed. The cost table in the plan doc
-  is replayed from the saved reports, and I re-derived its Haiku and Sonnet totals.
-- **Personal data:** clean. The test fixtures are the existing ones, and no served path changed.
-- **Destructive or bulky data:** clean. `_batches_dir()` creates `data/cache/claude_batches/` and deletes nothing. No
-  cache files are committed.
+- **Fabricated data in a served path:** clean. Nothing in `api/` or `web_app/` changed. The cost table in the plan doc is replayed from the 60 saved reports. I re-derived its totals: 60 Haiku reads cost $0.390, and 17 Sonnet attempts cost $1.753.
+- **Personal data:** clean. No served path changed, and the test fixtures are the existing ones.
+- **Destructive or bulky data:** clean. `_batches_dir()` creates `data/cache/claude_batches/` and deletes nothing. No cache files are committed.
 
 ## Strengths
 
-- `next_action` is a single rule that both paths use, and the retry count is bounded: a second transport failure on a
-  model stops the meeting. In `run_analyze`, `worst_case_usd(..., retries=1)` matches that bound exactly (at most 4
-  calls).
-- `cache_rates` errs high when a rate is missing: a read is priced at the input rate and a write at twice it.
-  `estimate_usd` prices the prefix at `max(write, input)`. All prices come from `prices.yaml`, and the new
-  `cache_write_usd_per_1m` (1.25x input) is sourced and dated.
-- The batch reservation is written to `*-pending.json` before `batches.create`. Only a refusal that is not a 200
-  releases it, and the create client uses `max_retries=0`, so a retried create can't queue a batch twice.
-- A batch result with no outcome is counted at its worst case, not at $0.
-- `recheck` keeps attempts that have no saved reply, so a dropped call's recorded failure isn't lost.
+- **Bounded retries.** `next_action` allows at most one retry per model, so a meeting makes at most four calls (Haiku, a Haiku retry, Sonnet, a Sonnet retry). `run_analyze` reserves exactly that worst case with `worst_case_usd(..., retries=RETRIES_PER_MODEL)` before the first call.
+- **Pricing errs high.** `estimate_usd` charges the prefix at `max(write, input)` and the output at its cap. `cache_rates` assumes the dearest rate when one is missing. The new `cache_write_usd_per_1m` rates (1.25 times input, interactive and batch) are sourced and dated in `prices.yaml`.
+- **Batch reservations come first.** Each request's worst case is written to `*-pending.json` before `batches.create`, and the create client uses `max_retries=0`. Only a refusal that isn't a 200 releases a reservation. A result that never came back is counted at its worst case. Errored, canceled and expired requests are counted at $0, and the API doesn't bill them.
+- **The fix covers every stage.** Stage 1 records every meeting in the run, the ones left out included. Each later stage passes that list on and extends it.
+- `escalation_reasons` is now filled for every Sonnet escalation, with a fallback for old reports that have no checks.
 
 ## Findings
 
 ### 🔴 Blocking (Critical)
 
-1. **`packages/llm/src/llm/gemini/audio_extract.py:2129-2130`: a follow-up batch checks the cap against the
-   follow-up meetings' spend only, so `--cap-usd` can be passed.**
-   - **What's wrong.** `_submit_stage` computes `spent = spent_on_disk([i["video_id"] for i in items])`. In stage 1,
-     `items` is every meeting in the run. When `run_collect_analyze_batch` (line 2362) submits stage 2, `items` holds
-     only the meetings being retried or escalated. The spend of every meeting that finished in stage 1 drops out of the
-     check: its Pass 1 Gemini spend and its Claude report cost. `cap_usd` is the run's cap, and stage 1 checked it over
-     the whole list.
-   - **How I verified it.** I wrote a repro test with fakes, not committed, at
-     `/tmp/claude-1000/s/975185447060/scratchpad/3097-review/test_repro_cap.py`:
-     - Two meetings. v1 already has $0.50 on disk.
-     - Cap = $0.50 + two Haiku batch worst cases + $0.001, which leaves room for both Haiku requests and none for a
-       Sonnet follow-up.
-     - v1 passes and v2 fails a content check.
-     - Collect sends v2 to Sonnet anyway. `spent_on_disk(["v1","v2"])` is **$0.5827 against a $0.5092 cap**.
-     - The existing test `test_an_escalation_that_would_pass_the_cap_is_not_sent` uses a single meeting, so it can't
-       catch this.
-   - **The fix.**
-     - Keep the full id list of the run in the manifest (every item of stage 1, `left_out` included), carry it forward
-       to each stage's manifest, and pass that list to `spent_on_disk` in `_submit_stage`.
-     - Add the repro above as a regression test: a two-meeting run where one finishes in stage 1 and the other's
-       escalation would pass the cap.
+None. The earlier blocking finding is fixed. In `packages/llm/src/llm/gemini/audio_extract.py`, `_submit_stage` (lines 2131-2133) now runs `spent_on_disk` over `run_video_ids` plus the current stage's meetings. The manifest stores that list (line 2168), and `run_collect_analyze_batch` passes it on (line 2369). I checked the fix three ways:
+
+- My earlier repro, `/tmp/claude-1000/s/975185447060/scratchpad/3097-review/test_repro_cap.py`, now passes.
+- Run against the code before the fix (`audio_extract.py` from 349a9582f, on a scratch copy of `packages/llm/src`), `test_a_follow_up_batch_counts_the_whole_runs_spend_against_the_cap` fails. It sends a second batch (`assert 2 == 1`).
+- On this head the same test passes.
 
 ### 🟡 Should fix (Important, non-blocking)
 
-1. **`packages/llm/src/llm/gemini/audio_extract.py:2314-2374`: `collect-analyze-batch` can't be rerun after a crash
-   partway through.**
+1. **`audio_extract.py:2318-2380`: `collect-analyze-batch` can't be rerun after it fails partway through. Filed as #3124 (action-item).**
    - **What's wrong.**
-     - The manifest is written once, at the end (`manifest["collected"] = True`, line 2374). The loop before that
-       settles pending files, writes reports and clears pending files for finished meetings.
-     - If the collect dies after some meetings finish, for example when the stage-2 `batches.create` raises, a rerun
-       reads the old manifest. `_batch_attempt` then calls `PendingRequests.load()` on a file that `clear()` already
-       deleted (line 2268), and raises `FileNotFoundError`.
-     - Meetings that were settled but not finished are settled twice, and a meeting can get a second report. Both
-       over-count, which is the safe direction. Still, the operator can't finish the batch without editing files by
-       hand.
-   - **How I verified it.** I traced the code: `settled()` and `clear()` unlink the file when nothing is left, and
-     `load()` reads the path without checking that it exists.
-   - **The fix.** Do one of these:
-     - Write the manifest after each meeting, with a per-item `collected` flag, and skip finished items on a rerun.
-     - Or treat a missing pending file as already settled when the meeting has a report from this batch.
+     - The manifest is written once, at the end (`collected: True`).
+     - If the follow-up `batches.create` raises a connection error, the meetings that already finished have their reports written and their pending files deleted.
+     - On a rerun, `_batch_attempt` calls `PendingRequests.load()` on a deleted file and raises `FileNotFoundError`.
+     - Meetings that were settled but not finished are settled again, so their cost is counted twice.
+     - The follow-up reservation is not in the old manifest, so it stays on disk at its worst case.
+   - **Impact.** Every error here over-counts, so the cap still holds, but finishing the batch means editing files by hand.
+   - **How I verified it.** I traced the code. `clear()` unlinks the file, and `load()` reads the path without checking that it exists. The manifest is written only after the follow-up submit.
+   - **The fix.** See #3124: a per-item `collected` flag, or count a missing pending file as settled when the meeting already has a report from this batch.
 
 ### 🔵 Nits / suggestions (Minor)
 
-1. **`audio_extract.py:1412`: the `run_batch` pre-check is out of step with `run_analyze`.**
-   - `run_batch` still counts a meeting's Claude worst case as Haiku + Sonnet, with no retries and no cache-write
-     premium. `run_analyze` now needs Haiku×2 + Sonnet×2 plus the premium.
-   - Near the cap, a `batch` run can transcribe a meeting and then have `analyze` refuse with exit 2. The cap still
-     holds, and the transcript is kept, so nothing is lost.
+1. **`audio_extract.py:1412`: `run_batch`'s pre-check is out of step with `run_analyze`.**
+   - The pre-check still counts Claude as Haiku + Sonnet, with no retries and no cache-write premium.
+   - Near the cap, `batch` can transcribe a meeting and then `analyze` refuses with exit 2. The cap holds and the transcript is kept, so nothing is lost.
    - Fix: use `worst_case_usd(..., retries=p2.RETRIES_PER_MODEL)` there.
-2. **`meeting_pass2.py:701`: a Sonnet retry can have empty reasons.**
-   - When Sonnet's first try drops and the retry passes, the retry row is `kind: "retry"` with
-     `escalation_reasons == []`.
-   - The issue's contract says that field is non-empty whenever the model is Sonnet. The escalation row before it has
-     reasons, and the retry row carries `retry_reason`.
-   - Either carry the escalation's reasons onto the Sonnet retry row, or add a dated line to the issue narrowing the
-     contract to `kind == "escalation"`.
-3. **`audio_extract.py:2357`: a stopped meeting is labelled as a failed check.** When a meeting stops on an API error
-   (`stop`), the collect summary still labels it `failed_checks`. A `stopped` label would be clearer.
-4. **`topic-sentiment-diarization-plan.md:654`: wrong direction in a cross-reference.** The text says
-   `see "Pass 2 cost levers" below`, but that section is above, at around line 550.
+2. **`meeting_pass2.py:686-720`: a Sonnet retry row has empty `escalation_reasons`.**
+   - Reproduced with fakes: Haiku fails a check, then Sonnet drops, then the Sonnet retry passes. The rows are `escalation ['summary missing']` and then `retry []`.
+   - The issue's contract says `escalation_reasons` is non-empty whenever the model is Sonnet. The escalation row meets it, and the retry row has `retry_reason`.
+   - Fix: carry the escalation's reasons onto the Sonnet retry row, or add a dated line to #3097 that narrows the contract to `kind == "escalation"`.
+3. **`audio_extract.py:2360`: a meeting that stopped is labelled as failing its checks.** When a meeting stops on an API error, the collect summary says `failed_checks`. A `stopped` label would be clearer.
+4. **`topic-sentiment-diarization-plan.md:654`: wrong direction in a cross-reference.** The text says `see "Pass 2 cost levers" below`, but that section is above it, at line 550.
 5. **The cached prefix may never be cached.**
-   - The prefix is about 1,700 tokens. Minimum cacheable lengths depend on the model, and the claude-api skill lists
-     4,096 for Haiku 4.5. If Haiku 5.5's minimum is above the prefix size, the marker does nothing:
-     `cache_creation_input_tokens` stays 0, which is harmless and costs nothing extra.
-   - Worth checking `cache_write_tokens` on the first live run before quoting any cache saving. The doc already calls
-     the saving negligible.
+   - The prefix is about 1,700 tokens, and each model has a minimum cacheable length. If Haiku 5.5's minimum is longer than the prefix, `cache_write_tokens` stays 0. That is harmless and costs nothing extra.
+   - Check `cache_write_tokens` on the first live run before quoting any cache saving. The doc already calls the saving negligible.
+6. **`audio_extract.py:2257` (`_batch_attempt`): a succeeded result with no usage is recorded at $0.**
+   - If a succeeded message came back without `usage.input_tokens`, `cost_usd` would return `None`. The report counts that as $0 (`a["cost_usd"] or 0`), and the pending file is then cleared.
+   - The SDK's `Message.usage` is a required field, so this can't happen today. The interactive `_claude_attempt` has the same gap, from before this PR.
+   - Fix: set `estimated` and use the worst case whenever `cost` is `None`, not only when there was an error.
 
 ## Repo-Rule Compliance
 
 | Rule | Pass? | Notes |
 |---|---|---|
-| Issue first | Pass | The branch is `perf/3097-pass2-cost` and the PR says `Closes #3097`. The issue has all four parts. The follow-up is filed as #3110 (action-item). |
-| Conventional Commits | Pass | `perf(llm): …` with the co-author trailer. |
+| Issue first | Pass | The branch is `perf/3097-pass2-cost` and the PR says `Closes #3097`. The issue has all four parts. Follow-ups are filed as #3110 (Haiku quote-check failures) and #3124 (collect rerun). |
+| Conventional Commits | Pass | `perf(llm)`, `fix(llm)` and `docs(pr-3109)`, each with the co-author trailer. |
 | No fabricated data | Pass | See the scans. |
-| New Python in `packages/` | Pass | New subcommands of `python -m llm.gemini.audio_extract`. Nothing added to `scripts/`. |
+| New Python in `packages/` | Pass | New subcommands of `python -m llm.gemini.audio_extract`. Nothing is added to `scripts/`. |
 | dbt for transformations | N/A | No SQL. |
 | Naming / Keys / Calendar years | N/A | |
 | Scope label / match evidence | N/A | No UI. |
-| Docs | Pass | The plan doc under `web_docs/docs/development/` is updated in the same PR. One cross-reference is wrong (nit 4). Its claim that a follow-up which would pass the cap is not sent only holds per meeting until the blocking finding is fixed. |
-| Telemetry and logging | Pass | `loguru` throughout. Batch calls write `record_llm_call` usage rows with `api_mode="batch"`. |
-| Tests | Partial | The retry rule, request shape, cache pricing, worst case and the single-meeting batch flows are tested with fakes. No test covers a cap that spans several meetings across stages, which is the blocking gap. |
-| Shared libraries | Pass | I found no importers of the changed functions outside `packages/llm`. The `llm` package tests pass. |
-| Cost rules (task) | **Fail** | `--cap-usd` can be passed in `collect-analyze-batch` (blocking 1). `spent_on_disk` never under-counts on any path I traced. The #3084 cap rules in `run_analyze` are intact. |
+| Docs | Pass | The plan doc under `web_docs/docs/development/` is updated in the same PR. Nit 4 is a wrong cross-reference. |
+| Telemetry and logging | Pass | `loguru` throughout. Batch calls write `record_llm_call` rows with `api_mode="batch"`. |
+| Tests | Pass | Fakes cover the retry rule, the request shape, cache pricing, the worst case, single-meeting batch flows, and now a cap that spans two meetings across stages. |
+| Shared libraries | Pass | Nothing outside `packages/llm` imports the changed functions. The `llm` package tests pass. |
+| Cost rules (task) | Pass | `--cap-usd` holds on the interactive path and on every batch stage. `spent_on_disk` doesn't under-count on any path I traced (nit 6 is theoretical). The #3084 cap rules in `run_analyze` are intact. Prices come from `prices.yaml`. |
+
+### Done when, line by line (#3097)
+
+| Line | Met? | Evidence |
+|---|---|---|
+| A network drop, timeout or unreadable reply retries the same model once, at its worst case under the cap; only a failed content check escalates; tests use fakes | Yes | `next_action` and `retry_reason`; `worst_case_usd(retries=1)`; retry tests in `test_meeting_pass2.py` and `test_analyze_cli.py`. |
+| The system prompt and sub-question block are a cached prefix (`cache_control`); a test asserts the request shape; cost prices cache reads and writes from `prices.yaml` | Yes | `build_system_blocks`; request-shape test (cache_control on the system block, none at the top level, transcript uncached); `cost_usd` and `cache_rates` read `prices.yaml`. |
+| `analyze-batch` sends through Message Batches and collects, with the same checks, cap accounting (worst case reserved per request) and escalation rule (escalations in a second batch) | Yes | `run_analyze_batch`, `_submit_stage` and `run_collect_analyze_batch`. The whole-run cap is fixed in 9265a8d2c. Rerunning collect after a failure is #3124. |
+| Escalation reasons are always recorded | Yes, for escalations | Every escalation row is filled. A Sonnet retry row can be empty (nit 2). |
+| The plan doc's cost section has the new per-meeting estimate | Yes | "Pass 2 cost levers": $0.0357 before, $0.0311 interactive, $0.0156 batch per meeting. |
 
 ## Test Coverage
 
-- **Ran locally:**
-  - `pytest packages/llm/src/llm/claude/tests packages/llm/src/llm/gemini/tests packages/llm/tests` gave 1109
-    passed.
+- **Ran locally on 9265a8d2c:**
+  - `pytest packages/llm/src/llm/claude/tests packages/llm/src/llm/gemini/tests packages/llm/tests`: 1110 passed.
   - `ruff check` on the changed Python files: clean.
-- **Repro (not committed):** `/tmp/claude-1000/s/975185447060/scratchpad/3097-review/test_repro_cap.py` fails on this
-  head (spend $0.5827 against a $0.5092 cap).
-- **Measurement check:** I replayed the latest non-recheck report of each of the 60 meetings in
-  `~/projects/on-3042/data/cache/gemini_audio/`:
-  - Haiku: 60 attempts, $0.390.
-  - Sonnet: 17 attempts, $1.753, of which 13 have blank reasons.
-  - 4 `RemoteProtocolError` drops (JoENvsJUDn8, WUwS3U_SuVI, bZnmYjTVeak, weQsRvG1wrA).
+  - The earlier repro now passes, and the regression test fails on the code before the fix (see Blocking).
 - **Not covered:**
-  - No live batch run: correctly so, since a paid call needs the owner's yes.
-  - No rerun-after-crash test for collect (should-fix 1).
-- `dbt ls` doesn't apply: no dbt changes.
+  - No live batch run. That is correct: a paid call needs the owner's yes.
+  - No test for rerunning collect after a failure (#3124).
+- `dbt ls` doesn't apply: there are no dbt changes.
 
 ## Verdict
 
-**request-changes.** Fix blocking 1 first: count the whole run's spend when a follow-up batch is checked against
-`--cap-usd`, and add the multi-meeting regression test. Should-fix 1 can land with it or as an action-item. The nits
-are optional. The interactive path, the pricing and the escalation-reason changes are ready as they are.
-
-## Fixes (2026-12-10)
-
-- **Blocking 1 (verified, fixed).** `_submit_stage` now takes `run_video_ids` and checks `spent_on_disk` over the whole
-  run, not just the meetings in the current stage. The manifest stores `run_video_ids` and `collect-analyze-batch`
-  passes it on to every follow-up stage (older manifests fall back to their own items). Regression test
-  `test_a_follow_up_batch_counts_the_whole_runs_spend_against_the_cap` (two meetings, v1 with $0.50 on disk, v2
-  escalating) fails without the fix and passes with it. `llm/claude/tests`: 83 passed.
+**approve-with-nits.** The blocking cap bug is fixed and covered by a regression test. The should-fix over-counts only, so it is tracked in #3124 and doesn't block the merge. The nits are optional. Merge once Backend Tests, Frontend Build and API Types pass on 9265a8d2c.
