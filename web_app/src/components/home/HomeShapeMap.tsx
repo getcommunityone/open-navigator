@@ -91,6 +91,7 @@ import { readsAreaLine, readsBasis, readsCountyReadings, readsDrawnKey, readsHea
 import { areaMeasure } from './shapeMeasure'
 import { LAYER_BASE, layerPaint, voteEvidence, type VoteEvidence } from './compareLayers'
 import VoteCard from './VoteCard'
+import MapQuoteControls, { useCardSound } from './MapQuoteControls'
 
 const AR = COUNTRY_FRAME[2] / COUNTRY_FRAME[3]
 /** #2605: the numbers card over the map (`md:w-56`, 224 px), its `right-2` offset (8 px) and an 8 px gap. */
@@ -116,8 +117,6 @@ export function warmStateMap(qc: QueryClient, o: { topicId: number; side: TopicS
 /** #2593: how long the pointer rests on a county before its passage is asked for. */
 // #2975: long enough that passing over counties on the way to the card in the left column doesn't change it.
 const COUNTY_PASSAGE_DEBOUNCE_MS = 250
-/** #2975: the reader's sound choice for the map card's video, kept for the visit. */
-const CARD_SOUND_KEY = 'map-card-sound'
 /** #2665: the county numbers beside the state's total: they add up, or the gap is said (meetings with no county on record). */
 export function countySumNote(state: string, total: number, sum: number): string {
   if (sum === total) return `The county numbers add up to ${state}'s ${total.toLocaleString('en-US')} meetings.`
@@ -209,6 +208,7 @@ export default function HomeShapeMap(p: Props) {
       { replace: true },
     )
   const svgRef = useRef<SVGSVGElement>(null)
+  const mapBoxRef = useRef<HTMLDivElement>(null)
   // #2436: the map's drawn width in pixels, so bubble sizes, counts and names are set in real pixels (as on the story map).
   const [drawnW, setDrawnW] = useState(0)
   // The svg appears only once the shapes are ready, so the width is read after every render (a state change only when it moved).
@@ -575,50 +575,10 @@ export default function HomeShapeMap(p: Props) {
   const countyPassage = p.reads ? null : (pickedPassage as NonNullable<typeof countyPassageQ.data>[number] | null)
   const readPassage = p.reads && readsLayer !== 'votes' ? (pickedPassage as (typeof readPassages)[number] | null) : null
   const votePassage = p.reads && readsLayer === 'votes' ? (pickedPassage as VoteEvidence | null) : null
-  const [sound, setSound] = useState(() => {
-    try {
-      return sessionStorage.getItem(CARD_SOUND_KEY) === '1'
-    } catch {
-      return false
-    }
-  })
-  const toggleSound = () =>
-    setSound((on) => {
-      try {
-        sessionStorage.setItem(CARD_SOUND_KEY, on ? '0' : '1')
-      } catch {
-        /* private mode: the choice lasts for this card only */
-      }
-      return !on
-    })
+  // #3197: one sound choice for both maps (sessionStorage), toggled from the pill on the map.
+  const [sound, toggleSound] = useCardSound()
   const inlineVideo = keyNav.keyed || prefersStillMedia() ? 'click' : 'autoplay'
   const cardCounts = hoverCode ? cardCountsLine({ name: stateName(hoverCode), subject, meetings: meetings.get(hoverCode) ?? 0, sides: stanceBy.get(hoverCode)?.readingNote ?? null, missing: null, lean: null }) : null
-  const cardControls = (hasVideo: boolean) => (
-    <>
-      {inSlot ? (
-        <div className="map-card-controls" role="group" aria-label={votePassage ? 'Votes from this county' : 'Quotes from this county'}>
-          {passages.length > 1 ? (
-            <>
-              <button type="button" className="map-card-btn" disabled={step === 0} onClick={() => setStep((n) => Math.max(0, n - 1))} aria-label={votePassage ? 'Previous vote' : 'Previous quote'}>
-                <span aria-hidden="true">‹</span> Previous
-              </button>
-              <span className="map-card-step" aria-live="polite">
-                {Math.min(step, passages.length - 1) + 1} of {passages.length}
-              </span>
-              <button type="button" className="map-card-btn" disabled={step >= passages.length - 1} onClick={() => setStep((n) => Math.min(passages.length - 1, n + 1))} aria-label={votePassage ? 'Next vote' : 'Next quote'}>
-                Next <span aria-hidden="true">›</span>
-              </button>
-            </>
-          ) : null}
-          {inlineVideo === 'autoplay' && hasVideo ? (
-            <button type="button" className="map-card-btn map-card-sound" aria-pressed={sound} onClick={toggleSound}>
-              <span aria-hidden="true">{sound ? '🔊' : '🔇'}</span> {sound ? 'Turn sound off' : 'Turn sound on'}
-            </button>
-          ) : null}
-        </div>
-      ) : null}
-    </>
-  )
   const card = stateQuote ? (
     <QuoteCard className="map-hover-card" compact speakerFirst layout={slot ? 'media-meta-quote' : undefined} counts={cardCounts} inlineVideo={inlineVideo} place={stateQuote.place} date={stateQuote.date} quote={slot ? stateQuote.text : excerptAroundMark(stateQuote.text, MAP_CARD_EXCERPT_CHARS)} side={stateQuote.side} speakerName={stateQuote.speakerName} role={stateQuote.role} item={stateQuote.item} meeting={stateQuote.meeting} stanceNote={stateQuote.stanceNote ?? null} videoId={resolveVideoId(stateQuote.videoId, stateQuote.url)} startSeconds={stateQuote.startSeconds ?? startFromUrl(stateQuote.url)} url={stateQuote.url}>
       {hoverCode && !mapState ? (
@@ -629,16 +589,40 @@ export default function HomeShapeMap(p: Props) {
     </QuoteCard>
   ) : countyPassage ? (
     <QuoteCard className="map-hover-card" compact speakerFirst layout={slot ? 'media-meta-quote' : undefined} inlineVideo={inlineVideo} place={[countyPassage.jurisdiction_name ?? countyPassage.city, countyPassage.state_code].filter(Boolean).join(', ')} date={countyPassage.date} quote={slot ? countyPassage.excerpt ?? '' : excerptAroundMark(countyPassage.excerpt ?? '', MAP_CARD_EXCERPT_CHARS)} meeting={countyPassage.title} stanceNote={quoteStanceNote(p.topicSlug, subject, countyPassage.public_stance)} videoId={resolveVideoId(countyPassage.youtube_id ?? countyPassage.video_id, countyPassage.video_url)} startSeconds={countyPassage.start_seconds ?? startFromUrl(countyPassage.video_url)} url={countyPassage.video_url} speakerName={countyPassage.speaker_display_name ?? null} role={countyPassage.speaker_display_name ? countyPassage.speaker_role ?? null : null} sound={sound}>
-      {cardControls(Boolean(resolveVideoId(countyPassage.youtube_id ?? countyPassage.video_id, countyPassage.video_url)))}
     </QuoteCard>
   ) : votePassage ? (
-    <VoteCard vote={votePassage} place={[votePassage.jurisdiction_name, shownState].filter(Boolean).join(', ')}>
-      {cardControls(false)}
-    </VoteCard>
+    <VoteCard vote={votePassage} place={[votePassage.jurisdiction_name, shownState].filter(Boolean).join(', ')} />
   ) : readPassage ? (
     <QuoteCard className="map-hover-card" compact speakerFirst layout={slot ? 'media-meta-quote' : undefined} inlineVideo={inlineVideo} place={[readPassage.jurisdiction_name, shownState].filter(Boolean).join(', ')} quote={slot ? readPassage.excerpt : excerptAroundMark(readPassage.excerpt, MAP_CARD_EXCERPT_CHARS)} side={readPassage.side} speakerName={readPassage.speaker_display_name} role={readsLayer === 'divergence' ? (readPassage.speaker_group === 'official' ? 'Official' : 'Member of the public') : undefined} videoId={resolveVideoId(readPassage.youtube_id, readPassage.video_url)} startSeconds={readPassage.start_seconds} url={readPassage.video_url} analysisUrl={readPassage.meeting_href} sound={sound}>
-      {cardControls(Boolean(resolveVideoId(readPassage.youtube_id, readPassage.video_url)))}
     </QuoteCard>
+  ) : null
+  // #3197 (owner): Previous, Next and sound sit on the map beside the county the card plays, not in the left column. The
+  // pill follows the rested county (passageCounty, already debounced); the pointer on it puts the hover back on that county,
+  // so a county crossed on the way never takes the card.
+  const cardHasVideo = countyPassage
+    ? Boolean(resolveVideoId(countyPassage.youtube_id ?? countyPassage.video_id, countyPassage.video_url))
+    : readPassage
+      ? Boolean(resolveVideoId(readPassage.youtube_id, readPassage.video_url))
+      : false
+  const pillFeat = inSlot && !touch && cardCounty && (countyPassage || readPassage || votePassage) ? countyFeats.find((f) => f.id === cardCounty) : undefined
+  const quotePill = pillFeat && cardCounty ? (
+    <MapQuoteControls
+      svgRef={svgRef}
+      wrapRef={mapBoxRef}
+      bbox={pillFeat.bbox}
+      step={step}
+      total={passages.length}
+      onStep={setStep}
+      sound={sound}
+      onSound={toggleSound}
+      showSound={inlineVideo === 'autoplay' && cardHasVideo}
+      placeName={countyLabel(cardCounty)}
+      noun={votePassage ? 'vote' : 'quote'}
+      onHold={() => {
+        keepCard()
+        if (hover?.kind !== 'county' || hover.id !== cardCounty) setHover({ kind: 'county', id: cardCounty })
+      }}
+    />
   ) : null
   const quoteCardShown = card && (
     <div className="map-hover-wrap" onMouseEnter={keepCard} onMouseLeave={hideSoon}>
@@ -836,7 +820,7 @@ export default function HomeShapeMap(p: Props) {
           </>
         }
       >
-        <div className="relative" onMouseLeave={() => (touch ? undefined : hideSoon())}>
+        <div ref={mapBoxRef} className="relative" onMouseLeave={() => (touch ? undefined : hideSoon())}>
           {keyNav.sr}
           <svg
             ref={svgRef}
@@ -957,6 +941,7 @@ export default function HomeShapeMap(p: Props) {
               </g>
             )}
           </svg>
+          {quotePill}
           {street && mapState && (
             <div className="absolute inset-0 z-10 bg-white" data-street-drill="">
               <Suspense fallback={<p className="stance-note" role="status">Loading the street map…</p>}>
