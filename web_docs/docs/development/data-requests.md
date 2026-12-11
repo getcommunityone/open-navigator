@@ -58,7 +58,9 @@ An image must not show a private person's name (AGENTS.md, "Privacy and data eth
 - **The files:** commit the PNGs to `web_docs/static/img/data-requests/<slug>/`, one folder per request, in the same
   pull request that files or updates it.
 - **The issue:** embed each image in the draft text below the table, by its URL on `main`:
-  `![What it shows](https://raw.githubusercontent.com/getcommunityone/open-navigator/main/web_docs/static/img/data-requests/<slug>/<name>.png)`.
+  `![What it shows](https://media.githubusercontent.com/media/getcommunityone/open-navigator/main/web_docs/static/img/data-requests/<slug>/<name>.png)`.
+  PNGs are stored in Git LFS, so use `media.githubusercontent.com`: a `raw.githubusercontent.com` link serves the LFS
+  pointer, not the picture. Push the image objects with `git lfs push origin <branch>` if the push is refused.
   The page reads only the leading table, so the draft's own tables and images never change a tracker field.
 - **The Drive draft:** upload the draft as HTML with the images embedded as data URIs; Drive turns it into a Google Doc
   with the images in place. Check that the doc has the images before linking it.
