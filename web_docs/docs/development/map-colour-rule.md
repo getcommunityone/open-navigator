@@ -159,8 +159,11 @@ Now on a drilled state's Comments map (home and story), each county shows one th
    the stance teal or red.
 3. **Else the plain base:** no meetings found.
 
-The key names the ramp with its range ("Meetings on data centers, no side taken: 1 to 38") in place of the grey
+The key names the ramp with its range ("Meetings on data centers, no clear side: 1 to 38") in place of the grey
 "Unknown" row (`withNoSideMeetings`, `meetingsNoSideKey`). With no side anywhere, the #2916 view is unchanged.
+
+**Changed 11 Dec 2026 (#3173):** the key said "no side taken", but a split county (the public spoke for and against)
+is on the ramp too, so the key now says "no clear side", which is true of both.
 
 ## Home topic maps read the checked Claude reads (#3077, 2026-12-11)
 
