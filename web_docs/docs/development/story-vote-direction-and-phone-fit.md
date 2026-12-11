@@ -242,11 +242,7 @@ with its own layout function; until it does, it is measured as it stands, as bef
   screen once, but it changes the layout every wide story depends on; the held list costs one extra build and touches
   no layout. `story-load-steady.check.mjs` now fails when the linked screen is built more than twice at 1440 x 900.
 
-**What is left.** When the headline over the panel arrives after the chart and takes another line, the panel has less
-room and the fit follows, so the chart is drawn once more: from a frame to most of a second later (0.2 seconds in one
-Firefox run, 0.8 in one Chromium run). The headline and the chart read the same request through two subscriptions
-(`useStoryData` and `useChartData`), which can land in separate frames
-([#1756](https://github.com/getcommunityone/open-navigator/issues/1756)).
+**One subscription decides both (changed 11 Dec 2026, [#1756](https://github.com/getcommunityone/open-navigator/issues/1756)).** The headline over the panel used to arrive after the chart sometimes and take another line, so the fit followed and the chart was drawn once more (0.2 seconds later in one Firefox run, 0.8 in one Chromium run): the headline read `useStoryData` and the chart its own `useChartData`, and the two could land in separate frames. Now `StoryScreenView` passes the page's own copy of the dataset and its load state to `ChartPanel` (`pageData`), and the panel draws that object instead of subscribing itself, so the headline and the chart change in the same commit. A panel with no page copy (a chart the page doesn't load) still reads the cache itself. Test: `ChartPanelPageData.test.tsx`.
 
 **The ResizeObserver notice.** Safari's engine raised "ResizeObserver loop completed with undelivered notifications"
 once on every desktop load of a story. Two observers on the title bar did their work inside the callback: one set
