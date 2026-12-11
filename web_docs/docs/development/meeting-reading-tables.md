@@ -48,7 +48,20 @@ and `state`. Foreign keys: to `meeting_reading`, `civicsearch_topic` and `jurisd
 - `speaker_display` is a roster official's full name only when the heard surname matches exactly one current
   `person_government` row of the meeting's own government. Otherwise "First L.", or null (a title and surname gives null).
 - The `public` views are `meeting_reading`, `meeting_reading_vote`, `meeting_reading_side` and `topic_place_reading`.
-  `public.meeting_reading_side` has **no quote**; the filtered quote comes with #3085. The quote stays in gold.
+  `public.meeting_reading_side` has **no raw quote**. It serves `quote_served`, the name-filtered quote (#3085), and
+  `quote_name_filter` (`kept`, `cut`, `held_back`, `official`). The raw `quote` stays in gold.
+- **The name filter** (dbt macro `dbt_project/macros/meeting_reading_name_filter.sql`, run inside the
+  `meeting_reading_side` model; heard names from `int_meeting_reading_heard_name`, officials from the
+  `person_government` roster) is a SQL port of the review-page patterns in `llm.gemini.pass2_review`, with a hold-back
+  rule on top. For a speaker whose group is not `official` or `staff` it removes email, phone and street addresses,
+  cuts every full name the transcript heard for the meeting's non-official speakers (and their surnames) to "First L.",
+  cuts introduced names (introductions, greetings, a name before an address, a name that opens the quote, relations,
+  names spelled letter by letter), then **holds the quote back** (`quote_served` null, the side still counted) when it
+  still holds a capitalised run of two or more words that is not a title, a place or body word, a body or place the
+  meeting named, or an official. Privacy over completeness: a held-back quote is a lost quote, a served name is a leak.
+  Flagged sides never reach it. Tests: `assert_meeting_reading_name_filter_fixtures` (one seeded string per leak shape;
+  the fixtures live in the test, never served), `assert_meeting_reading_side_no_heard_private_name`,
+  `assert_meeting_reading_side_public_view_no_raw_quote`.
 - They are classified `NON_SERVING` for Neon and Lakebase: nothing is published until the owner decides.
 
 ## Place and coverage

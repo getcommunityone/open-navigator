@@ -19,7 +19,7 @@ schema:
   name: meeting_reading_side
   physicalName: public.meeting_reading_side
   logicalType: object
-  description: A side a speaker took on a sub-question, with the verbatim quote (#3076). One row per (video_id, proposition_slug, turn_id, speaker_label). Turns Pass 2 flagged for privacy are dropped. quote is gold only; the public view leaves it out. speaker_display is a roster-confirmed official's name, else "First L." or null.
+  description: A side a speaker took on a sub-question, with the verbatim quote (#3076). One row per (video_id, proposition_slug, turn_id, speaker_label). Turns Pass 2 flagged for privacy are dropped. quote is gold only; the public view serves quote_served, the name-filtered quote (#3085). speaker_display is a roster-confirmed official's name, else "First L." or null.
   dataGranularityDescription: One row per (video_id, proposition_slug, turn_id, speaker_label).
   properties:
   - id: meeting_reading_side_id
@@ -88,6 +88,29 @@ schema:
         - for
         - against
         - asked_question
+      mustBe: 0
+      dimension: conformity
+      severity: error
+  - id: quote_served
+    name: quote_served
+    logicalType: string
+    physicalType: text
+    description: 'The name-filtered quote the public view serves (#3085): contact details removed and names cut to "First L." for anyone but an official or staff; null when held back (the side is still counted).'
+  - id: quote_name_filter
+    name: quote_name_filter
+    logicalType: string
+    physicalType: text
+    description: 'What the name filter did: official (speaker is official or staff, contact details removed), kept (no cut needed), cut (names cut to "First L."), held_back (a possible name the filter cannot clear; quote_served null).'
+    required: true
+    quality:
+    - type: library
+      metric: invalidValues
+      arguments:
+        validValues:
+        - kept
+        - cut
+        - held_back
+        - official
       mustBe: 0
       dimension: conformity
       severity: error
