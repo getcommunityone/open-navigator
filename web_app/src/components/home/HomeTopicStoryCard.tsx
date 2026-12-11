@@ -275,11 +275,24 @@ function useCardRoom(slot: HTMLElement | null) {
     // The column and each block in it: a stretched column keeps its height while a block above the slot grows.
     const column = slot.parentElement
     const ro = typeof ResizeObserver !== 'undefined' && column ? new ResizeObserver(soon) : null
-    if (ro && column) for (const node of [column, ...Array.from(column.children)]) if (node !== slot) ro.observe(node)
+    const watch = () => {
+      if (ro && column) for (const node of [column, ...Array.from(column.children)]) if (node !== slot) ro.observe(node)
+    }
+    watch()
+    // A block added to the column later (a portal's content, the sides row) is watched too.
+    const mo =
+      typeof MutationObserver !== 'undefined' && column
+        ? new MutationObserver(() => {
+            watch()
+            soon()
+          })
+        : null
+    if (mo && column) mo.observe(column, { childList: true })
     return () => {
       window.removeEventListener('resize', soon)
       window.removeEventListener('scroll', soon)
       ro?.disconnect()
+      mo?.disconnect()
       if (frame) window.cancelAnimationFrame(frame)
     }
   }, [slot])

@@ -179,7 +179,6 @@ html { scroll-behavior: smooth; }
   .v9 .map-card-slot .map-hover-card { margin-top: 6px; }
   .v9 .map-card-slot .qcard--mmq .qcard-mmq-top .qcard-media { flex-basis: 42%; width: 42%; }
 }
-}
 @media (max-width: 860px) {
   .v9 .home-story-card, .v9 .home-story-card[data-scope-level] { grid-template-columns: minmax(0, 1fr); }
   .v9 .home-story-actions { flex-direction: column; }

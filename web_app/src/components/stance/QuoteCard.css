@@ -354,6 +354,8 @@ div.qcard-media {
     display: flex;
     flex-direction: column;
     max-height: var(--map-card-room, none);
+    /* On a very short screen even the video and its details can be taller than the room: then the card scrolls, never clips. */
+    overflow-y: auto;
   }
   .map-card-slot .qcard--mmq .qcard-mmq-top {
     flex: none;
