@@ -147,8 +147,11 @@ def test_bodies_lists_most_first_with_totals(get) -> None:
     assert body["meetings_with_body"] == 52
     assert body["meetings_total"] == 60
     sql, params = conn.calls[0]
-    assert "meeting_body_type" in sql and "ILIKE" in sql
-    assert "AL" in params and "%Tuscaloosa%" in params
+    # #2866: the meetings search lists (both legs, the same exact place match as count_events), not a
+    # substring match over the whole body catalog.
+    assert "meeting_body_type" in sql and "event_meeting em" in sql and "event_documents ed" in sql
+    assert "ILIKE" not in sql and "lower(em.jurisdiction_name) = lower($2)" in sql
+    assert list(params) == ["AL", "Tuscaloosa"]
 
 
 def test_bodies_jurisdiction_filter_and_empty(get) -> None:

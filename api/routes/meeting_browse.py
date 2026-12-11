@@ -22,8 +22,10 @@ Filters are all query-time (no new dbt models):
                  nullable body_type / body_type_label from the same LEFT JOIN, so a
                  meeting without a body row still shows.
 
-GET /api/meetings/bodies lists the body types that held meetings in a place (state,
-optional city / jurisdiction_id) with counts, read from public.meeting_body_type. It
+GET /api/meetings/bodies lists the body types of the meetings search lists in a place
+(state, optional city / jurisdiction_id) with counts: the same analysed-meeting and
+transcript legs, and the same place match, as search's meeting count (count_events),
+each meeting's body read from public.meeting_body_type (#2866). It
 needs no ordering care: the meeting detail router is /meeting (singular), so nothing
 shadows /meetings/bodies.
 
@@ -511,27 +513,43 @@ async def list_meeting_bodies(
     jurisdiction_id: Optional[str] = Query(None, description="Exact jurisdiction id."),
 ) -> MeetingBodiesResponse:
     """
-    The body types that held recorded meetings in a place, most meetings first.
+    The body types of the meetings search lists in a place, most meetings first (#2866).
 
-    Read from public.meeting_body_type. ``meetings_total`` is every meeting row for
-    the place; ``meetings_with_body`` those with a known body type. Empty ``bodies``
-    when the place has none.
+    Counts the same meetings as ``/api/search?types=meetings`` with the same state and city
+    (``count_events``): analysed meetings (``event_meeting``) plus transcript videos
+    (``event_documents``) not already analysed, matched to the place the way search matches it
+    (exact jurisdiction or city name), each looked up in public.meeting_body_type by video_id.
+    So a body's count equals search's count for that ``body_type``, and a body none of whose
+    meetings search can list is left out. ``meetings_total`` is every such meeting for the
+    place; ``meetings_with_body`` those with a known body type. ``jurisdiction_id`` keeps only
+    meetings whose body row names that jurisdiction. Empty ``bodies`` when the place has none.
     """
     state_code = normalize_state_input(state)
-    clauses: List[str] = ["state_code = $1"]
     params: List[Any] = [state_code]
+    em_where = ["em.state_code = $1"]
+    ed_where = ["ed.state_code = $1", "ed.video_id IS NOT NULL"]
     if city and city.strip():
-        params.append(f"%{city.strip()}%")
-        clauses.append(f"jurisdiction_name ILIKE ${len(params)}")
+        params.append(city.strip())
+        i = len(params)
+        em_where.append(f"(lower(em.jurisdiction_name) = lower(${i}) OR lower(em.city) = lower(${i}))")
+        ed_where.append(f"(lower(ed.jurisdiction_name) = lower(${i}) OR lower(ed.city) = lower(${i}))")
+    ed_where.append("NOT EXISTS (SELECT 1 FROM event_meeting em2 WHERE em2.video_id = ed.video_id)")
+    bt_where = "TRUE"
     if jurisdiction_id and jurisdiction_id.strip():
         params.append(jurisdiction_id.strip())
-        clauses.append(f"jurisdiction_id = ${len(params)}")
+        bt_where = f"bt.jurisdiction_id = ${len(params)}"
     sql = f"""
-        SELECT body_type, body_type_label, COUNT(*)::int AS meetings
-        FROM meeting_body_type
-        WHERE {" AND ".join(clauses)}
-        GROUP BY body_type, body_type_label
-        ORDER BY meetings DESC, body_type_label
+        WITH searchable AS (
+            SELECT em.video_id FROM event_meeting em WHERE {" AND ".join(em_where)}
+            UNION ALL
+            SELECT DISTINCT ed.video_id FROM event_documents ed WHERE {" AND ".join(ed_where)}
+        )
+        SELECT bt.body_type, bt.body_type_label, COUNT(*)::int AS meetings
+        FROM searchable s
+        LEFT JOIN meeting_body_type bt ON bt.video_id = s.video_id
+        WHERE {bt_where}
+        GROUP BY bt.body_type, bt.body_type_label
+        ORDER BY meetings DESC, bt.body_type_label
     """
     with tracer.start_as_current_span("meetings-bodies") as span:
         span.set_attribute("meetings.state_code", state_code or "")

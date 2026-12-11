@@ -584,7 +584,12 @@ $0.390. What the code now does about it:
   batch at half price, `collect-analyze-batch --batch-id <id>` checks the replies, writes the reports and submits
   retries and escalations as the next batch. Each request's worst case (batch prices) is on disk before the batch
   exists and counts in `spent_on_disk`; a follow-up whose worst case would pass the cap is not sent and its meeting is
-  finished with `stopped_at_cap`.
+  finished with `stopped_at_cap`. A collect that dies partway through can be run again (#3124): each manifest item
+  in `data/cache/claude_batches/<batch_id>.json` records its own progress (`collected` once its result is settled,
+  `finished` and `report_file` before its report is written), so a rerun settles nothing twice and writes no second
+  report. A follow-up `create` that fails without a refusal (a dropped connection) may still have queued the batch,
+  so its reservation is kept and listed on the item as `unconfirmed_pending_files`; the meeting's report carries it
+  as `unconfirmed_batch_usd`, which `spent_on_disk` counts.
 - **Reasons are always recorded.** A Sonnet attempt's `escalation_reasons` is why it ran (the failed checks of the
   attempt before it); 13 of the 17 had none (the Sonnet attempt's own checks passed). `attempts[]` also carries `kind`
   (first, retry, escalation), `problems`, `retry_reason`, `cache_read_tokens` and `cache_write_tokens`.

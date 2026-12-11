@@ -77,6 +77,13 @@ answers `"Tuscaloosa"`, not `"tuscaloosa"`. A city that is a prefix of its count
 guessing, so `?city=tusc` finds nothing. When no government matches, `scope.city` echoes what was passed and the rows are
 empty (no invented name). One small query per request, at city scope only. `GET /api/topics/yoy` does the same.
 
+**The story's scope label follows it (#2175).** At city scope the topic stories (`TopicStory.tsx`) and the Data Center
+story (`DataStory.tsx`, through `StoryScreenView`) name the city in their scope label from the timeline response's
+`scope.city` (`useScopeCityLabel` in `TimelineChart.tsx`, the same query and cache entry the Meetings screen reads; pure
+rule `canonicalScopeCity` in `utils/dataStory.ts`). Until the response arrives the label shows the city as typed in the
+URL, so no name is invented, and an unknown city, echoed back as passed, stays as typed. Only the label changes: the URL
+and every query keep the city asked (`StoryScope.city`; the label reads `StoryScope.cityLabel`).
+
 ### `GET /api/topics/{topic}/period-compare?state=&from=&to=`
 
 Rows `[{key, label, earlier_share, later_share, earlier_meetings, later_meetings, earlier_recorded, later_recorded}]`, by

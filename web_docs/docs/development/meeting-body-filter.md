@@ -81,8 +81,23 @@ chosen, the Filters panel shows a **Body** select, after State. It lists the bod
   Tuscaloosa"), and the Active filters row gets a removable "Body" chip.
 - Changing the state or city clears `body`. A `body` that isn't one of the place's bodies is dropped from the URL.
 - Each meeting card shows its body label in small grey text.
-- The options carry no counts yet: `/api/meetings/bodies` counts every recorded meeting, but search lists fewer
-  (Tuscaloosa's "Other board or commission": 17 against 1). Counts return when #2866 aligns them.
+- Each option shows its meeting count ("Planning and zoning (71)"). It is the count search gives for that body, so
+  the results line agrees with the option once it is chosen (#2866).
+
+### Counts match search (#2866)
+
+`GET /api/meetings/bodies` used to count every recorded meeting in `meeting_body_type` whose jurisdiction name
+contained the city. Search lists fewer: only analysed meetings (`event_meeting`) and transcript videos
+(`event_documents`) that aren't analysed yet, matched to the place by exact jurisdiction or city name. On Tuscaloosa,
+AL (local, 2026-12-09) "Other board or commission" read 17 against search's 1, so the options carried no counts.
+
+Now the endpoint counts the same meetings as search's meeting count (`count_events` in `api/routes/search.py`): the
+two legs, the same state and exact-name city match, and the same dedup (a transcript of an analysed meeting counts
+once), each meeting's body looked up in `meeting_body_type` by `video_id`. A body none of whose meetings search can list
+is left out. `meetings_total` is every such meeting for the place, with or without a body; `jurisdiction_id` keeps
+only meetings whose body row names that jurisdiction. The response shape didn't change. The db test
+`tests/db/test_meeting_bodies_match_search_2866.py` runs both queries on synthetic meetings and checks each body's count
+equals search's.
 
 ## Not here
 
