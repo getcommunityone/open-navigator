@@ -9,7 +9,7 @@ import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-quer
 import { COUNTIES_ALBERS_TOPO, albersPoint, featAt, fetchTopo, toFeats, type Feat } from '../../lib/dotMatrix'
 import { fetchDataCenterPositions } from '../../api/dataCenters'
 import { dataCenterSitePointsQuery } from '../stance/sitePointsQuery'
-import { fetchTopicPlaces, type TopicCompare, type TopicDivergence, type TopicNeutral, type TopicSide } from '../../api/topics'
+import { fetchTopicPlaces, type TopicCompare, type TopicDivergence, type TopicSurveyMap, type TopicNeutral, type TopicSide } from '../../api/topics'
 import { STATE_FIPS_TO_CODE } from '../../utils/stateFips'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import { HOUSE_THEME } from '../../utils/houseTheme'
@@ -31,6 +31,7 @@ import MapSkeleton, { NATIONAL_MAP_ASPECT } from '../stance/MapSkeleton'
 import LayerSwitch from '../stance/LayerSwitch'
 import CameraLayerFrame from '../stance/CameraLayerFrame'
 import HealthLayerFrame from '../stance/HealthLayerFrame'
+import SurveyMap from '../stance/SurveyMap'
 import SiteMarks, { StateSiteBubbles } from '../stance/SiteMarks'
 import SiteCard, { useSiteCard } from '../stance/SiteCard'
 import QuoteCard from '../stance/QuoteCard'
@@ -143,6 +144,8 @@ interface Props {
   divergence?: TopicDivergence | null
   proposition?: string
   compareControl?: ReactNode
+  /** #3112: the survey the drilled map draws while Compare is on Survey; it replaces the meeting map. */
+  survey?: TopicSurveyMap | null
   readingNotes?: ReactNode
   strongVerbNote?: string | null
   cardSlot?: HTMLElement | null
@@ -634,6 +637,8 @@ export default function HomeShapeMap(p: Props) {
 
   // A license plate reader topic's drilled state with its camera layer: the clustered camera map (#2229).
   // #2960: the Access to health care story's drilled state with its health center layer: the clustered map.
+  // #3112: Survey is one layer on its own: no locations switch.
+  if (p.survey) return <SurveyMap data={p.survey} stateCode={mapState} controls={p.compareControl} onPickState={onMapState} />
   if (mapState && p.healthLayer && choice.layer === 'health')
     return <HealthLayerFrame stateCode={mapState} scopeLabel={stateName(mapState)} note={layerNote(choice, stateName(mapState))} controls={<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="health" />} />
   if (mapState && p.cameraLayer && choice.layer === 'cameras')
@@ -681,12 +686,14 @@ export default function HomeShapeMap(p: Props) {
   // #3077: the plain-words line over the drilled map from the reads: the state's, or the county under the pointer's, with its ⓘ.
   const readCountyId = p.reads && hover?.kind === 'county' ? hover.id : null
   const readCountyArea = readCountyId ? readsArea.get(readCountyId) : undefined
-  const readCountyCounts = readCountyId ? { ...(readCountyArea ?? { meetings_read: 0 }), meetings_found: readCountyArea?.meetings_found ?? countyMeetings.get(readCountyId) ?? 0 } : null
+  const readCountyCounts = readCountyId ? (readCountyArea ?? { meetings_read: 0 }) : null
+  // #3176: the ⓘ names the map's own count for the place (the KPI above and the county hover line), never the reads' found.
+  const readMapMeetings = readCountyId ? countyKpiCount(placesReady, readCountyId, countyMeetings) : mapState ? meetings.get(mapState) ?? null : null
   const readsSummary =
     p.reads && mapState && readsData?.available ? (
       <ReadsSummary
         text={readCountyId ? `${countyLabel(readCountyId)}: ${countyLine(readCountyId) ?? `No meetings on ${subject} read here yet.`}` : readsHeadline({ place: stateName(mapState), subject, counts: readsData.totals, comparable: readsComparable })}
-        basis={readsBasis({ place: readCountyId ? countyLabel(readCountyId) : stateName(mapState), subject, counts: readCountyCounts ?? readsData.totals, comparable: readsComparable, questionLabel: readsData.question_label })}
+        basis={readsBasis({ place: readCountyId ? countyLabel(readCountyId) : stateName(mapState), subject, counts: readCountyCounts ?? readsData.totals, mapMeetings: readMapMeetings, comparable: readsComparable, questionLabel: readsData.question_label })}
       />
     ) : null
   // #3107 (owner): on a wide screen with the left panel's slot, the counts sit at the top of the panel (as on the national

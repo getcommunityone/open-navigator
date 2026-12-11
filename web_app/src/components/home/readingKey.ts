@@ -319,11 +319,19 @@ export function parseCompare(sp: Pick<URLSearchParams, 'get'>): CompareChoice {
   const raw = sp.get('compare')
   const side = sp.get('side')
   let compare: TopicCompare = DEFAULT_COMPARE
-  if ((TOPIC_COMPARES as readonly string[]).includes(raw ?? '')) compare = raw as TopicCompare
+  if ((TOPIC_COMPARES as readonly string[]).includes(raw ?? '') || raw === 'survey') compare = raw as TopicCompare
   else if (side === 'public') compare = 'public'
   else if (side === 'council' || side === 'officials') compare = 'officials'
   else if (side === 'all') compare = 'all'
   return { compare, neutral: sp.get('neutral') === 'include' ? 'include' : 'exclude' }
+}
+
+/**
+ * #3112: Survey is offered only where the topic has a survey measure. An old `?compare=survey` link on a topic with none
+ * reads the default view; while the answer is still on its way the choice is kept (the page waits rather than flash a map).
+ */
+export function resolveCompare(asked: CompareChoice, survey: { available: boolean; pending: boolean }): CompareChoice {
+  return asked.compare === 'survey' && !survey.available && !survey.pending ? { ...asked, compare: DEFAULT_COMPARE } : asked
 }
 
 /** Writes the choice into URL params (default values are left out) and drops the old `side`. */
@@ -353,6 +361,7 @@ export const COMPARE_WORDS: Record<TopicCompare, string> = {
   public: 'Public comments',
   officials: 'Voting officials',
   divergence: 'Public vs. Voting Officials (Divergence)',
+  survey: 'Survey',
 }
 
 /** The label next to the map's title: what the map is filtered to (CLAUDE.md, scope label rule). */
@@ -364,6 +373,8 @@ export function compareScopeLabel(c: CompareChoice): string {
       return 'Public comments: the public’s position'
     case 'officials':
       return 'Voting officials: the voting officials’ position'
+    case 'survey':
+      return 'Survey: what a sample of residents reports, not what was said at meetings'
     default:
       return `Public vs. Voting Officials: where they took opposite sides (${c.neutral === 'exclude' ? 'neutral excluded' : 'neutral counted'})`
   }

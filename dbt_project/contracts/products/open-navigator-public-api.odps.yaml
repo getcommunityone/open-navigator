@@ -790,6 +790,16 @@ outputPorts:
   contractId: open-navigator-public-topic_place_comment
   type: table
   description: 'Public comment on a topic per government (#2961): one row per (topic_id, jurisdiction_id), counting adult public commenters whose own words name the topic, split into for, against, asked a question and no side.'
+- name: survey_measure
+  version: 1.0.0
+  contractId: open-navigator-public-survey_measure
+  type: table
+  description: 'One row per survey measure the topic maps can shade (#3112): topic, kind (experience or opinion), publisher, survey, plain-words label, the question or measure wording, population, direction, modelled or sampled, finest published area level, period, source link, publisher citation and fetch time.'
+- name: survey_area_estimate
+  version: 1.0.0
+  contractId: open-navigator-public-survey_area_estimate
+  type: table
+  description: 'One row per survey measure x area (#3112): the published figure for a state or county, matched to its jurisdictions row on FIPS.'
 - name: topic_heat_year
   version: 1.0.0
   contractId: open-navigator-public-topic_heat_year

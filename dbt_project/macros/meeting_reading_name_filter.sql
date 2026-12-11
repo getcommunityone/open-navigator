@@ -42,6 +42,12 @@
   'university','college','center','centers','data','police','fire','township','village','parish','borough']) }}
 {%- endmacro %}
 
+{#- The proof words that are also what a surname or a street is called. A run proven only by these ("Margaret Street") does not
+    clear the words beside them unless it is whole in names or place_text. -#}
+{% macro mr_street_proof_words() -%}
+{{ return(['street','road','avenue','drive','boulevard','highway','center','centers']) }}
+{%- endmacro %}
+
 {#- Last words that make a capitalised run a place, body or company, not a person. Lower case. -#}
 {% macro mr_place_suffix_words() -%}
 {{ return([
@@ -96,6 +102,8 @@ regexp_replace({{ e11 }}, '(\s[[:upper:]]\.)\.+', '\1', 'g')
 {#-
     True when the quote holds a capitalised word that is NOT provably safe (so the quote must be held back).
     expr   : the contact-scrubbed quote.
+    name_words : optional text[] of lower-case roster and heard official names (official quotes only, #3162); a run made
+             only of these and civic words is the official's own name and passes.
     words  : text[] of lower-case safe words (civic list + US state names + the meeting state's government names + the
              meeting's body and place words).
     names  : text[] of lower-case whole phrases that are a government or state name in the meeting's state.
@@ -104,14 +112,25 @@ regexp_replace({{ e11 }}, '(\s[[:upper:]]\.)\.+', '\1', 'g')
       (b) it opens a sentence (or the quote) and the next token is a lower-case word;
       (c) it is on `words` (a possessive 's is ignored; each part of a hyphenated word is checked);
       (d) in a run of two or more capitalised words in a row, EVERY word must pass (c), and the run must also be proven a
-          place or body: it holds a word from mr_run_proof_words(), is a phrase in `names` or mr_civic_phrases(), or sits
-          inside place_text. "Jane Montgomery" fails (Jane); "Virginia Washington" fails (two state names, no proof).
-    Commas, colons and semicolons end a run, and a word before one is not sentence-initial-safe ("Mary, I live ...").
+          place or body, LOCALLY (#3162): the whole run is a phrase in `names` or mr_civic_phrases() or sits inside
+          place_text; or it holds a proof word and the words left once the civic words are taken out are one whole
+          entry in `names` or sit inside place_text (a run of civic words only passes on its proof word). A street-type
+          proof word (mr_street_proof_words) does not clear a leftover word. "Jane Montgomery" fails (Jane);
+          "Virginia Washington" fails (two state names, no proof); "Margaret Allen District" fails (margaret allen is
+          not a government); "Tuscaloosa City Council" passes (tuscaloosa is a government).
+    Commas, colons, semicolons, dashes, digits, brackets, slashes, ampersands and quotes all end a run, and a word before one is not sentence-initial-safe ("Mary, I live ...").
 -#}
-{% macro mr_unsafe_capitals(expr, words, names, place_text) -%}
-{%- set tokpat -%}[[:alpha:]][[:alpha:]''’-]*|[.!?,;:]{%- endset -%}
+{% macro mr_unsafe_capitals(expr, words, names, place_text, name_words=none) -%}
+{%- set nw = name_words if name_words else 'array[]::text[]' -%}
+{#- Tokens: a word (a hyphen or apostrophe inside it stays in it), the sentence punctuation, and ANY other single mark
+    (dash, en/em dash, digit, bracket, slash, ampersand, quote). Every one of them ends a run (#3162). -#}
+{#- A no-break, thin or zero-width space is a space, not a mark: as a mark it would split "Henry Walker" into two lone,
+    allowlisted words (review of #3164). -#}
+{%- set tokpat -%}[[:alpha:]](?:[[:alpha:]''’-]*[[:alpha:]''’])?|[.!?,;:]|[^[:alpha:][:space:].!?,;:\u00a0\u1680\u2000-\u200d\u2028\u2029\u202f\u205f\u2060\u3000\ufeff]{%- endset -%}
 {%- set strip -%}(?:''|’)s?${%- endset -%}
 {%- set proof = mr_run_proof_words() | map('tojson') | join(',') | replace('"', "'") -%}
+{%- set strongproof = mr_run_proof_words() | reject('in', mr_street_proof_words()) | map('tojson') | join(',') | replace('"', "'") -%}
+{%- set civic = (mr_civic_words() + mr_run_proof_words()) | map('tojson') | join(',') | replace('"', "'") -%}
 {%- set phrases = mr_civic_phrases() | map('tojson') | join(',') | replace('"', "'") -%}
 exists (
     with tok as (
@@ -133,6 +152,7 @@ exists (
                 from unnest(string_to_array(_n.w, '-')) as _p(part)
                 where _p.part ~ '^[[:upper:]]'
             ) as in_allow,
+            (lower(regexp_replace(_n.w, '{{ strip }}', '')) = any(coalesce({{ nw }}, array[]::text[]))) as in_name,
             ((_n.prev_w is null or _n.prev_w ~ '^[.!?]$') and coalesce(_n.next_w ~ '^[[:lower:]]', false) and _n.w !~ '-') as opens_ok
         from nb as _n
         where _n.w ~ '^[[:upper:]]' and _n.w !~ '^I(?:(?:''|’)(?:m|ve|ll|d))?$'
@@ -144,9 +164,13 @@ exists (
         select
             _i.grp,
             count(*)                                              as n,
-            bool_and(_i.in_allow or _i.opens_ok)                    as all_safe,
+            bool_and(_i.in_allow or _i.opens_ok or _i.in_name)       as all_safe,
+            bool_and(_i.in_name or _i.lw = any(array[{{ civic }}])) as all_name,
             lower(regexp_replace(string_agg(_i.w, ' ' order by _i.i), '{{ strip }}', '')) as phrase,
-            bool_or(_i.lw = any(array[{{ proof }}]))               as has_proof
+            bool_or(_i.lw = any(array[{{ proof }}]))               as has_proof,
+            bool_or(_i.lw = any(array[{{ strongproof }}]))         as has_strong_proof,
+            -- the words that are not civic words, in order: they must together be ONE government or place name
+            coalesce(string_agg(_i.lw, ' ' order by _i.i) filter (where _i.lw <> all(array[{{ civic }}])), '') as remainder
         from islands as _i
         group by _i.grp
     )
@@ -154,10 +178,23 @@ exists (
     where not _r.all_safe
        or (
             _r.n > 1
-            and not _r.has_proof
             and _r.phrase <> all(coalesce({{ names }}, array[]::text[]))
             and _r.phrase <> all(array[{{ phrases }}])
             and position(_r.phrase in lower(coalesce({{ place_text }}, ''))) = 0
+            -- official quotes only: a run of roster or heard names (name_words) is the official's own. A resident's run of
+            -- civic words alone still needs its proof word (review of #3164).
+            and not (_r.all_name and cardinality(coalesce({{ nw }}, array[]::text[])) > 0)
+            and not (
+                -- local proof (#3162): a proof word counts only for the words left once the civic words are taken out
+                (_r.remainder = '' and _r.has_proof)
+                or (
+                    _r.has_strong_proof
+                    and (
+                        _r.remainder = any(coalesce({{ names }}, array[]::text[]))
+                        or position(_r.remainder in lower(coalesce({{ place_text }}, ''))) > 0
+                    )
+                )
+            )
        )
 )
 {%- endmacro %}
@@ -176,6 +213,7 @@ state_allow_names as (
     cross join lateral (values (j.name), (j.display_name), (j.county_name),
                                (case when j.county_name is not null then j.county_name || ' county' end)) as n(nm)
     where j.state_code is not null and n.nm is not null
+      and j.is_government  -- governments only (#3162): census county divisions and places bring in surnames
     union
     select sc.state_code, u.nm
     from (select distinct state_code from {{ ref('jurisdictions') }} where state_code is not null) as sc

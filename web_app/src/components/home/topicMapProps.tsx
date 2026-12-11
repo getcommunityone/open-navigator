@@ -36,7 +36,7 @@ export interface TopicMapInput {
    *  map never shows Jev's public readings (#3044). */
   reads?: HomeReads
   /** The topic's reading (side, compare, stance); absent: grey by meetings. */
-  reading?: Pick<TopicReading, 'positionReading' | 'side' | 'compare' | 'choice' | 'officialsValidated' | 'divergence' | 'propositionParam' | 'compareControl' | 'readingNotes' | 'stance' | 'stanceQ'>
+  reading?: Pick<TopicReading, 'positionReading' | 'side' | 'compare' | 'choice' | 'officialsValidated' | 'divergence' | 'propositionParam' | 'compareControl' | 'readingNotes' | 'stance' | 'stanceQ' | 'survey' | 'surveyPending'>
   positions?: TopicPositions
   /** The title's extra findings and the paragraph's own count (data center and story cards). */
   insightExtras?: SquaresProps['insightExtras']
@@ -84,13 +84,15 @@ export function buildTopicMapProps(i: TopicMapInput): { squares: SquaresProps; s
     // The data center card has always spoken in the squares' own default subject ("a data center"); keep its wording.
     subject: siteLayer ? undefined : i.subject,
     stance,
-    stanceLoading,
+    stanceLoading: stanceLoading || (r?.surveyPending ?? false),
     officialsTotal: reads ? null : i.officialsTotal ?? null,
     stanceUnit: 'meetings',
     positions: i.positions,
     positionReading,
-    compareControl: reads ? reads.control : r?.compareControl,
-    readsMode: Boolean(reads),
+    // #3112: while Survey is chosen, the survey map and its Compare menu take the map, reads mode included (#3158).
+    compareControl: r?.survey ? r.compareControl : reads ? reads.control : r?.compareControl,
+    readsMode: Boolean(reads) && !r?.survey,
+    survey: r?.survey ?? null,
     readingNotes: r?.readingNotes,
     cardSlot: i.cardSlot,
     kpiSlot: i.kpiSlot ?? null,
@@ -106,7 +108,7 @@ export function buildTopicMapProps(i: TopicMapInput): { squares: SquaresProps; s
     byState: i.byState,
     quotes: i.quotes,
     stance,
-    stanceLoading,
+    stanceLoading: stanceLoading || (r?.surveyPending ?? false),
     subject: i.subject,
     positions: i.positions,
     positionReading,
@@ -116,7 +118,8 @@ export function buildTopicMapProps(i: TopicMapInput): { squares: SquaresProps; s
     officialsValidated: r?.officialsValidated ?? false,
     divergence: r?.divergence,
     proposition: r?.propositionParam,
-    compareControl: reads ? reads.shape.menu : r?.compareControl,
+    compareControl: r?.survey ? r.compareControl : reads ? reads.shape.menu : r?.compareControl,
+    survey: r?.survey ?? null,
     readingNotes: r?.readingNotes,
     reads: reads?.shape,
     strongVerbNote: i.strongVerbNote,
