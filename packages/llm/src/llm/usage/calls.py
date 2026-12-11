@@ -36,7 +36,9 @@ _CONTEXT: ContextVar[dict[str, Any] | None] = ContextVar("llm_call_context", def
 
 # Labels a caller may set; anything else passed to llm_call_context is dropped,
 # so a transcript or prompt can never end up in the usage log by accident.
-CONTEXT_LABELS = ("stage", "video_id", "jurisdiction_id", "api_mode")
+CONTEXT_LABELS = (
+    "stage", "video_id", "jurisdiction_id", "api_mode", "api_key_name", "api_key_tier",
+)  # fmt: skip
 
 TOKEN_COLUMNS = (
     "input_token_count",
@@ -253,6 +255,9 @@ def record_llm_call(
         "video_id": context.get("video_id"),
         "jurisdiction_id": context.get("jurisdiction_id"),
         "run_id": run_id(),
+        # Which key paid for the call (name and tier only, never the value; #3127).
+        "api_key_name": context.get("api_key_name"),
+        "api_key_tier": context.get("api_key_tier"),
         **{name: getattr(used, name) for name in TOKEN_COLUMNS},
         "latency_seconds": (
             round(used.latency_seconds, 3) if used.latency_seconds is not None else None

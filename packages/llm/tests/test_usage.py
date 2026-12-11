@@ -383,7 +383,8 @@ def test_loader_columns_match_the_migration():
     for table, columns in load_bronze.TABLES.values():
         body = sql.split(f"create table if not exists {table} (", 1)[1].split(");", 1)[0]
         declared = [line.split()[0] for line in body.splitlines() if line.strip()]
-        assert declared == list(columns)
+        added = load_bronze.LLM_CALL_ADDED_COLUMNS if table.endswith("llm_call") else ()
+        assert declared == [c for c in columns if c not in added]
     assert load_bronze.insert_sql("bronze.bronze_llm_call", ("llm_call_id", "model")) == (
         "INSERT INTO bronze.bronze_llm_call (llm_call_id, model) VALUES %s ON CONFLICT (llm_call_id) DO NOTHING RETURNING 1"
     )

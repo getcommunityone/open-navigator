@@ -115,6 +115,14 @@ reads, in both views: the headline, Start, then the meeting-count pair (`MapMeet
   its rows as the national rows.
 - On a phone nothing changes: the pair stays the map's hidden title, and the rows are the strip under the story.
 
+## Decision (10 Dec 2026, #3134): no Meetings row in "What happens next"
+
+With the meeting count at the top of the left panel (#3107), the Meetings row under it said the same number again. The owner
+dropped it: "what happens next was always supposed to be upcoming meetings". The rows are now Coming up, Votes, State bills,
+Ballot measures, News, and Data center sites or Cameras where the topic has them (the rows AGENTS.md keeps, #2630). The
+phone strip loses the row too; on a phone the count is in the story text above the map (the headline or the line under Start, #2740). On a county, every row is "—", and the county's
+meetings are the second count at the top of the panel.
+
 ## Decision (8 Dec 2026, #2719): a drilled state is the home page's place
 
 Drilling a home topic map into a state (the URL's `map_state`, #2304) makes that state the page's place while it lasts: the

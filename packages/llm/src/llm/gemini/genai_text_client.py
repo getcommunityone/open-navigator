@@ -10,6 +10,7 @@ import re
 import threading
 import time
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable, Optional, TypeVar
 
@@ -157,6 +158,9 @@ def is_genai_billing_error(exc: BaseException) -> bool:
 
 def is_genai_retryable(exc: BaseException) -> bool:
     """429/503/502 quota/overload and transient network disconnects — retry with backoff."""
+    # Every key set aside: waiting seconds cannot help (#3127).
+    if isinstance(exc, GeminiKeysExhausted):
+        return False
     # Prepaid depletion is permanent until top-up — do not spin on it (#699).
     if is_genai_billing_error(exc):
         return False
@@ -534,6 +538,7 @@ def _record_usage(
     started: float,
     attempts: int,
     error: Optional[BaseException] = None,
+    key: dict[str, Any] | None = None,
 ) -> Any:
     """Fill in latency and attempts, write the call's usage row, and return the
     usage. Never raises: a usage-log problem must not fail a model call."""
@@ -549,6 +554,8 @@ def _record_usage(
             usage=usage,
             is_ok=error is None,
             error_type=type(error).__name__ if error is not None else None,
+            api_key_name=(key or {}).get("name"),
+            api_key_tier=(key or {}).get("tier"),
         )
         return usage
     except Exception as exc:  # noqa: BLE001
@@ -652,6 +659,8 @@ def resolve_gemini_api_key(*, env_path: Optional[os.PathLike[str]] = None) -> st
     """
     from dotenv import load_dotenv
 
+    from llm.gemini.keys import available_keys
+
     key = _strip_api_key(os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "")
     if key:
         return key
@@ -661,6 +670,10 @@ def resolve_gemini_api_key(*, env_path: Optional[os.PathLike[str]] = None) -> st
         key = _strip_api_key(os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "")
     if key:
         return key
+    # The first key not set aside, free before paid (#3127).
+    for ref in available_keys():
+        if ref.value:
+            return ref.value
     pool = resolve_gemini_api_keys(env_path=env_path)
     return pool[0] if pool else ""
 
@@ -870,7 +883,8 @@ def resolve_gemini_api_keys(
     for i in range(1, 11):
         k = _strip_api_key(os.getenv(f"GEMINI_API_KEY_{i}") or "")
         if k:
-            tagged.append((k, _normalize_key_tier(os.getenv(f"GEMINI_KEY_TIER_{i}"))))
+            # A numbered key with no tag counts as paid, in number order (#3127).
+            tagged.append((k, "free" if _normalize_key_tier(os.getenv(f"GEMINI_KEY_TIER_{i}")) == "free" else "paid"))
 
     use = (tier.strip().lower() if tier is not None else _gemini_use_tier())
     if use in ("", "all", "*"):
@@ -971,6 +985,54 @@ def _next_client(pool: list[str]) -> Any:
         key = pool[_KEY_IDX % len(pool)]
         _KEY_IDX += 1
     return _client_for(key)
+
+
+class GeminiKeysExhausted(GenAIDailyQuotaGiveUp):
+    """Every Gemini key is set aside (daily quota or no credit), so no call can go out until the reset (#3127)."""
+
+
+def _managed_keys(pool: list[str]) -> list[Any]:
+    """The numbered keys this pool uses, as ``llm.gemini.keys.KeyRef`` (free first), or ``[]`` for the legacy path.
+
+    Only when the pool is the whole ``all`` pool: a ``GEMINI_USE_TIER`` filter keeps its keys, in order.
+    """
+    from llm.gemini.keys import ordered_keys
+
+    use = _gemini_use_tier()
+    refs = [r for r in ordered_keys() if r.value in pool and (use == "all" or r.tier == use)]
+    return refs
+
+
+def _generate_free_first(refs: list[Any], send: Callable[[Any], T], used: dict[str, Any]) -> T:
+    """Send with the first key not set aside; a key that has run out is set aside and the next one is tried.
+
+    A per-minute 429 (or any other error) is raised as it is, so the retry wrapper backs off and the next
+    attempt picks the same key again. Sets ``used`` to the name and tier of the key that is being tried.
+    """
+    from llm.gemini import keys as key_state
+
+    last: BaseException | None = None
+    skip: set[str] = set()
+    while True:
+        names = {r.name for r in key_state.available_keys()}
+        ref = next((r for r in refs if r.name in names and r.name not in skip), None)
+        if ref is None:
+            msg = key_state.all_set_aside_message()
+            logger.error("{}", msg)
+            raise GeminiKeysExhausted(msg) from last
+        used["name"], used["tier"] = ref.name, ref.tier
+        try:
+            return send(_client_for(ref.value))
+        except Exception as exc:
+            kind = key_state.classify_failure(_genai_http_code(exc), str(exc))
+            if kind in (key_state.REASON_DAILY, key_state.REASON_CREDIT):
+                key_state.mark_exhausted(
+                    ref.name, key_state.next_reset(datetime.now(key_state.PACIFIC)), kind
+                )
+                skip.add(ref.name)
+                last = exc
+                continue
+            raise
 
 
 def _stream_enabled() -> bool:
@@ -1429,6 +1491,7 @@ def call_gemini_text(
     from google.genai import types
 
     pool = _key_pool(api_key)
+    managed = _managed_keys(pool)
     parts = [types.Part.from_text(text=user_text)]
     if pdf_bytes:
         parts.append(types.Part.from_bytes(data=pdf_bytes, mime_type=pdf_mime))
@@ -1447,8 +1510,7 @@ def call_gemini_text(
     if json_mode:
         config_kwargs["response_mime_type"] = "application/json"
 
-    def _generate():
-        client = _next_client(pool)
+    def _generate_with(client):
         cfg = types.GenerateContentConfig(**config_kwargs)
         contents = [types.Content(role="user", parts=parts)]
         if _stream_enabled():
@@ -1473,6 +1535,13 @@ def call_gemini_text(
         resp = client.models.generate_content(model=model, contents=contents, config=cfg)
         return (getattr(resp, "text", None) or ""), resp
 
+    key_used: dict[str, Any] = {}
+
+    def _generate():
+        if not managed:
+            return _generate_with(_next_client(pool))
+        return _generate_free_first(managed, _generate_with, key_used)
+
     from llm.usage.calls import usage_from_genai_response
 
     started = time.monotonic()
@@ -1482,7 +1551,11 @@ def call_gemini_text(
         while True:
             try:
                 text_raw, raw = call_with_genai_quota_retry(
-                    _generate, label=model, key_pool_size=len(pool), stats=stats
+                    _generate,
+                    label=model,
+                    # Managed keys rotate inside _generate; the retry wrapper only backs off.
+                    key_pool_size=1 if managed else len(pool),
+                    stats=stats,
                 )
                 break
             except Exception as exc:
@@ -1513,6 +1586,7 @@ def call_gemini_text(
             started=started,
             attempts=stats["attempts"],
             error=exc,
+            key=key_used,
         )
         raise
     usage = _record_usage(
@@ -1521,6 +1595,7 @@ def call_gemini_text(
         usage=usage_from_genai_response(raw),
         started=started,
         attempts=stats["attempts"],
+        key=key_used,
     )
     return TextGenAIResult(text=text, model=model, raw_response=raw, usage=usage)
 

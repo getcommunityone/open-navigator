@@ -403,7 +403,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
                   // The count for the scope in effect, the one the paragraph above prints (#1760).
                   officialsTotal: dcFacts.data?.disagreement_meetings ?? null,
                   onDrillStart: (code) => prefetchStoryScope(qc, 'data-centers', code, null, topicId),
-                  rows: { city: scope.stateCode === mapState ? asked.city ?? null : null, dataCenterStory: true, hideMeetingsCount: placeScope.resolved.reason && placeScope.resolved.askedName ? placeScope.resolved.askedMeetings ?? null : null },
+                  rows: { city: scope.stateCode === mapState ? asked.city ?? null : null, dataCenterStory: true },
                 })}
               />
               </>
