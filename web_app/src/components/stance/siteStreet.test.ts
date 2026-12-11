@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CLUSTER_MIN, PIN_H, PIN_HEAD_Y, PIN_W, OUTLINE_FILL, OUTLINE_STROKE, FOCUS_ZOOM, LABEL_ZOOM, OUTLINE_CAP, OUTLINE_ZOOM, sitePinHtml, labelsShown, outlineStyle, outlinesShown, outlinesToFetch } from './siteStreet'
+import { CLUSTER_MIN, PIN_H, PIN_HEAD_Y, PIN_W, OUTLINE_FILL, OUTLINE_STROKE, FOCUS_ZOOM, LABEL_ZOOM, OUTLINE_CAP, OUTLINE_ZOOM, sitePinHtml, labelsShown, outlineStyle, outlinesShown, outlinesToFetch, labelsToKeep, labelPriority } from './siteStreet'
 import { MARK_STYLE, SITE_INK, markPath, type MapSite } from './siteMarkers'
 
 const site = (id: string, lon: number, lat: number, status = 'operating', hasStructure = true): MapSite =>
@@ -85,5 +85,29 @@ describe('street drill pins are big enough to see and hit (#2831, #2886)', () =>
     expect(html).toContain(`width:${PIN_W}px;height:${PIN_H}px`)
     expect(html).toContain('site-pin-body')
     expect(html).toContain('drop-shadow')
+  })
+})
+
+describe('labelsToKeep (#2812)', () => {
+  const box = (id: string, x: number, priority = 0, y = 0, w = 100, h = 20) => ({ id, x, y, w, h, priority })
+  it('keeps the higher priority of an overlapping pair', () => {
+    expect([...labelsToKeep([box('low', 10, 1), box('high', 50, 0)])]).toEqual(['high'])
+  })
+  it('keeps both when they do not overlap', () => {
+    expect(labelsToKeep([box('a', 0), box('b', 200), box('c', 0, 0, 100)])).toEqual(new Set(['a', 'b', 'c']))
+  })
+  it('does not depend on input order', () => {
+    const bs = [box('b', 50), box('a', 0), box('c', 400)]
+    expect(labelsToKeep(bs)).toEqual(labelsToKeep([...bs].reverse()))
+    expect(labelsToKeep(bs)).toEqual(new Set(['a', 'c']))
+  })
+  it('keeps A and C of a chain where A hits B and B hits C', () => {
+    expect(labelsToKeep([box('A', 0), box('B', 80), box('C', 160)])).toEqual(new Set(['A', 'C']))
+  })
+  it('ranks operating with a building first, planned last', () => {
+    const p = (status: string, hasStructure = false) => labelPriority({ status, hasStructure })
+    expect(p('operating', true)).toBeLessThan(p('operating'))
+    expect(p('operating')).toBeLessThan(p('under construction'))
+    expect(p('under construction')).toBeLessThan(p('planned'))
   })
 })
