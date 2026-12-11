@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { BOX_COLORS, MEETING_GREYS } from './storyColors'
-import { COMPARE_WORDS, shownFill, DEFAULT_NEUTRAL, DIVERGENCE_COLORS, NOT_CHECKED, effectiveSide, READING_WORDS, areaReading, compareReading, compareScopeLabel, compareSide, divergenceNote, divergentAreas, parseCompare, writeCompare, readingFill, readingLine, sumReadings, topicReadingKey, countyReadingKey, type AreaReading, readingColor, readingThin, readingSquareSplit } from './readingKey'
+import { COMPARE_WORDS, shownFill, DEFAULT_NEUTRAL, DIVERGENCE_COLORS, NOT_CHECKED, effectiveSide, READING_WORDS, areaReading, compareReading, compareScopeLabel, compareSide, divergenceNote, divergentAreas, parseCompare, resolveCompare, writeCompare, readingFill, readingLine, sumReadings, topicReadingKey, countyReadingKey, type AreaReading, readingColor, readingThin, readingSquareSplit } from './readingKey'
 import { NEITHER_COLOR } from './shapeMeasure'
 import { topicStanceForMap } from '../../utils/topicStance'
 import type { DivergenceArea, TopicDivergence, TopicStanceMap } from '../../api/topics'
@@ -383,5 +383,22 @@ describe('teal first, and the restrict note lives in the key (#2497, #2465, #213
     const r = topicReadingKey({ question: 'buy plate readers', restrict: true })
     expect(r.map((i) => i.key).slice(0, 2)).toEqual(['against', 'for'])
     expect(String(r[0]!.label)).toContain('teal is always the side that protects residents')
+  })
+})
+
+describe('the Survey option (#3112)', () => {
+  const sp = (q: string) => new URLSearchParams(q)
+  it('?compare=survey is carried by parse and write, and named Survey', () => {
+    expect(parseCompare(sp('compare=survey'))).toEqual({ compare: 'survey', neutral: 'exclude' })
+    expect(writeCompare(new URLSearchParams(), { compare: 'survey', neutral: 'exclude' }).get('compare')).toBe('survey')
+    expect(COMPARE_WORDS.survey).toBe('Survey')
+    expect(compareScopeLabel({ compare: 'survey', neutral: 'exclude' })).toMatch(/^Survey/)
+  })
+  it('a survey link on a topic with no measure falls back to the default view; with one it stays; while waiting it is kept', () => {
+    const asked = { compare: 'survey' as const, neutral: 'exclude' as const }
+    expect(resolveCompare(asked, { available: false, pending: false }).compare).toBe('public')
+    expect(resolveCompare(asked, { available: true, pending: false }).compare).toBe('survey')
+    expect(resolveCompare(asked, { available: false, pending: true }).compare).toBe('survey')
+    expect(resolveCompare({ compare: 'officials', neutral: 'include' }, { available: false, pending: false })).toEqual({ compare: 'officials', neutral: 'include' })
   })
 })

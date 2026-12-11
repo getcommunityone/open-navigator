@@ -9,7 +9,7 @@ import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-quer
 import { COUNTIES_ALBERS_TOPO, albersPoint, featAt, fetchTopo, toFeats, type Feat } from '../../lib/dotMatrix'
 import { fetchDataCenterPositions } from '../../api/dataCenters'
 import { dataCenterSitePointsQuery } from '../stance/sitePointsQuery'
-import { fetchTopicPlaces, type TopicCompare, type TopicDivergence, type TopicNeutral, type TopicSide } from '../../api/topics'
+import { fetchTopicPlaces, type TopicCompare, type TopicDivergence, type TopicSurveyMap, type TopicNeutral, type TopicSide } from '../../api/topics'
 import { STATE_FIPS_TO_CODE } from '../../utils/stateFips'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import { HOUSE_THEME } from '../../utils/houseTheme'
@@ -31,6 +31,7 @@ import MapSkeleton, { NATIONAL_MAP_ASPECT } from '../stance/MapSkeleton'
 import LayerSwitch from '../stance/LayerSwitch'
 import CameraLayerFrame from '../stance/CameraLayerFrame'
 import HealthLayerFrame from '../stance/HealthLayerFrame'
+import SurveyMap from '../stance/SurveyMap'
 import SiteMarks, { StateSiteBubbles } from '../stance/SiteMarks'
 import SiteCard, { useSiteCard } from '../stance/SiteCard'
 import QuoteCard from '../stance/QuoteCard'
@@ -143,6 +144,8 @@ interface Props {
   divergence?: TopicDivergence | null
   proposition?: string
   compareControl?: ReactNode
+  /** #3112: the survey the drilled map draws while Compare is on Survey; it replaces the meeting map. */
+  survey?: TopicSurveyMap | null
   readingNotes?: ReactNode
   strongVerbNote?: string | null
   cardSlot?: HTMLElement | null
@@ -634,6 +637,8 @@ export default function HomeShapeMap(p: Props) {
 
   // A license plate reader topic's drilled state with its camera layer: the clustered camera map (#2229).
   // #2960: the Access to health care story's drilled state with its health center layer: the clustered map.
+  // #3112: Survey is one layer on its own: no locations switch.
+  if (p.survey) return <SurveyMap data={p.survey} stateCode={mapState} controls={p.compareControl} onPickState={onMapState} />
   if (mapState && p.healthLayer && choice.layer === 'health')
     return <HealthLayerFrame stateCode={mapState} scopeLabel={stateName(mapState)} note={layerNote(choice, stateName(mapState))} controls={<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="health" />} />
   if (mapState && p.cameraLayer && choice.layer === 'cameras')

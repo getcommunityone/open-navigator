@@ -1,0 +1,101 @@
+version: 2
+models:
+- name: survey_measure
+  description: "One row per survey measure the topic maps can shade (#3112): topic, kind (experience or opinion), publisher, survey, plain-words label, the question or measure wording, population, direction, modelled or sampled, finest published area level, period, source link, publisher citation and fetch time. Curated metadata (seed survey_measure_seed) plus period and fetch time from the loaded rows. Decision record: web_docs/docs/development/topic-map-survey-layer.md."
+  config:
+    contract:
+      enforced: true
+  constraints:
+  - type: primary_key
+    columns:
+    - measure_id
+  columns:
+  - name: measure_id
+    data_type: text
+    description: "Measure slug, e.g. cdc-places-2025-access2. Primary key."
+    constraints:
+    - type: not_null
+  - name: topic_key
+    data_type: text
+    description: "Curated topic slug the measure belongs to."
+    constraints:
+    - type: not_null
+  - name: kind
+    data_type: text
+    description: "experience or opinion."
+    constraints:
+    - type: not_null
+    tests:
+    - accepted_values:
+        values:
+        - experience
+        - opinion
+  - name: publisher
+    data_type: text
+    description: "Who publishes the survey."
+    constraints:
+    - type: not_null
+  - name: survey_name
+    data_type: text
+    description: "Survey or release name."
+    constraints:
+    - type: not_null
+  - name: measure_label
+    data_type: text
+    description: "The measure in plain words."
+    constraints:
+    - type: not_null
+  - name: definition
+    data_type: text
+    description: "Question or measure wording as the publisher defines it."
+    constraints:
+    - type: not_null
+  - name: population
+    data_type: text
+    description: "Who the figure describes."
+    constraints:
+    - type: not_null
+  - name: unit
+    data_type: text
+    description: "Unit of value_pct (percent)."
+    constraints:
+    - type: not_null
+  - name: higher_means
+    data_type: text
+    description: "What a higher value means, in words."
+    constraints:
+    - type: not_null
+  - name: is_modelled
+    data_type: boolean
+    description: "True for a model-based estimate, false for a direct survey estimate."
+    constraints:
+    - type: not_null
+  - name: area_level
+    data_type: text
+    description: "Finest area level the source publishes: state or county."
+    constraints:
+    - type: not_null
+    tests:
+    - accepted_values:
+        values:
+        - state
+        - county
+  - name: period_start
+    data_type: date
+    description: "First day of the survey period, from the loaded data."
+  - name: period_end
+    data_type: date
+    description: "Last day of the survey period, from the loaded data."
+  - name: source_url
+    data_type: text
+    description: "Publisher page for the data."
+    constraints:
+    - type: not_null
+  - name: citation_text
+    data_type: text
+    description: "Citation text for the source."
+    constraints:
+    - type: not_null
+  - name: fetched_at
+    data_type: timestamp
+    description: "When the source files were fetched."

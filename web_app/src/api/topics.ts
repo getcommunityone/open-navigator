@@ -256,7 +256,8 @@ export type TopicSide = 'public' | 'council' | 'all'
 export const TOPIC_SIDES: readonly TopicSide[] = ['public', 'council', 'all']
 
 /** What the Compare menu shows (#2038): all comments, the public's, the voting officials', or where the two took opposite sides. */
-export type TopicCompare = 'all' | 'public' | 'officials' | 'divergence'
+export type TopicCompare = 'all' | 'public' | 'officials' | 'divergence' | 'survey'
+/** The v4 menu's default options. `survey` is left out on purpose (#3112): it appears only where the topic has a survey measure. */
 export const TOPIC_COMPARES: readonly TopicCompare[] = ['all', 'public', 'officials', 'divergence']
 /** Whether meetings where a side was heard but took no position count in a side's base (divergence only). */
 export type TopicNeutral = 'exclude' | 'include'
@@ -303,6 +304,59 @@ export async function fetchTopicDivergence(
   params: { state?: string; neutral?: TopicNeutral; proposition?: string } = {},
 ): Promise<TopicDivergence> {
   const res = await api.get<TopicDivergence>(`/topics/${topicId}/divergence`, { params })
+  return res.data
+}
+
+/** The survey a topic's Survey map reads (#3112): one measure, from a free professionally run survey. Dates are ISO strings. */
+export interface SurveyMeasure {
+  measure_id: string
+  kind: 'experience' | 'opinion' | string
+  publisher: string
+  survey_name: string
+  /** The measure in plain words. */
+  measure_label: string
+  /** The question or measure wording, as the publisher gives it. */
+  definition: string
+  population: string | null
+  unit: string
+  higher_means: string | null
+  is_modelled: boolean
+  /** The finest level the source publishes. */
+  area_level: 'county' | 'state' | string
+  period_start: string | null
+  period_end: string | null
+  source_url: string
+  citation_text: string | null
+  fetched_at?: string | null
+}
+
+/** One area's estimate (#3112). `fips_code` is 5 digits for a county, 2 for a state; `value_pct` null means no estimate. */
+export interface SurveyArea {
+  jurisdiction_id: string
+  fips_code: string
+  state_code: string
+  state: string | null
+  county_name: string | null
+  value_pct: number | null
+  ci_low: number | null
+  ci_high: number | null
+  sample_size: number | null
+}
+
+export interface TopicSurveyMap {
+  topic_id: number | null
+  topic_slug: string
+  state_code: string | null
+  /** False when the survey tables are not published yet. */
+  available: boolean
+  /** Null: the topic has no survey measure and the map offers no Survey option. */
+  measure: SurveyMeasure | null
+  areas: SurveyArea[]
+}
+
+/** `GET /topics/{topic}/survey-map` (#3112): the topic's survey measure and its area estimates. `topic` is a slug or numeric id. */
+export async function fetchTopicSurveyMap(topic: string | number, params: { state?: string } = {}): Promise<TopicSurveyMap> {
+  const res = await api.get<TopicSurveyMap>(`/topics/${encodeURIComponent(String(topic))}/survey-map`, { params })
   return res.data
 }
 

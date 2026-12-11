@@ -423,6 +423,7 @@ from api.routes import donations as donations_routes
 from api.routes import topic_ballot_measures as topic_ballot_measures_routes
 from api.routes import topic_moving as topic_moving_routes
 from api.routes import topic_conferences as topic_conferences_routes
+from api.routes import topic_survey as topic_survey_routes
 from api.routes import topic_local_groups as topic_local_groups_routes
 from api.routes import topic_organizations as topic_organizations_routes
 from api.routes import topic_outcomes as topic_outcomes_routes
@@ -507,6 +508,8 @@ app.include_router(topic_ballot_measures_routes.router)
 app.include_router(topic_moving_routes.router)
 # Conferences on a topic, for a map and a list (#2189), loaded from CoC Alliance (#2181).
 app.include_router(topic_conferences_routes.router)
+# The topic map's Survey option: one survey measure per topic, by county or state (#3112).
+app.include_router(topic_survey_routes.router)
 # Local groups organizing against Flock cameras, from DeFlock's list (#2235).
 app.include_router(topic_local_groups_routes.router)
 # The nonprofits tied to a topic, ranked by evidence (#1345).
