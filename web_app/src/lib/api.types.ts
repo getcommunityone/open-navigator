@@ -124,6 +124,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/read-review/next": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Next Item
+         * @description The next unreviewed item (md5 order, so blind items are scattered). 204 when done.
+         */
+        get: operations["next_item_api_admin_read_review_next_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/read-review/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Progress
+         * @description Items reviewed, median seconds per item, and agreement per field (blind apart).
+         *
+         *     Agreement = right / (right + wrong); ``unsure`` is left out. Blind rows already carry
+         *     right/wrong from comparing the owner's fresh value to the hidden AI value.
+         */
+        get: operations["progress_api_admin_read_review_progress_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/read-review/sets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Sets
+         * @description One row per item kind: size of the set, items reviewed, blind items.
+         */
+        get: operations["list_sets_api_admin_read_review_sets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/read-review/{item_kind}/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Review
+         * @description Save the verdicts for one item (upsert per field).
+         *
+         *     The AI value and blind flag are read from the warehouse, never from the client.
+         *     Not blind: ``right`` keeps the AI value; ``wrong`` needs ``owner_value`` (yes/no fields default to ``no``).
+         *     Blind: send the owner's fresh ``owner_value``; the server compares it to the hidden AI value and sets
+         *     right or wrong. ``unsure`` is kept as ``unsure`` in both cases.
+         */
+        put: operations["put_review_api_admin_read_review__item_kind___item_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/website-lookup/answers/{answer_id}/review": {
         parameters: {
             query?: never;
@@ -5277,6 +5365,93 @@ export interface components {
              */
             quarter: string;
         };
+        /** ReadReviewFieldIn */
+        ReadReviewFieldIn: {
+            /** Field */
+            field: string;
+            /** Owner Value */
+            owner_value?: string | null;
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "right" | "wrong" | "unsure";
+        };
+        /** ReadReviewFieldOut */
+        ReadReviewFieldOut: {
+            /** Ai Value */
+            ai_value?: string | null;
+            /** Choices */
+            choices: string[];
+            /** Field */
+            field: string;
+        };
+        /** ReadReviewIn */
+        ReadReviewIn: {
+            /** Fields */
+            fields: components["schemas"]["ReadReviewFieldIn"][];
+            /** Seconds On Item */
+            seconds_on_item?: number | null;
+        };
+        /** ReadReviewNextOut */
+        ReadReviewNextOut: {
+            /** Context Before */
+            context_before: string[];
+            /** Fields */
+            fields: components["schemas"]["ReadReviewFieldOut"][];
+            /** Is Blind */
+            is_blind: boolean;
+            /** Item Id */
+            item_id: string;
+            /**
+             * Item Kind
+             * @enum {string}
+             */
+            item_kind: "side" | "vote" | "role";
+            /** Jurisdiction Name */
+            jurisdiction_name?: string | null;
+            /** Meeting Date */
+            meeting_date?: string | null;
+            /** Start Seconds */
+            start_seconds?: number | null;
+            /** State Code */
+            state_code?: string | null;
+            /** Text */
+            text: string;
+            /** Video Url */
+            video_url?: string | null;
+        };
+        /** ReadReviewProgressOut */
+        ReadReviewProgressOut: {
+            /** Agreement By Field */
+            agreement_by_field: {
+                [key: string]: number;
+            };
+            /** Blind Agreement By Field */
+            blind_agreement_by_field: {
+                [key: string]: number;
+            };
+            /** Median Seconds */
+            median_seconds?: number | null;
+            /** Reviewed */
+            reviewed: number;
+            /** Total */
+            total: number;
+        };
+        /** ReadReviewSetOut */
+        ReadReviewSetOut: {
+            /** Blind Total */
+            blind_total: number;
+            /**
+             * Item Kind
+             * @enum {string}
+             */
+            item_kind: "side" | "vote" | "role";
+            /** Reviewed */
+            reviewed: number;
+            /** Total */
+            total: number;
+        };
         /** RecordedCoverageByStateResponse */
         RecordedCoverageByStateResponse: {
             /**
@@ -6716,6 +6891,129 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MeetingKindReviewsResponse"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    next_item_api_admin_read_review_next_get: {
+        parameters: {
+            query: {
+                item_kind: "side" | "vote" | "role";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadReviewNextOut"];
+                };
+            };
+            /** @description Every item in the set is reviewed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    progress_api_admin_read_review_progress_get: {
+        parameters: {
+            query: {
+                item_kind: "side" | "vote" | "role";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadReviewProgressOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_sets_api_admin_read_review_sets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadReviewSetOut"][];
+                };
+            };
+        };
+    };
+    put_review_api_admin_read_review__item_kind___item_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_kind: "side" | "vote" | "role";
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadReviewIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
