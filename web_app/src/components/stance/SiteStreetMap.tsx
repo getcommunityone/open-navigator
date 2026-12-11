@@ -10,7 +10,7 @@ import { FitAndFloor, MAP_LIMITS, US_BOUNDS, clusterIcon, guardWhileOffMap, toBo
 import { boxOf, sitePopupHtml } from './clusterMapMath'
 import { CLUSTER_FILL, drawableSites, type MapSite } from './siteMarkers'
 import { fetchDataCenterSiteStructure, type DataCenterSiteStructure } from '../../api/dataCenters'
-import { CLUSTER_MIN, FOCUS_ZOOM, PIN_HEAD_Y, PIN_H, PIN_W, sitePinHtml, labelsShown, outlineStyle, outlinesShown, outlinesToFetch } from './siteStreet'
+import { CLUSTER_MIN, FOCUS_ZOOM, PIN_HEAD_Y, PIN_H, PIN_W, sitePinHtml, labelsShown, labelsToKeep, labelPriority, outlineStyle, outlinesShown, outlinesToFetch, type LabelBox } from './siteStreet'
 
 /**
  * Data center sites on a street map (#2279), drilled in place like the Data explorer's place map: numbered round bubbles
@@ -76,6 +76,40 @@ function Sites({ sites, focusSiteId, onOpenSite, onPickSite }: { sites: ReturnTy
       for (const m of markers.values()) m.off('popupclose').off('popupopen').off('click')
       map.removeLayer(group)
       groupRef.current = null
+    }
+  }, [map, sites, picks])
+
+  // #2812: names that would overlap on screen: the higher-ranked one stays, the other is hidden (its pin stays) until a zoom
+  // gives it room. Measured from the drawn tooltips, so only the pins outside a cluster take part.
+  useEffect(() => {
+    const byId = new Map(sites.map((s) => [s.id, s]))
+    let timer: number | undefined
+    const run = () => {
+      const origin = map.getContainer().getBoundingClientRect()
+      const els: { id: string; el: HTMLElement }[] = []
+      const boxes: LabelBox[] = []
+      for (const [id, m] of markersRef.current) {
+        const el = m.getTooltip()?.getElement()
+        if (!el || !el.isConnected) continue
+        el.classList.remove('site-name-collide')
+        const r = el.getBoundingClientRect()
+        if (!r.width) continue
+        els.push({ id, el })
+        const site = byId.get(id)
+        boxes.push({ id, x: r.left - origin.left, y: r.top - origin.top, w: r.width, h: r.height, priority: site ? labelPriority(site) : 4 })
+      }
+      const keep = labelsToKeep(boxes)
+      for (const { id, el } of els) if (!keep.has(id)) el.classList.add('site-name-collide')
+    }
+    const later = () => {
+      window.clearTimeout(timer)
+      timer = window.setTimeout(run, 60)
+    }
+    map.on('zoomend moveend layeradd layerremove', later)
+    later()
+    return () => {
+      window.clearTimeout(timer)
+      map.off('zoomend moveend layeradd layerremove', later)
     }
   }, [map, sites, picks])
 

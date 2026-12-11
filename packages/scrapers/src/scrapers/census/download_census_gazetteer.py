@@ -116,7 +116,7 @@ async def download_gazetteer(jurisdiction_type: str) -> Optional[Path]:
 
     df = None
     if txt_files:
-        df = pd.read_csv(txt_files[0], sep="\t", encoding="latin-1", low_memory=False)
+        df = read_gazetteer_txt(txt_files[0])
     elif csv_files:
         df = pd.read_csv(csv_files[0], low_memory=False)
     elif excel_files:
@@ -134,6 +134,18 @@ async def download_gazetteer(jurisdiction_type: str) -> Optional[Path]:
     zip_path.unlink(missing_ok=True)
     shutil.rmtree(extract_dir, ignore_errors=True)
     return cache_file
+
+
+def read_gazetteer_txt(path: Path) -> pd.DataFrame:
+    """Read a tab-delimited Census gazetteer file.
+
+    The files are UTF-8. Reading them as latin-1 turned 'Bayamón' into 'BayamÃ³n' in bronze
+    (#2771), so decode as UTF-8 and fall back to latin-1 only for a file that is not valid UTF-8.
+    """
+    try:
+        return pd.read_csv(path, sep="\t", encoding="utf-8", low_memory=False)
+    except UnicodeDecodeError:
+        return pd.read_csv(path, sep="\t", encoding="latin-1", low_memory=False)
 
 
 def normalize_dataframe(df: pd.DataFrame, jurisdiction_type: str) -> pd.DataFrame:

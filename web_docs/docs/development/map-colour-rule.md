@@ -137,6 +137,12 @@ who can't tell the two slate greens apart still reads every status. Still no tea
 blue (`CONSTRUCTION_INK` #2563EB), and planned is white with a slate edge. A test keeps all four distinct and off the
 for and against colours (`BOX_COLORS`).
 
+**Changed 10 Dec 2026 (#3108, owner):** operating is blue and under construction is orange, like a roadwork sign. Operating
+with a matched building is blue (`BUILDING_INK` #2563EB, shared with its building outline, which is now blue too), operating
+without is navy (`OPERATING_INK` #1E3A8A), under construction is orange (`CONSTRUCTION_INK` #EA580C), and planned stays
+white with a slate edge. No filled pin uses the slate of the numbered cluster circles (`CLUSTER_FILL`), so an operating
+pin never reads as a cluster. A test checks this.
+
 ## Counties with no side shade by their meetings (#2952, 2026-12-09)
 
 Owner, 2026-12-09, on Alabama data centers (140 meetings in 20 counties, sides in 3): "a map where 95% of our meetings

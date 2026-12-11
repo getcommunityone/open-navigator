@@ -416,7 +416,7 @@ SELECT
     u.state_fips_code,
     u.state_code,
     s.state_name                                        AS state,
-    u.name,
+    {{ repair_mojibake('u.name') }}                    AS name,
     u.jurisdiction_type,
     u.ansicode,
     u.lsad,

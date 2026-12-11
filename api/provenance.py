@@ -10,6 +10,8 @@ from typing import Any, Mapping, Optional
 
 from pydantic import BaseModel
 
+from api.topic_readings import youtube_watch_url
+
 
 class Provenance(BaseModel):
     model: Optional[str] = None
@@ -54,7 +56,7 @@ def build_provenance(
         prompt_name=_text(row.get("prompt_name")),
         prompt_version=_text(row.get("prompt_sha")),
         transcript_source=_text(row.get("transcript_source")),
-        video_url=f"https://www.youtube.com/watch?v={vid}" if vid else None,
+        video_url=youtube_watch_url(vid),  # #2943: None for an openpublica: key
         analyses_for_meeting=(
             int(row["analyses_for_meeting"]) if row.get("analyses_for_meeting") is not None else None
         ),

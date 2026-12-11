@@ -102,7 +102,13 @@ def download_gazetteer_file(force_download: bool = False) -> Path:
 
             # Read tab-delimited file
             with zip_ref.open(txt_file) as f:
-                content = f.read().decode('latin-1')
+                raw = f.read()
+            # Census gazetteer files are UTF-8; latin-1 garbled accents (#2771). Fall back only
+            # for a file that is not valid UTF-8.
+            try:
+                content = raw.decode('utf-8')
+            except UnicodeDecodeError:
+                content = raw.decode('latin-1')
 
             # Convert tab-delimited to CSV
             lines = content.split('\n')

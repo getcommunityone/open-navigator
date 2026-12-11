@@ -2377,7 +2377,11 @@ def build_caption_shape_queries(
         "CASE c.stance_shape WHEN 'clear_for' THEN 'for' ELSE 'against' END AS stance_bucket, "
         "c.shape_cue_text AS quote, NULL::text AS speaker_role, c.jurisdiction_name, "
         "c.speaker_display_name, c.state_code, c.meeting_date, "
-        "CASE WHEN c.video_id IS NOT NULL AND c.video_id <> '' "
+        # #2943: an Open Publica meeting (video_id 'openpublica:<id>') links to the recording its mention rows carry;
+        # only a YouTube-shaped id becomes a watch link.
+        "CASE WHEN c.video_id LIKE 'openpublica:%' THEN (SELECT m.video_url FROM data_center_meeting_mention m "
+        "WHERE m.video_id = c.video_id AND m.video_url IS NOT NULL LIMIT 1) "
+        "WHEN c.video_id ~ '^[A-Za-z0-9_-]+$' "
         "THEN 'https://www.youtube.com/watch?v=' || c.video_id END AS video_url, "
         "c.start_seconds::float8 AS start_seconds, NULL::text AS decision_headline, "
         "'caption_shape'::text AS match_basis, "

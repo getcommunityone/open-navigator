@@ -133,7 +133,8 @@ _ROLE_BASE = """
 SELECT t.video_id || ':' || t.turn_id AS item_id, t.video_id, NULL::text AS prompt_version,
        md5(t.video_id || t.turn_id) AS h,
        t.start_seconds::int AS start_seconds,
-       'https://www.youtube.com/watch?v=' || t.video_id AS video_url,
+       -- #2943: only a YouTube-shaped id becomes a watch link (an 'openpublica:<id>' key gets null, not a broken link).
+       CASE WHEN t.video_id ~ '^[A-Za-z0-9_-]+$' THEN 'https://www.youtube.com/watch?v=' || t.video_id END AS video_url,
        mr.jurisdiction_id, mr.state_code, t.turn_id::text AS turn_id,
        t.turn_text AS text, t.role::text AS ai1, NULL::text AS ai2, NULL::text AS ai3,
        ('Speaker: ' || coalesce(t.speaker_name, t.speaker_label, '?')) AS extra,

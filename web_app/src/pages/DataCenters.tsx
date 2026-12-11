@@ -2,6 +2,7 @@ import { readableCase } from '../lib/readableCase'
 import { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
+import MeetingLink from '../components/MeetingLink'
 import CitationLink from '../components/CitationLink'
 import { meetingMomentPath } from '../lib/timestamp'
 import {
@@ -520,23 +521,21 @@ function MeetingMentionCard({ passages }: { passages: DataCenterMeetingMention[]
               {highlightSnippet(p.evidence)}
             </blockquote>
             {p.jump_url && p.start_seconds != null && (
-              <a
-                href={p.jump_url}
-                target="_blank"
-                rel="noopener noreferrer"
+              <MeetingLink
+                url={p.jump_url}
                 className="ml-4 text-xs font-medium text-primary-700 hover:underline"
               >
                 Watch at {formatMoment(p.start_seconds)}
-              </a>
+              </MeetingLink>
             )}
           </li>
         ))}
       </ul>
       <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
         {site && <span className="rounded bg-gray-100 px-1.5 py-0.5 text-gray-700">Site: {site}</span>}
-        <a href={first.video_url} target="_blank" rel="noopener noreferrer" className="font-medium text-primary-700 hover:underline">
+        <MeetingLink url={first.video_url} className="font-medium text-primary-700 hover:underline">
           Watch the meeting
-        </a>
+        </MeetingLink>
       </div>
     </li>
   )
@@ -935,18 +934,18 @@ function CommunityEventCard({ event }: { event: CommunityEvent }) {
         ))}
       </ul>
       {event.recording_url ? (
-        <a href={event.recording_url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-xs font-medium text-primary-700 hover:underline">
+        <MeetingLink url={event.recording_url} className="mt-2 inline-block text-xs font-medium text-primary-700 hover:underline">
           Recording (linked by the article)
-        </a>
+        </MeetingLink>
       ) : candidates.length > 0 ? (
         <div className="mt-2 text-xs text-gray-600">
           <p className="font-medium">Possible recordings, not yet reviewed:</p>
           <ul className="ml-4 list-disc">
             {candidates.map((r) => (
               <li key={r.video_url}>
-                <a href={r.video_url} target="_blank" rel="noopener noreferrer" className="text-primary-700 hover:underline">
+                <MeetingLink url={r.video_url} className="text-primary-700 hover:underline">
                   {r.title ?? r.video_url}
-                </a>
+                </MeetingLink>
                 {r.channel && ` · ${r.channel}`}
               </li>
             ))}
