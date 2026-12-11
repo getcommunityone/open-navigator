@@ -317,10 +317,17 @@ def cut_slice(src: Path, start: int, end: int, dest: Path) -> Path:
     return dest
 
 
+#: One Gemini client per key, kept for the process: a ``genai.Client`` closes its HTTP client when it is garbage
+#: collected, so returning only ``Client(...).files`` left a closed client behind (#3222).
+_CLIENTS: dict[str, Any] = {}
+
+
 def _genai_files(key: str) -> Any:
     from google import genai
 
-    return genai.Client(api_key=key).files
+    if key not in _CLIENTS:
+        _CLIENTS[key] = genai.Client(api_key=key)
+    return _CLIENTS[key].files
 
 
 def upload_audio(
