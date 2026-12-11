@@ -25,7 +25,8 @@ The tool never fetches Google. It only builds the links, stores the pastes and c
 3. **Submit.** The raw paste is stored as it came. Lines shaped `id,website` are parsed (prose and code fences are
    ignored). Ids that are not in the batch are stored as `rejected:unknown_id`. The latest answer per place wins, so a
    batch can be re-opened and re-submitted.
-4. **Checks** run in the background, one request at a time, at least 1 second apart, identifying as `open-navigator`.
+4. **Checks** run in the background, identifying as `open-navigator`. Up to 8 sites are checked at once, but each site
+   gets one request at a time, at least 1 second apart (#3226).
    The page shows "checking…" and refreshes. **Re-check unreachable** retries only the unreachable ones.
 
 A first paste can be loaded from a file:
@@ -44,8 +45,8 @@ Then say "next website batch" in a Claude Code session. The loop:
 
 1. `lookup_next_batch`: Claude shows the batch number, its places and the **Google AI Mode link**.
 2. You open the link, copy Google's whole answer and paste it into the chat.
-3. `lookup_submit_answer`: Claude stores the paste and runs the same checks as the page, which takes about a
-   minute for a batch. It reports each place: verified, blank, unreachable, bot check, or rejected with the reason.
+3. `lookup_submit_answer`: Claude stores the paste and runs the same checks as the page, several sites at once, which takes seconds for a
+   batch. It reports each place: verified, blank, unreachable, bot check, or rejected with the reason.
 4. `lookup_review_queue` and `lookup_record_reviews`: Claude reviews the sites that passed, marking each official,
    not official or unsure with a reason.
 5. Claude sums up and offers the next batch. `lookup_batch` reopens a batch by number, and `lookup_batch_report`
