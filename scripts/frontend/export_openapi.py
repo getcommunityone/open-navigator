@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Export the served FastAPI app's OpenAPI schema to a JSON file.
 
-The deployed API is ``api.app:app`` (see ``Dockerfile.app``). Producing the
+The served API is ``api.main:app`` (what the hosted site and ``python main.py
+serve`` run, and what ``Dockerfile.app`` starts). Producing the
 schema requires importing the full app, so run this where the backend deps are
 installed (CI's backend job, or a local backend venv) — not from a bare
 frontend checkout.
@@ -37,7 +38,7 @@ def main() -> int:
         sys.path.insert(0, str(REPO_ROOT))
 
     # Imported lazily so `--help` works without the backend installed.
-    from api.app import app
+    from api.main import app
 
     schema = app.openapi()
     if not schema.get("paths"):
