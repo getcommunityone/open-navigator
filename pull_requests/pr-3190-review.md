@@ -54,3 +54,9 @@ None from automated heuristics.
 ## Verdict
 
 **approve**
+
+## Coordinator review (overnight loop, 2026-12-11 04:5x CST)
+
+Read the diff. Each new `data-box` sits on a mark that is one real record: a site dot is one site in the tracker data, and a `CountBars` bar is one non-zero count (zero rows are filtered out before render). So no placeholder box is added to pass the check. The next-steps exemption is an explicit, commented set in the check, and the docs say why. Evidence: box-coverage GA and AL at 412 and 360 wide, 0 failures; vitest stance+utils 1781/1781; tsc clean. Nit: over-time now offers about 2,300 landing marks on a national scope; the particle flight picks among them, which costs only one querySelectorAll per flight.
+
+Coordinator verdict: approve.
