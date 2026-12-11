@@ -183,7 +183,9 @@ Jev.
 - **Plain words over the map** say what the reads show: a lean only with 5 or more sided meetings and a majority
   ("Most Alabama meetings where the public took a side were for it: 8 of 8"); below that the plain count and "Too few to
   say which way Alabama leans"; a split is called split. Hovering a county gives its own line and quotes, each opening
-  our meeting page at the quoted second.
+  our meeting page at the quoted second: the hover card, on phone and in the desktop left-column slot, carries
+  "Open the meeting at m:ss →" to `/meetings/video/<video_id>?t=<start_seconds>`, and no link when a quote has no
+  `video_id` (#3161).
 - **The ⓘ** gives the meetings read and the meetings found, what a side is, how the colours work, and the source:
   recordings transcribed by Gemini and read by Claude, every quote checked word for word against the transcript.
 

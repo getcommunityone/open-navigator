@@ -148,6 +148,11 @@ describe('the key and the quotes', () => {
     const p = readsPassages({ quotes: [{ video_id: 'AqiDrz7i1Mg', start_seconds: 4758, proposition_slug: 'data-centers.p2-siting', side: 'against', speaker_group: 'public', quote: 'q' }] })
     expect(p[0]).toMatchObject({ meeting_href: '/meetings/video/AqiDrz7i1Mg?t=4758', youtube_id: 'AqiDrz7i1Mg', side: 'against' })
   })
+
+  it('has no meeting page when the quote has no video_id (#3161)', () => {
+    const p = readsPassages({ quotes: [{ video_id: '  ', start_seconds: 12, proposition_slug: 'data-centers.p2-siting', side: 'for', speaker_group: 'public', quote: 'q' }] })
+    expect(p[0]!.meeting_href).toBeNull()
+  })
 })
 
 describe('the caption reads no Jev (#3044)', () => {
