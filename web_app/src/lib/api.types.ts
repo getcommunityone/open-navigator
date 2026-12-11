@@ -13016,13 +13016,13 @@ export interface components {
             governments?: string[];
             /**
              * Meetings Found
-             * @description Meetings our transcripts tie to the topic, at all of the area's governments.
+             * @description Meetings found on the topic (transcript ties plus Pass 2 finds), at all of the area's governments.
              * @default 0
              */
             meetings_found: number;
             /**
              * Meetings Read
-             * @description Meetings read at the area's governments where the topic came up.
+             * @description Meetings read at the area's governments that are on the topic (never more than meetings_found).
              * @default 0
              */
             meetings_read: number;
@@ -13080,13 +13080,13 @@ export interface components {
         ReadCounts: {
             /**
              * Meetings Found
-             * @description Meetings our transcripts tie to the topic, at all of the area's governments.
+             * @description Meetings found on the topic (transcript ties plus Pass 2 finds), at all of the area's governments.
              * @default 0
              */
             meetings_found: number;
             /**
              * Meetings Read
-             * @description Meetings read at the area's governments where the topic came up.
+             * @description Meetings read at the area's governments that are on the topic (never more than meetings_found).
              * @default 0
              */
             meetings_read: number;

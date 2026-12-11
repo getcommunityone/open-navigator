@@ -91,7 +91,11 @@ keys the topic maps: `jurisdiction_id`, with `geoid`, `county_name`, `latitude` 
 a city is placed in its county on the map by point in polygon. A read meeting with no attached government is left out
 of `topic_place_reading` (20 of the 60 loaded on 2026-12-10).
 
-`meetings_read` counts every meeting read at the place; `meetings_discussed` is `topic_place_meeting.meetings`;
+`meetings_read` counts the meetings read at the place that are ON the topic (#3157): a read meeting that
+`topic_transcript_link` ties to the topic, or whose Pass 2 reading found a side or a vote on it (so a meeting the keyword
+linker missed still counts). It is not every meeting read at the government. `meetings_discussed` is
+`topic_place_meeting.meetings` plus the read meetings only Pass 2 found, and never less than `meetings_read`; a dbt test
+(`topic_place_reading_meetings_read_lte_found`) asserts `meetings_read <= meetings_discussed` on every row;
 `recorded_meetings` is all recorded meetings there; `meets_floor` is 20 recorded and 3 discussed. The counts belong to one
 load and are not a period: do not rank or compare them as raw counts (CLAUDE.md, "Trends Are Shares").
 Votes are on the `all` row only. Where an item has two votes, the earlier one is kept.
@@ -119,7 +123,7 @@ topic map's Comments layer and its Question menu:
   in scope (`default_reason` `most_sides`), else `all` (`no_sides`). A slug from another topic is a 422.
 - `areas`: one row per county of `state` (a county government under its geoid, a city or town under the county
   `jurisdiction_county_crosswalk` gives it), or one row per state without `state`. Each has `meetings_read`,
-  `meetings_found` (from `topic_place_meeting`), `public_for`, `public_against`, `public_both` (meetings), speaker
+  `meetings_found` (from `topic_place_meeting`, or `topic_place_reading.meetings_discussed` where the meetings were read, so read <= found), `public_for`, `public_against`, `public_both` (meetings), speaker
   counts, the governments read, and up to 5 served quotes from `meeting_reading_side` with `start_seconds`.
 - `totals`, `unplaced` (governments with no county), `sides_comparable` (false under `all`: the questions point
   different ways, so nothing is coloured), `loaded_at`.

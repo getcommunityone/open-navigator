@@ -116,9 +116,9 @@ describe('the plain words', () => {
 
   it('the ⓘ states the coverage, what a side is and the source', () => {
     const b = readsBasis({ place: 'Alabama', subject: 'data centers', counts: { meetings_read: 38, meetings_found: 93 }, comparable: true, questionLabel: 'allow a data center at the proposed location' })
-    expect(b).toContain('Read so far: 38 meetings at the governments in Alabama where data centers came up')
-    expect(b).toContain('whatever it was about')
-    expect(b).toContain('our transcripts tie 93 meetings in Alabama to data centers')
+    expect(b).toContain('Read so far: 38 meetings on data centers in Alabama, out of the 93 meetings found on it')
+    expect(b).not.toContain('whatever it was about')
+    expect(b).toContain('Found: 93 meetings in Alabama on data centers')
     expect(b).toContain('"for" means for: allow a data center at the proposed location')
     expect(b).toContain('transcribed by Gemini and read by Claude')
     expect(b).toContain('checked word for word')
