@@ -1900,6 +1900,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/topics/{topic}/question-readings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Topic Question Readings */
+        get: operations["topic_question_readings_api_topics__topic__question_readings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workflow/start": {
         parameters: {
             query?: never;
@@ -5365,6 +5382,175 @@ export interface components {
              */
             quarter: string;
         };
+        /** QuestionRef */
+        QuestionRef: {
+            /** Label */
+            label: string;
+            /** Slug */
+            slug: string;
+        };
+        /** ReadArea */
+        ReadArea: {
+            /**
+             * Area Id
+             * @description County geoid (5 digits) with a state, else the 2-letter state code.
+             */
+            area_id: string;
+            /**
+             * Governments
+             * @description Governments read here, most meetings read first.
+             */
+            governments?: string[];
+            /**
+             * Meetings Found
+             * @description Meetings our transcripts tie to the topic, at all of the area's governments.
+             * @default 0
+             */
+            meetings_found: number;
+            /**
+             * Meetings Read
+             * @description Meetings read at the area's governments where the topic came up.
+             * @default 0
+             */
+            meetings_read: number;
+            /** Name */
+            name?: string | null;
+            /**
+             * Official Speakers Against
+             * @default 0
+             */
+            official_speakers_against: number;
+            /**
+             * Official Speakers For
+             * @default 0
+             */
+            official_speakers_for: number;
+            /**
+             * Public Against
+             * @description Meetings where the public took only the against side.
+             * @default 0
+             */
+            public_against: number;
+            /**
+             * Public Both
+             * @description Meetings where the public took both sides.
+             * @default 0
+             */
+            public_both: number;
+            /**
+             * Public For
+             * @description Meetings where the public took only the for side of the question.
+             * @default 0
+             */
+            public_for: number;
+            /**
+             * Public Speakers Against
+             * @default 0
+             */
+            public_speakers_against: number;
+            /**
+             * Public Speakers For
+             * @default 0
+             */
+            public_speakers_for: number;
+            /** Quotes */
+            quotes?: components["schemas"]["ReadQuote"][];
+            /** Votes Failed */
+            votes_failed?: number | null;
+            /**
+             * Votes Passed
+             * @description Votes on items of the topic that passed (all questions only).
+             */
+            votes_passed?: number | null;
+        };
+        /** ReadCounts */
+        ReadCounts: {
+            /**
+             * Meetings Found
+             * @description Meetings our transcripts tie to the topic, at all of the area's governments.
+             * @default 0
+             */
+            meetings_found: number;
+            /**
+             * Meetings Read
+             * @description Meetings read at the area's governments where the topic came up.
+             * @default 0
+             */
+            meetings_read: number;
+            /**
+             * Official Speakers Against
+             * @default 0
+             */
+            official_speakers_against: number;
+            /**
+             * Official Speakers For
+             * @default 0
+             */
+            official_speakers_for: number;
+            /**
+             * Public Against
+             * @description Meetings where the public took only the against side.
+             * @default 0
+             */
+            public_against: number;
+            /**
+             * Public Both
+             * @description Meetings where the public took both sides.
+             * @default 0
+             */
+            public_both: number;
+            /**
+             * Public For
+             * @description Meetings where the public took only the for side of the question.
+             * @default 0
+             */
+            public_for: number;
+            /**
+             * Public Speakers Against
+             * @default 0
+             */
+            public_speakers_against: number;
+            /**
+             * Public Speakers For
+             * @default 0
+             */
+            public_speakers_for: number;
+            /** Votes Failed */
+            votes_failed?: number | null;
+            /**
+             * Votes Passed
+             * @description Votes on items of the topic that passed (all questions only).
+             */
+            votes_passed?: number | null;
+        };
+        /**
+         * ReadQuote
+         * @description One side a speaker took, as the read found it: the served quote (name-filtered in dbt, #3085) and the second it
+         *     starts at, so the meeting can be opened there.
+         */
+        ReadQuote: {
+            /** Jurisdiction Name */
+            jurisdiction_name?: string | null;
+            /** Proposition Slug */
+            proposition_slug: string;
+            /** Quote */
+            quote: string;
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "for" | "against";
+            /** Speaker Display */
+            speaker_display?: string | null;
+            /** Speaker Group */
+            speaker_group: string;
+            /** Start Seconds */
+            start_seconds?: number | null;
+            /** Video Id */
+            video_id: string;
+            /** Video Url */
+            video_url?: string | null;
+        };
         /** ReadReviewFieldIn */
         ReadReviewFieldIn: {
             /** Field */
@@ -6477,6 +6663,85 @@ export interface components {
             under_construction: number;
             /** Year */
             year: string;
+        };
+        /** TopicQuestionReadings */
+        TopicQuestionReadings: {
+            /**
+             * Area Level
+             * @enum {string}
+             */
+            area_level: "county" | "state";
+            /**
+             * Areas
+             * @default []
+             */
+            areas: components["schemas"]["ReadArea"][];
+            /**
+             * Available
+             * @default false
+             */
+            available: boolean;
+            /**
+             * Default Reason
+             * @default explicit
+             * @enum {string}
+             */
+            default_reason: "explicit" | "most_sides" | "no_sides";
+            /** Loaded At */
+            loaded_at?: string | null;
+            /**
+             * Question
+             * @default all
+             */
+            question: string;
+            /** Question Label */
+            question_label?: string | null;
+            /**
+             * Questions
+             * @default []
+             */
+            questions: components["schemas"]["QuestionRef"][];
+            /**
+             * Sides Comparable
+             * @default false
+             */
+            sides_comparable: boolean;
+            /** State */
+            state?: string | null;
+            /** State Code */
+            state_code?: string | null;
+            /** Topic Id */
+            topic_id?: number | null;
+            /** Topic Slug */
+            topic_slug: string;
+            /**
+             * @default {
+             *       "meetings_found": 0,
+             *       "meetings_read": 0,
+             *       "official_speakers_against": 0,
+             *       "official_speakers_for": 0,
+             *       "public_against": 0,
+             *       "public_both": 0,
+             *       "public_for": 0,
+             *       "public_speakers_against": 0,
+             *       "public_speakers_for": 0
+             *     }
+             */
+            totals: components["schemas"]["ReadCounts"];
+            /**
+             * @default {
+             *       "meetings_found": 0,
+             *       "meetings_read": 0,
+             *       "official_speakers_against": 0,
+             *       "official_speakers_for": 0,
+             *       "public_against": 0,
+             *       "public_both": 0,
+             *       "public_for": 0,
+             *       "public_speakers_against": 0,
+             *       "public_speakers_for": 0
+             *     }
+             */
+            unplaced: components["schemas"]["ReadCounts"];
         };
         /** TypeFacet */
         TypeFacet: {
@@ -9731,6 +9996,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    topic_question_readings_api_topics__topic__question_readings_get: {
+        parameters: {
+            query?: {
+                /** @description 2-letter state code: counties of the state. Absent: states. */
+                state?: string | null;
+                /** @description A sub-question slug of the topic, or 'all'. Absent: the default. */
+                question?: string | null;
+            };
+            header?: never;
+            path: {
+                /** @description Topic slug or numeric id. */
+                topic: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TopicQuestionReadings"];
                 };
             };
             /** @description Validation Error */

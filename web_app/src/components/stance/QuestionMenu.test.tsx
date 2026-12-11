@@ -33,6 +33,14 @@ describe('QuestionMenu', () => {
     const h = renderToStaticMarkup(<QuestionMenu propositions={bike} value={bike[0]!.slug} onChange={() => {}} />)
     expect(h).not.toContain('All questions')
   })
+  it('offers All questions when asked to (#3077: the reads count meetings under it and never colour it)', () => {
+    const bike = [
+      { slug: 'bike-lanes.p1-add-lane', label: 'add a bike lane' },
+      { slug: 'bike-lanes.p2-remove-lane', label: 'remove a bike lane' },
+    ]
+    const h = renderToStaticMarkup(<QuestionMenu propositions={bike} value="all" onChange={() => {}} withAll />)
+    expect(h).toMatch(/<option[^>]*value="all"[^>]*selected[^>]*>All questions<\/option>/)
+  })
   it('is hidden for a topic with one question', () => {
     expect(renderToStaticMarkup(<QuestionMenu propositions={PROPS.slice(0, 1)} value={PROPS[0]!.slug} onChange={() => {}} />)).toBe('')
   })

@@ -15,6 +15,9 @@
     meets_floor = recorded_meetings >= 20 and meetings_discussed >= 3 (CLAUDE.md "Trends Are Shares"). These are counts
     for one load of the reads, not a period, and are never to be compared across places or over time as raw counts.
 
+    TOPIC: a side counts under the topic its question is asked under (topic_question, #3077), so a topic's 'all' row
+    covers every question the Question menu lists, whatever the slug's prefix.
+
     COUNTS: meetings_public_for / _against / _mixed are meetings where public speakers took that side only / the other
     side only / both. speakers_* count distinct (meeting, speaker) pairs, never people across meetings. asked_question
     sides are in neither. votes_passed / votes_failed are the meeting_reading_vote derived outcomes on items of the
@@ -36,11 +39,17 @@ place_read as (
     group by jurisdiction_id
 ),
 
+-- #3077: a side is filed under the topic its question is ASKED under (topic_question), not its slug's prefix, so
+-- local-taxation.abatement counts for Jobs and workforce and water-fluoridation.p1-fluoridate for Access to health care.
+-- A slug no topic asks (none today) keeps its prefix topic.
 side as (
-    select s.topic_id, s.proposition_slug, m.jurisdiction_id, s.video_id, s.speaker_label, s.speaker_group, s.side
+    select
+        coalesce(q.topic_id, s.topic_id) as topic_id,
+        s.proposition_slug, m.jurisdiction_id, s.video_id, s.speaker_label, s.speaker_group, s.side
     from {{ ref('meeting_reading_side') }} as s
     join read_meeting as m on m.video_id = s.video_id and m.prompt_version = s.prompt_version
-    where s.topic_id is not null
+    left join {{ ref('topic_question') }} as q on q.proposition_slug = s.proposition_slug
+    where coalesce(q.topic_id, s.topic_id) is not null
 ),
 
 side_meeting as (
@@ -129,9 +138,9 @@ discussed as (
     select d.topic_id, 'all'::text as proposition_slug, d.jurisdiction_id
     from {{ ref('topic_place_meeting') }} as d
     where d.meetings > 0 and d.jurisdiction_id in (select jurisdiction_id from place_read)
-      -- only topics Pass 2 asks sub-questions about (a topic with a side anywhere); for the rest meetings_read
-      -- would read as measured when nothing was asked
-      and d.topic_id in (select topic_id from {{ ref('meeting_reading_side') }} where topic_id is not null)
+      -- only topics Pass 2 asks sub-questions about (topic_question, #3077: all 7 Tier 1 topics, with or without a
+      -- side yet); for the rest meetings_read would read as measured when nothing was asked
+      and d.topic_id in (select topic_id from {{ ref('topic_question') }})
 ),
 
 keys as (

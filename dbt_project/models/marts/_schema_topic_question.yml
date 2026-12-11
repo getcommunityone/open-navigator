@@ -1,0 +1,55 @@
+version: 2
+
+# #3077: the Pass 2 sub-questions per Tier 1 topic, for the home topic maps' Question menu.
+# Docs: web_docs/docs/development/meeting-reading-tables.md
+
+models:
+  - name: topic_question
+    description: >
+      The sub-questions the Claude meeting read asks for each Tier 1 topic (#3077), one row per (topic_id,
+      proposition_slug), from the pass2_question seed (generated from the Pass 2 registry). The topic is the one the
+      question is asked under, not the slug's prefix. The home map's Question menu lists these, in display_order.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+      tags: ['marts', 'meetings', 'serving', 'meeting_reading']
+    constraints:
+      - type: primary_key
+        columns: [topic_id, proposition_slug]
+      - type: foreign_key
+        columns: [topic_id]
+        to: ref('civicsearch_topic')
+        to_columns: [topic_id]
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [topic_id, proposition_slug]
+    columns:
+      - name: topic_id
+        description: "The Tier 1 topic the question is asked under (FK to civicsearch_topic)."
+        data_type: integer
+        constraints:
+          - type: not_null
+        tests: [not_null]
+      - name: topic_slug
+        description: "That topic's slug (civicsearch_topic.query_id)."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: proposition_slug
+        description: "The sub-question slug, the key meeting_reading_side and topic_place_reading use."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [unique, not_null]
+      - name: label
+        description: "What 'for' means: the question's verb phrase, shown in the Question menu."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: display_order
+        description: "Order of the question within its topic, from 1."
+        data_type: integer
+        constraints:
+          - type: not_null

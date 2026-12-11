@@ -8,7 +8,7 @@ import { fetchDataCenterMeetingMentions, fetchDataCenterPositions } from '../../
 import { STORIES, scopeQuery, storyScopeLabel } from '../../utils/dataStory'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import { fetchTopicCaptionFacts, fetchTopicStates } from '../../api/topics'
-import { useTopicReading } from '../../hooks/useTopicReading'
+import { useQuestionReads } from '../../hooks/useQuestionReads'
 import { DEFAULT_SIDE } from './readingKey'
 import { CAPTION_COPY, captionSubhead, captionText, isLongTitle, pickCaption, storyStartLabel, strongVerbNote, withoutHeadlineCount } from '../../utils/storyCaption'
 import '../../styles/story-actions.css'
@@ -36,7 +36,7 @@ import { HOME_CARD_PHONE_QUERY } from './HomeStoryCardBody'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
 import { storyStartHref } from '../../utils/storyNav'
 import { scopedMeetingHref } from '../stance/quoteCardUtils'
-import { dataCenterQuoteNote, topicPositions } from '../../utils/topicPositions'
+import { topicPositions } from '../../utils/topicPositions'
 import CoverageLine from '../stance/CoverageLine'
 import { track } from '../../lib/analytics'
 import HomeNonprofitGrants from './HomeNonprofitGrants'
@@ -101,15 +101,13 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
   const label = storyScopeLabel(scope)
   const topicId = STORY.topicId
   const [sp, setSp] = useSearchParams()
-  // The same readings and Compare menu as the story page (#2038, #2042, #2077); the headline's counts read the same side.
-  // #2421: while another topic's card is shown, the data-centers reading sits idle. Live, it took that topic's
-  // `?proposition=` for a stray slug and deleted it, so the other card's Question menu snapped back to its first question.
+  // #2421: while another topic's card is shown, the data-centers map's reads sit idle (they would read that topic's
+  // `?proposition=`). #3077: the map reads the checked Claude meeting reads (useQuestionReads, below), never Jev's (#3044).
   const otherStory = showsOtherStory(askedStoryOf(sp))
-  const reading = useTopicReading({ topicId: otherStory ? 0 : topicId, sp, setSp })
   // The title (#1125): the caption picker over the caption facts for the scope used, shared with the story header.
   const dcFacts = useQuery({
-    queryKey: ['caption-facts', 'data-centers', scope.stateCode ?? '', scope.city ?? '', ...(reading.side !== DEFAULT_SIDE || reading.propositionParam ? [reading.side, reading.propositionParam ?? ''] : [])],
-    queryFn: () => fetchTopicCaptionFacts('data-centers', scope.stateCode, scope.city, { side: reading.side, ...(reading.propositionParam ? { proposition: reading.propositionParam } : {}) }),
+    queryKey: ['caption-facts', 'data-centers', scope.stateCode ?? '', scope.city ?? ''],
+    queryFn: () => fetchTopicCaptionFacts('data-centers', scope.stateCode, scope.city, { side: DEFAULT_SIDE }),
     staleTime: 5 * 60_000,
     retry: 1,
   })
@@ -280,7 +278,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
         text: m.evidence,
         date: m.meeting_date ?? null,
         meeting: m.meeting_title ?? null,
-        stanceNote: dataCenterQuoteNote(m.ai_public_lean, m.ai_official_action),
+        // #3077: no AI "where the public stood" line on the map's quotes (#3044).
         url: m.jump_url ?? m.video_url ?? null,
         videoId: m.video_id ?? null,
         startSeconds: m.start_seconds ?? null,
@@ -305,6 +303,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
   const dcHeatConcern = useInsightHeatConcern('data-centers', scope.stateCode ?? undefined)
   const mapDrill = useMapDrill()
   const mapState = mapDrill.state ?? scope.stateCode
+  const reads = useQuestionReads({ topic: otherStory ? '' : 'data-centers', subject: dcTopic, mapState: mapState ?? null, sp, setSp })
   // #2719: a drilled state is the page's place, so `scope` follows it; the way out of a drill is always the drill's own end,
   // which brings back the place the page had before.
   const mapOnly = mapDrill.state != null
@@ -397,7 +396,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
                   kpiSlot,
                   href: (code) => `/stories/data-centers?state=${encodeURIComponent(code)}&screen=overview`,
                   strongVerbNote: strongVerbNote('data-centers'),
-                  reading,
+                  reads,
                   positions,
                   insightExtras: { years: dcYears, ...dcHeatConcern },
                   // The count for the scope in effect, the one the paragraph above prints (#1760).

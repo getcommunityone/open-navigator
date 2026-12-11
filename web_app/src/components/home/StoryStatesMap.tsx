@@ -60,7 +60,9 @@ import { missingLegend, SPLIT_NOTE, type TopicPositions } from '../../utils/topi
 import { pickInsight, type InsightInput } from '../../utils/chartInsight'
 import { officialsMeetingsFor } from './officialsCount'
 import ChartFrame, { Swatch, type LegendItem } from '../chart/ChartFrame'
-import { splitCountyKey } from '../stance/countyMapKey'
+import { splitCountyKey, withNoSideMeetings } from '../stance/countyMapKey'
+import { meetingsNoSideKey, noSideCountyFill } from './shapeMeasure'
+import { readsDrawnKey } from './questionReads'
 import { cardCountsLine, stateCountsLine } from './stateCountsLine'
 import { coverageCase, coverageCaseLine } from '../../utils/coverageCase'
 import { useStateCoverage } from '../../hooks/useStateCoverage'
@@ -191,6 +193,9 @@ interface Props {
   positionReading?: { notChecked: boolean; divergence?: 'exclude' | 'include' | null; neutral?: 'exclude' | 'include'; question?: string | null; proposition?: string | null; colourWords?: ColourWords | null } | null
   /** The Compare menu (#2038), drawn in the frame's top-right control slot. */
   compareControl?: ReactNode
+  /** #3077: the colours come from the checked Claude meeting reads: a state with no side shades by its meetings (the
+   *  no-side ramp), and the key names only the colours drawn. */
+  readsMode?: boolean
   /** What the map is filtered to and why (#2038), shown in "How to read this map". */
   readingNotes?: ReactNode
   /** When the title may say "hates" / "loves" (#1711, `strongVerbNote(topicKey)`); shown in the method note. Absent: no such verbs. */
@@ -410,7 +415,7 @@ const StateBox = memo(function StateBox(p: StateBoxProps) {
   )
 })
 
-export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, stanceLoading = false, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, positionReading = null, compareControl = null, readingNotes = null, strongVerbNote = null, cardSlot: cardSlotProp = null, kpiSlot = null, zoom = null, insightExtras, officialsTotal, siteLayer = false, shelterLayer = false, jobLayer = false, cameraLayer = false, healthLayer = false, onMapState, plainDrill = false, onStateHover, phoneTitleHidden = false }: Props) {
+export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, stanceLoading = false, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, positionReading = null, compareControl = null, readsMode = false, readingNotes = null, strongVerbNote = null, cardSlot: cardSlotProp = null, kpiSlot = null, zoom = null, insightExtras, officialsTotal, siteLayer = false, shelterLayer = false, jobLayer = false, cameraLayer = false, healthLayer = false, onMapState, plainDrill = false, onStateHover, phoneTitleHidden = false }: Props) {
   // The home page's place for the card, else a story screen's (#1768).
   const cardSlot = useMapCardSlot(cardSlotProp)
   const byMeetings = stanceUnit === 'meetings'
@@ -627,12 +632,16 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
         grid.step,
       )
     : []
+  const sidedCodes = new Set((boxes ?? []).filter((b) => b.code && (b.side === 'for' || b.side === 'against')).map((b) => b.code!))
+  const maxNoSide = Math.max(0, ...byState.filter((s) => !sidedCodes.has(s.state_code)).map((s) => s.meetings))
   const colorOf = (b: Box): string => {
     if (!b.code) return BOX_COLORS.none
     if (showSites) return HOUSE_THEME.neutral
     if (b.notChecked) return NOT_CHECKED.fill
     if (b.side) return b.side === 'for' || b.side === 'against' ? readingColor(b.side, b.thin === true, restrict) : BOX_COLORS[b.side]
     const n = meetings.get(b.code) ?? 0
+    // #3077: with the reads, a state whose public took no side shades by its meetings, light to dark (#2952's ramp).
+    if (n > 0 && readsMode) return noSideCountyFill(n, maxNoSide)
     if (n > 0 && hasStance && b.official) return OFFICIAL_COLORS[b.official]
     // #2635: under a reading the key names one grey, "Unknown", so a state with no reading of its own is that one grey,
     // never a darker-by-meetings shade the key can't explain. Without a reading the ramp and its "darker = more meetings" key stay.
@@ -906,7 +915,9 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   // #2122 (owner, 2026-12-06): when the map draws sides, the grey 'no side known' scale leaves the key for
   // "How to read this map"; it stays in the key when it is the map's only colour scale.
   const anySide = Boolean(positionReading) || (hasStance && split.length > 0) || (hasLean && leanStates.length > 0)
-  const { key: legend, reading: readingKey } = siteBubblesOn ? { key: siteBubbles.length > 0 ? [jobLayer ? JOB_STATE_BUBBLE_KEY : shelterLayer ? SHELTER_STATE_BUBBLE_KEY : STATE_BUBBLE_KEY] : [], reading: [] as LegendItem[] } : showSites ? { key: [...siteKey(siteMarks.map((m) => m.site)), ...(siteMarks.length > 1 ? [jobLayer ? JOB_CLUSTER_KEY : shelterLayer ? SHELTER_CLUSTER_KEY : CLUSTER_KEY] : [])], reading: [] as LegendItem[] } : splitCountyKey(fullKey, anySide)
+  // #3077: the reads' key: the side rows only where drawn, and the no-side meetings ramp in place of "Unknown".
+  const readsKey = readsMode && !showSites ? withNoSideMeetings(splitCountyKey(readsDrawnKey(fullKey, new Set(boxes.map(colorOf)), restrict), true), meetingsNoSideKey(subject, maxNoSide)) : null
+  const { key: legend, reading: readingKey } = readsKey ?? (siteBubblesOn ? { key: siteBubbles.length > 0 ? [jobLayer ? JOB_STATE_BUBBLE_KEY : shelterLayer ? SHELTER_STATE_BUBBLE_KEY : STATE_BUBBLE_KEY] : [], reading: [] as LegendItem[] } : showSites ? { key: [...siteKey(siteMarks.map((m) => m.site)), ...(siteMarks.length > 1 ? [jobLayer ? JOB_CLUSTER_KEY : shelterLayer ? SHELTER_CLUSTER_KEY : CLUSTER_KEY] : [])], reading: [] as LegendItem[] } : splitCountyKey(fullKey, anySide))
   // #2675: domestic violence shelters are never mapped or counted, and the layer says so.
   const layerLine = shelterLayer && showSites ? [layerNote(choice), SHELTER_PRIVACY_NOTE].filter(Boolean).join(' ') : layerNote(choice)
 
