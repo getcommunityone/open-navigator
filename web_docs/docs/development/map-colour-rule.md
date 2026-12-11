@@ -189,13 +189,16 @@ Jev.
   our meeting page at the quoted second: the hover card, on phone and in the desktop left-column slot, carries
   "Open the meeting at m:ss →" to `/meetings/video/<video_id>?t=<start_seconds>`, and no link when a quote has no
   `video_id` (#3161).
-- **The ⓘ** gives the meetings read and the map's own count for the place (#3176), what a side is, how the colours work, and the source:
-  recordings transcribed by Gemini and read by Claude, every quote checked word for word against the transcript.
+- **The ⓘ is four plain sentences** (owner, 2026-12-11, #3194: the earlier eight-sentence version was "too much and
+  complicated for regular people"). It says how many meetings we listened to here, what a colour means for the question
+  shown (and that a lighter colour means fewer than 5 meetings), how the other places are shaded, and that every quote is
+  checked word for word against the recording (`readsBasis`). It doesn't explain the read count against the map's count,
+  or the pipeline. Under All questions, the second sentence asks the reader to pick a question.
 
 `meetings_read` is the meetings read at the governments that are on the topic (#3157): a meeting our transcripts tie to
 the topic (`topic_transcript_link`) or one whose reading found a side or a vote on it. `meetings_found` includes those
 same meetings, so read is never more than found (a dbt test). Since #3176 the ⓘ no longer prints `meetings_found` (see
-below). The plain words still give only the sides, and the ⓘ says what each count is. The card's caption above the map reads the
+below), and since #3194 it doesn't explain the counts at all. The plain words still give only the sides. The card's caption above the map reads the
 caption facts with every Jev reading taken out (`withoutJevReadings`: public lean, presence and silence, officials' positions, disagreement, wider scopes,
 classifier sides), so it says only what our own records count (meetings, counted speakers, votes); the rest of the site
 is #3044.
