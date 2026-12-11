@@ -6,7 +6,7 @@ import { topicStanceForMap } from '../../utils/topicStance'
 import { bandSides } from '../../utils/boxSplit'
 import { areaReading, readingColor, type AreaReading } from './readingKey'
 import { BOX_COLORS, MEETING_GREYS } from './storyColors'
-import { leanBand, leanLine, solidColour, acrossStateNote, areaMeasure, areaSlotColours, calloutFor, countyFills, countyMeasures, countySourceNote, fillStops, fitFrame, rankOf, rankStrip, stateSlotColours, NEITHER_COLOR, COUNTY_LIGHT, MEETINGS_RAMP, meetingsShade, meetingsKey, MEETINGS_NONE, countyShade, countySolid, threeColour, stateLean, leanColour, drilledMode, drilledCountyFill, COUNTY_LOADING, keepsCountyShading, sideRows, SIDE_ROW_COLORS, noSideCountyFill, meetingsNoSideKey, NO_SIDE_RAMP, isSideless } from './shapeMeasure'
+import { leanBand, leanLine, solidColour, acrossStateNote, areaMeasure, areaSlotColours, calloutFor, countyFills, countyMeasures, countySourceNote, fillStops, fitFrame, rankOf, rankStrip, stateSlotColours, NEITHER_COLOR, COUNTY_LIGHT, MEETINGS_RAMP, meetingsShade, meetingsKey, MEETINGS_NONE, countyShade, countySolid, threeColour, stateLean, leanColour, drilledMode, drilledCountyFill, COUNTY_LOADING, keepsCountyShading, sideRows, SIDE_ROW_COLORS, noSideCountyFill, meetingsNoSideKey, NO_SIDE_RAMP, isSideless, areaShare, shareFill, shareScale, shareKey, shareLine, shareBasis, sharesServed, sharePct, recordedCountyShares, SHARE_PLAIN_KEY } from './shapeMeasure'
 import { withNoSideMeetings } from '../stance/countyMapKey'
 
 // Counts as the API serves them: 6 meetings read, all 6 for the "against" side (the test's own rows, not served data).
@@ -415,5 +415,71 @@ describe('counties with no side shade by meetings (#2952)', () => {
     expect(out.key.map((i) => i.key)).toEqual(['for', 'meetings-ramp'])
     expect(out.reading).toEqual([])
     expect(withNoSideMeetings(split, [])).toBe(split)
+  })
+})
+
+// #3202 (owner, 11 Dec 2026): the meetings ramps shade by the share of recorded meetings on the topic, never the raw count.
+describe('the meetings ramp shades by the share of recorded meetings (#3202)', () => {
+  it('computes the share from real counts, and holds the floor', () => {
+    expect(areaShare(31, 246)).toEqual({ topic: 31, recorded: 246, share: 31 / 246, case: 'share' })
+    // fewer than 20 recorded meetings: not compared
+    expect(areaShare(2, 10)).toMatchObject({ share: null, case: 'few_recorded' })
+    // fewer than 3 meetings on the topic: not compared
+    expect(areaShare(2, 70)).toMatchObject({ share: null, case: 'few_topic' })
+    expect(areaShare(0, 116)).toMatchObject({ share: null, case: 'few_topic' })
+    expect(areaShare(3, 20)).toMatchObject({ case: 'share' })
+    // no denominator served: never a share
+    expect(areaShare(12, null)).toMatchObject({ share: null, case: 'unknown' })
+    expect(areaShare(0, 0)).toMatchObject({ case: 'none' })
+    expect(sharesServed([areaShare(12, null)])).toBe(false)
+    expect(sharesServed([areaShare(12, null), areaShare(3, 40)])).toBe(true)
+  })
+  it('a big county with a small share is lighter than a small county with a large one', () => {
+    // AL jobs and workforce: Jefferson 104 of 1,589 (6.5%), Madison 31 of 246 (12.6%), Escambia 4 of 328 (1.2%)
+    const all = [areaShare(104, 1589), areaShare(31, 246), areaShare(4, 328)]
+    const scale = shareScale(all)
+    expect(shareFill(all[1], scale)).toBe(NO_SIDE_RAMP[NO_SIDE_RAMP.length - 1])
+    expect(shareFill(all[2], scale)).toBe(NO_SIDE_RAMP[0])
+    expect(NO_SIDE_RAMP.indexOf(shareFill(all[0], scale))).toBeLessThan(NO_SIDE_RAMP.length - 1)
+    // below the floor: plain
+    expect(shareFill(areaShare(2, 70), scale)).toBe(MEETINGS_NONE)
+    expect(shareFill(undefined, scale)).toBe(MEETINGS_NONE)
+    expect(shareFill(areaShare(31, 246), null)).toBe(MEETINGS_NONE)
+    expect(shareFill(areaShare(5, 50), shareScale([areaShare(5, 50)]), MEETINGS_RAMP)).toBe(MEETINGS_RAMP[Math.floor(MEETINGS_RAMP.length / 2)])
+  })
+  it('the legend is short and plain: no numbers, no measure', () => {
+    const [ramp, plain] = shareKey('jobs', { plain: true })
+    expect(ramp.label).toBe('Share of meetings on jobs: lower → higher')
+    expect(ramp.ramp).toBe(NO_SIDE_RAMP)
+    expect(ramp.label).not.toMatch(/\d/)
+    expect(plain).toBe(SHARE_PLAIN_KEY)
+    expect(plain.label).toBe('Too few meetings to compare')
+    expect(shareKey('jobs')).toHaveLength(1)
+  })
+  it('the hover keeps the raw counts, and says plainly why a place is plain', () => {
+    expect(shareLine(areaShare(31, 246), 'jobs')).toBe('31 of 246 meetings we recorded were on jobs (13%).')
+    expect(shareLine(areaShare(99, 1307), 'jobs')).toBe('99 of 1,307 meetings we recorded were on jobs (7.6%).')
+    expect(shareLine(areaShare(2, 10), 'jobs')).toBe('2 meetings on jobs; too few recorded meetings here (10) to compare.')
+    expect(shareLine(areaShare(0, 12), 'jobs')).toBe('Too few recorded meetings here (12) to compare.')
+    expect(shareLine(areaShare(1, 168), 'jobs')).toBe('1 of 168 meetings we recorded were on jobs: too few to compare.')
+    expect(sharePct(0.046)).toBe('4.6%')
+  })
+  it('the ⓘ says the measure, the floor, the years and the place\'s counts', () => {
+    const b = shareBasis('jobs', { place: 'Alabama', topic: 479, recorded: 10388 })
+    expect(b).toContain('divided by all the meetings we recorded there, for the same local governments and the same years')
+    expect(b).toContain('fewer than 20 recorded meetings, or fewer than 3 on jobs')
+    expect(b).toContain('In Alabama, 479 of 10,388 recorded meetings were on jobs (4.6%).')
+    expect(shareBasis('jobs')).not.toContain('In ')
+  })
+  it('county shares sum the same governments for numerator and denominator', () => {
+    const rec = [
+      { jurisdiction_id: 'a', jurisdiction_type: 'county', geoid: '01089', latitude: null, longitude: null, meetings: 10, recorded_meetings: 100 },
+      { jurisdiction_id: 'b', jurisdiction_type: 'city', geoid: 'x', county_geoid: '01089', latitude: null, longitude: null, meetings: 0, recorded_meetings: 60 },
+      { jurisdiction_id: 'c', jurisdiction_type: 'city', geoid: 'y', county_geoid: '01001', latitude: null, longitude: null, meetings: 1, recorded_meetings: 5 },
+    ]
+    const out = recordedCountyShares(rec, new Set(['01089', '01001']), () => null, () => null)!
+    expect(out.get('01089')).toMatchObject({ topic: 10, recorded: 160, case: 'share' })
+    expect(out.get('01001')).toMatchObject({ case: 'few_recorded' })
+    expect(recordedCountyShares(null, new Set(), () => null, () => null)).toBeNull()
   })
 })

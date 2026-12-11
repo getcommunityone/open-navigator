@@ -137,7 +137,15 @@ describe('the plain words', () => {
     expect(b).not.toMatch(/\b95\b/)
     expect(b).not.toMatch(/found on it|out of the|Found:/)
     expect(b).not.toMatch(/33 of (the )?107/)
-    expect(b).toContain('shaded by its count of meetings on data centers')
+    // #3202: the shading is the share of recorded meetings, never the count; the measure and floor are behind the ⓘ.
+    expect(b).toContain('shaded by the share of their recorded meetings that were on data centers')
+    expect(b).not.toContain('shaded by its count')
+  })
+
+  it('#3202: names the place\'s own share counts when given', () => {
+    const b = readsBasis({ place: 'Alabama', subject: 'jobs and workforce', counts: { meetings_read: 4 }, comparable: false, share: { topic: 479, recorded: 10388 } })
+    expect(b).toContain('In Alabama, 479 of 10,388 recorded meetings were on jobs and workforce (4.6%).')
+    expect(b).toContain('fewer than 20 recorded meetings, or fewer than 3 on jobs and workforce')
   })
 
   it('leaves the map\'s count out where there is none for the place (the national ⓘ, or still loading)', () => {

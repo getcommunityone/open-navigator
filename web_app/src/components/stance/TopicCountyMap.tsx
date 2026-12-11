@@ -208,6 +208,7 @@ export default function TopicCountyMap({
       scopeCity={scopeCity}
       scopeLabel={scopeLabel}
       byPlace={byPlace}
+      recordedPlaces={data.recorded_places}
       unplacedSplit={unplacedSplit}
       unplacedMeetings={data.unplaced_meetings}
       subject={subject}

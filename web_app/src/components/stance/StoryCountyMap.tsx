@@ -53,7 +53,8 @@ import { pickInsight, type InsightInput } from '../../utils/chartInsight'
 import { drillThen, frameOfBounds } from '../../utils/heroZoom'
 import ChartFrame, { Swatch, type LegendItem } from '../chart/ChartFrame'
 import { splitCountyKey, withNoSideMeetings } from './countyMapKey'
-import { countyShade, keepsCountyShading, meetingsKey, meetingsNoSideKey, meetingsShade, noSideCountyFill, sideRowWords } from '../home/shapeMeasure'
+import { MEETINGS_RAMP, countyShade, keepsCountyShading, meetingsKey, meetingsNoSideKey, meetingsShade, noSideCountyFill, recordedCountyShares, shareFill, shareKey, shareLine, shareScale, sharesServed, sideRowWords } from '../home/shapeMeasure'
+import type { TopicRecordedPlace } from '../../api/topics'
 import { rollUpCounties } from './countyRollup'
 import { drawableSites, featCentre, scaledUnit, siteKey, zoomFactor, zoomHelps, zoomSplits, zoomToBox, type MapSite, type SiteBox } from './siteMarkers'
 import { SHELTER_PRIVACY_NOTE, layerNote, ownLayer, resolveLayer, type MapLayer, type PickableLayer, type UnplacedSplit } from './mapLayer'
@@ -113,6 +114,9 @@ interface Props {
   /** The scope label, for the figure's accessible name. */
   scopeLabel: string
   byPlace: PlaceCount[]
+  /** #3202: every government with recorded meetings in the state (the places API's `recorded_places`): the share's
+   *  denominator. Absent or null: no share, and the meetings shading stays a count. */
+  recordedPlaces?: TopicRecordedPlace[] | null
   /** Narrow the story to another state, or broaden it to the whole country (null). */
   onPickState: (stateCode: string | null) => void
   labelledBy?: string
@@ -217,7 +221,7 @@ const norm = (s?: string | null) => (s ?? '').trim().toLowerCase()
  * toward the county the API names (`county_geoid`); one with none is placed in the county its coordinates fall in. The page's national -> state zoom
  * is one eased flight (utils/heroZoom). United States broadens back to the national map.
  */
-export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel, byPlace, onPickState, labelledBy, passages, cardSlot = null, onDrill, onDrillStart, onTown, meetingsTopic, subject, positions, unplacedMeetings = 0, chrome = true, insightExtras, positionReading = null, compareControl = null, readingNotes = null, sites = null, sitesPending = false, layer: askedLayer = null, onLayer, cameraLayer = false, healthLayer = false, unplacedSplit = null, locationsLayer = null }: Props) {
+export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel, byPlace, recordedPlaces = null, onPickState, labelledBy, passages, cardSlot = null, onDrill, onDrillStart, onTown, meetingsTopic, subject, positions, unplacedMeetings = 0, chrome = true, insightExtras, positionReading = null, compareControl = null, readingNotes = null, sites = null, sitesPending = false, layer: askedLayer = null, onLayer, cameraLayer = false, healthLayer = false, unplacedSplit = null, locationsLayer = null }: Props) {
   const requestedLayer = ownLayer(askedLayer, cameraLayer ? 'cameras' : healthLayer ? 'health' : locationsLayer)
   // #2675: the homelessness story's locations are shelters, drawn with the same site marks and clusters.
   const shelterLayer = locationsLayer === 'shelters'
@@ -488,6 +492,10 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     for (const [id, t] of tally) repDot.set(id, [...t.values()].sort((a, b) => b.n - a.n)[0]!.i)
   }
   const max = Math.max(0, ...counts.values())
+  // #3202: each county's share of its recorded meetings on the topic (same governments, same years); the raw count only where
+  // the denominator isn't served.
+  const shares = recordedCountyShares(recordedPlaces, new Set(grid.feats.map((f) => f.id)), albersPoint, (x, y) => featAt(x, y, grid.feats)?.id ?? null)
+  const shareOn = shares != null && sharesServed(shares.values())
   // #2233: one layer at a time. Comments only where some area is coloured for or against.
   // #2449: Voting officials keep the shaded counties (grey where no side), never town bubbles.
   const hasSides = positionReading
@@ -495,6 +503,11 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
       [...placed.fills.values()].some((f) => f === 'for' || f === 'against') ||
       [...placed.leans.values()].some((l) => l.public_against_meetings > 0)
     : stances.size > 0 || captions.size > 0 || [...leans.values()].some((l) => l.public_against_meetings > 0)
+  const sidedIds = new Set(grid.dots.flatMap((d, i) => (sides[i] === 'for' || sides[i] === 'against' ? [d.id] : [])))
+  const shareList = (keep: (id: string) => boolean) => [...(shares ?? [])].filter(([id]) => keep(id)).map(([, sh]) => sh)
+  const allScale = shareOn ? shareScale(shareList(() => true)) : null
+  const noSideScale = shareOn ? shareScale(shareList((id) => !sidedIds.has(id))) : null
+  const sharePlain = (keep: (id: string) => boolean) => shareList(keep).some((sh) => sh.topic > 0 && sh.case !== 'share')
   const choice = resolveLayer({ requested: requestedLayer, hasSides, hasSites: siteMarks.length > 0, hasCameras: cameraLayer, hasHealth: healthLayer, sitesPending, unplacedSides: unplacedSplit != null })
   const shown = choice.layer
   // Home map colours (#1106): a side's colour, else grey by real meetings, else the empty colour.
@@ -504,15 +517,15 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     // #2233: the sites layer draws plain counties; only the comments layer is coloured.
     if (shown !== 'comments') return COUNTY_LIGHT
     // #2916: no side anywhere: every county with meetings shades by them, one sequential scale; none stays plain.
-    if (!hasSides) return meetingsShade(n, max)
-    const side = sides[i]
     const id = grid.dots[i]!.id
+    if (!hasSides) return shareOn ? shareFill(shares!.get(id), allScale, MEETINGS_RAMP) : meetingsShade(n, max)
+    const side = sides[i]
     // #2449 (owner, 8 Dec 2026: "green if for and red if against"): a county is for or against; #2952: any other county
     // shades by its meetings on the blue no-side ramp, or the light base with none. No plum or graded greys.
     if (side === 'for' || side === 'against') return countyShade(side, n ?? 0, restrict)
     if (!positionReading && n && n > 0 && (leans.get(id)?.public_against_meetings ?? 0) > 0) return BOX_COLORS.against
     // #2952: no side of its own: shade by its meetings, so a few sided counties never hide the rest.
-    return noSideCountyFill(n, max)
+    return shareOn ? shareFill(shares!.get(id), noSideScale) : noSideCountyFill(n, max)
   }
   const compareMode = positionReading?.compare ?? 'all'
   const officialsOk = positionReading?.divergence?.officials_validated === true
@@ -543,7 +556,10 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
       const text = placeWords(p)
       return text ? `${p.jurisdiction_name ?? p.jurisdiction_id}: ${text}` : ''
     }).filter(Boolean).join(' ')
-    return `${countyLabel(id)}: ${plural(n)} (${parts.join(', ')})${st ? `; ${st}` : ''}.${lean ? ` ${lean}` : ''}${evidence ? ` ${evidence}` : ''}`
+    // #3202: a county shaded by its share says its counts (or why it is plain).
+    const sh = shareOn && shown === 'comments' && !sidedIds.has(id) ? shares!.get(id) : undefined
+    const shareSays = sh ? shareLine(sh, subjectWords) : null
+    return `${countyLabel(id)}: ${plural(n)} (${parts.join(', ')})${st ? `; ${st}` : ''}.${shareSays ? ` ${shareSays}` : ''}${lean ? ` ${lean}` : ''}${evidence ? ` ${evidence}` : ''}`
   }
 
   // Only while a county is hovered, on a desktop: the newest passage from one of its governments, if the scope has one. A
@@ -770,9 +786,9 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const commentRows = fullKey.filter((i) => i.key !== 'ring' && i.key !== 'school')
   const { key: legend, reading: readingKey } =
     shown === 'comments' && !hasSides
-      ? { key: [...placeRows, ...meetingsKey(subjectWords, max)], reading: [] as LegendItem[] }
+      ? { key: [...placeRows, ...(shareOn ? shareKey(subjectWords, { ramp: MEETINGS_RAMP, plain: sharePlain(() => true) }) : meetingsKey(subjectWords, max))], reading: [] as LegendItem[] }
       : shown === 'comments'
-      ? withNoSideMeetings(splitCountyKey(commentRows, Boolean(positionReading) || anySide), meetingsNoSideKey(subjectWords, max))
+      ? withNoSideMeetings(splitCountyKey(commentRows, Boolean(positionReading) || anySide), shareOn ? shareKey(subjectWords, { plain: sharePlain((id) => !sidedIds.has(id)) }) : meetingsNoSideKey(subjectWords, max))
       : shown === 'sites'
         ? { key: siteKey(siteList), reading: [] as LegendItem[] }
         : { key: placeRows, reading: [] as LegendItem[] }

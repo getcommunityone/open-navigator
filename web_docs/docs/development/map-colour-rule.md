@@ -165,6 +165,35 @@ The key names the ramp with its range ("Meetings on data centers, no clear side:
 **Changed 11 Dec 2026 (#3173):** the key said "no side taken", but a split county (the public spoke for and against)
 is on the ramp too, so the key now says "no clear side", which is true of both.
 
+**Changed 11 Dec 2026 (#3202, owner): the ramp is a share, not a count.** Owner, on the home map's key "Meetings on jobs
+and workforce, no clear side: 1 to 4,051": "we need the colors to be weighted ... otherwise it will always look skewed.
+Put details of the calculation in the (i), not on the legend." A raw count ranks our recording coverage (California,
+where we record 42,832 meetings, was always the darkest state), so the ramp now shades by the **share of an area's
+recorded meetings that were on the topic**: meetings on the topic (`topic_meeting_year`) divided by recorded meetings
+(`recorded_meeting_year`), the same governments matched by the same name, over every year we have (see
+[Trend measures](trend-measures.md)).
+
+- **Where:** the no-side ramp (`NO_SIDE_RAMP`) and the no-sides meetings view (`MEETINGS_RAMP`), on the national map
+  (states), a drilled state (counties) on the home page, and the story pages' county map (`StoryCountyMap`). Teal and
+  red are unchanged.
+- **The floor:** an area with fewer than 20 recorded meetings, or fewer than 3 on the topic, stays plain
+  (`MEETINGS_NONE`). Its hover says so in plain words ("2 of 70 meetings we recorded were on jobs and workforce: too few
+  to compare"; "Too few recorded meetings here (12) to compare").
+- **The steps:** areas are ranked by share, lowest the lightest step and highest the darkest (ties share a step), so
+  one outlier does not wash the rest into the lightest step.
+- **The key is short:** "Share of meetings on jobs and workforce: lower → higher", plus "Too few meetings to compare"
+  when an area is left plain. No numbers on the key.
+- **The ⓘ** (`shareBasis`, in the reads' `HowCalculated`) says the measure, the floor, the years and the place's own
+  counts ("In Alabama, 479 of 10,388 recorded meetings were on jobs and workforce (4.6%)").
+- **Raw counts stay in the hover** ("99 of 1,307 meetings we recorded were on jobs and workforce (7.6%)") and in the
+  numbers card. The ramp falls back to the raw count only where the API serves no recorded meetings for the whole scope;
+  the key then keeps the old "1 to N" count wording.
+- **Contract:** `GET /api/topics/{id}/states` gives each state `recorded_meetings`; `GET /api/topics/{id}/places`
+  gives `recorded_places` (every government with recorded meetings in the state, with its meetings on the topic, placed
+  on a county like `by_place`) and `by_place[].recorded_meetings`. Both are null when `recorded_meeting_year` can't be
+  read. Code: `areaShare`, `shareFill`, `shareKey`, `shareLine`, `recordedCountyShares` in
+  `web_app/src/components/home/shapeMeasure.ts`.
+
 ## Home topic maps read the checked Claude reads (#3077, 2026-12-11)
 
 Owner, 2026-12-10: "I want the maps to make sense for Alabama" and "I don't see the new questions here". The home topic
@@ -179,8 +208,8 @@ Jev.
   input: 5 or more meetings where the public took a side and a majority one way is full colour; 1 to 4, all one way, is
   the lighter tint; a split is not coloured. Under All questions nothing is coloured, because one question's for can be
   another's against.
-- **Everything else is the meetings shading** of #2952: counties (states, on the national map) light to dark by their
-  meetings on the topic, the map's own count (#3176, below); none stays plain.
+- **Everything else is the meetings shading** of #2952: counties (states, on the national map) light to dark by the
+  share of their recorded meetings on the topic (#3202, above); below 20 recorded or 3 topic meetings stays plain.
 - **The key names only what is drawn.** For and against rows show only when a county has that full colour, and the
   lighter row names its side ("Lighter: 1–4 meetings took a side, all for") (`readsDrawnKey`).
 - **Plain words over the map** say what the reads show: a lean only with 5 or more sided meetings and a majority

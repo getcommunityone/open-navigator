@@ -5,12 +5,13 @@
  * imports), so the rule is tested without rendering a map.
  */
 import { bandSides, speakersOf, type Stance, type StanceCounts } from '../../utils/boxSplit'
-import type { TopicAreaReading, TopicCompare, TopicNeutral } from '../../api/topics'
+import type { TopicAreaReading, TopicCompare, TopicNeutral, TopicRecordedPlace } from '../../api/topics'
 import type { ColourWords } from '../../utils/allQuestionsWords'
 import { BOX_COLORS, OFFICIAL_COLORS, leanFill, officialBands } from './storyColors'
 import type { StateStance } from './StoryStatesMap'
 import { HOUSE_THEME } from '../../utils/houseTheme'
 import type { LegendItem } from '../chart/ChartFrame'
+import { rollUpCounties } from '../stance/countyRollup'
 import {
   NOT_CHECKED,
   areaReading,
@@ -530,4 +531,141 @@ export function meetingsKey(subject: string, max: number): LegendItem[] {
     { key: 'meetings-ramp', label: `Meetings on ${subject}: 1 to ${fmt(max)}`, color: MEETINGS_RAMP[MEETINGS_RAMP.length - 1], shape: 'ramp', ramp: MEETINGS_RAMP },
     { key: 'meetings-none', label: 'No meetings found', color: MEETINGS_NONE, shape: 'box' },
   ]
+}
+
+/*
+ * #3202 (owner, 11 Dec 2026: "we need the colors to be weighted ... otherwise it will always look skewed. Put details of the
+ * calculation in the (i), not on the legend"): the meetings ramps shade an area by the SHARE of its recorded meetings that
+ * were on the topic (topic meetings / recorded meetings, the same governments and the same years), never by the raw count,
+ * which ranks our recording coverage (CLAUDE.md, "Trends Are Shares"; AGENTS.md, "Prove every claim", #2708).
+ */
+
+/** Fewer recorded meetings than this and an area's share is not compared (CLAUDE.md, "Trends Are Shares"). */
+export const SHARE_MIN_RECORDED = 20
+/** Fewer meetings on the topic than this and an area's share is not compared. */
+export const SHARE_MIN_TOPIC = 3
+
+/** `share`: comparable. `few_recorded` / `few_topic`: below the floor. `none`: nothing recorded. `unknown`: no denominator served. */
+export type ShareCase = 'share' | 'few_recorded' | 'few_topic' | 'none' | 'unknown'
+
+export interface AreaShare {
+  /** Meetings on the topic (the real count). */
+  topic: number
+  /** Recorded meetings, or null when the denominator wasn't served. */
+  recorded: number | null
+  /** topic / recorded (0..1) where comparable, else null. */
+  share: number | null
+  case: ShareCase
+}
+
+/** One area's share from its real counts. Never a share below the floor; never a share without a served denominator. */
+export function areaShare(topic: number | null | undefined, recorded: number | null | undefined): AreaShare {
+  const t = Math.max(0, topic ?? 0)
+  if (recorded == null) return { topic: t, recorded: null, share: null, case: t > 0 ? 'unknown' : 'none' }
+  // A topic meeting is a recorded meeting: the denominator is never below the numerator (same catalog, #2596).
+  const r = Math.max(0, recorded, t)
+  if (r <= 0) return { topic: t, recorded: r, share: null, case: 'none' }
+  if (r < SHARE_MIN_RECORDED) return { topic: t, recorded: r, share: null, case: 'few_recorded' }
+  if (t < SHARE_MIN_TOPIC) return { topic: t, recorded: r, share: null, case: 'few_topic' }
+  return { topic: t, recorded: r, share: t / r, case: 'share' }
+}
+
+/** True when the scope has a served denominator at all (else the map falls back to the raw count and says so). */
+export const sharesServed = (shares: Iterable<AreaShare>): boolean => [...shares].some((s) => s.recorded != null)
+
+export interface ShareScale {
+  /** The comparable shares in the scope, lowest first. */
+  sorted: number[]
+}
+
+/** The comparable shares of the scope (the ramp ranks across them), or null with none. */
+export function shareScale(shares: Iterable<AreaShare>): ShareScale | null {
+  const xs = [...shares].flatMap((s) => (s.case === 'share' && s.share != null ? [s.share] : [])).sort((a, b) => a - b)
+  return xs.length ? { sorted: xs } : null
+}
+
+/**
+ * An area's fill on a share ramp: its rank among the scope's comparable shares, lowest the lightest step and highest the
+ * darkest (ties share a step), so one outlier never washes the rest into the lightest step; plain below the floor. The key
+ * says only "lower → higher"; the hover gives each place's own share.
+ */
+export function shareFill(s: AreaShare | undefined, scale: ShareScale | null, ramp: readonly string[] = NO_SIDE_RAMP): string {
+  if (!s || s.case !== 'share' || s.share == null || !scale) return MEETINGS_NONE
+  const steps = ramp.length
+  const n = scale.sorted.length
+  if (n <= 1) return ramp[Math.floor(steps / 2)]!
+  const below = scale.sorted.filter((x) => x < s.share!).length
+  return ramp[Math.min(steps - 1, Math.round((below / (n - 1)) * (steps - 1)))]!
+}
+
+/** A share as a percentage: one decimal under 10% ("4.6%"), whole above ("13%"). */
+export function sharePct(x: number): string {
+  const p = x * 100
+  return p < 10 ? `${p.toFixed(1)}%` : `${Math.round(p)}%`
+}
+
+/** The hover line for an area on a share map, from its real counts. Null with nothing recorded and nothing on the topic. */
+export function shareLine(s: AreaShare, subject: string): string | null {
+  const meet = (n: number) => `${fmt(n)} ${n === 1 ? 'meeting' : 'meetings'}`
+  switch (s.case) {
+    case 'share':
+      return `${fmt(s.topic)} of ${meet(s.recorded!)} we recorded were on ${subject} (${sharePct(s.share!)}).`
+    case 'few_recorded':
+      return `${s.topic > 0 ? `${meet(s.topic)} on ${subject}; ` : ''}too few recorded meetings here (${fmt(s.recorded!)}) to compare.`.replace(/^./, (c) => c.toUpperCase())
+    case 'few_topic':
+      return `${fmt(s.topic)} of ${meet(s.recorded!)} we recorded were on ${subject}: too few to compare.`
+    case 'unknown':
+      return `${meet(s.topic)} on ${subject}.`
+    default:
+      return null
+  }
+}
+
+/** The key's plain row for an area left unshaded below the floor (or with nothing recorded). */
+export const SHARE_PLAIN_KEY: LegendItem = { key: 'share-plain', label: 'Too few meetings to compare', color: MEETINGS_NONE, shape: 'box' }
+
+/** The share ramp's key: short and plain (the measure, floor and counts are behind the ⓘ, `shareBasis`). */
+export function shareKey(subject: string, o: { ramp?: readonly string[]; plain?: boolean } = {}): LegendItem[] {
+  const ramp = o.ramp ?? NO_SIDE_RAMP
+  return [
+    { key: 'meetings-ramp', label: `Share of meetings on ${subject}: lower → higher`, color: ramp[ramp.length - 1]!, shape: 'ramp', ramp },
+    ...(o.plain ? [SHARE_PLAIN_KEY] : []),
+  ]
+}
+
+/**
+ * What the map's ⓘ says about the shading (#3202): the measure, the floor, the years, and the place's own raw counts when
+ * given. One sentence each, so `HowCalculated` lists them as bullets.
+ */
+export function shareBasis(subject: string, o: { place?: string | null; topic?: number | null; recorded?: number | null; regions?: 'states' | 'counties' } = {}): string {
+  const regions = o.regions ?? 'states and counties'
+  const own = o.place && o.recorded != null && o.recorded > 0 && o.topic != null
+    ? `In ${o.place}, ${fmt(o.topic)} of ${fmt(o.recorded)} recorded meetings were on ${subject} (${sharePct(o.topic / o.recorded)}).`
+    : null
+  return [
+    `Where no side is shown, ${regions} are shaded by the share of their recorded meetings that were on ${subject}: meetings on ${subject} divided by all the meetings we recorded there, for the same local governments and the same years (every year we have recordings for).`,
+    `A share, not a count: a place where we record more meetings would always look darker by count.`,
+    `Lighter means a smaller share, darker a larger one: places are ranked from the lowest share on this map to the highest.`,
+    `A place with fewer than ${SHARE_MIN_RECORDED} recorded meetings, or fewer than ${SHARE_MIN_TOPIC} on ${subject}, is left plain: too few to compare.`,
+    own,
+    `Hover a place for its own counts.`,
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
+
+/**
+ * #3202: each county's share from the API's `recorded_places` (every government with recorded meetings, with its meetings on
+ * the topic), placed on counties exactly as the places are (`rollUpCounties`), so numerator and denominator are the same
+ * governments. Null when the denominator isn't served.
+ */
+export function recordedCountyShares(
+  rec: readonly TopicRecordedPlace[] | null | undefined,
+  countyIds: ReadonlySet<string>,
+  project: (lon: number, lat: number) => [number, number] | null,
+  countyAt: (x: number, y: number) => string | null,
+): Map<string, AreaShare> | null {
+  if (rec == null) return null
+  const { byCounty } = rollUpCounties(rec.map((r) => ({ ...r, topic: r.meetings, meetings: r.recorded_meetings })), countyIds, project, countyAt)
+  return new Map([...byCounty].map(([id, rs]) => [id, areaShare(rs.reduce((a, r) => a + r.topic, 0), rs.reduce((a, r) => a + r.meetings, 0))] as const))
 }

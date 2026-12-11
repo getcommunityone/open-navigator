@@ -3197,8 +3197,8 @@ export interface paths {
          *     rules allow it), what they said, and when, in time order. Empty when the meeting wasn't read by Pass 2.
          *
          *     The turns come privacy-filtered from ``meeting_reading_turn``. The served text also goes through the API's privacy
-         *     redaction for the meeting's place; at a school board, a speaker who isn't an official or staff is shown by role
-         *     only (a resident there may be a student).
+         *     redaction for the meeting's place. At a school board, a speaker who isn't an official or staff is shown by role only
+         *     and their words are held back (``text`` null): a resident there may be a student (AGENTS.md, minors).
          */
         get: operations["get_meeting_turns_api_meeting__event_meeting_id__turns_get"];
         put?: never;
@@ -3270,11 +3270,16 @@ export interface paths {
         };
         /**
          * List Meeting Bodies
-         * @description The body types that held recorded meetings in a place, most meetings first.
+         * @description The body types of the meetings search lists in a place, most meetings first (#2866).
          *
-         *     Read from public.meeting_body_type. ``meetings_total`` is every meeting row for
-         *     the place; ``meetings_with_body`` those with a known body type. Empty ``bodies``
-         *     when the place has none.
+         *     Counts the same meetings as ``/api/search?types=meetings`` with the same state and city
+         *     (``count_events``): analysed meetings (``event_meeting``) plus transcript videos
+         *     (``event_documents``) not already analysed, matched to the place the way search matches it
+         *     (exact jurisdiction or city name), each looked up in public.meeting_body_type by video_id.
+         *     So a body's count equals search's count for that ``body_type``, and a body none of whose
+         *     meetings search can list is left out. ``meetings_total`` is every such meeting for the
+         *     place; ``meetings_with_body`` those with a known body type. ``jurisdiction_id`` keeps only
+         *     meetings whose body row names that jurisdiction. Empty ``bodies`` when the place has none.
          */
         get: operations["list_meeting_bodies_api_meetings_bodies_get"];
         put?: never;
@@ -16022,6 +16027,8 @@ export interface components {
             publish_reason?: string | null;
             /** Publishable */
             publishable?: boolean | null;
+            /** Recorded Meetings */
+            recorded_meetings?: number | null;
             /**
              * Silent Meetings
              * @default 0
@@ -16151,6 +16158,8 @@ export interface components {
              * @enum {string}
              */
             reading: "v1" | "v4";
+            /** Recorded Places */
+            recorded_places?: components["schemas"]["TopicRecordedPlace"][] | null;
             /** @default public */
             side: components["schemas"]["TopicSide"];
             state_area?: components["schemas"]["TopicAreaReading"] | null;
@@ -16289,6 +16298,33 @@ export interface components {
              *     }
              */
             unplaced: components["schemas"]["ReadCounts"];
+        };
+        /**
+         * TopicRecordedPlace
+         * @description #3202: one government with recorded meetings in the state, whether or not any was on the topic: the denominator
+         *     of the share a county is shaded by (topic meetings / recorded meetings, same governments, all years). Placed on a
+         *     county the same way as ``TopicPlaceCount``.
+         */
+        TopicRecordedPlace: {
+            /** County Geoid */
+            county_geoid?: string | null;
+            /** Geoid */
+            geoid?: string | null;
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /** Jurisdiction Type */
+            jurisdiction_type?: string | null;
+            /** Latitude */
+            latitude?: number | null;
+            /** Longitude */
+            longitude?: number | null;
+            /**
+             * Meetings
+             * @default 0
+             */
+            meetings: number;
+            /** Recorded Meetings */
+            recorded_meetings: number;
         };
         /**
          * TopicSaidCounts
@@ -16478,6 +16514,8 @@ export interface components {
         TopicStateCount: {
             /** Meetings */
             meetings: number;
+            /** Recorded Meetings */
+            recorded_meetings?: number | null;
             /** State */
             state?: string | null;
             /** State Code */

@@ -11,6 +11,7 @@ import type { TopicCaptionFacts } from '../../api/topics'
 import type { StateStance } from './StoryStatesMap'
 import type { LegendItem } from '../chart/ChartFrame'
 import { POSITION_FLOOR, READING_WORDS, readingColor, readingFill, readingSquareCounts, readingThin, shownFill, type AreaReading } from './readingKey'
+import { shareBasis } from './shapeMeasure'
 
 const fmt = (n: number) => n.toLocaleString('en-US')
 const meetingsWord = (n: number) => `${fmt(n)} ${n === 1 ? 'meeting' : 'meetings'}`
@@ -213,6 +214,8 @@ export function readsBasis(o: {
   mapMeetings?: number | null
   comparable: boolean
   questionLabel?: string | null
+  /** #3202: the place's own counts behind its share (meetings on the topic, recorded meetings); null leaves them out. */
+  share?: { topic: number; recorded: number | null } | null
 }): string {
   const read = Math.max(0, o.counts?.meetings_read ?? 0)
   const shown = o.mapMeetings
@@ -226,7 +229,8 @@ export function readsBasis(o: {
       ? `A side is a member of the public speaking for or against the question shown ("for" means for: ${o.questionLabel}); a meeting where the public spoke both ways counts as both.`
       : `Under All questions the questions point different ways (for one can be against another), so the map shows meetings, not sides; pick a question to see sides.`,
     `A county or state is coloured only where its meetings were read and the public took a side; with fewer than ${POSITION_FLOOR} such meetings, all one way, the colour is lighter, and a split is not coloured.`,
-    `Every other one is shaded by its count of meetings on ${o.subject}, light to dark; one with none stays plain.`,
+    // #3202: the shading is a share of the recorded meetings, never the raw count; the measure and floor are said here.
+    shareBasis(o.subject, { place: o.place, topic: o.share?.topic ?? null, recorded: o.share?.recorded ?? null }),
     `Source: our meeting recordings, transcribed by Gemini and read by Claude; every side's quote is checked word for word against the transcript.`,
     `The counts are from one load of the reads, not a trend.`,
   ]

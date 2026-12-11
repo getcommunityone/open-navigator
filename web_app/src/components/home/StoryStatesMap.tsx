@@ -63,7 +63,7 @@ import { pickInsight, type InsightInput } from '../../utils/chartInsight'
 import { officialsMeetingsFor } from './officialsCount'
 import ChartFrame, { Swatch, type LegendItem } from '../chart/ChartFrame'
 import { splitCountyKey, withNoSideMeetings } from '../stance/countyMapKey'
-import { meetingsNoSideKey, noSideCountyFill } from './shapeMeasure'
+import { areaShare, meetingsNoSideKey, noSideCountyFill, shareFill, shareKey, shareLine, shareScale, sharesServed } from './shapeMeasure'
 import { readsDrawnKey, type SidesKpi } from './questionReads'
 import { cardCountsLine, stateCountsLine } from './stateCountsLine'
 import { coverageCase, coverageCaseLine } from '../../utils/coverageCase'
@@ -79,6 +79,8 @@ export interface StateMarker {
   state_code: string
   state?: string | null
   meetings: number
+  /** #3202: the state's recorded meetings, all years (the share's denominator); null or absent when not served. */
+  recorded_meetings?: number | null
   /** #1603: filtered per-state official-action counts from meeting-mentions `by_state` (same site/strength filter as `meetings`). */
   official_action_for_meetings?: number | null
   official_action_against_meetings?: number | null
@@ -640,6 +642,11 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
     : []
   const sidedCodes = new Set((boxes ?? []).filter((b) => b.code && (b.side === 'for' || b.side === 'against')).map((b) => b.code!))
   const maxNoSide = Math.max(0, ...byState.filter((s) => !sidedCodes.has(s.state_code)).map((s) => s.meetings))
+  // #3202: a state with no side shades by the share of its recorded meetings on the topic, never its raw count.
+  const noSideShares = new Map(byState.filter((s) => !sidedCodes.has(s.state_code)).map((s) => [s.state_code, areaShare(s.meetings, s.recorded_meetings)] as const))
+  const shareOn = readsMode && sharesServed(noSideShares.values())
+  const noSideScale = shareOn ? shareScale(noSideShares.values()) : null
+  const noSidePlain = shareOn && [...noSideShares.values()].some((s) => s.topic > 0 && s.case !== 'share')
   const colorOf = (b: Box): string => {
     if (!b.code) return BOX_COLORS.none
     if (showSites) return HOUSE_THEME.neutral
@@ -647,7 +654,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
     if (b.side) return b.side === 'for' || b.side === 'against' ? readingColor(b.side, b.thin === true, restrict) : BOX_COLORS[b.side]
     const n = meetings.get(b.code) ?? 0
     // #3077: with the reads, a state whose public took no side shades by its meetings, light to dark (#2952's ramp).
-    if (n > 0 && readsMode) return noSideCountyFill(n, maxNoSide)
+    if (n > 0 && readsMode) return shareOn ? shareFill(noSideShares.get(b.code), noSideScale) : noSideCountyFill(n, maxNoSide)
     if (n > 0 && hasStance && b.official) return OFFICIAL_COLORS[b.official]
     // #2635: under a reading the key names one grey, "Unknown", so a state with no reading of its own is that one grey,
     // never a darker-by-meetings shade the key can't explain. Without a reading the ramp and its "darker = more meetings" key stay.
@@ -702,7 +709,12 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
     missing: hasStance ? (byMeetings ? noReading : 'no side known') : null,
     lean: hasStance ? leanLine(stanceBy.get(code)) : null,
   })
-  const countsFor = (code: string) => coverageCaseLine(stateName(code), caseOf(code), recorded.get(code), subject) ?? stateCountsLine(countsOf(code))
+  const shareFor = (code: string) => {
+    const sh = shareOn && (meetings.get(code) ?? 0) > 0 ? noSideShares.get(code) : undefined
+    const line = sh ? shareLine(sh, subject) : null
+    return line ? `${stateName(code)}: ${line}` : null
+  }
+  const countsFor = (code: string) => shareFor(code) ?? coverageCaseLine(stateName(code), caseOf(code), recorded.get(code), subject) ?? stateCountsLine(countsOf(code))
   const shownMeetings = shownCode ? meetings.get(shownCode) ?? 0 : 0
   const shownCounts = shownCode ? countsFor(shownCode) : null
   // The card's own line: nothing when the state has no counted meeting, even if it has a quote.
@@ -922,7 +934,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   // "How to read this map"; it stays in the key when it is the map's only colour scale.
   const anySide = Boolean(positionReading) || (hasStance && split.length > 0) || (hasLean && leanStates.length > 0)
   // #3077: the reads' key: the side rows only where drawn, and the no-side meetings ramp in place of "Unknown".
-  const readsKey = readsMode && !showSites ? withNoSideMeetings(splitCountyKey(readsDrawnKey(fullKey, new Set(boxes.map(colorOf)), restrict), true), meetingsNoSideKey(subject, maxNoSide)) : null
+  const readsKey = readsMode && !showSites ? withNoSideMeetings(splitCountyKey(readsDrawnKey(fullKey, new Set(boxes.map(colorOf)), restrict), true), shareOn ? shareKey(subject, { plain: noSidePlain }) : meetingsNoSideKey(subject, maxNoSide)) : null
   const { key: legend, reading: readingKey } = readsKey ?? (siteBubblesOn ? { key: siteBubbles.length > 0 ? [jobLayer ? JOB_STATE_BUBBLE_KEY : shelterLayer ? SHELTER_STATE_BUBBLE_KEY : STATE_BUBBLE_KEY] : [], reading: [] as LegendItem[] } : showSites ? { key: [...siteKey(siteMarks.map((m) => m.site)), ...(siteMarks.length > 1 ? [jobLayer ? JOB_CLUSTER_KEY : shelterLayer ? SHELTER_CLUSTER_KEY : CLUSTER_KEY] : [])], reading: [] as LegendItem[] } : splitCountyKey(fullKey, anySide))
   // #2675: domestic violence shelters are never mapped or counted, and the layer says so.
   const layerLine = shelterLayer && showSites ? [layerNote(choice), SHELTER_PRIVACY_NOTE].filter(Boolean).join(' ') : layerNote(choice)

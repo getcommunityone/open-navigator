@@ -361,7 +361,8 @@ def test_topic_states_falls_back_to_the_browse_mart_for_themes(monkeypatch) -> N
     r = _get(topics.router, "/api/topics/82/states")
     assert r.status_code == 200
     body = r.json()
-    assert body["states"] == [{"state_code": "AL", "state": "Alabama", "meetings": 1179}]
+    # #3202: a fallback count (not topic_meeting_year) is never given a recorded-meetings denominator.
+    assert body["states"] == [{"state_code": "AL", "state": "Alabama", "meetings": 1179, "recorded_meetings": None}]
     assert body["total_meetings"] == 1179
     assert any("browse_entity_state_transcript_count" in c for c in conn.calls)
 
@@ -389,7 +390,7 @@ def test_topic_states_falls_back_to_the_browse_mart_for_themes(monkeypatch) -> N
     r = _call(monkeypatch, topics, conn, "/api/topics/82/states")
     assert r.status_code == 200
     body = r.json()
-    assert body["states"] == [{"state_code": "AL", "state": "Alabama", "meetings": 1179}]
+    assert body["states"] == [{"state_code": "AL", "state": "Alabama", "meetings": 1179, "recorded_meetings": None}]
     assert body["total_meetings"] == 1179
     assert any("browse_entity_state_transcript_count" in c for c in conn.calls)
 
