@@ -192,6 +192,9 @@ positions (a person at an org), not people, and is now labelled that way.
   a fine-grained token limited to this repo's contents. Pushing with that token, not the built-in workflow token,
   means the required checks start on the review commit without anyone re-running them
   ([#1652](https://github.com/getcommunityone/open-navigator/issues/1652)).
+  A pull request from a fork gets no automatic review, because the workflow can't push to a fork, so the contributor
+  commits the review file to their branch. The check still runs on fork pull requests: it checks out the head branch
+  from the fork that holds it ([#2640](https://github.com/getcommunityone/open-navigator/issues/2640)).
 - **Specialists:** scoped work goes to data/dbt, API, frontend or Python-package specialist agents
   ([`.claude/agents/`](https://github.com/getcommunityone/open-navigator/tree/main/.claude/agents)), each with the repo's rules built in.
 - **Decisions written down:** choices and their reasons live under `web_docs/docs/development/`, for example
