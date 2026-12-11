@@ -80,3 +80,9 @@ relationships test covers the invariant on real data once dbt runs.
 ## Verdict
 
 **approve-with-nits**
+
+## Coordinator review (overnight loop, 2026-12-11 03:5x CST)
+
+Handed to this session by "Jev meeting topic screening" (split agreed 03:05). Required checks green on the previous head; bot verdict approve-with-nits. Read the diff: the vote CTE keeps only topic_ids in topic_question, so a vote alone on an unasked topic (Local taxation) no longer makes a row whose meetings_read reads as measured; the new relationships test proves every row's topic_id is in topic_question. The ODCS foreign key to topic_question.topic_id is documentation only (that column is not unique, so no Postgres constraint is declared, correctly). After merge this session rebuilds only topic_place_reading by name and runs its tests, including topic_place_reading_meetings_read_lte_found.
+
+Coordinator verdict: approve-with-nits.
