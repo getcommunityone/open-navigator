@@ -272,8 +272,10 @@ export function topicReadingKey(opts: { notChecked?: boolean; divergence?: Topic
 /**
  * #2449 (owner: "green if for and red if against and gray if neither"): the key of the state-level county maps. Three rows,
  * For, Against and Unknown (#2468), and a divergence row only where that highlight is drawn. The same grey as the county fill.
+ * `lighter: false` drops the "Lighter" row, for a map whose county fill never draws a side's small-sample colour (the story
+ * county map fills with `countyShade`, which ignores the count; #3014). The home map's `countySolid` does draw it: default on.
  */
-export function countyReadingKey(opts: { divergence?: TopicNeutral | null; question?: string | null; restrict?: boolean; colourWords?: ColourWords | null } = {}): LegendItem[] {
+export function countyReadingKey(opts: { divergence?: TopicNeutral | null; question?: string | null; restrict?: boolean; colourWords?: ColourWords | null; lighter?: boolean } = {}): LegendItem[] {
   const words = questionWords(opts.question, opts.restrict === true, opts.colourWords)
   const rs = opts.restrict === true
   return [
@@ -282,7 +284,7 @@ export function countyReadingKey(opts: { divergence?: TopicNeutral | null; quest
       { key: 'for', label: words.for, color: readingColor('for', false, rs) },
       rs,
     ),
-    { key: 'lighter', label: READING_WORDS.lighter, color: readingColor('against', true, rs) },
+    ...(opts.lighter === false ? [] : [{ key: 'lighter', label: READING_WORDS.lighter, color: readingColor('against', true, rs) }]),
     { key: 'unknown', label: READING_WORDS.unknown, color: BOX_COLORS.meetings },
     ...(opts.divergence
       ? [{ key: 'divergence', label: opts.divergence === 'include' ? READING_WORDS.divergenceIncl : READING_WORDS.divergence, color: DIVERGENCE_COLORS.stroke, shape: 'box' as const }]

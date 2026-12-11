@@ -6,6 +6,10 @@ description: How the story maps read the public's and officials' lean on data ce
 
 # Data center meeting lean (AI reading)
 
+:::warning Changed 2026-12-10 (#3043)
+`llm.typesafe.screen_transcripts` and `llm.openpublica.jev_screen` no longer ask `dc_public_lean`; new rows have it NULL and `QUESTION_VERSION` is unchanged. Jev reads captions with no speaker names, so it can't tell a resident from an official. See [Jev: what it is trusted for](./jev-what-it-is-trusted-for.md). Readings already stored stay in bronze; whether they're served is [#3044](https://github.com/getcommunityone/open-navigator/issues/3044).
+:::
+
 Counted speaker stance (`data_center_meeting_position`) covers only a few states. To show more of the country, the data
 center story maps also show **Jev's reading** of each meeting where a data center came up
 ([#1113](https://github.com/getcommunityone/open-navigator/issues/1113),

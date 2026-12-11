@@ -210,6 +210,13 @@ QUESTION_VERSION = hashlib.sha256(
     json.dumps(QUESTIONS, sort_keys=True).encode()
 ).hexdigest()[:12]
 
+# Not sent (#3043): Jev reads captions with no speaker names, so it can't tell a resident from an official (Athens,
+# AL: "did not speak" against nine residents taking sides). How the public leaned comes from the full-meeting
+# Gemini + Claude pass (#3042). The question stays in QUESTIONS so QUESTION_VERSION, and the rows stored under it,
+# don't change; new rows have dc_public_lean NULL.
+NOT_ASKED = frozenset({"dc_public_lean"})
+ASKED: dict[str, dict[str, Any]] = {k: v for k, v in QUESTIONS.items() if k not in NOT_ASKED}
+
 CREATE_SQL = f"""
 CREATE TABLE IF NOT EXISTS {TABLE} (
     video_id                    text NOT NULL,
@@ -544,7 +551,7 @@ def screen_transcript(
     # Label the usage rows so the cost report can tell the screen apart, per video.
     with llm_call_context(stage="jev_screen", video_id=video_id):
         for index in picked:
-            responses.append(client.system_one(state=chunks[index], questions=QUESTIONS))
+            responses.append(client.system_one(state=chunks[index], questions=ASKED))
     tokens = [r.input_tokens for r in responses]
     combined = aggregate(responses)
     return ScreenResult(

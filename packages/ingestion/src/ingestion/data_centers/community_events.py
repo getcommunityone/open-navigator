@@ -36,9 +36,13 @@ Sources (no paid calls, no LLM):
 YouTube videos found by the YouTube Data API land in the same table from
 ``python -m ingestion.data_centers.video_search`` (source ``youtube_search``).
 
-Every host's robots.txt is checked before the first request to it. The User-Agent names
-this project and its repository and carries no personal details. Requests to the same host
-are spaced by at least ``--min-interval`` seconds (GDELT: 6).
+Every host's robots.txt is checked before the first request to it. On a government's own
+site (``.gov``, ``.mil``, a state or local ``.us``) its Disallow rules and a refused (401/403)
+robots.txt don't stop us: that site is public record (owner rule, 2026-12-09, #2736, #2955).
+A 429, a bot check or a server error in place of robots.txt still keeps us out, and every
+host's Crawl-delay is honoured. The User-Agent names this project and its repository and
+carries no personal details. Requests to the same host are spaced by at least
+``--min-interval`` seconds (GDELT: 6), or the host's Crawl-delay when that is longer.
 
 Terms of service: americansentiment.com and prophecygov.com forbid competitors' use and
 are never fetched; an item linking to them is dropped.
@@ -63,6 +67,7 @@ from xml.etree import ElementTree
 
 import httpx
 from loguru import logger
+from scrapers.state_directories.crawl import is_government_host
 
 USER_AGENT = (
     "open-navigator-civic-data/0.1 (data center community meeting finder; "
@@ -323,9 +328,10 @@ class PoliteFetcher:
         self.sleep = sleep
         self._last: dict[str, float] = {}
         self._robots: dict[str, Optional[urllib.robotparser.RobotFileParser]] = {}
+        self._crawl_delay: dict[str, float] = {}  # robots.txt Crawl-delay, per host
 
     def _wait(self, host: str) -> None:
-        gap = self.host_intervals.get(host, self.min_interval)
+        gap = max(self.host_intervals.get(host, self.min_interval), self._crawl_delay.get(host, 0.0))
         last = self._last.get(host)
         if last is not None:
             delay = gap - (time.monotonic() - last)
@@ -334,11 +340,17 @@ class PoliteFetcher:
         self._last[host] = time.monotonic()
 
     def allowed(self, url: str) -> bool:
-        """True when the host's robots.txt lets USER_AGENT fetch ``url`` (no robots.txt = allowed)."""
+        """True when the host's robots.txt lets USER_AGENT fetch ``url`` (no robots.txt = allowed).
+
+        A government's own site (#2736, #2955) is public record: its Disallow rules and a refused
+        (401/403) robots.txt don't stop us, but its Crawl-delay is honoured, and a 429, a bot check,
+        a server error or an unreadable robots.txt still keeps us out. ``BLOCKED_HOSTS`` always wins.
+        """
         if is_blocked_host(url):
             return False
         parts = urlsplit(url)
         host = parts.hostname or ""
+        government = is_government_host(host)
         if host not in self._robots:
             robots_url = f"{parts.scheme}://{parts.netloc}/robots.txt"
             parser: Optional[urllib.robotparser.RobotFileParser] = urllib.robotparser.RobotFileParser()
@@ -346,7 +358,9 @@ class PoliteFetcher:
                 self._wait(host)
                 resp = self.client.get(robots_url)
                 ctype = resp.headers.get("content-type", "")
-                if resp.status_code in (401, 403) or resp.status_code >= 500:
+                if resp.status_code in (401, 403) and government:
+                    parser = None  # #2736: a refused robots.txt doesn't stop a government host
+                elif resp.status_code in (401, 403) or resp.status_code >= 500:
                     # RFC 9309: unauthorized or a server error means "don't crawl"
                     parser.disallow_all = True  # type: ignore[union-attr]
                 elif resp.status_code == 429 or ("html" in ctype and looks_like_bot_challenge(resp.text)):
@@ -356,13 +370,22 @@ class PoliteFetcher:
                     parser = None  # no robots.txt: everything allowed
                 else:
                     parser.parse(resp.text.splitlines())  # type: ignore[union-attr]
+                    delay = parser.crawl_delay(USER_AGENT)  # type: ignore[union-attr]
+                    if delay:
+                        self._crawl_delay[host] = float(delay)
             except httpx.HTTPError as err:
                 logger.warning("robots.txt for {} unreadable ({}); not fetching that host", host, err)
                 parser = urllib.robotparser.RobotFileParser()
                 parser.disallow_all = True
             self._robots[host] = parser
         parser = self._robots[host]
-        return True if parser is None else parser.can_fetch(USER_AGENT, url)
+        if parser is None:
+            return True
+        if parser.disallow_all:  # refused, rate-limited, bot-checked or unreadable robots.txt
+            return False
+        if government:  # owner rule (2026-12-09, #2736): Disallow doesn't apply to a government site
+            return True
+        return parser.can_fetch(USER_AGENT, url)
 
     def get_api(
         self, url: str, *, params: Optional[dict[str, str]] = None, headers: Optional[dict[str, str]] = None

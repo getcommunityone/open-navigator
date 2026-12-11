@@ -4348,4 +4348,7 @@ svg[data-hero-zoom] { animation: none !important; }
 .how-calculated { position: relative; display: inline-block; margin-left: 0.35em; vertical-align: middle; font-family: var(--font-body, inherit); font-weight: 400; letter-spacing: normal; text-align: left; }
 .how-calculated-btn { width: 20px; height: 20px; padding: 0; border: 1px solid currentColor; border-radius: 50%; background: transparent; color: var(--ink-2, #555); font: italic 600 12px/1 Georgia, serif; cursor: pointer; opacity: 0.7; }
 .how-calculated-btn:hover, .how-calculated-btn:focus-visible, .how-calculated-btn[aria-expanded='true'] { opacity: 1; }
-.how-calculated-panel { position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; width: min(320px, 80vw); padding: 10px 12px; border: 1px solid var(--rule, #d4d4d4); border-radius: 8px; background: var(--paper, #fff); color: var(--ink, #222); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12); font-size: 13px; line-height: 1.45; }
+/* #3060: drawn at the top of the document (a portal) with fixed coordinates from the "i", so nothing on the page covers it. */
+.how-calculated-panel { position: fixed; z-index: 1000; width: min(340px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow-y: auto; padding: 10px 12px; border: 1px solid var(--rule, #d4d4d4); border-radius: 8px; background: var(--paper, #fff); color: var(--ink, #222); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12); font-family: var(--font-body, system-ui, sans-serif); font-size: 13px; font-weight: 400; font-style: normal; letter-spacing: normal; line-height: 1.45; text-align: left; text-transform: none; white-space: normal; }
+.how-calculated-list { margin: 0; padding-left: 1.1em; list-style: disc; }
+.how-calculated-list li + li { margin-top: 4px; }

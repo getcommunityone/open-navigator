@@ -396,6 +396,13 @@ def route_meta(
             canonical,
         )
 
+    # A person page: indexed only once the person is known to be a public official (api.seo_detail reads the role,
+    # #2224). Until then, or when the warehouse doesn't answer, the role is unknown and the page is not indexed:
+    # private residents are never indexed (AGENTS.md, "Privacy and data ethics").
+    if p.startswith("/person/"):
+        return RouteMeta(
+            DEFAULT_TITLE, DEFAULT_DESCRIPTION, f"{base}{p}", robots="noindex, follow"
+        )
     # A real detail page (decision, meeting, organization…): the site default, canonical to itself.
     if any(p.startswith(pre) or p == pre.rstrip("/") for pre in INDEXABLE_PREFIXES):
         return RouteMeta(DEFAULT_TITLE, DEFAULT_DESCRIPTION, f"{base}{p}")

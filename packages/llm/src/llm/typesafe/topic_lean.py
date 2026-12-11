@@ -306,6 +306,18 @@ def topic_questions(topic: TopicDef) -> dict[str, dict[str, Any]]:
     }
 
 
+# Not sent (#3043): Jev reads captions with no speaker names, so it can't tell a resident from an official (Athens,
+# AL: "did not speak" against nine residents taking sides). How the public leaned comes from the full-meeting
+# Gemini + Claude pass (#3042). The question stays in topic_questions so question_version, and the rows stored
+# under it, don't change; new rows have public_lean NULL.
+NOT_ASKED = frozenset({"public_lean"})
+
+
+def asked_questions(topic: TopicDef) -> dict[str, dict[str, Any]]:
+    """The questions actually sent for ``topic``: :func:`topic_questions` without :data:`NOT_ASKED`."""
+    return {k: v for k, v in topic_questions(topic).items() if k not in NOT_ASKED}
+
+
 def question_version(topic: TopicDef) -> str:
     """Changes whenever a topic's question wording changes, so a rewording is screened again."""
     return hashlib.sha256(json.dumps(topic_questions(topic), sort_keys=True).encode()).hexdigest()[:12]
@@ -502,7 +514,7 @@ def screen_topic_transcript(
     selection, covered = chunk_coverage(chunks, picked, pattern, keyword_chunks)
     if selection == "keyword_passages" and neighbors:
         selection = f"keyword_passages+{neighbors}"
-    questions = topic_questions(topic)
+    questions = asked_questions(topic)
     responses: list[JevResponse] = []
     with llm_call_context(stage=f"jev_topic_lean:{topic.slug}", video_id=video_id):
         for index in picked:

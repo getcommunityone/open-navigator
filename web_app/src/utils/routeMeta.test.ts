@@ -107,6 +107,11 @@ describe('routeMeta (#1430)', () => {
     expect(routeMeta('/no-such-page').robots).toBe('noindex, follow')
   })
 
+  it('a person page is noindex in the app; only the server marks a public official indexable (#2224)', () => {
+    expect(routeMeta('/person/resident-uid-1').robots).toBe('noindex, follow')
+    expect(routeMeta('/person/ocd-membership%2Fabc').robots).toBe('noindex, follow')
+  })
+
   it('decodes the path before the private check', () => {
     expect(routeMeta('/admi%6e').robots).toBe('noindex, nofollow')
   })
