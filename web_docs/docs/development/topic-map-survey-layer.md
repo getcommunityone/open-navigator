@@ -48,9 +48,9 @@ substitute state figure. A survey value is never mixed into the meeting share me
 
 ### Jobs and homelessness: Census Household Pulse, state
 
-- The Household Pulse Survey ended its cross-sectional collection with **Phase 4.2 Cycle 09** (collected 2024-08-20 to
-  2024-09-16, released 2024-10-03). Since 2025 the Census publishes HTOPS tables at national, region and top-10 metro
-  level only (read 2026-12-10: the September 2026, July 2026, March 2026 and June 2025 releases; the September 2026
+- **Phase 4.2 Cycle 09** (collected 2024-08-20 to 2024-09-16, released 2024-10-03) is the last Household Pulse cycle
+  published with state tables. Since the survey moved into HTOPS in 2025, the releases we read publish national, region
+  and metro tables only (read 2026-12-10: the September 2026, July 2026, March 2026 and June 2025 releases; the September 2026
   workbooks have one sheet, no state). Cycle 09 is therefore the most recent cycle with state tables (a "US" sheet, one
   sheet per state and DC, and 15 metro sheets). No substitute is made.
 - Files (fetched 2026-12-10, once each, from `https://www2.census.gov/programs-surveys/demo/tables/hhp/2024/cycle09/`):
