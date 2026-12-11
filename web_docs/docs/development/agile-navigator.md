@@ -8,6 +8,8 @@ description: Why keys, data requests, API access, tech grants and donations live
 
 [#2908](https://github.com/getcommunityone/open-navigator/issues/2908). Owner decision, 2026-12-09.
 
+2026-12-11: the admin pages over this database move to the private repo getcommunityone/agile-navigator ([#3125](https://github.com/getcommunityone/open-navigator/issues/3125), its epic AN-7), and data requests move there as AN-7.2. New admin work happens there, not in this repo (AGENTS.md, "Admin pages live in agile-navigator", [#3248](https://github.com/getcommunityone/open-navigator/issues/3248)).
+
 ## The decision
 
 Some of what we run the project with is private: which keys we hold and when they expire, who we have asked for data
