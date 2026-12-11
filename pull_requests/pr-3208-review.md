@@ -50,3 +50,9 @@ None from automated heuristics.
 ## Verdict
 
 **approve**
+
+## Coordinator review (2026-12-11 09:2x CST)
+
+Comment-only change to the model header; the SQL is unchanged, so no rebuild and no contract change. The finding was spot-checked in bronze: the sampled videos have exactly one screen row each, at the re-screen version 9ca6a89fe6e4. The final keep rule (debated_p of 0.5 or more, or an action outcome) explains every one of the 9.
+
+Coordinator verdict: approve.
