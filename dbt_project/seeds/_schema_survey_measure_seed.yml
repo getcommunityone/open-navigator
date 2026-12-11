@@ -1,0 +1,37 @@
+version: 2
+
+seeds:
+  - name: survey_measure_seed
+    config:
+      column_types:
+        measure_id: text
+        topic_key: text
+        kind: text
+        publisher: text
+        survey_name: text
+        measure_label: text
+        definition: text
+        population: text
+        unit: text
+        higher_means: text
+        is_modelled: boolean
+        area_level: text
+        source_system: text
+        source_table: text
+        source_url: text
+        citation_text: text
+    description: >
+      Curated metadata for each survey measure the topic maps can shade (#3112): plain-words label, the question or
+      measure wording, population, direction, modelled or sampled, finest published level, source link and citation.
+      One row per measure. Period dates and fetch time come from the loaded data in survey_measure.
+    columns:
+      - name: measure_id
+        tests: [unique, not_null]
+      - name: kind
+        tests:
+          - accepted_values:
+              values: [experience, opinion]
+      - name: area_level
+        tests:
+          - accepted_values:
+              values: [state, county]

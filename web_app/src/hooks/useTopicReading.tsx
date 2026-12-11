@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, type ReactNode } from 'react'
 import type { SetURLSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { fetchTopicDefaultProposition, fetchTopicDivergence, fetchTopicStanceMap, type TopicSide } from '../api/topics'
+import { fetchTopicDefaultProposition, fetchTopicDivergence, fetchTopicStanceMap, fetchTopicSurveyMap, type TopicSide } from '../api/topics'
 import {
   anyNotChecked,
   compareReading,
@@ -9,6 +9,7 @@ import {
   effectiveSide,
   neutralScopeNote,
   parseCompare,
+  resolveCompare,
   stateReading,
   writeCompare,
   type CompareChoice,
@@ -51,8 +52,22 @@ export function useTopicReading({
   /** The page's place scope (#2101): the question it opens on is the most contested one there. */
   scope?: { stateCode?: string | null; city?: string | null }
 }) {
-  const choice = parseCompare(sp)
+  const asked = parseCompare(sp)
+  // #3112: the Survey option exists only where the topic has a survey measure. The same national call answers both "is there
+  // one" and the map's rows (a drilled state is filtered from it), so it is asked once per topic.
+  const surveyQ = useQuery({
+    queryKey: ['topic-survey', topicId],
+    queryFn: () => fetchTopicSurveyMap(topicId),
+    staleTime: 10 * 60_000,
+    retry: 1,
+    enabled: topicId > 0,
+  })
+  const surveyAvailable = surveyQ.data?.measure != null
+  const surveyPending = asked.compare === 'survey' && topicId > 0 && surveyQ.isPending
+  // An old `?compare=survey` link on a topic with no measure reads the default view.
+  const choice = resolveCompare(asked, { available: surveyAvailable, pending: surveyPending })
   const compare = choice.compare
+  const survey = compare === 'survey' && surveyAvailable ? surveyQ.data! : null
   const urlProposition = sp.get('proposition') || undefined
   const scopeState = scope?.stateCode || undefined
   const scopeCity = scopeState ? scope?.city || undefined : undefined
@@ -194,10 +209,13 @@ export function useTopicReading({
       : officialsNotChecked
         ? 'Officials’ readings not checked yet'
         : null
-  const compareControl: ReactNode = v4 ? (
+  const compareControl: ReactNode = !v4 && surveyAvailable && !stanceQ.isLoading ? (
+    // #3112: a descriptive topic (no for/against readings) gets a two-option menu: its meetings, or the survey.
+    <CompareMenu choice={choice} onChange={applyCompare} survey descriptive />
+  ) : v4 ? (
     <div className="topic-reading-controls inline-flex max-w-full flex-wrap items-center justify-end gap-x-4 gap-y-1">
       <QuestionMenu propositions={stanceQ.data?.propositions ?? []} value={stanceQ.data?.proposition} onChange={applyProposition} />
-      <CompareMenu choice={choice} onChange={applyCompare} />
+      <CompareMenu choice={choice} onChange={applyCompare} survey={surveyAvailable} />
       {/* #2101: the API opened on p1 because no question here has both sides on the record yet. */}
       {!askedParam && defaultQ.data?.default_reason === 'fallback_p1' && defaultQ.data.contested === false ? (
         <span className="text-xs text-stone-600" data-testid="nothing-contested">
@@ -232,11 +250,14 @@ export function useTopicReading({
     positionReading,
     statusLine,
     compareControl,
+    /** #3112: the survey the map draws while Survey is chosen (null otherwise), and while a `?compare=survey` link waits for it. */
+    survey,
+    surveyPending,
     propositionLabel,
     chosenQuestion,
     readingNotes,
     /** True while the map's reading is still on its way (the national map keeps its loading box until it answers). */
-    loading: !sideSettled || stanceQ.isLoading || (compare === 'divergence' && v4 && divergenceQ.isLoading),
+    loading: !sideSettled || stanceQ.isLoading || surveyPending || (compare === 'divergence' && v4 && divergenceQ.isLoading),
   }
 }
 

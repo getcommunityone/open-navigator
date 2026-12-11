@@ -48,6 +48,7 @@ import MapSkeleton from '../components/stance/MapSkeleton'
 import ReadingScope from '../components/stance/ReadingScope'
 import { DEFAULT_SIDE } from '../components/home/readingKey'
 import { useTopicReading } from '../hooks/useTopicReading'
+import SurveyMap from '../components/stance/SurveyMap'
 import { topicStateQuotes } from '../utils/topicStateQuotes'
 import StoryStatesMap from '../components/home/StoryStatesMap'
 import TopicCountyMap from '../components/stance/TopicCountyMap'
@@ -554,6 +555,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
       stance={stance}
       positionReading={positionReading}
       compareControl={compareControl}
+      survey={reading.survey}
       readingNotes={readingNotes}
       stanceLoading={reading.loading}
       stanceUnit="meetings"
@@ -632,6 +634,9 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
                 // the map was drilled, with that state's story a link.
                 <>
                 {mapOnly && <MapDrillBar stateCode={mapState} onCountry={mapToCountry} storyHref={storyHref(mapState)} />}
+                {reading.survey ? (
+                  <SurveyMap data={reading.survey} stateCode={mapState} controls={compareControl} labelledBy="story-h-overview" />
+                ) : (
                 <TopicCountyMap
                   topicId={def.topicId}
                   topicSlug={def.slug}
@@ -660,11 +665,12 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
                   }}
                   fallback={statesMap}
                 />
+                )}
                 </>
               ) : (
                 statesMap
               )}
-              {!mapState && <p className="stance-note">Drawn by state: click a state to see its counties.</p>}
+              {!mapState && !reading.survey && <p className="stance-note">Drawn by state: click a state to see its counties.</p>}
               <NewsBlock topic={def.slug} stateCode={stateCode} city={city} scopeLabel={label} />
             </>
           ),

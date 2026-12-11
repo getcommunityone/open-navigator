@@ -6,8 +6,9 @@
 
     quote is verbatim from the transcript and is NOT in the public view. It stays here in gold only. quote_served is the
     quote the public view serves (#3085), by an ALLOWLIST rule (macros/meeting_reading_name_filter.sql):
-      * quote_name_filter 'official': speaker_group official or staff; contact details scrubbed, names kept (a resident the
-        transcript heard by name is still cut to "First L.").
+      * quote_name_filter 'official': speaker_group official or staff; contact details scrubbed, the meeting's roster and
+        heard official names kept (a resident the transcript heard by name is cut to "First L."). Any other capitalised
+        word or run that is not provably safe (#3162, a resident's full name the transcript never heard) is 'held_back'.
       * 'kept': a public, resident or unknown speaker's quote in which EVERY capitalised word is provably safe: the word "I",
         a sentence opener before a lower-case word, or a word on the allowlist (the state's government names, US state
         names, the meeting's body words, a short civic list); a run of capitalised words must also be proven a place or
@@ -88,6 +89,27 @@ heard as (
     select * from {{ ref('int_meeting_reading_heard_name') }}
 ),
 
+-- words an OFFICIAL quote may hold besides the allowlist (#3162): the meeting's own roster names, the names heard on the
+-- official and staff turns, and the first name of a resident (the heard-name cut leaves "Jane D."), plus the letters
+roster_words as (
+    select p.jurisdiction_id, array_agg(distinct w.word) as words
+    from {{ ref('person_government') }} as p
+    cross join lateral regexp_split_to_table(lower(p.full_name), '[^[:alpha:]''’]+') as w(word)
+    where p.is_current and p.full_name is not null and p.jurisdiction_id is not null and w.word <> ''
+    group by p.jurisdiction_id
+),
+
+heard_words as (
+    select t.video_id, array_agg(distinct w.word) as words
+    from (
+        select video_id, transcript_id from {{ ref('stg_meeting_pass2') }} where is_latest_passed group by video_id, transcript_id
+    ) as l
+    join {{ ref('stg_meeting_pass2_turn') }} as t on t.video_id = l.video_id and t.transcript_id = l.transcript_id
+    cross join lateral regexp_split_to_table(lower(coalesce(t.speaker_name, '')), '[^[:alpha:]''’]+') with ordinality as w(word, n)
+    where w.word <> '' and (t.role in ('official', 'staff') or w.n = 1)
+    group by t.video_id
+),
+
 named as (
     select
         k.*,
@@ -146,17 +168,24 @@ cut as (
             coalesce(sa.words, array[]::text[])
             || array[{{ mr_civic_words() | map('tojson') | join(',') | replace('"', "'") }}]::text[]
             || regexp_split_to_array(lower(coalesce(s.body_heard, '') || ' ' || coalesce(s.place_heard, '')), '[^[:alpha:]''’]+')
-        )                                                                 as safe_words
+        )                                                                 as safe_words,
+        (
+            coalesce(rw.words, array[]::text[]) || coalesce(hw.words, array[]::text[])
+            || array['a','b','c','d','e','f','g','h','i','j','k','l','m','n','o','p','q','r','s','t','u','v','w','x','y','z']
+        )                                                                 as official_extra_words
     from scrubbed as s
     left join heard as h on h.video_id = s.video_id
     left join state_allow as sa on sa.state_code = s.state_code
+    left join roster_words as rw on rw.jurisdiction_id = s.jurisdiction_id
+    left join heard_words as hw on hw.video_id = s.video_id
 ),
 
 filtered as (
     select
         c.*,
         (c.role in ('official', 'staff')) as is_official_voice,
-        {{ mr_unsafe_capitals('c.quote_cut', 'c.safe_words', 'c.safe_names', "c.body_heard || ' ' || c.place_heard") }} as unsafe
+        {{ mr_unsafe_capitals('c.quote_cut', 'c.safe_words', 'c.safe_names', "c.body_heard || ' ' || c.place_heard") }} as unsafe_resident,
+        {{ mr_unsafe_capitals('c.quote_cut', 'c.safe_words || c.official_extra_words', 'c.safe_names', "c.body_heard || ' ' || c.place_heard", 'c.official_extra_words') }} as unsafe_official
     from cut as c
 )
 
@@ -169,13 +198,15 @@ select
     s.side::text                                                           as side,
     s.quote::text                                                          as quote,
     (case
+        when s.is_official_voice and s.unsafe_official then null
         when s.is_official_voice then s.quote_cut
-        when s.unsafe then null
+        when s.unsafe_resident then null
         else s.quote_cut
     end)::text                                                             as quote_served,
     (case
+        when s.is_official_voice and s.unsafe_official then 'held_back'
         when s.is_official_voice then 'official'
-        when s.unsafe then 'held_back'
+        when s.unsafe_resident then 'held_back'
         when s.quote_cut <> s.quote_scrubbed then 'cut'
         else 'kept'
     end)::text                                                             as quote_name_filter,

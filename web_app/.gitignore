@@ -25,6 +25,8 @@ openapi.json
 
 # Testing
 coverage/
+# vitest --reporter=json --outputFile output (local runs)
+.vitest/
 
 # Terminal corruption / garbage files from pager issues
 *fluorid*
