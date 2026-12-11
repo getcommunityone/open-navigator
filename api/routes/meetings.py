@@ -26,7 +26,7 @@ from __future__ import annotations
 import json
 from typing import Any, List, Optional
 
-from fastapi import APIRouter, HTTPException, Path
+from fastapi import APIRouter, HTTPException, Path, Query
 from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel
@@ -274,6 +274,54 @@ _MEETING_DOCUMENTS_SQL = """
         CASE document_type WHEN 'agenda' THEN 0 WHEN 'minutes' THEN 1 ELSE 2 END,
         doc_date NULLS LAST
 """
+
+
+class MeetingByVideo(BaseModel):
+    """Where our own meeting page for a recording lives (#3069). Both ids are null when we hold neither."""
+    event_meeting_id: Optional[int] = None
+    openpublica_meeting_id: Optional[str] = None
+
+
+@router.get("/by-video/{video_id}", response_model=MeetingByVideo)
+async def get_meeting_by_video(
+    video_id: str = Path(..., max_length=64),
+    url: Optional[str] = Query(None, max_length=600, description="An Open Publica recording URL (archive.org MP4), for rows served without a video id."),
+) -> MeetingByVideo:
+    """Resolve a recording to our meeting page: the analyzed event_meeting for a YouTube video id, else the Open Publica
+    meeting that holds the recording (matched on the video id, or on ``url`` = its video_url). Nothing is guessed."""
+    with tracer.start_as_current_span("meeting-by-video") as span:
+        span.set_attribute("meeting.video_id", video_id)
+        try:
+            pool = await get_db_pool()
+            async with pool.acquire() as conn:
+                em = await conn.fetchval(
+                    "SELECT event_meeting_id FROM event_meeting WHERE video_id = $1 "
+                    "ORDER BY event_meeting_id DESC LIMIT 1",
+                    video_id,
+                )
+                if em is not None:
+                    return MeetingByVideo(event_meeting_id=int(em))
+                op = None
+                try:
+                    if url:
+                        op = await conn.fetchval(
+                            "SELECT meeting_id FROM meeting_openpublica WHERE video_url = $1 LIMIT 1", url
+                        )
+                    elif video_id.startswith("openpublica:"):
+                        op = video_id[len("openpublica:"):]
+                    else:
+                        op = await conn.fetchval(
+                            "SELECT meeting_id FROM meeting_openpublica WHERE video_id = $1 "
+                            "ORDER BY meeting_date DESC NULLS LAST, meeting_id LIMIT 1",
+                            video_id,
+                        )
+                except Exception as op_err:  # noqa: BLE001 - table may not be published
+                    logger.warning("by-video: meeting_openpublica unavailable: {}", op_err)
+                return MeetingByVideo(openpublica_meeting_id=str(op) if op else None)
+        except Exception as e:  # noqa: BLE001
+            span.record_exception(e)
+            logger.error("Meeting by-video error for {}: {}", video_id, e)
+            raise HTTPException(status_code=500, detail="Failed to resolve meeting")
 
 
 @router.get("/{event_meeting_id}", response_model=MeetingDetail)

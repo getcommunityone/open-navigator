@@ -119,3 +119,19 @@ export async function fetchOpenPublicaTranscript(meetingId: string): Promise<Ope
     return res.data
   })
 }
+
+export interface MeetingByVideoRef {
+  event_meeting_id: number | null
+  openpublica_meeting_id: string | null
+}
+
+/** Our meeting page for a recording (#3069): the analyzed event_meeting for a YouTube id, else the Open Publica meeting
+ *  that holds it (matched on `url`, an archive.org recording, when given). Both null when we hold neither. */
+export async function fetchMeetingByVideo(videoId: string, url?: string): Promise<MeetingByVideoRef> {
+  return withSpan('meeting.by_video', async () => {
+    const res = await api.get<MeetingByVideoRef>(`/meeting/by-video/${encodeURIComponent(videoId)}`, {
+      params: url ? { url } : undefined,
+    })
+    return res.data
+  })
+}
