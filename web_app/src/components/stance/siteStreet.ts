@@ -46,14 +46,14 @@ export function outlinesToFetch(
 }
 
 /**
- * #2813: the building outline's colours. Amber, so the matched building stands out from the base map's own grey
+ * #2813: the building outline's colours. Blue since #3108 (amber before), so the matched building stands out from the base map's own grey
  * buildings (the site ink at a light fill looked like any other building). Not teal or red: those mean for and against
  * on our maps, and locations layers draw no teal (map colour rule, #2801).
  */
 export const OUTLINE_STROKE = BUILDING_INK // #2902: the building pin and its outline share one ink
-export const OUTLINE_FILL = '#f59e0b'
+export const OUTLINE_FILL = '#60A5FA'
 
-/** An operating site's building outline: an amber edge and fill, see-through enough that the street names stay readable. */
+/** An operating site's building outline: a blue edge and fill, see-through enough that the street names stay readable. */
 export function outlineStyle(): { color: string; weight: number; fillColor: string; fillOpacity: number } {
   return { color: OUTLINE_STROKE, weight: 3, fillColor: OUTLINE_FILL, fillOpacity: 0.45 }
 }
