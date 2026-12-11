@@ -1,3 +1,4 @@
+import { ArrowTopRightOnSquareIcon } from '@heroicons/react/24/outline'
 import HowCalculated from './stance/HowCalculated'
 import OpenPublicaSummary from './OpenPublicaSummary'
 import { HeadlineDecisionList, type HeadlineChoice } from './HeadlineSummary'
@@ -51,6 +52,74 @@ export const HEADLINE_HOW_LINES = [
   'AI headline written from part of the meeting transcript, so it may miss items.',
   'A computer wrote it, so it may contain errors. The recording above is the record.',
 ]
+
+/** Open Publica's copy of the same meeting (#3218), from GET /api/meeting/{id} `openpublica`. */
+export interface MeetingOpenPublicaCopy {
+  meeting_id: string
+  title?: string | null
+  meeting_date?: string | null
+  summary?: string | null
+  topics?: { topic: string; conversation_percentage?: number | null }[]
+  openpublica_url: string
+}
+
+/** The ⓘ's plain sentences for Open Publica's summary shown under ours (#3218). */
+export const OPENPUBLICA_HOW_LINES = [
+  "Open Publica's AI summary of the same meeting, from openpublica.com.",
+  'We matched their copy to this recording because both transcripts have the same spoken lines, or because they name this recording as their source.',
+  'A computer wrote it, so it may contain errors. The recording above is the record.',
+]
+
+/**
+ * "Summary from OpenPublica" (#3218; owner, 2026-12-11: "include the value add summarization from openpublica"):
+ * Open Publica's summary and topics, credited with a link to their page, under our own summary. Renders nothing when
+ * they have no summary, or when theirs is already the page's main summary (`mainSource === 'openpublica'`).
+ */
+export function OpenPublicaSummarySection({
+  copy,
+  mainSource,
+}: {
+  copy: MeetingOpenPublicaCopy | null | undefined
+  mainSource?: MeetingSummarySource | null
+}) {
+  const text = copy?.summary?.trim()
+  if (!copy || !text || mainSource === 'openpublica') return null
+  const topics = (copy.topics ?? []).slice(0, 6)
+  return (
+    <section className="mt-5" data-testid="openpublica-summary" aria-labelledby="openpublica-summary-heading">
+      <h3 id="openpublica-summary-heading" className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-gray-900">
+        Summary from OpenPublica
+        <HowCalculated caption={{ method: OPENPUBLICA_HOW_LINES.join(' '), basis: null }} />
+      </h3>
+      <div className="text-sm leading-relaxed text-gray-700" data-summary-source="openpublica">
+        <OpenPublicaSummary markdown={text} />
+      </div>
+      {topics.length > 0 && (
+        <ul className="mt-2 flex flex-wrap gap-1.5" aria-label="Topics Open Publica found">
+          {topics.map((t) => (
+            <li key={t.topic} className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-700">
+              {t.topic}
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="mt-2 text-xs text-gray-500">
+        Summary by{' '}
+        <a
+          href={copy.openpublica_url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-0.5 text-teal-700 hover:underline"
+        >
+          Open Publica
+          <ArrowTopRightOnSquareIcon className="h-3 w-3" />
+        </a>
+        {copy.title ? `, "${copy.title}"` : ''}
+        {copy.meeting_date ? `, ${summaryDate(copy.meeting_date) ?? copy.meeting_date}` : ''}.
+      </p>
+    </section>
+  )
+}
 
 export default function MeetingSummarySection({
   summary,

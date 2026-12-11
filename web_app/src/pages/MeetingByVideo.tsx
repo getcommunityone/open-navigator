@@ -8,10 +8,14 @@ import { parseTimestamp } from '../lib/timestamp'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
 import api from '../lib/api'
 
-/** GET /api/meeting/by-video/{video_id} (#3090): the meeting page for a recording, or 404 when there is none. */
+/**
+ * GET /api/meeting/by-video/{video_id} (#3090): the meeting page for a recording, or 404 when there is none.
+ * `video_id` is the meeting's main copy (#3218): an Open Publica id ('openpublica:<id>') merged onto a YouTube meeting
+ * comes back with that YouTube id, and `event_meeting_id` null when the YouTube copy has no analysed page.
+ */
 export interface MeetingByVideoLookup {
   video_id: string
-  event_meeting_id: number
+  event_meeting_id?: number | null
 }
 
 /** The recording's meeting page, or null when it has none (a 404 is "none", not an error). */
@@ -25,11 +29,23 @@ export async function fetchMeetingByVideo(videoId: string): Promise<MeetingByVid
   }
 }
 
-/** Where a recording's link goes (#3090): its meeting page, keeping the query (?t= jumps the video); null to stay. */
-export function meetingRedirectPath(lookup: MeetingByVideoLookup | null | undefined, search: string): string | null {
+const YT_ID = /^[A-Za-z0-9_-]{11}$/
+
+/**
+ * Where a recording's link goes (#3090): its meeting page, keeping the query (?t= jumps the video); else, for a copy
+ * merged onto another recording (#3218), that recording's page; null to stay.
+ */
+export function meetingRedirectPath(
+  lookup: MeetingByVideoLookup | null | undefined,
+  search: string,
+  currentVideoId?: string,
+): string | null {
+  const q = search && search !== '?' ? (search.startsWith('?') ? search : `?${search}`) : ''
   const id = lookup?.event_meeting_id
-  if (id == null || !Number.isInteger(id) || id < 1) return null
-  return `/meetings/${id}${search && search !== '?' ? (search.startsWith('?') ? search : `?${search}`) : ''}`
+  if (id != null && Number.isInteger(id) && id >= 1) return `/meetings/${id}${q}`
+  const key = lookup?.video_id
+  if (key && YT_ID.test(key) && key !== currentVideoId) return `/meetings/video/${encodeURIComponent(key)}${q}`
+  return null
 }
 
 /**
@@ -51,7 +67,7 @@ export default function MeetingByVideo() {
     staleTime: 10 * 60 * 1000,
     retry: false,
   })
-  const redirectTo = meetingRedirectPath(page, search)
+  const redirectTo = meetingRedirectPath(page, search, videoId)
   const { data: op, isLoading } = useQuery({
     queryKey: ['openpublica-by-video', videoId],
     queryFn: () => fetchOpenPublicaByVideo(videoId),

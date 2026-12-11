@@ -1,0 +1,204 @@
+version: 2
+
+# #3218: one government meeting, one meeting_key, across its YouTube, platform and Open Publica copies.
+# Built into gold and published to public (publish_public_serving's served list).
+
+models:
+  - name: meeting_source_map
+    description: >
+      One row per source id: every recorded meeting in int_recorded_meeting (a YouTube video id, '<platform>:<uid>' or
+      'openpublica:<meeting_id>') plus every Open Publica meeting with no usable transcript. meeting_key is the
+      source_id of the meeting's main copy (the YouTube or platform copy when an Open Publica copy matched it), so
+      counts of meetings count meeting_key, not source_id. Only an Open Publica copy is ever merged, and only on
+      evidence: its own recording is the YouTube video (same_recording), it is the same Granicus clip whose captions we
+      hold (same_clip), or the two transcripts share the same spoken lines (transcript_overlap, score >= 0.05 with at
+      least 15 shared rare 6-word runs (one run in four sampled by its hash) and a date within a day on both sides, or a score of at least 0.20 with 60 shared runs). A date, title or body alone never merges. The rule and its measurements:
+      web_docs/docs/development/trend-measures.md.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+      tags: ['serving', 'meeting_key']
+    constraints:
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    columns:
+      - name: source_id
+        description: "Primary key: the copy's id (YouTube video id, '<platform>:<uid>' or 'openpublica:<meeting_id>')."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: primary_key
+        data_tests:
+          - unique
+          - not_null
+      - name: meeting_key
+        description: >
+          The meeting this copy belongs to: the source_id of its main copy. Equal to source_id for a copy nothing
+          matched. Every meeting_key is itself a source_id in this table.
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('meeting_source_map')
+              field: source_id
+      - name: source
+        description: "youtube, platform or openpublica."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['youtube', 'platform', 'openpublica']
+      - name: match_rule
+        description: "own (nothing matched), same_recording, same_clip or transcript_overlap."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['own', 'same_recording', 'same_clip', 'transcript_overlap']
+      - name: match_score
+        description: "transcript_overlap only: shared rare 6-word runs over the smaller transcript's runs (0-1)."
+        data_type: numeric
+      - name: meeting_date
+        description: >
+          The meeting's date, the same on every copy of one meeting: the YouTube or platform copy's date when one is
+          matched (never Open Publica's), with the date in the YouTube title preferred when it falls up to 7 days
+          before the catalog date (often the upload day); else the Granicus clip's date when Open Publica's recording
+          is a clip we hold; else the copy's own date.
+        data_type: date
+      - name: source_meeting_date
+        description: "The copy's own date as recorded (event_documents / catalog / Open Publica)."
+        data_type: date
+      - name: is_recorded
+        description: "True when the copy is in int_recorded_meeting (has a usable transcript and counts)."
+        data_type: boolean
+        constraints:
+          - type: not_null
+      - name: state_code
+        description: "2-letter state code of the copy's government."
+        data_type: text
+      - name: state
+        description: "Full state name."
+        data_type: text
+      - name: jurisdiction_id
+        description: "Foreign key to jurisdictions (null when the copy has no resolved government)."
+        data_type: text
+        data_tests:
+          - relationships:
+              to: ref('jurisdictions')
+              field: jurisdiction_id
+      - name: jurisdiction_name
+        description: "Name of the copy's government, as recorded."
+        data_type: text
+
+unit_tests:
+  - name: meeting_source_map_merges_only_on_evidence
+    description: >
+      #3218 Birmingham 2026-04-28: Open Publica's council meeting merges onto the YouTube council video (dated 04-29 in
+      the catalog, 4.28.26 in its title) because the transcripts share their spoken lines, not onto the two committee
+      videos dated 04-28 whose words differ. An Open Publica copy whose source is our YouTube video merges by
+      same_recording. One that is the same Granicus clip as our platform captions merges by same_clip. An Open Publica
+      copy with the same place and date but different words stays its own meeting, and so does one with no transcript.
+      Some shared words with dates that disagree (a council meeting and a commission meeting two days later) stay
+      apart; strong overlap merges even when Open Publica's date is five days late, and the meeting takes the YouTube
+      date.
+    model: meeting_source_map
+    given:
+      - input: ref('int_recorded_meeting')
+        format: sql
+        rows: |
+          select 'g6umyGE8XoI'::text as video_id, '2026-04-29'::date as meeting_date, 'AL'::text as state_code, 'Alabama'::text as state, 'birmingham_0107000'::text as jurisdiction_id, 'Birmingham'::text as jurisdiction_name, 'city'::text as jurisdiction_type, 'Birmingham City Council Meeting 4.28.26'::text as title
+          union all select '0GiOLppsJxw', '2026-04-28'::date, 'AL', 'Alabama', 'birmingham_0107000', 'Birmingham', 'city', 'Budget and Finance Committee Meeting 4.27.26'
+          union all select 'yoEV6F91sfU', '2026-04-28'::date, 'AL', 'Alabama', 'birmingham_0107000', 'Birmingham', 'city', 'Transportation and Infrastructure Committee Meeting 4.27.26'
+          union all select 'openpublica:op-council', '2026-04-28'::date, 'AL', 'Alabama', 'birmingham_0107000', 'Birmingham', 'city', 'Birmingham City Council Regular Meeting - April 28, 2026'
+          union all select 'openpublica:op-other', '2026-04-28'::date, 'AL', 'Alabama', 'birmingham_0107000', 'Birmingham', 'city', 'Birmingham Planning Commission - April 28, 2026'
+          union all select 'KBJMlHLZavk', '2026-10-06'::date, 'AL', 'Alabama', 'baldwin_01003', 'Baldwin County', 'county', 'Baldwin County Commission Regular Meeting, October 6, 2026'
+          union all select 'openpublica:op-baldwin', '2026-10-06'::date, 'AL', 'Alabama', 'baldwin_01003', 'Baldwin County', 'county', 'Baldwin County Commission Regular Meeting - October 6, 2026'
+          union all select 'granicus:dk-1350', '2026-09-22'::date, 'MN', 'Minnesota', null, 'Dakota County', 'county', 'County Board'
+          union all select 'openpublica:op-dakota', '2026-09-24'::date, 'MN', 'Minnesota', null, 'Dakota County', 'county', 'Dakota County Board - September 24, 2026'
+          union all select 'cmteVid0521', '2026-05-21'::date, 'AL', 'Alabama', 'birmingham_0107000', 'Birmingham', 'city', 'Jefferson County Commission 5-21-26'
+          union all select 'openpublica:op-weak', '2026-05-19'::date, 'AL', 'Alabama', 'birmingham_0107000', 'Birmingham', 'city', 'Birmingham City Council Meeting - May 19, 2026'
+          union all select 'councilVid12', '2026-02-12'::date, 'AL', 'Alabama', 'birmingham_0107000', 'Birmingham', 'city', 'Council Meeting for 2-12-26'
+          union all select 'openpublica:op-late', '2026-02-17'::date, 'AL', 'Alabama', 'birmingham_0107000', 'Birmingham', 'city', 'Birmingham City Council Meeting - February 17, 2026'
+      - input: ref('meeting_openpublica')
+        format: sql
+        rows: |
+          select 'op-council'::text as meeting_id, '2026-04-28'::date as meeting_date, '2026-04-28'::date as openpublica_meeting_date, null::text as video_id, 'https://bhamal.granicus.com/DownloadFile.php?view_id=2&clip_id=2100'::text as source_url, 'birmingham_0107000'::text as jurisdiction_id, 'Birmingham'::text as jurisdiction_name, 'AL'::text as state_code, 'Alabama'::text as state_name, 'Birmingham City Council Regular Meeting - April 28, 2026'::text as title
+          union all select 'op-other', '2026-04-28'::date, '2026-04-28'::date, null, null, 'birmingham_0107000', 'Birmingham', 'AL', 'Alabama', 'Birmingham Planning Commission - April 28, 2026'
+          union all select 'op-baldwin', '2026-10-06'::date, '2026-10-06'::date, 'KBJMlHLZavk', 'https://www.youtube.com/watch?v=KBJMlHLZavk', 'baldwin_01003', 'Baldwin County', 'AL', 'Alabama', 'Baldwin County Commission Regular Meeting - October 6, 2026'
+          union all select 'op-dakota', '2026-09-24'::date, '2026-09-24'::date, null, 'https://dakota.granicus.com/MediaPlayer.php?view_id=2&clip_id=1350', null, 'Dakota County', 'MN', 'Minnesota', 'Dakota County Board - September 24, 2026'
+          union all select 'op-untranscribed', '2026-02-03'::date, '2026-02-03'::date, null, null, 'baldwin_01003', 'Baldwin County', 'AL', 'Alabama', 'Baldwin County Commission Work Session - February 3, 2026'
+          union all select 'op-weak', '2026-05-19'::date, '2026-05-19'::date, null, null, 'birmingham_0107000', 'Birmingham', 'AL', 'Alabama', 'Birmingham City Council Meeting - May 19, 2026'
+          union all select 'op-late', '2026-02-17'::date, '2026-02-17'::date, null, null, 'birmingham_0107000', 'Birmingham', 'AL', 'Alabama', 'Birmingham City Council Meeting - February 17, 2026'
+      - input: ref('stg_bronze_platform_meeting')
+        format: sql
+        rows: |
+          select 'granicus'::text as platform, 'dk-1350'::text as meeting_uid, 'dakota.granicus.com'::text as portal, '1350'::text as video_clip_id, '2026-09-22'::date as meeting_date
+      - input: ref('int_meeting_copy__overlap')
+        format: sql
+        rows: |
+          select 'openpublica:op-council'::text as op_id, 'g6umyGE8XoI'::text as rec_id, 2666::int as shared_runs, 4415::int as op_runs, 4327::int as rec_runs, 0.6161::numeric as score
+          union all select 'openpublica:op-council', '0GiOLppsJxw', 2, 4415, 4107, 0.0005
+          union all select 'openpublica:op-other', 'g6umyGE8XoI', 3, 4293, 4327, 0.0007
+          union all select 'openpublica:op-other', 'yoEV6F91sfU', 60, 4293, 3595, 0.0167
+          union all select 'openpublica:op-weak', 'cmteVid0521', 63, 668, 2900, 0.0943
+          union all select 'openpublica:op-late', 'councilVid12', 336, 547, 3100, 0.6143
+      - input: ref('jurisdictions')
+        format: sql
+        rows: |
+          select 'birmingham_0107000'::text as jurisdiction_id
+          union all select 'baldwin_01003'::text
+    expect:
+      rows:
+        - {source_id: 'g6umyGE8XoI', meeting_key: 'g6umyGE8XoI', match_rule: own, meeting_date: '2026-04-28'}
+        - {source_id: '0GiOLppsJxw', meeting_key: '0GiOLppsJxw', match_rule: own, meeting_date: '2026-04-27'}
+        - {source_id: 'yoEV6F91sfU', meeting_key: 'yoEV6F91sfU', match_rule: own, meeting_date: '2026-04-27'}
+        - {source_id: 'openpublica:op-council', meeting_key: 'g6umyGE8XoI', match_rule: transcript_overlap, meeting_date: '2026-04-28'}
+        - {source_id: 'openpublica:op-other', meeting_key: 'openpublica:op-other', match_rule: own, meeting_date: '2026-04-28'}
+        - {source_id: 'KBJMlHLZavk', meeting_key: 'KBJMlHLZavk', match_rule: own, meeting_date: '2026-10-06'}
+        - {source_id: 'openpublica:op-baldwin', meeting_key: 'KBJMlHLZavk', match_rule: same_recording, meeting_date: '2026-10-06'}
+        - {source_id: 'granicus:dk-1350', meeting_key: 'granicus:dk-1350', match_rule: own, meeting_date: '2026-09-22'}
+        - {source_id: 'openpublica:op-dakota', meeting_key: 'granicus:dk-1350', match_rule: same_clip, meeting_date: '2026-09-22'}
+        - {source_id: 'openpublica:op-untranscribed', meeting_key: 'openpublica:op-untranscribed', match_rule: own, meeting_date: '2026-02-03'}
+        - {source_id: 'cmteVid0521', meeting_key: 'cmteVid0521', match_rule: own, meeting_date: '2026-05-21'}
+        - {source_id: 'openpublica:op-weak', meeting_key: 'openpublica:op-weak', match_rule: own, meeting_date: '2026-05-19'}
+        - {source_id: 'councilVid12', meeting_key: 'councilVid12', match_rule: own, meeting_date: '2026-02-12'}
+        - {source_id: 'openpublica:op-late', meeting_key: 'councilVid12', match_rule: transcript_overlap, meeting_date: '2026-02-12'}
+
+  - name: int_meeting_copy_overlap_scores_shared_spoken_lines
+    description: >
+      #3218: two transcripts of one meeting share their 6-word runs and score high; a different meeting of the same
+      government on the same day shares none. Pairs with no shared run have no row.
+    model: int_meeting_copy__overlap
+    given:
+      - input: ref('int_recorded_meeting')
+        format: sql
+        rows: |
+          select 'g6umyGE8XoI'::text as video_id, '2026-04-29'::date as meeting_date, 'birmingham_0107000'::text as jurisdiction_id
+          union all select '0GiOLppsJxw', '2026-04-28'::date, 'birmingham_0107000'
+          union all select 'openpublica:op-council', '2026-04-28'::date, 'birmingham_0107000'
+      - input: ref('meeting_openpublica')
+        format: sql
+        rows: |
+          select 'op-council'::text as meeting_id, '2026-04-28'::date as meeting_date, '2026-04-28'::date as openpublica_meeting_date
+      - input: ref('event_documents')
+        format: sql
+        rows: |
+          select 'g6umyGE8XoI'::text as video_id, 'transcript'::text as document_type, 1000::int as content_length,
+                 (select string_agg('council item ' || g || ' zoning appeal for parcel number ' || g || ' on avenue ' || (g * 7) || ' heard tonight', ' ') from generate_series(1, 90) g)::text as content
+          union all select 'openpublica:op-council', 'transcript', 1000,
+                 (select string_agg('Council item ' || g || ', zoning appeal for parcel number ' || g || ' on Avenue ' || (g * 7) || ' heard tonight.', ' ') from generate_series(1, 90) g)
+          union all select '0GiOLppsJxw', 'transcript', 1000,
+                 (select string_agg('budget line ' || g || ' finance request for department ' || g || ' fund ' || (g * 3) || ' approved today', ' ') from generate_series(1, 90) g)
+    expect:
+      rows:
+        - {op_id: 'openpublica:op-council', rec_id: g6umyGE8XoI, score: '1.0000'}

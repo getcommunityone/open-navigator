@@ -40,7 +40,8 @@ renamed as (
 derived as (
     select
         *,
-        ('https://www.openpublica.com/meetings/' || meeting_id)::text as openpublica_url
+        ('https://www.openpublica.com/meetings/' || meeting_id)::text as openpublica_url,
+        {{ date_in_title('title') }}::date                             as title_meeting_date
     from renamed
 ),
 

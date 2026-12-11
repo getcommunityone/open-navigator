@@ -1,0 +1,27 @@
+version: 2
+
+models:
+  - name: int_meeting_copy__overlap
+    description: >
+      #3218: candidate pairs of an Open Publica transcript and a YouTube or platform transcript of the same government
+      within the date window, with how many rare 6-word runs of their first and last 8,000 characters they share.
+      The evidence meeting_source_map merges copies of one meeting on: score >= 0.20 with at least 60 shared sampled runs, or score >= 0.05 with at least 15 when a date on both sides agrees within a day.
+    columns:
+      - name: op_id
+        description: "'openpublica:<meeting_id>' (int_recorded_meeting)."
+        data_tests: [not_null]
+      - name: rec_id
+        description: "YouTube video id or '<platform>:<uid>' (int_recorded_meeting)."
+        data_tests: [not_null]
+      - name: shared_runs
+        description: "Rare 6-word runs both transcripts contain."
+      - name: op_runs
+        description: "Rare runs in the Open Publica transcript."
+      - name: rec_runs
+        description: "Rare runs in the YouTube or platform transcript."
+      - name: score
+        description: "shared_runs over the smaller of op_runs and rec_runs (0-1)."
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [op_id, rec_id]

@@ -19,7 +19,7 @@ schema:
   name: topic_meeting_year
   physicalName: public.topic_meeting_year
   logicalType: object
-  description: 'One row per (topic_id, state_code, jurisdiction_name, meeting_year): distinct recorded meetings that discussed a topic in civicsearch_topic, per government and calendar year. Data centers comes from data_center_meeting_mention; every other topic comes from int_transcript_keyword_topic joined to the canonical transcript in event_documents. Read by GET /api/topics/yoy.'
+  description: 'One row per (topic_id, state_code, jurisdiction_name, meeting_year): distinct recorded meetings that discussed a topic in civicsearch_topic, per government and calendar year. Data centers comes from data_center_meeting_mention; every other topic comes from int_transcript_keyword_topic joined to the canonical transcript in event_documents. Counts meeting_keys (meeting_source_map, #3218): a meeting held as both a YouTube video and an Open Publica copy counts once. Read by GET /api/topics/yoy.'
   dataGranularityDescription: 'One row per (topic_id, state_code, jurisdiction_name, meeting_year): distinct recorded meetings that discussed a topic in civicsearch_topic, per government and calendar year.'
   properties:
   - id: topic_meeting_year_id

@@ -694,22 +694,39 @@ def load_labels(database_url: str | None = None) -> dict[str, Any]:
     return {"meetings": meetings, "pairs": lab, "linked": linked}
 
 
+# Candidates for the paid read (#3213), one copy per meeting (#3218).
+CANDIDATES_SQL = (
+    "with l as ("
+    " select distinct l.video_id, l.topic_id, extract(year from l.event_date)::int as yr, l.event_date::text as day,"
+    " coalesce(k.meeting_key, l.video_id) as meeting_key"
+    " from gold.topic_transcript_link l"
+    " left join gold.meeting_source_map k on k.source_id = l.video_id"
+    " where l.state_code = %s and l.topic_id = any(%s)"
+    " and extract(year from l.event_date) between %s and %s"
+    ") "
+    "select l.video_id, l.topic_id, l.yr, l.day from l "
+    "where not exists (select 1 from public.meeting_reading r where r.video_id = l.video_id) "
+    "and not exists (select 1 from gold.meeting_source_map k2 join public.meeting_reading r2 on r2.video_id = k2.source_id"
+    " where k2.meeting_key = l.meeting_key) "
+    "and not exists (select 1 from public.meeting_reading r3 where r3.video_id = l.meeting_key) "
+    "and not (l.video_id <> l.meeting_key"
+    " and exists (select 1 from l as y where y.video_id = l.meeting_key and y.topic_id = l.topic_id))"
+)
+
+
 def load_candidates(
     state: str, years: tuple[int, int], database_url: str | None = None
 ) -> dict[str, Any]:
     """Unread meetings linked to a Tier 1 topic in a state and year range: ``topic_transcript_link`` minus
-    ``meeting_reading``."""
+    ``meeting_reading``.
+
+    One meeting, one read (#3218): a copy is left out when any copy with the same ``meeting_key``
+    (``gold.meeting_source_map``) was read, and an Open Publica copy is left out when its YouTube copy is a candidate
+    for the same topic, so the YouTube copy is the one read."""
     conn = _connect(database_url)
     try:
         with conn.cursor() as cur:
-            cur.execute(
-                "select distinct l.video_id, l.topic_id, extract(year from l.event_date)::int, l.event_date::text "
-                "from gold.topic_transcript_link l "
-                "where l.state_code = %s and l.topic_id = any(%s) "
-                "and extract(year from l.event_date) between %s and %s "
-                "and not exists (select 1 from public.meeting_reading r where r.video_id = l.video_id)",
-                (state, list(PRIMARY_TOPIC_ID.values()), years[0], years[1]),
-            )
+            cur.execute(CANDIDATES_SQL, (state, list(PRIMARY_TOPIC_ID.values()), years[0], years[1]))
             rows = cur.fetchall()
             cur.execute(
                 "select video_id, jurisdiction_id from gold.meeting_video_jurisdiction where video_id = any(%s)",

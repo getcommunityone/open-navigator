@@ -3,6 +3,9 @@ import { describe, expect, it } from 'vitest'
 import { howCalculatedLines } from './stance/HowCalculated'
 import MeetingSummarySection, {
   HEADLINE_HOW_LINES,
+  OPENPUBLICA_HOW_LINES,
+  OpenPublicaSummarySection,
+  type MeetingOpenPublicaCopy,
   summaryDate,
   summaryHowLines,
   type MeetingSummaryData,
@@ -113,5 +116,51 @@ describe('MeetingSummarySection (#3090)', () => {
       'AI summary of the meeting recording.',
       'A computer wrote it, so it may contain errors. The recording above is the record.',
     ])
+  })
+})
+
+const OP_COPY: MeetingOpenPublicaCopy = {
+  meeting_id: '6a5d54cd439b9faf41408925',
+  title: 'Birmingham City Council Regular Meeting - April 28, 2026',
+  meeting_date: '2026-04-28',
+  summary: '## Summary\nThe council **deferred** the data center ordinance.',
+  topics: [
+    { topic: 'Data centers', conversation_percentage: 40 },
+    { topic: 'Zoning', conversation_percentage: 10 },
+  ],
+  openpublica_url: 'https://www.openpublica.com/meetings/6a5d54cd439b9faf41408925',
+}
+
+describe('Summary from OpenPublica (#3218)', () => {
+  it('shows their summary and topics under ours, credited with a link', () => {
+    const html = renderToStaticMarkup(
+      <>
+        <MeetingSummarySection summary={CLAUDE} />
+        <OpenPublicaSummarySection copy={OP_COPY} mainSource={CLAUDE.source} />
+      </>,
+    )
+    expect(html).toContain('Summary from OpenPublica')
+    expect(html.indexOf(CLAUDE.text)).toBeLessThan(html.indexOf('Summary from OpenPublica'))
+    expect(html).toContain('<strong>deferred</strong>')
+    expect(html).toContain('Data centers')
+    expect(html).toContain('href="https://www.openpublica.com/meetings/6a5d54cd439b9faf41408925"')
+    expect(html).toContain('April 28, 2026')
+  })
+
+  it('is not shown twice when theirs is already the main summary', () => {
+    expect(renderToStaticMarkup(<OpenPublicaSummarySection copy={OP_COPY} mainSource="openpublica" />)).toBe('')
+  })
+
+  it('shows nothing without a copy or a summary', () => {
+    expect(renderToStaticMarkup(<OpenPublicaSummarySection copy={null} mainSource="claude_pass2" />)).toBe('')
+    expect(
+      renderToStaticMarkup(<OpenPublicaSummarySection copy={{ ...OP_COPY, summary: '  ' }} mainSource="claude_pass2" />),
+    ).toBe('')
+  })
+
+  it('says in the ⓘ whose summary it is and how we matched it', () => {
+    const html = renderToStaticMarkup(<OpenPublicaSummarySection copy={OP_COPY} mainSource="event_meeting" />)
+    expect(howCalculatedLines({ method: OPENPUBLICA_HOW_LINES.join(' '), basis: null }).join(' ')).toContain('Open Publica')
+    expect(html).toContain('data-testid="openpublica-summary"')
   })
 })

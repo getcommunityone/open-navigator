@@ -26,6 +26,11 @@
     OpenPublica transcripts raised topic counts but not this one, and shares ran far too high (Texas, jobs and
     workforce, 2026: "85.9%").
 
+    One meeting, one count (#3218): every copy carries meeting_source_map's meeting_key, and one row is kept per key (the
+    main copy, the YouTube or platform one, when it is in this catalog), dated by meeting_source_map.meeting_date (the
+    YouTube or government date, never Open Publica's when a copy matched). An Open Publica copy of a YouTube meeting no
+    longer counts a second time.
+
     Student-event videos are left out, as in topic_meeting_year (#2030). Meetings with no date, or a date in the future
     (a wrong source date, #472), are left out: they can't be placed on a year. meeting_year is an integer (CLAUDE.md,
     calendar years); the API serializes it as a string. No LLM, rebuilt on every dbt run; a table because it is slow live.
@@ -129,6 +134,32 @@ meetings as (
     left join known_place as yk2 on yk2.jurisdiction_id = y.jurisdiction_id
     left join named_place as ynp on ynp.state_code = y.state_code and ynp.name = y.jurisdiction_name
     where not exists (select 1 from documents as d where d.video_id = y.video_id)
+),
+
+keyed as (
+    -- The foreign key to jurisdictions holds only for ids it knows; an unknown id is kept as a name-only row.
+    select
+        m0.video_id,
+        coalesce(k.meeting_date, m0.meeting_date)       as meeting_date,
+        m0.state_code,
+        m0.state,
+        kj.jurisdiction_id,
+        m0.jurisdiction_name,
+        coalesce(k.meeting_key, m0.video_id)            as meeting_key
+    from meetings as m0
+    left join known_jurisdiction as kj on kj.jurisdiction_id = m0.jurisdiction_id
+    left join {{ ref('meeting_source_map') }} as k on k.source_id = m0.video_id
+    where m0.meeting_date is not null
+      and not exists (
+          select 1 from {{ ref('student_event_video') }} as sv where sv.video_id = m0.video_id
+      )
+),
+
+-- #3218: one row per meeting, the main copy first.
+one_per_meeting as (
+    select distinct on (meeting_key) *
+    from keyed
+    order by meeting_key, (video_id = meeting_key) desc, video_id
 )
 
 select
@@ -142,14 +173,6 @@ select
     jurisdiction_name::text                         as jurisdiction_name,
     extract(year from meeting_date)::integer        as meeting_year,
     count(*)::integer                               as recorded_meetings
-from (
-    -- The foreign key to jurisdictions holds only for ids it knows; an unknown id is kept as a name-only row.
-    select m0.video_id, m0.meeting_date, m0.state_code, m0.state, k.jurisdiction_id, m0.jurisdiction_name
-    from meetings as m0
-    left join known_jurisdiction as k on k.jurisdiction_id = m0.jurisdiction_id
-) as m
-where meeting_date is not null
-  and not exists (
-      select 1 from {{ ref('student_event_video') }} as sv where sv.video_id = m.video_id
-  )
+from one_per_meeting as m
+where meeting_date <= current_date
 group by state_code, jurisdiction_id, jurisdiction_name, extract(year from meeting_date)

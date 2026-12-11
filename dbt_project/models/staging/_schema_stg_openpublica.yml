@@ -73,6 +73,13 @@ models:
         description: "When the loader last upserted the row."
       - name: openpublica_url
         description: "The meeting's page on openpublica.com (the citation link)."
+      - name: title_meeting_date
+        description: >
+          The date written in the title ("April 28, 2026", "4.28.26"), null when it has none (#3218, macro
+          date_in_title). Evidence beside meeting_date, not a correction by itself: Open Publica writes most titles from
+          the same date, which is often the posting day. The raw meeting_date stays as loaded; a matched meeting's
+          corrected date is meeting_source_map.meeting_date.
+        data_type: date
 
   - name: stg_openpublica__transcript
     description: "Open Publica transcripts with text (#2284), one row per meeting_id; feeds event_documents."
