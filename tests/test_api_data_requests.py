@@ -181,7 +181,7 @@ DRAFT_WITH_TABLE_AND_IMAGES = """Tech grant follow-up. The owner sends it.
 | **Type** | not a tracker row |
 | **Value** | 84 speakers |
 
-![Data center votes each system found](https://raw.githubusercontent.com/x/y/main/web_docs/static/img/data-requests/v/chart_votes.png)
+![Data center votes each system found](https://media.githubusercontent.com/media/x/y/main/web_docs/static/img/data-requests/v/chart_votes.png)
 """
 
 
@@ -194,4 +194,19 @@ def test_3235_only_the_leading_table_is_read():
     assert row.kind == "grant"
     assert row.value == "5 trial credits"
     rows = dr.parse_request_table(DRAFT_WITH_TABLE_AND_IMAGES)
-    assert "what we saw" not in rows and not any("chart" in v for v in rows.values())
+    assert set(rows) == {"---", "organization", "source", "type", "value"}
+
+
+def test_3235_table_edges():
+    """A blank line inside the table, CRLF endings and a stray pipe line before it keep every row."""
+    assert dr.parse_request_table(
+        "| **A** | 1 |\n\n| **B** | 2 |\n\nText\n| **C** | 3 |"
+    ) == {
+        "a": "1",
+        "b": "2",
+    }
+    assert dr.parse_request_table("| **A** | 1 |\r\n| **B** | 2 |\r\n") == {
+        "a": "1",
+        "b": "2",
+    }
+    assert dr.parse_request_table("|note\n\n| **A** | 1 |") == {"a": "1"}
