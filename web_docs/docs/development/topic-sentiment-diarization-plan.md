@@ -448,7 +448,18 @@ The comparison transcripts are used to:
 ### Pass 1: diarized transcript (Gemini, once per meeting, whole meeting)
 
 - **Model:** `gemini-3.1-flash-lite`, the public YouTube URL, `fps` 0.05, 30-minute slices
-  (`processing.start_offset` / `end_offset`), background mode, `generation_config.max_output_tokens` 65,536.
+  (`processing.start_offset` / `end_offset`), background mode, `generation_config.max_output_tokens` 32,768 a
+  30-minute slice (changed from 65,536 on 12-10, #3080 review). The 199 slices saved by the pilot, Athens and Alabama
+  runs wrote at most 12,619 output tokens (median 8,506) and no thinking tokens, so 32,768 is 2.6 times the largest.
+- **The cap holds in the worst case.** Before each slice is sent, its worst case (the video at the audio rate and the
+  full output cap, about $0.076 for 30 minutes) is added to what is already committed: real spend on disk, this run's
+  slices, and any request that may have been billed without a reply (a dropped POST that was retried, a timed-out
+  poll), each at its worst case. If the sum would pass the cap, the run stops before sending, keeps the slices already
+  paid for and writes the partial transcript; a rerun reuses them. A batch stops at that meeting.
+- **Pricing.** Rates come from `llm/usage/prices.yaml` only. The Interactions API reports a YouTube URL's input as one
+  `video` count (frames and soundtrack together; no `audio` count in any of the 199 saved replies), and at `fps` 0.05
+  it is nearly all soundtrack, so `video` tokens are priced at the audio rate ($0.50 per million interactive), the
+  upper bound. Text tokens are priced at the text rate ($0.25).
 - **Prompt:** place, date, the roster of a confirmed jurisdiction (only to spell names that are heard), and Jev's
   flagged topics as hints. It asks only for verbatim turns, one per line: slice-relative `MM:SS` | speaker label |
   role (`official`, `staff`, `public` or `unknown`) | name only if heard, with how | text. It asks for no analysis.
@@ -457,7 +468,8 @@ The comparison transcripts are used to:
 - **Stored whole in bronze.** Full names and verbatim text stay there. Before anything is served, residents become
   "First L.", and street addresses, phone numbers and emails are stripped from text (G10). Possible minors and
   individual cases are flagged and suppressed downstream.
-- **Cost:** measured $0.10 interactive for 124 minutes (210,587 in / 33,970 out). Batch would be about half. Whether
+- **Cost:** measured $0.10 interactive for 124 minutes (210,587 in / 33,970 out) at the video rate; $0.15 with input
+  at the audio rate (12-10 correction). Batch would be about half. Whether
   the Batch API accepts YouTube input with `processing.fps` is **unverified**: check it on the pilot's first batch.
 
 ### Pass 2: analysis from the stored transcript (text only, no video)
@@ -474,6 +486,15 @@ The comparison transcripts are used to:
 - **The summary can't contradict the votes.** The `outcome` shown with a summary is derived in code from the `votes`
   array, not taken from the model's prose. A summary that states an outcome different from the derived one fails G13
   and is regenerated once.
+- **The outcome follows the tally (12-10, #3080 review).** When a vote has a tally, passed or failed comes from it
+  (more ayes than nays passes, a tie fails). A stated passed or failed that the tally contradicts is a contradiction:
+  the answer is re-run on Sonnet, and if Sonnet still disagrees the meeting fails the checks and goes to review. A
+  supermajority vote or a chair's tie-break is therefore reviewed, never kept on the model's word. Tabled, continued
+  and withdrawn stand as stated. A vote on an item the answer doesn't list is also a problem. Re-checked offline on the
+  60 saved answers (pilot, Athens, Alabama): none contradicts its tally, so no stored result changes.
+- **Review page names.** In quotes from anyone but officials and staff, a self-introduced full name ("my name is Jane
+  Doe", "I'm Jane Doe", "this is Jane Doe", "Jane Doe, 123 ...") and the turn's heard name become "First L.". Topic
+  chips use the names in `curated_topics.csv`.
 - **Model: Claude Haiku 5.5 (owner, 2026-12-10).** Pass 2 is reading and quoting from text we already hold, which
   Haiku does well and cheaply. A meeting goes to Sonnet 5.5 only when Haiku's answer fails a check made in code: a side
   quote not found in its turn (G7), a summary that contradicts the votes (G13), or JSON that doesn't parse. The pilot
@@ -494,6 +515,12 @@ The comparison transcripts are used to:
 
 **Measured base (12-10):** Pass 1 on the 124-minute Athens meeting used 210,587 input and 33,970 output tokens, for
 $0.1036 interactive. That is about $0.00084 a minute.
+
+**Re-priced from the saved replies (12-10, no new calls):** the pilot, Athens and the 39 Alabama data-center
+meetings (60 meetings, 87.6 hours by their listed lengths, 199 Gemini slices) cost $4.56 in Gemini at the video rate,
+or $6.76 with the video tokens at the audio rate, plus $2.14 in Claude: **$8.90 in all, about $0.10 per video hour**
+($0.077 Gemini, $0.024 Claude), against $6.70 ($0.0765 per hour) at the old pricing. The per-meeting and run estimates
+below were made at the video rate; Gemini's share is about 1.5 times what they show.
 
 **Per meeting** of average length (73.8 minutes, the mean of the 7,666 YouTube meetings since 2025-12-01 that have a
 known length, SQL 12-10):

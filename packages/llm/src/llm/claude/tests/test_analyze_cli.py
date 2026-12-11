@@ -162,3 +162,15 @@ def test_refused_count_sends_nothing(setup):
     setup.mp.setattr(text_client, "guard_prompt_length", refuse)
     seen = fake_calls(setup, [GOOD])
     assert ae.main(setup.args) == 2 and seen == []
+
+
+def test_a_result_against_its_tally_escalates_to_sonnet(setup):
+    # Review finding 4: Haiku says passed on a 2-5 count; the code check catches it and Sonnet re-reads the meeting.
+    wrong = {**GOOD, "votes": [{"item_id": "I1", "turn_id": "T3", "ayes": 2, "nays": 5, "result": "passed"}],
+             "summary": {**GOOD["summary"], "stated_outcomes": []}}
+    seen = fake_calls(setup, [wrong, GOOD])
+    assert ae.main(setup.args) == 0
+    assert seen == ["claude-haiku-5-5", "claude-sonnet-5-5"]
+    r = report(setup)
+    assert "contradicts the tally 2-5" in r["attempts"][0]["escalation_reasons"][0]
+    assert r["outcomes"] == {"I1": "passed"} and r["outcome_notes"] == []

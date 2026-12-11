@@ -9,13 +9,19 @@ The checks are made in code, never by asking a model:
 
 - **Quotes (G7).** Every for / against / asked_question side carries a verbatim quote and the ``turn_id`` it came from.
   A side whose quote is not in that turn, or whose speaker is not that turn's speaker, is dropped.
-- **Outcome from votes (G13).** Each item's outcome is derived here from its vote (tally first, then the stated
-  result), not taken from the summary's prose. The summary lists the outcome it states for each item it mentions; a
-  stated outcome that differs from the derived one is a contradiction.
+- **Outcome from votes (G13).** Each item's outcome is derived here from its vote, not taken from the summary's
+  prose. When the vote has a tally, a passed or failed result comes from the tally (more ayes than nays passes); a
+  stated passed or failed result that the tally contradicts is a contradiction. Tabled, continued and withdrawn are
+  kept as stated (the tally is then on the motion to table, continue or withdraw), and a result that is unclear or
+  missing is filled from the tally. A vote on an item the answer doesn't list is a problem. The summary lists the
+  outcome it states for each item it mentions; a stated outcome that differs from the derived one is a
+  contradiction.
 - **Required summary.** A title and text, both non-empty.
 
 ``needs_escalation`` says whether a Haiku answer must be re-run on Sonnet: unparseable JSON, a missing summary, any
-contradiction, or more than one in five quoted sides dropped.
+contradiction (a result against its tally, a vote on an unlisted item, or a summary against the votes), or more than
+one in five quoted sides dropped. A supermajority vote or a chair's tie-break that a plain count misreads therefore
+fails the checks and is left for review rather than kept on the model's word.
 
 Full names stay in bronze and the cache; served data applies "First L." (AGENTS.md "Privacy and data ethics").
 """
@@ -32,11 +38,6 @@ PROMPT_VERSION = "pass2-v1"
 DEFAULT_MODEL = "claude-haiku-5-5"
 ESCALATION_MODEL = "claude-sonnet-5-5"
 
-# USD per 1M tokens, prompts up to 100k tokens (llm/usage/prices.yaml, read 2026-11-24 and 2026-12-10).
-PRICES = {
-    "claude-haiku-5-5": {"interactive": (0.10, 0.50), "batch": (0.05, 0.25)},
-    "claude-sonnet-5-5": {"interactive": (2.00, 10.00), "batch": (1.00, 5.00)},
-}
 #: Output cap per call, thinking included. The cost cap is checked against this, so the estimate is a true upper
 #: bound; an answer cut off here fails the checks and escalates.
 MAX_OUTPUT_TOKENS = 16_000
@@ -212,10 +213,14 @@ def flagged_turns(data: dict[str, Any]) -> dict[str, str]:
 
 
 def same_speaker(label: Any, speaker: str) -> bool:
-    """``label`` names ``speaker``'s speaker number. The model writes the label several ways for ``s2:S8``: in full,
-    bare (``S8``), with the transcript's role tag copied in (``S8 (public; Ken Austin)``), or with the wrong slice
-    (``s1:S8``) (pilot 12-10). Only the speaker number is compared: the cited turn pins the slice, the quote must be in
-    that turn, and the stored label is the turn's own, so a slip in the echo can't move a quote to someone else."""
+    """True when ``label`` and ``speaker`` have the same speaker number (``S8``), whatever slice prefix either has.
+
+    This is not a full identity check: ``s1:S8`` and ``s2:S8`` are different voices (labels are per slice) yet both
+    pass. The model writes the label for ``s2:S8`` several ways: in full, bare (``S8``), with the transcript's role tag
+    copied in (``S8 (public; Ken Austin)``), or with the wrong slice (``s1:S8``) (pilot 12-10), so only the number is
+    compared. What keeps a quote on the right person is the rest of ``check_sides``: the cited turn fixes the slice,
+    the quote must be in that turn (or the same speaker's neighbour), and the stored label is replaced by that turn's
+    own."""
     label = re.sub(r"\s*\(.*\)\s*$", "", str(label or "")).strip()
     return bool(label) and label.rsplit(":", 1)[-1] == speaker.rsplit(":", 1)[-1]
 
@@ -314,11 +319,14 @@ def canonical_outcome(value: Any) -> str | None:
 
 
 def derive_outcome(vote: dict[str, Any]) -> tuple[str, str | None]:
-    """The item's outcome from its vote, and a note when the stated result and the count disagree.
+    """The item's outcome from its vote, and a problem when the stated result contradicts the tally.
 
-    The stated result wins: a motion to table can carry 5-0, and a rezoning that needs two thirds fails at 4-3, so the
-    count alone can't name the outcome. The count decides only when the result is unclear or missing. A passed or
-    failed result that the count contradicts is kept, with a note for review."""
+    With a tally (ayes and nays, not both zero), passed or failed comes from the tally: more ayes than nays passes, a
+    tie fails. A stated passed or failed that the tally contradicts returns the tally's outcome and a problem, which
+    escalates the answer (a rezoning that needs two thirds and fails 4-3 is such a case: the checks can't tell it from
+    a misread, so it goes to Sonnet and, if it still disagrees, to review). Tabled, continued and withdrawn are kept:
+    the tally is then the vote on that motion (a motion to table carries 5-0). Without a tally the stated result is
+    kept, and an unclear or missing result stays unclear."""
     result = canonical_outcome(vote.get("result")) or "unclear"
     ayes, nays = vote.get("ayes"), vote.get("nays")
     has_count = (
@@ -334,25 +342,33 @@ def derive_outcome(vote: dict[str, Any]) -> tuple[str, str | None]:
         return from_count, None
     if result in ("passed", "failed") and result != from_count:
         return (
-            result,
-            f"stated result {result!r} differs from the count {ayes}-{nays} (supermajority or tie-break?)",
+            from_count,
+            f"stated result {result!r} contradicts the tally {ayes}-{nays} (supermajority or tie-break?)",
         )
     return result, None
 
 
 def derive_outcomes(data: dict[str, Any]) -> tuple[dict[str, str], list[str]]:
-    """item_id -> derived outcome for every item; items with no vote are no_vote. Returns notes on disagreements."""
+    """item_id -> derived outcome for every listed item; items with no vote are no_vote.
+
+    Also returns the problems: a result that contradicts its tally, and a vote on an item the answer doesn't list
+    (it is left out of the outcomes, so a summary claim about it is caught as an unknown item)."""
     outcomes = {
         str(i.get("item_id")): "no_vote"
         for i in _as_list(data.get("items"))
         if isinstance(i, dict)
     }
+    listed = set(outcomes)
     notes = []
     for vote in _as_list(data.get("votes")):
         if not isinstance(vote, dict):
             continue
+        item = str(vote.get("item_id"))
+        if item not in listed:
+            notes.append(f"vote on {item}, which is not in items")
+            continue
         outcome, note = derive_outcome(vote)
-        outcomes[str(vote.get("item_id"))] = outcome
+        outcomes[item] = outcome
         if note:
             notes.append(f"{vote.get('item_id')}: {note}")
     return outcomes, notes
@@ -402,6 +418,7 @@ class Pass2Check:
     sides_kept: list[dict[str, Any]] = field(default_factory=list)
     sides_dropped: list[dict[str, Any]] = field(default_factory=list)
     outcomes: dict[str, str] = field(default_factory=dict)
+    #: Problems with the votes: a result that contradicts its tally, a vote on an unlisted item. Each escalates.
     outcome_notes: list[str] = field(default_factory=list)
     summary_problems: list[str] = field(default_factory=list)
     parse_error: str | None = None
@@ -422,7 +439,7 @@ class Pass2Check:
         """Reasons to re-run on Sonnet; empty when the answer is usable."""
         if not self.parsed:
             return [f"reply is not usable JSON: {self.parse_error}"]
-        reasons = list(self.summary_problems)
+        reasons = list(self.outcome_notes) + list(self.summary_problems)
         if self.dropped_share > MAX_DROPPED_SHARE:
             reasons.append(
                 f"{len(self.quoted_dropped)} of the quoted sides failed the quote check ({self.dropped_share:.0%})"
@@ -460,13 +477,26 @@ def check_answer(
     )
 
 
+def rates(model: str, mode: str = "interactive") -> tuple[float, float]:
+    """(input, output) USD per 1M tokens for ``model`` from ``llm/usage/prices.yaml``, the one place prices live.
+
+    These are the rates for prompts up to 100k tokens; ``run_analyze`` refuses longer prompts. Raises when the model
+    has no sourced price: a paid run never guesses one."""
+    from llm.usage.prices import load_prices, model_price
+
+    price = model_price(model, mode, load_prices())
+    if price is None:
+        raise RuntimeError(f"prices.yaml has no sourced {mode} price for {model}")
+    return float(price["input_usd_per_1m"]), float(price["output_usd_per_1m"])
+
+
 def estimate_usd(
     model: str,
     input_tokens: int,
     mode: str = "interactive",
     output_tokens: int = MAX_OUTPUT_TOKENS,
 ) -> float:
-    rate_in, rate_out = PRICES[model][mode]
+    rate_in, rate_out = rates(model, mode)
     return round(input_tokens * rate_in / 1e6 + output_tokens * rate_out / 1e6, 5)
 
 
@@ -478,7 +508,7 @@ def cost_usd(model: str, usage: Any, mode: str = "interactive") -> float | None:
         or usage.output_token_count is None
     ):
         return None
-    rate_in, rate_out = PRICES[model][mode]
+    rate_in, rate_out = rates(model, mode)
     return round(
         usage.input_token_count * rate_in / 1e6
         + usage.output_token_count * rate_out / 1e6,

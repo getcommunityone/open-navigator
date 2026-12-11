@@ -123,7 +123,7 @@ def test_quote_match_ignores_case_and_punctuation():
     assert len(kept) == 1 and dropped == []
 
 
-def test_stated_result_wins_and_count_fills_unclear():
+def test_tally_decides_passed_or_failed_and_other_results_stand():
     # a carried motion to table is tabled, not passed
     assert p2.derive_outcome({"ayes": 5, "nays": 0, "result": "tabled"}) == (
         "tabled",
@@ -133,9 +133,10 @@ def test_stated_result_wins_and_count_fills_unclear():
         "withdrawn",
         None,
     )
-    # a two-thirds rezoning that fails 4-3: the chair's declaration stands, with a note
+    # a stated result the tally contradicts: the tally's outcome, and a problem (a two-thirds rezoning that fails 4-3
+    # can't be told from a misread by code, so it escalates and, if it still disagrees, goes to review)
     outcome, note = p2.derive_outcome({"ayes": 4, "nays": 3, "result": "failed"})
-    assert outcome == "failed" and "differs from the count" in note
+    assert outcome == "passed" and "contradicts the tally 4-3" in note
     # the count decides only when the result is unclear
     assert p2.derive_outcome({"ayes": 2, "nays": 4, "result": "unclear"}) == (
         "failed",
@@ -326,3 +327,68 @@ def test_label_with_role_tag_or_wrong_slice_is_read_by_speaker_number():
         assert kept[0]["speaker_label"] == "s3:S1" and kept[0]["label_written"] == written
     _, dropped = p2.check_sides({"sides": [_side("S2 (official)", "T1", "you don't get a slap on the wrist")]}, SPLIT, SLUGS)
     assert dropped[0]["reason"] == "speaker is not the speaker of that turn"
+
+
+# Review finding 4: the outcome is checked against the tally, independently of what the model says happened.
+
+
+def _vote_answer(ayes, nays, result, stated=None):
+    summary = {
+        "title": "Council votes on data center resolution",
+        "text": "The council voted on Resolution 2026-14.",
+        "stated_outcomes": [] if stated is None else [{"item_id": "I1", "outcome": stated}],
+    }
+    votes = [{"item_id": "I1", "turn_id": "T3", "ayes": ayes, "nays": nays, "result": result}]
+    return answer(summary=summary, votes=votes)
+
+
+def test_passed_on_a_losing_tally_escalates():
+    check = p2.check_answer(_vote_answer(2, 5, "passed"), TURNS, SLUGS)
+    assert check.outcomes == {"I1": "failed"}
+    reasons = check.needs_escalation()
+    assert len(reasons) == 1 and "contradicts the tally 2-5" in reasons[0]
+
+
+def test_passed_on_a_winning_tally_is_fine():
+    check = p2.check_answer(_vote_answer(5, 2, "passed", stated="passed"), TURNS, SLUGS)
+    assert check.outcomes == {"I1": "passed"} and check.needs_escalation() == []
+
+
+def test_without_a_tally_the_stated_result_is_kept():
+    for result in ("passed", "failed", "tabled"):
+        check = p2.check_answer(_vote_answer(None, None, result), TURNS, SLUGS)
+        assert check.outcomes == {"I1": result} and check.needs_escalation() == []
+
+
+def test_summary_echoing_the_contradicted_result_is_also_caught():
+    reasons = p2.check_answer(_vote_answer(2, 5, "passed", stated="passed"), TURNS, SLUGS).needs_escalation()
+    assert any("contradicts the tally" in r for r in reasons)
+    assert any("summary says I1 'passed', votes give 'failed'" in r for r in reasons)
+
+
+def test_a_vote_on_an_unlisted_item_is_a_problem_not_an_outcome():
+    data = json.loads(answer(votes=[
+        {"item_id": "I1", "turn_id": "T3", "ayes": 5, "nays": 1, "result": "passed"},
+        {"item_id": "I9", "turn_id": "T3", "ayes": 5, "nays": 0, "result": "passed"},
+    ]))
+    outcomes, notes = p2.derive_outcomes(data)
+    assert outcomes == {"I1": "passed"}
+    assert notes == ["vote on I9, which is not in items"]
+    check = p2.check_answer(json.dumps(data), TURNS, SLUGS)
+    assert check.needs_escalation() == ["vote on I9, which is not in items"]
+
+
+def test_prices_come_from_prices_yaml():
+    from llm.usage.prices import load_prices
+
+    for model in (p2.DEFAULT_MODEL, p2.ESCALATION_MODEL):
+        entry = load_prices()["models"][model]["interactive"]
+        assert p2.rates(model) == (entry["input_usd_per_1m"], entry["output_usd_per_1m"])
+    assert not hasattr(p2, "PRICES")
+
+
+def test_same_speaker_compares_only_the_speaker_number():
+    assert p2.same_speaker("S8 (public; Ken Austin)", "s2:S8")
+    assert p2.same_speaker("s1:S8", "s2:S8")  # a different slice's S8 passes here; check_sides pins the turn
+    assert not p2.same_speaker("s2:S9", "s2:S8")
+    assert not p2.same_speaker("", "s2:S8")

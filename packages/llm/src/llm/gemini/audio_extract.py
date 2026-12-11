@@ -16,7 +16,7 @@ Subcommands:
     python -m llm.gemini.audio_extract smoke --video-id eNWbpVhnGDk --cap-usd 0.50
 
 ``smoke`` sends one interactive request through the Interactions API in background mode and polls it, so a long
-meeting doesn't depend on one connection staying open (a synchronous 92-minute request was cut off on 2026-12-10). It refuses to run when the estimate is over ``--cap-usd``, tries the keys
+meeting doesn't depend on one connection staying open (a synchronous 92-minute request was cut off on 2026-12-10). It refuses to run when the worst case (the video at the audio rate and the full output cap) is over ``--cap-usd``, tries the keys
 ``GEMINI_API_KEY_1..7`` in order (an out-of-credit key answers 402 and is not charged), saves the raw reply and the
 parsed JSON under ``data/cache/gemini_audio/<video_id>/``, logs usage with ``llm.usage.calls.record_llm_call`` and
 prints tokens, cost and the checks. ``transcribe`` writes the verbatim turns in 30-minute slices, ``compare`` snaps
@@ -35,7 +35,7 @@ import os
 import re
 import sys
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -48,18 +48,95 @@ MODEL = "gemini-3.1-flash-lite"
 PROMPT_VERSION = "audio-v1"
 INTERACTIONS_URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
 
-# Verified 2026-12-10 (aistudio.google.com/docs/pricing): USD per 1M tokens. A YouTube URL is billed as the "video"
-# modality, at the text / image / video rate.
 FPS = 0.05
-VIDEO_TOKENS_PER_SECOND = 29  # measured: 1,699 tokens for 60 s at fps 0.05 (2026-12-10)
-PRICES = {
-    "interactive": {"video_in": 0.25, "text_in": 0.25, "out": 1.50},
-    "batch": {"video_in": 0.125, "text_in": 0.125, "out": 0.75},
-}
+# Measured: 1,699 tokens for 60 s at fps 0.05 (2026-12-10); every full 30-minute slice of the Alabama run reported
+# exactly 50,941 video tokens (28.3 a second), so 29 is an upper bound for the input of a slice.
+VIDEO_TOKENS_PER_SECOND = 29
 # Output per audio-hour is not measured yet; the pasted plan assumed 21k. Estimate high until the smoke test measures it.
 EST_OUTPUT_TOKENS_PER_HOUR = 30_000
 EST_PROMPT_TOKENS = 2_500
 MAX_SLICE_SECONDS = int(2.5 * 3600)
+#: Prompt tokens a transcribe slice may use on top of the video (the saved replies show at most 228).
+SLICE_PROMPT_TOKENS_MAX = 1_000
+#: The output cap a transcribe slice is sent with, per hour of slice. The 199 slices saved by the pilot, Athens and
+#: Alabama runs (12-10, 30-minute slices) wrote at most 12,619 output tokens (median 8,506) and no thinking tokens, so
+#: 32,768 for 30 minutes is 2.6 times the largest seen. The cost cap is checked against this, so it is the worst case.
+SLICE_OUTPUT_TOKENS_PER_HOUR = 65_536
+SLICE_OUTPUT_TOKENS_MIN, SLICE_OUTPUT_TOKENS_MAX = 8_192, 65_536
+
+#: Which prices.yaml rate each input modality the usage block reports is priced at. The Interactions API reports a
+#: YouTube URL's tokens as one "video" count, frames and soundtrack together (12-10: 8.8M "video" and 43k "text"
+#: tokens over 199 slices, never an "audio" count), and at fps 0.05 nearly all of it is the soundtrack. It can't be
+#: split, so "video" is priced at the audio rate: an upper bound, which is what a cap needs. Any modality not listed
+#: here is priced at the audio rate too.
+MODALITY_RATE = {
+    "text": "input_usd_per_1m",
+    "image": "input_usd_per_1m",
+    "video": "audio_input_usd_per_1m",
+    "audio": "audio_input_usd_per_1m",
+}
+
+
+def gemini_rates(mode: str = "interactive") -> dict[str, float]:
+    """USD per 1M tokens for :data:`MODEL` from ``llm/usage/prices.yaml``, the one place prices live:
+    ``input_usd_per_1m`` (text, image), ``audio_input_usd_per_1m`` and ``output_usd_per_1m``.
+
+    Raises when the entry is missing, unsourced or has no audio rate: a paid run never guesses a price."""
+    from llm.usage.prices import load_prices, model_price
+
+    rates = model_price(MODEL, mode, load_prices())
+    needed = ("input_usd_per_1m", "audio_input_usd_per_1m", "output_usd_per_1m")
+    if rates is None or not all(
+        isinstance(rates.get(k), (int, float)) and rates[k] > 0 for k in needed
+    ):
+        raise RuntimeError(
+            f"prices.yaml has no sourced {mode} price with {', '.join(needed)} for {MODEL}"
+        )
+    return {k: float(rates[k]) for k in needed}
+
+
+def gemini_usage_cost(usage: dict[str, Any], mode: str = "interactive") -> float:
+    """Dollars for one Gemini interaction from its ``usage`` block.
+
+    Each input modality in ``input_tokens_by_modality`` is priced at its :data:`MODALITY_RATE`; input the breakdown
+    doesn't cover (or all of it, when there is no breakdown) at the audio rate. Cached tokens are charged in full (the
+    model has no cached rate in prices.yaml), and thinking tokens at the output rate. Unrounded."""
+    rates = gemini_rates(mode)
+    total_in = int(usage.get("total_input_tokens") or 0)
+    cost = 0.0
+    covered = 0
+    for row in usage.get("input_tokens_by_modality") or []:
+        if not isinstance(row, dict):
+            continue
+        tokens = int(row.get("tokens") or 0)
+        rate = MODALITY_RATE.get(
+            str(row.get("modality") or "").lower(), "audio_input_usd_per_1m"
+        )
+        cost += tokens * rates[rate] / 1e6
+        covered += tokens
+    cost += max(total_in - covered, 0) * rates["audio_input_usd_per_1m"] / 1e6
+    out = int(usage.get("total_output_tokens") or 0) + int(
+        usage.get("total_thought_tokens") or 0
+    )
+    return cost + out * rates["output_usd_per_1m"] / 1e6
+
+
+def slice_max_output_tokens(slice_seconds: int) -> int:
+    """The ``max_output_tokens`` a transcribe slice of this length is sent with (see SLICE_OUTPUT_TOKENS_PER_HOUR)."""
+    tokens = int(slice_seconds * SLICE_OUTPUT_TOKENS_PER_HOUR / 3600)
+    return max(SLICE_OUTPUT_TOKENS_MIN, min(SLICE_OUTPUT_TOKENS_MAX, tokens))
+
+
+def slice_worst_usd(slice_seconds: int, max_output_tokens: int, mode: str = "interactive") -> float:
+    """The most one transcribe slice can cost: its video at the audio rate, the longest prompt, and the full output
+    cap. The cap check adds this before each request, so the cap holds even when every slice writes to the limit."""
+    rates = gemini_rates(mode)
+    return (
+        (slice_seconds * VIDEO_TOKENS_PER_SECOND + SLICE_PROMPT_TOKENS_MAX)
+        * rates["audio_input_usd_per_1m"]
+        / 1e6
+        + max_output_tokens * rates["output_usd_per_1m"] / 1e6
+    )
 
 REQUIRED_KEYS = (
     "summary",
@@ -194,11 +271,13 @@ Return ONLY one JSON object, no markdown fences, with exactly these keys:
 
 
 def estimate_cost(seconds: float, mode: str = "interactive") -> float:
-    p = PRICES[mode]
+    """The expected cost of a meeting of this length (video at the audio rate, the measured output rate). An
+    estimate for planning only: the cap is enforced per request against :func:`slice_worst_usd`."""
+    p = gemini_rates(mode)
     hours = seconds / 3600
-    audio = seconds * VIDEO_TOKENS_PER_SECOND * p["video_in"] / 1e6
-    text = EST_PROMPT_TOKENS * p["text_in"] / 1e6
-    out = hours * EST_OUTPUT_TOKENS_PER_HOUR * p["out"] / 1e6
+    audio = seconds * VIDEO_TOKENS_PER_SECOND * p["audio_input_usd_per_1m"] / 1e6
+    text = EST_PROMPT_TOKENS * p["input_usd_per_1m"] / 1e6
+    out = hours * EST_OUTPUT_TOKENS_PER_HOUR * p["output_usd_per_1m"] / 1e6
     return round(audio + text + out, 4)
 
 
@@ -299,18 +378,6 @@ def run_smoke(ns: argparse.Namespace) -> int:
         )
         return 2
     est = estimate_cost(seconds, "interactive")
-    logger.info(
-        "Estimate for {:.0f} min at interactive prices: ${:.3f} (cap ${:.2f})",
-        ns.minutes,
-        est,
-        ns.cap_usd,
-    )
-    if est > ns.cap_usd:
-        logger.error(
-            "Estimate ${:.3f} is over the cap ${:.2f}; not sending", est, ns.cap_usd
-        )
-        return 2
-
     prompt = build_prompt(
         place=ns.place,
         state=ns.state,
@@ -318,9 +385,32 @@ def run_smoke(ns: argparse.Namespace) -> int:
         roster=ns.roster or [],
         jev_hints=ns.jev_hint or [],
     )
+    # The worst case, not the estimate, must fit under the cap: the whole video at the audio rate, the prompt (a
+    # token is never shorter than two characters of English) and the output cap the request is sent with.
+    rates = gemini_rates("interactive")
+    worst = (
+        (seconds * VIDEO_TOKENS_PER_SECOND + max(EST_PROMPT_TOKENS, len(prompt) // 2))
+        * rates["audio_input_usd_per_1m"]
+        / 1e6
+        + SLICE_OUTPUT_TOKENS_MAX * rates["output_usd_per_1m"] / 1e6
+    )
+    logger.info(
+        "Estimate for {:.0f} min at interactive prices: ${:.3f}, worst case ${:.3f} (cap ${:.2f})",
+        ns.minutes,
+        est,
+        worst,
+        ns.cap_usd,
+    )
+    if worst > ns.cap_usd:
+        logger.error(
+            "Worst case ${:.3f} is over the cap ${:.2f}; not sending", worst, ns.cap_usd
+        )
+        return 2
+
     body = {
         "model": MODEL,
         "background": True,
+        "generation_config": {"max_output_tokens": SLICE_OUTPUT_TOKENS_MAX},
         "input": [
             {
                 "type": "video",
@@ -402,14 +492,16 @@ def run_smoke(ns: argparse.Namespace) -> int:
     think_tok = _first_int(
         usage, "total_thought_tokens", "thoughtsTokenCount", "thoughts_token_count"
     )
-    p = PRICES["interactive"]
     cost = None
     if in_tok is not None and out_tok is not None:
-        cost = round(
-            in_tok * p["video_in"] / 1e6
-            + (out_tok + (think_tok or 0)) * p["out"] / 1e6,
-            4,
-        )
+        block = raw.get("usage") if isinstance(raw, dict) else None
+        if not isinstance(block, dict) or "total_input_tokens" not in block:
+            block = {
+                "total_input_tokens": in_tok,
+                "total_output_tokens": out_tok,
+                "total_thought_tokens": think_tok or 0,
+            }
+        cost = round(gemini_usage_cost(block), 4)
     try:
         from llm.usage.calls import LLMCallUsage, record_llm_call
 
@@ -442,7 +534,8 @@ def run_smoke(ns: argparse.Namespace) -> int:
         "input_tokens": in_tok,
         "output_tokens": out_tok,
         "thinking_tokens": think_tok,
-        "cost_usd_audio_rate": cost,
+        "cost_usd": cost,
+        "cost_basis": "per input modality from prices.yaml; video tokens at the audio rate",
         "latency_seconds": round(latency or 0, 1),
         "usage_raw": usage,
         "problems": problems,
@@ -465,16 +558,25 @@ def run_smoke(ns: argparse.Namespace) -> int:
     return 0
 
 
-def _http(method: str, url: str, *, tries: int = 4, **kw: Any) -> httpx.Response:
+def _http(
+    method: str,
+    url: str,
+    *,
+    tries: int = 4,
+    before_retry: Callable[[], bool] | None = None,
+    **kw: Any,
+) -> httpx.Response:
     """One HTTP call to Gemini, retried with backoff when the connection drops (5, 15, 45 s).
 
     A dropped POST may already have started the interaction, so a retry can pay for one slice twice; that is the
-    price of not losing the run (Birmingham, 12-10: the connection closed mid-reply on slice 4)."""
+    price of not losing the run (Birmingham, 12-10: the connection closed mid-reply on slice 4). ``before_retry`` is
+    asked before each retry and the error is raised when it says no: ``run_transcribe`` uses it to count the dropped
+    request at its worst case and to stop when another would not fit under the cap."""
     for attempt in range(1, tries + 1):
         try:
             return httpx.request(method, url, **kw)
         except httpx.TransportError as err:
-            if attempt == tries:
+            if attempt == tries or (before_retry is not None and not before_retry()):
                 raise
             wait = 5 * 3 ** (attempt - 1)
             logger.warning(
@@ -756,20 +858,34 @@ def video_ended_before(
 
 
 def run_transcribe(ns: argparse.Namespace) -> int:
-    """Pass A: the whole meeting as verbatim turns, in slices (pay once; analysis reads this text later)."""
+    """Pass A: the whole meeting as verbatim turns, in slices (pay once; analysis reads this text later).
+
+    The cap holds in the worst case. Before each slice is sent, its worst case (:func:`slice_worst_usd`: the video at
+    the audio rate and the full output cap) is added to what is already committed: ``ns.spent_before_usd`` (real spend
+    the caller counts against the same cap, e.g. a batch's ``spent_on_disk``), the real cost of this run's slices, and
+    every request sent without a reply yet, or dropped and retried, at its own worst case. If the sum would pass
+    ``--cap-usd`` the run stops before sending. ``ns.unconfirmed_usd`` is left holding the requests that may have
+    been billed but returned no usage, so a batch keeps counting them.
+
+    Exit codes: 0 the whole meeting; 1 a slice was refused (HTTP error); 2 nothing sent (no key); 4 stopped at the cap.
+    On 4 the slices already paid for are saved, the partial transcript is written, and a rerun reuses them."""
     seconds = int(ns.minutes * 60)
     slice_len = int(ns.slice_minutes * 60)
-    p = PRICES["interactive"]
-    est = (
-        seconds * VIDEO_TOKENS_PER_SECOND * p["video_in"] / 1e6
-        + (seconds / 3600) * 40_000 * p["out"] / 1e6
-    )
+    max_out = slice_max_output_tokens(slice_len)
+    spent_before = float(getattr(ns, "spent_before_usd", 0.0) or 0.0)
+    ns.unconfirmed_usd = 0.0
+    est = estimate_cost(seconds)
     logger.info(
-        "Estimate for {:.0f} min: ${:.3f} (cap ${:.2f})", ns.minutes, est, ns.cap_usd
+        "Estimate for {:.0f} min: ${:.3f}; worst case ${:.3f} a {}-min slice at {:,} output tokens "
+        "(cap ${:.2f}, ${:.4f} already spent)",
+        ns.minutes,
+        est,
+        slice_worst_usd(slice_len, max_out),
+        slice_len // 60,
+        max_out,
+        ns.cap_usd,
+        spent_before,
     )
-    if est > ns.cap_usd:
-        logger.error("Estimate over the cap; not sending")
-        return 2
     keys = dict(_api_keys())
     key = keys.get(ns.key)
     if not key:
@@ -779,6 +895,12 @@ def run_transcribe(ns: argparse.Namespace) -> int:
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     lines: list[str] = []
     tot_in = tot_out = 0
+    run_cost = 0.0
+    stopped_at = None
+
+    def committed() -> float:
+        return spent_before + run_cost + ns.unconfirmed_usd
+
     for start in range(0, seconds, slice_len):
         end = min(start + slice_len, seconds)
         prompt = TRANSCRIBE_PROMPT.format(
@@ -791,7 +913,7 @@ def run_transcribe(ns: argparse.Namespace) -> int:
         body = {
             "model": MODEL,
             "background": True,
-            "generation_config": {"max_output_tokens": 65536},
+            "generation_config": {"max_output_tokens": max_out},
             "input": [
                 {
                     "type": "video",
@@ -811,14 +933,39 @@ def run_transcribe(ns: argparse.Namespace) -> int:
             raw = reused
             logger.info("slice {}-{}s: reusing the reply already paid for", start, end)
         else:
+            worst = slice_worst_usd(end - start, max_out)
+            if committed() + worst > ns.cap_usd:
+                logger.warning(
+                    "Stopping before slice {}-{}s: ${:.4f} committed, its worst case ${:.4f} would pass the ${:.2f} cap",
+                    start,
+                    end,
+                    committed(),
+                    worst,
+                    ns.cap_usd,
+                )
+                stopped_at = start
+                break
+
+            def reserve_retry(worst: float = worst) -> bool:
+                # The dropped request may have been billed: it stays counted at its worst case, and the retry
+                # goes only if one more fits.
+                if committed() + worst > ns.cap_usd:
+                    logger.warning("Not retrying: another request would pass the cap")
+                    return False
+                ns.unconfirmed_usd += worst
+                return True
+
+            ns.unconfirmed_usd += worst
             r = _http(
                 "POST",
                 INTERACTIONS_URL,
                 headers={"x-goog-api-key": key, "Content-Type": "application/json"},
                 json=body,
                 timeout=120,
+                before_retry=reserve_retry,
             )
             if r.status_code != 200:
+                ns.unconfirmed_usd -= worst  # refused, so not started and not billed
                 logger.error(
                     "slice {}-{}: HTTP {}: {}", start, end, r.status_code, r.text[:400]
                 )
@@ -826,6 +973,7 @@ def run_transcribe(ns: argparse.Namespace) -> int:
             try:
                 raw = _poll(r.json(), key, out_dir / f"transcribe-{stamp}-poll.json")
             except RuntimeError as err:
+                # The interaction may still be billed: its worst case stays in ns.unconfirmed_usd.
                 if not video_ended_before(start, end, seconds, lines):
                     raise
                 # The length is estimated from the captions plus a margin, so the last slice can start at or just
@@ -839,15 +987,35 @@ def run_transcribe(ns: argparse.Namespace) -> int:
                     last_turn_second(lines),
                 )
                 break
+            usage = raw.get("usage") or {}
+            cost = gemini_usage_cost(usage)
+            ns.unconfirmed_usd -= worst
+            run_cost += cost
+            if cost > worst:
+                logger.warning(
+                    "slice {}-{}s cost ${:.4f}, over its worst case ${:.4f}: check VIDEO_TOKENS_PER_SECOND",
+                    start,
+                    end,
+                    cost,
+                    worst,
+                )
         (out_dir / f"transcribe-{stamp}-{start:05d}-raw.json").write_text(
             json.dumps(raw, indent=1)
         )
         text = _find_text(raw)
         u = (raw.get("usage") or {}) if reused is None else {}
         tot_in += int(u.get("total_input_tokens") or 0)
-        tot_out += int(u.get("total_output_tokens") or 0) + int(
+        slice_out = int(u.get("total_output_tokens") or 0) + int(
             u.get("total_thought_tokens") or 0
         )
+        tot_out += slice_out
+        if slice_out >= max_out:
+            logger.warning(
+                "slice {}-{}s wrote {:,} tokens, the output cap: its transcript may be cut short",
+                start,
+                end,
+                slice_out,
+            )
         n = sum(1 for ln in text.splitlines() if ln.count("|") >= 4)
         logger.info(
             "slice {}-{}s: {} turns, in={} out={}",
@@ -862,7 +1030,7 @@ def run_transcribe(ns: argparse.Namespace) -> int:
                 text, start, slice_no=start // slice_len + 1, slice_len=slice_len
             )
         )
-    cost = round(tot_in * p["video_in"] / 1e6 + tot_out * p["out"] / 1e6, 4)
+    cost = round(run_cost, 4)
     (out_dir / f"transcribe-{stamp}.txt").write_text("\n".join(lines))
     try:
         from llm.usage.calls import LLMCallUsage, record_llm_call
@@ -871,7 +1039,8 @@ def run_transcribe(ns: argparse.Namespace) -> int:
             provider="gemini",
             model=MODEL,
             usage=LLMCallUsage(input_token_count=tot_in, output_token_count=tot_out),
-            is_ok=True,
+            is_ok=stopped_at is None,
+            error_type=None if stopped_at is None else "stopped_at_cap",
             api_mode="interactive",
             stage="audio_transcribe",
             video_id=ns.video_id,
@@ -886,11 +1055,13 @@ def run_transcribe(ns: argparse.Namespace) -> int:
         "input_tokens": tot_in,
         "output_tokens": tot_out,
         "cost_usd": cost,
+        "complete": stopped_at is None,
+        "stopped_at_cap_before_second": stopped_at,
         "file": str(out_dir / f"transcribe-{stamp}.txt"),
     }
     (out_dir / f"transcribe-{stamp}.json").write_text(json.dumps(ns.result, indent=1))
     print(json.dumps(ns.result, indent=1))
-    return 0
+    return 0 if stopped_at is None else 4
 
 
 def run_restitch(ns: argparse.Namespace) -> int:
@@ -929,9 +1100,9 @@ def run_restitch(ns: argparse.Namespace) -> int:
 
 def spent_on_disk(video_ids: Sequence[str]) -> float:
     """Dollars already paid for these videos, from the saved replies. Each Gemini interaction is counted once (a
-    reused slice is saved again under a new stamp with the same id), and each Pass 2 report's Claude cost once
-    (``recheck`` reports pay nothing and are skipped)."""
-    p = PRICES["interactive"]
+    reused slice is saved again under a new stamp with the same id), priced per input modality by
+    :func:`gemini_usage_cost`, and each Pass 2 report's Claude cost once (``recheck`` reports pay nothing and are
+    skipped)."""
     seen: set[str] = set()
     total = 0.0
     for vid in video_ids:
@@ -945,16 +1116,7 @@ def spent_on_disk(video_ids: Sequence[str]) -> float:
             if key in seen:
                 continue
             seen.add(key)
-            u = raw.get("usage") or {}
-            total += int(u.get("total_input_tokens") or 0) * p["video_in"] / 1e6
-            total += (
-                (
-                    int(u.get("total_output_tokens") or 0)
-                    + int(u.get("total_thought_tokens") or 0)
-                )
-                * p["out"]
-                / 1e6
-            )
+            total += gemini_usage_cost(raw.get("usage") or {})
         for f in out_dir.glob("pass2-*-report.json"):
             try:
                 rep = json.loads(f.read_text())
@@ -968,9 +1130,11 @@ def spent_on_disk(video_ids: Sequence[str]) -> float:
 def run_batch(ns: argparse.Namespace) -> int:
     """Run transcribe, compare and analyze for each meeting in a JSON list, stopping before the total passes the cap.
 
-    Each meeting is ``{"video_id", "place", "state", "date", "minutes"}``. Before a meeting starts, its worst case
-    (Gemini estimate plus Haiku and a Sonnet re-run at the output cap) must fit in what is left of ``--cap-usd``;
-    otherwise the run stops there. A meeting whose transcript fails the caption check is still analysed and marked, so
+    Each meeting is ``{"video_id", "place", "state", "date", "minutes"}``. Before a meeting starts, its Gemini
+    estimate plus the Claude worst case (Haiku and a Sonnet re-run at the output cap) must fit in what is left of
+    ``--cap-usd``; otherwise the run stops there. The cap itself is held per request: ``run_transcribe`` checks each
+    slice's worst case against the batch's real spend on disk plus any request that may have been billed without a
+    reply, and ``run_analyze`` gets only what is left. A meeting stopped at the cap stops the batch. A meeting whose transcript fails the caption check is still analysed and marked, so
     the result can be looked at. Progress is written to ``--out`` after every meeting, so a stopped run loses nothing.
     """
     from llm.claude import meeting_pass2 as p2
@@ -988,25 +1152,29 @@ def run_batch(ns: argparse.Namespace) -> int:
     # failed has paid slices but a $0 row, and a rerun that reuses slices adds nothing for them (pilot 12-10: the
     # rows said $2.48, the replies $2.84).
     spent = spent_on_disk(ids)
-    p = PRICES["interactive"]
+    # Requests that may have been billed but returned no usage (a timed-out poll, a dropped POST), each at its
+    # worst case: counted against the cap for the rest of the batch.
+    reserved = 0.0
+    p = gemini_rates("interactive")
     for m in meetings:
         if m["video_id"] in finished:
             continue
         secs = m["minutes"] * 60
         gem = (
-            secs * VIDEO_TOKENS_PER_SECOND * p["video_in"] / 1e6
-            + (secs / 3600) * 40_000 * p["out"] / 1e6
+            secs * VIDEO_TOKENS_PER_SECOND * p["audio_input_usd_per_1m"] / 1e6
+            + (secs / 3600) * 40_000 * p["output_usd_per_1m"] / 1e6
         )
         # about 6-7 prompt tokens a second of meeting (Athens: 45k for 124 min; Birmingham: 86k for 210 min)
         prompt_tokens = int(secs * 8)
         claude = p2.estimate_usd(p2.DEFAULT_MODEL, prompt_tokens) + p2.estimate_usd(
             p2.ESCALATION_MODEL, prompt_tokens
         )
-        if spent + gem + claude > ns.cap_usd:
+        if spent + reserved + gem + claude > ns.cap_usd:
             logger.warning(
-                "Stopping before {}: ${:.3f} spent, worst case ${:.3f} more would pass the ${:.2f} cap",
+                "Stopping before {}: ${:.3f} spent (${:.3f} more possibly billed), ${:.3f} more would pass the ${:.2f} cap",
                 m["video_id"],
                 spent,
+                reserved,
                 gem + claude,
                 ns.cap_usd,
             )
@@ -1024,13 +1192,25 @@ def run_batch(ns: argparse.Namespace) -> int:
             slice_minutes=30,
             roster=[],
             key=ns.key,
-            cap_usd=gem * 1.5 + 0.01,
+            cap_usd=ns.cap_usd,
+            spent_before_usd=spent + reserved,
         )
         try:
             code = run_transcribe(t_ns)
         except (httpx.HTTPError, RuntimeError, ValueError) as err:
             logger.error("{}: transcribe stopped: {}", m["video_id"], err)
             code = 9
+        reserved += getattr(t_ns, "unconfirmed_usd", 0.0) or 0.0
+        if code == 4:
+            row["status"] = "stopped_at_cap"
+            spent = spent_on_disk(ids)
+            done.append(row)
+            out_path.write_text(json.dumps(done, indent=1))
+            logger.warning(
+                "{}: stopped at the cap mid-meeting; its paid slices are saved for a rerun. Stopping the batch",
+                m["video_id"],
+            )
+            break
         if code != 0 or not getattr(t_ns, "result", None):
             row["status"] = f"transcribe_failed_{code}"
             spent = spent_on_disk(ids)
@@ -1066,7 +1246,7 @@ def run_batch(ns: argparse.Namespace) -> int:
             effort="medium",
             no_escalate=False,
             # Claude may use whatever the batch has left: the per-meeting figure above is only an estimate
-            cap_usd=round(ns.cap_usd - spent_on_disk(ids), 4),
+            cap_usd=round(ns.cap_usd - spent_on_disk(ids) - reserved, 4),
         )
         code = run_analyze(a_ns)
         report = getattr(a_ns, "result", None) or {}
@@ -1093,7 +1273,13 @@ def run_batch(ns: argparse.Namespace) -> int:
             return 1
     print(
         json.dumps(
-            {"meetings": len(done), "spent_usd": spent, "out": str(out_path)}, indent=1
+            {
+                "meetings": len(done),
+                "spent_usd": spent,
+                "possibly_billed_usd": round(reserved, 4),
+                "out": str(out_path),
+            },
+            indent=1,
         )
     )
     return 0
