@@ -100,7 +100,7 @@ schema:
     name: quote_name_filter
     logicalType: string
     physicalType: text
-    description: 'What the name filter did: official (speaker is official or staff, contact details removed), kept (no cut needed), cut (names cut to "First L."), held_back (a possible name the filter cannot clear; quote_served null).'
+    description: 'What the name filter did: official (speaker is official or staff, contact details removed), kept (no name cut needed; contact details may still be removed), cut (names cut to "First L."), held_back (a possible name the filter cannot clear; quote_served null).'
     required: true
     quality:
     - type: library

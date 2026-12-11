@@ -53,6 +53,14 @@
   'manager','staff','clerk']) }}
 {%- endmacro %}
 
+{#- Titles and honorifics: they never count toward the three-word rule and never prove a place. Lower case. -#}
+{% macro mr_title_words() -%}
+{{ return(['mr','mrs','ms','dr','rev','pastor','reverend','mayor','chairman','chairwoman','chair','chairperson',
+  'councilman','councilwoman','councilmember','commissioner','president','vice','director','manager','attorney',
+  'clerk','chief','judge','sheriff','sergeant','officer','superintendent','supervisor','representative','senator',
+  'sir','madam','pro','tem']) }}
+{%- endmacro %}
+
 {#- Contact details out of a quote: email, phone, street address. -#}
 {% macro mr_scrub(expr) -%}
 {%- set p_email -%}[[:alnum:]._%+-]+@[[:alnum:].-]+\.[[:alpha:]]{2,}{%- endset -%}
@@ -133,7 +141,7 @@ exists (
         not exists (
             select 1
             from unnest(regexp_split_to_array(lower(regexp_replace(_m.r[1], '(''|’)(?:s|m|ve|ll|d|re)\M', '', 'g')), '\s+')) as _w(w)
-            where regexp_replace(_w.w, '\.$', '') <> all (array[{{ (mr_not_name_words() + mr_place_suffix_words() + mr_surname_like_words()) | map('tojson') | join(',') | replace('"', "'") }}])
+            where regexp_replace(_w.w, '\.$', '') <> all (array[{{ (mr_not_name_words() + mr_place_suffix_words()) | map('tojson') | join(',') | replace('"', "'") }}])
         )
         -- the run ends in a place, body or company word ("Tuscaloosa County", "Alabama Power's")
         or regexp_replace(lower(regexp_replace(_m.r[1], '^.*\s', '')), '(''|’)s$', '') = any(array[{{ mr_place_suffix_words() | map('tojson') | join(',') | replace('"', "'") }}])
@@ -141,8 +149,22 @@ exists (
         or (
             regexp_replace(lower(regexp_replace(_m.r[1], '^.*\s', '')), '(''|’)s$', '') = any(array[{{ mr_surname_like_words() | map('tojson') | join(',') | replace('"', "'") }}])
             and (
-                array_length(regexp_split_to_array(_m.r[1], '\s+'), 1)
-                    - (case when {{ expr }} ~ ('(?:^|[.!?]\s+)' || regexp_replace(_m.r[1], '([^[:alnum:][:space:]])', '\\\1', 'g')) then 1 else 0 end) >= 3
+                (
+                    -- three or more words, not counting initials, titles or a capital that only starts a sentence ...
+                    (
+                        select count(*) from unnest(regexp_split_to_array(_m.r[1], '\s+')) as _c(w)
+                        where lower(regexp_replace(_c.w, '\.$', '')) !~ '^[a-z]$'
+                          and lower(regexp_replace(_c.w, '\.$', '')) <> all(array[{{ mr_title_words() | map('tojson') | join(',') | replace('"', "'") }}])
+                    ) - (case when {{ expr }} ~ ('(?:^|[.!?]\s+)' || regexp_replace(_m.r[1], '([^[:alnum:][:space:]])', '\\\1', 'g')) then 1 else 0 end) >= 3
+                    -- ... and a word before the last that is a filler, place or body word ("First Baptist Church"), so a
+                    -- first, middle and last name never passes
+                    and exists (
+                        select 1
+                        from unnest(regexp_split_to_array(_m.r[1], '\s+')) with ordinality as _p(w, i)
+                        where _p.i < array_length(regexp_split_to_array(_m.r[1], '\s+'), 1)
+                          and lower(regexp_replace(_p.w, '\.$', '')) = any(array[{{ (mr_not_name_words() + mr_place_suffix_words()) | reject('in', mr_title_words()) | map('tojson') | join(',') | replace('"', "'") }}])
+                    )
+                )
                 or {{ expr }} ~* ('\mthe\s+' || regexp_replace(_m.r[1], '([^[:alnum:][:space:]])', '\\\1', 'g'))
             )
         )

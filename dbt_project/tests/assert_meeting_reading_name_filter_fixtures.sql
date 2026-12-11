@@ -34,6 +34,13 @@ with fixture(case_name, quote, must_not_contain, must_be_served) as (
     ('surname-like 3 words', 'We met at First Baptist Church last week.',         'zzz',   true),
     ('no stray dots',        'My name is Corin P. and I oppose it.',              '..',    true),
     ('jr not the initial',   'My name is John Smith Jr and I support this.',      'J.',    true),
+    ('month first name',    'Then June Park told me it was fine.',               'Park',  false),
+    ('filler first name',   'Then Will Hall told me it was fine.',               'Hall',  false),
+    ('state first name',    'Then Georgia Lane told me it was fine.',            'Lane',  false),
+    ('state first name 2',  'Then Virginia Hall told me it was fine.',           'Hall',  false),
+    ('middle initial Park', 'Then Corin J. Park told me it was fine.',           'Park',  false),
+    ('middle name Church',  'Then Mary Ann Church told me it was fine.',         'Church', false),
+    ('title Park',          'Then Mr Corin Park told me it was fine.',           'Park',  false),
     ('place kept',           'The Tuscaloosa County Commission should wait.',     'zzz',   true)
 ),
 
@@ -63,3 +70,12 @@ from judged
 where (not unproven and cut_text ilike '%' || must_not_contain || '%' and must_not_contain <> 'zzz')
    or (unproven and must_be_served)
    or (not unproven and not must_be_served)
+
+union all
+
+-- the official heard-name cut (heard_only): a resident the chair called by name is cut, the official's own words stay
+select 'official heard-name cut' as case_name, c.cut_text, false as unproven
+from (
+    select {{ mr_cut_names("'Next up, Jane Doe. Thank you for coming.'", "'Jane\\s+Doe'", "'Doe'", heard_only=true) }} as cut_text
+) as c
+where c.cut_text not like '%Jane D.%' or c.cut_text like '%Doe%'

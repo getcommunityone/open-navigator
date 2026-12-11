@@ -197,3 +197,24 @@ and the local public views already come from this branch:
 2. Regenerate and commit `meeting_reading_side.odcs.yaml` so Backend Tests passes (Blocking 2).
 
 Should fix 1 (a test for the official heard-name cut) belongs in the same push.
+
+## Fixes (2026-12-10)
+
+Each finding was checked against the code and all were real.
+
+- **Blocking 1a, surname-like words in the all-exempt array.** Real: `mr_surname_like_words()` was added to the array
+  that exempts a run whose every word is a filler, so "June Park" and "Will Hall" passed. Removed it from that array
+  (`meeting_reading_name_filter.sql`, `mr_unproven_run`); those runs now go through the surname-like rule.
+- **Blocking 1b, three-word rule counted initials, middle names and titles.** Real. The count now skips initials and
+  titles (new `mr_title_words()`), and a run only passes when a word before the last is a filler, place or body word
+  ("First Baptist Church" stays served; "Corin J. Park", "Mary Ann Church", "Mr Corin Park" are held back).
+  Five name fixtures plus two extra (month, state) were added to `assert_meeting_reading_name_filter_fixtures`; the test
+  passes with the fix and fails without it.
+- **Blocking 2, stale contract.** Real. Regenerated with `PYTHONPATH=packages/datamodels python -m models.odcs --write`;
+  `--check` now passes. The contract file is tracked and is committed.
+- **Should-fix 1, no test for the official heard-name cut.** Real. Added a `heard_only=true` case to the fixture test
+  ('Next up, Jane Doe.' becomes 'Jane D.').
+- **Nit, PR body.** Updated the test name and added the official heard-name cut.
+- **Nit, "Mr. Pruitt" and "the Corin Park family".** Both real and left as known gaps: they need a title or
+  determiner list that a first-name or place exemption cannot tell from a legitimate use. Noted in the docs page and on
+  #3116.
