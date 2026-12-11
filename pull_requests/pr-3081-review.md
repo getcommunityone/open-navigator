@@ -4,9 +4,9 @@ branch: fix/3057-home-hover-card
 title: "fix(home): hover card leads with the meeting, shows the speaker's role, and switches without re-rendering the map"
 author: jcbowyer
 reviewed_at: 2026-12-11
-reviewer: github-actions
+reviewer: github-actions bot, then coordinator (read the QuoteCard video switch, resolved the merge with #3065, ran tests)
 head_sha: 3a88e1cf58738838d2c62c51d2612a3ce41e0c96
-verdict: approve
+verdict: approve-with-nits
 ---
 
 # PR Review: fix(home): hover card leads with the meeting, shows the speaker's role, and switches without re-rendering the map
@@ -54,6 +54,10 @@ None.
 None from automated heuristics.
 
 ### 🔵 Nit (Minor)
+- Coordinator: the in-place video switch (`loadVideoById` over postMessage) needs `enablejsapi=1`. `youtubeHoverEmbedUrl` sets it. The switch waits 400 ms after the frame loads, and before then a change still takes a new iframe. It isn't verified in a real browser: headless Chromium gets YouTube's bot check. The owner is asked to check two YouTube-backed states locally.
+- Coordinator: `StoryCountyMap` dropped the 800 ms hold when moving between counties. The hold when leaving the map stays. If the card now drops while the pointer travels to it, restore the hold keyed to the hovered county (#1715).
+- Coordinator: merged origin/main (#3065, #2979, date once). The map card now reads "place · meeting (title) · date" with the date shown once. The #2979 test's order assertion was updated to match. 696 tests pass, and `tsc` is clean.
+
 
 None from automated heuristics.
 
