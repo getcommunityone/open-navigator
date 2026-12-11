@@ -17,17 +17,22 @@ The tool never fetches Google. It only builds the links, stores the pastes and c
    then cities by population, then towns by population. Each batch grows until its encoded Google link would pass 1,900
    characters. Batches are stored once and numbered from 1. Running the flag again only appends batches for places in
    no batch yet; existing numbers never change.
-2. **Open and paste.** The screen shows one batch, with Previous, Next, Next to do, jump-to-batch and progress (done,
-   skipped, to do) at the top, then three numbered steps in the order you work (#2797): **1. Look up these places**
-   (the **Open in Google** link and the batch's places by name), **2. Paste Google's answer** (the paste box, Submit
-   and Skip), and **3. Check each website** (each answer's check and review). A **How this works ↗** link opens this
-   page.
-3. **Submit.** The raw paste is stored as it came. Lines shaped `id,website` are parsed (prose and code fences are
+2. **Open and paste (#3225).** The screen shows one batch, with Previous, Next, Next to do, jump-to-batch and progress
+   (done, skipped, to do) at the top, then three numbered steps (#2797): **1. Look up these places** (the **Open in
+   Google** link and the batch's places by name), **2. Paste Google's answer** and **3. Check each website**. A **How
+   this works ↗** link opens this page. Google stays a person's step. Everything after it is one click each:
+   press **g** (or click Open in Google), copy Google's answer, then press **v** (or click **Paste and submit**). The
+   button reads the clipboard on the click and submits it for the current batch. If the browser won't let the page read
+   the clipboard, or it is empty, the paste box takes focus and says "Press Ctrl+V here, then Submit"; the box and
+   **Submit** still work. The keys are ignored while you type in a field or hold Ctrl, Alt, Shift or Cmd.
+3. **Submit.** After a submit the page moves straight to the next batch that still needs a lookup and says the earlier
+   batch's sites are being checked, so you never wait for the check. The raw paste is stored as it came. Lines shaped `id,website` are parsed (prose and code fences are
    ignored). Ids that are not in the batch are stored as `rejected:unknown_id`. The latest answer per place wins, so a
    batch can be re-opened and re-submitted.
 4. **Checks** run in the background, identifying as `open-navigator`. Up to 8 sites are checked at once, but each site
-   gets one request at a time, at least 1 second apart (#3226).
-   The page shows "checking…" and refreshes. **Re-check unreachable** retries only the unreachable ones.
+   gets one request at a time, at least 1 second apart (#3226). The page shows "checking…" and refreshes. Passed sites
+   can be judged by hand with **Official** and **Not official**, or later from a Claude chat (`lookup_review_queue`,
+   `lookup_record_reviews`; see below). **Re-check unreachable** retries only the unreachable ones.
 
 A first paste can be loaded from a file:
 `python -m ingestion.website_lookup.cli --import-paste FILE --batch N`, then `--check N`.
