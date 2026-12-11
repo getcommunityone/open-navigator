@@ -705,6 +705,11 @@ outputPorts:
   contractId: open-navigator-public-topic_place_reading
   type: table
   description: What the meeting reads found per topic, sub-question and place (#3076).
+- name: topic_question
+  version: 1.0.0
+  contractId: open-navigator-public-topic_question
+  type: table
+  description: The sub-questions the Claude meeting read asks for each Tier 1 topic (#3077), one row per (topic_id, proposition_slug), from the pass2_question seed (generated from the Pass 2 registry).
 - name: meeting_video_kind
   version: 1.0.0
   contractId: open-navigator-public-meeting_video_kind

@@ -5,7 +5,6 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { fetchTopicStates } from '../../api/topics'
 import type { YoyResponse, YoyTopic } from '../../api/topicsYoy'
-import { stanceFromPublicLean } from '../../utils/mapQuote'
 import { changeLabel, relChange, topicDestination, yearBLabel } from '../../utils/topicsYoy'
 import { strongVerbNote } from '../../utils/storyCaption'
 import PlaceControl from '../stance/PlaceControl'
@@ -15,7 +14,7 @@ import { useMapDrill } from '../../hooks/useMapDrill'
 import type { StateQuote } from './StoryStatesMap'
 import HomeStoryMap from './HomeStoryMap'
 import { buildTopicMapProps } from './topicMapProps'
-import { useTopicReading } from '../../hooks/useTopicReading'
+import { useQuestionReads } from '../../hooks/useQuestionReads'
 import { HomeStoryDrill, HomeStoryKpiSlot } from './HomeTopicStoryCard'
 import { HOME_CARD_PHONE_QUERY } from './HomeStoryCardBody'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
@@ -53,7 +52,6 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
   const subject = topic.name.toLowerCase()
   const [openPlace, setOpenPlace] = useState(false)
   const [sp, setSp] = useSearchParams()
-  const reading = useTopicReading({ topicId: topic.topic_id, sp, setSp })
   // #2960: the counts alone first (about 0.1 s) so the map draws; the hover quotes follow in their own request.
   const stateCounts = useQuery({
     queryKey: ['topic-story', topic.topic_id, 'states', 0],
@@ -73,7 +71,6 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
       if (!m.state_code || !m.excerpt) continue
       const q: StateQuote = {
         place: [m.jurisdiction_name ?? m.city, m.state_code].filter(Boolean).join(', '),
-        band: stanceFromPublicLean(m.public_stance),
         text: m.excerpt,
         date: m.date ?? null,
         meeting: m.title ?? null,
@@ -112,6 +109,8 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
   // The map drills on its own (#2304): `map_state` is the state the map shows; that state's meetings are a separate link.
   const mapDrill = useMapDrill()
   const mapState = mapDrill.state ?? stateCode ?? null
+  // #3077: the checked Claude meeting reads, never Jev's (#3044); a topic Pass 2 asks no questions about shades by meetings.
+  const reads = useQuestionReads({ topic: String(topic.topic_id), subject, mapState, sp, setSp })
   // #2719: a drilled state is the page's place, so `scope` follows it; the way out of a drill is always the drill's own end,
   // which brings back the place the page had before.
   const mapOnly = mapDrill.state != null
@@ -188,7 +187,7 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
               href: where,
               strongVerbNote: strongVerbNote(topic.slug),
               // #2717: the same county reading the story cards use; where none is served the counties stay grey by meetings.
-              reading,
+              reads,
               rows: { city: stateCode && stateCode === mapState ? city ?? null : null },
             })}
           />

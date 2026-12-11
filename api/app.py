@@ -749,6 +749,10 @@ app.include_router(meetings_routes.router, prefix="/api")
 from api.routes import meeting_kind_reviews as meeting_kind_reviews_routes
 
 app.include_router(meeting_kind_reviews_routes.admin_router, prefix="/api")
+# #3077: what the checked Claude meeting reads found per county or state, for the home topic maps. Router prefix "/topics".
+from api.routes import topic_question_readings as topic_question_readings_routes
+
+app.include_router(topic_question_readings_routes.router, prefix="/api")
 from api.routes import read_review as read_review_routes
 app.include_router(read_review_routes.admin_router, prefix="/api")
 # Google website lookup admin screen (#2766).

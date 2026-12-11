@@ -7,6 +7,8 @@ interface Props {
   /** The question the map shows (the API's `proposition`; `all` for All questions). */
   value: string | null | undefined
   onChange: (slug: string) => void
+  /** #3077: offer "All questions" whatever the colour table says (the reads' All questions shows meetings, not sides). */
+  withAll?: boolean
 }
 
 /** The first option (#2592): every question of the topic, merged by colour. */
@@ -19,10 +21,10 @@ export const ALL_QUESTIONS_LABEL = 'All questions'
  * #2592: "All questions" comes first and is the default where every question has a colour direction (local data is spotty
  * per question); its readings are merged by colour, never by for / against.
  */
-export default function QuestionMenu({ propositions, value, onChange }: Props) {
+export default function QuestionMenu({ propositions, value, onChange, withAll: forceAll }: Props) {
   const id = useId()
   if (propositions.length < 2) return null
-  const withAll = mergesByColour(propositions.map((p) => p.slug))
+  const withAll = forceAll ?? mergesByColour(propositions.map((p) => p.slug))
   const options = [...(withAll ? [{ slug: ALL_QUESTIONS, label: ALL_QUESTIONS_LABEL }] : []), ...propositions]
   const current = options.find((p) => p.slug === value) ?? options[0]!
   return (
