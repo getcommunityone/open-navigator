@@ -21,6 +21,8 @@ class _Conn:
         self.calls: list[tuple[str, tuple[Any, ...]]] = []
 
     async def fetch(self, sql: str, *params: Any):
+        if "FROM jurisdictions" in sql:  # the gate's city and town names (#3251): none unless a test seeds the cache
+            return []
         self.calls.append((sql, params))
         return self.rows
 
@@ -162,3 +164,20 @@ def test_converted_news_result_keeps_marks_and_redacts_title(monkeypatch):
 def _run_with(monkeypatch):
     _use(monkeypatch, _Conn([_row()]))
     return [_run(search_postgres.search_news_pg("flock"))[0]]
+
+
+def test_a_city_name_in_a_headline_passes_in_search_like_the_news_route(monkeypatch):
+    """#3258: search loads the state's place names, so "Jackson council ..." (MS) is served; "Jackson Smith" is not."""
+    import time
+
+    from api.routes import news as news_routes
+
+    monkeypatch.setitem(news_routes._place_names_cache, "MS", (time.monotonic(), frozenset({"jackson", "tupelo"})))
+    conn = _Conn([
+        _row(news_story_id="a", title="Jackson council approves data center", state_code="MS", jurisdiction_name="Jackson"),
+        _row(news_story_id="b", title="Jackson Smith speaks at council", state_code="MS", jurisdiction_name="Jackson",
+             url="https://news.example/b"),
+    ])
+    _use(monkeypatch, conn)
+    out = _run(search_postgres.news_matches(state="MS"))
+    assert [r["title"] for r in out] == ["Jackson council approves data center"]
