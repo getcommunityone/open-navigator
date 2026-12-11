@@ -115,14 +115,38 @@ describe('the plain words', () => {
   })
 
   it('the ⓘ states the coverage, what a side is and the source', () => {
-    const b = readsBasis({ place: 'Alabama', subject: 'data centers', counts: { meetings_read: 38, meetings_found: 93 }, comparable: true, questionLabel: 'allow a data center at the proposed location' })
-    expect(b).toContain('Read so far: 38 meetings on data centers in Alabama, out of the 93 meetings found on it')
+    const b = readsBasis({ place: 'Alabama', subject: 'data centers', counts: { meetings_read: 38 }, mapMeetings: 107, comparable: true, questionLabel: 'allow a data center at the proposed location' })
+    expect(b).toContain('Read so far: 38 meetings on data centers in Alabama.')
     expect(b).not.toContain('whatever it was about')
-    expect(b).toContain('Found: 93 meetings in Alabama on data centers')
     expect(b).toContain('"for" means for: allow a data center at the proposed location')
     expect(b).toContain('transcribed by Gemini and read by Claude')
     expect(b).toContain('checked word for word')
     expect(b).toContain('Meetings not read yet are not in the sides')
+  })
+
+  // #3176: AL data centers on the local site: the card and the map say 107, the reads' meetings_found said 95, and 5 of
+  // the 33 meetings read are outside the 107. The ⓘ names the map's 107 only, and never says "read 33 of 107".
+  it('names one count of meetings on the topic, the map\'s, and never a second total', () => {
+    const counts = { meetings_read: 33, meetings_found: 95 }
+    const b = readsBasis({ place: 'Alabama', subject: 'data centers', counts, mapMeetings: 107, comparable: false })
+    expect(b).toContain('Read so far: 33 meetings on data centers in Alabama.')
+    expect(b).toContain('The map counts 107 meetings on data centers in Alabama, the ones whose transcripts name it.')
+    expect(b).toContain('Not every meeting read is among them')
+    expect(b).not.toMatch(/\b95\b/)
+    expect(b).not.toMatch(/found on it|out of the|Found:/)
+    expect(b).not.toMatch(/33 of (the )?107/)
+    expect(b).toContain('shaded by its count of meetings on data centers')
+  })
+
+  it('leaves the map\'s count out where there is none for the place (the national ⓘ, or still loading)', () => {
+    const b = readsBasis({ place: 'Alabama', subject: 'data centers', counts: { meetings_read: 33 }, comparable: false })
+    expect(b).toContain('Read so far: 33 meetings on data centers in Alabama.')
+    expect(b).not.toContain('The map counts')
+    expect(b).not.toMatch(/\b95\b/)
+    // A county whose reads outnumber its transcript count still reads true: no "of", no subset claim.
+    const c = readsBasis({ place: 'Jefferson County', subject: 'jobs and workforce', counts: { meetings_read: 4 }, mapMeetings: 2, comparable: false })
+    expect(c).toContain('Read so far: 4 meetings on jobs and workforce in Jefferson County.')
+    expect(c).toContain('The map counts 2 meetings on jobs and workforce in Jefferson County')
   })
 
   it('names the states read on the national map, never the whole country', () => {

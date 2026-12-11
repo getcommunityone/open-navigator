@@ -686,12 +686,14 @@ export default function HomeShapeMap(p: Props) {
   // #3077: the plain-words line over the drilled map from the reads: the state's, or the county under the pointer's, with its ⓘ.
   const readCountyId = p.reads && hover?.kind === 'county' ? hover.id : null
   const readCountyArea = readCountyId ? readsArea.get(readCountyId) : undefined
-  const readCountyCounts = readCountyId ? { ...(readCountyArea ?? { meetings_read: 0 }), meetings_found: readCountyArea?.meetings_found ?? countyMeetings.get(readCountyId) ?? 0 } : null
+  const readCountyCounts = readCountyId ? (readCountyArea ?? { meetings_read: 0 }) : null
+  // #3176: the ⓘ names the map's own count for the place (the KPI above and the county hover line), never the reads' found.
+  const readMapMeetings = readCountyId ? countyKpiCount(placesReady, readCountyId, countyMeetings) : mapState ? meetings.get(mapState) ?? null : null
   const readsSummary =
     p.reads && mapState && readsData?.available ? (
       <ReadsSummary
         text={readCountyId ? `${countyLabel(readCountyId)}: ${countyLine(readCountyId) ?? `No meetings on ${subject} read here yet.`}` : readsHeadline({ place: stateName(mapState), subject, counts: readsData.totals, comparable: readsComparable })}
-        basis={readsBasis({ place: readCountyId ? countyLabel(readCountyId) : stateName(mapState), subject, counts: readCountyCounts ?? readsData.totals, comparable: readsComparable, questionLabel: readsData.question_label })}
+        basis={readsBasis({ place: readCountyId ? countyLabel(readCountyId) : stateName(mapState), subject, counts: readCountyCounts ?? readsData.totals, mapMeetings: readMapMeetings, comparable: readsComparable, questionLabel: readsData.question_label })}
       />
     ) : null
   // #3107 (owner): on a wide screen with the left panel's slot, the counts sit at the top of the panel (as on the national

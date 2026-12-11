@@ -32,10 +32,6 @@ export interface HomeReads {
   question: string | null
 }
 
-/** Meetings found on the topic in the states that were read (the national total would count states nobody read). */
-const foundInRead = (d: TopicQuestionReadings | null | undefined): number =>
-  (d?.areas ?? []).filter((a) => (a.meetings_read ?? 0) > 0).reduce((n, a) => n + (a.meetings_found ?? 0), 0)
-
 const statusOf = (e: unknown): number | undefined => (e as { response?: { status?: number } } | null)?.response?.status
 
 /**
@@ -100,6 +96,7 @@ export function useQuestionReads({ topic, subject, mapState, sp, setSp }: { topi
   const label = comparable ? (d?.question_label ?? null) : null
   const nationalCounts = nationalData?.totals
   // The national line names the states read (Alabama so far), so it never speaks for states nobody read.
+  // #3176: its ⓘ states the meetings read only, never a second total of meetings on the topic (the map's KPI is the count).
   const nationalPlace = readsNationalPlace(nationalData)
   const control: ReactNode = (
     <>
@@ -107,7 +104,7 @@ export function useQuestionReads({ topic, subject, mapState, sp, setSp }: { topi
       {nationalData?.available ? (
         <ReadsSummary
           text={readsHeadline({ place: nationalPlace, subject, counts: nationalCounts, comparable })}
-          basis={readsBasis({ place: nationalPlace, subject, counts: { meetings_read: nationalCounts?.meetings_read ?? 0, meetings_found: foundInRead(nationalData) }, comparable, questionLabel: label })}
+          basis={readsBasis({ place: nationalPlace, subject, counts: nationalCounts, comparable, questionLabel: label })}
         />
       ) : null}
     </>
