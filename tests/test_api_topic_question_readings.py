@@ -45,6 +45,9 @@ class _Conn:
         areas=None,
         found=0,
         quotes=None,
+        votes=None,
+        divergence=None,
+        divergence_quotes=None,
         error=None,
     ):
         self.topic = (
@@ -55,6 +58,9 @@ class _Conn:
         self.areas = areas or []
         self.found = found
         self.quotes = quotes or []
+        self.votes = votes or []
+        self.divergence = divergence or []
+        self.divergence_quotes = divergence_quotes or []
         self.error = error
         self.calls: list[tuple[str, tuple[Any, ...]]] = []
 
@@ -68,7 +74,7 @@ class _Conn:
 
     async def fetch(self, sql: str, *params: Any):
         self.calls.append((sql, params))
-        if "FROM topic_question" in sql:
+        if sql is tqr._QUESTIONS_SQL:
             return self.questions
         if sql is tqr._SIDED_SQL:
             return self.sided
@@ -76,6 +82,12 @@ class _Conn:
             return self.areas
         if sql is tqr._QUOTES_SQL:
             return self.quotes
+        if sql is tqr._VOTES_SQL:
+            return self.votes
+        if sql is tqr._DIVERGENCE_SQL:
+            return self.divergence
+        if sql is tqr._DIVERGENCE_QUOTES_SQL:
+            return self.divergence_quotes
         raise AssertionError(sql)
 
 
@@ -199,7 +211,8 @@ def test_counties_of_a_state_with_the_default_question(get) -> None:
     assert [a["area_id"] for a in d["areas"]] == ["01073", "01001"]
     top = d["areas"][0]
     assert top["public_against"] == 2 and top["governments"] == ["Town A"]
-    assert top["votes_passed"] is None, "votes belong to all questions only"
+    # #3195: a vote is on an item, not a question: the counts are served under every question.
+    assert top["votes_passed"] == 3 and top["votes_failed"] == 0
     assert (
         top["quotes"][0]["speaker_display"] == "Jane D."
         and top["quotes"][0]["start_seconds"] == 61
@@ -263,3 +276,99 @@ def test_registered_in_both_apps() -> None:
     for name in ("api/main.py", "api/app.py"):
         text = Path(name).read_text(encoding="utf-8")
         assert "topic_question_readings_routes.router" in text, name
+
+
+def test_compare_layers_votes_and_divergence_per_area(get) -> None:
+    """#3195: the votes layer's counts and evidence, and the divergence counts and quotes, per area and in the totals."""
+    conn = _Conn(
+        sided=[{"proposition_slug": "data-centers.p2-siting", "sided": 3}],
+        areas=[
+            _area("01073", meetings_read=4, votes_passed=2, votes_failed=1),
+            _area("01001", meetings_read=2),
+        ],
+        votes=[
+            {
+                "area_id": "01073",
+                "video_id": "v9",
+                "start_seconds": 3111,
+                "item_title": "Data center zoning ordinance",
+                "ayes": 7,
+                "nays": 2,
+                "result": "passed",
+                "motion_by": "Councilor A.",
+                "jurisdiction_name": "Town A",
+            },
+            {
+                "area_id": "01073",
+                "video_id": "v9",
+                "item_title": "Moratorium",
+                "result": "failed",
+            },
+        ],
+        divergence=[
+            {
+                "area_id": "01073",
+                "divergent_meetings": 1,
+                "same_side_meetings": 0,
+                "both_sided_meetings": 1,
+            },
+            {
+                "area_id": "01001",
+                "divergent_meetings": 0,
+                "same_side_meetings": 2,
+                "both_sided_meetings": 3,
+            },
+        ],
+        divergence_quotes=[
+            {
+                "area_id": "01073",
+                "video_id": "v9",
+                "proposition_slug": "data-centers.p2-siting",
+                "side": "for",
+                "speaker_group": "official",
+                "quote": "We should allow it.",
+            },
+        ],
+    )
+    d = get(conn, state="AL").json()
+    top, other = d["areas"]
+    assert (
+        top["votes"][0]["item_title"] == "Data center zoning ordinance"
+        and top["votes"][0]["start_seconds"] == 3111
+    )
+    assert top["votes"][0]["ayes"] == 7 and top["votes"][1]["result"] == "failed"
+    assert (
+        top["divergent_meetings"] == 1
+        and top["divergence_quotes"][0]["speaker_group"] == "official"
+    )
+    assert (
+        other["votes"] == []
+        and other["same_side_meetings"] == 2
+        and other["both_sided_meetings"] == 3
+    )
+    t = d["totals"]
+    assert (t["votes_passed"], t["votes_failed"]) == (2, 1)
+    assert (
+        t["divergent_meetings"],
+        t["same_side_meetings"],
+        t["both_sided_meetings"],
+    ) == (1, 2, 4)
+    assert next(p for s, p in conn.calls if s is tqr._VOTES_SQL) == (7, "AL")
+    assert next(p for s, p in conn.calls if s is tqr._DIVERGENCE_SQL) == (
+        7,
+        "AL",
+        "data-centers.p2-siting",
+        SLUGS,
+    )
+
+
+def test_vote_and_divergence_sql_read_only_checked_reads() -> None:
+    """#3195: never Jev; officials' sides are what they said; a bare speaker label is not served as a mover."""
+    for sql in (tqr._VOTES_SQL, tqr._DIVERGENCE_SQL, tqr._DIVERGENCE_QUOTES_SQL):
+        assert "jev" not in sql.lower()
+        assert "is_public_meeting IS NOT FALSE" in sql
+    assert "meeting_reading_vote" in tqr._VOTES_SQL and "speaker[ _]?" in tqr._VOTES_SQL
+    assert (
+        "meeting_reading_side" in tqr._DIVERGENCE_SQL
+        and "quote_served" in tqr._DIVERGENCE_QUOTES_SQL
+    )

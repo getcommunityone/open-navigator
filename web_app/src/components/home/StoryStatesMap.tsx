@@ -62,6 +62,7 @@ import { layoutHoverBadge } from '../../utils/mapHoverBadge'
 import { missingLegend, SPLIT_NOTE, type TopicPositions } from '../../utils/topicPositions'
 import { pickInsight, type InsightInput } from '../../utils/chartInsight'
 import { officialsMeetingsFor } from './officialsCount'
+import type { LayerPaint } from './compareLayers'
 import ChartFrame, { Swatch, type LegendItem } from '../chart/ChartFrame'
 import { splitCountyKey, withNoSideMeetings } from '../stance/countyMapKey'
 import { meetingsNoSideKey, noSideCountyFill } from './shapeMeasure'
@@ -201,6 +202,9 @@ interface Props {
   /** #3077: the colours come from the checked Claude meeting reads: a state with no side shades by its meetings (the
    *  no-side ramp), and the key names only the colours drawn. */
   readsMode?: boolean
+  /** #3195: a Compare layer other than Public comments (Official votes, Officials vs. public): each state's colour and the key
+   *  come from it, never a side. */
+  layerPaint?: LayerPaint | null
   /** What the map is filtered to and why (#2038), shown in "How to read this map". */
   readingNotes?: ReactNode
   /** When the title may say "hates" / "loves" (#1711, `strongVerbNote(topicKey)`); shown in the method note. Absent: no such verbs. */
@@ -422,7 +426,7 @@ const StateBox = memo(function StateBox(p: StateBoxProps) {
   )
 })
 
-export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, stanceLoading = false, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, positionReading = null, compareControl = null, readsMode = false, survey = null, readingNotes = null, strongVerbNote = null, cardSlot: cardSlotProp = null, kpiSlot = null, sides = null, zoom = null, insightExtras, officialsTotal, siteLayer = false, shelterLayer = false, jobLayer = false, cameraLayer = false, healthLayer = false, onMapState, plainDrill = false, onStateHover, phoneTitleHidden = false }: Props) {
+export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, stanceLoading = false, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, positionReading = null, compareControl = null, readsMode = false, layerPaint = null, survey = null, readingNotes = null, strongVerbNote = null, cardSlot: cardSlotProp = null, kpiSlot = null, sides = null, zoom = null, insightExtras, officialsTotal, siteLayer = false, shelterLayer = false, jobLayer = false, cameraLayer = false, healthLayer = false, onMapState, plainDrill = false, onStateHover, phoneTitleHidden = false }: Props) {
   // The home page's place for the card, else a story screen's (#1768).
   const cardSlot = useMapCardSlot(cardSlotProp)
   const byMeetings = stanceUnit === 'meetings'
@@ -653,6 +657,8 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   const colorOf = (b: Box): string => {
     if (!b.code) return BOX_COLORS.none
     if (showSites) return HOUSE_THEME.neutral
+    // #3195: under Official votes or Officials vs. public a state is the layer's colour, else the plain grey.
+    if (layerPaint) return layerPaint.fills.get(b.code) ?? BOX_COLORS.none
     if (b.notChecked) return NOT_CHECKED.fill
     if (b.side) return b.side === 'for' || b.side === 'against' ? readingColor(b.side, b.thin === true, restrict) : BOX_COLORS[b.side]
     const n = meetings.get(b.code) ?? 0
@@ -972,7 +978,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   // "How to read this map"; it stays in the key when it is the map's only colour scale.
   const anySide = Boolean(positionReading) || (hasStance && split.length > 0) || (hasLean && leanStates.length > 0)
   // #3077: the reads' key: the side rows only where drawn, and the no-side meetings ramp in place of "Unknown".
-  const readsKey = readsMode && !showSites ? withNoSideMeetings(splitCountyKey(readsDrawnKey(fullKey, new Set(boxes.map(colorOf)), restrict), true), meetingsNoSideKey(subject, maxNoSide)) : null
+  const readsKey = layerPaint && !showSites ? { key: layerPaint.legend, reading: [] as LegendItem[] } : readsMode && !showSites ? withNoSideMeetings(splitCountyKey(readsDrawnKey(fullKey, new Set(boxes.map(colorOf)), restrict), true), meetingsNoSideKey(subject, maxNoSide)) : null
   const { key: legend, reading: readingKey } = readsKey ?? (siteBubblesOn ? { key: siteBubbles.length > 0 ? [jobLayer ? JOB_STATE_BUBBLE_KEY : shelterLayer ? SHELTER_STATE_BUBBLE_KEY : STATE_BUBBLE_KEY] : [], reading: [] as LegendItem[] } : showSites ? { key: [...siteKey(siteMarks.map((m) => m.site)), ...(siteMarks.length > 1 ? [jobLayer ? JOB_CLUSTER_KEY : shelterLayer ? SHELTER_CLUSTER_KEY : CLUSTER_KEY] : [])], reading: [] as LegendItem[] } : splitCountyKey(fullKey, anySide))
   // #2675: domestic violence shelters are never mapped or counted, and the layer says so.
   const layerLine = shelterLayer && showSites ? [layerNote(choice), SHELTER_PRIVACY_NOTE].filter(Boolean).join(' ') : layerNote(choice)

@@ -114,11 +114,13 @@ interface Props {
   showSound: boolean
   /** The place's name, for screen readers ("Quotes from Jefferson County"). */
   placeName: string
+  /** #3195: what the card steps through (the Official votes layer steps through votes). */
+  noun?: 'quote' | 'vote'
   /** The pointer is on the pill: keep the card on this place. */
   onHold: () => void
 }
 
-export default function MapQuoteControls({ svgRef, wrapRef, bbox, step, total, onStep, sound, onSound, showSound, placeName, onHold }: Props) {
+export default function MapQuoteControls({ svgRef, wrapRef, bbox, step, total, onStep, sound, onSound, showSound, placeName, noun = 'quote', onHold }: Props) {
   const pillRef = useRef<HTMLDivElement>(null)
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null)
   const [x0, y0, x1, y1] = bbox
@@ -145,7 +147,7 @@ export default function MapQuoteControls({ svgRef, wrapRef, bbox, step, total, o
       ref={pillRef}
       className="map-quote-controls"
       role="group"
-      aria-label={`Quotes from ${placeName}`}
+      aria-label={`${noun === 'vote' ? 'Votes' : 'Quotes'} from ${placeName}`}
       data-map-quote-controls=""
       style={{ left: pos?.left ?? 0, top: pos?.top ?? 0, visibility: pos ? 'visible' : 'hidden' }}
       onMouseEnter={onHold}
@@ -153,13 +155,13 @@ export default function MapQuoteControls({ svgRef, wrapRef, bbox, step, total, o
     >
       {many ? (
         <>
-          <button type="button" className="map-card-btn" disabled={shown === 0} onClick={() => onStep(Math.max(0, shown - 1))} aria-label="Previous quote">
+          <button type="button" className="map-card-btn" disabled={shown === 0} onClick={() => onStep(Math.max(0, shown - 1))} aria-label={`Previous ${noun}`}>
             <span aria-hidden="true">‹</span>
           </button>
           <span className="map-card-step" aria-live="polite">
             {shown + 1} of {total}
           </span>
-          <button type="button" className="map-card-btn" disabled={shown >= total - 1} onClick={() => onStep(Math.min(total - 1, shown + 1))} aria-label="Next quote">
+          <button type="button" className="map-card-btn" disabled={shown >= total - 1} onClick={() => onStep(Math.min(total - 1, shown + 1))} aria-label={`Next ${noun}`}>
             <span aria-hidden="true">›</span>
           </button>
         </>

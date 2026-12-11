@@ -242,3 +242,50 @@ meetings where the public took a side on the question shown: "Meetings we read i
   none; a place with no meeting read shows "No meetings read in California yet" and "—", never 0.
 - The measure, the source and what isn't read yet stay behind the ⓘ on the line over the map.
 
+
+## Compare layers on the home topic maps (#3195, 2026-12-11)
+
+Owner, 2026-12-11, on the Alabama data-centers map: "our map is still pretty much worthless. We want to add our old
+filters of public comment, official votes and divergence, plus new ones for where we have surveys on the subject." Since
+#3158 the home maps read the checked Claude meeting reads and showed only Public comments. A Compare menu now sits beside
+the Question menu, national and drilled, kept in the URL as `?compare=` (`public` is the default and is left out;
+the story pages' `officials` reads as `votes`). One layer is drawn at a time, all from the checked reads
+(`/api/topics/{topic}/question-readings`), never Jev (#3044). Code: `web_app/src/components/home/compareLayers.ts`,
+the menu `ReadsLayerMenu.tsx`.
+
+| Layer | Drawn from | Colours |
+|---|---|---|
+| Public comments (default) | the public's sides, as above | teal / red, the no-side meetings ramp |
+| Official votes | `meeting_reading_vote`, votes on agenda items Pass 2 filed under the topic | ochre `#B07A12` passed, navy `#36489F` failed, slate `#354F52` some of each |
+| Officials vs. public | `meeting_reading_side`, officials' and the public's sides in the same meeting on the question shown | orange `#C2410C` officials went against the public, grey `#9AA5A9` same side |
+| Survey | `survey_measure` (#3112), only on a topic with a measure | the survey map's own ramp |
+
+- **Votes are coloured by outcome, never by side.** A vote is on an item, not on a question: of the 30 data-center
+  agenda items read, Pass 2 tied 1 to a question (Athens's M2 conditional-use amendment, `p2-siting`), and
+  `meeting_reading_vote` does not carry that link, so one vote could not make a side layer. "Passed" is not "for": in
+  Alabama 5 of the 11 data-center votes that passed were moratoria, a suspension or a referral to prohibit them, and
+  others approved a project, regulated them in the zoning code or lifted a moratorium. So the key says "Votes passed" and the ⓘ says passed is not a side. The votes are the same whichever
+  question is picked, so under Official votes the Question menu is not drawn. A vote put off, tabled or withdrawn is
+  listed in the county's card and not coloured.
+- **Officials vs. public counts meetings, not votes.** A meeting counts where officials and members of the public both
+  took a side on the question (under All questions, on any of the topic's questions). Officials went against the public
+  where the officials took only one side and the public only the other; the same side where both took only the same one.
+  A meeting where either spoke both ways is counted as both taking a side, and neither colour.
+- **No colour without data.** Each layer colours only the areas with something to show; the rest are a pale grey
+  (`LAYER_BASE` `#E7EBEE`, the squares' grey nationally), with no meetings shading under them, and the key names only the
+  colours drawn. An option with nothing to draw for the scope is disabled in the menu with plain words
+  ("Official votes (no vote on data centers read in Texas yet)"), and a URL that asks for it shows Public comments.
+- **Plain words and the ⓘ follow the layer.** "In the meetings we read in Alabama, 11 votes on data centers passed and
+  none failed." The left column's row (#3179) follows it too: passed and failed under votes; officials against, same
+  side and in all under Officials vs. public, each with the map's swatch only beside a count it draws.
+- **The county card shows the evidence.** Under votes: the vote's outcome and tally (or "no tally heard"), the item, the
+  mover where a name was heard (a bare speaker label is not served), and our meeting page at the second of the vote.
+  Under Officials vs. public: the public's and the officials' quotes from the divergent meetings, each labelled.
+- **API.** `question-readings` areas and totals carry `votes_passed` and `votes_failed` under every question (no longer
+  only `all`), `divergent_meetings`, `same_side_meetings` and `both_sided_meetings`, and per area `votes` (at most 10) and
+  `divergence_quotes` (at most 5). No new mart: the API reads the served `meeting_reading_vote` and
+  `meeting_reading_side` with the same read meetings `topic_place_reading` counts.
+
+Alabama, data centers, 2026-12-11 (local warehouse): Public comments colours 3 counties; Official votes colours 8
+counties (11 votes passed, none failed, 1 put off in Birmingham); Officials vs. public colours 1 county (Jefferson: 2
+meetings where both took a side, the same side in 1, against the public in none); Survey is not offered (no measure).
