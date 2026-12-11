@@ -84,7 +84,11 @@ judged as (
         -- the text the mart serves since #3191: the doubtful name words become "[name]" (null: held back whole)
         case when nullif(trim(coalesce(r.turn_text, '')), '') is not null then
             {{ mr_turn_text_redact('r.cut_text', "r.role in ('official', 'staff')", 'r.words', 'r.extra', 'r.names', "'Tuscaloosa City Council'") }}
-        end as served
+        end as served,
+        -- the mart passes official_words (safe words || official extras, built once per meeting): same result
+        case when nullif(trim(coalesce(r.turn_text, '')), '') is not null then
+            {{ mr_turn_text_redact('r.cut_text', "r.role in ('official', 'staff')", 'r.words', 'r.extra', 'r.names', "'Tuscaloosa City Council'", 'r.words || r.extra') }}
+        end as served_mart
     from run as r
 )
 
@@ -93,6 +97,7 @@ from judged
 where (not unsafe and cut_text ilike '%' || must_not_contain || '%' and must_not_contain <> 'zzz')
    or (served is not null and must_not_contain <> 'zzz' and served ilike '%' || must_not_contain || '%')
    or (must_be_served and served is distinct from cut_text)
+   or served is distinct from served_mart
    or (not must_be_served and nullif(trim(coalesce(turn_text, '')), '') is not null and served is not distinct from cut_text)
    or (unsafe and must_be_served)
    or (not unsafe and not must_be_served)

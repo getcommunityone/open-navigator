@@ -269,6 +269,8 @@ probe(case_name, quote, is_official, must_not, want) as (
     ('redact official resident', 'Thank you, Randall Pruitt, for coming tonight.', true, array['Randall','Pruitt'], 'Thank you, [name], for coming tonight.'),
     ('redact official roster kept', 'Councilman Sam Smith and Randall Pruitt spoke.', true, array['Randall','Pruitt'], 'Councilman Sam Smith and [name] spoke.'),
     ('redact chain reversed', 'Walker, Henry. I live on the county road.', false, array['Walker','Henry'], '[name], [name]. I live on the county road.'),
+    -- a list of places looks like a reversed name ("Lee, Henry"): masked on purpose, privacy over completeness (#3191)
+    ('place list masked', 'We met in Northport, Tuscaloosa and Cottondale.', false, array[]::text[], 'We met in [name], [name] and [name].'),
     ('civic greeting kept', 'Good Evening Mayor and Council, I oppose it.', false, array[]::text[], 'Good Evening Mayor and Council, I oppose it.'),
     ('lone opener kept', 'Pruitt told me it was fine.', false, array[]::text[], 'Pruitt told me it was fine.'),
     -- the adversarial review of #3191: every shape that got a full name through the first draft
