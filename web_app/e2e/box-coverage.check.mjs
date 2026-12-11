@@ -6,6 +6,9 @@ import fs from 'node:fs'
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : d }
 const base = arg('base', 'http://localhost:5173')
 const paths = arg('path', '/stories/data-centers?state=GA,/stories/guns?state=AL').split(',').flatMap((p, i, a) => (p.includes('?') || !a[i - 1] ? [p] : [`${a[i - 1].split('?')[0]}?${p}`]))
+// Screens that hold no counted marks by design and are skipped by the box rule (#3188). next-steps is a list of links to real
+// meetings and nonprofits and a place finder: a box there would be a placeholder, so it is exempt, not given invented boxes.
+const BOX_EXEMPT = new Set(['next-steps'])
 const width = Number(arg('width', '412'))
 const height = Number(arg('height', width < 700 ? (width <= 360 ? '740' : '915') : '900'))
 const fit = arg('fit', '1') === '1'
@@ -48,7 +51,7 @@ for (const path of paths) {
     let info = await measure()
     for (let k = 0; k < 4 && (info.boxes < 1 || (mobile && ((info.headTop ?? 0) < -1 || info.visEnd < 0))); k++) { await page.waitForTimeout(1200); info = await measure() }
     rows.push({ path, step: i, ...info })
-    if (info.boxes < 1) { failures++; console.log(`FAIL ${path} screen ${info.screen} (panel ${info.panel}): no visible [data-box]`) }
+    if (info.boxes < 1 && !BOX_EXEMPT.has(info.screen)) { failures++; console.log(`FAIL ${path} screen ${info.screen} (panel ${info.panel}): no visible [data-box]`) }
     if (fit && innerWidth0 < 700 && info.headTop != null && info.headTop < -1) { failures++; console.log(`FAIL ${path} screen ${info.screen}: headline clipped ${-info.headTop}px under the top bar`) }
     if (fit && innerWidth0 < 700 && info.visEnd < 0) { failures++; console.log(`FAIL ${path} screen ${info.screen}: visual ends ${-info.visEnd}px under the bottom bar`) }
     if (info.emptyQuotes) { failures++; console.log(`FAIL ${path} screen ${info.screen}: ${info.emptyQuotes} empty blockquote(s)`) }

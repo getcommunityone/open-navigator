@@ -389,6 +389,7 @@ export default function SitesTimelinePanel({ res, scopeLabel, stateCode, active:
                     pick()
                   }
                 }
+                // Each drawn site is one real record, so each mark is a box a particle flight can land on (#3188).
                 if (d.undated) {
                   // Start date not on record: a small outlined square, so the site is on the map but not placed as an opening.
                   const side = squareSide(isPicked ? r * 1.6 : r, sized)
@@ -405,6 +406,8 @@ export default function SitesTimelinePanel({ res, scopeLabel, stateCode, active:
                       stroke={PHASE_COLOR[d.phase]}
                       strokeWidth={r * 0.32}
                       strokeDasharray={proposed ? `${r * 0.5} ${r * 0.35}` : undefined}
+                      data-box=""
+                      data-group={d.phase}
                       data-site-id={d.site.data_center_site_id}
                       tabIndex={stateCode ? 0 : -1}
                       role="button"
@@ -425,6 +428,8 @@ export default function SitesTimelinePanel({ res, scopeLabel, stateCode, active:
                     stroke={PHASE_COLOR[d.phase]}
                     strokeWidth={proposed ? r * 0.55 : r * 0.25}
                     strokeDasharray={proposed ? `${r * 0.7} ${r * 0.45}` : undefined}
+                    data-box=""
+                    data-group={d.phase}
                     data-site-id={d.site.data_center_site_id}
                     tabIndex={stateCode ? 0 : -1}
                     role="button"
