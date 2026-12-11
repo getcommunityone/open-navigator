@@ -3,7 +3,7 @@
  * The page reads in the order you work (#2797): 1. the batch's places and the Google link, 2. paste the answer,
  * 3. each website's check and review. The same loop runs from a Claude chat (MCP, #2798); see the guide.
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   fetchLookupBatch,
@@ -14,7 +14,7 @@ import {
   submitLookupBatch,
 } from '../api/websiteLookup'
 import { docsUrl } from '../utils/docsLinks'
-import { placeLabel } from '../utils/websiteLookup'
+import { batchAfterSubmit, lookupKeyAction, PASTE_FALLBACK, placeLabel, readClipboardText } from '../utils/websiteLookup'
 
 const GUIDE_URL = docsUrl('/data-sources/google-website-lookup')
 
@@ -47,6 +47,8 @@ export default function WebsiteLookupAdminPage() {
   const [jump, setJump] = useState('')
   const [paste, setPaste] = useState('')
   const [message, setMessage] = useState<string | null>(null)
+  const [checkingNote, setCheckingNote] = useState<string | null>(null)
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
 
   const summary = useQuery({ queryKey: SUMMARY_KEY, queryFn: fetchLookupSummary, refetchInterval: 15000 })
 
@@ -68,10 +70,20 @@ export default function WebsiteLookupAdminPage() {
   }
 
   const submit = useMutation({
-    mutationFn: (n: number) => submitLookupBatch(n, paste),
-    onSuccess: () => {
-      setMessage('Saved. Checking the websites…')
+    mutationFn: (v: { n: number; text: string }) => submitLookupBatch(v.n, v.text),
+    onSuccess: async (_data, v) => {
       setPaste('')
+      setMessage(null)
+      setCheckingNote(`Batch ${v.n} saved. Its sites are being checked in the background.`)
+      // Move on to the next batch that still needs a lookup; the check of this one runs on the server.
+      let next: number | null = null
+      try {
+        const fresh = await fetchLookupSummary()
+        next = fresh.next_batch_no ?? null
+      } catch {
+        next = null
+      }
+      setBatchNo(batchAfterSubmit(v.n, next))
       refresh()
     },
     onError: (err) => setMessage(errorText(err)),
@@ -104,11 +116,41 @@ export default function WebsiteLookupAdminPage() {
   const total = s?.total_batches ?? 0
   const finished = s ? s.done + s.skipped + s.covered : 0
   const pct = total ? Math.round((finished / total) * 100) : 0
+  const pasteAndSubmit = async () => {
+    if (batchNo == null || submit.isPending) return
+    const text = await readClipboardText(navigator.clipboard)
+    if (!text) {
+      setMessage(PASTE_FALLBACK)
+      textareaRef.current?.focus()
+      return
+    }
+    submit.mutate({ n: batchNo, text })
+  }
+
+  // Keys: g opens Google, v pastes and submits. Ignored while typing or with a modifier held.
+  const keyState = useRef({ googleUrl: null as string | null, pasteAndSubmit })
+  keyState.current = { googleUrl: b?.google_url ?? null, pasteAndSubmit }
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const action = lookupKeyAction(e)
+      if (action === 'google') {
+        const url = keyState.current.googleUrl
+        if (url) window.open(url, '_blank', 'noopener')
+      } else if (action === 'paste') {
+        e.preventDefault()
+        void keyState.current.pasteAndSubmit()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
   const go = (n: number) => {
     if (n >= 1 && (!total || n <= total)) {
       setBatchNo(n)
       setPaste('')
       setMessage(null)
+      setCheckingNote(null)
     }
   }
 
@@ -196,6 +238,7 @@ export default function WebsiteLookupAdminPage() {
             {message}
           </p>
         )}
+        {checkingNote && <p className="text-xs text-slate-600">{checkingNote}</p>}
         {batch.isError && <p className="text-xs text-rose-700" role="alert">{errorText(batch.error)}</p>}
       </div>
 
@@ -213,7 +256,7 @@ export default function WebsiteLookupAdminPage() {
                   rel="noopener noreferrer"
                   className="rounded bg-teal-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-teal-800"
                 >
-                  Open in Google
+                  Open in Google (g)
                 </a>
               ) : (
                 <span className="rounded bg-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600">
@@ -242,6 +285,7 @@ export default function WebsiteLookupAdminPage() {
               2. Paste Google&apos;s answer
             </h3>
             <textarea
+              ref={textareaRef}
               className="h-32 w-full rounded border border-slate-300 p-2 font-mono text-xs"
               placeholder="Copy Google's whole answer and paste it here (id,website lines)"
               value={paste}
@@ -251,8 +295,16 @@ export default function WebsiteLookupAdminPage() {
               <button
                 type="button"
                 className="rounded bg-teal-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-teal-800 disabled:opacity-50"
+                disabled={submit.isPending}
+                onClick={() => void pasteAndSubmit()}
+              >
+                Paste and submit (v)
+              </button>
+              <button
+                type="button"
+                className={btn}
                 disabled={!paste.trim() || submit.isPending}
-                onClick={() => submit.mutate(batchNo)}
+                onClick={() => submit.mutate({ n: batchNo, text: paste })}
               >
                 {b.status === 'done' ? 'Re-submit' : 'Submit'}
               </button>
@@ -267,6 +319,10 @@ export default function WebsiteLookupAdminPage() {
               <h3 id="lookup-step-3" className="text-sm font-semibold text-slate-900">
                 3. Check each website
               </h3>
+              <span className="text-[11px] text-slate-600">
+                Passed sites can also be judged from a Claude chat with the website-lookup tools (lookup_review_queue,
+                lookup_record_reviews).
+              </span>
               {b.answers.length > 0 && (
                 <button type="button" className={btn} disabled={recheck.isPending} onClick={() => recheck.mutate(batchNo)}>
                   Re-check unreachable
