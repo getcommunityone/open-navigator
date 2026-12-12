@@ -461,6 +461,39 @@ def test_by_place_sql_name_rule_matches_topic_places() -> None:
         assert frag in topics._TOPIC_PLACES_YOY_SQL
 
 
+def test_both_position_sources_prefer_the_same_government_as_topic_places() -> None:
+    """A topic match must beat even an exact spelling when two drawable governments share a name."""
+    from api.routes import topics
+    from api.routes.jurisdiction_match import jurisdiction_match_ctes
+
+    for sql in (data_centers.POSITION_BY_PLACE_SQL, data_centers.CAPTION_SHAPE_BY_PLACE_SQL):
+        assert "LEFT JOIN topic_place_meeting p" in sql
+        assert f"p.topic_id = {data_centers.DATA_CENTER_TOPIC_ID} AND p.state_code = $1" in sql
+        assert sql.index("(p.jurisdiction_id IS NOT NULL) DESC") < sql.index("(b.exact_name = j.exact_name) DESC")
+
+    match = jurisdiction_match_ctes(state_sql="$2", topic_sql="$1")
+    assert match in topics._TOPIC_PLACES_YOY_SQL
+    assert match in topics._places_v4_sql(topics.TopicSide.public, recorded=True)
+    positions = jurisdiction_match_ctes(state_sql="$1", topic_sql=str(data_centers.DATA_CENTER_TOPIC_ID))
+    assert positions in data_centers.POSITION_BY_PLACE_SQL
+    assert positions in data_centers.CAPTION_SHAPE_BY_PLACE_SQL
+
+
+def test_positions_keep_both_place_queries_without_topic_mart(get) -> None:
+    class NoTopicMart(_Conn):
+        async def fetch(self, sql: str, *params: Any):
+            if "topic_place_meeting" in sql:
+                self.calls.append((sql, params))
+                raise asyncpg.exceptions.UndefinedTableError('relation "topic_place_meeting" does not exist')
+            return await super().fetch(sql, *params)
+
+    rows = [_place("j1", speakers_against=1)]
+    conn = NoTopicMart(totals=[_totals()], by_place=rows)
+    assert get(conn, {"state": "AL"}).json()["by_place"] == rows
+    queries = [s for s, p in conn.calls if "GROUP BY m.jurisdiction_id" in s and p == ("AL",)]
+    assert ["topic_place_meeting" in sql for sql in queries] == [True, False, True, False]
+
+
 def test_by_place_is_only_filled_for_a_state(get) -> None:
     conn = _Conn(totals=[_totals()], by_place=[_place("j1", speakers_for=2)])
     assert get(conn).json()["by_place"] == []

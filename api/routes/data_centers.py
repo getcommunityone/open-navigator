@@ -35,6 +35,7 @@ from api.privacy_redaction import SNIPPET_FIELDS, TEXT_FIELDS, redact_response
 from core_lib.text import normalize_place_name, place_name_sql
 
 from api.routes.decision_people import DecisionPeople, DecisionPerson
+from api.routes.jurisdiction_match import fetch_matched_places, jurisdiction_match_ctes
 from api.routes.search_postgres import (
     STATE_NAME_TO_CODE,
     get_db_pool,
@@ -2563,34 +2564,13 @@ def merge_lean_by_state(state_rows: list[Any], lean: dict[str, dict[str, int]]) 
     return [out[k] for k in sorted(out)]
 
 
-def _by_place_sql(source: str) -> str:
-    """Wrap a per-``jurisdiction_name`` source (columns: jurisdiction_name, the four speaker counts, meetings; state
-    is ``$1``) in the name match ``GET /api/topics/{id}/places`` uses (#2400): the name without a leading "City of" or a
-    trailing "city/town/...", against the state's drawable governments (a county with a geoid, or a place with
-    coordinates), exact name first, a county for a county name, then city > town > ..., then the larger place."""
+def _by_place_sql(source: str, *, prefer_topic: bool = True) -> str:
+    """Group the state's ($1) per-name speaker counts under the same IDs as topic places (#2403)."""
+    topic = str(DATA_CENTER_TOPIC_ID) if prefer_topic else None
     return (
-        "WITH src AS (" + source + "), "
-        "by_name AS (SELECT s.*, lower(btrim(s.jurisdiction_name)) AS exact_name, "
-        "lower(regexp_replace(regexp_replace(btrim(s.jurisdiction_name), "
-        "'^(city|town|village|borough)\\s+of\\s+', '', 'i'), "
-        "'\\s+(city|town|village|borough|municipality)$', '', 'i')) AS norm_name, "
-        "(lower(s.jurisdiction_name) ~ '\\m(county|parish)\\M') AS is_county FROM src s), "
-        "j_cand AS (SELECT j.jurisdiction_id, coalesce(nullif(btrim(j.name), ''), j.display_name) AS jname, "
-        "lower(btrim(coalesce(nullif(btrim(j.name), ''), j.display_name))) AS exact_name, "
-        "lower(regexp_replace(regexp_replace(btrim(coalesce(nullif(btrim(j.name), ''), j.display_name)), "
-        "'^(city|town|village|borough)\\s+of\\s+', '', 'i'), "
-        "'\\s+(city|town|village|borough|municipality)$', '', 'i')) AS norm_name, "
-        "j.jurisdiction_type, j.population "
-        "FROM jurisdictions j WHERE j.state_code = $1 AND j.jurisdiction_type <> 'state' "
-        "AND ((j.jurisdiction_type = 'county' AND j.geoid IS NOT NULL) "
-        "OR (j.latitude IS NOT NULL AND j.longitude IS NOT NULL))), "
-        "matched AS (SELECT DISTINCT ON (b.jurisdiction_name) b.*, j.jurisdiction_id, j.jname "
-        "FROM by_name b JOIN j_cand j ON b.norm_name = j.norm_name "
-        "ORDER BY b.jurisdiction_name, (b.exact_name = j.exact_name) DESC, "
-        "CASE WHEN b.is_county THEN CASE WHEN j.jurisdiction_type = 'county' THEN 0 ELSE 1 END "
-        "ELSE CASE j.jurisdiction_type WHEN 'city' THEN 0 WHEN 'town' THEN 1 WHEN 'municipality' THEN 2 "
-        "WHEN 'school_district' THEN 3 ELSE 4 END END, j.population DESC NULLS LAST, j.jurisdiction_id) "
-        "SELECT m.jurisdiction_id::text AS jurisdiction_id, max(m.jname) AS jurisdiction_name, "
+        f"WITH all_name AS ({source}),"
+        + jurisdiction_match_ctes(state_sql="$1", topic_sql=topic)
+        + " SELECT m.jurisdiction_id::text AS jurisdiction_id, max(m.jname) AS jurisdiction_name, "
         "sum(m.speakers_for)::int AS speakers_for, sum(m.speakers_against)::int AS speakers_against, "
         "sum(m.speakers_question)::int AS speakers_question, sum(m.speakers_neutral)::int AS speakers_neutral, "
         "sum(m.meetings)::int AS meetings "
@@ -2598,7 +2578,7 @@ def _by_place_sql(source: str) -> str:
     )
 
 
-POSITION_BY_PLACE_SQL = _by_place_sql(
+_POSITION_BY_NAME = (
     "SELECT p.jurisdiction_name, "
     "coalesce(sum(p.speakers_for), 0)::int AS speakers_for, "
     "coalesce(sum(p.speakers_against), 0)::int AS speakers_against, "
@@ -2609,10 +2589,11 @@ POSITION_BY_PLACE_SQL = _by_place_sql(
     "AND p.jurisdiction_name IS NOT NULL AND btrim(p.jurisdiction_name) <> '' "
     "GROUP BY p.jurisdiction_name"
 )
+POSITION_BY_PLACE_SQL = _by_place_sql(_POSITION_BY_NAME)
 """#2400: ``POSITION_BY_STATE_SQL`` for one state (``$1``), per government: the same rows, grouped by the meeting's
 government instead of its state."""
 
-CAPTION_SHAPE_BY_PLACE_SQL = _by_place_sql(
+_CAPTION_SHAPE_BY_NAME = (
     "SELECT c.jurisdiction_name, "
     "count(DISTINCT c.meeting_speaker_id) FILTER (WHERE c.stance_shape = 'clear_for')::int AS speakers_for, "
     "count(DISTINCT c.meeting_speaker_id) FILTER (WHERE c.stance_shape = 'clear_against')::int AS speakers_against, "
@@ -2623,6 +2604,7 @@ CAPTION_SHAPE_BY_PLACE_SQL = _by_place_sql(
     "AND c.jurisdiction_name IS NOT NULL AND btrim(c.jurisdiction_name) <> '' "
     "GROUP BY c.jurisdiction_name"
 )
+CAPTION_SHAPE_BY_PLACE_SQL = _by_place_sql(_CAPTION_SHAPE_BY_NAME)
 """#2400: ``CAPTION_SHAPE_BY_STATE_SQL`` for one state (``$1``), per government, matched by name like
 ``POSITION_BY_PLACE_SQL`` so both paths give the same ids as the topic places rows."""
 
@@ -2716,7 +2698,10 @@ async def data_center_positions(
                     place_rows: list[Any] = []
                     if applied.state_code:
                         try:
-                            place_rows = await conn.fetch(POSITION_BY_PLACE_SQL, applied.state_code)
+                            place_rows = await fetch_matched_places(
+                                conn, POSITION_BY_PLACE_SQL, _by_place_sql(_POSITION_BY_NAME, prefer_topic=False),
+                                applied.state_code,
+                            )
                         except asyncpg.exceptions.PostgresError as e:
                             # by_place (#2400) only adds colour to the drilled map: never fail the totals for it.
                             logger.warning("data-centers: by_place unavailable ({}); empty", e)
@@ -2739,7 +2724,10 @@ async def data_center_positions(
                         cap_place_rows: list[Any] = []
                         if applied.state_code:
                             try:
-                                cap_place_rows = await conn.fetch(CAPTION_SHAPE_BY_PLACE_SQL, applied.state_code)
+                                cap_place_rows = await fetch_matched_places(
+                                    conn, CAPTION_SHAPE_BY_PLACE_SQL,
+                                    _by_place_sql(_CAPTION_SHAPE_BY_NAME, prefer_topic=False), applied.state_code,
+                                )
                             except asyncpg.exceptions.PostgresError as e:
                                 logger.warning("data-centers: caption-shape by_place unavailable ({}); empty", e)
                     except asyncpg.exceptions.UndefinedTableError as e:

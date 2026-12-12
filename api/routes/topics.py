@@ -44,6 +44,7 @@ from api.privacy_redaction import (
     redact_response,
 )
 from api.routes.decision_people import DecisionPeople
+from api.routes.jurisdiction_match import fetch_matched_places, jurisdiction_match_ctes
 from api.routes.search_postgres import get_db_pool
 from api.student_events import not_student_event
 from api.topic_readings import NeutralMode, TopicSide
@@ -1598,7 +1599,7 @@ class TopicPlaces(BaseModel):
     recorded_places: Optional[List[TopicRecordedPlace]] = None
 
 
-def _places_preamble(recorded: bool) -> str:
+def _places_grouped_sql(recorded: bool, *, prefer_topic: bool) -> str:
     """The places queries' name CTEs. With ``recorded`` (#3202), every government name in ``recorded_meeting_year`` for
     the state joins the topic's names, each carrying its recorded meetings (all years, as the topic count), so the
     share a map shades by (topic meetings / recorded meetings) has its numerator and denominator matched to the same
@@ -1631,71 +1632,8 @@ def _places_preamble(recorded: bool) -> str:
         HAVING sum(m.meetings) > 0
     ),"""
         + names
-        + """
-    by_name AS (
-        SELECT n.jurisdiction_name,
-               lower(btrim(n.jurisdiction_name)) AS exact_name,
-               lower(regexp_replace(
-                   regexp_replace(btrim(n.jurisdiction_name), '^(city|town|village|borough)\\s+of\\s+', '', 'i'),
-                   '\\s+(city|town|village|borough|municipality)$', '', 'i'
-               )) AS norm_name,
-               (lower(n.jurisdiction_name) ~ '\\m(county|parish)\\M') AS is_county,
-               n.meetings, n.recorded_meetings
-        FROM all_name n
-    ),
-"""
-    )
-
-
-_J_CAND_SQL = """    j_cand AS (
-        SELECT j.jurisdiction_id,
-               coalesce(nullif(btrim(j.name), ''), j.display_name) AS jname,
-               lower(btrim(coalesce(nullif(btrim(j.name), ''), j.display_name))) AS exact_name,
-               lower(regexp_replace(
-                   regexp_replace(btrim(coalesce(nullif(btrim(j.name), ''), j.display_name)), '^(city|town|village|borough)\\s+of\\s+', '', 'i'),
-                   '\\s+(city|town|village|borough|municipality)$', '', 'i'
-               )) AS norm_name,
-               j.jurisdiction_type, j.geoid, j.latitude, j.longitude, j.population
-        FROM jurisdictions j
-        WHERE j.state_code = $2
-          AND j.jurisdiction_type <> 'state'
-          AND (
-              (j.jurisdiction_type = 'county' AND j.geoid IS NOT NULL)
-              OR (j.latitude IS NOT NULL AND j.longitude IS NOT NULL)
-          )
-    ),
-"""
-
-def _places_lean_sql(recorded: bool = False) -> str:
-    """The places query with the v1 lean overlay; ``recorded`` adds each government's recorded meetings (#3202)."""
-    return (
-        _places_preamble(recorded)
-        + _J_CAND_SQL
-        + """
-    matched AS (
-        SELECT DISTINCT ON (b.jurisdiction_name)
-               b.jurisdiction_name, b.meetings, b.recorded_meetings,
-               j.jurisdiction_id, j.jname, j.jurisdiction_type, j.geoid, j.latitude, j.longitude
-        FROM by_name b
-        JOIN j_cand j ON b.norm_name = j.norm_name
-        LEFT JOIN topic_place_meeting p
-          ON p.topic_id = $1 AND p.state_code = $2 AND p.jurisdiction_id = j.jurisdiction_id
-        ORDER BY b.jurisdiction_name,
-                 (p.jurisdiction_id IS NOT NULL) DESC,
-                 (b.exact_name = j.exact_name) DESC,
-                 CASE
-                     WHEN b.is_county THEN CASE WHEN j.jurisdiction_type = 'county' THEN 0 ELSE 1 END
-                     ELSE CASE j.jurisdiction_type
-                         WHEN 'city' THEN 0
-                         WHEN 'town' THEN 1
-                         WHEN 'municipality' THEN 2
-                         WHEN 'school_district' THEN 3
-                         ELSE 4
-                     END
-                 END,
-                 j.population DESC NULLS LAST,
-                 j.jurisdiction_id
-    ),
+        + jurisdiction_match_ctes(state_sql="$2", topic_sql="$1" if prefer_topic else None)
+        + """,
     grouped AS (
         SELECT m.jurisdiction_id,
                max(m.jname) AS jurisdiction_name,
@@ -1707,7 +1645,13 @@ def _places_lean_sql(recorded: bool = False) -> str:
                sum(m.recorded_meetings)::int AS recorded_meetings
         FROM matched m
         GROUP BY m.jurisdiction_id
+    )"""
     )
+
+
+def _places_lean_sql(recorded: bool = False) -> str:
+    """The places query with the v1 lean overlay; ``recorded`` adds each government's recorded meetings (#3202)."""
+    return _places_grouped_sql(recorded, prefer_topic=True) + """
     SELECT g.jurisdiction_id, g.jurisdiction_name, g.jurisdiction_type, g.geoid, g.latitude, g.longitude,
            g.meetings, g.recorded_meetings,
            coalesce(p.lean_meetings, 0)::int AS lean_meetings,
@@ -1721,50 +1665,14 @@ def _places_lean_sql(recorded: bool = False) -> str:
       ON p.topic_id = $1 AND p.state_code = $2 AND p.jurisdiction_id = g.jurisdiction_id
     ORDER BY g.meetings DESC, g.jurisdiction_id
 """
-    )
 
 
 _TOPIC_PLACES_YOY_SQL = _places_lean_sql()
 
+
 def _places_no_lean_sql(recorded: bool = False) -> str:
     """The places query without a lean overlay; ``recorded`` adds each government's recorded meetings (#3202)."""
-    return (
-        _places_preamble(recorded)
-        + _J_CAND_SQL
-        + """
-    matched AS (
-        SELECT DISTINCT ON (b.jurisdiction_name)
-               b.jurisdiction_name, b.meetings, b.recorded_meetings,
-               j.jurisdiction_id, j.jname, j.jurisdiction_type, j.geoid, j.latitude, j.longitude
-        FROM by_name b
-        JOIN j_cand j ON b.norm_name = j.norm_name
-        ORDER BY b.jurisdiction_name,
-                 (b.exact_name = j.exact_name) DESC,
-                 CASE
-                     WHEN b.is_county THEN CASE WHEN j.jurisdiction_type = 'county' THEN 0 ELSE 1 END
-                     ELSE CASE j.jurisdiction_type
-                         WHEN 'city' THEN 0
-                         WHEN 'town' THEN 1
-                         WHEN 'municipality' THEN 2
-                         WHEN 'school_district' THEN 3
-                         ELSE 4
-                     END
-                 END,
-                 j.population DESC NULLS LAST,
-                 j.jurisdiction_id
-    ),
-    grouped AS (
-        SELECT m.jurisdiction_id,
-               max(m.jname) AS jurisdiction_name,
-               max(m.jurisdiction_type) AS jurisdiction_type,
-               max(m.geoid) AS geoid,
-               max(m.latitude) AS latitude,
-               max(m.longitude) AS longitude,
-               sum(m.meetings)::int AS meetings,
-               sum(m.recorded_meetings)::int AS recorded_meetings
-        FROM matched m
-        GROUP BY m.jurisdiction_id
-    )
+    return _places_grouped_sql(recorded, prefer_topic=False) + """
     SELECT g.jurisdiction_id, g.jurisdiction_name, g.jurisdiction_type, g.geoid, g.latitude, g.longitude,
            g.meetings, g.recorded_meetings,
            0::int AS lean_meetings,
@@ -1776,18 +1684,15 @@ def _places_no_lean_sql(recorded: bool = False) -> str:
     FROM grouped g
     ORDER BY g.meetings DESC, g.jurisdiction_id
 """
-    )
 
 
 _TOPIC_PLACES_YOY_NO_LEAN_SQL = _places_no_lean_sql()
 
-def _places_v4_sql(side: TopicSide, recorded: bool = False) -> str:  # $3 = the proposition slug
-    """The places query for a v4 topic (#2016): the same matched governments and meeting counts as the no-lean query,
-    with each government's stance counts from the v4 readings for ``side`` (api/topic_readings.py)."""
-    base = _places_no_lean_sql(recorded)
-    cut = base.index("    SELECT g.jurisdiction_id")
+
+def _places_v4_sql(side: TopicSide, recorded: bool = False, *, prefer_topic: bool = True) -> str:
+    """Use the common government match, but only v4 readings for stance counts ($3 = proposition slug)."""
     return (
-        base[:cut].rstrip()
+        _places_grouped_sql(recorded, prefer_topic=prefer_topic)
         + f""",
     {readings.v4_stance_ctes(side, '$3')},
     v4p AS (
@@ -1869,17 +1774,29 @@ async def _fetch_topic_places(
 
     if total == 0:
         return await _fetch_topic_places_fallback(conn, topic_id, state_code)
-    extra = () if v4_side is None else (proposition,)
+
+    async def fetch_places(recorded: bool) -> list[Any]:
+        if v4_side is None:
+            sql = _places_lean_sql(True) if recorded else _TOPIC_PLACES_YOY_SQL
+            fallback = _places_no_lean_sql(True) if recorded else _TOPIC_PLACES_YOY_NO_LEAN_SQL
+            return await fetch_matched_places(conn, sql, fallback, topic_id, state_code)
+        return await fetch_matched_places(
+            conn,
+            _places_v4_sql(v4_side, recorded),
+            _places_v4_sql(v4_side, recorded, prefer_topic=False),
+            topic_id,
+            state_code,
+            proposition,
+        )
+
     rows: list[Any] | None = None
     if with_recorded:
         try:
-            sql = _places_lean_sql(True) if v4_side is None else _places_v4_sql(v4_side, True)
-            return total, list(await conn.fetch(sql, topic_id, state_code, *extra))
+            return total, await fetch_places(True)
         except asyncpg.exceptions.PostgresError as e:
             logger.warning("topic places: recorded meetings unavailable ({}); no shares", e)
     try:
-        sql = _TOPIC_PLACES_YOY_SQL if v4_side is None else _places_v4_sql(v4_side)
-        rows = list(await conn.fetch(sql, topic_id, state_code, *extra))
+        rows = await fetch_places(False)
     except asyncpg.exceptions.PostgresError as e:
         logger.warning("topic places: lean overlay unavailable ({}); meetings only", e)
         try:
