@@ -50,3 +50,17 @@ None from automated heuristics.
 ## Verdict
 
 **approve**
+
+## Coordinator review
+
+Checked by the overnight coordinator (2026-12-12).
+
+- One file, `web_docs/src/pages/index.tsx`: 7 links now built by `useDocLink()` from `useAllDocsData().default.path`
+  (the docs plugin's public client API); the hook runs inside the two components that use it.
+- Built twice locally. Local base URL: 0 broken-link entries (5 before), home page hrefs `/docs/for-advocates`,
+  `/docs/intro`, etc. Deployed base URL (`/docs/`): the 7 changed links go to `/docs/for-advocates`, `/docs/quickstart`, …,
+  and those pages exist in the build. The 3,493 entries under the deployed base URL are identical with and without
+  this change (navbar/footer `to: 'docs/...'`), tracked in #3334.
+- No routes changed; no data, secrets or personal data involved.
+
+Verdict: **approve**.
