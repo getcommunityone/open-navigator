@@ -658,7 +658,8 @@ export default function HomeShapeMap(p: Props) {
       : false
   // #3308: any rested county with a meeting on the topic gets the card, with its plain reading (the line above the map);
   // Previous / Next and Sound still need quotes, and a county with no meetings gets none.
-  const pillReading = cardCounty ? pointerCardReading(countyMeetings.get(cardCounty) ?? 0, infoFor({ kind: 'county', id: cardCounty })?.line) : null
+  // A county with quotes or votes has its quote card; the reading line is only for counties without (owner, 2026-12-11).
+  const pillReading = cardCounty && !countyPassage && !readPassage && !votePassage ? pointerCardReading(countyMeetings.get(cardCounty) ?? 0, infoFor({ kind: 'county', id: cardCounty })?.line) : null
   const pillFeat = inSlot && !touch && cardCounty && (countyPassage || readPassage || votePassage || pillReading) ? countyFeats.find((f) => f.id === cardCounty) : undefined
   const quotePill = pillFeat && cardCounty ? (
     <MapQuoteControls
