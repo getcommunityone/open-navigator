@@ -52,3 +52,16 @@ None from automated heuristics.
 ## Verdict
 
 **approve**
+
+## Agent review, 2026-12-12 (head after 10f1f7f4b)
+
+Verdict stays **approve**.
+
+- Scope grew to the new slide `12-counts.html` and the `12-close.html` → `13-close.html` rename (owner ask, logged on #3403).
+- Every figure on slides 11 and 12 was counted in the warehouse on 2026-12-12 and names its table in the slide foot. No estimates or placeholders (CLAUDE.md "No Fabricated Data").
+- Legislation counts all come from one table (`legislative_item`), so the state bill figure on slide 11 matches slide 12.
+- Organizations are limited to those seen in a source in 2024 or later. The foot says so.
+- No personal data: the counts only.
+- `build-deck.mjs --check` passes. Screenshots of slides 11 and 12 at 1600×900 show nothing clipped.
+
+Nits: none.
