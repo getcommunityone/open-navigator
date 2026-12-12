@@ -67,6 +67,8 @@ const HEADER_CSS = `
 .site-header .font-mono-x { font-family: 'IBM Plex Mono', monospace; }
 .site-header .sh-top { display: flex; align-items: center; gap: 16px; max-width: 1280px; margin: 0 auto; padding: 5px 20px; position: relative; z-index: 3; background: #fff; }
 .site-header .sh-brand { display: flex; align-items: center; gap: 10px; flex-shrink: 0; text-decoration: none; color: ${INK}; }
+/* #3280: the circular C1 badge is a compact icon for mobile only; on desktop the wordmark does the job. */
+@media (min-width: ${PHONE_BREAKPOINT}px) { .site-header .sh-brand-icon { display: none; } }
 .site-header .sh-nav { display: flex; align-items: center; gap: 20px; flex: none; margin-left: auto; }
 .site-header .sh-navlink { position: relative; background: none; border: none; padding: 6px 0; font-size: 15px; font-weight: 600; color: #3f3f3a; cursor: pointer; font-family: inherit; text-decoration: none; white-space: nowrap; }
 .site-header .sh-navlink::after { content: ''; position: absolute; left: 0; right: 0; bottom: -4px; height: 3px; width: 0; margin: 0 auto; background: ${TEAL}; transition: width .2s ease; }
@@ -481,21 +483,21 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
     <header ref={headerRef} className="site-header" style={{ position: 'sticky', top: 0, zIndex: 50 }}>
       <style>{HEADER_CSS}</style>
       <div className="sh-top">
-        <Link to={homeHref} onClick={onNavClick(goHome)} aria-label="CommunityOne Navigator home" data-testid="header-home-link" className="sh-brand">
+        <Link to={homeHref} onClick={onNavClick(goHome)} aria-label="Open Navigator home" data-testid="header-home-link" className="sh-brand">
+          {/* #3280: circle badge shows on mobile only; desktop shows wordmark text. */}
           <div
-            className="font-mono-x"
+            className="font-mono-x sh-brand-icon"
             aria-hidden="true"
             style={{ width: 34, height: 34, borderRadius: '50%', border: `2px solid ${TEAL}`, display: 'grid', placeItems: 'center', fontWeight: 800, color: TEAL_DARK, fontSize: 13 }}
           >
             C1
           </div>
           <div className="sh-brand-text">
-            {/* #2350: the company name on top and the product under it, so it reads as one name, "CommunityOne Navigator". */}
             <div className="font-display" style={{ fontSize: 18, fontWeight: 700, lineHeight: 1.05, letterSpacing: '-0.02em' }}>
-              CommunityOne
+              Open Navigator
             </div>
-            <div className="sh-brand-sub" style={{ fontSize: 12, fontWeight: 600, color: '#57534e', letterSpacing: '0.02em' }}>
-              Navigator
+            <div className="sh-brand-sub" style={{ fontSize: 11, color: '#78716c' }}>
+              by CommunityOne
             </div>
           </div>
         </Link>
