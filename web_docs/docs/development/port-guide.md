@@ -123,7 +123,7 @@ rm -rf website/
 ```
 
 ### Option 3: Understand the Architecture
-Read [ARCHITECTURE.md](ARCHITECTURE.md) which explains the three-service model.
+See the [architecture overview](../architecture.md) for how the app, documentation site and API work together.
 
 ## Common Mistakes
 
