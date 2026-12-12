@@ -13228,6 +13228,10 @@ export interface components {
         };
         /** QuestionRef */
         QuestionRef: {
+            /** Against Label */
+            against_label?: string | null;
+            /** For Label */
+            for_label?: string | null;
             /** Label */
             label: string;
             /** Slug */
@@ -16677,7 +16681,7 @@ export interface components {
              * @default explicit
              * @enum {string}
              */
-            default_reason: "explicit" | "most_sides" | "no_sides";
+            default_reason: "explicit" | "most_divided" | "most_sides" | "no_sides";
             /** Loaded At */
             loaded_at?: string | null;
             /**

@@ -34,8 +34,22 @@ asking for something, with no one opposing, is still for. The sides pass is `pas
 
 ## What the page shows
 
-When the smaller side is under 20% of the speakers on a question, the page says "Hardly anyone disagreed". This is
-built in a later step of #3346.
+The home topic map draws one question at a time, from the meetings read (#3346).
+
+- **Side names.** Where one question is shown, the speaker rows, the headline and the map key use that question's
+  `for_label` and `against_label` ("Wants it here", "Not here"). The colours stay as `propositionColor.ts` sets them
+  (teal for the question's yes, red for its no; a restrict question swaps them). Where a label is missing, as under All
+  questions or in an old response, the words stay For and Against.
+- **Divided.** An area where the public took both sides is drawn in a third colour, the plum of `BOX_COLORS.neutral`
+  (`DIVIDED_COLOR` in `readingKey.ts`), and the key names it "Divided" only where it is drawn. Divided means a meeting
+  where people spoke both ways, or one meeting only for and another only against, in the same area. An area where one side
+  spoke keeps that side's colour. An area with no sides keeps the light-to-dark shading by its share of recorded meetings.
+- **The headline.** It takes the meetings in the scope where the public took a side. When the smaller side, counting a
+  meeting where people spoke both ways on each side, is under 20% of those meetings, it says "Hardly anyone disagreed
+  about the question in the meetings we read in Alabama." instead of "Most were for it: 15 of 15". At 20% or more it says
+  "Alabama was divided on the question: 5 meetings Not here, 3 both, 1 Wants it here." Below 5 such meetings it says the
+  count and that it is too few to say. With none it keeps the "took no side" line. The counts and the 20% line are behind
+  the headline's ⓘ. The API opens on the question where the public split most (`default_reason` `most_divided`).
 
 ## Removed questions
 

@@ -186,6 +186,24 @@ export function readingSquareCounts(a: AreaReading | null | undefined, neutral: 
   return { speakers_for: a!.for, speakers_against: a!.against, speakers_question: 0, speakers_neutral: neutral === 'include' ? a!.split : 0 }
 }
 
+/**
+ * #3346 (owner: "I need the map to show disagreement"): an area where the public took both sides is drawn Divided, in the
+ * plum of `BOX_COLORS.neutral` (the one third colour the palette has; the reads' maps draw no "Spoke, no side" in it).
+ * Divided uses the headline's line: the smaller side, counting a meeting where both sides spoke (`split`) on both sides, is at
+ * least `DISAGREEMENT_FLOOR` of the sided meetings. 14 only for and 1 only against is not divided (1 of 15); it keeps the
+ * for colour, as the headline says "hardly anyone disagreed".
+ */
+export const DIVIDED_COLOR = BOX_COLORS.neutral
+export const DIVIDED_LABEL = 'Divided'
+/** #3346: under this share of the sided meetings the smaller side is "hardly anyone" (headline and map alike). */
+export const DISAGREEMENT_FLOOR = 0.2
+export const readingDivided = (a: Pick<AreaReading, 'for' | 'against' | 'split'> | null | undefined): boolean => {
+  if (!a) return false
+  const sided = a.for + a.against + a.split
+  if (sided <= 0) return false
+  return Math.min(a.for + a.split, a.against + a.split) / sided >= DISAGREEMENT_FLOOR
+}
+
 /** The one set of words every map's key uses (owner, #2016). */
 export const READING_WORDS = {
   against: 'Spoke against',
@@ -221,7 +239,9 @@ export const anyNotChecked = (rs: ReadonlyArray<{ publishReason?: PublishReason 
  * what is its own geometry (a ring for a town, a focus county) after these. `notChecked` adds the "not checked yet" entry.
  */
 /** The key's for / against words for one question (#2080): red and teal mean against or for THAT question. */
-export function questionWords(question?: string | null, restrict = false, colourWords?: ColourWords | null): { against: string; for: string } {
+export function questionWords(question?: string | null, restrict = false, colourWords?: ColourWords | null, sideWords?: SideWords | null): { against: string; for: string } {
+  // #3346: a question names its two sides in plain words ("Wants it here" / "Not here"); the colours do not change.
+  if (sideWords) return { for: sideWords.for, against: sideWords.against }
   // #2592: All questions says what teal and red backed across the topic's questions (merged by colour, so for = teal).
   if (colourWords) return { for: colourWords.teal, against: colourWords.red }
   // #2518: the question is already in the Question control above the map, so the swatches say only For / Against (the
@@ -230,6 +250,11 @@ export function questionWords(question?: string | null, restrict = false, colour
   const note = restrict ? RESTRICT_NOTE : ''
   if (!q) return { against: `${READING_WORDS.against}${note}`, for: READING_WORDS.for }
   return { against: `Against${note}`, for: 'For' }
+}
+/** The two sides of one question in plain words (#3346): the API's `for_label` and `against_label`. */
+export interface SideWords {
+  for: string
+  against: string
 }
 const RESTRICT_NOTE = ' (teal is always the side that protects residents)'
 /** Teal first (#2465): "for" is teal, except on a restrict question, where "against" is. */
@@ -246,8 +271,8 @@ export function questionCaption(question?: string | null, restrict = false): str
   return restrict ? `Teal = against, red = for: ${Q} (teal is always the side that protects residents)` : `Teal = for, red = against: ${Q}`
 }
 
-export function topicReadingKey(opts: { notChecked?: boolean; divergence?: TopicNeutral | null; neutral?: TopicNeutral; question?: string | null; restrict?: boolean; colourWords?: ColourWords | null } = {}): LegendItem[] {
-  const words = questionWords(opts.question, opts.restrict === true, opts.colourWords)
+export function topicReadingKey(opts: { notChecked?: boolean; divergence?: TopicNeutral | null; neutral?: TopicNeutral; question?: string | null; restrict?: boolean; colourWords?: ColourWords | null; sideWords?: SideWords | null } = {}): LegendItem[] {
+  const words = questionWords(opts.question, opts.restrict === true, opts.colourWords, opts.sideWords)
   const rs = opts.restrict === true
   return [
     ...tealFirst(
@@ -275,8 +300,8 @@ export function topicReadingKey(opts: { notChecked?: boolean; divergence?: Topic
  * `lighter: false` drops the "Lighter" row, for a map whose county fill never draws a side's small-sample colour (the story
  * county map fills with `countyShade`, which ignores the count; #3014). The home map's `countySolid` does draw it: default on.
  */
-export function countyReadingKey(opts: { divergence?: TopicNeutral | null; question?: string | null; restrict?: boolean; colourWords?: ColourWords | null; lighter?: boolean } = {}): LegendItem[] {
-  const words = questionWords(opts.question, opts.restrict === true, opts.colourWords)
+export function countyReadingKey(opts: { divergence?: TopicNeutral | null; question?: string | null; restrict?: boolean; colourWords?: ColourWords | null; sideWords?: SideWords | null; lighter?: boolean } = {}): LegendItem[] {
+  const words = questionWords(opts.question, opts.restrict === true, opts.colourWords, opts.sideWords)
   const rs = opts.restrict === true
   return [
     ...tealFirst(

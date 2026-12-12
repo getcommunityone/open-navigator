@@ -11,8 +11,9 @@ What the checked Claude meeting reads found on a topic's questions, per county o
     - ``state`` given: one area per county of the state (a county government under its own geoid, a city or town under
       the county the crosswalk puts it in); a government with no county is counted in ``unplaced``.
     - no ``state``: one area per state.
-    - ``question``: a sub-question slug of the topic, or ``all``. Absent: the topic's question on which the public took a
-      side in the most meetings in the scope (``default_reason`` ``most_sides``), else ``all`` (``no_sides``).
+    - ``question``: a sub-question slug of the topic, or ``all``. Absent: the topic's question on which the public was most
+      divided in the scope (``default_reason`` ``most_divided``, #3346), else the one where it took a side in the most
+      meetings (``most_sides``), else ``all`` (``no_sides``). Each question carries ``for_label`` and ``against_label``.
 
     Counts are MEETINGS (``public_for`` = meetings where the public took only the for side, ``public_against`` only the
     against side, ``public_both`` both), except ``*_speakers_*``, which count (meeting, speaker) pairs. ``meetings_read``
@@ -84,6 +85,9 @@ _COUNT_FIELDS = (
 class QuestionRef(BaseModel):
     slug: str
     label: str
+    #: The question's two sides in plain words (#3346), e.g. "Wants it here" / "Not here". Shown instead of For and Against.
+    for_label: str | None = None
+    against_label: str | None = None
 
 
 class ReadQuote(BaseModel):
@@ -236,7 +240,7 @@ class TopicQuestionReadings(BaseModel):
     available: bool = False
     question: str = ALL
     question_label: str | None = None
-    default_reason: Literal["explicit", "most_sides", "no_sides"] = "explicit"
+    default_reason: Literal["explicit", "most_divided", "most_sides", "no_sides"] = "explicit"
     sides_comparable: bool = False
     questions: list[QuestionRef] = []
     totals: ReadCounts = ReadCounts()
@@ -248,13 +252,17 @@ class TopicQuestionReadings(BaseModel):
 _TOPIC_SQL = "SELECT topic_id, query_id FROM civicsearch_topic WHERE query_id = $1::text OR topic_id::text = $1::text LIMIT 1"
 
 _QUESTIONS_SQL = """
-    SELECT proposition_slug, label FROM topic_question WHERE topic_id = $1 ORDER BY display_order, proposition_slug
+    SELECT proposition_slug, label, for_label, against_label FROM topic_question WHERE topic_id = $1
+    ORDER BY display_order, proposition_slug
 """
 
 # $1 topic_id, $2 state (or null). Meetings where the public took a side, per question, in the scope.
 _SIDED_SQL = """
     SELECT proposition_slug,
-           sum(meetings_public_for + meetings_public_against + meetings_public_mixed)::int AS sided
+           sum(meetings_public_for + meetings_public_against + meetings_public_mixed)::int AS sided,
+           -- #3346: how divided the public is on the question: meetings where both sides spoke, plus the smaller of the
+           -- one-sided counts (15 for and 0 against is not divided at all).
+           (sum(meetings_public_mixed) + least(sum(meetings_public_for), sum(meetings_public_against)))::int AS divided
     FROM topic_place_reading
     WHERE topic_id = $1 AND proposition_slug <> 'all' AND ($2::text IS NULL OR state_code = $2::text)
     GROUP BY proposition_slug
@@ -578,16 +586,26 @@ _DIVERGENCE_QUOTES_SQL = (
 
 
 def pick_question(
-    asked: str | None, slugs: list[str], sided: dict[str, int]
+    asked: str | None,
+    slugs: list[str],
+    sided: dict[str, int],
+    divided: dict[str, int] | None = None,
 ) -> tuple[str, str]:
     """(question, default_reason). An asked slug must be the topic's own (or ``all``); with none asked, the question on
-    which the public took a side in the most meetings in scope (ties go to the menu's order), else ``all``."""
+    which the public was most divided in scope (#3346: we look for disagreement), ties to the most sided, then the
+    menu's order; where no question divides the public, the one with the most sided meetings; else ``all``."""
     if asked:
         if asked != ALL and asked not in slugs:
             raise HTTPException(
                 status_code=422, detail="question is not one of this topic's questions."
             )
         return asked, "explicit"
+    divided = divided or {}
+    split = max(
+        slugs, key=lambda s: (divided.get(s, 0), sided.get(s, 0), -slugs.index(s)), default=None
+    )
+    if split is not None and divided.get(split, 0) > 0:
+        return split, "most_divided"
     best = max(slugs, key=lambda s: (sided.get(s, 0), -slugs.index(s)), default=None)
     if best is not None and sided.get(best, 0) > 0:
         return best, "most_sides"
@@ -722,7 +740,12 @@ async def topic_question_readings(
                 topic_id = int(t["topic_id"])
                 empty.topic_id = topic_id
                 questions = [
-                    QuestionRef(slug=r["proposition_slug"], label=r["label"])
+                    QuestionRef(
+                        slug=r["proposition_slug"],
+                        label=r["label"],
+                        for_label=r.get("for_label"),
+                        against_label=r.get("against_label"),
+                    )
                     for r in await conn.fetch(_QUESTIONS_SQL, topic_id)
                 ]
                 slugs = [q.slug for q in questions]
@@ -732,11 +755,10 @@ async def topic_question_readings(
                             status_code=422, detail="This topic has no read questions."
                         )
                     return empty
-                sided = {
-                    r["proposition_slug"]: int(r["sided"] or 0)
-                    for r in await conn.fetch(_SIDED_SQL, topic_id, state_code)
-                }
-                chosen, reason = pick_question(asked, slugs, sided)
+                sided_rows = await conn.fetch(_SIDED_SQL, topic_id, state_code)
+                sided = {r["proposition_slug"]: int(r["sided"] or 0) for r in sided_rows}
+                divided = {r["proposition_slug"]: int(r.get("divided") or 0) for r in sided_rows}
+                chosen, reason = pick_question(asked, slugs, sided, divided)
                 rows = [
                     dict(r)
                     for r in await conn.fetch(_AREAS_SQL, topic_id, state_code, chosen)
