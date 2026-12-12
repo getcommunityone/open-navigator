@@ -232,8 +232,9 @@ async def read_city(
     jurisdiction_id: str,
     website_url: str,
     cache_root: Path,
+    now: datetime | None = None,
 ) -> CityResult:
-    now = datetime.now(UTC)
+    now = now or datetime.now(UTC)
     reader = CityReader(fetcher, state, jurisdiction_id, cache_root)
     site = {
         "jurisdiction_id": jurisdiction_id,
@@ -328,6 +329,9 @@ async def discover_city_sites(
     if limit:
         cities = cities[:limit]
     seeds = load_venues()
+    run_at = datetime.now(
+        UTC
+    )  # one timestamp for the run: staging keeps a source's newest run
     sem = asyncio.Semaphore(max(1, concurrency))
     done = 0
     # One shared fetcher: its pacing is keyed on the requested hostname, so two cities on one host never overlap.
@@ -336,7 +340,7 @@ async def discover_city_sites(
         async def one(jid: str, _name: str, url: str) -> CityResult:
             nonlocal done
             async with sem:
-                res = await read_city(fetcher, state, jid, url, cache_root)
+                res = await read_city(fetcher, state, jid, url, cache_root, run_at)
             done += 1
             if done % 25 == 0:
                 logger.info("city sites: {}/{} read", done, len(cities))

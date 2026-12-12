@@ -46,6 +46,32 @@ _NOT_A_VENUE = re.compile(
     r"\bpark\s+(?:board|and\s+rec\w*|&\s+rec\w*|department|commission|authority|improvement|rules|maintenance)\b",
     re.IGNORECASE,
 )
+# A name that starts mid-sentence ("Is Rosa Park") is a transcript fragment, not a place.
+_FUNCTION_WORDS = frozenset(
+    {
+        "is",
+        "it",
+        "to",
+        "in",
+        "on",
+        "at",
+        "of",
+        "and",
+        "or",
+        "for",
+        "from",
+        "by",
+        "as",
+        "was",
+        "are",
+    }
+)
+# An organization anywhere in the name ("Forest Park South Avondale Neighborhood Association").
+_ORG_WORD = re.compile(
+    r"\b(?:association|church|hoa|homeowners|neighborhood\s+association|foundation|conservancy|"
+    r"committee|commission|department)\b",
+    re.IGNORECASE,
+)
 # Words that make a name a person or an office, not a place.
 _PERSON_TITLE = re.compile(
     r"^(?:mr|mrs|ms|miss|dr|mayor|councilman|councilwoman|councilor|councillor|commissioner|chief|sheriff|"
@@ -78,6 +104,8 @@ def venue_kind(name: str) -> str | None:
     name = (name or "").strip()
     if (
         not 4 <= len(name) <= 80
+        or name.split(" ", 1)[0].lower() in _FUNCTION_WORDS
+        or _ORG_WORD.search(name)
         or _NOT_A_VENUE.search(name)
         or _PERSON_TITLE.match(name)
     ):

@@ -187,7 +187,77 @@ def test_modifier_blocks_merge():
         "Woodland Park Church",
         "Hillman Park Neighborhood Association",
         "Oak Plaza Apartments",
+        "Is Rosa Park",
+        "Forest Park South Avondale Neighborhood Association",
     ],
 )
-def test_organization_tail_is_not_a_venue(name):
+def test_fragments_and_organizations_are_not_venues(name):
     assert venue_kind(name) is None
+
+
+def _city_client(seen: list[str], *, block: str | None = None):
+    import httpx
+
+    pages = {
+        "/": (FIX / "civicplus_home.html").read_text(),
+        "/Facilities": (FIX / "civicplus_facilities.html").read_text(),
+        "/calendar.aspx": (FIX / "civicplus_calendar.html").read_text(),
+    }
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        seen.append(path)
+        if path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nAllow: /\n")
+        if block and path == block:
+            return httpx.Response(
+                403, text="forbidden", headers={"content-type": "text/html"}
+            )
+        if path in pages:
+            return httpx.Response(
+                200, text=pages[path], headers={"content-type": "text/html"}
+            )
+        return httpx.Response(404, text="nope", headers={"content-type": "text/html"})
+
+    return httpx.AsyncClient(transport=httpx.MockTransport(handler))
+
+
+def _read(tmp_path, seen, **kw):
+    import asyncio
+
+    from scrapers.venues.discover import read_city
+    from scrapers.venues.fetch import VenueFetcher
+
+    async def run():
+        f = VenueFetcher(_city_client(seen, **kw))
+        f._polite.min_interval_s = 0.0
+        return await read_city(
+            f, "AL", "hoover_0135896", "https://www.hooveralabama.gov", tmp_path
+        )
+
+    return asyncio.run(run())
+
+
+def test_read_city_civicplus_bounded_and_cached(tmp_path):
+    seen: list[str] = []
+    res = _read(tmp_path, seen)
+    assert res.site["platform"] == "civicplus"
+    assert (
+        res.site["calendar_feed_url"] == "https://www.hooveralabama.gov/iCalendar.aspx"
+    )
+    assert res.site["facility_count"] == 4 and len(res.candidates) == 4
+    assert res.site["requests"] <= 6
+    assert {c["source"] for c in res.candidates} == {"city_site"}
+    first_run = len(seen)
+    _read(tmp_path, seen)  # cached: no second request
+    assert len(seen) == first_run
+
+
+def test_read_city_stops_on_403(tmp_path):
+    seen: list[str] = []
+    res = _read(tmp_path, seen, block="/Facilities")
+    assert res.site["status"] == "blocked"
+    assert "/calendar.aspx" not in seen
+    again: list[str] = []
+    _read(tmp_path, again, block="/Facilities")
+    assert "/Facilities" not in again  # the block is remembered
