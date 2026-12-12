@@ -11,8 +11,8 @@
          (event_documents' place: the golden event, else the YouTube catalog, else LocalView's own record of the
          meeting). It is placed only when exactly one government in that state has that name (else exactly one
          jurisdiction of any kind), so it lands on the place the maps name and never a guess. This places the LocalView
-         meetings, which have no channel attribution (int_events_localview's own resolution is not used: it files AL
-         Jackson County under Jackson city).
+         meetings, which have no channel attribution (int_events_localview's own resolution is not used; it filed AL
+         Jackson County under Jackson city until #3232).
     A meeting none of them places keeps null jurisdiction_id, state_code and state. The place_heard the model heard in
     the transcript is kept beside it, and not used to place the meeting.
 
