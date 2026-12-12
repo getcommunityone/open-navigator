@@ -317,6 +317,8 @@ describe('sourceHost / sourceLinkText (#1699)', () => {
   it('names the host of a normal URL', () => {
     expect(sourceHost('https://epoch.ai/data/data-centers')).toBe('epoch.ai')
     expect(sourceLinkText('https://epoch.ai/data/data-centers')).toBe('Open on epoch.ai ↗')
+    // #1700 (owner, 2026-12-11): the registry is named, never linked.
+    expect(sourceLinkText('https://www.suedatacenters.org/facility/9')).toBeNull()
   })
   it('strips www.', () => {
     expect(sourceHost('https://www.suedatacenters.org/x')).toBe('suedatacenters.org')

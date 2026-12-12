@@ -407,13 +407,13 @@ export function sourceHost(url: string | null | undefined): string | null {
 
 /**
  * Hosts whose pages a record never links to (#1700): a third-party facility page can carry a lead form for lawyers, and
- * the owner decides on #1700 whether registry facility pages may be linked. That decision is applied here, as host names
- * without `www.` (e.g. "example.org"); empty until it is made. The record still names the source, with no link.
+ * so the owner decided (2026-12-11, #1700) that the US Data Center Registry is named, never linked. Host names without
+ * `www.`. The record still names the source, with no link.
  */
-export const NO_LINK_HOSTS: ReadonlySet<string> = new Set<string>()
+export const NO_LINK_HOSTS: ReadonlySet<string> = new Set<string>(['suedatacenters.org'])
 
 /**
- * "Open on suedatacenters.org ↗": the link says where it leaves to; null when the URL has no usable host or its host is
+ * "Open on epoch.ai ↗": the link says where it leaves to; null when the URL has no usable host or its host is
  * one a record never links to. `noLink` is a parameter so a test can pass its own set.
  */
 export function sourceLinkText(url: string | null | undefined, noLink: ReadonlySet<string> = NO_LINK_HOSTS): string | null {
