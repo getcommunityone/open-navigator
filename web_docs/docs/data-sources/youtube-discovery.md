@@ -71,6 +71,10 @@ video under whichever town it was refreshing, and its upsert overwrote `jurisdic
   takes the override's place ahead of the event's. The repair's step 7 patches every transcript of an
   overridden video, not only those with no event, so the fix lands without the 35-minute rebuild. The test
   `assert_event_documents_follow_youtube_override` fails on any transcript off its reviewed place.
+- **And in `event` (#3387, 2026-12-12).** The same rule holds for the meetings in `public.event`, which event
+  search and stats read. A LocalView meeting of an overridden video (`datasource_id` = video id) takes the reviewed
+  jurisdiction, name, type, state and city. 11,398 events changed government. The repair has a step 6b that patches
+  them in place, and `assert_event_follows_youtube_override` guards it.
 - **Another state's government under a same-named Alabama place (#3008, 2026-12-12).** The Alabama data center
   readings found channels of same-named counties in other states filed under Alabama. The seed now files them under
   their real county: Jackson County, Michigan (the #526 row had the county right and the state wrong), Montgomery

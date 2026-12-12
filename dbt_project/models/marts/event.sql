@@ -131,13 +131,16 @@ localview_events AS (
         NULL::TIMESTAMP                  AS event_datetime,
         lv.meeting_type                  AS body_name,
         NULL::TEXT                       AS body_description,
-        lv.jurisdiction_id,
+        -- #3387: a hand-reviewed YouTube attribution (int_youtube__attribution_override) wins over LocalView's place,
+        -- which is the place the review moved the video away from. An override with no jurisdiction serves no place.
+        CASE WHEN r.video_id IS NOT NULL THEN r.jurisdiction_id ELSE lv.jurisdiction_id END AS jurisdiction_id,
         lv.channel_id,
-        COALESCE(lv.jurisdiction_name, lv.source_place_name) AS jurisdiction_name,
-        lv.jurisdiction_type,
-        lv.state_code,
-        lv.state,
-        lv.source_place_name             AS city,
+        CASE WHEN r.video_id IS NOT NULL THEN r.jurisdiction_name::text
+             ELSE COALESCE(lv.jurisdiction_name, lv.source_place_name) END AS jurisdiction_name,
+        CASE WHEN r.video_id IS NOT NULL THEN r.jurisdiction_type ELSE lv.jurisdiction_type END AS jurisdiction_type,
+        CASE WHEN r.video_id IS NOT NULL THEN r.state_code::text ELSE lv.state_code END AS state_code,
+        CASE WHEN r.video_id IS NOT NULL THEN r.state ELSE lv.state END AS state,
+        CASE WHEN r.video_id IS NOT NULL THEN r.city::text ELSE lv.source_place_name END AS city,
         NULL::TEXT                       AS location,
         NULL::TEXT                       AS location_description,
         lv.meeting_type,
@@ -156,6 +159,7 @@ localview_events AS (
         lv.datasource_id,
         NULL::TEXT                       AS external_source_id
     FROM {{ ref('int_events_localview_enriched') }} lv
+    LEFT JOIN {{ ref('int_youtube__attribution_override') }} r ON r.video_id = lv.datasource_id
     WHERE lv.video_url IS NOT NULL
       AND NOT EXISTS (
           SELECT 1 FROM cdp_events c WHERE c.video_url = lv.video_url
