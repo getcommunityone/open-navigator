@@ -107,3 +107,6 @@ inner join {{ ref('meeting_speaker_turn') }} as mst on mst.meeting_speaker_turn_
 inner join {{ ref('segmented_meeting') }} as m on m.video_id = f.video_id
 -- #3009: a recap, highlight reel, news conference, ceremony or news programme is not a meeting of a public body.
 where f.video_id not in (select video_id from {{ ref('int_not_a_meeting_recording') }})
+-- #3322: a school board recording (the #3011 shared rule) is held out whole: its comments quote people who may be
+-- students, so none is served, named or not.
+  and f.video_id not in (select video_id from {{ ref('int_school_board_recording') }})
