@@ -4,52 +4,37 @@ branch: fix/3387-event-follows-override
 title: "fix(dbt): LocalView events in public.event take a reviewed YouTube attribution's place (#3387)"
 author: jcbowyer
 reviewed_at: 2026-12-12
-reviewer: github-actions
-head_sha: 67e7720fc7fdaeb40fdee961ce21bfa5ecd00249
-verdict: approve
+reviewer: coordinator (open-navigator-ba), against .claude/review-rubric.md
+verdict: approve-with-nits
 ---
 
 # PR Review: fix(dbt): LocalView events in public.event take a reviewed YouTube attribution's place (#3387)
 
 ## Summary
+The `event` side of #3381. The LocalView branch of `event` now prefers the reviewed attribution, a new repair step
+patches the existing rows, and a singular test guards it. 11,398 events moved to the reviewed government locally.
 
-Automated review (#648) for PR #3389 on `fix/3387-event-follows-override`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
-
-## Scope of Change
-
-- `dbt_project/macros/repair_youtube_channel_attribution.sql`
-- `dbt_project/models/marts/event.sql`
-- `dbt_project/tests/assert_event_follows_youtube_override.sql`
-- `web_docs/docs/data-sources/youtube-discovery.md`
-
-## CI Status
-
-See the PR checks on `67e7720fc7fd`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+## Rubric checks
+- **Issue and branch**: `fix/3387-…`, `Closes #3387`; the issue has its four parts.
+- **Contract**: `event` enforces its contract. The override columns are cast to `text`, matching the existing types,
+  and the join is on a unique key (`int_youtube__attribution_override.video_id` has a unique index), so the row count
+  can't change.
+- **Keys**: `event_id` is a row number over `event_date` and `video_url`, neither of which this touches, so ids are
+  stable. The PK, not-null and relationship tests on `event` pass after the patch.
+- **Downstream**: 94 models (`dbt ls --select event+`). Only place columns change, for overridden videos.
+- **Destructive changes**: none in the PR. The local patch updated place columns through the reviewed
+  run-operation, dry run first.
+- **Docs**: `youtube-discovery.md` is updated in the same PR.
 
 ## Findings
 
 ### 🔴 Blocking (Critical)
-
 None.
 
 ### 🟡 Should fix (Important)
+None.
 
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+### Nits
+- The model change couldn't be built locally, because `event`'s CDP input view is missing (#1884). It compiles, and
+  the patched data passes the new test. The first real build will exercise it, so watch that build's contract check.
+- Step 6b also fills `city` and type labels on about 5,500 events already on the right government. That's cosmetic.
