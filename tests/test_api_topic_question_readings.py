@@ -154,6 +154,21 @@ def _area(area_id: str, **counts: Any) -> dict[str, Any]:
 SLUGS = [q["proposition_slug"] for q in QUESTIONS]
 
 
+def test_pick_question_prefers_the_most_divided_question() -> None:
+    """#3346: a question 15-0 for is not divided; the default is the one where the public split."""
+    sided = {"data-centers.p2-siting": 15, "data-centers.p1-moratorium": 6}
+    divided = {"data-centers.p2-siting": 0, "data-centers.p1-moratorium": 3}
+    assert tqr.pick_question(None, SLUGS, sided, divided) == (
+        "data-centers.p1-moratorium",
+        "most_divided",
+    )
+    # No division anywhere: fall back to the most sided question.
+    assert tqr.pick_question(None, SLUGS, sided, {}) == ("data-centers.p2-siting", "most_sides")
+    # A tie on division goes to the more sided question.
+    tie = {"data-centers.p2-siting": 2, "data-centers.p1-moratorium": 2}
+    assert tqr.pick_question(None, SLUGS, sided, tie)[0] == "data-centers.p2-siting"
+
+
 def test_pick_question_defaults_to_most_sides_then_all() -> None:
     assert tqr.pick_question(
         None, SLUGS, {"data-centers.p2-siting": 5, "data-centers.p1-moratorium": 2}
