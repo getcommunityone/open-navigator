@@ -53,3 +53,11 @@ None from automated heuristics.
 ## Verdict
 
 **approve**
+
+## Coordinator review
+
+- The counts come from the API's own public_speakers_for/against, already served per question. A missing count shows a dash, never a made-up 0 (No Fabricated Data). A plain count, not a trend (CLAUDE.md).
+- Plain words up front, with the measure behind the ⓘ (AGENTS.md #2708). The ⓘ states the per-meeting double count and that the colours are meeting-based.
+- 828/828 home+stance; tsc clean; doc updated. The OpenPublica follow-up is filed as #3294.
+
+Verdict: **approve**. No blocking findings.
