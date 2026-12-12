@@ -50,3 +50,15 @@ None from automated heuristics.
 ## Verdict
 
 **approve**
+
+## Coordinator review
+
+Checked by the overnight coordinator (2026-12-12).
+
+- Every path and command on the page exists on main: `web_app/src/pages/HomeV9.tsx` (route `/` in `App.tsx`),
+  the `/api` proxy to 8001 in `web_app/vite.config.ts`, `python main.py serve`, `npm run dev` (web_app), `npm start`
+  (web_docs), `./start-all.sh --no-docs`, and `/health` on the API.
+- Both links resolve (`./start-all.md`, `../architecture.md`). The route and `sidebar_position` are unchanged.
+- No deletion instruction remains (the old `rm -rf website/` option is gone). Docs only; no scans apply.
+
+Verdict: **approve**.
