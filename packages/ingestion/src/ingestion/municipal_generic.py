@@ -2,7 +2,12 @@
 
 Extracts meeting agendas from a municipality's API, validates them with
 Pydantic, transforms into the CommunityOne MeetingEvent standard model,
-and persists to the bronze layer as Parquet for dbt promotion.
+and writes them as Parquet under ``data/bronze/municipal_meetings/``.
+
+No dbt source or loader reads these files yet (#369): they are not in the
+warehouse and nothing on the site shows them. Loading them is
+``bronze.bronze_municipal_meetings`` + ``stg_municipal_meetings`` when a real
+municipality is wired up.
 
 Usage:
     python -m ingestion.municipal_generic \
@@ -208,7 +213,7 @@ def load_to_bronze(events: List[MeetingEvent], state: str, municipality: str) ->
 
     Files land at ``data/bronze/municipal_meetings/<ST>/<municipality>_<ts>.parquet``,
     following the repo's established ``data/bronze/<source>/`` convention.
-    The dbt bronze layer picks these up for promotion to gold.
+    Nothing loads these files into the warehouse yet (#369); they stay on disk.
     """
     if not events:
         logger.warning("No events to load — skipping bronze write")
