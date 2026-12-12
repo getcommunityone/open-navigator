@@ -57,3 +57,13 @@ None from automated heuristics.
 ## Verdict
 
 **approve**
+
+## Coordinator review
+
+- Checked on a local preview of this branch:
+  - `/stories/data-centers` reads "America's public and its recorded votes are divided on data centers." (the subtitle says the public was against, and the recorded votes went the other way, so the title no longer contradicts it);
+  - `?state=AL` gives "Alabama's public and its recorded votes are divided on data centers.";
+  - Compare: Officials on short-term rentals gives "Officials in America mostly want limits on short-term rentals".
+- The place blank keeps working with the possessive (#2240). Copy only, no API or data change. Old test wording was updated, not deleted.
+- The one deliberate gap (Compare: Public one-sided titles don't name "the public", because the ⓘ already does) is written in the PR body.
+- verdict: approve
