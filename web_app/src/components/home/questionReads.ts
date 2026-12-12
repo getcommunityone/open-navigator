@@ -170,7 +170,7 @@ export function sidesKpi(o: { place: string; counts: Partial<ReadCounts> | null 
   const speakersFor = ns(c?.public_speakers_for)
   const speakersAgainst = ns(c?.public_speakers_against)
   const basis = read
-    ? `${speakersAgainst == null || speakersFor == null ? 'We have not counted the people who spoke here yet. ' : `${fmt(speakersAgainst)} people spoke against it and ${fmt(speakersFor)} spoke for it, in the meetings we read in ${o.place}. `}Each meeting counts its own speakers, so a person who spoke at two meetings counts twice. The public spoke for it in ${meetingsWord(k.for!)}, against it in ${meetingsWord(k.against!)} and both ways in ${meetingsWord(k.both!)}. The map's colours come from those meetings, not from the number of people.`
+    ? `${speakersAgainst == null || speakersFor == null ? 'We have not counted the residents who took a side here yet. ' : `${fmt(speakersAgainst)} residents spoke against it and ${fmt(speakersFor)} spoke for it, in the meetings we read in ${o.place}. `}Residents count each person once per meeting, so a person who spoke at two meetings counts twice. A meeting counts as for, against or both by the sides its residents took: for it in ${meetingsWord(k.for!)}, against it in ${meetingsWord(k.against!)} and both ways in ${meetingsWord(k.both!)}. The map's colours come from those meetings, not from the number of residents.`
     : ''
   const words = read
     ? `In the meetings we read in ${o.place}, the public spoke for it in ${fmt(k.for!)}, against it in ${fmt(k.against!)} and both ways in ${fmt(k.both!)}.`
