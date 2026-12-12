@@ -1,0 +1,25 @@
+version: 2
+
+models:
+  - name: int_not_a_meeting_recording
+    description: >
+      Recordings that are not a meeting of a public body (#3009), the one rule the data center marts and meeting_comment
+      read to stop counting recaps, highlight reels, news conferences, ceremonies, speeches, mayor's shows and local
+      news programmes as meetings. One row per video_id (YouTube id). Built from the meeting screen kind
+      (stg_jev__video_meeting_kind) and the title; not from meeting_video_kind, which is downstream of the data center
+      marts. Internal, never published to public.
+    columns:
+      - name: video_id
+        description: "The recording (grain, primary key)."
+        data_tests: [unique, not_null]
+      - name: title
+        description: "The recording's title as the source wrote it."
+      - name: meeting_kind
+        description: "The meeting screen's kind for it (government_meeting, town_hall, government_other, not_government), null when never screened."
+      - name: matched_by
+        description: "Which rule caught it: not_government, title, other_no_body or recap_title."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['not_government', 'title', 'other_no_body', 'recap_title']

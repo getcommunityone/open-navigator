@@ -50,6 +50,8 @@ meetings as (
         from {{ ref('event_meeting') }}
     ) as m
     where _rn = 1
+      -- #3009: a recap, highlight reel, news conference or ceremony is not a meeting of a public body.
+      and video_id not in (select video_id from {{ ref('int_not_a_meeting_recording') }})
 ),
 
 mention_videos as (
