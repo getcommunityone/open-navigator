@@ -627,6 +627,12 @@ _NON_PERSON_NAME_RE = re.compile(
 # Text a roster runs on after the name: "Jessica Burton Term Expires: December 31, 2026", "Jim Litchford,
 # Appointment of the Constitutional Officers".
 _NAME_TAIL_RE = re.compile(r"\s+term\s+expires\b.*$|,\s*appointment\s+of\b.*$", re.I)
+# A title that is another role or a seat, not a person: "Commissioner District 2", "Vice Chair", "Place 3".
+_ROLE_OR_SEAT_TITLE_RE = re.compile(
+    r"\d|\b(?:district|ward|place|seat|post|at[\s-]+large|pro\s+tem|vice|chair(?:man|woman|person)?|"
+    r"commissioner|mayor|clerk|member|council(?:man|woman|member)?|manager|administrator|director)\b",
+    re.I,
+)
 # A role read as the name, with the person's name in the title: ("Chairman", "Taylor Griffith").
 _ROLE_ONLY_NAME_RE = re.compile(
     r"^(?:vice[\s-]+)?(?:chair(?:man|woman|person)?|commissioner|mayor|clerk|county\s+(?:manager|clerk|administrator))$",
@@ -654,7 +660,7 @@ def clean_non_person_contact_rows(rows: List[Dict[str, Any]]) -> List[Dict[str, 
         if (
             _ROLE_ONLY_NAME_RE.match(name)
             and title
-            and not _ROLE_ONLY_NAME_RE.match(title)
+            and not _ROLE_OR_SEAT_TITLE_RE.search(title)
             and not _NON_PERSON_NAME_RE.search(title)
             and _looks_like_person_name_line(title)
         ):
@@ -4369,7 +4375,7 @@ def extract_civicplus_commission_member_list_contacts_from_html(
             # the next list anywhere read Ben Hill County's meeting list under a "Commissioner" heading as 91
             # commissioners (#1746).
             for el in h.next_elements:
-                if not isinstance(el, Tag) or el is h or h in el.parents:
+                if not isinstance(el, Tag) or el is h or any(p is h for p in el.parents):
                     continue
                 if el.name in ("h1", "h2", "h3", "h4", "h5", "h6"):
                     break
