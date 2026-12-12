@@ -51,8 +51,8 @@ export interface MapSite {
   hasStructure?: boolean
 }
 
-/** The Data explorer's slate green (#2255): the maps share one palette. */
-export const SITE_INK = '#354F52'
+/** Locations ink (#3101, owner 2026-12-11): dark grey, so a group circle, planned outline or camera pin never reads as a side's colour. */
+export const SITE_INK = '#374151'
 
 /** A `/api/data-centers/site-points` item as a map site (#2233). */
 export function toMapSite(p: { id: string; name: string; status: string; latitude: number; longitude: number; operator?: string | null; state_code?: string | null; source_name?: string | null; license?: string | null; city?: string | null; address?: string | null; source_url?: string | null; county?: string | null; status_as_of?: string | null; capacity_mw_planned?: number | null; capacity_mw_operational?: number | null; source_count?: number | null; coordinate_precision?: string | null; has_structure?: boolean }): MapSite {

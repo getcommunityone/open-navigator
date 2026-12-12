@@ -25,6 +25,8 @@ const counts = (o: Partial<ReadCounts>): ReadCounts => ({
   public_for: 0,
   public_against: 0,
   public_both: 0,
+  votes_split: 0,
+  votes_unanimous: 0,
   public_speakers_for: 0,
   public_speakers_against: 0,
   official_speakers_for: 0,

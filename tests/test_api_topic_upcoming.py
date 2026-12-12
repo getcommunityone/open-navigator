@@ -99,8 +99,8 @@ def _item(**kw) -> dict[str, Any]:
     return base
 
 
-def _count(kind: str, n: int) -> dict[str, Any]:
-    return {"kind": kind, "n": n, "topic_id": 100001, "last_updated": datetime(2026, 11, 25, tzinfo=timezone.utc),
+def _count(kind: str, n: int, watching: int = 0) -> dict[str, Any]:
+    return {"kind": kind, "n": n, "watching": watching, "topic_id": 100001, "last_updated": datetime(2026, 11, 25, tzinfo=timezone.utc),
             "built_at": datetime(2026, 11, 27, tzinfo=timezone.utc)}
 
 
@@ -129,6 +129,28 @@ def test_items_counts_and_evidence(monkeypatch) -> None:
     assert body["last_updated"].startswith("2026-11-25")
     _, params = next(c for c in conn.calls if c[0] is topic_upcoming._ITEMS_SQL)
     assert params == ("data-centers", "GA", None, 12)
+
+
+def test_total_counts_only_confirmed_items_3300(monkeypatch) -> None:
+    """Coming up counts what an agenda or notice names; "discussed here before" meetings are listed, not counted."""
+    conn = _Conn(
+        counts=[_count("meeting", 9, watching=621), _count("hearing", 0, watching=0)],
+        items=[_item(topic_upcoming_id="w1", kind="meeting", match_basis="place_discussed_before",
+                     prior_meeting_date=date(2026, 6, 15), prior_url="https://youtu.be/x")],
+    )
+    body = _get(monkeypatch, conn, "/api/topics/short-term-rentals/upcoming").json()
+    assert body["total"] == 9 and body["counts"]["meeting"] == 9
+    assert body["watching"] == 621
+    assert [i["upcoming_id"] for i in body["items"]] == ["w1"]  # still listed
+    assert "place_discussed_before" in topic_upcoming._COUNTS_SQL
+
+
+def test_only_watching_offers_broader_scope_3300(monkeypatch) -> None:
+    """A state with only "discussed before" meetings has nothing confirmed: total 0, the wider count is offered."""
+    conn = _Conn(counts=[_count("meeting", 0, watching=4)], up_counts=[_count("meeting", 7)])
+    body = _get(monkeypatch, conn, "/api/topics/short-term-rentals/upcoming", {"state": "AL"}).json()
+    assert body["total"] == 0 and body["watching"] == 4
+    assert body["broader"] == {"state_code": None, "label": "National", "total": 7}
 
 
 def test_hosted_by_org_event(monkeypatch) -> None:
@@ -233,7 +255,7 @@ _DB = {
 @pytest.mark.parametrize("topic,state", [("data-centers", None), ("data-centers", "GA"), ("water-fluoridation", None),
                                          ("water-fluoridation", "GA"), ("data-centers", "VA")])
 def test_live_counts_match_mart(monkeypatch, topic: str, state: str | None) -> None:
-    async def run() -> tuple[int, int, dict] | None:
+    async def run() -> tuple[int, int, int, dict] | None:
         try:
             pool = await asyncpg.create_pool(**_DB, min_size=1, max_size=2, timeout=3,
                                              server_settings={"search_path": "public"})
@@ -242,8 +264,10 @@ def test_live_counts_match_mart(monkeypatch, topic: str, state: str | None) -> N
         try:
             async with pool.acquire() as c:
                 try:
-                    items = await c.fetchval(
-                        "SELECT count(*) FROM public.topic_upcoming WHERE topic_slug = $1"
+                    row = await c.fetchrow(
+                        "SELECT count(*) FILTER (WHERE match_basis <> 'place_discussed_before') AS confirmed,"
+                        " count(*) FILTER (WHERE match_basis = 'place_discussed_before') AS watching"
+                        " FROM public.topic_upcoming WHERE topic_slug = $1"
                         " AND item_date >= current_date AND ($2::text IS NULL OR state_code = $2)", topic, state)
                 except asyncpg.exceptions.UndefinedTableError:
                     return None
@@ -262,15 +286,16 @@ def test_live_counts_match_mart(monkeypatch, topic: str, state: str | None) -> N
             app.include_router(topic_upcoming.router)
             async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as client:
                 r = await client.get(f"/api/topics/{topic}/upcoming", params={"state": state} if state else None)
-            return int(items), int(bills), r.json()
+            return int(row["confirmed"]), int(row["watching"]), int(bills), r.json()
         finally:
             await pool.close()
 
     out = asyncio.run(run())
     if out is None:
         pytest.skip("local warehouse or topic_upcoming not reachable")
-    want_items, want_bills, body = out
+    want_items, want_watching, want_bills, body = out
     assert body["total"] == want_items
+    assert body["watching"] == want_watching
     assert body["pending_bills"]["total"] == want_bills
     assert all(i["date"] >= body["as_of"] for i in body["items"])
     assert all("<mark>" in i["matched_text"] for i in body["items"])

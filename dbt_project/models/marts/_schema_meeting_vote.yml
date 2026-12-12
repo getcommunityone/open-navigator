@@ -91,6 +91,9 @@ models:
       - name: unanimous
         description: "True only when 'unanimous' is said; otherwise null."
         data_type: boolean
+      - name: no_opposition
+        description: "Voice vote: true when opposition was asked for ('any opposed') and 'hearing none' or 'motion carries' followed with no nay; false when a nay was heard; otherwise null (never inferred from silence)."
+        data_type: boolean
       - name: call_text
         description: "Verbatim call and result words, at most 400 characters."
         data_type: text
@@ -102,7 +105,7 @@ models:
         constraints:
           - type: not_null
       - name: extractor_version
-        description: "Extractor version that wrote the row (votes-v1)."
+        description: "Extractor version that wrote the row (votes-v2)."
         data_type: text
         constraints:
           - type: not_null

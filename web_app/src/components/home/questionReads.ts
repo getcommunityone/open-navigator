@@ -8,7 +8,7 @@
 
 import type { ReadArea, ReadCounts, ReadQuote, TopicQuestionReadings } from '../../api/questionReadings'
 import type { TopicCaptionFacts } from '../../api/topics'
-import type { StateStance } from './StoryStatesMap'
+import type { StateQuote, StateStance } from './StoryStatesMap'
 import type { LegendItem } from '../chart/ChartFrame'
 import { POSITION_FLOOR, READING_WORDS, readingColor, readingFill, readingSquareCounts, readingThin, shownFill, type AreaReading } from './readingKey'
 import { shareBasis } from './shapeMeasure'
@@ -100,6 +100,11 @@ export interface SidesKpi {
   for: number | null
   against: number | null
   both: number | null
+  /** #3286: people who spoke (per meeting, so one who spoke at two meetings counts twice); null where unread or not given: "—". */
+  speakersFor?: number | null
+  speakersAgainst?: number | null
+  /** #3286: the ⓘ's text for the people-who-spoke row (meeting counts, the double count, what the colours use). */
+  basis?: string
   /** The map's colour for "for" and for "against" on this question. */
   forColor: string
   againstColor: string
@@ -108,6 +113,21 @@ export interface SidesKpi {
   /** #3195: another Compare layer's row (votes, divergence): its own heading and cells in place of for / against / both. */
   heading?: string
   cells?: { key: string; value: number | null; label: string; color: string | null }[]
+  /** #3307: the toggle on the two speaker counts and the quotes behind the filter (absent: no toggle). */
+  spokeControl?: SpokeControl
+}
+
+/** #3307: what the sides row needs to make "spoke for" / "spoke against" buttons and list the quotes of the one pressed. */
+export interface SpokeControl {
+  spoke: SpokeSide | null
+  onSpoke: (next: SpokeSide | null) => void
+  /** The checked public quotes of both sides in the row's scope (the list keeps the pressed side's). */
+  quotes: ReadQuote[]
+}
+
+/** The row with its spoke toggle; none where the row isn't the people-who-spoke row (votes, divergence, All questions). */
+export function withSpokeControl(kpi: SidesKpi | null, ctl: SpokeControl | null | undefined): SidesKpi | null {
+  return kpi && ctl && !kpi.cells ? { ...kpi, spokeControl: ctl } : kpi
 }
 
 /**
@@ -120,6 +140,12 @@ export function sidesKpi(o: { place: string; counts: Partial<ReadCounts> | null 
   const read = (c?.meetings_read ?? 0) > 0
   const n = (v: number | null | undefined) => (read ? Math.max(0, v ?? 0) : null)
   const k = { for: n(c?.public_for), against: n(c?.public_against), both: n(c?.public_both) }
+  const ns = (v: number | null | undefined) => (read && typeof v === 'number' ? Math.max(0, v) : null)
+  const speakersFor = ns(c?.public_speakers_for)
+  const speakersAgainst = ns(c?.public_speakers_against)
+  const basis = read
+    ? `${speakersAgainst == null || speakersFor == null ? 'We have not counted the people who spoke here yet. ' : `${fmt(speakersAgainst)} people spoke against it and ${fmt(speakersFor)} spoke for it, in the meetings we read in ${o.place}. `}Each meeting counts its own speakers, so a person who spoke at two meetings counts twice. The public spoke for it in ${meetingsWord(k.for!)}, against it in ${meetingsWord(k.against!)} and both ways in ${meetingsWord(k.both!)}. The map's colours come from those meetings, not from the number of people.`
+    : ''
   const words = read
     ? `In the meetings we read in ${o.place}, the public spoke for it in ${fmt(k.for!)}, against it in ${fmt(k.against!)} and both ways in ${fmt(k.both!)}.`
     : `We haven't read any meetings in ${o.place} yet.`
@@ -127,6 +153,9 @@ export function sidesKpi(o: { place: string; counts: Partial<ReadCounts> | null 
     place: o.place,
     read,
     ...k,
+    speakersFor,
+    speakersAgainst,
+    basis,
     forColor: readingColor('for', false, o.restrict),
     againstColor: readingColor('against', false, o.restrict),
     words,
@@ -321,4 +350,158 @@ export function withoutJevReadings<T extends TopicCaptionFacts | null | undefine
     classifier_speakers: null,
     wider: null,
   }
+}
+
+// --- #3307: click "spoke for" / "spoke against" to filter the map to where people spoke that way ------------------------
+
+/** The URL parameter of the people-who-spoke filter: `for` | `against`; absent means no filter. */
+export const SPOKE_PARAM = 'spoke'
+export type SpokeSide = 'for' | 'against'
+
+export function parseSpoke(sp: Pick<URLSearchParams, 'get'>): SpokeSide | null {
+  const v = sp.get(SPOKE_PARAM)
+  return v === 'for' || v === 'against' ? v : null
+}
+
+/** The params with the filter set, or cleared (null): the URL is the one place it lives, so a refresh, back and a drill keep it. */
+export function writeSpoke(params: URLSearchParams, next: SpokeSide | null): URLSearchParams {
+  const n = new URLSearchParams(params)
+  if (next) n.set(SPOKE_PARAM, next)
+  else n.delete(SPOKE_PARAM)
+  return n
+}
+
+/**
+ * The filter that is in force: only on the Comments layer with one question shown. Under All questions (the questions point
+ * different ways) and on the votes and divergence layers the parameter is ignored, never cleared, so it returns with the layer.
+ */
+export function activeSpoke(asked: SpokeSide | null, o: { comparable: boolean; layer: string }): SpokeSide | null {
+  return asked && o.comparable && o.layer === 'public' ? asked : null
+}
+
+/** Where at least one person spoke on `side` (the API's public_speakers_*). A count of coverage, so it only says yes or no. */
+export function spokeHere(a: Partial<ReadCounts> | null | undefined, side: SpokeSide): boolean {
+  return (side === 'for' ? a?.public_speakers_for : a?.public_speakers_against) != null && ((side === 'for' ? a?.public_speakers_for : a?.public_speakers_against) ?? 0) > 0
+}
+
+/** The areas (of `onMap`, when given) where someone spoke on `side`. */
+export function spokeAreas(d: TopicQuestionReadings | null | undefined, side: SpokeSide, onMap?: ReadonlySet<string>): ReadArea[] {
+  return (d?.areas ?? []).filter((a) => (!onMap || onMap.has(a.area_id)) && spokeHere(a, side))
+}
+
+/** The side's checked quotes from members of the public in these areas, in the order the API served them. */
+export function spokeQuotes(areas: readonly Pick<ReadArea, 'quotes'>[], side: SpokeSide): ReadQuote[] {
+  return areas.flatMap((a) => (a.quotes ?? []).filter((q) => q.side === side && q.speaker_group === 'public'))
+}
+
+/** The hover card's passages for one area under the filter: only that side's public quotes. */
+export function spokePassages(area: Pick<ReadArea, 'quotes'> | null | undefined, side: SpokeSide): ReadPassage[] {
+  return readsPassages({ quotes: spokeQuotes(area ? [area] : [], side) })
+}
+
+/** The national map's hover cards under the filter: each state's own side-matching public quotes, from the reads. */
+export function spokeStateQuotes(d: TopicQuestionReadings | null | undefined, side: SpokeSide): Map<string, StateQuote[]> {
+  const out = new Map<string, StateQuote[]>()
+  if (!d?.available || d.area_level !== 'state') return out
+  for (const a of d.areas ?? []) {
+    const qs = spokeQuotes([a], side)
+    if (qs.length === 0) continue
+    out.set(
+      a.area_id,
+      qs.map((q) => ({
+        place: q.jurisdiction_name ?? a.name ?? a.area_id,
+        side: q.side,
+        speakerName: q.speaker_display ?? null,
+        text: q.quote,
+        date: null,
+        meeting: null,
+        url: q.video_url ?? null,
+        videoId: q.video_id,
+        startSeconds: q.start_seconds ?? null,
+      })),
+    )
+  }
+  return out
+}
+
+const sideWord = (side: SpokeSide) => (side === 'for' ? 'for' : 'against')
+
+/** The plain words over the map for the filter: how many places had someone speak that way. `level` names what they are. */
+export function spokeHeadline(o: { side: SpokeSide; place: string; level: 'state' | 'county' | string | null | undefined; count: number }): string {
+  const w = sideWord(o.side)
+  if (o.count <= 0) return `No one spoke ${w} it in the meetings we read in ${o.place}.`
+  const county = o.level === 'county'
+  const noun = county ? (o.count === 1 ? 'county' : 'counties') : o.count === 1 ? 'state' : 'states'
+  return `People spoke ${w} it in ${fmt(o.count)} ${county ? `${o.place} ` : ''}${noun}.`
+}
+
+/** The ⓘ behind it: one flat colour, never a count, and the quotes are checked. */
+export function spokeBasis(side: SpokeSide): string {
+  return `A place is coloured when at least one person spoke ${sideWord(side)} it in the meetings we read there. Every coloured place has the same colour: it doesn't say how many people spoke, because those counts follow which meetings we have read, not how strongly people feel. Every quote is checked word for word against the meeting recording.`
+}
+
+/** An area's hover line under the filter. */
+export function spokeAreaLine(a: Partial<ReadCounts> | null | undefined, side: SpokeSide): string {
+  if ((a?.meetings_read ?? 0) <= 0) return "We haven't read any meetings here yet."
+  return spokeHere(a, side) ? `People spoke ${sideWord(side)} it here, in the meetings we read.` : `No one spoke ${sideWord(side)} it in the meetings we read here.`
+}
+
+/** The key's two rows under the filter: the one colour drawn, and the plain base where a place is drawn in it. */
+export function spokeKey(side: SpokeSide, o: { color: string; base: string; anySpoke: boolean; anyBase: boolean }): LegendItem[] {
+  return [
+    ...(o.anySpoke ? [{ key: `spoke-${side}`, label: side === 'against' ? 'People spoke against it here' : 'People spoke for it here', color: o.color } as LegendItem] : []),
+    ...(o.anyBase ? [{ key: 'spoke-none', label: side === 'against' ? 'No one spoke against it' : 'No one spoke for it', color: o.base, shape: 'box' } as LegendItem] : []),
+  ]
+}
+
+/** m:ss (h:mm:ss over an hour) for a quoted second. */
+export function clockOf(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds))
+  const h = Math.floor(s / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  const ss = String(s % 60).padStart(2, '0')
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`
+}
+
+export const SPOKE_LIST_LIMIT = 5
+
+export interface SpokeListItem {
+  quote: string
+  speaker: string | null
+  place: string | null
+  /** Our meeting page at the quoted second; null when the quote has no video_id (#3161). */
+  href: string | null
+  /** "Open the meeting at 4:12 →" (without a second: "Open the meeting →"). */
+  linkText: string
+}
+
+export interface SpokeList {
+  heading: string
+  items: SpokeListItem[]
+  /** "5 of the 23 quotes we checked · 48 people spoke against": never implies the list is everyone. */
+  line: string
+}
+
+/**
+ * The drill-down under the sides row: up to five of the side's checked public quotes in scope (ReadQuote carries no date, so
+ * the API's order is kept), and the honest count line. `people` is the row's own speaker count for the side (null: left out).
+ * Null when no quote is held for the scope.
+ */
+export function spokeList(quotes: readonly ReadQuote[], side: SpokeSide, people: number | null | undefined): SpokeList | null {
+  const total = quotes.length
+  const items = quotes.slice(0, SPOKE_LIST_LIMIT).map((q): SpokeListItem => {
+    const href = readMeetingHref(q.video_id, q.start_seconds)
+    return {
+      quote: q.quote,
+      speaker: q.speaker_display ?? null,
+      place: q.jurisdiction_name ?? null,
+      href,
+      linkText: q.start_seconds != null ? `Open the meeting at ${clockOf(q.start_seconds)} →` : 'Open the meeting →',
+    }
+  })
+  const heading = `What people who spoke ${sideWord(side)} said`
+  const quoteWord = `${items.length < total ? `${fmt(items.length)} of the ${fmt(total)}` : fmt(total)} ${total === 1 ? 'quote' : 'quotes'} we checked`
+  const peopleWord = people != null ? ` \u00b7 ${fmt(people)} ${people === 1 ? 'person' : 'people'} spoke ${sideWord(side)}` : ''
+  if (total === 0) return people != null && people > 0 ? { heading, items, line: `No quotes checked here yet${peopleWord}` } : null
+  return { heading, items, line: `${quoteWord}${peopleWord}` }
 }

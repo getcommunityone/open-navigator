@@ -135,6 +135,11 @@ schema:
     logicalType: boolean
     physicalType: boolean
     description: True only when 'unanimous' is said; otherwise null.
+  - id: no_opposition
+    name: no_opposition
+    logicalType: boolean
+    physicalType: boolean
+    description: 'Voice vote: true when opposition was asked for (''any opposed'') and ''hearing none'' or ''motion carries'' followed with no nay; false when a nay was heard; otherwise null (never inferred from silence).'
   - id: call_text
     name: call_text
     logicalType: string
@@ -151,5 +156,5 @@ schema:
     name: extractor_version
     logicalType: string
     physicalType: text
-    description: Extractor version that wrote the row (votes-v1).
+    description: Extractor version that wrote the row (votes-v2).
     required: true

@@ -48,6 +48,7 @@ class _Conn:
         votes=None,
         divergence=None,
         divergence_quotes=None,
+        openpublica=None,
         error=None,
     ):
         self.topic = (
@@ -61,6 +62,7 @@ class _Conn:
         self.votes = votes or []
         self.divergence = divergence or []
         self.divergence_quotes = divergence_quotes or []
+        self.openpublica = openpublica or []
         self.error = error
         self.calls: list[tuple[str, tuple[Any, ...]]] = []
 
@@ -84,6 +86,8 @@ class _Conn:
             return self.quotes
         if sql is tqr._VOTES_SQL:
             return self.votes
+        if sql is tqr._OPENPUBLICA_VOTES_SQL:
+            return self.openpublica
         if sql is tqr._DIVERGENCE_SQL:
             return self.divergence
         if sql is tqr._DIVERGENCE_QUOTES_SQL:
@@ -372,3 +376,81 @@ def test_vote_and_divergence_sql_read_only_checked_reads() -> None:
         "meeting_reading_side" in tqr._DIVERGENCE_SQL
         and "quote_served" in tqr._DIVERGENCE_QUOTES_SQL
     )
+
+
+def _op(area_id: str, **v: Any) -> dict[str, Any]:
+    row = {
+        "area_id": area_id,
+        "openpublica_meeting_vote_id": "op1",
+        "video_id": "openpublica:m1",
+        "meeting_url": "https://www.openpublica.com/meetings/m1",
+        "item_title": "Data Center Suspension Hearing",
+        "ayes": None,
+        "nays": None,
+        "result": "approved",
+        "members_opposed": [],
+        "jurisdiction_name": "City A",
+    }
+    row.update(v)
+    return row
+
+
+def test_openpublica_votes_carry_tally_and_officials_who_voted_no(get) -> None:
+    """#3285: a tally and the named opposed officials; reads keep source 'reading'; no tally stays null."""
+    conn = _Conn(
+        sided=[{"proposition_slug": "data-centers.p2-siting", "sided": 1}],
+        areas=[_area("01073", meetings_read=2, votes_passed=1)],
+        votes=[
+            {
+                "area_id": "01073",
+                "video_id": "v9",
+                "item_title": "Zoning",
+                "ayes": 5,
+                "nays": 0,
+                "result": "passed",
+                "area_votes_split": 0,
+                "area_votes_unanimous": 1,
+            }
+        ],
+        openpublica=[
+            _op("01073", ayes=8, nays=1, members_opposed='["Councilor Williams"]'),
+            _op("01073", openpublica_meeting_vote_id="op2", item_title="No tally", members_opposed=["Council Member B"]),
+            _op("01073", openpublica_meeting_vote_id="op3", ayes=6, nays=0),
+        ],
+    )
+    d = get(conn, state="AL").json()
+    top = d["areas"][0]
+    by_title = {v["item_title"]: v for v in top["votes"]}
+    ops = [v for v in top["votes"] if v["source"] == "openpublica"]
+    tallied = next(v for v in ops if v["nays"] == 1)
+    assert tallied["ayes"] == 8 and tallied["members_opposed"] == ["Councilor Williams"]
+    assert tallied["meeting_url"] == "https://www.openpublica.com/meetings/m1"
+    untallied = by_title["No tally"]
+    assert untallied["ayes"] is None and untallied["nays"] is None
+    assert untallied["members_opposed"] == ["Council Member B"]
+    read = by_title["Zoning"]
+    assert read["source"] == "reading" and read["members_opposed"] is None and read["meeting_url"] is None
+    # reads: 1 unanimous; Open Publica: 1 split, 1 unanimous; the untallied vote is in neither
+    assert (top["votes_split"], top["votes_unanimous"]) == (1, 2)
+    assert (d["totals"]["votes_split"], d["totals"]["votes_unanimous"]) == (1, 2)
+
+
+def test_openpublica_only_area_still_shows_its_votes_and_other_topics_skip_it(get) -> None:
+    conn = _Conn(
+        areas=[],
+        openpublica=[_op("01073", ayes=7, nays=2, members_opposed=["A", "B"])],
+    )
+    d = get(conn, state="AL").json()
+    assert [a["area_id"] for a in d["areas"]] == ["01073"]
+    a = d["areas"][0]
+    assert a["votes_split"] == 1 and a["votes_unanimous"] == 0 and a["governments"] == ["City A"]
+    assert a["votes"][0]["members_opposed"] == ["A", "B"]
+    other = _Conn(topic={"topic_id": 8, "query_id": "housing"}, openpublica=[_op("01073", ayes=7, nays=2)])
+    r = get(other, topic="housing", state="AL").json()
+    assert r["areas"] == [] and not any(s is tqr._OPENPUBLICA_VOTES_SQL for s, _ in other.calls)
+
+
+def test_openpublica_sql_reads_public_not_gold() -> None:
+    sql = tqr._OPENPUBLICA_VOTES_SQL.lower()
+    assert "openpublica_meeting_vote" in sql and "data_center_decision" in sql
+    assert "gold." not in sql and "bronze." not in sql

@@ -143,6 +143,11 @@ without is navy (`OPERATING_INK` #1E3A8A), under construction is orange (`CONSTR
 white with a slate edge. No filled pin uses the slate of the numbered cluster circles (`CLUSTER_FILL`), so an operating
 pin never reads as a cluster. A test checks this.
 
+**Changed 11 Dec 2026 (#3101, owner):** the locations ink is dark grey (`SITE_INK` #374151), not slate green, which read as a
+side. It colours the numbered group circles (`CLUSTER_FILL`), the planned outline, the camera pins (`CAMERA_COLOR`), the
+health center pins (`HEALTH_COLOR`, teal before) and the building dialog's pin. A test (`locationsInk3101.test.ts`)
+keeps it apart from the status colours.
+
 ## Counties with no side shade by their meetings (#2952, 2026-12-09)
 
 Owner, 2026-12-09, on Alabama data centers (140 meetings in 20 counties, sides in 3): "a map where 95% of our meetings
@@ -228,6 +233,11 @@ Jev.
   our meeting page at the quoted second: the hover card, on phone and in the desktop left-column slot, carries
   "Open the meeting at m:ss →" to `/meetings/video/<video_id>?t=<start_seconds>`, and no link when a quote has no
   `video_id` (#3161).
+- **The hover card by the pointer names the quote's side** (owner, 2026-12-11, #3295). On the national map, that's the
+  state's quote; on a drilled state map, the county's. It shows "Spoke for" or "Spoke against" for a speaker, or
+  "Public for" or "Public against" for a meeting passage, in the same stance colours as the left card's position chip.
+  It changes as Previous and Next step through the quotes. A question, a split meeting, a vote or a quote with no
+  recorded side gets no chip; we never guess a side (`cardSide`).
 - **The ⓘ is four plain sentences** (owner, 2026-12-11, #3194: the earlier eight-sentence version was "too much and
   complicated for regular people"). It says how many meetings we listened to here, what a colour means for the question
   shown (and that a lighter colour means fewer than 5 meetings), how the other places are shaded, and that every quote is
@@ -280,6 +290,17 @@ meetings where the public took a side on the question shown: "Meetings we read i
 - **Nothing made up.** Under All questions there is no row (the map draws no side either); while the reads load there is
   none; a place with no meeting read shows "No meetings read in California yet" and "—", never 0.
 - The measure, the source and what isn't read yet stay behind the ⓘ on the line over the map.
+- **The two counts filter the map (owner 2026-12-11, #3307).** On the Comments layer with one question shown, "spoke against"
+  and "spoke for" are buttons (`aria-pressed`). A press sets `?spoke=against|for` (a second press, or the chip's ✕, clears
+  it); the parameter survives a refresh, back and a drill from the national map into a state, and is ignored (not cleared)
+  under All questions, Official votes and Officials vs. public, which have no toggle. A place (a state on the national map, a
+  county on a drilled one) is drawn in that side's full colour when at least one person spoke that way there
+  (`public_speakers_<side> > 0`), every other place plain. It is one flat colour with no ramp: raw speaker counts rank our
+  coverage, so they never shade a place. The key names only those two things, the plain words over the map name the
+  filter ("People spoke against it in 9 Alabama counties."), the hover card steps through only that side's checked quotes
+  from the public, and a short list under the row ("What people who spoke against said": up to five quotes, each with
+  "First L.", the place and a link to our meeting page at the quoted second) says how much it shows ("5 of the 23 quotes we
+  checked · 48 people spoke against"), never implying it is everyone.
 
 
 ## Compare layers on the home topic maps (#3195, 2026-12-11)
@@ -295,7 +316,7 @@ the menu `ReadsLayerMenu.tsx`.
 | Layer | Drawn from | Colours |
 |---|---|---|
 | Public comments (default) | the public's sides, as above | teal / red, the no-side meetings ramp |
-| Official votes | `meeting_reading_vote`, votes on agenda items Pass 2 filed under the topic | ochre `#B07A12` passed, navy `#36489F` failed, slate `#354F52` some of each |
+| Official votes | `meeting_reading_vote`, votes on agenda items Pass 2 filed under the topic, plus Open Publica votes (`openpublica_meeting_vote`, data centers only) | rust `#8C3A12` split (a tallied vote with at least one no), warm grey `#8A817C` unanimous (neutral, so only a split stands out; green would read as "for") (tallied, no no); where no vote has a tally, ochre `#B07A12` passed, navy `#36489F` failed, slate `#354F52` some of each (#3285) |
 | Officials vs. public | `meeting_reading_side`, officials' and the public's sides in the same meeting on the question shown | orange `#C2410C` officials went against the public, grey `#9AA5A9` same side |
 | Survey | `survey_measure` (#3112), only on a topic with a measure | the survey map's own ramp |
 

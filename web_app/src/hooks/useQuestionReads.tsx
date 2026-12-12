@@ -6,12 +6,12 @@ import { fetchTopicSurveyMap, type TopicSurveyMap } from '../api/topics'
 import QuestionMenu from '../components/stance/QuestionMenu'
 import ReadsLayerMenu from '../components/stance/ReadsLayerMenu'
 import ReadsSummary from '../components/home/ReadsSummary'
-import { nationalSidesKpi, readsBasis, readsHeadline, readsNationalPlace, readsStance, type SidesKpi } from '../components/home/questionReads'
-import { layerOptions, layerPaint, layerStance, parseReadsLayer, resolveReadsLayer, writeReadsLayer, type LayerPaint, type ReadsLayer } from '../components/home/compareLayers'
+import { activeSpoke, writeSpoke, nationalSidesKpi, parseSpoke, readsBasis, readsHeadline, readsNationalPlace, readsStance, spokeQuotes, spokeStateQuotes, withSpokeControl, type SidesKpi, type SpokeSide } from '../components/home/questionReads'
+import { layerOptions, layerPaint, layerStance, parseReadsLayer, spokePaint, resolveReadsLayer, writeReadsLayer, type LayerPaint, type ReadsLayer } from '../components/home/compareLayers'
 import { BOX_COLORS } from '../components/home/storyColors'
 import { restrictsTopic } from '../utils/propositionColor'
 import { STATE_CODE_TO_NAME } from '../utils/stateMapping'
-import type { StateStance } from '../components/home/StoryStatesMap'
+import type { StateQuote, StateStance } from '../components/home/StoryStatesMap'
 
 /** The URL parameter of the question the map shows: the one the topic stories already use (#2080). */
 export const QUESTION_PARAM = 'proposition'
@@ -25,6 +25,9 @@ export interface ShapeReads {
   menu: ReactNode
   /** #3195: the Compare layer the map draws (Public comments, Official votes, Officials vs. public; Survey is drawn apart). */
   layer: ReadsLayer
+  /** #3307: the people-who-spoke filter in force (`?spoke=`), null when off or meaningless here; and how to set or clear it. */
+  spoke: SpokeSide | null
+  onSpoke: (next: SpokeSide | null) => void
 }
 
 export interface HomeReads {
@@ -49,6 +52,10 @@ export interface HomeReads {
   survey: TopicSurveyMap | null
   /** The Compare menu alone: the survey map's control (a survey has no question). */
   surveyControl: ReactNode
+  /** #3307: the filter in force, its setter, and (under it) each state's own side-matching public quotes for the hover cards. */
+  spoke: SpokeSide | null
+  onSpoke: (next: SpokeSide | null) => void
+  spokeQuotes: Map<string, StateQuote[]> | null
 }
 
 const statusOf = (e: unknown): number | undefined => (e as { response?: { status?: number } } | null)?.response?.status
@@ -146,19 +153,34 @@ export function useQuestionReads({ topic, subject, mapState, sp, setSp }: { topi
       </div>
     ) : null
   const comparable = d?.sides_comparable === true
+  // #3307: ignored (not cleared) where it means nothing: All questions, votes, divergence, survey.
+  const spoke = activeSpoke(parseSpoke(sp), { comparable, layer })
+  const onSpoke = useCallback(
+    (next: SpokeSide | null) =>
+      setSp(
+        (prev) => writeSpoke(new URLSearchParams(prev), next),
+        { replace: true },
+      ),
+    [setSp],
+  )
   const label = comparable ? (d?.question_label ?? null) : null
   const nationalCounts = nationalData?.totals
   // The national line names the states read (Alabama so far), so it never speaks for states nobody read.
   // #3176: its ⓘ states the meetings read only, never a second total of meetings on the topic (the map's KPI is the count).
   const nationalPlace = readsNationalPlace(nationalData)
   // #3195: votes or divergence paint the national map's states (every state not painted is the squares' grey).
-  const paint = useMemo(() => layerPaint(nationalData, layer, { subject, base: BOX_COLORS.none, baseIds: NATIONAL_IDS }), [nationalData, layer, subject])
+  // #3307: the people-who-spoke filter paints the states the same way (one flat colour), through the same paint.
+  const restrict = restrictsTopic(comparable ? question : null)
+  const paint = useMemo(
+    () => (spoke ? spokePaint(nationalData, spoke, { subject, restrict, base: BOX_COLORS.none, baseIds: NATIONAL_IDS }) : layerPaint(nationalData, layer, { subject, base: BOX_COLORS.none, baseIds: NATIONAL_IDS })),
+    [nationalData, layer, subject, spoke, restrict],
+  )
   const control: ReactNode = (
     <>
       {menu}
       {nationalData?.available ? (
         paint ? (
-          <ReadsSummary text={paint.headline(nationalPlace, nationalCounts)} basis={paint.basis(nationalPlace, nationalCounts)} />
+          <ReadsSummary text={paint.headline(nationalPlace, nationalCounts)} basis={paint.basis(nationalPlace, nationalCounts)} spoke={spoke} onSpoke={onSpoke} />
         ) : (
           <ReadsSummary
             text={readsHeadline({ place: nationalPlace, subject, counts: nationalCounts, comparable })}
@@ -170,31 +192,43 @@ export function useQuestionReads({ topic, subject, mapState, sp, setSp }: { topi
   )
   const stance = useMemo(() => (paint ? layerStance(nationalData, paint) : readsStance(nationalData, subject)), [nationalData, subject, paint])
   // #3179: the same question and colours as the map (a restrict question draws "for" red).
-  const restrict = restrictsTopic(comparable ? question : null)
   const sides = useCallback(
     (code: string | null, name: string | null) => {
-      if (!paint) return nationalSidesKpi(nationalData, code, name, restrict)
+      if (!paint || paint.layer === 'spoke') {
+        // #3307: the speaker counts are buttons here (Comments layer, one question); the list follows the row's scope.
+        const scope = code ? (nationalData?.areas ?? []).filter((a) => a.area_id === code) : (nationalData?.areas ?? [])
+        const quotes = [...spokeQuotes(scope, 'against'), ...spokeQuotes(scope, 'for')]
+        return withSpokeControl(nationalSidesKpi(nationalData, code, name, restrict), layer === 'public' && comparable ? { spoke, onSpoke, quotes } : null)
+      }
       if (!nationalData?.available) return null
       // #3195: the row follows the layer: votes passed and failed, or the meetings where officials went against the public.
       if (!code) return paint.kpi(nationalPlace, nationalData.totals)
       const area = (nationalData.areas ?? []).find((a) => a.area_id === code)
       return paint.kpi(area?.name ?? name ?? code, area ?? null)
     },
-    [nationalData, restrict, paint, nationalPlace],
+    [nationalData, restrict, paint, nationalPlace, layer, comparable, spoke, onSpoke],
   )
+  const spokeCards = useSpokeQuotes(nationalData, spoke)
   return {
     stance,
     loading: scoped.isLoading || surveyPending || (Boolean(question) && national.isLoading && !nationalData),
     positionReading: { notChecked: false, divergence: null, neutral: 'exclude', question: label, proposition: comparable ? question : null, colourWords: null },
     control,
-    shape: { data: stateData, subject, menu, layer },
+    shape: { data: stateData, subject, menu, layer, spoke, onSpoke },
     question,
     sides,
     layer,
     paint,
     survey: layer === 'survey' && surveyAvailable ? surveyQ.data! : null,
     surveyControl: layerMenu,
+    spoke,
+    onSpoke,
+    spokeQuotes: spokeCards,
   }
+}
+
+function useSpokeQuotes(d: TopicQuestionReadings | null | undefined, spoke: SpokeSide | null): Map<string, StateQuote[]> | null {
+  return useMemo(() => (spoke ? spokeStateQuotes(d, spoke) : null), [d, spoke])
 }
 
 /** Every state the national map draws, so the key names the plain grey a state with nothing to show is drawn in. */
