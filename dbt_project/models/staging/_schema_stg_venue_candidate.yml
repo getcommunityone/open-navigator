@@ -1,0 +1,16 @@
+version: 2
+
+models:
+  - name: stg_venue_candidate
+    description: "Venue candidates typed from bronze.bronze_venue_candidate (#3380 part 2), one row per (source, jurisdiction_id, candidate_key)."
+    columns:
+      - name: source
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['meeting', 'city_site']
+      - name: jurisdiction_id
+        data_tests: [not_null]
+      - name: candidate_key
+        data_tests: [not_null]

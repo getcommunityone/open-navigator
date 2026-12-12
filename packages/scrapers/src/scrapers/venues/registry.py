@@ -1,4 +1,4 @@
-"""The public-venue registry: the dbt seed ``public_venue`` is the single source of truth (#3380).
+"""The public-venue registry: the dbt seed ``public_venue_seed`` is the single source of truth (#3380).
 
 The crawler reads the same CSV that dbt loads, so a venue is added in one place.
 """
@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[5]
-SEED_PATH = ROOT / "dbt_project" / "seeds" / "public_venue.csv"
+SEED_PATH = ROOT / "dbt_project" / "seeds" / "public_venue_seed.csv"
 READ_METHODS = ("jsonld", "ics", "page")
 
 

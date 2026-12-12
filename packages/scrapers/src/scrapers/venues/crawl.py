@@ -103,7 +103,7 @@ def main(argv: list[str] | None = None) -> int:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     ap.add_argument(
-        "--venue", help="venue_id from the public_venue seed (default: all)"
+        "--venue", help="venue_id from the public_venue_seed seed (default: all)"
     )
     ap.add_argument(
         "--dry-run", action="store_true", help="fetch and parse, write nothing"
