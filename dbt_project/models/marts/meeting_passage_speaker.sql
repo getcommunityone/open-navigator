@@ -29,6 +29,8 @@ with intro as (
     select meeting_speaker_intro_id, video_id, char_offset, confidence, speaker_kind, speaker_display_name,
            speaker_role
     from {{ ref('meeting_speaker_intro') }}
+    -- #3322: no speaker is attributed in a school board recording (the #3011 shared rule).
+    where video_id not in (select video_id from {{ ref('int_school_board_recording') }})
 ),
 
 passage as (
