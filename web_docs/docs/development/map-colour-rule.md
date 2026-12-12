@@ -233,6 +233,11 @@ Jev.
   our meeting page at the quoted second: the hover card, on phone and in the desktop left-column slot, carries
   "Open the meeting at m:ss →" to `/meetings/video/<video_id>?t=<start_seconds>`, and no link when a quote has no
   `video_id` (#3161).
+- **The hover card by the pointer names the quote's side** (owner, 2026-12-11, #3295). On the national map, that's the
+  state's quote; on a drilled state map, the county's. It shows "Spoke for" or "Spoke against" for a speaker, or
+  "Public for" or "Public against" for a meeting passage, in the same stance colours as the left card's position chip.
+  It changes as Previous and Next step through the quotes. A question, a split meeting, a vote or a quote with no
+  recorded side gets no chip; we never guess a side (`cardSide`).
 - **The ⓘ is four plain sentences** (owner, 2026-12-11, #3194: the earlier eight-sentence version was "too much and
   complicated for regular people"). It says how many meetings we listened to here, what a colour means for the question
   shown (and that a lighter colour means fewer than 5 meetings), how the other places are shaded, and that every quote is
