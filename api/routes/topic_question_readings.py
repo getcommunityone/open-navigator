@@ -31,6 +31,12 @@ What the checked Claude meeting reads found on a topic's questions, per county o
       almost no item to a question), so the counts are the same whatever ``question`` is, and "passed" is never "for".
       Each area carries its ``votes`` (item title, tally, result, the second it was taken), at most
       ``VOTES_PER_AREA``. Movers are given only as a heard name (a bare speaker label such as ``S4`` is dropped).
+    - ``votes`` also carry, for the data-centers topic (#3285), Open Publica's recorded votes (``source`` ``openpublica``,
+      tied to the topic by ``data_center_decision``): yes/no counts map into ``ayes``/``nays``, ``members_opposed``
+      names the officials who voted no (public role, as given), ``meeting_url`` links the meeting. Other topics have no
+      item-level tie (``topic_summary_link`` ties whole meetings), so they carry reads only. ``votes_split`` (a tally
+      with at least one no) and ``votes_unanimous`` (a tally, no no) count every vote of the area; a vote with no tally
+      is in neither and its numbers stay null.
     - ``divergent_meetings``: meetings where the officials took only one side of the question shown and the public
       only the other; ``same_side_meetings``: both took the same one side (and none diverged); ``both_sided_meetings``:
       both took a side at all. Under ``all``, a meeting counts once, divergent on any question first. The officials'
@@ -43,6 +49,7 @@ What the checked Claude meeting reads found on a topic's questions, per county o
 
 from __future__ import annotations
 
+import json
 from typing import Any, Literal
 
 import asyncpg
@@ -112,6 +119,20 @@ class ReadVote(BaseModel):
     )
     second_by: str | None = None
     jurisdiction_name: str | None = None
+    members_opposed: list[str] | None = Field(
+        None,
+        description=(
+            "The officials the source names as voting no (public role, served as given). Null when the source "
+            "names none (our reads never do); an empty list means the source names nobody opposed."
+        ),
+    )
+    source: Literal["reading", "openpublica"] = Field(
+        "reading",
+        description="Where the vote comes from: our checked Claude read, or Open Publica's recorded vote (#3285).",
+    )
+    meeting_url: str | None = Field(
+        None, description="The meeting's page at its source (Open Publica votes), else null."
+    )
 
 
 class ReadCounts(BaseModel):
@@ -143,6 +164,13 @@ class ReadCounts(BaseModel):
     )
     votes_failed: int | None = Field(
         None, description="Votes on items of the topic that failed."
+    )
+    votes_split: int = Field(
+        0,
+        description="Votes with a recorded tally and at least one no (reads and Open Publica). A vote with no tally is in neither split nor unanimous.",
+    )
+    votes_unanimous: int = Field(
+        0, description="Votes with a recorded tally and no no votes."
     )
     divergent_meetings: int = Field(
         0,
@@ -354,7 +382,11 @@ _VOTES_SQL = (
           AND v.topic_id IN (SELECT topic_id FROM topic_question)
     )
     SELECT * FROM (
-        SELECT v.*, row_number() OVER (
+        SELECT v.*,
+            -- #3285: counted over every vote of the area, not only the VOTES_PER_AREA shown; a tally is ayes AND nays
+            count(*) FILTER (WHERE v.ayes IS NOT NULL AND v.nays > 0) OVER (PARTITION BY v.area_id) AS area_votes_split,
+            count(*) FILTER (WHERE v.ayes IS NOT NULL AND v.nays = 0) OVER (PARTITION BY v.area_id) AS area_votes_unanimous,
+            row_number() OVER (
             PARTITION BY v.area_id
             ORDER BY (v.result IN ('passed', 'failed')) DESC, v.video_id, v.start_seconds NULLS LAST
         ) AS n
@@ -362,6 +394,33 @@ _VOTES_SQL = (
     ) t WHERE n <= """
     + str(VOTES_PER_AREA)
     + """
+"""
+)
+
+# #3285: Open Publica's recorded votes on the topic's items (tally and the officials who voted no), in the scope. Only
+# the data-centers topic ties votes to items (data_center_decision.item_id = openpublica_meeting_vote_id, source
+# 'openpublica'); #3265's topic_summary_link ties a whole meeting to a topic, not an item, so it can't place a vote.
+# $1 topic_id (not read), $2 state (or null). Read from the public views, never gold.
+_OPENPUBLICA_TOPICS = frozenset({"data-centers"})
+_OPENPUBLICA_VOTES_SQL = (
+    """
+    SELECT r.openpublica_meeting_vote_id, r.video_id, r.video_url, r.meeting_url, r.item_title, r.ayes, r.nays,
+           r.result, r.members_opposed, r.jurisdiction_name, r.meeting_date,
+           """
+    + _AREA.format(a="r")
+    + """ AS area_id
+    FROM (
+        SELECT v.openpublica_meeting_vote_id, 'openpublica:' || m.meeting_id AS video_id, m.video_url,
+               m.openpublica_url AS meeting_url, v.item_label AS item_title, v.yes_count AS ayes,
+               v.no_count AS nays, v.outcome AS result, v.members_opposed, m.jurisdiction_name, m.meeting_date,
+               m.state_code, j.jurisdiction_type, j.geoid
+        FROM data_center_decision d
+        JOIN openpublica_meeting_vote v ON v.openpublica_meeting_vote_id = d.item_id
+        JOIN meeting_openpublica m ON m.meeting_id = v.meeting_id
+        LEFT JOIN jurisdictions j ON j.jurisdiction_id = m.jurisdiction_id
+        WHERE d.source = 'openpublica' AND $1::int IS NOT NULL AND ($2::text IS NULL OR m.state_code = $2::text)
+    ) r
+    LEFT JOIN jurisdiction_county_crosswalk x ON x.geoid = r.geoid AND x.state_code = r.state_code
 """
 )
 
@@ -475,12 +534,17 @@ def shape_area(
         governments=[g for g in (row.get("governments") or []) if g],
         quotes=[_quote(q) for q in quotes],
         votes=[
-            ReadVote(**{k: v.get(k) for k in ReadVote.model_fields})
+            ReadVote(
+                **{k: v.get(k) for k in ReadVote.model_fields if k != "source"},
+                source=v.get("source") or "reading",
+            )
             for v in votes or []
         ],
         divergence_quotes=[_quote(q) for q in divergence_quotes or []],
         votes_passed=int(row.get("votes_passed") or 0),
         votes_failed=int(row.get("votes_failed") or 0),
+        votes_split=int(row.get("votes_split") or 0),
+        votes_unanimous=int(row.get("votes_unanimous") or 0),
         **counts,
     )
 
@@ -489,7 +553,49 @@ def sum_counts(rows: list[dict[str, Any]]) -> ReadCounts:
     out = {f: sum(int(r.get(f) or 0) for r in rows) for f in _COUNT_FIELDS}
     out["votes_passed"] = sum(int(r.get("votes_passed") or 0) for r in rows)
     out["votes_failed"] = sum(int(r.get("votes_failed") or 0) for r in rows)
+    out["votes_split"] = sum(int(r.get("votes_split") or 0) for r in rows)
+    out["votes_unanimous"] = sum(int(r.get("votes_unanimous") or 0) for r in rows)
     return ReadCounts(**out)
+
+
+def _names(value: Any) -> list[str] | None:
+    """members_opposed as a list of names: jsonb arrives as text unless a codec is set. None stays None."""
+    if value is None:
+        return None
+    if isinstance(value, (str, bytes)):
+        try:
+            value = json.loads(value)
+        except ValueError:
+            return None
+    if not isinstance(value, list):
+        return None
+    return [str(n).strip() for n in value if n and str(n).strip()]
+
+
+def _tally_kind(v: dict[str, Any]) -> str | None:
+    """'split' / 'unanimous' for a vote with a recorded tally (both counts), else None: no tally is in neither."""
+    ayes, nays = v.get("ayes"), v.get("nays")
+    if ayes is None or nays is None:
+        return None
+    return "split" if nays > 0 else "unanimous"
+
+
+def merge_votes(reads: list[dict[str, Any]], openpublica: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """One area's shown votes: decided first, then those with a tally, then reads before Open Publica, by meeting
+    and second; at most VOTES_PER_AREA. Open Publica's yes/no counts are the ayes/nays."""
+    merged = [{**v, "source": "reading"} for v in reads] + [
+        {**v, "source": "openpublica", "members_opposed": _names(v.get("members_opposed"))} for v in openpublica
+    ]
+    merged.sort(
+        key=lambda v: (
+            v.get("result") not in ("passed", "failed", "approved"),
+            _tally_kind(v) is None,
+            v["source"] != "reading",
+            str(v.get("video_id") or ""),
+            v.get("start_seconds") if v.get("start_seconds") is not None else 10**9,
+        )
+    )
+    return merged[:VOTES_PER_AREA]
 
 
 def _by_area(rows: list[dict[str, Any]]) -> dict[str | None, list[dict[str, Any]]]:
@@ -563,6 +669,15 @@ async def topic_question_readings(
                 vote_rows = [
                     dict(r) for r in await conn.fetch(_VOTES_SQL, topic_id, state_code)
                 ]
+                op_rows: list[dict[str, Any]] = []
+                if str(t["query_id"] or key) in _OPENPUBLICA_TOPICS:
+                    with tracer.start_as_current_span("topic-question-readings.openpublica-votes"):
+                        op_rows = [
+                            dict(r)
+                            for r in await conn.fetch(
+                                _OPENPUBLICA_VOTES_SQL, topic_id, state_code
+                            )
+                        ]
                 divergence = {
                     r["area_id"]: dict(r)
                     for r in await conn.fetch(
@@ -594,7 +709,32 @@ async def topic_question_readings(
             ) from exc
 
         by_area = _by_area(quote_rows)
-        votes_by_area = _by_area(vote_rows)
+        read_votes_by_area = _by_area(vote_rows)
+        op_votes_by_area = _by_area(op_rows)
+        votes_by_area: dict[str | None, list[dict[str, Any]]] = {}
+        known = {r.get("area_id") for r in rows}
+        for area_id in set(read_votes_by_area) | set(op_votes_by_area):
+            reads = read_votes_by_area.get(area_id, [])
+            ops = op_votes_by_area.get(area_id, [])
+            votes_by_area[area_id] = merge_votes(reads, ops)
+            # Tally counts cover every vote of the area, not only the ones shown.
+            first = reads[0] if reads else {}
+            if "area_votes_split" in first:
+                split = int(first["area_votes_split"] or 0)
+                unanimous = int(first["area_votes_unanimous"] or 0)
+            else:
+                split = sum(_tally_kind(v) == "split" for v in reads)
+                unanimous = sum(_tally_kind(v) == "unanimous" for v in reads)
+            split += sum(_tally_kind(v) == "split" for v in ops)
+            unanimous += sum(_tally_kind(v) == "unanimous" for v in ops)
+            if area_id in known:
+                row = next(r for r in rows if r.get("area_id") == area_id)
+            else:
+                # An area with Open Publica votes and no read: it still shows its votes.
+                row = {"area_id": area_id, "governments": sorted({v["jurisdiction_name"] for v in ops if v.get("jurisdiction_name")})}
+                rows.append(row)
+                known.add(area_id)
+            row["votes_split"], row["votes_unanimous"] = split, unanimous
         divergence_quotes_by_area = _by_area(divergence_quote_rows)
         for r in rows:
             for f in (
