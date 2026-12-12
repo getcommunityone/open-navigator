@@ -746,8 +746,8 @@ def attempt_rows(attempts: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
 # any side entry; below ``MIN_SIDES_RECALL`` the meeting fails and takes the failed-check route (Sonnet).
 
 #: The report's ``prompt_version`` after a sides pass. v1 reports are not touched; the report file is
-#: ``pass2-v2-<stamp>-report.json``, which ``llm.claude.load_pass2`` already globs.
-SIDES_PROMPT_VERSION = "pass2-v2"
+#: ``pass2-v3-<stamp>-report.json``, which ``llm.claude.load_pass2`` already globs.
+SIDES_PROMPT_VERSION = "pass2-v3"
 WINDOW_TOKENS = 20_000
 #: Tokens per character of a rendered transcript, measured on the 10 AL meetings (99,277 tokens for 246,756 characters
 #: is 2.49 characters a token). Rounded down, so a window is never more than its target.
@@ -787,8 +787,10 @@ def window_turns(
 
 def build_sides_system(subquestions: Sequence[tuple[str, str, str]]) -> str:
     """The fixed instructions of a sides window: the same for every window and meeting, so the API can cache them."""
+    from llm.gemini.audio_extract import INDIRECT_OPPOSITION_RULE, side_labels
+
     questions = "\n".join(
-        f'- {slug} [{topic}]: "for" means for: {verb}'
+        f'- {slug} [{topic}]: "for" means for: {verb} (side names: {" / ".join(side_labels(slug))})'
         for topic, slug, verb in subquestions
     )
     return f"""You read one window of the transcript of a public local government meeting, to record the sides speakers
@@ -806,6 +808,7 @@ Rules:
 - One entry per speaker and sub-question. side is for, against, asked_question, no_side or unclear. A speaker who spoke
   on the topic but states no position on that sub-question gets no_side; one whose position is mixed or can't be told
   gets unclear. There is no "neutral".
+- {INDIRECT_OPPOSITION_RULE}
 - For for, against and asked_question, quote is REQUIRED: copy 5 to 30 consecutive words exactly as they appear in that
   speaker's turn. For every side, turn_id is the id of one of that speaker's turns and speaker_label is the label shown
   on it.

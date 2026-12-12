@@ -8,6 +8,8 @@ seeds:
         proposition_slug: text
         label: text
         display_order: integer
+        for_label: text
+        against_label: text
     description: >
       The sub-questions the Claude meeting read (Pass 2, #3042) asks, one row per question, under the Tier 1 topic it is
       asked for (#3077). Generated from llm.gemini.audio_extract.tier1_subquestions() by
