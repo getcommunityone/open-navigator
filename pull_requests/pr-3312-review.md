@@ -5,7 +5,7 @@ title: "fix(votes): read spoken tallies, roll calls and voice votes with no oppo
 author: jcbowyer
 reviewed_at: 2026-12-12
 reviewer: github-actions
-head_sha: f08181267be54bd7f859380389a2445e687f4631
+head_sha: 8c34c76c9befa9b3835ac02bee9648a7764beaa5
 verdict: approve
 ---
 
@@ -26,11 +26,12 @@ Automated review (#648) for PR #3312 on `fix/3311-spoken-tallies`. Heuristic rub
 - `packages/llm/src/llm/typesafe/episodes.py`
 - `packages/llm/src/llm/votes/extract_votes.py`
 - `packages/llm/tests/test_extract_votes.py`
+- `pull_requests/pr-3312-review.md`
 - `web_docs/docs/development/transcript-votes.md`
 
 ## CI Status
 
-See the PR checks on `f08181267be5`.
+See the PR checks on `8c34c76c9bef`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
@@ -58,12 +59,3 @@ None from automated heuristics.
 ## Verdict
 
 **approve**
-
-## Coordinator review
-
-- Free and deterministic (no AI). The new fields are conservative: no_opposition is never set from silence alone, and a spoken tally must sit next to a result word. Known answers come from three real transcripts (5-2, voice vote, 6-0). No fabricated values (CLAUDE.md).
-- The schema change is additive (ADD COLUMN IF NOT EXISTS, nullable). Nothing is deleted. The ODCS contract and the meeting_vote mart contract are updated together. Docs updated.
-- Officials only; fixtures have names removed.
-- 31 extract tests (69 with episodes) and the contract tests pass locally.
-
-Verdict: **approve**. No blocking findings.
