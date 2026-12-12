@@ -55,3 +55,10 @@ None from automated heuristics.
 ## Verdict
 
 **approve**
+
+## Coordinator review
+
+- Checked on a local preview (Alabama · data centers, 1440×900): the numbers card keeps every KPI row (AGENTS.md #2630), split into "So far" (Votes, State bills passed · failed, Past ballot measures, News, Data center sites) and "What happens next" (Coming up, State bills pending, Ballot measures ahead). That is the owner's ask in #3316.
+- Found and fixed during the check: the outcomes API leaves out bill statuses that have zero bills (Alabama serves `{passed_chamber: 1}`), so passed · failed showed "—" in place of the real "0 · 0". Now a status missing from served counts is 0, and "—" appears only when no counts are served. Tests cover both cases.
+- The AGENTS.md change is one dated line recording the owner's own ask. No new data, no made-up numbers: every figure comes from `/api/topics/{topic}/outcomes`.
+- verdict: approve
