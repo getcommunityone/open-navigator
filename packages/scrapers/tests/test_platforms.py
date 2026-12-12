@@ -728,6 +728,21 @@ def test_store_rows_repair_lone_surrogates_3302():
     assert cap[6] == "hi \ufffd" and json.loads(cap[7])[0]["text"] == "\ufffd"
 
 
+def test_store_rows_drop_nul_inside_json_3305():
+    """A NUL inside a JSON value was dumped as the escape \\u0000, which jsonb refuses ("unsupported Unicode escape")."""
+    from datetime import datetime, timezone
+    now = datetime.now(timezone.utc)
+    m = PlatformMeeting(platform="legistar", meeting_uid="j:2", portal="j", title="Council",
+                        raw={"Na\x00me": ["a\x00b", {"c": "d\x00"}]}, votes_json=[{"v": "yes\x00"}],
+                        caption=MeetingCaption("granicus_vtt", None, "vtt", "hi", [CaptionCue(1.0, 2.0, "x\x00y")]))
+    row, cap = meeting_row(m, now), caption_row(m, now)
+    for v in (*row, *cap):
+        if isinstance(v, str):
+            assert "\\u0000" not in v and "\x00" not in v
+    assert json.loads(row[-2]) == {"Name": ["ab", {"c": "d"}]} and json.loads(row[18]) == [{"v": "yes"}]
+    assert json.loads(cap[7])[0]["text"] == "xy"
+
+
 def test_official_site_link_carries_the_state():
     from scrapers.platforms.discover import official_site_names_state
 
