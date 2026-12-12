@@ -5,7 +5,7 @@ title: "fix(scrapers): drop NULs inside JSON values before the jsonb write (#330
 author: jcbowyer
 reviewed_at: 2026-12-12
 reviewer: github-actions
-head_sha: 021d9cd6461b6a0375a2e305ccc7c16f9617db2b
+head_sha: 1cc49952566ae2f85cbd45b46173e3790a04e8b1
 verdict: approve
 ---
 
@@ -20,10 +20,11 @@ Automated review (#648) for PR #3315 on `fix/3305-json-nul`. Heuristic rubric sc
 
 - `packages/scrapers/src/scrapers/platforms/store.py`
 - `packages/scrapers/tests/test_platforms.py`
+- `pull_requests/pr-3315-review.md`
 
 ## CI Status
 
-See the PR checks on `021d9cd6461b`.
+See the PR checks on `1cc49952566a`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
@@ -51,10 +52,3 @@ None from automated heuristics.
 ## Verdict
 
 **approve**
-
-## Coordinator review
-
-- Removes NULs from every string in a JSON value, keys included, before json.dumps. jsonb refuses the \\u0000 escape, and the old text-level strip could not see it. Recursion covers dict, list and tuple. Other values pass through unchanged.
-- Test covers nested raw, votes_json and a caption cue. test_platforms 32/32.
-
-Verdict: **approve**.
