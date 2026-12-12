@@ -43,11 +43,12 @@ import { pastBills, pastMeasures, upcomingMeasures } from './homeOutcomes'
 describe('past vs upcoming split (#3316)', () => {
   it('bills: enacted and failed are past, pending and one-chamber are not', () => {
     expect(pastBills({ enacted: 3, passed_chamber: 1, pending: 2, failed: 2 })).toMatchObject({ value: 5, display: '3 · 2' })
-    expect(pastBills({ pending: 4 })).toMatchObject({ value: null, display: null })
+    expect(pastBills({ passed_chamber: 1 })).toMatchObject({ value: 0, display: '0 · 0' })
   })
-  it('bills: missing status is null, not 0', () => {
+  it('bills: no status counts served is null; a status left out of served counts is 0', () => {
     expect(pastBills(undefined).value).toBeNull()
-    expect(pastBills({}).value).toBeNull()
+    expect(pastBills({}).display).toBe('0 · 0')
+    expect(pastBills(null).value).toBeNull()
   })
   it('measures: upcoming and past come from the served counts', () => {
     const c = { passed: 1, failed: 1, upcoming: 2, result_not_loaded: 1 }

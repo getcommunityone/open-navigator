@@ -34,12 +34,13 @@ const num = (n: unknown): number | null => (typeof n === 'number' && Number.isFi
 
 /**
  * #3316: bills that are over, from the outcomes chain's status counts: `enacted` passed, `failed` failed. Pending and
- * passed-one-chamber bills are still ahead and never counted here. No status counts served: "—", never a guess.
+ * passed-one-chamber bills are still ahead and never counted here. The API leaves out a status with no bills, so once
+ * status counts are served a missing `enacted` or `failed` is 0. No status counts served: "—", never a guess.
  */
 export function pastBills(byStatus: Partial<Record<string, number>> | null | undefined): PastSplit {
   const passed = num(byStatus?.enacted)
   const failed = num(byStatus?.failed)
-  if (!byStatus || (passed == null && failed == null)) return { value: null, display: null, passed: null, failed: null }
+  if (!byStatus) return { value: null, display: null, passed: null, failed: null }
   const p = passed ?? 0
   const f = failed ?? 0
   return { value: p + f, display: `${p} \u00b7 ${f}`, passed: p, failed: f }
