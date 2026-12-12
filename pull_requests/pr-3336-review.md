@@ -50,3 +50,15 @@ None from automated heuristics.
 ## Verdict
 
 **approve**
+
+## Coordinator review
+
+Checked by the overnight coordinator (2026-12-12).
+
+- One file, `web_docs/docusaurus.config.ts`: 7 footer `to:` values now come from `docsRoute()`, whose condition is the
+  same as the docs plugin's `routeBasePath` (and the search plugin's `docsRouteBasePath`) in the same file.
+- Built both ways. Deployed base URL: 3,493 broken-link entries before, 0 after. Local base URL: the remaining 5 are
+  the docs home page buttons, fixed in #3335. Footer hrefs are `/docs/<page>` in both builds.
+- No routes changed; no data, secrets or personal data involved.
+
+Verdict: **approve**.
