@@ -1,165 +1,45 @@
 ---
 sidebar_position: 12
+title: Which port to use
+description: The local app runs three services, the web app on 5173, the API on 8001 and the docs on 3000; start them all with ./start-all.sh.
 ---
 
-# CRITICAL: Which Port to Use?
+# Which port to use
 
-## TL;DR: Go to Port 5173 for the App
+The local app is three services. Start all of them with `./start-all.sh` (see
+[Starting and stopping the local app](./start-all.md)); it frees the ports first and checks that each one answers.
 
-```
-http://localhost:5173 ← YOUR ORIGINAL DASHBOARD (search, filters, everything)
-http://localhost:3000 ← New documentation site (just guides/docs)
-```
+| Open | Port | What it is | Code |
+|---|---|---|---|
+| http://localhost:5173 | 5173 | The web app (React and Vite): the home page with the topic maps, search, browse, places and meetings | `web_app/`, home page `web_app/src/pages/HomeV9.tsx`, routes `web_app/src/App.tsx` |
+| http://localhost:8001/docs | 8001 | The API (FastAPI); `/docs` is its interactive reference | `api/`, started by `python main.py serve` |
+| http://localhost:3000 | 3000 | This documentation site (Docusaurus) | `web_docs/`, pages in `web_docs/docs/` |
 
-## The Confusion Explained
+## Which one do I want?
 
-### What Happened
-You asked to "change the react site to use docusaurus". I interpreted this as "add documentation using Docusaurus" but kept the React dashboard separate.
+- **To use or check the site, open port 5173.** The web app sends every `/api` request to the API on port 8001
+  (`web_app/vite.config.ts`), so the API has to be running too. `./start-all.sh` starts both.
+- **To call or read the API directly, use port 8001.** `http://localhost:8001/health` answers when it is up.
+- **To read these guides, open port 3000.** The docs site has no app features; it only shows the pages in
+  `web_docs/docs/`.
 
-**Result:** You now have TWO separate websites running:
-1. **Port 3000** - Docusaurus (NEW) - Documentation only
-2. **Port 5173** - React Dashboard (ORIGINAL) - All your features
+Port 3000 looking nothing like the app is expected: it is a different site.
 
-### What You're Seeing
+## Starting one service on its own
 
-If you go to `http://localhost:3000`, you see:
-- No Marketing homepage with big buttons
-- No Documentation pages
-- No No search functionality
-- No No filters
-- No No heatmap
-- No Looks completely different
+`./start-all.sh` is the supported way, and `./start-all.sh --no-docs` skips the docs site. When you need just one
+service (for example after changing only the docs):
 
-**This is CORRECT - it's the documentation site!**
-
-If you go to `http://localhost:5173`, you see:
-- Yes Your original dashboard
-- Yes Search and filter functionality
-- Yes Interactive heatmap
-- Yes Document explorer
-- Yes Nonprofit search
-- Yes Opportunity tracker
-- Yes All your original work UNCHANGED
-
-## Quick Test
-
-Open these two URLs in separate browser tabs:
-
-### Tab 1: Documentation Site
-```
-http://localhost:3000
-```
-You'll see:
-- Docusaurus marketing page
-- "Get Started" and "Launch Dashboard" buttons
-- Feature descriptions
-- Big homepage
-
-### Tab 2: React Dashboard (YOUR ORIGINAL APP)
-```
-http://localhost:5173
-```
-You'll see:
-- Dashboard with stats cards
-- Charts and visualizations
-- Navigation: Dashboard, Heatmap, Documents, Opportunities, Nonprofits, Settings
-- **THIS IS YOUR ORIGINAL APPLICATION**
-
-## File Locations
-
-### React Dashboard (Port 5173)
-```
-frontend/
- src/
- pages/
- Dashboard.tsx ← Your original homepage
- Heatmap.tsx ← Interactive map
- Documents.tsx ← Search functionality
- Opportunities.tsx ← Filters and tracking
- Nonprofits.tsx ← Nonprofit search
- App.tsx ← Routes
- components/
- Layout.tsx ← Navigation
-```
-
-**Start with:** `cd frontend && npm run dev`
-
-### Documentation Site (Port 3000)
-```
-website/
- docs/ ← Markdown documentation
- src/pages/
- index.tsx ← Marketing homepage
- dashboard.tsx ← Redirect page
- docusaurus.config.ts ← Configuration
-```
-
-**Start with:** `cd website && npm start`
-
-## Nothing Was Lost
-
-Yes All your React components: **Still in `frontend/src/pages/`**
-Yes All your search/filter code: **Unchanged**
-Yes All your API integrations: **Unchanged**
-Yes All your styling: **Unchanged**
-
-The Docusaurus site was **ADDED**, not used to **REPLACE** anything.
-
-## Solution
-
-### Option 1: Just Use the Dashboard
 ```bash
-# Ignore the docs site, just use the dashboard
-cd frontend
-npm run dev
-# Open http://localhost:5173
+cd web_app && npm run dev          # web app, port 5173
+cd web_docs && npm start           # docs, port 3000
+source .venv/bin/activate && python main.py serve   # API, port 8001 (from the repository root)
 ```
 
-### Option 2: Remove Docusaurus (if you don't want it)
-```bash
-# Delete the documentation site
-rm -rf website/
-# Update README to remove docs references
-```
+A port that is already taken usually means an old copy is still running. Run `./start-all.sh` again: it stops this
+repository's leftover dev processes and frees 3000, 5173 and 8001 before it starts anything.
 
-### Option 3: Understand the Architecture
-See the [architecture overview](../architecture.md) for how the app, documentation site and API work together.
+## More
 
-## Common Mistakes
-
-No Opening `http://localhost:3000` and expecting to see the dashboard
-Yes Opening `http://localhost:5173` to see the dashboard
-
-No Looking at `website/src/pages/index.tsx` for dashboard code
-Yes Looking at `frontend/src/pages/Dashboard.tsx` for dashboard code
-
-No Thinking Docusaurus replaced the React app
-Yes Understanding Docusaurus is a separate documentation layer
-
-## Questions?
-
-**Q: Where's my search functionality?**
-A: `http://localhost:5173` → Documents page
-
-**Q: Where's my heatmap?**
-A: `http://localhost:5173` → Heatmap page
-
-**Q: Where are my filters?**
-A: `http://localhost:5173` → Opportunities page
-
-**Q: Why does port 3000 look different?**
-A: Because it's a different site (documentation). Use port 5173.
-
-**Q: Did I lose any work?**
-A: NO! Everything is in `frontend/` directory, unchanged.
-
----
-
-## Right Now: What You Should Do
-
-1. Open browser to: **http://localhost:5173**
-2. You'll see your original dashboard
-3. Everything works exactly as before
-4. Use port 3000 only for reading documentation
-
-**Your work is NOT lost. You're just looking at the wrong port.**
+- [Architecture overview](../architecture.md): how the web app, the API and the docs fit together.
+- `CLAUDE.md`, "Running Locally": the same three services and ports.
