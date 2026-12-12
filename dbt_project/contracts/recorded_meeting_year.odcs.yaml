@@ -19,8 +19,8 @@ schema:
   name: recorded_meeting_year
   physicalName: public.recorded_meeting_year
   logicalType: object
-  description: 'One row per (state_code, jurisdiction_id, jurisdiction_name, meeting_year): distinct meeting videos in event_youtube_with_jurisdiction that have a usable transcript. Undated and future-dated meetings are left out. Read by GET /api/topics/{topic}/timeline (all_recorded_meetings, share) and /period-compare.'
-  dataGranularityDescription: 'One row per (state_code, jurisdiction_id, jurisdiction_name, meeting_year): distinct meeting videos in event_youtube_with_jurisdiction that have a usable transcript.'
+  description: 'One row per (state_code, jurisdiction_id, jurisdiction_name, meeting_year): distinct recorded meetings (every dated transcript in event_documents plus the YouTube catalog''s transcribed videos), one per meeting_key in meeting_source_map (#3218), so a meeting held as both a YouTube video and an Open Publica copy counts once. Undated and future-dated meetings are left out. Read by GET /api/topics/{topic}/timeline (all_recorded_meetings, share) and /period-compare.'
+  dataGranularityDescription: 'One row per (state_code, jurisdiction_id, jurisdiction_name, meeting_year): distinct recorded meetings (every dated transcript in event_documents plus the YouTube catalog''s transcribed videos), one per meeting_key in meeting_source_map (#3218), so a meeting held as both a YouTube video and an Open Publica copy counts once.'
   properties:
   - id: recorded_meeting_year_id
     name: recorded_meeting_year_id

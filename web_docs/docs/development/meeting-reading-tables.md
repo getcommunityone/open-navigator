@@ -6,7 +6,7 @@ sidebar_label: Meeting reading tables
 
 # Meeting reading tables (#3076)
 
-Pass 2 (`python -m llm.gemini.audio_extract analyze`, #3042) reads a stored transcript on Claude and writes
+Pass 2 (`python -m llm.gemini.audio_extract analyze`, #3042; its sides are re-read by `python -m llm.claude.meeting_pass2 sides`, #3255) reads a stored transcript on Claude and writes
 `data/cache/gemini_audio/<video_id>/pass2-v1-<stamp>-report.json`. These tables put those reads in the warehouse so the
 home maps and topic pages can use them. Plan: [topic sentiment and diarization](topic-sentiment-diarization-plan.md)
 section 7.
@@ -27,13 +27,53 @@ applied in dbt where data is served. Then build only the new models:
 cd dbt_project && dbt build --profiles-dir . --select stg_meeting_pass2 stg_meeting_pass2_turn meeting_reading meeting_reading_vote meeting_reading_side meeting_reading_turn topic_place_reading
 ```
 
+## Sides in windows and the recall check (#3255)
+
+One call over a long hearing listed only some of the residents who spoke: on video `u2u5LVKGJPk` (1,689 turns, 99k
+prompt tokens) 39 residents spoke on data centers and the reply had 6 sides, with nothing dropped by the quote check.
+`meeting_pass2.py` therefore has a sides pass that reads only the sides, again, from the stored Pass 1 transcript:
+
+```bash
+python -m llm.claude.meeting_pass2 sides --video-id <id> --from-stored --cap-usd 1.00
+```
+
+- **Windows.** The turns are split in order at turn boundaries into windows of about 20k tokens
+  (`WINDOW_TOKENS`, estimated at 2.5 characters a token; a turn is never cut). Each window is one call. The
+  sub-question list and the rules are the same bytes in every call, sent as the cached system prefix, so the first
+  window writes the cache and the rest read it.
+- **One entry per speaker and sub-question.** The prompt asks for every speaker in the window who speaks to a
+  sub-question: for, against, asked_question, no_side or unclear. Entries from all windows are quote-checked once
+  together (so a flag raised in one window covers the same speaker in the others), then merged: a speaker read in
+  several windows keeps the clearest entry (for, against, asked_question over unclear over no_side).
+- **Recall check.** `topic_speakers` is the number of speakers with role `public` whose turns mention a keyword of a
+  Tier 1 topic (`keywords` in `dbt_project/seeds/curated_topics.csv`). `side_speakers` is how many of them have any
+  side entry. `sides_recall` is their ratio (1.0 when no resident mentions a keyword); `sides_missing` lists the rest.
+  Speaker labels are per transcript slice, so someone who returns in another slice counts twice.
+- **Fails below 80%.** A read under `MIN_SIDES_RECALL` (0.8), with a window that could not be read, or with more than a
+  fifth of the quoted sides failing the quote check, fails its checks and is read again once on Sonnet (the failed-check
+  route; `--no-escalate` turns that off). A failed report is not loaded.
+- **Kept when short only on recall but better (#3266).** After the Sonnet re-read, a read whose only problem is recall
+  under 80% still passes when it gives more residents a side (for, against or asked_question) than the read it replaces.
+  Every side in it passed the quote check, so loading it adds checked quotes and loses none. The report sets
+  `recall_short: true` and says why in `notes`. Any other problem still fails it. `python -m llm.claude.meeting_pass2
+  keep-short --video-id <id>` applies the same rule to a stored report with no model call. On the first run (10 AL
+  meetings, 2026-12-11) it kept u2u5LVKGJPk (5 → 37 residents), AqiDrz7i1Mg (3 → 14) and 2NdCe_zpqJU (2 → 3), and left
+  eNWbpVhnGDk on its older read (8 against 7).
+- **Report.** The new `pass2-v2-<stamp>-report.json` keeps `summary`, `meeting`, `items`, `votes`, `outcomes` and
+  `missed_items_audit` from the newest earlier report (`sides_from` names it) and replaces `sides_kept` and
+  `sides_dropped`. Flags from both reads are kept. It adds `sides_recall`, `topic_speakers`, `side_speakers`,
+  `sides_windows`, and `prompt_version` is `pass2-v2`. `cost_usd` is this pass only. Items, votes and the summary are
+  not read again.
+- **Loading.** `llm.claude.load_pass2` loads it like any report. Its key is `(video_id, prompt_version, run_at)`, so
+  the v1 and v2 reports sit side by side in bronze. The marts read one report per meeting: `stg_meeting_pass2.is_latest_passed` is the newest passed report for a `video_id` across prompt versions (#3260), so the v2 sides read replaces the v1 read and a meeting is never counted twice (a failed newer report does not win).
+
 ## Tables
 
 | Table | Grain | Primary key |
 | --- | --- | --- |
 | `bronze.bronze_meeting_pass2` | one report | `(video_id, prompt_version, run_at)` |
 | `bronze.bronze_meeting_pass2_turn` | one transcript turn | `(video_id, transcript_id, turn_id)` |
-| `meeting_reading` | newest passed read of a meeting | `(video_id, prompt_version)` |
+| `meeting_reading` | newest passed read of a meeting, any prompt version (one row per meeting, #3260) | `(video_id, prompt_version)`; `video_id` is unique |
 | `meeting_reading_vote` | an item the body voted on | `(video_id, item_id)` |
 | `meeting_reading_side` | a speaker's side on a sub-question | `meeting_reading_side_id` = md5(video_id, slug, turn_id, speaker_label) |
 | `meeting_reading_turn` | a served turn of the speaker-turn transcript (#3090) | `(video_id, turn_id)`; FK `(video_id, prompt_version)` to `meeting_reading` |
@@ -201,6 +241,14 @@ A known gap of the allowlist rule carries over (#3116): a lone capitalised word 
 is served ("Pruitt told me it was fine."). Turns are sentence-sized, so this shape is more common here than in quotes; a
 full name is still held back.
 
+Build under the temp limit (#3229): the warehouse caps temp files at 5 GB (`temp_file_limit`, set on purpose for the
+C: disk). With the turn CTEs inlined, Postgres hashed every turn together with its meeting's word arrays (the allowlist,
+roster and heard words, tens of kB a row), which wrote past 5 GB at 175,161 turns. The `cut` CTE is now `materialized`,
+so the turns are fixed before the arrays join in, and the redaction reads each meeting's arrays from its one row. The
+filter macros and their order are unchanged; on a 30-meeting sample temp written fell from 352 MB to 42 MB. On the local
+warehouse, 2026-12-11, it built 169,132 rows from 175,161 turns in 387 s, and on the 149,367 rows the old build served
+every column (role, `speaker_display`, `text_filter`, `text`) came out byte for byte the same when run on the same places.
+
 Tests: `assert_meeting_reading_turn_filter_fixtures` (resident, official, odd-role and reply fixtures against the real
 Alabama allowlist; the strings live only in the test), `assert_meeting_reading_turn_excludes_flagged`,
 `assert_meeting_reading_turn_no_heard_private_name`, `assert_meeting_reading_turn_held_back_has_no_text` (no raw text
@@ -208,10 +256,28 @@ column in gold or public).
 
 ## Place and coverage
 
-The place is the government the recording is attached to (`meeting_video_jurisdiction`), keyed as `topic_place_meeting`
-keys the topic maps: `jurisdiction_id`, with `geoid`, `county_name`, `latitude` and `longitude`. A county has its geoid;
-a city is placed in its county on the map by point in polygon. A read meeting with no attached government is left out
-of `topic_place_reading` (20 of the 60 loaded on 2026-12-10).
+`meeting_reading.jurisdiction_id` comes from the first of these sources that knows the meeting (#3229):
+
+1. `meeting_video_jurisdiction`, the YouTube channel attribution (the one `topic_place_meeting`, the county map, uses);
+2. `meeting_openpublica`, for a meeting read from its OpenPublica recording (`openpublica:<id>`, #3217);
+3. the place the topic maps count the meeting under: its `topic_transcript_link` `state_code` and `jurisdiction_name`
+   (the `event_documents` place: the golden event, else the YouTube catalog, else LocalView's own record). It is used
+   only when exactly one government in that state has that name (else exactly one jurisdiction of any kind), so the
+   meeting lands on the government the maps name and never on a guess.
+
+Source 3 places the meetings that came from LocalView and have no channel attribution. On 2026-12-11 it placed all 89
+read Alabama meetings that had no government (28 of them new in the #3206 run); for every one whose source carries a
+GEOID (LocalView `st_fips`, or the YouTube catalog's `<type>_<geoid>` id), that GEOID is the chosen government's.
+`int_events_localview`'s own place resolution is not used: it files Alabama's Jackson County (GEOID 01071) under the
+city of Jackson. Some of these recordings are another state's meeting that the topic maps already count in Alabama
+(Montgomery County, Indiana and Jackson County, Michigan channels, #3008); they follow the maps and will move when #3008
+fixes the attribution. The test `assert_meeting_reading_placed_where_topic_maps_are` (warn) checks that every read
+meeting with a topic link has a government, in the state the maps count it in, and that a meeting the county map draws
+(`topic_place_meeting`'s rule) is on the same government.
+
+The map place is keyed as `topic_place_meeting` keys the topic maps: `jurisdiction_id`, with `geoid`, `county_name`,
+`latitude` and `longitude`. A county has its geoid; a city is placed in its county on the map by point in polygon. A
+read meeting with no government is left out of `topic_place_reading`.
 
 `meetings_read` counts the meetings read at the place that are ON the topic (#3157): a read meeting that
 `topic_transcript_link` ties to the topic, or whose Pass 2 reading found a side or a vote on it (so a meeting the keyword

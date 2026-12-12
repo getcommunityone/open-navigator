@@ -219,6 +219,11 @@ def test_count_marts_anti_join_student_event_video(seeded_db: str) -> None:
                 CREATE TEMP TABLE tmp_viral_meeting_signal (
                     video_id text, state_code text, jurisdiction_name text
                 );
+                -- #3218: one meeting, one count; every copy carries its meeting_key.
+                CREATE TEMP TABLE tmp_meeting_source_map (
+                    source_id text, meeting_key text, meeting_date date, state_code text, state text,
+                    jurisdiction_name text
+                );
                 """
             )
             cur.execute("INSERT INTO tmp_student_event_video VALUES ('v_student', 'title says a student event: banquet')")
@@ -281,5 +286,18 @@ def test_count_marts_anti_join_student_event_video(seeded_db: str) -> None:
             cur.execute(f"CREATE TEMP TABLE tmp_browse AS {browse_sql}")
             cur.execute("SELECT DISTINCT video_id FROM tmp_browse ORDER BY video_id")
             assert cur.fetchall() == [("v_real",)]
+
+            # 4. #3218: an Open Publica copy of the student event (same meeting_key) is left out too.
+            cur.execute(
+                "INSERT INTO tmp_data_center_meeting_mention VALUES "
+                "('openpublica:op_student','GA','Georgia','Atlanta','2026-05-01')"
+            )
+            cur.execute(
+                "INSERT INTO tmp_meeting_source_map VALUES "
+                "('openpublica:op_student','v_student','2026-05-01','GA','Georgia','Atlanta')"
+            )
+            cur.execute(f"CREATE TEMP TABLE tmp_tmy_copy AS {tmy_sql}")
+            cur.execute("SELECT topic_id, meetings FROM tmp_tmy_copy WHERE topic_id = 100001")
+            assert cur.fetchall() == [(100001, 1)]
     finally:
         conn.close()

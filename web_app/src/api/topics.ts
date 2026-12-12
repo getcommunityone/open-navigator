@@ -97,6 +97,9 @@ export interface TopicMeeting extends HeadlineFields {
   /** Verbatim transcript passage with the matched words in <mark>…</mark>.
    *  Render with highlightSnippet (React-escaped), never as raw HTML. */
   excerpt: string | null
+  /** #3265: 'openpublica_summary' = a passage of Open Publica's AI meeting summary, not the recording's words
+   *  (no moment in the video). Absent on the transcript lists. */
+  excerpt_source?: 'transcript' | 'openpublica_summary' | null
   n_keyword_hits: number
   /** Seconds into the recording where the topic first comes up, from timed captions (#2547); null without timings. */
   start_seconds?: number | null
@@ -160,6 +163,15 @@ export interface TopicMeetingList {
   items: TopicMeeting[]
   /** First page only; null on later pages or on a serving copy without the tables. */
   position_counts?: TopicSaidCounts | null
+}
+
+/** #3265: Open Publica meetings tied to the topic only by their summary. Not in the topic's meeting count. */
+export async function fetchTopicSummaryMeetings(
+  topicId: number,
+  params: { state?: string; city?: string; limit?: number; offset?: number } = {},
+): Promise<TopicMeetingList> {
+  const res = await api.get<TopicMeetingList>(`/topics/${topicId}/summary-meetings`, { params })
+  return res.data
 }
 
 export async function fetchTopicMeetings(

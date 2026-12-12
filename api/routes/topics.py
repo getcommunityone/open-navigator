@@ -18,9 +18,12 @@ TEXT blob and must be json.loads()'d before it is a real list.
 """
 from __future__ import annotations
 
+import asyncio
 import functools
 import json
+import os
 import re
+import time
 from typing import Any, Dict, List, Literal, Mapping, Optional
 from urllib.parse import parse_qs, urlsplit
 
@@ -267,6 +270,9 @@ class TopicMeeting(HeadlineFields):
     # Verbatim transcript passage with the matched words wrapped in <mark>…</mark>
     # (render with highlightSnippet, never as raw HTML).
     excerpt: Optional[str] = None
+    # Where the excerpt comes from (#3265): 'openpublica_summary' is a passage of Open Publica's AI meeting summary,
+    # not the recording's words, and has no moment in the video. Null on the transcript lists.
+    excerpt_source: Optional[Literal["transcript", "openpublica_summary"]] = None
     n_keyword_hits: int = 0
     # Who said the passage, from their self-introduction in the recording (#1231): an official's name, a resident's
     # "First L.", or null (unknown, or withheld for a student, a minor or a school board resident). Filled on
@@ -871,6 +877,90 @@ async def list_topic_meetings(
             ],
         ), TEXT_FIELDS, deep_fields=DECISION_JSON_FIELDS)
 
+
+# #3265: meetings tied to a curated topic only through Open Publica's meeting summary (dbt topic_summary_link).
+# Kept apart from topic_transcript_link: they never count in a topic's meeting totals, shares, trends or maps, which
+# would otherwise rank Open Publica's coverage; they are only listed, with the summary passage as their evidence.
+_SUMMARY_MEETINGS_WHERE = """
+    WHERE s.topic_id = $1
+      AND ($2::text IS NULL OR s.state_code = $2::text)
+      AND ($3::text IS NULL OR """ + place_name_sql("s.city", "$3::text") + """ OR """ + place_name_sql("s.jurisdiction_name", "$3::text") + """)
+      AND """ + not_student_event("s") + """
+"""
+
+_SUMMARY_MEETINGS_SQL = f"""
+    SELECT s.video_id, s.event_title, s.event_date, s.state_code, s.state, s.city,
+           s.jurisdiction_name, s.video_url, s.evidence_passage, s.n_keyword_hits
+    FROM topic_summary_link s
+    {_SUMMARY_MEETINGS_WHERE}
+    ORDER BY s.event_date DESC NULLS LAST, s.n_keyword_hits DESC, s.video_id
+    LIMIT $4 OFFSET $5
+"""
+
+_SUMMARY_MEETINGS_COUNT_SQL = f"""
+    SELECT count(*) FROM topic_summary_link s
+    {_SUMMARY_MEETINGS_WHERE}
+"""
+
+
+@router.get("/{topic_id}/summary-meetings", response_model=TopicMeetingList)
+async def list_topic_summary_meetings(
+    topic_id: int = Path(..., description="Curated topic id."),
+    state: Optional[str] = Query(None, description="Optional 2-letter state code."),
+    city: Optional[str] = Query(None, description="Optional city; matches the government's whole name, ignoring case and a 'City of' style word."),
+    limit: int = Query(6, ge=1, le=60, description="Page size (1..60)."),
+    offset: int = Query(0, ge=0, description="Pagination offset."),
+) -> TopicMeetingList:
+    """Open Publica meetings whose AI meeting summary names the topic but whose transcript matched none of its phrases
+    (#3265). Each item quotes the summary passage (excerpt_source 'openpublica_summary'), never a public comment.
+    These meetings are not in the topic's meeting count. Empty (total 0) where the serving copy has no
+    topic_summary_link table yet."""
+    with tracer.start_as_current_span("topic-summary-meetings") as span:
+        state_code = state.strip().upper() if state and state.strip() else None
+        city_like = _city_param(city)
+        span.set_attribute("topics.topic_id", topic_id)
+        span.set_attribute("topics.state", state_code or "")
+        try:
+            pool = await get_db_pool()
+            async with pool.acquire() as conn:
+                try:
+                    total = await conn.fetchval(_SUMMARY_MEETINGS_COUNT_SQL, topic_id, state_code, city_like)
+                    rows = await conn.fetch(_SUMMARY_MEETINGS_SQL, topic_id, state_code, city_like, limit, offset)
+                except asyncpg.exceptions.UndefinedTableError as e:
+                    logger.warning("topic summary meetings: topic_summary_link unavailable ({}); empty", e)
+                    return TopicMeetingList(topic_id=topic_id, total=0, items=[])
+                ids = [r["video_id"] for r in rows]
+                urls = await said_meeting_urls(conn, ids)
+                recordings = await openpublica_recordings(conn, ids)
+        except Exception as exc:  # noqa: BLE001
+            logger.exception("topic summary meetings failed")
+            span.record_exception(exc)
+            raise HTTPException(
+                status_code=503, detail="Meetings for this topic are unavailable right now."
+            ) from exc
+        span.set_attribute("topics.summary_meetings_total", int(total or 0))
+        return await redact_response(TopicMeetingList(
+            topic_id=topic_id,
+            total=int(total or 0),
+            items=[
+                TopicMeeting(
+                    video_id=r["video_id"],
+                    title=r["event_title"],
+                    date=r["event_date"].isoformat() if r["event_date"] else None,
+                    state_code=r["state_code"],
+                    state=r["state"],
+                    city=r["city"],
+                    jurisdiction_name=r["jurisdiction_name"],
+                    video_url=r["video_url"],
+                    excerpt=r["evidence_passage"],
+                    excerpt_source="openpublica_summary",
+                    n_keyword_hits=r["n_keyword_hits"] or 0,
+                    meeting_url=urls.get(r["video_id"]),
+                    youtube_id=recordings.get(r["video_id"]),
+                )
+                for r in rows
+            ],
+        ), TEXT_FIELDS, deep_fields=DECISION_JSON_FIELDS)
 
 class TopicStateCount(BaseModel):
     state_code: str
@@ -1975,6 +2065,39 @@ def shape_topic_places(
     )
 
 
+# #2539: a short in-process cache for the places answer. The reads are heavy only cold (page I/O on the warehouse,
+# 10-25 s while a dbt build holds it), and the marts change only at a rebuild, so one answer per (topic, state, side,
+# proposition) is kept for TOPIC_PLACES_CACHE_TTL_S (default 900; 0 turns it off). Only a real answer is kept, never the
+# "unavailable" outline. The HTTP response cache (core_lib, 300 s) sits in front of this and expires sooner.
+_PLACES_CACHE_MAX = 512
+_places_cache: dict[tuple[int, str, str, Optional[str]], tuple[float, TopicPlaces]] = {}
+
+
+def _places_cache_ttl() -> float:
+    try:
+        return max(0.0, float(os.environ.get("TOPIC_PLACES_CACHE_TTL_S", "900")))
+    except ValueError:
+        return 900.0
+
+
+def _places_cache_get(key: tuple[int, str, str, Optional[str]]) -> Optional[TopicPlaces]:
+    hit = _places_cache.get(key)
+    if hit is None:
+        return None
+    if time.monotonic() - hit[0] >= _places_cache_ttl():
+        _places_cache.pop(key, None)
+        return None
+    return hit[1]
+
+
+def _places_cache_put(key: tuple[int, str, str, Optional[str]], value: TopicPlaces) -> None:
+    if _places_cache_ttl() <= 0:
+        return
+    if len(_places_cache) >= _PLACES_CACHE_MAX:
+        _places_cache.clear()
+    _places_cache[key] = (time.monotonic(), value)
+
+
 @router.get("/{topic_id}/places", response_model=TopicPlaces)
 async def topic_places(
     topic_id: int = Path(..., description="Topic id (curated topics have meeting links)."),
@@ -2000,6 +2123,11 @@ async def topic_places(
         span.set_attribute("topics.topic_id", topic_id)
         span.set_attribute("topics.state", state_code)
         span.set_attribute("topics.side", side.value)
+        cache_key = (topic_id, state_code, side.value, proposition)
+        hit = _places_cache_get(cache_key)
+        if hit is not None:
+            span.set_attribute("topics.places_cache", "hit")
+            return hit
         place_gate: Optional[List[Any]] = None
         area_gate: Optional[List[Any]] = None
         county_of: Dict[str, str] = {}
@@ -2008,22 +2136,36 @@ async def topic_places(
             pool = await get_db_pool()
             async with pool.acquire() as conn:
                 choice = await readings.resolve_proposition(conn, topic_id, proposition, state_code=state_code)
-                total, rows = await _fetch_topic_places(
-                    conn, topic_id, state_code, side if choice else None, choice.slug if choice else None,
-                    with_recorded=True,
-                )
-                if choice:
-                    axes = list(readings.SIDE_AXES[side])
-                    place_gate = await readings.fetch_gate(
-                        conn, readings.PLACE_GATE_SQL, topic_id, state_code, axes, choice.slug
+
+            # #2539: the reads are independent, so they run on their own connections at once; the request then waits
+            # for the slowest one, not their sum (cold, each read is page I/O on the warehouse).
+            async def _places() -> tuple[int, list[Any] | None]:
+                async with pool.acquire() as c:
+                    return await _fetch_topic_places(
+                        c, topic_id, state_code, side if choice else None, choice.slug if choice else None,
+                        with_recorded=True,
                     )
-                    # #2592: All questions rolls the merged readings up itself (the summary is per question).
-                    area_sql = readings.all_area_gate_sql() if choice.slug == readings.ALL_QUESTIONS else readings.AREA_GATE_SQL
-                    area_gate = await readings.fetch_gate(
-                        conn, area_sql, topic_id, state_code, ["county", "state"], axes, choice.slug
+
+            async def _gates() -> tuple[Optional[List[Any]], Optional[List[Any]]]:
+                if not choice:
+                    return None, None
+                axes = list(readings.SIDE_AXES[side])
+                # #2592: All questions rolls the merged readings up itself (the summary is per question).
+                area_sql = readings.all_area_gate_sql() if choice.slug == readings.ALL_QUESTIONS else readings.AREA_GATE_SQL
+                async with pool.acquire() as c1, pool.acquire() as c2:
+                    pg, ag = await asyncio.gather(
+                        readings.fetch_gate(c1, readings.PLACE_GATE_SQL, topic_id, state_code, axes, choice.slug),
+                        readings.fetch_gate(c2, area_sql, topic_id, state_code, ["county", "state"], axes, choice.slug),
                     )
-                county_of = await fetch_county_of(conn, state_code)
-                comments = await fetch_topic_place_comments(conn, topic_id, state_code)
+                    return pg, ag
+
+            async def _extras() -> tuple[Dict[str, str], dict[str, Any]]:
+                async with pool.acquire() as c:
+                    return await fetch_county_of(c, state_code), await fetch_topic_place_comments(c, topic_id, state_code)
+
+            (total, rows), (place_gate, area_gate), (county_of, comments) = await asyncio.gather(
+                _places(), _gates(), _extras()
+            )
         except HTTPException:
             raise
         except Exception as exc:  # noqa: BLE001
@@ -2039,6 +2181,8 @@ async def topic_places(
         span.set_attribute("topics.places_with_comments", sum(1 for p in out.by_place if p.comments))
         span.set_attribute("topics.places", len(out.by_place))
         span.set_attribute("topics.unplaced", out.unplaced_meetings)
+        if out.available:
+            _places_cache_put(cache_key, out)
         return out
 
 

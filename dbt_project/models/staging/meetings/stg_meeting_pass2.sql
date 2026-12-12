@@ -2,8 +2,9 @@
 
 /*
     Staging (#3076): one Claude Pass 2 read of a meeting (#3042), typed. One row per (video_id, prompt_version, run_at),
-    every report loaded, passed or not. is_latest_passed marks the one row per (video_id, prompt_version) the marts read:
-    the newest report whose code checks passed. All JSON extraction is here; the arrays stay jsonb for the marts.
+    every report loaded, passed or not. is_latest_passed marks the one row per video_id the marts read: the newest
+    report whose code checks passed, across prompt versions (#3260), so a pass2-v2 sides re-read replaces the v1 read
+    of the same meeting instead of sitting beside it. All JSON extraction is here; the arrays stay jsonb for the marts.
     Names are whole here (bronze keeps the source whole); the marts apply the privacy rules.
 */
 
@@ -12,9 +13,7 @@ select
     p.prompt_version::text                                            as prompt_version,
     p.run_at                                                          as run_at,
     p.passed                                                          as passed,
-    (p.passed and row_number() over (
-        partition by p.video_id, p.prompt_version, p.passed order by p.run_at desc
-    ) = 1)                                                            as is_latest_passed,
+    {{ pass2_is_latest_passed('p') }}                      as is_latest_passed,
     p.model::text                                                     as model,
     p.cost_usd::numeric(10, 5)                                        as cost_usd,
     p.transcript_id::text                                             as transcript_id,

@@ -63,3 +63,57 @@ lowers that year's share and fakes a rise the next year (#2620).
 Any new trend (a chart, a caption, a ranking by change, an alert) reads `recorded_meeting_year` (or the same
 denominator for its grain) and shows the share, or mentions per meeting once #2559 lands. A pull request that compares
 raw counts across periods or places is asked to change in review.
+
+## One meeting, one count (#3218)
+
+The same government meeting can reach us more than once: as a YouTube video (our catalog or LocalView), as a meeting
+platform's captions (Granicus), and as an Open Publica meeting (`openpublica:<id>`). Counted per copy, one meeting
+moved shares two or three times. The dbt model `meeting_source_map` gives every copy one `meeting_key`, and the share's
+two sides count keys: `recorded_meeting_year` and `topic_meeting_year` keep one row per key (the main copy first) and
+date it by `meeting_source_map.meeting_date`.
+
+**The rule: no match beats a wrong merge.** Only an Open Publica copy is ever merged, and only onto a YouTube or platform
+copy, on evidence:
+
+1. **Same recording.** Open Publica's own source is our YouTube video.
+2. **Same clip.** Open Publica's source is the Granicus clip (portal and `clip_id`) whose captions we hold.
+3. **Same spoken lines.** The two transcripts share their words (`int_meeting_copy__overlap`). Each is cut to its first
+   and last 8,000 characters (about the first and last 10 minutes), split into 6-word runs (one in four kept, chosen by
+   its hash so both copies keep the same ones), and runs found in more than 3 of the candidate transcripts (the pledge,
+   "all in favor say aye") are dropped. The score is the shared runs over the smaller transcript's runs. Candidates are
+   the same government with the YouTube date from 7 days before Open Publica's earliest date to 2 days after its latest.
+   Only each Open Publica meeting's best-scoring candidate can match, and only when the evidence agrees:
+   - **strong overlap on its own:** a score of at least 0.20 with at least 60 shared runs; or
+   - **some overlap and a date that agrees:** a score of at least 0.05 with at least 15 shared runs, and the YouTube
+     catalog or title date within one day of Open Publica's title, corrected or raw date.
+
+A date, a title, a body name or a length never merges two copies on its own. Open Publica's date is too often the day
+the video was posted (see the measurements below), and our YouTube dates can be the upload day too: Birmingham's
+2026-04-28 council meeting is on YouTube dated 04-29, and two committee meetings held on 04-27 are dated 04-28. On the
+same day, the same place often meets twice (a council and its committee, a commission and its planning board), so the
+date only narrows the search.
+
+**Which date wins.** A matched meeting's date is the YouTube or platform copy's date, never Open Publica's, with the
+date written in the YouTube title preferred when it falls up to 7 days before the catalog date. An unmatched Open Publica
+meeting whose recording is a Granicus clip we hold takes the clip's date. `stg_openpublica__meetings.title_meeting_date`
+keeps the date in Open Publica's title beside their raw date (bronze keeps the raw value unchanged); it is evidence, not
+a correction by itself, because they write most titles from the same date.
+
+**Measured on 2026-12-11** (local warehouse, read-only SQL):
+
+- **Open Publica's date.** The date in its title differs from its `meeting_date` in 1,157 of 64,206 titled meetings
+  (1.8%; Alabama 2 of 804). Where we hold the government's own Granicus clip for the same recording (604 meetings, 8 in
+  Alabama), Open Publica's raw date differs from the clip's in 93 (15.4%; Alabama 0), almost always 1 to 5 days late.
+  The title usually repeats Open Publica's own date, so it can't correct it alone.
+- **Candidates.** 18,680 YouTube–Open Publica pairs fall in the date window (675 in Alabama); 2,998 share at least one
+  sampled run. The old rule, same place and same exact date, would have taken 4,802 pairs, with 985 Open Publica meetings
+  matching more than one video.
+- **Matches.** 2,486 Open Publica meetings merge by transcript overlap (118 in Alabama) and 1,080 by same recording (202 in
+  Alabama; 8 of them have a transcript we count). No Open Publica clip matches a Granicus copy we hold captions for yet
+  (`same_clip`: 0). Between scores 0.05 and 0.15, every pair we found to be two different meetings (a city council and a
+  county commission two days later, a planning commission and a utilities board a week apart) had dates that disagree,
+  so those stay apart; below 0.05, true copies (Spanish-language versions, part 2 videos) are left unmatched rather than
+  risk a wrong merge.
+- **Dates corrected.** 676 Open Publica meetings take a different date than Open Publica's corrected `meeting_date`
+  (Alabama 9): 589 from the matched YouTube copy and 87 from the Granicus clip. Against Open Publica's raw date, 861
+  (Alabama 10).

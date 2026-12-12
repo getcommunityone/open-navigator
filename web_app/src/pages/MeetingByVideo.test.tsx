@@ -42,6 +42,13 @@ describe('MeetingByVideo redirect (#3090)', () => {
     expect(meetingRedirectPath({ video_id: 'x', event_meeting_id: 0 }, '')).toBeNull()
   })
 
+  it('sends a merged Open Publica copy to its YouTube meeting (#3218)', () => {
+    expect(meetingRedirectPath({ video_id: 'g6umyGE8XoI', event_meeting_id: 4014 }, '?t=9')).toBe('/meetings/4014?t=9')
+    expect(meetingRedirectPath({ video_id: 'f5v1aF_9h4o', event_meeting_id: null }, '')).toBe('/meetings/video/f5v1aF_9h4o')
+    // Never loops back to the page asked for.
+    expect(meetingRedirectPath({ video_id: 'f5v1aF_9h4o', event_meeting_id: null }, '', 'f5v1aF_9h4o')).toBeNull()
+  })
+
   it('asks the API for the page and treats a 404 as "none"', async () => {
     mockedGet.mockResolvedValueOnce({ data: { video_id: 'lyDaKVSvZD8', event_meeting_id: 3765 }, status: 200, statusText: 'OK' })
     await expect(fetchMeetingByVideo('lyDaKVSvZD8')).resolves.toEqual({ video_id: 'lyDaKVSvZD8', event_meeting_id: 3765 })

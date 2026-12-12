@@ -1,5 +1,5 @@
-import { useInfiniteQuery } from '@tanstack/react-query'
-import { fetchTopicMeetings, type TopicMeeting, type TopicMeetingList as TopicMeetingListData } from '../api/topics'
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import { fetchTopicMeetings, fetchTopicSummaryMeetings, type TopicMeeting, type TopicMeetingList as TopicMeetingListData } from '../api/topics'
 import { StoryCard, TRANSCRIPT_LENS, type Lens, type RenderCard } from './StoryLenses'
 import HeadlineSummary, { pickHeadline } from './HeadlineSummary'
 import { highlightSnippet } from '../lib/highlight'
@@ -94,6 +94,73 @@ export function toCard(m: TopicMeeting): RenderCard {
   }
 }
 
+const SUMMARY_PAGE_SIZE = 6
+
+/**
+ * #3265: Open Publica meetings whose AI summary names the topic though their transcript matched none of its phrases.
+ * Listed apart, under the transcript meetings, and never added to the count above: a second chance to match would
+ * rank Open Publica's coverage, not the place. Each tile quotes the summary, labelled as such. Shows nothing when
+ * there are none (or the serving copy lacks the table).
+ */
+export function SummaryMeetingsView({
+  topicName,
+  total,
+  items,
+  onOpen,
+}: {
+  topicName: string
+  total: number
+  items: TopicMeeting[]
+  onOpen: (m: TopicMeeting) => void
+}) {
+  if (items.length === 0) return null
+  return (
+    <div className="mt-6 border-t border-gray-100 pt-4" data-testid="topic-summary-meetings">
+      <h3 className="text-sm font-semibold text-gray-900">
+        Also in Open Publica&apos;s meeting summaries
+        <span className="font-normal text-gray-500"> · {total.toLocaleString()} {total === 1 ? 'meeting' : 'meetings'}</span>
+      </h3>
+      <p className="mb-3 text-xs text-gray-500">
+        These summaries mention {topicName}, but our transcript search didn&apos;t find its phrases. The quote is from
+        the summary, not the recording. They aren&apos;t in the count above.
+      </p>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {items.map((m) => (
+          <StoryCard
+            key={m.video_id}
+            card={toCard(m)}
+            lens={TRANSCRIPT_LENS}
+            saved={false}
+            onToggleSave={() => {}}
+            onOpen={() => onOpen(m)}
+          />
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function SummaryMeetings({ topicId, topicName, state, city }: { topicId: number; topicName: string; state?: string; city?: string }) {
+  const navigate = useNavigate()
+  const { data } = useQuery<TopicMeetingListData>({
+    queryKey: ['topic-summary-meetings', topicId, state ?? null, city ?? null],
+    queryFn: () => fetchTopicSummaryMeetings(topicId, { state, city, limit: SUMMARY_PAGE_SIZE }),
+  })
+  const items = data?.items ?? []
+  return (
+    <SummaryMeetingsView
+      topicName={topicName}
+      total={data?.total ?? items.length}
+      items={items}
+      onOpen={(m) => {
+        // No start time: a summary passage has no moment in the recording.
+        const target = meetingPageHref({ url: m.meeting_url, videoId: m.video_id, youtubeId: m.youtube_id })
+        if (target) navigate(target)
+      }}
+    />
+  )
+}
+
 export default function TopicMeetingList({ topicId, topicName, state, city, placeLabel }: TopicMeetingListProps) {
   const navigate = useNavigate()
   const { data, isLoading, isError, isFetchingNextPage, hasNextPage, fetchNextPage } =
@@ -172,6 +239,9 @@ export default function TopicMeetingList({ topicId, topicName, state, city, plac
             </div>
           )}
         </>
+      )}
+      {!isViralTopic && !isLoading && !isError && (
+        <SummaryMeetings topicId={topicId} topicName={topicName} state={state} city={city} />
       )}
     </section>
   )

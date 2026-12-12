@@ -3148,7 +3148,8 @@ export interface paths {
          * Get Meeting By Video
          * @description The meeting page for one recording (#3090), so ``/meetings/video/:videoId`` can redirect to ``/meetings/:id``.
          *
-         *     404 when no ``event_meeting`` holds the recording: the video-only page stays.
+         *     An Open Publica copy ('openpublica:<id>') resolves to its meeting's main copy first (#3218, ``meeting_source_map``),
+         *     so its links land on the one meeting page. 404 when there is no other page to go to: the page asked for stays.
          */
         get: operations["get_meeting_by_video_api_meeting_by_video__video_id__get"];
         put?: never;
@@ -3526,6 +3527,9 @@ export interface paths {
         /**
          * Get Openpublica Meeting By Video
          * @description Open Publica's copy of one of our recordings (a YouTube id), or null when they don't have it.
+         *
+         *     The copy is the Open Publica meeting with the same ``meeting_key`` in ``meeting_source_map`` (#3218), else the one
+         *     whose source is this video.
          */
         get: operations["get_openpublica_meeting_by_video_api_openpublica_meetings_by_video__video_id__get"];
         put?: never;
@@ -4547,6 +4551,29 @@ export interface paths {
          *     behind a topic story's map and headline. Counts are distinct meetings; nothing is estimated.
          */
         get: operations["topic_states_api_topics__topic_id__states_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/topics/{topic_id}/summary-meetings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Topic Summary Meetings
+         * @description Open Publica meetings whose AI meeting summary names the topic but whose transcript matched none of its phrases
+         *     (#3265). Each item quotes the summary passage (excerpt_source 'openpublica_summary'), never a public comment.
+         *     These meetings are not in the topic's meeting count. Empty (total 0) where the serving copy has no
+         *     topic_summary_link table yet.
+         */
+        get: operations["list_topic_summary_meetings_api_topics__topic_id__summary_meetings_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -11072,10 +11099,14 @@ export interface components {
         /**
          * MeetingByVideo
          * @description The meeting page for one recording (#3090): ``/meetings/video/:videoId`` redirects to it.
+         *
+         *     ``video_id`` is the meeting's main copy (#3218): for an Open Publica id merged onto a YouTube meeting, that YouTube
+         *     id. ``event_meeting_id`` is null when the main copy has no analysed meeting page; the link then goes to
+         *     ``/meetings/video/<video_id>``.
          */
         MeetingByVideo: {
             /** Event Meeting Id */
-            event_meeting_id: number;
+            event_meeting_id?: number | null;
             /** Video Id */
             video_id: string;
         };
@@ -11235,6 +11266,7 @@ export interface components {
             meeting_date?: string | null;
             /** Meeting Type */
             meeting_type?: string | null;
+            openpublica?: components["schemas"]["MeetingOpenPublicaCopy"] | null;
             provenance?: components["schemas"]["Provenance"] | null;
             /** State */
             state?: string | null;
@@ -11381,6 +11413,37 @@ export interface components {
             /** Items */
             items: components["schemas"]["MeetingCard"][];
             pagination: components["schemas"]["MeetingListPagination"];
+        };
+        /**
+         * MeetingOpenPublicaCopy
+         * @description Open Publica's copy of the same meeting (#3218): their AI summary and topics, credited with a link.
+         *
+         *     Found by ``meeting_source_map`` (the same ``meeting_key``: same recording, same Granicus clip, or the same spoken
+         *     lines in both transcripts), else by Open Publica naming this YouTube video as its source. Null when they have none.
+         */
+        MeetingOpenPublicaCopy: {
+            /** Meeting Date */
+            meeting_date?: string | null;
+            /** Meeting Id */
+            meeting_id: string;
+            /** Openpublica Url */
+            openpublica_url: string;
+            /** Summary */
+            summary?: string | null;
+            /** Title */
+            title?: string | null;
+            /**
+             * Topics
+             * @default []
+             */
+            topics: components["schemas"]["MeetingOpenPublicaTopic"][];
+        };
+        /** MeetingOpenPublicaTopic */
+        MeetingOpenPublicaTopic: {
+            /** Conversation Percentage */
+            conversation_percentage?: number | null;
+            /** Topic */
+            topic: string;
         };
         /**
          * MeetingRecord
@@ -15987,6 +16050,8 @@ export interface components {
             date?: string | null;
             /** Excerpt */
             excerpt?: string | null;
+            /** Excerpt Source */
+            excerpt_source?: ("transcript" | "openpublica_summary") | null;
             /** Headline Decisions */
             headline_decisions?: components["schemas"]["HeadlineDecision"][] | null;
             /** Headline Source */
@@ -22896,7 +22961,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description YouTube video id of the meeting recording */
+                /** @description YouTube video id, or 'openpublica:<id>', of a meeting recording */
                 video_id: string;
             };
             cookie?: never;
@@ -25249,6 +25314,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TopicStates"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_topic_summary_meetings_api_topics__topic_id__summary_meetings_get: {
+        parameters: {
+            query?: {
+                /** @description Optional 2-letter state code. */
+                state?: string | null;
+                /** @description Optional city; matches the government's whole name, ignoring case and a 'City of' style word. */
+                city?: string | null;
+                /** @description Page size (1..60). */
+                limit?: number;
+                /** @description Pagination offset. */
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Curated topic id. */
+                topic_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TopicMeetingList"];
                 };
             };
             /** @description Validation Error */

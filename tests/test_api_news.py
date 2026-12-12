@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import time
 from datetime import UTC, datetime
 from typing import Any
 
@@ -21,6 +22,8 @@ class _Conn:
         self.calls: list[tuple[str, tuple[Any, ...]]] = []
 
     async def fetch(self, sql: str, *params: Any):
+        if "FROM jurisdictions" in sql:  # the gate's city and town names (#3251): none in these route tests
+            return []
         self.calls.append((sql, params))
         if self.error:
             raise self.error
@@ -231,3 +234,51 @@ def test_word_lists_match_the_dbt_seeds():
     assert set(ordinary) == set(news_gate.ORDINARY_WORDS)
     names = (_SEEDS / "news_given_names.csv").read_text(encoding="utf-8").split()[1:]
     assert set(names) == set(news_gate.given_names())
+
+
+@pytest.mark.parametrize("title", ["Walker County approves data center", "Marion County Commission delays data center vote"])
+def test_a_given_name_in_a_county_name_passes_when_the_state_is_known(title):
+    assert news_routes.passes_name_gate(title, "AL", "Tuscaloosa")
+    assert news_gate.headline_withheld(title, state_code="AL") is None
+
+
+def test_a_person_with_a_place_surname_is_still_withheld():
+    assert not news_routes.passes_name_gate("John Walker arrested after data center vote", "AL", "Tuscaloosa")
+    assert news_gate.headline_withheld("John Walker speaks against data center rezoning", state_code="AL") == "name"
+
+
+def test_a_county_name_gets_no_exception_when_the_state_is_unknown():
+    assert news_gate.headline_withheld("Walker County approves data center", state_code=None) == "name"
+    assert not news_routes.passes_name_gate("Walker County approves data center", None, None)
+
+
+_MS_PLACES = frozenset({"jackson", "marion", "mount vernon"})
+
+
+@pytest.mark.parametrize(
+    "title",
+    ["Jackson council approves data center", "Data center plan heads to City of Jackson planning vote", "Marion mayor backs data center"],
+)
+def test_a_city_name_in_a_place_phrase_passes_when_the_state_is_known(title):
+    assert news_gate.headline_withheld(title, state_code="MS", place_names=_MS_PLACES) is None
+
+
+@pytest.mark.parametrize("title", ["Jackson Smith speaks at council", "Jackson Smith arrested", "Jackson Smith approves data center", "Neighbors gather in Jackson Smith's yard"])
+def test_a_person_with_a_city_surname_is_still_withheld(title):
+    assert news_gate.headline_withheld(title, state_code="MS", place_names=_MS_PLACES) is not None
+
+
+def test_a_city_name_gets_no_exception_when_the_state_is_unknown_or_the_name_is_not_a_place():
+    assert news_gate.headline_withheld("Jackson council approves data center", state_code=None, place_names=_MS_PLACES) == "name"
+    assert news_gate.headline_withheld("Jackson council approves data center", state_code="MS", place_names=frozenset({"tupelo"})) == "name"
+    assert news_gate.headline_withheld("Jackson council approves data center", state_code="MS") == "name"
+
+
+def test_the_api_uses_the_cached_place_names_of_the_state():
+    news_routes._place_names_cache["MS"] = (time.monotonic(), _MS_PLACES)
+    try:
+        assert news_routes.passes_name_gate("Jackson council approves data center", "MS", "Jackson")
+        assert not news_routes.passes_name_gate("Jackson Smith speaks at council", "MS", "Jackson")
+        assert not news_routes.passes_name_gate("Jackson council approves data center", None, None)
+    finally:
+        news_routes._place_names_cache.pop("MS", None)

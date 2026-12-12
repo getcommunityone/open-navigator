@@ -41,10 +41,13 @@ from scrapers.discovery.scrape_http import async_get_with_vpn_bypass, make_scrap
 
 # The robots.txt product token is the part before the slash.
 ROBOT_NAME = "OpenNavigatorMeetingReader"
-USER_AGENT = (
-    f"{ROBOT_NAME}/1.0 (+https://github.com/getcommunityone/open-navigator; "
-    "public meeting index for civic research)"
-)
+# #3236 / #3237: the name and the project, nothing more. Vendor firewalls refuse a longer one: Legistar's API answers 403
+# to any User-Agent holding a web address ("+https://...", even "+github.com/..."), and IQM2 and Municode Meetings never
+# answer one with a "(public meeting index for civic research)" comment. All 65 Legistar, 63 IQM2 and 23 Municode
+# portals failed the 11 Dec 2026 crawl that way, on the VPN and the home line alike. This one is let in by all three
+# and by Granicus, CivicClerk and Swagit; it still says who we are (AGENTS.md: identify as open-navigator),
+# and ROBOT_NAME stays the robots.txt product token.
+USER_AGENT = f"{ROBOT_NAME}/1.0 (open-navigator)"
 DEFAULT_MIN_INTERVAL_S = 1.0
 
 # Named search engines these vendors let in. A government's public meeting archive

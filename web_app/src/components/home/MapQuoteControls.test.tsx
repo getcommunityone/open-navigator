@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createRef } from 'react'
 import { describe, expect, it } from 'vitest'
-import MapQuoteControls, { CARD_GAP, cardPosition, pointInWrap } from './MapQuoteControls'
+import MapQuoteControls, { CARD_GAP, cardKey, cardPosition, pointInWrap } from './MapQuoteControls'
 
 // #3197, #3221: the quote card's Previous / Next / sound controls and the drill line are one hover card beside the pointer.
 describe('cardPosition', () => {
@@ -115,5 +115,37 @@ describe('MapQuoteControls', () => {
     const h = pill({ step: 0, total: 0, showSound: false, drillLabel: 'Texas · Click to drill down' })
     expect(h).toContain('Click to drill down')
     expect(h).not.toContain('Previous')
+  })
+})
+
+describe('close button (#3269)', () => {
+  const card = () =>
+    renderToStaticMarkup(
+      <MapQuoteControls
+        wrapRef={createRef<HTMLDivElement>()}
+        anchor={{ x: 10, y: 10 }}
+        drillLabel="Texas · Click to drill down"
+        step={0}
+        total={3}
+        onStep={() => {}}
+        sound={false}
+        onSound={() => {}}
+        showSound
+        placeName="Texas"
+        onHold={() => {}}
+      />,
+    )
+
+  it('puts a labelled close button first in the card, so it sits top right', () => {
+    const html = card()
+    expect(html).toContain('data-map-quote-close')
+    expect(html).toContain('aria-label="Close"')
+    expect(html.indexOf('data-map-quote-close')).toBeLessThan(html.indexOf('data-hover-drill-cue'))
+  })
+
+  it('keys a close on the place and its resting point, so another place shows the card again', () => {
+    expect(cardKey('Texas', { x: 10, y: 10 })).toBe(cardKey('Texas', { x: 10, y: 10 }))
+    expect(cardKey('Texas', { x: 10, y: 10 })).not.toBe(cardKey('Oklahoma', { x: 40, y: 12 }))
+    expect(cardKey('Texas', { x: 10, y: 10 })).not.toBe(cardKey('Texas', { x: 30, y: 10 }))
   })
 })

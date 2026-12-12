@@ -30,6 +30,24 @@ _TERM_RE = re.compile(r"\b(" + "|".join(sorted(WITHHOLD_TERMS)) + r")\b", re.IGN
 _TERM_CS_RE = re.compile(r"\b(" + "|".join(sorted(WITHHOLD_TERMS_CASE_SENSITIVE)) + r")\b")
 _INITIAL_RE = re.compile(r"(^|[^A-Za-z.])[A-Z]\.\s")
 _WORD_RE = re.compile(r"[a-z]+")
+# A place-name suffix (#3211). Rule, same as the dbt macro ``news_gate``: a given-name word directly followed by County,
+# Parish or Borough, in a story whose state is known, names a place ("Walker County"), not a person. Chosen over a
+# `jurisdictions` name lookup because it needs no query or cache in the API, runs identically in SQL and Python, and
+# stays narrow: "John Walker arrested" has no suffix after Walker, so it is still withheld. City names are not excused.
+_PLACE_SUFFIX = r"\s+(?:county|parish|borough)\b"
+# A city or town name in a place phrase (#3251). Second rule, same as the dbt macro ``news_gate``, both conditions
+# required: (1) the given-name word is, alone or joined with its neighbours, a city or town name of the story's state
+# (``place_names``, loaded by the caller from public.jurisdictions); (2) that name sits in a place phrase: preceded by
+# "city of" or "town of", or directly followed by city, council, commission, mayor, board, police, schools or
+# planning. "Jackson council approves data center" (MS) passes; "Jackson Smith speaks at council" and
+# "Jackson Smith arrested" are withheld, because the name alone would excuse a private person.
+_PLACE_BEFORE = ("city of", "town of")
+_PLACE_AFTER = ("city", "council", "commission", "mayor", "board", "police", "schools", "planning")
+
+
+def normalize_place_words(text: str) -> str:
+    """Lower-case letters only, words joined by one space ("Mount Vernon" -> "mount vernon")."""
+    return " ".join(_WORD_RE.findall(text.lower()))
 
 
 def public_figures() -> frozenset[str]:
@@ -51,18 +69,49 @@ def mostly_capitals(title: str) -> bool:
     return bool(letters) and sum(c.isupper() for c in letters) / len(letters) > 0.5
 
 
-def given_name_tokens(title: str) -> set[str]:
-    """Words of the headline (hyphens split, any case) that are given names and not also ordinary words."""
-    return {w for w in _WORD_RE.findall(title.lower()) if w in given_names() and w not in ORDINARY_WORDS}
+def is_place_name_word(title: str, word: str, state_code: str | None) -> bool:
+    """True when ``word`` is directly followed by County, Parish or Borough and the story's state is known (#3211)."""
+    return bool(state_code and state_code.strip() and re.search(r"\b" + re.escape(word) + _PLACE_SUFFIX, title.lower()))
 
 
-def names_unexplained(title: str, official_keys: Iterable[str] = (), public_figures: Iterable[str] = ()) -> bool:
+def is_place_phrase_word(title: str, word: str, state_code: str | None, place_names: Iterable[str] = ()) -> bool:
+    """True when ``word`` is part of a city or town name of the story's state that sits in a place phrase (#3251)."""
+    if not (state_code and state_code.strip()):
+        return False
+    norm = " " + normalize_place_words(title) + " "
+    before = "|".join(re.escape(x) for x in _PLACE_BEFORE)
+    after = "|".join(_PLACE_AFTER)
+    for name in place_names:
+        n = normalize_place_words(name)
+        if not n or word not in n.split() or f" {n} " not in norm:
+            continue
+        if re.search(rf" (?:{before}) {re.escape(n)} ", norm) or re.search(rf" {re.escape(n)} (?:{after}) ", norm):
+            return True
+    return False
+
+
+def given_name_tokens(title: str, state_code: str | None = None, place_names: Iterable[str] = ()) -> set[str]:
+    """Words of the headline (hyphens split, any case) that are given names and not also ordinary words, minus a word
+    that is part of a place name of the story's state ("Walker County"; "Jackson council" with Jackson in
+    ``place_names``)."""
+    places = list(place_names)
+    return {
+        w for w in _WORD_RE.findall(title.lower())
+        if w in given_names() and w not in ORDINARY_WORDS and not is_place_name_word(title, w, state_code)
+        and not (places and is_place_phrase_word(title, w, state_code, places))
+    }
+
+
+def names_unexplained(
+    title: str, official_keys: Iterable[str] = (), public_figures: Iterable[str] = (), state_code: str | None = None,
+    place_names: Iterable[str] = (),
+) -> bool:
     """True when a given name is in the headline that no official of the place ("first last" keys) and no public figure
     accounts for: the name must start a full official name found in the headline, or be a word of a public figure's name."""
     low = title.lower()
     keys = [k for k in official_keys if k and re.search(r"\b" + re.escape(k.split()[0]) + r"\s+(\w+\s+)?" + re.escape(k.split()[-1]) + r"\b", low)]
     figs = [f for f in public_figures if f and re.search(r"\b" + re.escape(f) + r"\b", low)]
-    for w in given_name_tokens(title):
+    for w in given_name_tokens(title, state_code, place_names):
         if any(k.split()[0] == w for k in keys):
             continue
         if any(w in f.split() for f in figs):
@@ -71,7 +120,10 @@ def names_unexplained(title: str, official_keys: Iterable[str] = (), public_figu
     return False
 
 
-def headline_withheld(title: str, official_keys: Iterable[str] = (), public_figures: Iterable[str] = ()) -> str | None:
+def headline_withheld(
+    title: str, official_keys: Iterable[str] = (), public_figures: Iterable[str] = (), state_code: str | None = None,
+    place_names: Iterable[str] = (),
+) -> str | None:
     """The first rule that withholds the headline ("term", "name", "initial", "caps"), or None when it may be served."""
     if has_withhold_term(title):
         return "term"
@@ -79,6 +131,6 @@ def headline_withheld(title: str, official_keys: Iterable[str] = (), public_figu
         return "initial"
     if mostly_capitals(title):
         return "caps"
-    if names_unexplained(title, official_keys, public_figures):
+    if names_unexplained(title, official_keys, public_figures, state_code, place_names):
         return "name"
     return None

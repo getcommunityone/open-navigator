@@ -762,3 +762,171 @@ def test_the_gemini_client_outlives_its_files_module(monkeypatch):
     gc.collect()
     assert files.upload(file="x") == "ok"
     assert op._genai_files("k8") is files
+
+
+# --- #3231: dropped downloads resume, and a short download never passes as the whole meeting ------------------------
+
+
+class _Dropping(httpx.SyncByteStream):
+    """A body that sends some bytes, then the connection drops."""
+
+    def __init__(self, data):
+        self.data = data
+
+    def __iter__(self):
+        yield self.data
+        raise httpx.RemoteProtocolError(
+            "peer closed connection without sending complete message body"
+        )
+
+
+def test_a_dropped_download_resumes_from_the_byte_it_reached(tmp_path, monkeypatch):
+    monkeypatch.setattr(op.time, "sleep", lambda s: None)
+    seen = []
+
+    def handler(req):
+        seen.append(req.headers.get("range"))
+        if "range" not in req.headers:
+            return httpx.Response(
+                200, headers={"content-length": "10"}, stream=_Dropping(b"abcd")
+            )
+        assert req.headers["range"] == "bytes=4-"
+        return httpx.Response(206, content=b"efghij")
+
+    out = op._stream_to(
+        _client(handler), "https://archive.org/download/x/x.mp3", tmp_path / "a.mp3"
+    )
+    assert out.read_bytes() == b"abcdefghij"
+    assert seen == [None, "bytes=4-"]
+
+
+def test_a_host_that_ignores_the_range_starts_the_file_over(tmp_path, monkeypatch):
+    monkeypatch.setattr(op.time, "sleep", lambda s: None)
+    calls = []
+
+    def handler(req):
+        calls.append(1)
+        if len(calls) == 1:
+            return httpx.Response(
+                200, headers={"content-length": "6"}, stream=_Dropping(b"abc")
+            )
+        return httpx.Response(200, content=b"abcdef")
+
+    out = op._stream_to(
+        _client(handler), "https://archive.org/download/x/x.mp3", tmp_path / "a.mp3"
+    )
+    assert out.read_bytes() == b"abcdef"
+
+
+def test_resumes_are_capped(tmp_path, monkeypatch):
+    monkeypatch.setattr(op.time, "sleep", lambda s: None)
+    calls = []
+
+    def handler(req):
+        calls.append(1)
+        return httpx.Response(
+            206 if "range" in req.headers else 200,
+            headers={"content-length": "99"},
+            stream=_Dropping(b"a"),
+        )
+
+    with pytest.raises(RuntimeError, match="download incomplete"):
+        op._stream_to(
+            _client(handler), "https://archive.org/download/x/x.mp3", tmp_path / "a.mp3"
+        )
+    assert len(calls) == 1 + op.MAX_RESUMES
+
+
+def test_archive_lengths_parse():
+    assert op.archive_length_seconds("2963.27") == pytest.approx(2963.27)
+    assert op.archive_length_seconds("49:23") == 2963
+    assert op.archive_length_seconds("1:02:03") == 3723
+    assert (
+        op.archive_length_seconds(None) is None
+        and op.archive_length_seconds("n/a") is None
+    )
+
+
+def test_audio_shorter_than_archive_orgs_length_is_refused(tmp_path, monkeypatch):
+    """The 12-11 Huntsville case: a 371-minute recording that came down as 20 minutes."""
+
+    def handler(req):
+        if req.url.path.startswith("/metadata/"):
+            return httpx.Response(
+                200,
+                json={
+                    "files": [
+                        {
+                            "name": "x.mp4",
+                            "format": "MPEG4",
+                            "size": "9",
+                            "length": "22260.0",
+                        },
+                        {
+                            "name": "x.mp3",
+                            "format": "MP3",
+                            "size": "3",
+                            "length": "6:11:00",
+                        },
+                    ]
+                },
+            )
+        return httpx.Response(200, content=b"ID3")
+
+    monkeypatch.setattr(op, "probe_seconds", lambda path: 1199.0)
+    with pytest.raises(RuntimeError, match="download incomplete"):
+        op.download_audio(MEDIA, tmp_path, client=_client(handler))
+    monkeypatch.setattr(op, "probe_seconds", lambda path: 22259.0)
+    assert (
+        op.download_audio(MEDIA, tmp_path, client=_client(handler)).name == "source.mp3"
+    )
+
+
+def test_ffmpeg_reconnects_and_its_short_output_is_refused(tmp_path, monkeypatch):
+    cmds = []
+    monkeypatch.setattr(op, "_run", lambda cmd: cmds.append(list(cmd)))
+    monkeypatch.setattr(op, "_ffmpeg", lambda: "ffmpeg")
+    monkeypatch.setattr(op, "probe_seconds", lambda path: 1199.0)
+
+    def handler(req):
+        if req.url.path.startswith("/metadata/"):
+            return httpx.Response(
+                200,
+                json={
+                    "files": [
+                        {
+                            "name": "civicclerk-pelhamal-3397.mp4",
+                            "format": "MPEG4",
+                            "length": "22260",
+                        }
+                    ]
+                },
+            )
+        return httpx.Response(200, headers={"content-type": "video/mp4"}, content=b"")
+
+    with pytest.raises(RuntimeError, match="download incomplete"):
+        op.download_audio(MEDIA, tmp_path, client=_client(handler))
+    cmd = cmds[0]
+    assert (
+        cmd.index("-reconnect") < cmd.index("-i")
+        and "-reconnect_on_network_error" in cmd
+    )
+
+
+def test_a_meeting_whose_audio_is_far_shorter_than_listed_is_not_transcribed(
+    tmp_path, monkeypatch
+):
+    fake, files, cache = _media_env(monkeypatch, tmp_path, seconds=1199)
+    wrapped = (
+        op.MeetingAudio.__init__
+    )  # _media_env's wrapper drops listed_seconds; keep it for this test
+
+    def init(self, *a, **kw):
+        wrapped(self, *a, **kw)
+        self.listed_seconds = kw.get("listed_seconds")
+
+    monkeypatch.setattr(op.MeetingAudio, "__init__", init)
+    with pytest.raises(RuntimeError, match="download incomplete"):
+        ae.run_transcribe(_media_ns(cap=10.0, minutes=371))
+    assert fake.posts == [] and files.uploaded == []
+    assert not (cache / "_audio").exists()

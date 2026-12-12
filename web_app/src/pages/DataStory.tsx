@@ -338,7 +338,7 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
     if (cur?.kind === 'nonprofits') [heading, context] = [nonprofitsQ.data ? nonprofitsHeadline(nonprofitsQ.data, topic, storyScopeLabel(scope)) : undefined, undefined]
     if (cur?.kind === 'upcoming') [heading, context] = [upcomingQ.data ? upcomingHeadline(upcomingQ.data, topic, storyScopeLabel(scope)) : undefined, undefined]
     const own = cur && ['question', 'verdict'].includes(cur.kind) ? {} : screenShareParts({ overview: !cur || cur.kind === 'overview', heading, context })
-    return composeShareCopy({ ...own, headline: captionText(c, topic), topic, placeLabel: sharePlaceLabel(scope.stateName, scope.city), facts: [c.basis] })
+    return composeShareCopy({ ...own, headline: captionText(c, topic), topic, placeLabel: sharePlaceLabel(scope.stateName, scope.cityLabel || scope.city), facts: [c.basis] })
   })()
   useExactDocumentTitle(shareCopy.title)
   // A reader who has stopped gets a calm cue on the screen's next step; first idle nudge plays a soft sound when sound is on (#966).

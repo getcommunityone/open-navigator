@@ -5,8 +5,8 @@ version: 2
 models:
   - name: meeting_reading
     description: >
-      One Claude Pass 2 read of a meeting (#3076): the newest passed report per (video_id, prompt_version). Summary,
-      body and place heard, the government the recording is attached to (null when none), model, cost and when it was read.
+      One Claude Pass 2 read of a meeting (#3076): the newest passed report per video_id (any prompt version, #3260). Summary,
+      body and place heard, the government it is placed on (null when none; #3229), model, cost and when it was read.
       video_id and video_url point to the source recording; loaded_at says how current the load is.
     config:
       materialized: table
@@ -53,7 +53,7 @@ models:
         description: "Whether the model judged it a public meeting."
         data_type: boolean
       - name: jurisdiction_id
-        description: "The government the recording is attached to (FK to jurisdictions): meeting_video_jurisdiction, or meeting_openpublica for an openpublica:<id> meeting (#3217); null when none."
+        description: "The government the meeting is placed on (FK to jurisdictions), from the first source that knows it: meeting_video_jurisdiction, meeting_openpublica for an openpublica:<id> meeting (#3217), else the place the topic maps count it under (topic_transcript_link state and name, when exactly one government in the state has that name; #3229). Null when none."
         data_type: text
       - name: state_code
         description: "2-letter state code of that government."
