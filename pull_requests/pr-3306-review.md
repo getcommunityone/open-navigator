@@ -62,3 +62,14 @@ None from automated heuristics.
 ## Verdict
 
 **approve**
+
+## Coordinator review
+
+- Officials are public in their role, so serving their names in members_opposed is allowed (AGENTS.md Privacy). No private residents are added.
+- A missing tally stays null and shows "Tally not recorded". Nothing is made up (No Fabricated Data).
+- The API reads public only. The new public view is withheld from the Neon body list, like meeting_openpublica. ODCS and api.types are regenerated.
+- Unanimous is warm grey, not green, so it does not read as a side. The key lists only the colours drawn.
+- 839/839 home+stance after merging main; tsc clean; 14 API tests pass.
+- Known gaps are in the PR body: thin tallies (#3299) and no read/OpenPublica dedup.
+
+Verdict: **approve**. No blocking findings.
