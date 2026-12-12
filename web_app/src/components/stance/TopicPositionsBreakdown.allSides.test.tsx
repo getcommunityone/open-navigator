@@ -29,3 +29,23 @@ describe('TopicPositionsBreakdown allSides wording (#2085)', () => {
     expect(html).toContain(SPLIT_NOTE)
   })
 })
+
+describe('TopicPositionsBreakdown council wording (#2161)', () => {
+  const counts = { meetings: 40, read: 40, for: 10, against: 20, split: 4, silent: 6 }
+  it('names voting officials, not the public, under Compare: Officials', () => {
+    const html = renderToStaticMarkup(
+      <TopicPositionsBreakdown counts={counts} words={GENERIC_POSITIONS} scopeLabel="Alabama" who="council" />,
+    )
+    expect(html).toContain('Mostly opposed')
+    expect(html).toContain('No official took a side')
+    expect(html).toContain('voting officials took both sides, or disagreed with each other')
+    expect(html).not.toMatch(/public/i)
+  })
+  it('names voting officials in the empty state', () => {
+    const none = { meetings: 0, read: 0, for: 0, against: 0, split: 0, silent: 0 }
+    const html = renderToStaticMarkup(
+      <TopicPositionsBreakdown counts={none} words={GENERIC_POSITIONS} scopeLabel="Alabama" who="council" />,
+    )
+    expect(html).toContain('voting officials&#x27; position')
+  })
+})

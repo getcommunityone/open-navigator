@@ -13,15 +13,15 @@ import {
   CAPTION_COPY,
   HATES_MIN_MEETINGS,
   captionSubhead,
-  isAllSides,
   pickCaption,
-  positionsMajorityClause,
   strongVerbNote,
   positionCounts,
+  whoOf,
   withTopicBlank,
   type Caption,
 } from '../utils/storyCaption'
 import { storyCloseHref, storyStartHref, storyTopicOptions } from '../utils/storyNav'
+import { positionsContext, positionsHeadline } from '../utils/positionsScreen'
 import { planTopicScreens, type ScreenAvailability, type TopicScreenId } from '../utils/topicStoryScreens'
 import {
   actionsAvailability,
@@ -772,39 +772,26 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
         }
       case 'positions': {
         const spoke = counts ? spokeOf(counts) : 0
-        const allSides = isAllSides(facts)
-        // A short conclusion, no counts (owner 2026-11-26); the numbers are in the line under it and the bars.
-        const h = loadingOr(captionQ, 'who spoke', () =>
-          !verdict || !counts
-            ? allSides
-              ? `No position of the public or officials is on record for these meetings yet.`
-              : `No position of the public is on record for these meetings yet.`
-            : spoke === 0
-              ? allSides
-                ? `Neither the public nor officials took a side on ${topicWord} in the meetings read ${where}.`
-                : `The public didn't speak on ${topicWord} in the meetings read ${where}.`
-              : verdict.kind === 'majority'
-                ? `${city && stateName ? `In ${cityName}, ${stateName}` : stateName ? `In ${stateName}` : 'Across America'}, ${positionsMajorityClause(verdict.side === 'against' ? words.againstVerb : words.forVerb, topicWord, allSides)}.`
-                : verdict.kind === 'split'
-                  ? allSides
-                    ? `The public and officials in ${placeWord} are divided on ${topicWord}.`
-                    : `The public in ${placeWord} is divided on ${topicWord}.`
-                  : allSides
-                    ? `Too few meetings where the public or officials took a side to say which way ${placeWord} leans.`
-                    : `Too few meetings where the public spoke to say which way ${placeWord} leans.`,
-        )
-        const line =
-          counts && verdict && spoke > 0
-            ? verdict.kind === 'majority'
-              ? `${fmt(verdict.count)} of ${meetingsWord(verdict.of)} ${allSides ? 'where the public or officials took a side' : 'where the public spoke'}. `
-              : `${allSides ? 'The public or officials took a side' : 'The public spoke'} in ${meetingsWord(spoke)}. `
-            : ''
+        // #2161: the words name the group whose counts these are (utils/positionsScreen).
+        const who = whoOf(facts)
+        const screen = {
+          who,
+          verdict: counts ? verdict : null,
+          spoke,
+          topicWord,
+          where,
+          placeWord,
+          scopeIntro: city && stateName ? `In ${cityName}, ${stateName}` : stateName ? `In ${stateName}` : 'Across America',
+          againstVerb: words.againstVerb,
+          forVerb: words.forVerb,
+        }
+        const h = loadingOr(captionQ, 'who spoke', () => positionsHeadline(screen))
         return {
           headline: h,
-          context: `${line}An AI read each meeting's transcript for ${allSides ? "the public's and officials'" : "the public's"} position: these are meetings, never counted speakers.`,
+          context: positionsContext(screen),
           right: counts ? (
             <>
-              <TopicPositionsBreakdown counts={counts} words={words} scopeLabel={label} labelledBy="story-h-positions" allSides={allSides} />
+              <TopicPositionsBreakdown counts={counts} words={words} scopeLabel={label} labelledBy="story-h-positions" who={who} />
               {/* Topics read with their own five positions (water fluoridation) also show them in full (#1274). */}
               <PositionBreakdown topic={def.slug} stateCode={stateCode ?? undefined} scopeLabel={stateLabel} subject={subject} fiveOnly proposition={propositionParam} />
             </>

@@ -340,6 +340,11 @@ const WHO: Record<Who, {
   },
 }
 
+/** The plain words for one Who (#2161): which group a surface names, so its words match the counts it prints. */
+export function whoWords(who: Who): (typeof WHO)[Who] {
+  return WHO[who]
+}
+
 /**
  * "Divided" always names who is divided (#2135, owner): the public against its officials, the public against the recorded
  * votes, or one group within itself. "[Place]" is the place blank (or a broader scope's name as text); a possessive on the
