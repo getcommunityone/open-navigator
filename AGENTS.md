@@ -50,9 +50,12 @@ asked.
   table naming the story and its epic (see "Planned work opens with an Attributes table" above). If no story fits,
   link the nearest epic and say so in the issue, so triage can place it. Work that no plan holds gets lost.
 - **Potential features go in the quarterly plan, not the open issues.** An owner idea or feature request that isn't
-  scheduled becomes a parked row on the Stories tab of the current PI plan workbook on the CommunityOne SharePoint
-  (the 2027 plan, PI1 to PI4, once it exists; the owner chose a full 2027 planning over extending the 2026 Q4
-  workbook): key `IDEA-<n>`, the "in this PI" column = `no`, `Sprint` = `TBD`, and the issue's URL in `GitHub issue`. Once the row is in the workbook, close the issue with a link to the row. When
+  scheduled becomes a parked row on the Stories tab of the current PI plan workbook in the CommunityOne SharePoint
+  Shared Documents (today `pi4-quarterly-plan-2026-Q4.xlsx`, until the 2027 plan replaces it): key `IDEA-<n>`, the
+  "in this PI" column = `no`, `Sprint` = `TBD`, and the issue's URL in `GitHub issue`. Save each change as a new file
+  under the same name and move the copy it replaces into the `archive` folder beside it, with its date added to the
+  name (owner, 2026-12-12), so the link stays the same and every old version is kept. Once the row is in the
+  workbook, close the issue with a link to the row. When
   it is scheduled, it becomes a story and the issue is reopened or a new one filed under that story. If you can't write
   to SharePoint, give the owner the updated workbook and leave the issue open until the row is saved.
 - **Failures become issues.** When CI, a data load or a run fails for a reason your change doesn't fix, open a
