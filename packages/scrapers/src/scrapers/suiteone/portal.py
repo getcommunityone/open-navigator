@@ -148,9 +148,44 @@ def parse_listing(html: str, base_url: str) -> list[MeetingDoc]:
             )
     return docs
 
+class PortalUnavailableError(RuntimeError):
+    """The portal can't serve documents any more; stop instead of failing every row."""
+
+
+class PortalMovedError(PortalUnavailableError):
+    """The portal host redirected off itself (portal retired or moved, #394).
+
+    A retired SuiteOne subdomain answers every path with ``302`` to the vendor's
+    homepage, which then returns ``403`` to us. Without this check the caller
+    sees a raw 403 from ``getsuiteone.com`` and a document pass fails every row.
+    """
+
+
+def _bare_host(url: str) -> str:
+    host = (httpx.URL(str(url)).host or "").lower()
+    return host[4:] if host.startswith("www.") else host
+
+
+def ensure_same_host(resp: httpx.Response, requested_url: str) -> None:
+    """Raise :class:`PortalMovedError` if ``resp`` ended on another host.
+
+    Call it before ``raise_for_status`` so a moved portal is reported as moved,
+    not as the vendor homepage's 403. A ``www.`` difference is not a move.
+    """
+    final_url = str(resp.url)
+    if _bare_host(final_url) != _bare_host(requested_url):
+        raise PortalMovedError(
+            f"SuiteOne portal moved: {requested_url} redirected off its host to "
+            f"{final_url} (HTTP {resp.status_code}). The portal is retired or moved; "
+            "find the government's current agenda source instead of retrying."
+        )
+
 
 def fetch_listing(portal_url: str, *, timeout: float = 30.0) -> str:
-    """GET the SuiteOne portal listing HTML."""
+    """GET the SuiteOne portal listing HTML.
+
+    Raises :class:`PortalMovedError` when the portal redirects off its host.
+    """
     logger.info("Fetching SuiteOne listing: {}", portal_url)
     headers = {
         "User-Agent": (
@@ -160,6 +195,7 @@ def fetch_listing(portal_url: str, *, timeout: float = 30.0) -> str:
     }
     with httpx.Client(follow_redirects=True, timeout=timeout, headers=headers) as client:
         resp = get_with_direct_fallback(client, portal_url)
+        ensure_same_host(resp, portal_url)
         resp.raise_for_status()
         return resp.text
 
@@ -263,6 +299,7 @@ def scrape_portal_history(
         follow_redirects=True, timeout=timeout, headers=headers
     ) as client:
         root_resp = get_with_direct_fallback(client, portal_url)
+        ensure_same_host(root_resp, portal_url)
         root_resp.raise_for_status()
         root_html = root_resp.text
         for d in parse_listing(root_html, portal_url):
