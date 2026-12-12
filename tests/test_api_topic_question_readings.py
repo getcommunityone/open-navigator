@@ -48,7 +48,9 @@ class _Conn:
         votes=None,
         divergence=None,
         divergence_quotes=None,
+        openpublica=None,
         error=None,
+        no_rule_votes=False,
     ):
         self.topic = (
             topic if topic is not None else {"topic_id": 7, "query_id": "data-centers"}
@@ -61,7 +63,9 @@ class _Conn:
         self.votes = votes or []
         self.divergence = divergence or []
         self.divergence_quotes = divergence_quotes or []
+        self.openpublica = openpublica or []
         self.error = error
+        self.no_rule_votes = no_rule_votes
         self.calls: list[tuple[str, tuple[Any, ...]]] = []
 
     async def fetchrow(self, sql: str, *params: Any):
@@ -83,7 +87,13 @@ class _Conn:
         if sql is tqr._QUOTES_SQL:
             return self.quotes
         if sql is tqr._VOTES_SQL:
+            if self.no_rule_votes:
+                raise asyncpg.exceptions.UndefinedTableError('relation "meeting_vote" does not exist')
             return self.votes
+        if sql is tqr._VOTES_SQL_READ_ONLY:
+            return self.votes
+        if sql is tqr._OPENPUBLICA_VOTES_SQL:
+            return self.openpublica
         if sql is tqr._DIVERGENCE_SQL:
             return self.divergence
         if sql is tqr._DIVERGENCE_QUOTES_SQL:
@@ -372,3 +382,168 @@ def test_vote_and_divergence_sql_read_only_checked_reads() -> None:
         "meeting_reading_side" in tqr._DIVERGENCE_SQL
         and "quote_served" in tqr._DIVERGENCE_QUOTES_SQL
     )
+
+
+def _op(area_id: str, **v: Any) -> dict[str, Any]:
+    row = {
+        "area_id": area_id,
+        "openpublica_meeting_vote_id": "op1",
+        "video_id": "openpublica:m1",
+        "meeting_url": "https://www.openpublica.com/meetings/m1",
+        "item_title": "Data Center Suspension Hearing",
+        "ayes": None,
+        "nays": None,
+        "result": "approved",
+        "members_opposed": [],
+        "jurisdiction_name": "City A",
+    }
+    row.update(v)
+    return row
+
+
+def test_openpublica_votes_carry_tally_and_officials_who_voted_no(get) -> None:
+    """#3285: a tally and the named opposed officials; reads keep source 'reading'; no tally stays null."""
+    conn = _Conn(
+        sided=[{"proposition_slug": "data-centers.p2-siting", "sided": 1}],
+        areas=[_area("01073", meetings_read=2, votes_passed=1)],
+        votes=[
+            {
+                "area_id": "01073",
+                "video_id": "v9",
+                "item_title": "Zoning",
+                "ayes": 5,
+                "nays": 0,
+                "result": "passed",
+                "area_votes_split": 0,
+                "area_votes_unanimous": 1,
+            }
+        ],
+        openpublica=[
+            _op("01073", ayes=8, nays=1, members_opposed='["Councilor Williams"]'),
+            _op("01073", openpublica_meeting_vote_id="op2", item_title="No tally", members_opposed=["Council Member B"]),
+            _op("01073", openpublica_meeting_vote_id="op3", ayes=6, nays=0),
+        ],
+    )
+    d = get(conn, state="AL").json()
+    top = d["areas"][0]
+    by_title = {v["item_title"]: v for v in top["votes"]}
+    ops = [v for v in top["votes"] if v["source"] == "openpublica"]
+    tallied = next(v for v in ops if v["nays"] == 1)
+    assert tallied["ayes"] == 8 and tallied["members_opposed"] == ["Councilor Williams"]
+    assert tallied["meeting_url"] == "https://www.openpublica.com/meetings/m1"
+    untallied = by_title["No tally"]
+    assert untallied["ayes"] is None and untallied["nays"] is None
+    assert untallied["members_opposed"] == ["Council Member B"]
+    read = by_title["Zoning"]
+    assert read["source"] == "reading" and read["members_opposed"] is None and read["meeting_url"] is None
+    # reads: 1 unanimous; Open Publica: 1 split, 1 unanimous; the untallied vote is in neither
+    assert (top["votes_split"], top["votes_unanimous"]) == (1, 2)
+    assert (d["totals"]["votes_split"], d["totals"]["votes_unanimous"]) == (1, 2)
+
+
+def test_openpublica_only_area_still_shows_its_votes_and_other_topics_skip_it(get) -> None:
+    conn = _Conn(
+        areas=[],
+        openpublica=[_op("01073", ayes=7, nays=2, members_opposed=["A", "B"])],
+    )
+    d = get(conn, state="AL").json()
+    assert [a["area_id"] for a in d["areas"]] == ["01073"]
+    a = d["areas"][0]
+    assert a["votes_split"] == 1 and a["votes_unanimous"] == 0 and a["governments"] == ["City A"]
+    assert a["votes"][0]["members_opposed"] == ["A", "B"]
+    other = _Conn(topic={"topic_id": 8, "query_id": "housing"}, openpublica=[_op("01073", ayes=7, nays=2)])
+    r = get(other, topic="housing", state="AL").json()
+    assert r["areas"] == [] and not any(s is tqr._OPENPUBLICA_VOTES_SQL for s, _ in other.calls)
+
+
+def test_openpublica_sql_reads_public_not_gold() -> None:
+    sql = tqr._OPENPUBLICA_VOTES_SQL.lower()
+    assert "openpublica_meeting_vote" in sql and "data_center_decision" in sql
+    assert "gold." not in sql and "bronze." not in sql
+
+
+def _read_vote(area: str = "01073", **o: Any) -> dict[str, Any]:
+    return {
+        "area_id": area,
+        "video_id": "Vr_4H8kdZdE",
+        "start_seconds": 5166,
+        "item_title": "Zoning text amendment",
+        "result": "passed",
+        **o,
+    }
+
+
+def test_transcript_tally_wins_and_keeps_the_read_for_audit(get) -> None:
+    """#3311: the roll call heard in the meeting (5-2) is served over the read's 7-0, the read kept in read_ayes/read_nays."""
+    conn = _Conn(
+        sided=[{"proposition_slug": "data-centers.p2-siting", "sided": 1}],
+        areas=[_area("01073", meetings_read=2, votes_passed=1)],
+        votes=[
+            _read_vote(
+                ayes=5, nays=2, read_ayes=7, read_nays=0, tally_source="transcript", area_votes_split=1, area_votes_unanimous=0
+            ),
+            _read_vote(start_seconds=4253, ayes=6, nays=0, tally_source="transcript", area_votes_split=1, area_votes_unanimous=0),
+            _read_vote(start_seconds=100, ayes=4, nays=0, tally_source="reading", area_votes_split=1, area_votes_unanimous=0),
+        ],
+    )
+    top = get(conn, state="AL").json()["areas"][0]
+    by_t = {v["start_seconds"]: v for v in top["votes"]}
+    v = by_t[5166]
+    assert (v["ayes"], v["nays"], v["read_ayes"], v["read_nays"], v["tally_source"]) == (5, 2, 7, 0, "transcript")
+    # the read's own values are set only where they differ
+    assert by_t[4253]["read_ayes"] is None and by_t[4253]["tally_source"] == "transcript"
+    assert by_t[100]["tally_source"] == "reading" and not by_t[100]["voice_vote_no_opposition"]
+    assert (top["votes_split"], top["votes_unanimous"]) == (1, 0)
+
+
+def test_voice_vote_with_no_opposition_counts_unanimous_and_invents_no_numbers(get) -> None:
+    conn = _Conn(
+        sided=[{"proposition_slug": "data-centers.p2-siting", "sided": 1}],
+        areas=[_area("01073", meetings_read=2, votes_passed=1)],
+        # no area_votes_* keys: the Python fallback count is used
+        votes=[_read_vote(video_id="bV46SU4-ZQs", start_seconds=1968, ayes=None, nays=None, voice_vote_no_opposition=True)],
+    )
+    top = get(conn, state="AL").json()["areas"][0]
+    v = top["votes"][0]
+    assert v["voice_vote_no_opposition"] is True and v["ayes"] is None and v["nays"] is None and v["tally_source"] is None
+    assert (top["votes_split"], top["votes_unanimous"]) == (0, 1)
+
+
+def test_openpublica_votes_keep_their_own_counts_and_say_so(get) -> None:
+    conn = _Conn(
+        sided=[{"proposition_slug": "data-centers.p2-siting", "sided": 1}],
+        areas=[_area("01073", meetings_read=2)],
+        openpublica=[_op("01073", ayes=8, nays=1), _op("01073", openpublica_meeting_vote_id="op2", ayes=None, nays=None)],
+    )
+    votes = get(conn, state="AL").json()["areas"][0]["votes"]
+    tallied = next(v for v in votes if v["ayes"] == 8)
+    assert tallied["tally_source"] == "openpublica" and tallied["read_ayes"] is None
+    assert next(v for v in votes if v["ayes"] is None)["tally_source"] is None
+
+
+def test_missing_meeting_vote_table_falls_back_to_the_reads_tallies(get) -> None:
+    conn = _Conn(
+        sided=[{"proposition_slug": "data-centers.p2-siting", "sided": 1}],
+        areas=[_area("01073", meetings_read=2, votes_passed=1)],
+        votes=[_read_vote(ayes=7, nays=0, tally_source="reading", area_votes_split=0, area_votes_unanimous=1)],
+        no_rule_votes=True,
+    )
+    top = get(conn, state="AL").json()["areas"][0]
+    assert top["votes"][0]["ayes"] == 7 and top["votes"][0]["tally_source"] == "reading"
+    assert any(sql is tqr._VOTES_SQL_READ_ONLY for sql, _ in conn.calls)
+
+
+def test_votes_sql_matches_the_nearest_rule_vote_within_the_window() -> None:
+    sql = tqr._VOTES_SQL
+    assert "LEFT JOIN LATERAL" in sql and "meeting_vote" in sql and "<= 120" in sql
+    assert "ORDER BY abs(mv.start_seconds - v.start_seconds)" in sql and "no_opposition" in sql
+    assert "meeting_vote" not in tqr._VOTES_SQL_READ_ONLY.replace("meeting_reading_vote", "")
+
+
+def test_rule_tally_with_fewer_voters_never_replaces_the_read() -> None:
+    # #3311: a partial roll call (captions caught 3 of 4) or the rule-suspension roll call just before the item's vote
+    # must not turn a read 4-0 into 3-0; the transcript wins only with at least as many voters.
+    sql = tqr._VOTES_SQL
+    assert "rv.ayes + rv.nays >= v.ayes + v.nays" in sql
+    assert "CASE WHEN v.rule_wins THEN v.rule_ayes ELSE v.ayes END AS ayes" in sql
+    assert "false AS rule_wins" in tqr._VOTES_SQL_READ_ONLY

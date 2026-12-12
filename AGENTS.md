@@ -127,6 +127,7 @@ When you design or change anything a person sees, simplicity and usability come 
     moves (owner, 2026-12-11, #3197, #3221).
   - A polish round may restyle the card, but it may not remove the card or its rows. Fixing a layout problem by dropping
     them breaks this rule.
+  - What happens next lists only upcoming items (Coming up, pending State bills, upcoming Ballot measures); Votes, passed or failed bills, past measures, News and Data center sites sit in the block above it (owner, 2026-12-11, #3316).
 
 ## Admin pages live in agile-navigator
 

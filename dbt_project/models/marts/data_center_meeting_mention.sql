@@ -102,6 +102,10 @@ base as (
         v.state_code
     from passages as p
     inner join videos as v on v.video_id = p.video_id
+    -- #3011: a school board recording is never counted (AGENTS.md, minors and students), whatever it is filed under.
+    where p.video_id not in (select video_id from {{ ref('int_school_board_recording') }})
+      -- #3009: a recap, highlight reel, news conference, ceremony or news programme is not a meeting of a public body.
+      and p.video_id not in (select video_id from {{ ref('int_not_a_meeting_recording') }})
 ),
 
 named as (

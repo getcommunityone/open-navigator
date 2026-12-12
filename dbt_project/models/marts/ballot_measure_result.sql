@@ -25,8 +25,12 @@ FK     : state_code -> jurisdictions.jurisdiction_id (state rows; jurisdiction_i
 
 RESULT : passed = PassFailCalculation (Pass/Fail), NULL when undecided.
          yes_share = the yes fraction 0-1 (raw PercentageVote), NULL when absent.
-         is_upcoming = no pass/fail yet. NOTE the snapshot is from 2026-05-24, so
-         2026 measures still read as upcoming until the NCSL export is re-scraped.
+         ballot_status (#2172) = passed | failed | upcoming | result_not_loaded.
+         upcoming only when there is no result AND (election_date >= current_date, or
+         no date and election_year >= the current year). A past measure with no result
+         is result_not_loaded, never upcoming. is_upcoming = (ballot_status = 'upcoming').
+         source_scraped_at = when the NCSL export was scraped: the UTC stamp in the CSV
+         file name, else bronze scraped_at (the load time, which can be months later).
 DATE   : election_date is derived only for General elections (first Tuesday after
          the first Monday in November); NULL for primaries/specials (not in source).
 Not a dim_/fact_ model; the older ballot_measures / fct_ballot_measures_civic marts
@@ -58,11 +62,18 @@ collapsed as (
         bool_or(lower(outcome) = 'pass')                    as any_pass,
         bool_or(lower(outcome) = 'fail')                    as any_fail,
         max(yes_percent)                                    as yes_share,
-        max(source_url)                                     as source_url
+        max(source_url)                                     as source_url,
+        -- the export's own scrape time from its file name (ballot_measures_20260524T190605Z.csv), else the load time
+        max(coalesce(
+            to_timestamp(substring(source_csv_path from '(\d{8}T\d{6})Z'), 'YYYYMMDD"T"HH24MISS')::timestamp
+                at time zone 'UTC',
+            scraped_at
+        ))                                                  as source_scraped_at
     from src
     group by state_code, election_year::integer, measure_title, coalesce(ballot_label, '')
-)
+),
 
+final as (
 select
     md5(state_code || '|' || election_year::text || '|' || measure_title || '|' || ballot_label)
                                                             as ballot_measure_result_id,
@@ -84,6 +95,29 @@ select
         when any_fail and not any_pass then false
     end                                                     as passed,
     yes_share::numeric                                      as yes_share,
-    not (any_pass or any_fail)                              as is_upcoming,
-    source_url::text                                        as source_url
+    source_url::text                                        as source_url,
+    source_scraped_at::timestamptz                          as source_scraped_at
 from collapsed
+)
+
+select
+    ballot_measure_result_id, state_code, state, election_year, election_date,
+    measure_title, measure_summary, measure_type, ballot_label, ncsl_topics,
+    passed, yes_share,
+    (ballot_status = 'upcoming')                            as is_upcoming,
+    source_url,
+    ballot_status::text                                     as ballot_status,
+    source_scraped_at
+from (
+    select
+        final.*,
+        case
+            when passed is true  then 'passed'
+            when passed is false then 'failed'
+            when election_date is not null
+                 then case when election_date >= current_date then 'upcoming' else 'result_not_loaded' end
+            when election_year >= extract(year from current_date)::int then 'upcoming'
+            else 'result_not_loaded'
+        end                                                 as ballot_status
+    from final
+) s

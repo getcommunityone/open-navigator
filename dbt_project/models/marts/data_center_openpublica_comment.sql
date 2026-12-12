@@ -51,4 +51,9 @@ select
     p.match_basis::text                                                              as match_basis
 from picked as p
 inner join {{ ref('meeting_openpublica') }} as mo on mo.meeting_id = p.meeting_id
-where mo.video_id is null or mo.video_id not in (select video_id from youtube_videos)
+where (mo.video_id is null or mo.video_id not in (select video_id from youtube_videos))
+  -- #3011: a school board meeting is held out (AGENTS.md, minors and students).
+  and 'openpublica:' || p.meeting_id not in (select video_id from {{ ref('int_school_board_recording') }})
+  and (mo.video_id is null or mo.video_id not in (select video_id from {{ ref('int_school_board_recording') }}))
+  -- #3009: its recording is not a meeting of a public body (a recap, news conference, ceremony or news programme).
+  and (mo.video_id is null or mo.video_id not in (select video_id from {{ ref('int_not_a_meeting_recording') }}))

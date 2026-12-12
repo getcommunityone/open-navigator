@@ -69,7 +69,7 @@ export default function UpcomingPanel({ topic, stateCode, city, scopeLabel, subj
   return (
     <div className="sc-block up">
       {title}
-      {d.total === 0 ? (
+      {d.items.length === 0 ? (
         <div className="up-empty" role="status">
           <p className="up-empty-line">{nothingUpcoming(scopeLabel)}</p>
           {wider && d.broader && (
@@ -146,7 +146,9 @@ export default function UpcomingPanel({ topic, stateCode, city, scopeLabel, subj
               {showAll ? 'Show fewer' : `Show all ${fmt(d.items.length)}`}
             </button>
           )}
-          {d.total > d.items.length && <p className="sc-note">Showing the first {fmt(d.items.length)} of {fmt(d.total)}.</p>}
+          {d.total + (d.watching ?? 0) > d.items.length && (
+            <p className="sc-note">Showing the first {fmt(d.items.length)} of {fmt(d.total + (d.watching ?? 0))}.</p>
+          )}
         </>
       )}
 

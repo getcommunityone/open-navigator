@@ -217,6 +217,7 @@
     'topic_place_meeting':                 "_s.state_code in {{states}}",
     'meeting_video_jurisdiction':          "_s.state_code in {{states}}",
     'meeting_openpublica':                 "_s.state_code in {{states}}",
+    'openpublica_meeting_vote':            "_s.meeting_id in (select meeting_id from gold.meeting_openpublica where state_code in {{states}})",
     'meeting_source_map':                  "_s.state_code in {{states}}",
     'data_center_openpublica_comment':     "_s.state_code in {{states}}",
     'alpr_camera':                         "_s.state_code in {{states}}",
@@ -355,7 +356,7 @@
     'topic_meeting_lean',
     'topic_place_meeting',
     'meeting_video_jurisdiction',
-    'meeting_openpublica', 'data_center_openpublica_comment',
+    'meeting_openpublica', 'openpublica_meeting_vote', 'data_center_openpublica_comment',
     'meeting_source_map',
     'proposition_meeting_reading', 'proposition_place_summary', 'proposition_area_summary',
     'meeting_reading', 'meeting_reading_vote', 'meeting_reading_side', 'meeting_reading_turn', 'topic_place_reading',
@@ -557,6 +558,8 @@ kept_org_ids as (
 {%- set neon_bodies = {
     'meeting_openpublica':
         "select * from gold.meeting_openpublica where false /* #2190: ~200 MB of Open Publica summaries; kept out of Neon (0.5 GB budget) until the owner decides */",
+    'openpublica_meeting_vote':
+        "select * from gold.openpublica_meeting_vote where false /* #3285: Open Publica stays off Neon with meeting_openpublica (#2190) */",
     'data_center_openpublica_comment':
         "select * from gold.data_center_openpublica_comment where false /* #2984: Open Publica stays off Neon with meeting_openpublica (#2190) */",
     'event':

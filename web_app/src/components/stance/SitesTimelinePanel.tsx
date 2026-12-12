@@ -292,10 +292,8 @@ export default function SitesTimelinePanel({ res, scopeLabel, stateCode, active:
         Epoch AI
       </a>{' '}
       and the{' '}
-      <a href="https://suedatacenters.org/data-centers/data" target="_blank" rel="noopener noreferrer">
-        US Data Center Registry
-      </a>{' '}
-      (CC BY 4.0).
+      {/* Named, never linked: its pages carry a lawyer lead form (owner, 2026-12-11, #1700). */}
+      US Data Center Registry (SueDataCenters.org) (CC BY 4.0).
     </p>
   )
 

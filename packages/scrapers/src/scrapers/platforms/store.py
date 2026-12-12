@@ -116,30 +116,64 @@ PORTAL_COLS = (
 
 
 def _strip_nul(value: Optional[str]) -> Optional[str]:
-    return value.replace("\x00", "") if isinstance(value, str) else value
+    """Text Postgres will take: no NULs, and no lone UTF-16 surrogate (#3302).
+
+    A page or JSON escape can split an emoji into two surrogates, or leave half of one; UTF-8 can't encode either, and
+    one such character used to stop the whole crawl. A split pair is joined back into its character, a lone half
+    becomes U+FFFD.
+    """
+    if not isinstance(value, str):
+        return value
+    value = value.replace("\x00", "")
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        value = value.encode("utf-16", "surrogatepass").decode("utf-16", "replace")
+    return value
+
+
+def _drop_nul(value: Any) -> Any:
+    """``value`` with NULs removed from every string in it, keys included (#3305).
+
+    ``json.dumps`` always escapes a NUL as ``\\u0000``, which jsonb refuses, and ``_strip_nul`` on the dumped text can't
+    see it any more; so NULs go before dumping.
+    """
+    if isinstance(value, str):
+        return value.replace("\x00", "")
+    if isinstance(value, dict):
+        return {_drop_nul(k): _drop_nul(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_drop_nul(v) for v in value]
+    return value
+
+
+def _json(value: Any) -> str:
+    """JSON text with real characters (so ``_strip_nul`` can repair them): an escaped lone surrogate fails jsonb, and so
+    does an escaped NUL, so NULs are dropped from the values first (#3305)."""
+    return _strip_nul(json.dumps(_drop_nul(value), default=str, ensure_ascii=False))
 
 
 def meeting_row(m: PlatformMeeting, fetched_at: datetime) -> tuple[Any, ...]:
-    return (
+    return tuple(_strip_nul(v) for v in (
         m.platform, m.meeting_uid, m.portal, m.jurisdiction_id, m.state_code, _strip_nul(m.body_name),
         _strip_nul(m.title), m.meeting_date, m.meeting_time, _strip_nul(m.location), m.agenda_url, m.minutes_url,
         m.video_url, m.video_url_source, m.video_clip_id, m.detail_url, _strip_nul(m.agenda_text),
         _strip_nul(m.minutes_text),
-        json.dumps(m.votes_json, default=str) if m.votes_json is not None else None,
+        _json(m.votes_json) if m.votes_json is not None else None,
         m.transcription_status == "captions", m.transcription_status,
-        m.source_modified_at, json.dumps(m.raw, default=str), fetched_at,
-    )
+        m.source_modified_at, _json(m.raw), fetched_at,
+    ))
 
 
 def caption_row(m: PlatformMeeting, fetched_at: datetime) -> Optional[tuple[Any, ...]]:
     c = m.caption
     if c is None or not c.raw_text.strip():
         return None
-    return (
+    return tuple(_strip_nul(v) for v in (
         m.platform, m.meeting_uid, c.caption_source, c.caption_url, c.caption_format, c.language,
-        _strip_nul(c.raw_text), json.dumps([cue.as_json() for cue in c.cues]) if c.cues else None,
+        c.raw_text, _json([cue.as_json() for cue in c.cues]) if c.cues else None,
         len(c.cues), fetched_at,
-    )
+    ))
 
 
 def portal_row(

@@ -54,29 +54,29 @@ const AL = { topic: 'data-centers', stateCode: 'AL', label: 'Alabama' }
 describe('the strip order', () => {
   it('lists the cards in order, with Locations only for a topic with a location source', () => {
     // #3134 (owner): no Meetings row; what happens next is what's coming, and the meeting count is at the top of the panel.
-    expect(Object.keys(strip({ ...AL }))).toEqual(['Coming up', 'Votes', 'State bills', 'Ballot measures', 'News', 'Data center sites'])
-    expect(Object.keys(strip({ topic: 'fluoride', stateCode: 'AL', label: 'Alabama', dc: false }))).toEqual(['Coming up', 'Votes', 'State bills', 'Ballot measures', 'News'])
+    expect(Object.keys(strip({ ...AL }))).toEqual(['Coming up', 'State bills pending', 'Ballot measures ahead', 'Votes', 'State bills passed \u00b7 failed', 'Past ballot measures', 'News', 'Data center sites'])
+    expect(Object.keys(strip({ topic: 'fluoride', stateCode: 'AL', label: 'Alabama', dc: false }))).toEqual(['Coming up', 'State bills pending', 'Ballot measures ahead', 'Votes', 'State bills passed \u00b7 failed', 'Past ballot measures', 'News'])
     expect(Object.keys(strip({ topic: 'license-plate-readers', stateCode: 'AL', label: 'Alabama', dc: false })).pop()).toBe('Cameras')
   })
 })
 
 describe('Ballot measures card', () => {
   it('shows the real total and the status line', () => {
-    const c = strip({ ...AL, seed: { ballot: ballot(3) } })['Ballot measures']
-    expect(c.num).toBe('3')
-    expect(c.line).toBe('2 passed · 1 on the ballot next')
+    const c = strip({ ...AL, seed: { ballot: ballot(3) } })['Ballot measures ahead']
+    expect(c.num).toBe('1')
+    expect(c.line).toBe('1 on the ballot next.')
   })
   it('says so when there are none', () => {
-    const c = strip({ ...AL, seed: { ballot: ballot(0, { passed: 0, failed: 0, upcoming: 0, result_not_loaded: 0 }) } })['Ballot measures']
+    const c = strip({ ...AL, seed: { ballot: ballot(0, { passed: 0, failed: 0, upcoming: 0, result_not_loaded: 0 }) } })['Ballot measures ahead']
     expect(c.num).toBe('0')
     expect(c.line).toBe('No statewide measures on data centers in Alabama.')
   })
   it('says it could not load, and Loading before it answers', () => {
-    expect(strip({ ...AL, seed: { ballot: FAIL } })['Ballot measures'].line).toBe(LOAD_ERR)
-    expect(strip({ ...AL })['Ballot measures'].line).toBe('Loading…')
+    expect(strip({ ...AL, seed: { ballot: FAIL } })['Ballot measures ahead'].line).toBe(LOAD_ERR)
+    expect(strip({ ...AL })['Ballot measures ahead'].line).toBe('Loading…')
   })
   it('at national scope says measures are by state', () => {
-    const c = strip({ topic: 'data-centers', stateCode: null, label: 'National' })['Ballot measures']
+    const c = strip({ topic: 'data-centers', stateCode: null, label: 'National' })['Ballot measures ahead']
     expect(c.num).toBe('—')
     expect(c.line).toMatch(/^Statewide measures are by state/)
   })
@@ -191,19 +191,19 @@ describe('row links (#2594)', () => {
     const s = strip({ topic: 'fluoride', stateCode: 'AL', label: 'Alabama', dc: false, seed: { news, ballot: ballot(3) } })
     expect(s['Coming up'].href).toBe('/stories/fluoride?state=AL&screen=upcoming')
     expect(s.Votes.href).toBe('/stories/fluoride?state=AL&screen=outcomes')
-    expect(s['State bills'].href).toBe('/stories/fluoride?state=AL&screen=bills')
-    expect(s['Ballot measures'].href).toBe('/stories/fluoride?state=AL&screen=ballot')
+    expect(s['State bills pending'].href).toBe('/stories/fluoride?state=AL&screen=bills')
+    expect(s['Ballot measures ahead'].href).toBe('/stories/fluoride?state=AL&screen=ballot')
     expect(s.News.href).toBe('/stories/fluoride?state=AL&screen=overview#news')
   })
   it('a row whose count is 0 or "—" is not a link', () => {
     const s = strip({ ...AL, seed: { news: { total: 0, items: [], checked_through: null }, ballot: ballot(0, { passed: 0, failed: 0, upcoming: 0, result_not_loaded: 0 }) } })
     expect(s.News).toMatchObject({ tag: 'div', href: null })
-    expect(s['Ballot measures']).toMatchObject({ tag: 'div', href: null })
+    expect(s['Ballot measures ahead']).toMatchObject({ tag: 'div', href: null })
     // Still loading: "—", not a link.
     expect(strip({ ...AL })['Data center sites']).toMatchObject({ num: '—', tag: 'div' })
   })
   it('the Data Center Story has no ballot list: its ballot row is never a link', () => {
-    expect(strip({ ...AL, seed: { ballot: ballot(3) } })['Ballot measures']).toMatchObject({ num: '3', tag: 'div' })
+    expect(strip({ ...AL, seed: { ballot: ballot(3) } })['Ballot measures ahead']).toMatchObject({ num: '1', tag: 'div' })
   })
   it('Data center sites switches the map to its locations layer: a button, no page link', () => {
     expect(strip({ ...AL, seed: { sites: site } })['Data center sites']).toMatchObject({ num: '28', tag: 'button', href: null })
@@ -217,8 +217,8 @@ describe('unavailable upcoming data (#2659)', () => {
       const s = strip({ topic: 'access-to-health-care', stateCode: null, label: 'National', dc: false })
       expect(s['Coming up'].line).toBe('Not tracked for this topic yet.')
       expect(s['Coming up'].num).not.toBe('0')
-      expect(s['State bills'].line).toBe('Not tracked for this topic yet.')
-      expect(s['State bills'].num).not.toBe('0')
+      expect(s['State bills pending'].line).toBe('Not tracked for this topic yet.')
+      expect(s['State bills pending'].num).not.toBe('0')
     } finally {
       upcomingData.current = { available: true, total: 1, pending_bills: { total: 2 }, state: 'Alabama' }
     }
@@ -243,7 +243,7 @@ describe('topics a source was never built for (#2633)', () => {
   it('Votes and State bills show "—" and "Not tracked", never 0, when the topic has no rows in those marts', () => {
     withOutcomes({ steps: { actions: { available: false, count: 0 }, bills: { available: false, count: 0 } } }, { available: false, total: 0, pending_bills: { total: 0 }, state: null }, () => {
       const s = strip(JOBS)
-      for (const k of ['Coming up', 'Votes', 'State bills']) {
+      for (const k of ['Coming up', 'Votes', 'State bills pending']) {
         expect(s[k].num).toBe('—')
         expect(s[k].line).toBe('Not tracked for this topic yet.')
         expect(s[k].tag).toBe('div')
@@ -255,7 +255,7 @@ describe('topics a source was never built for (#2633)', () => {
       const s = strip({ topic: 'fluoride', stateCode: 'AL', label: 'Alabama', dc: false })
       expect(s.Votes.num).toBe('0')
       expect(s.Votes.line).toBe('No recorded votes or delays yet.')
-      expect(s['State bills'].num).toBe('0')
+      expect(s['State bills pending'].num).toBe('0')
       expect(s['Coming up'].num).toBe('0')
     })
   })
@@ -263,7 +263,7 @@ describe('topics a source was never built for (#2633)', () => {
     withOutcomes({ steps: { actions: { available: true, count: 4 }, bills: { available: true, count: 9 } } }, { available: false, total: 0, pending_bills: { total: 3 }, state: null }, () => {
       const s = strip(JOBS)
       expect(s['Coming up'].num).toBe('—')
-      expect(s['State bills'].num).toBe('3')
+      expect(s['State bills pending'].num).toBe('3')
     })
   })
 })
@@ -291,7 +291,7 @@ describe('one place card (#3068)', () => {
     const r = rows()
     expect(r.heading).toBe('Alabama')
     expect(r.out['Coming up']).toBe('1')
-    expect(r.out['State bills']).toBe('2')
+    expect(r.out['State bills pending']).toBe('2')
     expect(r.out['Votes']).toBe('4')
   })
 
@@ -301,8 +301,8 @@ describe('one place card (#3068)', () => {
     setHoverPlace(null)
     expect(r.heading).toBe('Jefferson County, Alabama')
     expect(r.out['Meetings']).toBeUndefined()
-    for (const k of ['Coming up', 'Votes', 'State bills', 'Ballot measures', 'News', 'Data center sites']) expect(r.out[k]).toBe('—')
-    expect(Object.keys(r.out)).toHaveLength(6)
+    for (const k of ['Coming up', 'State bills pending', 'Ballot measures ahead', 'Votes', 'State bills passed \u00b7 failed', 'Past ballot measures', 'News', 'Data center sites']) expect(r.out[k]).toBe('—')
+    expect(Object.keys(r.out)).toHaveLength(8)
     expect(r.html).not.toMatch(/public|opposed|backed|no one spoke/i)
   })
 
@@ -311,6 +311,60 @@ describe('one place card (#3068)', () => {
     const r = rows()
     setHoverPlace(null)
     expect(r.out['Votes']).toBe('—')
-    expect(r.out['State bills']).toBe('—')
+    expect(r.out['State bills pending']).toBe('—')
+  })
+})
+
+// #3316: "What happens next" lists only what is still ahead; what already happened sits in the "So far" group.
+describe('upcoming vs past split (#3316)', () => {
+  const withBills = (by_status: Record<string, number> | undefined, run: () => void) => {
+    const prev = outcomesData.current
+    outcomesData.current = { steps: { actions: { available: true, count: 4 }, bills: { available: true, count: 9, ...(by_status ? { by_status } : {}) } } }
+    try {
+      run()
+    } finally {
+      outcomesData.current = prev
+    }
+  }
+  it('pending bills are the next group; passed and failed bills are the past group', () => {
+    withBills({ enacted: 3, passed_chamber: 1, pending: 2, failed: 2 }, () => {
+      const s = strip({ ...AL })
+      expect(s['State bills pending'].num).toBe('2')
+      expect(s['State bills passed · failed'].num).toBe('3 · 2')
+      expect(s['State bills passed · failed'].href).toBe('/stories/data-centers?state=AL&screen=upcoming')
+    })
+  })
+  it('missing bill status shows a dash, never a guess', () => {
+    withBills(undefined, () => {
+      const s = strip({ ...AL })
+      expect(s['State bills passed · failed'].num).toBe('—')
+      expect(s['State bills passed · failed'].tag).toBe('div')
+    })
+  })
+  it('ballot measures: only those ahead are next; decided ones show their result in the past group', () => {
+    const s = strip({ ...AL, seed: { ballot: ballot(3, { passed: 1, failed: 1, upcoming: 1, result_not_loaded: 0 }) } })
+    expect(s['Ballot measures ahead'].num).toBe('1')
+    expect(s['Past ballot measures'].num).toBe('1 · 1')
+  })
+  it('missing ballot counts show a dash in both groups', () => {
+    const s = strip({ ...AL, seed: { ballot: { available: true, total: 3, state: 'Alabama', states_with_measures: 1, measures: [] } } })
+    expect(s['Ballot measures ahead'].num).toBe('—')
+    expect(s['Past ballot measures'].num).toBe('—')
+  })
+  it('the home card lists the past group above What happens next, and every row stays', () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retryOnMount: false } } })
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>
+          <HomeKpiRows topic="data-centers" subject="data centers" stateCode="AL" city={null} label="Alabama" dataCenterStory />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    const next = html.indexOf('What happens next')
+    expect(html.indexOf('So far')).toBeGreaterThan(-1)
+    expect(html.indexOf('So far')).toBeLessThan(next)
+    const after = html.slice(next)
+    for (const e of ['Coming up', 'State bills pending', 'Ballot measures ahead']) expect(after).toContain(e)
+    for (const e of ['Votes', 'State bills passed', 'Past ballot measures', 'News', 'Data center sites']) expect(html.slice(0, next)).toContain(e)
   })
 })

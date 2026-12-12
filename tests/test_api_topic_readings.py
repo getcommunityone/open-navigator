@@ -217,7 +217,10 @@ def test_said_sql_routes_v1_and_v4():
 
 def test_places_v4_sql_overlays_v4_counts_not_the_lean_mart():
     sql = topics._places_v4_sql(TopicSide.public)
-    assert "proposition_meeting_reading" in sql and "topic_place_meeting" not in sql
+    # #2403: the topic mart can decide a name tie, but it never supplies the v4 counts.
+    assert "proposition_meeting_reading" in sql and "v.against_meetings" in sql
+    assert "p.public_against_meetings" not in sql
+    assert "topic_place_meeting" not in sql.split("FROM grouped g")[1]
 
 
 def _place(jid: str) -> dict[str, Any]:

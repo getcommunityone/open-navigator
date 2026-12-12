@@ -14,9 +14,9 @@
 
 import type { ReadArea, ReadCounts, ReadQuote, TopicQuestionReadings } from '../../api/questionReadings'
 import type { LegendItem } from '../chart/ChartFrame'
-import { DIVERGENCE_COLORS } from './readingKey'
+import { DIVERGENCE_COLORS, readingColor } from './readingKey'
 import { readMeetingHref } from '../../lib/meetingHref'
-import type { SidesKpi } from './questionReads'
+import { sidesKpi, spokeAreaLine, spokeAreas, spokeBasis, spokeHeadline, spokeKey, type SidesKpi, type SpokeSide } from './questionReads'
 import type { StateStance } from './StoryStatesMap'
 
 export type ReadsLayer = 'public' | 'votes' | 'divergence' | 'survey'
@@ -52,7 +52,15 @@ export function writeReadsLayer(params: URLSearchParams, layer: ReadsLayer): URL
 }
 
 /** Votes by outcome: none of the stance colours (teal, red, plum) and none of the meetings blues, so a vote never reads as a side. */
-export const VOTE_COLORS = { passed: '#B07A12', failed: '#36489F', mixed: '#354F52' } as const
+export const VOTE_COLORS = {
+  passed: '#B07A12',
+  failed: '#36489F',
+  mixed: '#354F52',
+  // #3285: where a vote has a recorded tally the area is drawn by how officials voted. Rust for split (at least one no), warm grey
+  // for unanimous (neutral, so only a split stands out; green would read as "for"); neither is the stance teal/red/plum, a meetings blue, nor the ochre/navy outcome colours kept for votes with no tally.
+  split: '#8C3A12',
+  unanimous: '#8A817C',
+} as const
 /** A county or state with nothing to show on a votes or divergence layer: a pale grey, so the white county lines show. */
 export const LAYER_BASE = '#E7EBEE'
 /** Officials against the public: the divergence orange the story maps outline with (#2038); the same side: a quiet grey. */
@@ -81,7 +89,7 @@ export const decidedVotes = (c: Partial<ReadCounts> | null | undefined): number 
 export function layerOptions(d: TopicQuestionReadings | null | undefined, o: { place: string; subject: string; survey: boolean }): LayerOption[] {
   const known = Boolean(d)
   const t = d?.totals
-  const noVotes = known && decidedVotes(t) <= 0
+  const noVotes = known && decidedVotes(t) <= 0 && talliedVotes(t) <= 0
   const noBoth = known && n0(t?.both_sided_meetings) <= 0
   const out: LayerOption[] = [
     { layer: 'public', label: READS_LAYER_WORDS.public, disabled: false },
@@ -104,9 +112,24 @@ export function resolveReadsLayer(asked: ReadsLayer, options: readonly LayerOpti
 
 // --- Votes ------------------------------------------------------------------------------------------------------------
 
-export type VoteFill = 'passed' | 'failed' | 'mixed'
+export type VoteFill = 'passed' | 'failed' | 'mixed' | 'split' | 'unanimous'
 
+/** Votes with a recorded tally (at least one no, or none). A vote with no tally is in neither. */
+export const tallyCounts = (c: Partial<ReadCounts> | null | undefined) => ({ split: n0(c?.votes_split), unanimous: n0(c?.votes_unanimous) })
+export const talliedVotes = (c: Partial<ReadCounts> | null | undefined): number => {
+  const t = tallyCounts(c)
+  return t.split + t.unanimous
+}
+
+/** An area is drawn split when any of its tallied votes had a no, else unanimous when it has a tally, else by outcome (#3285). */
 export function voteFill(c: Partial<ReadCounts> | null | undefined): VoteFill | null {
+  const t = tallyCounts(c)
+  if (t.split > 0) return 'split'
+  if (t.unanimous > 0) return 'unanimous'
+  return outcomeFill(c)
+}
+
+export function outcomeFill(c: Partial<ReadCounts> | null | undefined): VoteFill | null {
   const p = n0(c?.votes_passed)
   const f = n0(c?.votes_failed)
   if (p > 0 && f > 0) return 'mixed'
@@ -119,6 +142,8 @@ const VOTE_KEY_WORDS: Record<VoteFill, string> = {
   passed: 'Votes passed',
   failed: 'Votes failed',
   mixed: 'Some passed, some failed',
+  split: 'Officials split (at least one no)',
+  unanimous: 'Officials unanimous',
 }
 
 /** "11 votes on data centers passed and none failed" (the plain count, never a side). */
@@ -131,8 +156,20 @@ function votesClause(c: Partial<ReadCounts>, subject: string): string {
   return `${votesWord(f)} ${what} failed and none passed`
 }
 
+/** "officials split on 1 of 4 votes on data centers with a recorded tally"; null when no vote has a tally. */
+function tallyClause(c: Partial<ReadCounts>, subject: string): string | null {
+  const t = tallyCounts(c)
+  const all = t.split + t.unanimous
+  if (all <= 0) return null
+  const noun = all === 1 ? 'vote' : 'votes'
+  if (t.split <= 0) return all === 1 ? `officials were unanimous on the one vote on ${subject} with a recorded tally` : `officials were unanimous on all ${fmt(all)} votes on ${subject} with a recorded tally`
+  return `officials split on ${fmt(t.split)} of ${fmt(all)} ${noun} on ${subject} with a recorded tally`
+}
+
 export function votesHeadline(o: { place: string; subject: string; counts: Partial<ReadCounts> | null | undefined }): string {
   const c = o.counts ?? {}
+  const tally = tallyClause(c, o.subject)
+  if (tally) return `In ${o.place}, ${tally}.`
   if (decidedVotes(c) <= 0) return `We haven't read a vote on ${o.subject} in ${o.place} that passed or failed yet.`
   return `In the meetings we read in ${o.place}, ${votesClause(c, o.subject)}.`
 }
@@ -142,20 +179,34 @@ export const undecidedVotes = (a: Pick<ReadArea, 'votes'> | null | undefined): n
   (a?.votes ?? []).filter((v) => v.result !== 'passed' && v.result !== 'failed').length
 
 export function votesAreaLine(a: ReadArea | null | undefined, subject: string): string {
-  if (!a || (decidedVotes(a) <= 0 && undecidedVotes(a) <= 0)) return `No vote on ${subject} read here.`
+  if (!a || (decidedVotes(a) <= 0 && undecidedVotes(a) <= 0 && talliedVotes(a) <= 0)) return `No vote on ${subject} read here.`
+  const tally = tallyClause(a, subject)
+  if (tally && decidedVotes(a) <= 0) return `${tally.replace(/^./, (ch) => ch.toUpperCase())} here.`
   const open = undecidedVotes(a)
   // The card lists at most 10 votes, decided first, so this names the ones listed, never a total.
   const openWords = open > 0 ? ` Votes put off or not decided are listed in the card, not coloured.` : ''
   if (decidedVotes(a) <= 0) return `No vote on ${subject} here passed or failed.${openWords}`
-  return `${votesClause(a, subject).replace(/^./, (ch) => ch.toUpperCase())} here.${openWords}`
+  const lead = tally ? `${tally.replace(/^./, (ch) => ch.toUpperCase())} here. ` : ''
+  return `${lead}${votesClause(a, subject).replace(/^./, (ch) => ch.toUpperCase())} here.${openWords}`
 }
 
 export function votesBasis(o: { place: string; subject: string; counts: Partial<ReadCounts> | null | undefined }): string {
   const read = n0(o.counts?.meetings_read)
+  const tallied = talliedVotes(o.counts)
+  const untallied = Math.max(0, decidedVotes(o.counts) - tallied)
+  const tallyWords = tallied > 0
+    ? [
+        `A county or state is coloured split where at least one vote there has a recorded tally with a no, unanimous where its tallied votes had none, and by outcome (passed or failed) where no vote has a tally.`,
+        untallied > 0 ? `${votesWord(untallied)} of the ${fmt(decidedVotes(o.counts))} that passed or failed ${untallied === 1 ? 'has' : 'have'} no recorded tally and ${untallied === 1 ? 'is' : 'are'} not in the split count.` : '',
+        `Tallies come from our reads (where the tally was said aloud) and from Open Publica's recorded votes. Officials acting in their role are named where the source names them.`,
+        `A no on a moratorium is not a no on ${o.subject}: it can mean the official wanted ${o.subject} allowed. Passed is not a side either.`,
+      ].filter(Boolean)
+    : []
   return [
+    ...tallyWords,
     `A vote here is a vote on an agenda item our reading filed under ${o.subject}, and what the body did with it: passed or failed.`,
     `Passed is not a side: a moratorium that passes limits ${o.subject}, and an approval that passes allows them. Our reading ties almost no item to a question yet, so votes are coloured by outcome, never for or against, and they are the same whichever question the menu shows.`,
-    `A county or state is coloured where at least one vote passed or failed; a vote put off, tabled or withdrawn is listed in its card but not coloured.`,
+    `A county or state with no tallied vote is coloured where at least one vote passed or failed; a vote put off, tabled or withdrawn is listed in its card but not coloured.`,
     `Read so far: ${meetingsWord(read)} on ${o.subject} in ${o.place}. Meetings not read yet are not in the votes.`,
     `Source: our meeting recordings, transcribed by Gemini and read by Claude, which heard the motion and, where it was said, the tally.`,
     `The counts are from one load of the reads, not a trend.`,
@@ -218,7 +269,7 @@ export function divergenceBasis(o: { place: string; subject: string; counts: Par
 // --- One layer's paint ------------------------------------------------------------------------------------------------
 
 export interface LayerPaint {
-  layer: 'votes' | 'divergence'
+  layer: 'votes' | 'divergence' | 'spoke'
   /** Area id (county geoid or state code) -> its colour; an area not here is drawn in the plain base. */
   fills: Map<string, string>
   /** The key: one row per colour drawn, then the plain base where an area is drawn in it. */
@@ -268,7 +319,7 @@ export function layerPaint(
   }
   const anyBase = (o.baseIds ?? []).some((id) => !fills.has(id))
   if (layer === 'votes') {
-    const order: VoteFill[] = ['passed', 'failed', 'mixed']
+    const order: VoteFill[] = ['split', 'unanimous', 'passed', 'failed', 'mixed']
     return {
       layer,
       fills,
@@ -297,11 +348,42 @@ export function layerPaint(
   }
 }
 
+/**
+ * #3307: the people-who-spoke filter's paint. A place where at least one person spoke on `side` (public_speakers_*) is drawn in
+ * that side's full colour, every other place in the plain base. One flat colour: raw speaker counts rank our coverage, so they
+ * never shade a place. The left column's row stays the Comments row (same counts, same swatches).
+ */
+export function spokePaint(
+  d: TopicQuestionReadings | null | undefined,
+  side: SpokeSide,
+  o: { subject: string; restrict: boolean; baseIds?: readonly string[]; base?: string },
+): LayerPaint | null {
+  if (!d?.available || d.sides_comparable !== true) return null
+  const base = o.base ?? LAYER_BASE
+  const color = readingColor(side, false, o.restrict)
+  const onMap = o.baseIds ? new Set(o.baseIds) : undefined
+  const hit = spokeAreas(d, side, onMap)
+  const fills = new Map(hit.map((a) => [a.area_id, color] as const))
+  const anyBase = (o.baseIds ?? []).some((id) => !fills.has(id))
+  return {
+    layer: 'spoke',
+    fills,
+    legend: spokeKey(side, { color, base, anySpoke: fills.size > 0, anyBase }),
+    line: (a) => spokeAreaLine(a, side),
+    headline: (place) => spokeHeadline({ side, place, level: d.area_level, count: hit.length }),
+    basis: () => spokeBasis(side),
+    kpi: (place, counts) => sidesKpi({ place, counts, comparable: true, restrict: o.restrict })!,
+  }
+}
+
 /** #3179's row in votes: passed and failed, each with its swatch; a place with no decided vote read shows "—". */
 export function votesKpi(place: string, counts: Partial<ReadCounts> | null | undefined, subject: string): SidesKpi {
   const read = decidedVotes(counts) > 0
   const p = read ? n0(counts?.votes_passed) : null
   const f = read ? n0(counts?.votes_failed) : null
+  const t = tallyCounts(counts)
+  const tallied = t.split + t.unanimous > 0
+  const tally = tallyClause(counts ?? {}, subject)
   return {
     place,
     read,
@@ -315,8 +397,15 @@ export function votesKpi(place: string, counts: Partial<ReadCounts> | null | und
       // No colour without data (AGENTS.md): a swatch only beside a count the map draws.
       { key: 'passed', value: p, label: 'passed', color: (p ?? 0) > 0 ? VOTE_COLORS.passed : null },
       { key: 'failed', value: f, label: 'failed', color: (f ?? 0) > 0 ? VOTE_COLORS.failed : null },
+      // "1 split · 3 unanimous": only where a vote has a recorded tally.
+      ...(tallied
+        ? [
+            { key: 'split', value: t.split, label: 'split', color: t.split > 0 ? VOTE_COLORS.split : null },
+            { key: 'unanimous', value: t.unanimous, label: 'unanimous', color: t.unanimous > 0 ? VOTE_COLORS.unanimous : null },
+          ]
+        : []),
     ],
-    words: read ? `In the meetings we read in ${place}, ${votesClause(counts ?? {}, subject)}.` : `We haven't read a vote on ${subject} in ${place} that passed or failed yet.`,
+    words: tally && read ? `In ${place}, ${tally}. ${votesClause(counts ?? {}, subject).replace(/^./, (ch) => ch.toUpperCase())}.` : read ? `In the meetings we read in ${place}, ${votesClause(counts ?? {}, subject)}.` : `We haven't read a vote on ${subject} in ${place} that passed or failed yet.`,
   }
 }
 
@@ -351,8 +440,16 @@ export function divergenceKpi(place: string, counts: Partial<ReadCounts> | null 
 export interface VoteEvidence {
   video_id: string
   item: string
-  /** "Passed, 7 to 0" / "Passed (no tally heard)" / "Continued". */
+  /** "Passed" / "Failed" / "Put off to a later meeting": what the body did, never a side. */
   outcome: string
+  /** "8 yes, 1 no" where the source has a tally, "Voice vote: no one opposed" for a voice vote, else "Tally not recorded". Never made up. */
+  tally: string
+  /** Plain words on where the numbers come from, for the ⓘ ("Counted from the roll call in the meeting video"); null otherwise. */
+  tally_note: string | null
+  /** "Councilor Williams" ... the officials the source names as voting no; null when none are named. */
+  opposed: string | null
+  /** Open Publica votes link to the meeting at its source (http/https only). */
+  source_href: string | null
   movers: string | null
   jurisdiction_name: string | null
   start_seconds: number | null
@@ -369,16 +466,29 @@ const OUTCOME_WORDS: Record<string, string> = {
   unclear: 'Outcome unclear',
 }
 
+/** "8 yes, 1 no" (abstentions added when counted); null when the source has no tally. */
+export function tallyWords(ayes: number | null | undefined, nays: number | null | undefined, abstain?: number | null): string | null {
+  if (ayes == null || nays == null) return null
+  return `${fmt(ayes)} yes, ${fmt(nays)} no${abstain ? `, ${fmt(abstain)} abstained` : ''}`
+}
+
+const safeHref = (u: string | null | undefined): string | null => (u && /^https?:\/\//i.test(u.trim()) ? u.trim() : null)
+
 export function voteEvidence(a: Pick<ReadArea, 'votes'> | null | undefined): VoteEvidence[] {
   return (a?.votes ?? []).map((v) => {
-    const word = OUTCOME_WORDS[v.result ?? ''] ?? 'Outcome unclear'
-    const tally = v.ayes != null && v.nays != null ? `, ${fmt(v.ayes)} to ${fmt(v.nays)}${v.abstain ? ` (${fmt(v.abstain)} abstaining)` : ''}` : v.result === 'passed' || v.result === 'failed' ? ' (no tally heard)' : ''
+    const outcome = OUTCOME_WORDS[v.result ?? ''] ?? 'Outcome unclear'
+    const names = (v.members_opposed ?? []).map((n) => n.trim()).filter(Boolean)
     const movers = [v.motion_by ? `moved by ${v.motion_by}` : '', v.second_by ? `seconded by ${v.second_by}` : ''].filter(Boolean).join(', ')
     const id = v.video_id?.trim()
+    const sourceHref = v.source === 'openpublica' ? safeHref(v.meeting_url) : null
     return {
       video_id: v.video_id,
       item: [v.item_title?.trim() || 'An item', v.citation?.trim() ? `(${v.citation.trim()})` : ''].filter(Boolean).join(' '),
-      outcome: `${word}${tally}`,
+      outcome,
+      tally: tallyWords(v.ayes, v.nays, v.abstain) ?? (v.voice_vote_no_opposition ? 'Voice vote: no one opposed' : 'Tally not recorded'),
+      tally_note: v.tally_source === 'transcript' && tallyWords(v.ayes, v.nays) ? 'Counted from the roll call in the meeting video' : null,
+      opposed: names.length > 0 ? names.join(', ') : null,
+      source_href: sourceHref,
       movers: movers ? movers.charAt(0).toUpperCase() + movers.slice(1) : null,
       jurisdiction_name: v.jurisdiction_name ?? null,
       start_seconds: v.start_seconds ?? null,

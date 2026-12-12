@@ -6,7 +6,7 @@ episodes use (``llm.typesafe.episodes``), and writes one row per vote to ``bronz
 
 Deterministic and conservative. A result is ``carried`` or ``failed`` only when a strict phrase says so ("the motion
 carries", "motion failed", "ayes have it", "passes unanimously"); otherwise ``not_stated``. A tally is read only when it
-is spoken ("5-2", "five to two", "4 ayes 1 nay", or a roll call that counts reliably); otherwise null. ``unanimous`` is
+is spoken next to a result word ("approved five to two") ("5-2", "five to two", "4 ayes 1 nay", or a roll call that counts reliably); otherwise null. ``unanimous`` is
 true only when the word is said. Text kept (motion, call, passage) is a verbatim slice of the transcript and passes the
 episode privacy pre-screen (``llm.typesafe.episodes._privacy_reasons``).
 
@@ -37,7 +37,7 @@ from llm.typesafe.episodes import (
     _privacy_reasons,
 )
 
-EXTRACTOR_VERSION = "votes-v1"
+EXTRACTOR_VERSION = "votes-v2"
 TABLE = "bronze.bronze_meeting_vote"
 MOTION_MAX = 600
 CALL_MAX = 400
@@ -57,6 +57,7 @@ CREATE TABLE IF NOT EXISTS {TABLE} (
     nays              integer,
     abstentions       integer,
     unanimous         boolean,
+    no_opposition     boolean,
     call_text         text        NOT NULL,
     passage           text        NOT NULL,
     extractor_version text        NOT NULL,
@@ -64,14 +65,15 @@ CREATE TABLE IF NOT EXISTS {TABLE} (
     PRIMARY KEY (video_id, vote_no)
 )
 """
+ALTER_SQL = f"ALTER TABLE {TABLE} ADD COLUMN IF NOT EXISTS no_opposition boolean"
 UPSERT_SQL = f"""
 INSERT INTO {TABLE} (video_id, vote_no, start_seconds, motion_text, result, ayes, nays, abstentions, unanimous,
-                     call_text, passage, extractor_version, extracted_at)
-VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, now())
+                     no_opposition, call_text, passage, extractor_version, extracted_at)
+VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, now())
 ON CONFLICT (video_id, vote_no) DO UPDATE SET
     start_seconds = EXCLUDED.start_seconds, motion_text = EXCLUDED.motion_text, result = EXCLUDED.result,
     ayes = EXCLUDED.ayes, nays = EXCLUDED.nays, abstentions = EXCLUDED.abstentions,
-    unanimous = EXCLUDED.unanimous, call_text = EXCLUDED.call_text, passage = EXCLUDED.passage,
+    unanimous = EXCLUDED.unanimous, no_opposition = EXCLUDED.no_opposition, call_text = EXCLUDED.call_text, passage = EXCLUDED.passage,
     extractor_version = EXCLUDED.extractor_version, extracted_at = EXCLUDED.extracted_at
 """
 
@@ -88,6 +90,8 @@ _UNITS = (
     r"|units?|inches|dollars?|million|thousand|pm|am|o'clock))"
 )
 
+# A spoken result tally sits right after a result word: "approved five to two", "passes 6 to 1", "carried 4-0".
+_RESULT_TALLY_TAIL = rf"\s+(?:by\s+)?(?:a\s+)?(?:vote\s+of\s+)?{_N}\s*(?:to|-|–)\s*{_N}\b{_UNITS}"
 _MOTION = re.compile(
     r"\b(?:make a motion|move (?:to|that|for|approval|adoption|we|the)|moved to|motion to|motion that|motion for"
     r"|i move)\b",
@@ -103,12 +107,14 @@ _CARRIED = re.compile(
     r"\b(?:(?:the\s+)?motion\s+(?:carries|carried|passes|passed|is approved|is adopted)"
     r"|(?:the\s+)?ayes\s+have\s+it"
     r"|(?:passes|passed|carries|carried|approved|adopted)\s+unanimously"
-    r"|unanimously\s+(?:passes|passed|carries|carried|approved|adopted))\b",
+    r"|unanimously\s+(?:passes|passed|carries|carried|approved|adopted)"
+    rf"|(?:passes|passed|carries|carried|approved|adopted){_RESULT_TALLY_TAIL})",
     re.IGNORECASE,
 )
 _FAILED = re.compile(
     r"\b(?:(?:the\s+)?motion\s+(?:fails|failed|dies|died|is denied|is defeated)"
-    r"|(?:the\s+)?(?:nays|noes)\s+have\s+it)\b",
+    r"|(?:the\s+)?(?:nays|noes)\s+have\s+it"
+    rf"|(?:fails|failed|denied|defeated|rejected){_RESULT_TALLY_TAIL})",
     re.IGNORECASE,
 )
 _UNANIMOUS = re.compile(r"\bunanimous(?:ly)?\b", re.IGNORECASE)
@@ -116,6 +122,10 @@ _NOT_UNANIMOUS = re.compile(
     r"\b(?:not|isn'?t|wasn'?t|non)[\s-]+unanimous", re.IGNORECASE
 )
 _TALLY_TO = re.compile(rf"\b{_N}\s*(?:to|-|–)\s*{_N}\b{_UNITS}", re.IGNORECASE)
+_RESULT_TALLY = re.compile(
+    rf"\b(?:passes|passed|carries|carried|approved|adopted|fails|failed|denied|defeated|rejected){_RESULT_TALLY_TAIL}",
+    re.IGNORECASE,
+)
 _TALLY_WORDS = re.compile(
     rf"\b{_N}\s+(?:ayes?|yeas?|yes|in favor|for)\b[\s,]*(?:and\s+)?{_N}\s+(?:nays?|noes?|nos?|opposed|against)\b",
     re.IGNORECASE,
@@ -124,7 +134,7 @@ _ABSTAIN = re.compile(
     rf"\b{_N}\s+(?:abstentions?|abstain(?:ed|ing)?|abstaining)\b|\babstentions?\s*(?:of|:)?\s*{_N}\b",
     re.IGNORECASE,
 )
-_ROLL = re.compile(r"\b(?:roll call|call the roll)\b", re.IGNORECASE)
+_ROLL = re.compile(r"\b(?:roll call|call (?:the )?roll)\b", re.IGNORECASE)
 _AYE = re.compile(r"\b(?:aye|yes|yea)\b", re.IGNORECASE)
 _NAY = re.compile(
     r"\b(?:nay|no(?!\s+(?:further|one|other|discussion|comments?|questions?|objections?|public|problem|more"
@@ -132,6 +142,17 @@ _NAY = re.compile(
     re.IGNORECASE,
 )
 _ABST_WORD = re.compile(r"\b(?:abstain(?:s|ed)?|abstention|present)\b", re.IGNORECASE)
+
+# Opposition explicitly asked for, with the "say nay" words that belong to the ask itself.
+_OPPOSE_ASK = re.compile(
+    r"\b(?:any|all|those)\s+(?:opposed|opposition)(?:\s*,?\s*(?:say|signify(?:\s+by\s+saying)?|by\s+saying|same\s+sign)"
+    r"(?:\s+(?:by\s+saying\s+)?(?:nay|no))?)?|\bany\s+(?:nays?|objections?)\b|\bopposed\s*,?\s*(?:say|same\s+sign)"
+    r"(?:\s+(?:nay|no))?",
+    re.IGNORECASE,
+)
+_NONE_HEARD = re.compile(r"\b(?:hearing\s+none|seeing\s+none|none)\b", re.IGNORECASE)
+_MOTION_CARRIES = re.compile(r"\bmotion\s+(?:carries|carried|passes|passed)\b", re.IGNORECASE)
+NO_OPPOSITION_WINDOW = 100  # chars after the ask in which "none" or a nay is read
 
 _Cue = tuple[int, int, str]
 
@@ -148,6 +169,7 @@ class Vote:
     unanimous: bool | None
     call_text: str
     passage: str
+    no_opposition: bool | None = None
 
 
 def _num(token: str) -> int | None:
@@ -271,7 +293,10 @@ def _tally(
 ) -> tuple[int | None, int | None, int | None]:
     seg = text[lo:hi]
     ayes = nays = abst = None
-    m = _TALLY_WORDS.search(seg) or _TALLY_TO.search(seg)
+    spoken = _RESULT_TALLY.search(seg)  # a tally said next to the result wins over any counted answers
+    if spoken:
+        ayes, nays = _num(spoken.group(1)), _num(spoken.group(2))
+    m = None if spoken else _TALLY_WORDS.search(seg) or _TALLY_TO.search(seg)
     # With no result said, a bare "8 to 8" is too easily a caption fragment: it needs "vote" just before it.
     if m and (
         result != "not_stated"
@@ -281,7 +306,7 @@ def _tally(
     a = _ABSTAIN.search(seg)
     if a:
         abst = _num(a.group(1) or a.group(2))
-    if ayes is None or nays is None:
+    if not spoken and (ayes is None or nays is None):
         ayes = nays = None
         roll = _ROLL.search(seg)
         if roll:
@@ -308,6 +333,21 @@ def _tally(
     if contradicts:
         ayes = nays = None  # contradicts the result said: not this vote's tally
     return ayes, nays, abst
+
+
+def _no_opposition(zone: str) -> bool | None:
+    """True when opposition was asked for and "none" (or "motion carries") follows with no nay; false on a heard nay.
+
+    ``None`` when opposition was never asked for, or the answer is not in the words. Silence alone is never true."""
+    asks = list(_OPPOSE_ASK.finditer(zone))
+    if not asks:
+        return None
+    after = zone[asks[-1].end() : asks[-1].end() + NO_OPPOSITION_WINDOW]
+    cues = [m.start() for m in (_NONE_HEARD.search(after), _MOTION_CARRIES.search(after)) if m]
+    cut = min(cues) if cues else len(after)
+    if _NAY.search(after[:cut]):
+        return False
+    return True if cues else None
 
 
 def extract_votes(
@@ -339,6 +379,7 @@ def extract_votes(
             else None
         )
         ayes, nays, abst = _tally(text, first, zone_hi, result)
+        no_opposition = _no_opposition(zone)
         if unanimous and nays:
             unanimous = (
                 None  # said "unanimous" but a split count was also said: unclear
@@ -369,6 +410,7 @@ def extract_votes(
                 nays=nays,
                 abstentions=abst,
                 unanimous=unanimous,
+                no_opposition=no_opposition,
                 call_text=call_text,
                 passage=passage,
             )
@@ -438,12 +480,13 @@ def write_votes(conn: Any, video_id: str, votes: Iterable[Vote]) -> None:
     """Upsert this video's votes in one transaction. Other videos are never touched."""
     with conn.cursor() as cur:
         cur.execute(CREATE_SQL)
+        cur.execute(ALTER_SQL)
         for v in votes:
             cur.execute(
                 UPSERT_SQL,
                 [
                     video_id, v.vote_no, v.start_seconds, v.motion_text, v.result, v.ayes, v.nays,
-                    v.abstentions, v.unanimous, v.call_text, v.passage, EXTRACTOR_VERSION,
+                    v.abstentions, v.unanimous, v.no_opposition, v.call_text, v.passage, EXTRACTOR_VERSION,
                 ],
             )  # fmt: skip
     conn.commit()
@@ -494,8 +537,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             if args.dry_run:
                 for v in votes:
                     logger.info(
-                        "{} #{} t={} result={} tally={}-{}-{} unanimous={} motion={!r} call={!r}",
-                        vid, v.vote_no, v.start_seconds, v.result, v.ayes, v.nays, v.abstentions, v.unanimous,
+                        "{} #{} t={} result={} tally={}-{}-{} unanimous={} no_opposition={} motion={!r} call={!r}",
+                        vid, v.vote_no, v.start_seconds, v.result, v.ayes, v.nays, v.abstentions, v.unanimous, v.no_opposition,
                         (v.motion_text or "")[:120], v.call_text[:120],
                     )  # fmt: skip
             elif votes:

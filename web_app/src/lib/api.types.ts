@@ -5835,6 +5835,8 @@ export interface components {
             passed?: boolean | null;
             /** Source Name */
             source_name: string;
+            /** Source Scraped At */
+            source_scraped_at?: string | null;
             /** Source Url */
             source_url: string;
             /** State */
@@ -13453,6 +13455,18 @@ export interface components {
              * @description Votes on items of the topic that passed (the same for every question: a vote is on an item).
              */
             votes_passed?: number | null;
+            /**
+             * Votes Split
+             * @description Votes with a recorded tally and at least one no (reads and Open Publica). A vote with no tally is in neither split nor unanimous.
+             * @default 0
+             */
+            votes_split: number;
+            /**
+             * Votes Unanimous
+             * @description Votes with a recorded tally and no no votes.
+             * @default 0
+             */
+            votes_unanimous: number;
         };
         /** ReadCounts */
         ReadCounts: {
@@ -13534,6 +13548,18 @@ export interface components {
              * @description Votes on items of the topic that passed (the same for every question: a vote is on an item).
              */
             votes_passed?: number | null;
+            /**
+             * Votes Split
+             * @description Votes with a recorded tally and at least one no (reads and Open Publica). A vote with no tally is in neither split nor unanimous.
+             * @default 0
+             */
+            votes_split: number;
+            /**
+             * Votes Unanimous
+             * @description Votes with a recorded tally and no no votes.
+             * @default 0
+             */
+            votes_unanimous: number;
         };
         /**
          * ReadQuote
@@ -13667,6 +13693,16 @@ export interface components {
             /** Jurisdiction Name */
             jurisdiction_name?: string | null;
             /**
+             * Meeting Url
+             * @description The meeting's page at its source (Open Publica votes), else null.
+             */
+            meeting_url?: string | null;
+            /**
+             * Members Opposed
+             * @description The officials the source names as voting no (public role, served as given). Null when the source names none (our reads never do); an empty list means the source names nobody opposed.
+             */
+            members_opposed?: string[] | null;
+            /**
              * Motion By
              * @description The mover as heard (officials in their role); a bare speaker label is left out.
              */
@@ -13674,18 +13710,45 @@ export interface components {
             /** Nays */
             nays?: number | null;
             /**
+             * Read Ayes
+             * @description The read's own yes count, kept for audit when the roll call heard in the transcript gave another (#3311).
+             */
+            read_ayes?: number | null;
+            /**
+             * Read Nays
+             * @description The read's own no count, set only where it differs (#3311).
+             */
+            read_nays?: number | null;
+            /**
              * Result
              * @description The derived outcome: passed, failed, continued, tabled, withdrawn, no_vote or unclear.
              */
             result?: string | null;
             /** Second By */
             second_by?: string | null;
+            /**
+             * Source
+             * @description Where the vote comes from: our checked Claude read, or Open Publica's recorded vote (#3285).
+             * @default reading
+             * @enum {string}
+             */
+            source: "reading" | "openpublica";
             /** Start Seconds */
             start_seconds?: number | null;
+            /**
+             * Tally Source
+             * @description Where ayes/nays come from: 'transcript' (the tally spoken in the meeting video, which wins over the read), 'reading' (the read's own), 'openpublica', or null when no tally was said (#3311).
+             */
+            tally_source?: ("transcript" | "reading" | "openpublica") | null;
             /** Video Id */
             video_id: string;
             /** Video Url */
             video_url?: string | null;
+            /**
+             * Voice Vote No Opposition
+             * @description True for a voice vote where no one opposed and no tally was said. It counts as unanimous; no counts are made up (#3311).
+             */
+            voice_vote_no_opposition?: boolean | null;
         };
         /** RecentSpeaker */
         RecentSpeaker: {
@@ -15390,6 +15453,8 @@ export interface components {
              *     }
              */
             counts: components["schemas"]["BallotCounts"];
+            /** Last Updated */
+            last_updated?: string | null;
             /**
              * Match Evidence
              * @default Tied to this topic when a curated term appears in the measure's title or summary; each measure names its term.
@@ -16653,7 +16718,9 @@ export interface components {
              *       "public_for": 0,
              *       "public_speakers_against": 0,
              *       "public_speakers_for": 0,
-             *       "same_side_meetings": 0
+             *       "same_side_meetings": 0,
+             *       "votes_split": 0,
+             *       "votes_unanimous": 0
              *     }
              */
             totals: components["schemas"]["ReadCounts"];
@@ -16670,7 +16737,9 @@ export interface components {
              *       "public_for": 0,
              *       "public_speakers_against": 0,
              *       "public_speakers_for": 0,
-             *       "same_side_meetings": 0
+             *       "same_side_meetings": 0,
+             *       "votes_split": 0,
+             *       "votes_unanimous": 0
              *     }
              */
             unplaced: components["schemas"]["ReadCounts"];
@@ -17075,6 +17144,11 @@ export interface components {
              * @default 0
              */
             total: number;
+            /**
+             * Watching
+             * @default 0
+             */
+            watching: number;
         };
         /** TopicsOut */
         TopicsOut: {

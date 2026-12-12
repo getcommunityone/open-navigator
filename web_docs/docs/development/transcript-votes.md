@@ -33,11 +33,12 @@ Table `bronze.bronze_meeting_vote`, primary key `(video_id, vote_no)`. Served as
 | `result` | `carried`, `failed` or `not_stated`. Set only by a strict phrase; both phrases in one vote means `not_stated`. |
 | `ayes`, `nays`, `abstentions` | Only from a spoken tally ("5-2", "five to two", "4 ayes 1 nay") or a roll call that counts reliably. Null otherwise. |
 | `unanimous` | True only when "unanimous" is said. Never inferred from "5-0". |
+| `no_opposition` | True only when the chair asked for opposition ("any opposed", "opposed say nay", "any objections") and then said "hearing none", "seeing none" or "none", or went to "motion carries" with no nay heard. False when a nay is heard first. Null otherwise; never from silence alone (#3311). |
 | `call_text` | Verbatim call and result words, at most 400 characters. |
 | `passage` | Verbatim window around the vote, at most 1,500 characters. |
 | `start_seconds` | Seconds into the video when the captions are timed, else null. |
 | `video_url` | YouTube link that jumps to the vote (`&t=<seconds>s`) when `start_seconds` is known. |
-| `extractor_version` | `votes-v1`. |
+| `extractor_version` | `votes-v2` (#3311: spoken result tallies such as "approved five to two", roll calls opened as "call roll", `no_opposition`). |
 
 Privacy: the episode pre-screen (`llm.typesafe.episodes._privacy_reasons`: case numbers, street addresses, a child at
 a school) runs on every kept text. A flagged motion is dropped, a flagged passage falls back to the call words, and a
@@ -68,3 +69,24 @@ cd dbt_project && dbt build --select stg_votes__meeting_vote meeting_vote
 ```
 
 `--database-url` overrides `DATABASE_URL`. Tests: `packages/llm/tests/test_extract_votes.py`.
+
+## How the site uses rule votes
+
+The question-readings API (`/api/topics/{topic}/question-readings`, #3311) matches each vote our paid-model read found
+(`meeting_reading_vote`) to the rule vote extracted from the transcript (`public.meeting_vote`):
+
+- **Match window.** Same `video_id`, and the rule vote's `start_seconds` within 120 seconds of the read's; if several
+  fall in the window the nearest wins. A read with no rule vote that close keeps its own values (no wider search). The
+  match is done in SQL (`LEFT JOIN LATERAL ... ORDER BY abs(start difference) LIMIT 1`), so the area's split and
+  unanimous counts use the same rule.
+- **Tally precedence.** A spoken tally (the rule vote has both `ayes` and `nays`, counting at least as many voters as
+  the read's tally) wins: it is served as `ayes` / `nays`
+  with `tally_source` `transcript`, and the read's own counts are kept as `read_ayes` / `read_nays` where they differ,
+  for audit. Otherwise the read's tally is served (`reading`); Open Publica votes keep their own counts
+  (`openpublica`) and are never overridden; a vote with no tally has `tally_source` null. A rule tally with fewer
+  voters than the read's never wins: captions can miss an answer, and the rule-suspension roll call just before an
+  item's own vote can fall in the window (eNWbpVhnGDk: rule 3–0 at 6041 s, read 4–0 at 6133 s keeps 4–0).
+- **Voice votes.** A rule vote with `no_opposition` and no spoken tally is served as `voice_vote_no_opposition: true`
+  with no numbers. It counts as unanimous in `votes_unanimous` and never as split. The vote card says "Voice vote: no
+  one opposed" instead of "Tally not recorded".
+- **Without the table.** A serving copy with no `public.meeting_vote` falls back to the reads' own tallies.

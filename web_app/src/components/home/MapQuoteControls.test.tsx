@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createRef } from 'react'
 import { describe, expect, it } from 'vitest'
-import MapQuoteControls, { CARD_GAP, cardKey, cardPosition, pointInWrap } from './MapQuoteControls'
+import MapQuoteControls, { CARD_GAP, cardKey, cardPosition, cardSide, cardSideLabel, pointerCardReading, pointInWrap, quoteCardSide, type CardSide } from './MapQuoteControls'
 
 // #3197, #3221: the quote card's Previous / Next / sound controls and the drill line are one hover card beside the pointer.
 describe('cardPosition', () => {
@@ -147,5 +147,101 @@ describe('close button (#3269)', () => {
     expect(cardKey('Texas', { x: 10, y: 10 })).toBe(cardKey('Texas', { x: 10, y: 10 }))
     expect(cardKey('Texas', { x: 10, y: 10 })).not.toBe(cardKey('Oklahoma', { x: 40, y: 12 }))
     expect(cardKey('Texas', { x: 10, y: 10 })).not.toBe(cardKey('Texas', { x: 30, y: 10 }))
+  })
+})
+
+// #3295: the card names the side of the quote shown, only when the record gives a for or against.
+describe('the side chip', () => {
+  const card = (p: { side?: CardSide | null; sideSource?: 'speaker' | 'meeting'; total?: number; showSound?: boolean; noun?: 'quote' | 'vote' }) =>
+    renderToStaticMarkup(
+      <MapQuoteControls
+        wrapRef={createRef<HTMLDivElement>()}
+        anchor={{ x: 10, y: 10 }}
+        step={0}
+        total={p.total ?? 3}
+        onStep={() => {}}
+        sound={false}
+        onSound={() => {}}
+        showSound={p.showSound ?? false}
+        placeName="Jefferson County"
+        noun={p.noun}
+        side={p.side}
+        sideSource={p.sideSource}
+        onHold={() => {}}
+      />,
+    )
+
+  it('keeps only a recorded for or against', () => {
+    expect(cardSide('for')).toBe('for')
+    expect(cardSide('against')).toBe('against')
+    for (const v of ['question', 'neutral', 'split', 'silent', null, undefined, '']) expect(cardSide(v)).toBeNull()
+  })
+
+  it("uses a speaker's side, and the meeting's stance only when there is no speaker side", () => {
+    expect(quoteCardSide('against', 'for')).toEqual({ side: 'against', source: 'speaker' })
+    expect(quoteCardSide('question', 'for')).toEqual({ side: null, source: 'speaker' })
+    expect(quoteCardSide(null, 'for')).toEqual({ side: 'for', source: 'meeting' })
+    expect(quoteCardSide(undefined, 'split')).toEqual({ side: null, source: 'meeting' })
+  })
+
+  it('words a speaker and a meeting passage differently', () => {
+    expect(cardSideLabel('for')).toBe('Spoke for')
+    expect(cardSideLabel('against', 'speaker')).toBe('Spoke against')
+    expect(cardSideLabel('for', 'meeting')).toBe('Public for')
+    expect(cardSideLabel('against', 'meeting')).toBe('Public against')
+  })
+
+  it('shows the speaker side chip with the stance colours', () => {
+    const h = card({ side: 'against' })
+    expect(h).toContain('data-map-quote-side="against"')
+    expect(h).toContain('Spoke against')
+    expect(h).toMatch(/data-map-quote-side="against" style="background:[^"]+;color:/)
+  })
+
+  it('shows the public stance chip for a meeting passage', () => {
+    const h = card({ side: 'for', sideSource: 'meeting' })
+    expect(h).toContain('data-map-quote-side="for"')
+    expect(h).toContain('Public for')
+  })
+
+  it('shows no chip without a side, and none on votes', () => {
+    expect(card({ side: null })).not.toContain('data-map-quote-side')
+    expect(card({})).not.toContain('data-map-quote-side')
+    expect(card({ side: 'for', noun: 'vote' })).not.toContain('data-map-quote-side')
+  })
+
+  it('shows the card for a single quote when it has a side', () => {
+    expect(card({ side: 'against', total: 1 })).toContain('Spoke against')
+    expect(card({ side: null, total: 1 })).toBe('')
+  })
+})
+
+// #3308: every county with a meeting on the topic shows the pointer card with its plain reading, quotes or not.
+describe('pointer card for a county with no quotes', () => {
+  const county = (placeName: string, reading: string | null) =>
+    renderToStaticMarkup(
+      <MapQuoteControls wrapRef={createRef<HTMLDivElement>()} anchor={{ x: 10, y: 10 }} step={0} total={0} onStep={() => {}} sound={false} onSound={() => {}} showSound={false} placeName={placeName} onHold={() => {}} reading={reading} />,
+    )
+  const line = '6 of 76 meetings were on data centers; the public took no side here.'
+
+  it('shows the name and the reading, with a close button and no Previous, Next or Sound', () => {
+    const h = county('Chilton County', pointerCardReading(6, line))
+    expect(h).toContain('Chilton County')
+    expect(h).toContain(line)
+    expect(h).toContain('data-map-quote-close')
+    expect(h).not.toContain('Previous')
+    expect(h).not.toContain('Sound')
+  })
+
+  it('draws no card for a county with no meetings, or with no reading', () => {
+    expect(pointerCardReading(0, line)).toBeNull()
+    expect(pointerCardReading(3, null)).toBeNull()
+    expect(county('Greene County', pointerCardReading(0, line))).toBe('')
+  })
+
+  it('a close for one county does not close the next one', () => {
+    const a = { x: 10, y: 10 }
+    expect(cardKey('Chilton County', a)).not.toBe(cardKey('Calhoun County', a))
+    expect(cardKey('Chilton County', a)).not.toBe(cardKey('Chilton County', { x: 80, y: 40 }))
   })
 })

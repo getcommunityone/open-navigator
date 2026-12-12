@@ -15,6 +15,55 @@ export interface OutcomeCard {
   lead?: boolean
   /** A county's row: never a link, whatever its number (#3068). */
   plain?: boolean
+  /** #3316: which block the row sits in: "What happens next" (still ahead) or "So far" (already happened). */
+  group: 'next' | 'past'
+  /** #3316: the row's reading when it is two numbers ("3 · 2"), in place of `value`; `value` still decides the link. */
+  display?: string
+}
+
+export interface PastSplit {
+  /** Passed + failed (or the measures that are past); null when the status isn't served. */
+  value: number | null
+  /** "3 · 2" for passed · failed, or null with the value. */
+  display: string | null
+  passed: number | null
+  failed: number | null
+}
+
+const num = (n: unknown): number | null => (typeof n === 'number' && Number.isFinite(n) ? n : null)
+
+/**
+ * #3316: bills that are over, from the outcomes chain's status counts: `enacted` passed, `failed` failed. Pending and
+ * passed-one-chamber bills are still ahead and never counted here. The API leaves out a status with no bills, so once
+ * status counts are served a missing `enacted` or `failed` is 0. No status counts served: "—", never a guess.
+ */
+export function pastBills(byStatus: Partial<Record<string, number>> | null | undefined): PastSplit {
+  const passed = num(byStatus?.enacted)
+  const failed = num(byStatus?.failed)
+  if (!byStatus) return { value: null, display: null, passed: null, failed: null }
+  const p = passed ?? 0
+  const f = failed ?? 0
+  return { value: p + f, display: `${p} \u00b7 ${f}`, passed: p, failed: f }
+}
+
+/** #3316: ballot measures whose election is ahead (`counts.upcoming`); null when the counts aren't served. */
+export function upcomingMeasures(counts: Partial<Record<string, number>> | null | undefined): number | null {
+  return num(counts?.upcoming)
+}
+
+/**
+ * #3316: measures already decided, with their result: "1 passed · 0 failed", plus the ones whose result isn't loaded yet.
+ * `value` is passed + failed; the ones with no result loaded are `notLoaded`, named in the row's sentence. Null when the counts aren't served.
+ */
+export function pastMeasures(counts: Partial<Record<string, number>> | null | undefined): PastSplit & { notLoaded: number } {
+  const passed = num(counts?.passed)
+  const failed = num(counts?.failed)
+  const nl = num(counts?.result_not_loaded)
+  if (!counts || (passed == null && failed == null && nl == null)) return { value: null, display: null, passed: null, failed: null, notLoaded: 0 }
+  const p = passed ?? 0
+  const f = failed ?? 0
+  const n = nl ?? 0
+  return { value: p + f, display: `${p} \u00b7 ${f}`, passed: p, failed: f, notLoaded: n }
 }
 
 /** Only the Data Center Story is drawn on its own page; every other topic is a topic story (App.tsx, #1133). */

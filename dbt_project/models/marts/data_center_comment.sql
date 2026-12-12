@@ -21,7 +21,13 @@
 {%- set dc_topic_id = 100001 %}
 
 with c as (
-    select * from {{ ref('meeting_comment') }} where is_public_comment
+    select *
+    from {{ ref('meeting_comment') }}
+    where is_public_comment
+      -- #3011: a school board recording is held out, whatever government it is filed under.
+      and video_id not in (select video_id from {{ ref('int_school_board_recording') }})
+      -- #3009: a recording that is not a meeting of a public body is held out.
+      and video_id not in (select video_id from {{ ref('int_not_a_meeting_recording') }})
 ),
 
 blocks as (

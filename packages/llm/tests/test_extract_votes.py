@@ -217,3 +217,115 @@ def test_spoken_vote_ratio_without_a_result_word():
     text = "all in favor aye the vote is five to two"
     (v,) = extract_votes([{"text": text, "start": 0.0}, {"text": "x", "start": 9.0}])
     assert (v.result, v.ayes, v.nays) == ("not_stated", 5, 2)
+
+
+# --- #3311: spoken tallies, roll calls opened as "call roll", voice votes with no opposition. Trimmed real captions. ---
+ROLL_CALL_SPLIT = [  # Vr_4H8kdZdE, about 5130-5174 s
+    (5131, ">> Okay. Any more comments?"),
+    (5136, ">> Okay, Josiah, will you call roll on this"),
+    (5138, "one?"),
+    (5147, ">> Yes."),
+    (5148, ">> Yes."),
+    (5155, ">> Yes."),
+    (5157, ">> No."),
+    (5159, ">> Okay. This is"),
+    (5160, ">> I wait I get to vote too."),
+    (5167, ">> No."),
+    (5169, ">> Okay. This is approved five to two and"),
+    (5171, "it moves on to the city council for"),
+    (5174, "final approval on this one."),
+]
+VOICE_NO_OPPOSITION = [  # bV46SU4-ZQs, about 1955-1972 s
+    (1955, "available online through the hyperlink."),
+    (1958, "Do we have a motion to adopt this"),
+    (1960, "temporary moratorum?"),
+    (1961, ">> I'll make a motion to adopt."),
+    (1963, ">> I'll second."),
+    (1964, ">> All in favor say I. I."),
+    (1966, ">> Any opposed say nay."),
+    (1969, ">> Hearing none. Motion carries."),
+    (1971, "Item number five is to set a public"),
+]
+
+
+def real(rows):
+    return [{"text": t, "start": float(s)} for s, t in rows]
+
+
+def test_call_roll_on_this_one_with_spoken_tally_wins_over_counted_answers():
+    (v,) = extract_votes(real(ROLL_CALL_SPLIT))
+    assert v.result == "carried"
+    assert (v.ayes, v.nays) == (5, 2)  # the answers count 3 and 2; the spoken tally wins
+    assert v.no_opposition is None
+
+
+def test_voice_vote_no_one_opposed():
+    (v,) = extract_votes(real(VOICE_NO_OPPOSITION))
+    assert v.result == "carried"
+    assert v.no_opposition is True
+    assert (v.ayes, v.nays) == (None, None)
+    assert v.start_seconds == 1961.0  # the motion
+
+
+def test_any_opposed_then_motion_carries_is_no_opposition():
+    lines = [(4472, "motion and a second. So, all in favor"), (4474, "say I. I."),
+             (4476, "Any opposed?"), (4478, "Motion carries."), (4480, "Next, we have ordinance")]  # fmt: skip
+    (v,) = extract_votes(real(lines))
+    assert v.result == "carried" and v.no_opposition is True
+
+
+def test_heard_nay_means_opposition():
+    lines = ["i move to approve the plan", "second", "all in favor aye", "any opposed say nay",
+             "nay", "the motion carries", "next item"]  # fmt: skip
+    (v,) = extract_votes(segs(lines))
+    assert v.no_opposition is False
+
+
+def test_silence_is_never_no_opposition():
+    lines = ["i move to approve the plan", "second", "all in favor aye", "the motion carries", "next item"]
+    (v,) = extract_votes(segs(lines))
+    assert v.result == "carried" and v.no_opposition is None
+
+
+def test_unanimous_without_asking_is_not_no_opposition():
+    (v,) = extract_votes(segs(["i move to approve it", "second", "all in favor aye aye", "passes unanimously"]))
+    assert v.unanimous is True and v.no_opposition is None
+
+
+def test_spoken_result_tallies():
+    for said, want in [
+        ("motion to adopt second all in favor aye the ordinance passes 6 to 1", (6, 1)),
+        ("motion to adopt second all in favor aye carried 4-0", (4, 0)),
+        ("motion to adopt second all in favor aye motion passes five-two", (5, 2)),
+        ("motion to adopt second all in favor aye this is approved five to two", (5, 2)),
+    ]:
+        (v,) = extract_votes([{"text": said, "start": 0.0}, {"text": "next", "start": 9.0}])
+        assert (v.ayes, v.nays) == want, said
+
+
+def test_stray_ratio_with_no_result_word_is_not_a_tally():
+    said = "motion to adopt second all in favor aye any opposed the ratio is 5 to 2 for parking"
+    (v,) = extract_votes([{"text": said, "start": 0.0}, {"text": "next", "start": 9.0}])
+    assert (v.ayes, v.nays) == (None, None)
+
+
+def test_roll_call_vote_counts_answers_without_spoken_tally():
+    lines = ["i move to approve it", "second", "we have a roll call vote", "smith yes", "jones yes", "lee yes",
+             "kim no", "the motion carries", "next item"]  # fmt: skip
+    (v,) = extract_votes(segs(lines))
+    assert (v.ayes, v.nays) == (3, 1)
+
+
+def test_clerk_roll_call_six_ayes_zero_nays_still_reads_six_to_zero():
+    rows = [  # 2NdCe_zpqJU, about 4497 s (names left out)
+        (4497, "Madam President, I would move for"), (4498, "adoption of ordinance 26-2697."), (4503, "Second."),
+        (4512, "Do we have any questions or comments"), (4514, "from the public?"),
+        (4517, "All right, we've got uh, roll call vote."), (4520, "So, Madam Clerk, will you please call"),
+        (4521, "the roll?"), (4523, "Council member A? Aye. Council"), (4524, "member B? Aye. Council member"),
+        (4526, "C? Aye. Council member D? Aye."), (4529, "Council member E? Aye. Council"),
+        (4531, "pro tem F? Aye. Uh, with a vote of"), (4534, "six ayes and zero nays, the motion"),
+        (4536, "carries."), (4539, "Next, we have resolution number 8814-26."),
+    ]  # fmt: skip
+    (v,) = extract_votes(real(rows))
+    assert v.result == "carried" and (v.ayes, v.nays) == (6, 0)
+    assert v.start_seconds == 4497.0

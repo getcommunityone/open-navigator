@@ -170,6 +170,16 @@ def test_missing_lean_mart_still_serves_yoy_places(get):
     assert any("topic_meeting_year" in s and "topic_place_meeting" not in s for s in conn.calls)
 
 
+def test_missing_topic_mart_keeps_v4_stances_and_recorded_meetings():
+    conn = _Conn(15, ROWS, lean_missing=True)
+    total, rows = asyncio.run(
+        topics._fetch_topic_places(conn, 100001, "GA", topics.TopicSide.public, "p1", with_recorded=True)
+    )
+    assert total == 15 and rows == ROWS
+    assert "topic_place_meeting" in conn.calls[1] and "topic_place_meeting" not in conn.calls[2]
+    assert "proposition_meeting_reading" in conn.calls[2] and "recorded_meeting_year" in conn.calls[2]
+
+
 def test_fallback_to_transcript_link_when_yoy_mart_missing(get):
     conn = _Conn(12, ROWS, yoy_missing=True)
     body = get(conn, 100002, {"state": "AL"}).json()

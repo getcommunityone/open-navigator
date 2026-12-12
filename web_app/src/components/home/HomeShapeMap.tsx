@@ -103,11 +103,11 @@ import type { PlaceCount } from '../stance/StoryCountyMap'
 import type { ShapeReads } from '../../hooks/useQuestionReads'
 import ReadsSummary from './ReadsSummary'
 import HowCalculated from '../stance/HowCalculated'
-import { readsAreaLine, readsBasis, readsCountyReadings, readsDrawnKey, readsHeadline, readsPassages, sidesKpi } from './questionReads'
+import { readsAreaLine, readsBasis, readsCountyReadings, readsDrawnKey, readsHeadline, readsPassages, sidesKpi, spokePassages, spokeQuotes, withSpokeControl } from './questionReads'
 import { areaMeasure } from './shapeMeasure'
-import { LAYER_BASE, layerPaint, voteEvidence, type VoteEvidence } from './compareLayers'
+import { LAYER_BASE, layerPaint, spokePaint, voteEvidence, type VoteEvidence } from './compareLayers'
 import VoteCard from './VoteCard'
-import MapQuoteControls, { pointInWrap, useCardSound, type Point } from './MapQuoteControls'
+import MapQuoteControls, { cardSide, pointerCardReading, pointInWrap, useCardSound, type Point } from './MapQuoteControls'
 
 const AR = COUNTRY_FRAME[2] / COUNTRY_FRAME[3]
 /** #2605: the numbers card over the map (`md:w-56`, 224 px), its `right-2` offset (8 px) and an 8 px gap. */
@@ -347,9 +347,16 @@ export default function HomeShapeMap(p: Props) {
   const readsComparable = readsData?.sides_comparable === true
   // #3195: Official votes or Officials vs. public paint the drilled state's counties from the same reads (one layer at a time).
   const readsLayer = p.reads?.layer ?? 'public'
+  // #3307: the people-who-spoke filter paints the counties the same way, one flat colour.
+  const spoke = p.reads?.spoke ?? null
   const paint = useMemo(
-    () => (mapState && readsData ? layerPaint(readsData, readsLayer, { subject, baseIds: countyFeats.map((f) => f.id) }) : null),
-    [mapState, readsData, readsLayer, subject, countyFeats],
+    () =>
+      mapState && readsData
+        ? spoke
+          ? spokePaint(readsData, spoke, { subject, restrict, baseIds: countyFeats.map((f) => f.id) })
+          : layerPaint(readsData, readsLayer, { subject, baseIds: countyFeats.map((f) => f.id) })
+        : null,
+    [mapState, readsData, readsLayer, subject, countyFeats, spoke, restrict],
   )
   const measures = useMemo<Map<string, AreaMeasure>>(
     () =>
@@ -615,8 +622,9 @@ export default function HomeShapeMap(p: Props) {
   const readPassages = useMemo(() => {
     if (!p.reads || !passageCounty || readsLayer === 'votes') return []
     const a = readsArea.get(passageCounty)
+    if (spoke) return spokePassages(a, spoke)
     return readsPassages(readsLayer === 'divergence' ? { quotes: a?.divergence_quotes ?? [] } : a)
-  }, [p.reads, passageCounty, readsArea, readsLayer])
+  }, [p.reads, passageCounty, readsArea, readsLayer, spoke])
   const votePassages = useMemo(() => (p.reads && passageCounty && readsLayer === 'votes' ? voteEvidence(readsArea.get(passageCounty)) : []), [p.reads, passageCounty, readsArea, readsLayer])
   // #2975: Previous and Next step through the county's passages; a new county or reading starts at its best one.
   const passages: unknown[] = p.reads ? (readsLayer === 'votes' ? votePassages : readPassages) : (countyPassageQ.data ?? [])
@@ -656,7 +664,11 @@ export default function HomeShapeMap(p: Props) {
     : readPassage
       ? Boolean(resolveVideoId(readPassage.youtube_id, readPassage.video_url))
       : false
-  const pillFeat = inSlot && !touch && cardCounty && (countyPassage || readPassage || votePassage) ? countyFeats.find((f) => f.id === cardCounty) : undefined
+  // #3308: any rested county with a meeting on the topic gets the card, with its plain reading (the line above the map);
+  // Previous / Next and Sound still need quotes, and a county with no meetings gets none.
+  // A county with quotes or votes has its quote card; the reading line is only for counties without (owner, 2026-12-11).
+  const pillReading = cardCounty && !countyPassage && !readPassage && !votePassage ? pointerCardReading(countyMeetings.get(cardCounty) ?? 0, infoFor({ kind: 'county', id: cardCounty })?.line) : null
+  const pillFeat = inSlot && !touch && cardCounty && (countyPassage || readPassage || votePassage || pillReading) ? countyFeats.find((f) => f.id === cardCounty) : undefined
   const quotePill = pillFeat && cardCounty ? (
     <MapQuoteControls
       wrapRef={mapBoxRef}
@@ -669,6 +681,9 @@ export default function HomeShapeMap(p: Props) {
       showSound={inlineVideo === 'autoplay' && cardHasVideo}
       placeName={countyLabel(cardCounty)}
       noun={votePassage ? 'vote' : 'quote'}
+      side={readPassage ? cardSide(readPassage.side) : countyPassage ? cardSide(countyPassage.public_stance) : null}
+      sideSource={readPassage ? 'speaker' : 'meeting'}
+      reading={pillReading}
       onHold={() => {
         keepCard()
         if (hover?.kind !== 'county' || hover.id !== cardCounty) setHover({ kind: 'county', id: cardCounty })
@@ -786,6 +801,8 @@ export default function HomeShapeMap(p: Props) {
   const readsSummary =
     p.reads && mapState && readsData?.available ? (
       <ReadsSummary
+        spoke={spoke}
+        onSpoke={p.reads?.onSpoke}
         text={readCountyId ? [`${countyLabel(readCountyId)}: ${countyLine(readCountyId) ?? `No meetings on ${subject} read here yet.`}`, paint ? null : countyShareLine(readCountyId)].filter(Boolean).join(' ') : paint ? paint.headline(stateName(mapState), readsData.totals) : readsHeadline({ place: stateName(mapState), subject, counts: readsData.totals, comparable: readsComparable })}
         basis={
           paint
@@ -802,11 +819,16 @@ export default function HomeShapeMap(p: Props) {
       </span>
     ) : null
   // #3179: the sides row under the counts, the same counts as the line over the map: the state's, or the hovered county's.
+  const sidesScope = readCountyId ? (readCountyArea ? [readCountyArea] : []) : (readsData?.areas ?? [])
   const sidesNow =
     p.reads && mapState && readsData?.available
-      ? paint
+      ? paint && paint.layer !== 'spoke'
         ? paint.kpi(readCountyId ? countyLabel(readCountyId) : stateName(mapState), readCountyCounts ?? readsData.totals)
-        : sidesKpi({ place: readCountyId ? countyLabel(readCountyId) : stateName(mapState), counts: readCountyCounts ?? readsData.totals, comparable: readsComparable, restrict })
+        : // #3307: the speaker counts are buttons (Comments layer, one question); the list follows the row's scope.
+          withSpokeControl(
+            sidesKpi({ place: readCountyId ? countyLabel(readCountyId) : stateName(mapState), counts: readCountyCounts ?? readsData.totals, comparable: readsComparable, restrict }),
+            readsComparable && readsLayer === 'public' ? { spoke, onSpoke: p.reads.onSpoke, quotes: [...spokeQuotes(sidesScope, 'against'), ...spokeQuotes(sidesScope, 'for')] } : null,
+          )
       : null
   // #3107 (owner): on a wide screen with the left panel's slot, the counts sit at the top of the panel (as on the national
   // map) and the title row above the map is for screen readers only, so the map moves up.

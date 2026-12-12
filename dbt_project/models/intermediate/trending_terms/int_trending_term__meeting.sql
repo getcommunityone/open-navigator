@@ -74,7 +74,8 @@ classified as (
             or coalesce(d.event_title, '') ~* ('(schools?\s+board|school\s+district|school\s+committee|board\s+of\s+ed'
                 || '|\mboe\M|\musd\M|\misd\M|board\s+of\s+trustees.*school|student)')
             or coalesce(m.video_title, '') ~* ('(schools?\s+board|school\s+district|school\s+committee|board\s+of\s+ed'
-                || '|\mboe\M|\musd\M|\misd\M|board\s+of\s+trustees.*school|student)'),
+                || '|\mboe\M|\musd\M|\misd\M|board\s+of\s+trustees.*school|student)')
+            or m.video_id in (select video_id from {{ ref('int_school_board_recording') }}),  -- #3011, the shared rule
             false
         ) as is_school_board
     from meetings as m

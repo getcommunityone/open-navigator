@@ -9,7 +9,8 @@ Statewide ballot measures on a topic (#2105): how voters decided, and what is on
     This is a separate signal from what was said at meetings. The page shows it beside the meeting map, never blended
     into the map colours: a few speakers at a meeting and a statewide electorate are not the same evidence.
 
-    ``status`` is derived here from the result and the election date, not from the mart's ``is_upcoming``:
+    ``status`` reads the mart's ``ballot_status`` (#2172). When that column is not published yet it is derived here
+    from the result and the election date:
     ``passed`` / ``failed`` when a result is loaded; ``upcoming`` when there is no result and the election is today or
     later (or the year is this year or later and the date is unknown); otherwise ``result_not_loaded`` (an old measure
     whose result our copy of the NCSL export does not carry). A missing result is never shown as a pass or a fail.
@@ -61,6 +62,7 @@ class BallotMeasure(BaseModel):
     matched_term: str
     source_url: str
     source_name: str
+    source_scraped_at: str | None = None
 
 
 class BallotCounts(BaseModel):
@@ -85,6 +87,8 @@ class TopicBallotMeasures(BaseModel):
     )
     source_name: str = NCSL_SOURCE_NAME
     source_url: str = NCSL_SOURCE_URL
+    #: ISO timestamp of the newest NCSL scrape behind the measures; None when the table does not carry one.
+    last_updated: str | None = None
 
 
 _TOPIC_SQL = """
@@ -95,21 +99,32 @@ _TOPIC_SQL = """
 """
 
 # $1 topic_id, $2 state (or null). One row per measure; a measure two terms tied keeps the first term alphabetically.
-_MEASURES_SQL = """
+_MEASURES_SQL_TEMPLATE = """
     SELECT DISTINCT ON (r.ballot_measure_result_id)
            r.ballot_measure_result_id, r.state_code, r.state, r.election_year, r.election_date,
            r.measure_title, r.measure_summary, r.measure_type, r.ballot_label, r.passed, r.yes_share,
-           r.source_url, l.matched_term
+           r.source_url, l.matched_term{extra}
     FROM ballot_measure_topic_link l
     JOIN ballot_measure_result r USING (ballot_measure_result_id)
     WHERE l.topic_id = $1::int
       AND ($2::text IS NULL OR r.state_code = $2::text)
     ORDER BY r.ballot_measure_result_id, l.matched_term
 """
+# Preferred: the mart's own status and scrape time (#2172). Fallback: the columns every copy of the mart has.
+_MEASURES_SQL = _MEASURES_SQL_TEMPLATE.format(extra=", r.ballot_status, r.source_scraped_at")
+_MEASURES_SQL_LEGACY = _MEASURES_SQL_TEMPLATE.format(extra="")
 
 
-def measure_status(passed: bool | None, election_date: date | None, election_year: int | None, today: date) -> Status:
-    """passed / failed from the loaded result; otherwise upcoming only when the election has not happened yet."""
+def measure_status(
+    passed: bool | None,
+    election_date: date | None,
+    election_year: int | None,
+    today: date,
+    ballot_status: str | None = None,
+) -> Status:
+    """The mart's ``ballot_status`` when present; else passed / failed, and upcoming only before the election."""
+    if ballot_status in STATUSES:
+        return ballot_status  # type: ignore[return-value]
     if passed is True:
         return "passed"
     if passed is False:
@@ -149,12 +164,13 @@ def shape_measures(rows: list[dict[str, Any]], today: date) -> list[BallotMeasur
                 measure_summary=r.get("measure_summary"),
                 measure_type=r.get("measure_type"),
                 ballot_label=r.get("ballot_label"),
-                status=measure_status(r.get("passed"), r.get("election_date"), year, today),
+                status=measure_status(r.get("passed"), r.get("election_date"), year, today, r.get("ballot_status")),
                 passed=r.get("passed"),
                 yes_share=float(share) if share is not None else None,
                 matched_term=term,
                 source_url=r.get("source_url") or NCSL_SOURCE_URL,
                 source_name=NCSL_SOURCE_NAME,
+                source_scraped_at=_iso(r.get("source_scraped_at")),
             )
         )
     out.sort(key=_order_key)
@@ -179,7 +195,11 @@ async def topic_ballot_measures(
                 t = await conn.fetchrow(_TOPIC_SQL, key)
                 if t is None:
                     raise HTTPException(status_code=404, detail="Unknown topic.")
-                rows = [dict(r) for r in await conn.fetch(_MEASURES_SQL, t["topic_id"], state_code)]
+                try:
+                    rows = [dict(r) for r in await conn.fetch(_MEASURES_SQL, t["topic_id"], state_code)]
+                except asyncpg.exceptions.UndefinedColumnError:
+                    logger.warning("ballot_status / source_scraped_at not published yet; deriving status from the date")
+                    rows = [dict(r) for r in await conn.fetch(_MEASURES_SQL_LEGACY, t["topic_id"], state_code)]
         except HTTPException:
             raise
         except (asyncpg.exceptions.UndefinedTableError, asyncpg.exceptions.UndefinedColumnError) as e:
@@ -193,6 +213,8 @@ async def topic_ballot_measures(
         measures = shape_measures(rows, date.today())
         counts = BallotCounts(**{s: sum(1 for m in measures if m.status == s) for s in STATUSES})
         span.set_attribute("topics.ballot_measures_total", len(measures))
+        scraped = [r["source_scraped_at"] for r in rows if r.get("source_scraped_at") is not None]
+        last_updated = _iso(max(scraped)) if scraped else None
         return TopicBallotMeasures(
             topic_id=t["topic_id"],
             topic_slug=t["query_id"] or key,
@@ -203,4 +225,5 @@ async def topic_ballot_measures(
             counts=counts,
             states_with_measures=len({m.state_code for m in measures}),
             measures=measures[:limit],
+            last_updated=last_updated,
         )

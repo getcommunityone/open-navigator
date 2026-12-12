@@ -54,7 +54,10 @@ export interface TopicUpcomingResponse {
   as_of: string
   last_updated: string | null
   built_at: string | null
+  /** Items a published agenda, official notice or host's event page ties to the topic (#3300). */
   total: number
+  /** Meetings in places that discussed the topic before, agenda not posted yet: listed below, not in `total`. */
+  watching?: number
   counts: Record<UpcomingKind, number>
   items: UpcomingItem[]
   pending_bills: { total: number; latest_action_seen: string | null; items: PendingBill[] }

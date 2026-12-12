@@ -78,7 +78,8 @@ export function buildTopicMapProps(i: TopicMapInput): { squares: SquaresProps; s
     strongVerbNote: i.strongVerbNote,
     insightExtras: i.insightExtras,
     byState: i.byState,
-    quotes: i.quotes,
+    // #3307: under the people-who-spoke filter the hover cards step through only that side's public quotes, from the reads.
+    quotes: reads?.spokeQuotes ?? i.quotes,
     highlight: i.highlight,
     href: i.href,
     // The data center card has always spoken in the squares' own default subject ("a data center"); keep its wording.
@@ -110,7 +111,7 @@ export function buildTopicMapProps(i: TopicMapInput): { squares: SquaresProps; s
     cameraLayer,
     healthLayer,
     byState: i.byState,
-    quotes: i.quotes,
+    quotes: reads?.spokeQuotes ?? i.quotes,
     stance,
     stanceLoading: stanceLoading || (r?.surveyPending ?? false),
     subject: i.subject,
