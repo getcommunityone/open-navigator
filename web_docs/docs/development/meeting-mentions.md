@@ -36,8 +36,17 @@ dbt run --select stg_meeting_mention meeting_reading_mention
    fuzzy (difflib ratio at least 0.88). `mention_text` stays as Gemini wrote it; the corrected form is `matched_text`,
    with `matched_id` (jurisdiction, project, company or roster person id). A one-word small-town name is matched only
    exactly and only for towns of about 10,000 people or more, because it is too often an ordinary word or a surname.
-3. **spaCy NER** (`en_core_web_sm`) for other places, organizations and people. When spaCy or the model is missing, the
-   step logs a warning and writes the first two layers only.
+3. **spaCy NER** (`en_core_web_sm`) for other places, organizations and people. spaCy is an optional extra
+   (`pip install "communityone-llm[mentions]"`), imported lazily. When spaCy or the model is missing, the step logs a
+   warning and writes the first two layers only; the unit tests run without it.
+
+Matching rules that keep the corrected form honest:
+
+- Digits and roman numerals must agree: "Colossus X" is never matched to "Colossus 1", "Polaris Forge 2" never to
+  "Polaris Forge 1". A project or company also needs every word to match closely (ratio 0.92, same word count).
+- A state is matched only exactly ("Kentuck Park" is not Kentucky); "Kentucky Fried Chicken" is one organization.
+- A surname alone ("Mayor Woodfin") matches only an official on the roster of that meeting's own government.
+- The transcript read is the one the newest passed Pass 2 report used, so `turn_id` matches the bronze turns.
 
 `match_method` is `gazetteer`, `pattern` or `ner`. (The issue's contract listed gazetteer and ner; `pattern` was added for
 the rule matches, which are not a name list. Dated 2026-12-12.)
@@ -64,5 +73,6 @@ the rule matches, which are not a name list. Dated 2026-12-12.)
 
 ## Setup
 
-`spacy>=3.8` and the `en-core-web-sm` wheel are dependencies of `packages/llm` (`pyproject.toml`). After pulling, run
-`uv sync` (the lock file needs refreshing for the two new entries).
+`spacy>=3.8,<3.9` and the `en-core-web-sm` wheel are the optional extra `mentions` of `packages/llm`
+(`pyproject.toml`): `uv sync --extra mentions`. CI installs `requirements.txt` and `pip install --no-deps -e packages/llm`,
+so it never needs the extra.

@@ -42,8 +42,21 @@ NER_KINDS = {"GPE": "place", "LOC": "place", "FAC": "place", "ORG": "organizatio
 
 
 def latest_transcript(folder: Path) -> Path | None:
-    files = sorted(folder.glob("transcribe-*Z.txt"))
-    return files[-1] if files else None
+    """The transcript the newest passed Pass 2 read used (so turn ids match bronze_meeting_pass2_turn), else the newest
+    stored transcript, preferring the caption-snapped one."""
+    for report in sorted(folder.glob("pass2-*-report.json"), key=lambda p: p.name.split("-")[2], reverse=True):
+        try:
+            doc = json.loads(report.read_text(encoding="utf-8"))
+        except ValueError:
+            continue
+        name = Path(doc.get("transcript") or "").name
+        if doc.get("passed") and name and (folder / name).exists():
+            return folder / name
+    files = sorted(
+        f for f in folder.glob("transcribe-*.txt") if not f.name.endswith(("-compare.txt", "-poll.txt"))
+    )
+    snapped = [f for f in files if f.name.endswith("-snapped.txt")]
+    return (snapped or files or [None])[-1]
 
 
 def load_ner() -> Any | None:
@@ -107,6 +120,12 @@ def extract_turn_text(text: str, gz: Gazetteer, nlp: Any | None) -> list[Span]:
         for ent in nlp(text).ents:
             kind = NER_KINDS.get(ent.label_)
             raw = ent.text.strip()
+            end_char = ent.end_char
+            while " " in raw and raw.rsplit(" ", 1)[1].lower() in LEAD_STOP:  # "Planning and" -> "Planning"
+                end_char -= len(raw.rsplit(" ", 1)[1]) + 1
+                raw = raw.rsplit(" ", 1)[0]
+            if "_" in raw or (kind == "place" and " " not in raw):
+                continue  # a lone NER "place" ("Cozy", "North", "Main") is nearly always an ordinary word
             if kind is None or len(raw) < 3 or not raw[0].isupper() or any(c.isdigit() for c in raw):
                 continue
             if raw.lower() in LEAD_STOP or norm(raw) in NER_BLOCK or norm(raw).split()[0] in ("madam", "councilmember"):
@@ -115,9 +134,9 @@ def extract_turn_text(text: str, gz: Gazetteer, nlp: Any | None) -> list[Span]:
                 continue  # a one-word ORG that isn't an acronym ("Hyperscale", "Notice") is noise
             if kind == "person" and " " not in strip_title(raw):
                 continue  # a single name is never kept as a person
-            spans.append(Span(ent.start_char, ent.end_char, text[ent.start_char : ent.end_char], kind, "ner", None, None, 0.6, 9))
+            spans.append(Span(ent.start_char, end_char, text[ent.start_char : end_char], kind, "ner", None, None, 0.6, 9))
     chosen: list[Span] = []
-    for sp in sorted(spans, key=lambda x: (x.priority, -(x.end - x.start), x.start)):
+    for sp in sorted(spans, key=lambda x: (-(x.end - x.start), x.priority, x.start)):  # longest span wins
         if not any(_overlaps(sp, c) for c in chosen):
             chosen.append(sp)
     for idx, sp in enumerate(chosen):  # NER saw a person the roster holds: an official

@@ -19,6 +19,34 @@ _TITLES = re.compile(
 )
 _GEO_SUFFIX = re.compile(r"\s+(?:ccd|cdp|city|town|village|borough|county|township)$", re.I)
 FUZZY_MIN = 0.88
+_ROMAN = {"i": 1, "v": 5, "x": 10, "l": 50, "c": 100, "d": 500, "m": 1000}
+_ROMAN_RE = re.compile(r"^[ivxlcdm]+$")
+
+
+def _roman(token: str) -> int:
+    total = 0
+    for a, b in zip(token, token[1:] + " "):
+        total += -_ROMAN[a] if b in _ROMAN and _ROMAN[a] < _ROMAN[b] else _ROMAN[a]
+    return total
+
+
+def numbers(text: str) -> list[int]:
+    """The digits and roman numerals in a name ("Colossus X" -> [10], "Polaris Forge 1" -> [1]); they must agree.
+
+    A roman numeral counts only when written in capitals in the heard text (a lower-case "i" or "c" is a word)."""
+    found: list[int] = []
+    for tok in re.findall(r"[A-Za-z0-9]+", text):
+        if tok.isdigit():
+            found.append(int(tok))
+        elif tok.isupper() and _ROMAN_RE.match(tok.lower()) and len(tok) <= 4 and (len(tok) > 1 or tok in "VX"):
+            found.append(_roman(tok.lower()))
+    return found
+
+
+def _tokens_agree(a: str, b: str) -> bool:
+    """Same token count, and every token pair equal or a close spelling (so "Polaris Forge" is not "Polaris Fort Two")."""
+    ta, tb = a.split(), b.split()
+    return len(ta) == len(tb) and all(x == y or SequenceMatcher(None, x, y).ratio() >= 0.85 for x, y in zip(ta, tb))
 
 
 def norm(text: str) -> str:
@@ -82,6 +110,12 @@ class Gazetteer:
             if abs(len(e.norm) - len(n)) > 3:
                 continue
             r = SequenceMatcher(None, n, e.norm).ratio()
+            if numbers(text) != numbers(e.text):
+                continue  # "Colossus X" is not "Colossus 1"
+            if e.kind in ("project", "organization") and not (r >= 0.92 and _tokens_agree(n, e.norm)):
+                continue
+            if e.rank >= 1_000_000_000 and e.kind == "place" and e.matched_id and len(n.split()) == 1:
+                continue  # a state is matched only exactly: "Kentuck" is not Kentucky
             if r >= FUZZY_MIN and (best is None or r > best[1]):
                 best = (e, r)
         return best

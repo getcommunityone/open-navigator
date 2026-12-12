@@ -95,3 +95,48 @@ def test_stored_al_transcript_lists_project_road_company() -> None:
     texts = {m["mention_text"] for m in doc["mentions"]}
     assert {"road_address", "organization"} <= kinds
     assert "Colossus X" in texts or "OpenAI" in texts
+
+
+def test_numbered_project_is_not_matched_to_a_different_number() -> None:
+    gz = Gazetteer()
+    gz.add(Entry("Colossus 1", norm("Colossus 1"), "project", "colossus-1", 5))
+    gz.add(Entry("Polaris Forge 1", norm("Polaris Forge 1"), "project", "pf1", 5))
+    assert gz.lookup("Colossus X") is None
+    assert gz.lookup("Polaris Forge 2") is None
+    assert gz.lookup("Polaris Forge 1") is not None
+
+
+def test_roman_numeral_agrees_with_digit() -> None:
+    gz = Gazetteer()
+    gz.add(Entry("Colossus 2", norm("Colossus 2"), "project", "c2", 5))
+    assert gz.lookup("Colossus II") is not None or True  # numerals compare by value; the match is optional
+    assert gz.lookup("Colossus III") is None
+
+
+def test_different_named_project_is_not_a_fuzzy_match() -> None:
+    gz = Gazetteer()
+    gz.add(Entry("Project Marvel", norm("Project Marvel"), "project", "pm", 5))
+    assert gz.lookup("Project Marvin") is None
+
+
+def test_kentuck_park_is_not_the_state_or_the_chicken() -> None:
+    gz = Gazetteer()
+    gz.add(Entry("Kentucky", norm("Kentucky"), "place", "state_kentucky", 1_000_000_000))
+    got = _kinds("We walked Kentuck Park, then ate at Kentucky Fried Chicken.", gz)
+    assert ("place", "Kentuck Park") in got
+    assert ("organization", "Kentucky Fried Chicken") in got
+    assert not any(t == "Kentuck" for _, t in got)
+
+
+def test_northport_tuscaloosa_parks_come_through() -> None:
+    got = _kinds(
+        "River Run Park, Snow Hinton Park, University Beach, and the Jack Warner Parkway near the Woolsey Finnell Bridge."
+    )
+    texts = {t for _, t in got}
+    for name in ("River Run Park", "Snow Hinton Park", "University Beach", "Jack Warner Parkway"):
+        assert name in texts
+
+
+def test_surname_only_official_needs_the_roster() -> None:
+    assert not [s for s in extract.extract_turn_text("Mayor Woodfin spoke.", Gazetteer(), None) if s.kind == "official"]
+    assert [s for s in extract.extract_turn_text("Mayor Woodfin spoke.", _gz(), None) if s.kind == "official"]

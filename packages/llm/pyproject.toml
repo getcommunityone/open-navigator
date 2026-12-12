@@ -22,10 +22,15 @@ dependencies = [
     "sentence-transformers>=6.3.0",
     "scikit-learn>=1.3",  # provides native sklearn.cluster.HDBSCAN
     "numpy>=1.24",
-    # llm.mentions (#3264): NER for places, organizations and people mentioned in a meeting; the small English model
+    "datasketch>=1.6",  # MinHash/LSH near-duplicate (model-bill) detection in cluster_bills
+]
+
+[project.optional-dependencies]
+# llm.mentions NER layer (#3264): `pip install "communityone-llm[mentions]"`. Without it the step logs a warning and
+# finds mentions from the gazetteer and rule patterns only.
+mentions = [
     "spacy>=3.8,<3.9",
     "en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl",
-    "datasketch>=1.6",  # MinHash/LSH near-duplicate (model-bill) detection in cluster_bills
 ]
 
 [tool.setuptools.packages.find]

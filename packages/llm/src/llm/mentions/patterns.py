@@ -20,12 +20,12 @@ _CAPS = rf"{_CAP}(?:\s+(?:of\s+|the\s+|de\s+|la\s+|and\s+)?{_CAP}){{0,4}}(?:\s+\
 
 ROAD_WORDS = (
     r"Road|Rd|Street|St|Avenue|Ave|Boulevard|Blvd|Drive|Dr|Lane|Ln|Way|Court|Ct|Highway|Hwy|Parkway|Pkwy|Pike|"
-    r"Circle|Cir|Trail|Terrace|Place|Pl|Bridge|Expressway|Freeway|Turnpike|Loop|Causeway"
+    r"Circle|Cir|Terrace|Place|Pl|Expressway|Freeway|Turnpike|Loop|Causeway"
 )
 FEATURE_WORDS = (
     r"Park|Lake|River|Creek|Mountain|Plaza|Square|Trail|Field|Fields|Stadium|Cemetery|Airport|Library|Hospital|"
     r"Mall|Landing|Greenway|Beach|Forest|Preserve|Reservoir|Dam|Falls|Hills|Heights|Village|Bayou|Bay|Springs|"
-    r"Island|Marina|Arena|Amphitheater|Amphitheatre|Fairgrounds|Campus|Community Center|Recreation Center|"
+    r"Island|Marina|Bridge|Trail|Arena|Amphitheater|Amphitheatre|Fairgrounds|Campus|Community Center|Recreation Center|"
     r"Civic Center|Senior Center|Farmers Market|Courthouse|City Hall|Town Hall|Industrial Park|Business Park"
 )
 ORG_SUFFIX = (
@@ -45,7 +45,7 @@ BRANDS = (
     "CoreWeave", "xAI", "Anthropic", "Nvidia", "Equinix", "Digital Realty", "QTS", "Vantage Data Centers",
     "Applied Digital", "Crusoe", "Alabama Power", "Georgia Power", "Duke Energy", "Entergy", "TVA",
     "Tennessee Valley Authority", "Waffle House", "Starbucks", "McDonald's", "Chick-fil-A", "Tesla", "Mercedes-Benz",
-    "Hyundai", "Honda", "Toyota", "Colossus", "DC Blocks", "Stargate",
+    "Hyundai", "Honda", "Toyota", "Colossus", "DC Blocks", "Stargate", "Kentucky Fried Chicken", "KFC",
 )
 
 ROAD_RE = re.compile(
@@ -56,7 +56,9 @@ ROUTE_RE = re.compile(
     r"Alabama)\s*-?\s*\d{1,4}[A-Z]?|I-\d{1,3}|U\.?S\.?\s*\d{1,3})\b"
 )
 FEATURE_RE = re.compile(rf"\b(?P<name>{_CAP}(?:\s+{_CAP}){{0,3}})\s+(?P<kind>{FEATURE_WORDS})\b")
-ORG_RE = re.compile(rf"\b(?P<name>{_CAP}(?:\s+{_CAP}){{0,4}}),?\s+(?P<suffix>{ORG_SUFFIX})(?=\W|$)")
+ORG_RE = re.compile(
+    rf"\b(?P<name>{_CAP}(?:\s+{_CAP}){{0,4}})(?:,\s+(?=LLC|L\.L\.C|Inc|Corp|LP|L\.P|LLP|Ltd)|\s+)(?P<suffix>{ORG_SUFFIX})(?=\W|$)"
+)
 PROJECT_RE = re.compile(rf"\b(?:Project|Operation)\s+{_CAP}\b")
 BRAND_RE = re.compile(r"\b(?:" + "|".join(re.escape(b) for b in sorted(BRANDS, key=len, reverse=True)) + r")\b")
 CAPS_RUN_RE = re.compile(rf"\b{_CAPS}\b")
