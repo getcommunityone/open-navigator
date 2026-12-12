@@ -733,8 +733,8 @@ FK `data_center_site_id`).
   name, its status, place and date, any detail lines, then the source line, "Source: Epoch AI · Open on epoch.ai ↗".
   - *Link rule.* The source's name is plain text, never the link. The link says which site it leaves to, opens a new tab,
     and is left out when the source's address has no usable host. A host can be added to `NO_LINK_HOSTS`
-    (`utils/siteTimeline.ts`) so its pages are named but never linked; that list is empty until the owner decides, on
-    #1700, whether registry facility pages may be linked. The record list under a short Sites screen follows the same
+    (`utils/siteTimeline.ts`) so its pages are named but never linked. It holds `suedatacenters.org`: the owner decided on
+    #1700 (2026-12-11) that the US Data Center Registry is named, never linked, because its pages carry a lawyer lead form. The record list under a short Sites screen follows the same
     rule: the site's name is not a link, and the source line follows its place and date.
   - *Touch rule.* A square is 13 px wide on a phone, under a fingertip, so a tap by finger or pen is placed by proximity,
     as on the Over time map: every square whose centre is within 12 screen px counts. One opens its record; several open a
