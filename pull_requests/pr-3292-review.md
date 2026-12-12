@@ -55,3 +55,11 @@ None from automated heuristics.
 ## Verdict
 
 **approve**
+
+## Coordinator review
+
+- The owner chose dark grey on 2026-12-11. One constant (SITE_INK) moves the cluster circles, the planned outline and the camera pins. The health pins and the dialog pin now import it instead of hard-coding.
+- Stays distinct from the #3108 status colours (test). No reading colour is reused on a locations layer (map colour rule).
+- 829/829 home+stance; tsc clean; map-colour-rule.md updated.
+
+Verdict: **approve**. No blocking findings.
