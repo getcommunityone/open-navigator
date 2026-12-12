@@ -19,7 +19,7 @@ schema:
   name: ballot_measure_result
   physicalName: public.ballot_measure_result
   logicalType: object
-  description: public.ballot_measure_result - one row per STATEWIDE ballot measure per election, from the NCSL Ballot Measures Database export (stg_powerbi__ballot_measure). The raw export repeats each measure once per NCSL topic; topics are kept as text[]. passed is NULL and is_upcoming true while a measure has no pass/fail yet. yes_share is the yes fraction (0-1). See web_docs/docs/development/ballot-measures-data.md.
+  description: public.ballot_measure_result - one row per STATEWIDE ballot measure per election, from the NCSL Ballot Measures Database export (stg_powerbi__ballot_measure). The raw export repeats each measure once per NCSL topic; topics are kept as text[]. passed is NULL while a measure has no pass/fail yet; ballot_status says whether that is upcoming (election not yet held) or result_not_loaded (held, result missing from our copy). yes_share is the yes fraction (0-1). See web_docs/docs/development/ballot-measures-data.md.
   dataGranularityDescription: One row per STATEWIDE ballot measure per election, from the NCSL Ballot Measures Database export (stg_powerbi__ballot_measure).
   properties:
   - id: ballot_measure_result_id
@@ -112,10 +112,33 @@ schema:
     name: is_upcoming
     logicalType: boolean
     physicalType: boolean
-    description: true when the source has no pass/fail yet.
+    description: true only when ballot_status = 'upcoming' (no result and the election is today or later, or the year is current/future with no date).
     required: true
   - id: source_url
     name: source_url
     logicalType: string
     physicalType: text
     description: Source link. The NCSL export carries none, so currently NULL.
+  - id: ballot_status
+    name: ballot_status
+    logicalType: string
+    physicalType: text
+    description: passed | failed | upcoming | result_not_loaded. A past measure without a loaded result is result_not_loaded, never upcoming.
+    required: true
+    quality:
+    - type: library
+      metric: invalidValues
+      arguments:
+        validValues:
+        - passed
+        - failed
+        - upcoming
+        - result_not_loaded
+      mustBe: 0
+      dimension: conformity
+      severity: error
+  - id: source_scraped_at
+    name: source_scraped_at
+    logicalType: timestamp
+    physicalType: timestamptz
+    description: When the NCSL export was scraped (bronze scraped_at); the freshness of this row. Never invented.
