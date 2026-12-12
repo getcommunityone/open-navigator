@@ -718,8 +718,8 @@ export default function HomeShapeMap(p: Props) {
   const cardShown = siteCardNode || quoteCardShown
 
   // --- Loading and failure (only before the first national shapes: a drill never shows a skeleton).
-  if (statesFailed) return <MapSkeleton aspect={NATIONAL_MAP_ASPECT} error onRetry={() => void refetch()} />
-  if (!svgReady || p.stanceLoading) return <MapSkeleton aspect={NATIONAL_MAP_ASPECT} />
+  if (statesFailed) return <MapSkeleton aspect={NATIONAL_MAP_ASPECT} stateCode={mapState} error onRetry={() => void refetch()} />
+  if (!svgReady || p.stanceLoading) return <MapSkeleton aspect={NATIONAL_MAP_ASPECT} stateCode={mapState} />
 
   // A license plate reader topic's drilled state with its camera layer: the clustered camera map (#2229).
   // #2960: the Access to health care story's drilled state with its health center layer: the clustered map.

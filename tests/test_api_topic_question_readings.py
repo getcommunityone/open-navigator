@@ -18,6 +18,16 @@ from fastapi import FastAPI, HTTPException
 
 from api.routes import topic_question_readings as tqr
 
+
+@pytest.fixture(autouse=True)
+def _fresh_response_cache():
+    """#3406: the routes reuse an answer for a minute; every test starts with an empty cache."""
+    from api.ttl_cache import clear_ttl_cache
+
+    clear_ttl_cache()
+    yield
+    clear_ttl_cache()
+
 PATH = "/api/topics/{}/question-readings"
 QUESTIONS = [
     {

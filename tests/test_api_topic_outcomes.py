@@ -14,6 +14,16 @@ from fastapi import FastAPI
 from api.routes import topic_outcomes as to
 
 
+@pytest.fixture(autouse=True)
+def _fresh_response_cache():
+    """#3406: the routes reuse an answer for a minute; every test starts with an empty cache."""
+    from api.ttl_cache import clear_ttl_cache
+
+    clear_ttl_cache()
+    yield
+    clear_ttl_cache()
+
+
 class _Conn:
     """Answers by the SQL it is handed (matched on a marker), recording the calls; missing relations raise."""
 
@@ -315,3 +325,14 @@ def test_outcome_examples_exclude_student_events() -> None:
         assert "NOT EXISTS" in dc_sql
     assert not_student_event("k", "meeting_title") in to._MEETINGS_DC_SQL
     assert not_student_event("k", "meeting_title") in to._MEETINGS_DC_EX_SQL
+
+
+def test_outcomes_answer_is_reused_for_a_minute(monkeypatch) -> None:
+    """#3406: a second identical call is served from the short cache (no new queries), same body."""
+    conn = _Conn()
+    a = _get(monkeypatch, conn, "/api/topics/data-centers/outcomes", {"state": "AL"})
+    n = len(conn.calls)
+    b = _get(monkeypatch, conn, "/api/topics/data-centers/outcomes", {"state": "AL"})
+    assert a.status_code == b.status_code == 200
+    assert a.json() == b.json()
+    assert len(conn.calls) == n
