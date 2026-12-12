@@ -53,6 +53,14 @@ export function cardSide(value: unknown): CardSide | null {
   return value === 'for' || value === 'against' ? value : null
 }
 
+/**
+ * #3295: a quote's chip: a speaker's own side when the quote has a speaker side (a question gets none), else the
+ * meeting passage's public stance.
+ */
+export function quoteCardSide(speakerSide: unknown, meetingStance: unknown): { side: CardSide | null; source: 'speaker' | 'meeting' } {
+  return speakerSide ? { side: cardSide(speakerSide), source: 'speaker' } : { side: cardSide(meetingStance), source: 'meeting' }
+}
+
 /** #3295: the chip's words: a speaker "Spoke for", a meeting passage "Public for". */
 export function cardSideLabel(side: CardSide, source: 'speaker' | 'meeting' = 'speaker'): string {
   if (source === 'meeting') return side === 'for' ? 'Public for' : 'Public against'

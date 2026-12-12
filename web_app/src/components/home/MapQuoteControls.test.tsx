@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createRef } from 'react'
 import { describe, expect, it } from 'vitest'
-import MapQuoteControls, { CARD_GAP, cardKey, cardPosition, cardSide, cardSideLabel, pointInWrap, type CardSide } from './MapQuoteControls'
+import MapQuoteControls, { CARD_GAP, cardKey, cardPosition, cardSide, cardSideLabel, pointInWrap, quoteCardSide, type CardSide } from './MapQuoteControls'
 
 // #3197, #3221: the quote card's Previous / Next / sound controls and the drill line are one hover card beside the pointer.
 describe('cardPosition', () => {
@@ -175,6 +175,13 @@ describe('the side chip', () => {
     expect(cardSide('for')).toBe('for')
     expect(cardSide('against')).toBe('against')
     for (const v of ['question', 'neutral', 'split', 'silent', null, undefined, '']) expect(cardSide(v)).toBeNull()
+  })
+
+  it("uses a speaker's side, and the meeting's stance only when there is no speaker side", () => {
+    expect(quoteCardSide('against', 'for')).toEqual({ side: 'against', source: 'speaker' })
+    expect(quoteCardSide('question', 'for')).toEqual({ side: null, source: 'speaker' })
+    expect(quoteCardSide(null, 'for')).toEqual({ side: 'for', source: 'meeting' })
+    expect(quoteCardSide(undefined, 'split')).toEqual({ side: null, source: 'meeting' })
   })
 
   it('words a speaker and a meeting passage differently', () => {

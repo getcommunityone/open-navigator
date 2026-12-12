@@ -57,7 +57,7 @@ import { isCurrentPage } from '../../utils/currentPage'
 import { useMapKeyboard, westToEast } from '../../hooks/useMapKeyboard'
 import { STANCE_ORDER, bandSides, speakersOf, stanceCount, type Stance, type StanceCounts } from '../../utils/boxSplit'
 import { preferSpoken, quoteForTile, quoteRun, sameQuoteRun } from './quoteForTile'
-import MapQuoteControls, { cardSide, pointInWrap, useCardSound, useRestedPlace, type Point } from './MapQuoteControls'
+import MapQuoteControls, { quoteCardSide, pointInWrap, useCardSound, useRestedPlace, type Point } from './MapQuoteControls'
 import { layoutHoverBadge } from '../../utils/mapHoverBadge'
 import { missingLegend, SPLIT_NOTE, type TopicPositions } from '../../utils/topicPositions'
 import { pickInsight, type InsightInput } from '../../utils/chartInsight'
@@ -847,10 +847,10 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   const restedList = restedCode ? preferSpoken(quotes?.get(restedCode) ?? []) : []
   const restedIdx = restedCode ? (picked?.code === restedCode ? picked.i : lastShown.current.get(restedCode) ?? 0) : 0
   const restedHasVideo = Boolean(restedList[restedIdx] && resolveVideoId(restedList[restedIdx]!.videoId, restedList[restedIdx]!.url))
-  // #3295: the side of the quote the card shows: the speaker's own side, else the meeting passage's public stance.
+  // #3295: the side of the quote the card shows: a speaker's own side; the meeting's public stance only for a passage with
+  // no speaker side at all (a speaker who asked a question gets no chip, never the meeting's stance).
   const restedQuote = restedList[Math.min(restedIdx, Math.max(0, restedList.length - 1))]
-  const restedSpeakerSide = cardSide(restedQuote?.side)
-  const restedSide = restedSpeakerSide ?? cardSide(restedQuote?.band)
+  const restedSide = quoteCardSide(restedQuote?.side, restedQuote?.band)
   // #3221: the card's drill line names the rested state (the card follows it), with the same wording the badge had.
   const restedDrill = pillFeat && restedCode && !grid.zoomed && !(!onMapState && isCurrentPage(href(restedCode), location.pathname, location.search))
   const restedDrillLabel = restedDrill ? `${stateName(restedCode!)} · Click to drill down` : null
@@ -870,8 +870,8 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
       onSound={toggleSound}
       showSound={inlineVideo === 'autoplay' && restedHasVideo}
       placeName={stateName(restedCode)}
-      side={restedSide}
-      sideSource={restedSpeakerSide ? 'speaker' : 'meeting'}
+      side={restedSide.side}
+      sideSource={restedSide.source}
       onHold={() => {
         keepCard()
         holdRested()
