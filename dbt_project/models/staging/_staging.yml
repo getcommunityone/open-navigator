@@ -2114,6 +2114,12 @@ sources:
           page (the list comes from a host whose robots.txt disallows fetching, so nothing is fetched).
           scrape_batch_id is the saved file's sha256; staging reads the newest batch (max fetched_at) only.
           The groups are independently run and are not affiliated with DeFlock.
+      - name: bronze_venue_event
+        description: >
+          Events on public venues' own calendars (#3380), one row per listing per page version (PK venue_id,
+          source_event_key, raw_html_sha256). Landed by `python -m scrapers.venues.crawl`. Keeps the raw title, date
+          text and times; event_date is the next occurrence on or after fetched_at when the page prints no year
+          (date_inferred). The ticket link is stored, never fetched.
       - name: bronze_job_resource_raw
         description: >
           American Job Centers from the U.S. Department of Labor / CareerOneStop file (#2709), one row per center

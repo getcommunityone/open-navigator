@@ -1,0 +1,43 @@
+version: 2
+
+seeds:
+  - name: public_venue
+    config:
+      column_types:
+        venue_id: text
+        venue_name: text
+        name_variants: text[]
+        jurisdiction_id: text
+        state_code: text
+        state: text
+        operator: text
+        website_url: text
+        calendar_url: text
+        read_method: text
+    description: >
+      Public venues whose own event calendar we read (#3380), one row per venue. A venue is public when a government
+      runs it or it sits in a public park or plaza. name_variants feed subject matching (#3256). read_method is how the
+      calendar is read: jsonld (schema.org Event), ics (a feed) or page (the listing markup).
+      `python -m scrapers.venues.crawl` reads this same file, so a venue is added here only. See
+      web_docs/docs/development/venue-event-calendars.md.
+    columns:
+      - name: venue_id
+        description: "Primary key."
+        data_tests: [unique, not_null]
+      - name: venue_name
+        data_tests: [not_null]
+      - name: jurisdiction_id
+        description: "FK -> jurisdictions.jurisdiction_id (the city or county that runs or hosts the venue)."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: calendar_url
+        data_tests: [not_null]
+      - name: read_method
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['jsonld', 'ics', 'page']

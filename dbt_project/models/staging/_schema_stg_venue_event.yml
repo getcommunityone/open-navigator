@@ -1,0 +1,12 @@
+version: 2
+
+models:
+  - name: stg_venue_event
+    description: "Venue calendar listings typed from bronze.bronze_venue_event (#3380), one row per (venue_id, source_event_key, raw_html_sha256)."
+    columns:
+      - name: venue_id
+        data_tests: [not_null]
+      - name: source_event_key
+        data_tests: [not_null]
+      - name: title
+        data_tests: [not_null]
