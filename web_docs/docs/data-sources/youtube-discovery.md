@@ -48,6 +48,19 @@ video under whichever town it was refreshing, and its upsert overwrote `jurisdic
   - Three channels got a channel-wide default because the whole channel was filed under the wrong place: `Union` → Carroll County, MD (plus per-video rows to the eight towns it names), `Clayton` → Clayton County, GA, and `hptv15` → Highland Park, NJ.
   - Four non-government channels are served with no place (empty default).
   - Angels Camp's videos were false alarms and stay where they are; AbingtonTownship's channel link still needs checking.
+- **Checked against Open Publica (#3001, 2026-12-12).** Open Publica names the government for 1,032 of our videos, and
+  our place agreed on 763. The seed now has channel-wide defaults for 16 city channels whose videos had no place or an
+  old or wrong id: Tuscaloosa (`municipality_0177256`), Mobile (some filed under Bay Minette or Mobile County),
+  Mount Pleasant SC (filed under Mount Pleasant, AR), Cleveland, Jersey City, Norman, Las Vegas, St. Louis, Peoria,
+  Fremont NE, Minneapolis, Milwaukie, Saginaw, Providence, Hartford and Greensboro. It also has per-video rows for two
+  shared channels:
+  - **Omaha and Douglas County:** a title naming the city goes to Omaha. A title naming the county board or one of its
+    committees goes to Douglas County. An untitled video, or one naming neither, gets no place; these were filed under
+    the village of Douglas.
+  - **Town Meeting TV, Chittenden County, VT:** each video goes to the town its title names. Community programmes
+    naming no town, which had been filed under Essex County (a county these towns aren't in), get no place.
+
+  After the repair, all 1,032 agree. Transcripts tied to a LocalView event still show LocalView's place until #3381.
 - **A school district's channel under its city (#3379, 2026-12-12).** All 149 videos filed under the
   City of Dallas came from Dallas ISD's own channel (`UC7N0A6yCMQN-wdAFGSShNZA`, school board and ISD
   commission meetings). A channel-wide default now files them under
