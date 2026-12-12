@@ -143,6 +143,7 @@ When you design or change anything a person sees, simplicity and usability come 
   - A polish round may restyle the card, but it may not remove the card or its rows. Fixing a layout problem by dropping
     them breaks this rule.
   - What happens next lists only upcoming items (Coming up, pending State bills, upcoming Ballot measures); Votes, passed or failed bills, past measures, News and Data center sites sit in the block above it (owner, 2026-12-11, #3316).
+  - The hovered meeting now opens as an overlay popup beside the pointer, with Summary, Transcript and Watch video buttons. This supersedes the bullet above that put the hover quote card below the numbers card: the popup replaces that card and the small pointer card. The numbers card rules stay (owner, 2026-12-12, #3399).
 
 ## Admin pages live in agile-navigator
 

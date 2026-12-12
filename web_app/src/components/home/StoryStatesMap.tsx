@@ -57,6 +57,7 @@ import { isCurrentPage } from '../../utils/currentPage'
 import { useMapKeyboard, westToEast } from '../../hooks/useMapKeyboard'
 import { STANCE_ORDER, bandSides, speakersOf, stanceCount, type Stance, type StanceCounts } from '../../utils/boxSplit'
 import { preferSpoken, quoteForTile, quoteRun, sameQuoteRun } from './quoteForTile'
+import { meetingPopupLinks } from './meetingPopupLinks'
 import MapQuoteControls, { quoteCardSide, pointInWrap, useCardSound, useRestedPlace, type Point } from './MapQuoteControls'
 import { layoutHoverBadge } from '../../utils/mapHoverBadge'
 import { missingLegend, SPLIT_NOTE, type TopicPositions } from '../../utils/topicPositions'
@@ -854,8 +855,39 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   // #3221: the card's drill line names the rested state (the card follows it), with the same wording the badge had.
   const restedDrill = pillFeat && restedCode && !grid.zoomed && !(!onMapState && isCurrentPage(href(restedCode), location.pathname, location.search))
   const restedDrillLabel = restedDrill ? `${stateName(restedCode!)} · Click to drill down` : null
+  // #3399 (owner, 2026-12-12): the rested state's meeting is an overlay popup beside the pointer, with Summary, Transcript and
+  // Watch video buttons; the left column keeps the numbers card (and a counts-only card for a state with no quote).
+  const popupMeeting =
+    pillFeat && restedQuote && restedCode ? (
+      {
+        card: (
+          <QuoteCard
+            className="map-hover-card"
+            compact
+            speakerFirst
+            counts={null}
+            inlineVideo={inlineVideo}
+            place={restedQuote.place}
+            date={restedQuote.date}
+            quote={excerptAroundMark(restedQuote.text, MAP_CARD_EXCERPT_CHARS)}
+            side={restedQuote.side}
+            speakerName={restedQuote.speakerName}
+            role={restedQuote.role}
+            item={restedQuote.item}
+            meeting={restedQuote.meeting}
+            stanceNote={restedQuote.stanceNote ?? null}
+            videoId={resolveVideoId(restedQuote.videoId, restedQuote.url)}
+            startSeconds={restedQuote.startSeconds ?? startFromUrl(restedQuote.url)}
+            url={restedQuote.url}
+            sound={sound}
+          />
+        ),
+        links: meetingPopupLinks({ videoId: restedQuote.videoId, url: restedQuote.url, startSeconds: restedQuote.startSeconds ?? startFromUrl(restedQuote.url) }),
+      }
+    ) : null
   const quotePill = pillFeat && restedCode && (restedList.length > 0 || restedDrillLabel) ? (
     <MapQuoteControls
+      meeting={popupMeeting}
       wrapRef={mapBoxRef}
       anchor={restedAnchor}
       drillLabel={restedDrillLabel}
@@ -882,7 +914,8 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
       }}
     />
   ) : null
-  const quoteCardShown = card && (
+  // #3399: a state with a quote shows it in the popup; the column's card is only the counts-only one.
+  const quoteCardShown = card && !(cardSlot && !touch && quote) && (
     <div className="map-hover-wrap" onMouseEnter={keepCard} onMouseLeave={hideSoon}>
       {card}
     </div>

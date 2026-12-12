@@ -237,7 +237,8 @@ export default function MeetingPlayer({
 
       {belowVideo}
 
-      {/* Transcript */}
+      {/* Transcript (#3399: the page's #transcript anchor, which the home map's popup opens) */}
+      <div id="transcript" className="scroll-mt-4" />
       {isLoading ? (
         <div className="mt-4 text-sm text-gray-500">Loading transcript…</div>
       ) : showTurns ? (
