@@ -254,7 +254,7 @@ CREATE TABLE dim_organization ...;
 CREATE TABLE dim_jurisdiction ...;
 ```
 
-See: [Schema Migration Guide](../deployment/schema-migration.md) for complete migration steps
+See: [Schema Migration Guide](../../deployment/schema-migration.md) for complete migration steps
 
 ## Impact Summary
 
@@ -270,10 +270,10 @@ See: [Schema Migration Guide](../deployment/schema-migration.md) for complete mi
 
 ## Related Documentation
 
-- [Schema Migration Guide](../deployment/schema-migration.md)
-- [Databricks Deployment](../deployment/databricks.md)
-- [Data Model ERD](../../databricks/README.md)
-- [Database Schema Files](../../databricks/)
+- [Schema Migration Guide](../../deployment/schema-migration.md)
+- [Databricks Deployment](../../deployment/databricks-migration.md)
+- Data Model ERD
+- Database Schema Files
 
 ## Next Steps
 

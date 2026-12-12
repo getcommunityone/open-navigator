@@ -235,6 +235,6 @@ Files to download:
 
 ## Next Steps
 
-- [LocalView Integration Guide](../../../docs/LOCALVIEW_INTEGRATION_GUIDE.md)
-- [Meetings API Documentation](../api/meetings.md)
+- [LocalView Integration Guide](../integrations/localview.md)
+- Meetings API Documentation
 - [Event Schema](../data-sources/data-model-erd.md#event-categories-in-the-meeting-entity)

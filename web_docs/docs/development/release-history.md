@@ -17,7 +17,7 @@ exact data it shipped with. See
 Start guide for the `make backup` / `make restore` workflow.
 
 > This is the **project-level** release log. For the jurisdiction-discovery
-> component history see [its changelog](./changelog.md).
+> component history see [its changelog](archive/changelog.md).
 
 | Bump      | Meaning                                                                 |
 | --------- | ---------------------------------------------------------------------- |

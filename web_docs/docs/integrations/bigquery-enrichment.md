@@ -190,6 +190,6 @@ python scripts/enrich_nonprofits_bigquery.py \
 
 ## Related Documentation
 
-- [Form 990 XML Guide](website/docs/data-sources/form-990-xml.md)
-- [GivingTuesday Data Lake](scripts/enrich_nonprofits_gt990.py)
-- [Citations](CITATIONS.md)
+- [Form 990 XML Guide](../data-sources/form-990-xml.md)
+- [GivingTuesday Data Lake](https://github.com/getcommunityone/open-navigator/blob/main/packages/scrapers/src/scrapers/irs/enrich_nonprofits_gt990.py)
+- [Citations](../data-sources/citations.md)

@@ -142,7 +142,7 @@ Follow the **[Developer Quick Start Guide](/docs/quickstart)** for step-by-step 
 
 For production deployment options, see:
 - [Databricks Apps Deployment](/docs/deployment/databricks-apps)
-- [Docker Deployment](/docs/deployment/docker)
+- Docker Deployment
 - [HuggingFace Spaces Deployment](/docs/deployment/huggingface-spaces)
 
 ---

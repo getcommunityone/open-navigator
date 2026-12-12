@@ -202,6 +202,6 @@ Yes **Correct**: "Docusaurus was added FOR documentation, dashboard is unchanged
 
 ## Next Steps
 
-- [Start all services](../README.md#quick-start)
-- [Dashboard documentation](../website/docs/dashboard.md)
-- [API documentation](../website/docs/api.md)
+- [Start all services](./development/start-all.md)
+- Dashboard documentation
+- API documentation

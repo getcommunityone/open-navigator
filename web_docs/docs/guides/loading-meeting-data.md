@@ -247,9 +247,9 @@ python scripts/localview/extract_transcripts.py --latest
 
 ## Related Documentation
 
-- [LocalView Integration Guide](../../docs/LOCALVIEW_INTEGRATION_GUIDE.md)
-- [Contacts & Meetings Workflow](../../docs/CONTACTS_MEETINGS_WORKFLOW.md)
-- [Data Sources](../../docs/DATA_SOURCES.md)
+- [LocalView Integration Guide](../integrations/localview.md)
+- [Contacts & Meetings Workflow](../integrations/contacts-meetings-workflow.md)
+- [Data Sources](../data-sources/overview.md)
 
 ## Warning Important Notes
 

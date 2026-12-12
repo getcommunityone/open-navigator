@@ -18,7 +18,7 @@ title: Video URL Sources
 
 ### Yes What We Already Have:
 - **Dataset**: `huuuyeah/meetingbank` - 1,366 meetings with transcripts & summaries
-- **Integration**: [`discovery/meetingbank_ingestion.py`](../discovery/meetingbank_ingestion.py)
+- **Integration**: `discovery/meetingbank_ingestion.py`
 - **Status**: Working, can download and ingest now
 
 ### No What's Missing: VIDEO URLs!
