@@ -57,3 +57,12 @@ None from automated heuristics.
 ## Verdict
 
 **approve**
+
+## Coordinator review
+
+- I checked the sub-agent's work against the warehouse and fixed two things before opening:
+  - (1) `last_updated` came from the bronze load time (2026-12-02) for a 2026-05-24 export. It now comes from the export's own UTC stamp in the CSV file name, which keeps the "Say how current it is" rule honest.
+  - (2) `legislative_item` would have given past measures with no result a null status and a null `status_raw`. Now `status_raw = 'result_not_loaded'`, and the status stays null rather than the old wrong `qualified`.
+- Named models only: `ballot_measure_result` (PASS=23) and `legislative_item` (PASS=25, which has no downstream models). Row counts are unchanged (5,906 and 1,468,650). Upcoming measures dated in the past went from 627 to 0. The 4-row gap the sub-agent noted is the 4 measures that had neither a result nor the upcoming flag.
+- The API keeps the meaning of its counts, so the home card (#3316) is unchanged. The re-download is split to #3320.
+- verdict: approve
