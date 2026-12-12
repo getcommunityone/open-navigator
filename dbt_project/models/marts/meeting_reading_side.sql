@@ -55,7 +55,8 @@ side as (
         s.value ->> 'quote'              as quote,
         s.value ->> 'turn_id'            as turn_id,
         s.value ->> 'speaker_label'      as speaker_label,
-        s.value ->> 'role'               as role,
+        -- a role Pass 2 returns outside the allowed set (e.g. 'speaker') is unknown, never official (#3391)
+        case when s.value ->> 'role' in ('public', 'official', 'staff') then s.value ->> 'role' else 'unknown' end as role,
         nullif(s.value ->> 't0_sec', '')::integer as t0_sec
     from latest as l
     cross join lateral jsonb_array_elements(l.sides_kept) as s(value)

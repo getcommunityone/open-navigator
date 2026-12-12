@@ -87,6 +87,8 @@ and `state`. Foreign keys: to `meeting_reading`, `civicsearch_topic` and `jurisd
 
 - A turn Pass 2 flagged (possible minor or student, a speaker's own illness or personal case) is dropped from
   `meeting_reading_side`. Only for, against and asked-question sides are kept.
+- `speaker_group` is `public`, `official` or `staff` as Pass 2 wrote it. Any other role Pass 2 writes (for example
+  `speaker`) becomes `unknown`, so it is never treated as an official's voice (#3391).
 - `speaker_display` is a roster official's full name only when the heard surname matches exactly one current
   `person_government` row of the meeting's own government. Otherwise "First L.", or null (a title and surname gives null).
 - The `public` views are `meeting_reading`, `meeting_reading_vote`, `meeting_reading_side`, `meeting_reading_turn`
