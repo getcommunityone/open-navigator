@@ -30,6 +30,8 @@ models:
         description: "Abstentions, when spoken."
       - name: unanimous
         description: "True only when 'unanimous' is said."
+      - name: no_opposition
+        description: "True when opposition was asked for ('any opposed') and 'hearing none' or 'motion carries' followed with no nay; false when a nay was heard; otherwise null. Null on rows written before votes-v2."
       - name: call_text
         description: "Verbatim call and result words (at most 400 characters)."
       - name: passage
