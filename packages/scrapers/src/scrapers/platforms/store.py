@@ -132,9 +132,25 @@ def _strip_nul(value: Optional[str]) -> Optional[str]:
     return value
 
 
+def _drop_nul(value: Any) -> Any:
+    """``value`` with NULs removed from every string in it, keys included (#3305).
+
+    ``json.dumps`` always escapes a NUL as ``\\u0000``, which jsonb refuses, and ``_strip_nul`` on the dumped text can't
+    see it any more; so NULs go before dumping.
+    """
+    if isinstance(value, str):
+        return value.replace("\x00", "")
+    if isinstance(value, dict):
+        return {_drop_nul(k): _drop_nul(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_drop_nul(v) for v in value]
+    return value
+
+
 def _json(value: Any) -> str:
-    """JSON text with real characters (so ``_strip_nul`` can repair them): an escaped lone surrogate fails jsonb."""
-    return _strip_nul(json.dumps(value, default=str, ensure_ascii=False))
+    """JSON text with real characters (so ``_strip_nul`` can repair them): an escaped lone surrogate fails jsonb, and so
+    does an escaped NUL, so NULs are dropped from the values first (#3305)."""
+    return _strip_nul(json.dumps(_drop_nul(value), default=str, ensure_ascii=False))
 
 
 def meeting_row(m: PlatformMeeting, fetched_at: datetime) -> tuple[Any, ...]:
