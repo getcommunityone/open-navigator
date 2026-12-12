@@ -1,0 +1,109 @@
+/**
+ * SiteHeader rendering tests (#3287).
+ *
+ * Verifies:
+ *  - The circular C1 badge is part of the brand on BOTH desktop and mobile
+ *    (no .sh-brand-icon hide rule in the injected CSS; badge div has no
+ *    sh-brand-icon class that would cause it to disappear at ≥640 px).
+ *  - Wordmark reads "Open Navigator" / "by CommunityOne".
+ *  - No hamburger (Bars3-style three-line) button is rendered in SiteHeader
+ *    at any breakpoint — the account dropdown button is the mobile nav entry
+ *    point, not a separate hamburger.
+ */
+
+import { renderToStaticMarkup } from 'react-dom/server'
+import { MemoryRouter } from 'react-router-dom'
+import { describe, expect, it, vi } from 'vitest'
+
+/* ------------------------------------------------------------------ mocks */
+
+vi.mock('../contexts/AuthContext', () => ({
+  useAuth: () => ({ user: null, isAuthenticated: false, login: vi.fn(), logout: vi.fn(), isLoading: false }),
+}))
+
+vi.mock('../contexts/LocationContext', () => ({
+  useLocation: () => ({ location: null }),
+}))
+
+vi.mock('../hooks/useHotTopics', () => ({
+  useHotTopics: () => ({ pills: [], yoy: null, pending: false, failed: false }),
+}))
+
+vi.mock('../hooks/useTopicStories', () => ({
+  useTopicStories: () => ({ topics: undefined, stories: [], live: [], pending: false, failed: false }),
+}))
+
+vi.mock('../hooks/usePrefersReducedMotion', () => ({
+  usePrefersReducedMotion: () => false,
+  default: () => false,
+}))
+
+vi.mock('../hooks/usePlacePick', () => ({
+  usePlacePick: () => vi.fn(),
+  PLACE_PICK_STATE: '__place_pick',
+}))
+
+vi.mock('./LocationPickerDialog', () => ({
+  default: () => null,
+}))
+
+vi.mock('./HeaderPlaceScope', () => ({
+  default: () => null,
+}))
+
+/* --------------------------------------------------------------- helpers */
+
+const render = (path = '/') =>
+  renderToStaticMarkup(
+    <MemoryRouter initialEntries={[path]}>
+      <SiteHeaderLazy />
+    </MemoryRouter>,
+  )
+
+// Lazy import AFTER mocks are hoisted.
+let SiteHeaderLazy: typeof import('./SiteHeader').default
+
+/* --------------------------------------------------------------- tests */
+
+describe('SiteHeader brand logo (#3287)', () => {
+  it('the injected CSS does not hide .sh-brand-icon on desktop', async () => {
+    const mod = await import('./SiteHeader')
+    SiteHeaderLazy = mod.default
+    const html = render()
+    // No media query that hides the badge at wide widths.
+    expect(html).not.toContain('sh-brand-icon')
+  })
+
+  it('renders C1 badge ("C1" text) in the brand link on desktop route', async () => {
+    const mod = await import('./SiteHeader')
+    SiteHeaderLazy = mod.default
+    const html = render()
+    // The circular badge contains the text "C1".
+    expect(html).toContain('>C1<')
+  })
+
+  it('wordmark shows "Open Navigator" and "by CommunityOne"', async () => {
+    const mod = await import('./SiteHeader')
+    SiteHeaderLazy = mod.default
+    const html = render()
+    expect(html).toContain('Open Navigator')
+    expect(html).toContain('by CommunityOne')
+  })
+
+  it('home link aria-label is "Open Navigator home"', async () => {
+    const mod = await import('./SiteHeader')
+    SiteHeaderLazy = mod.default
+    const html = render()
+    expect(html).toContain('aria-label="Open Navigator home"')
+  })
+
+  it('no three-line hamburger button (Bars3Icon) exists in SiteHeader', async () => {
+    const mod = await import('./SiteHeader')
+    SiteHeaderLazy = mod.default
+    const html = render()
+    // SiteHeader has no hamburger / Bars3 icon.  Mobile nav lives in the
+    // account dropdown (UserRound icon), not a separate hamburger toggle.
+    expect(html).not.toContain('aria-label="Toggle menu"')
+    expect(html).not.toContain('Toggle menu')
+  })
+})
