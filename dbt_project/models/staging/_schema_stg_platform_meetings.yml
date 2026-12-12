@@ -6,7 +6,8 @@ version: 2
 models:
   - name: stg_bronze_platform_meeting
     description: >
-      One row per Granicus / Legistar meeting (platform, meeting_uid): date, body, title,
+      One row per meeting read from a public meeting portal (platform, meeting_uid): Legistar, Granicus and the
+      other readers in scrapers.platforms (CivicClerk, CivicPlus Agenda Center, IQM2, ...); date, body, title,
       agenda / minutes / video URLs, the agenda and minutes text the platform serves, and
       transcription_status (captions | queued_whisper | video_url_unknown | no_video).
     columns:
@@ -19,7 +20,10 @@ models:
         data_tests:
           - accepted_values:
               arguments:
-                values: ['legistar', 'granicus']
+                # #3180: every platform with a reader in scrapers.platforms (public_portals.READABLE + Legistar,
+                # Granicus); a new reader adds its name here.
+                values: ['legistar', 'granicus', 'civicclerk', 'civicplus_agenda_center', 'escribe', 'swagit',
+                         'civicweb', 'iqm2', 'primegov', 'novusagenda', 'municode_meetings', 'cablecast', 'vimeo']
       - name: meeting_uid
         data_tests:
           - not_null

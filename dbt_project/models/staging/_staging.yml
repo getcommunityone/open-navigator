@@ -2357,7 +2357,7 @@ sources:
             error_after: {count: 60, period: day}
         columns:
           - name: platform
-            description: "'legistar' or 'granicus'."
+            description: "The meeting portal platform: legistar, granicus, civicclerk, civicplus_agenda_center, iqm2, ... (#3180)."
           - name: meeting_uid
             description: "'<portal>:<native id>' (Legistar EventId, Granicus clip/event id); with platform, the primary key."
           - name: jurisdiction_id

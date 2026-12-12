@@ -69,7 +69,7 @@ then read the new agendas' text:
 nohup .venv/bin/python -m scrapers.platforms.run --known-sources --since "$(date -d '-14 days' +%F)" --apply \
   > logs/nightly-portals-$(date +%F).log 2>&1 &
 # when it finishes:
-nohup .venv/bin/python -m scrapers.platforms.doctext --min-interval 1 > logs/nightly-doctext-$(date +%F).log 2>&1 &
+nohup .venv/bin/python -m scrapers.platforms.doctext --upcoming --min-interval 1 > logs/nightly-doctext-$(date +%F).log 2>&1 &
 ```
 
 The first command needs `SURVEY_DATABASE_URL` (or `OPEN_NAVIGATOR_DATABASE_URL`) set to the local warehouse; never a

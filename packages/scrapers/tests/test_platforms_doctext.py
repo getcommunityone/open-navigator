@@ -312,3 +312,19 @@ def test_upsert_placeholders_match_its_columns() -> None:
     up = doctext._UPSERT_WITH_SOURCE
     cols = up.split("(", 1)[1].split(")", 1)[0]
     assert len([c for c in cols.split(",") if c.strip()]) == up.split("VALUES", 1)[1].split(")", 1)[0].count("%s") == 15
+
+
+def test_upcoming_flag_reads_only_agendas_of_meetings_today_or_later(monkeypatch) -> None:
+    """#3180: --upcoming selects what "Coming up" reads; the default run keeps every dated document."""
+    assert "AND k.meeting_date >= current_date" in doctext.build_select_sql(upcoming_only=True)
+    assert "AND k.meeting_date >= current_date\n" not in doctext.build_select_sql()
+    seen: dict = {}
+
+    def fake_run(**kw):
+        seen.update(kw)
+        return 0, 0
+
+    monkeypatch.setattr(doctext, "run", fake_run)
+    monkeypatch.setattr(doctext, "_resolve_dsn", lambda: "postgresql://local/test")
+    doctext.main(["--upcoming"])
+    assert seen["upcoming_only"] is True and tuple(seen["doc_types"]) == ("agenda",)
