@@ -75,6 +75,11 @@ class _RecordingCursor:
             return [(60.0, "/p", datetime.now(timezone.utc), 0.0)]
         return []
 
+    def fetchone(self) -> Optional[tuple]:
+        # The warehouse session zone: naive stamps are Chicago wall time (#3343).
+        sql, _ = self.calls[-1]
+        return ("America/Chicago",) if sql.strip() == "SHOW TimeZone" else None
+
     def __enter__(self) -> "_RecordingCursor":
         return self
 
@@ -189,8 +194,10 @@ def _clear_slow_counts():
     from api.batch_jobs import batch_job_db
 
     batch_job_db._slow_counts_cache.clear()
+    batch_job_db._SESSION_TZ.clear()
     yield
     batch_job_db._slow_counts_cache.clear()
+    batch_job_db._SESSION_TZ.clear()
 
 
 def _all_row(report: dict, stage: str) -> dict:
@@ -206,7 +213,8 @@ def test_transcripts_count_every_source_once():
     assert {b["entity"]: b["done"] for b in tx["breakdown"]} == {"youtube": 20, "localview": 105, "openpublica": 30}
     assert tx["done"] == 155
     assert tx["total"] >= tx["done"]  # plus attempted YouTube videos still without a transcript
-    assert tx["last_at"].startswith("2026-12-09T22")
+    # 22:00 Chicago wall time is served as 04:00 UTC the next day (#3343).
+    assert tx["last_at"] == "2026-12-10T04:00:00+00:00"
     al = next(r for r in report["rows"] if r["scope"] == "AL" and r["stage"] == "transcripts")
     assert al["done"] == 150
 
@@ -218,7 +226,7 @@ def test_analysis_light_counts_jev_readings_and_lite_stamps():
     an = _all_row(report, "analyses_light")
     assert an["done"] == 80  # meetings with a Jev reading or a lite stamp, each once
     assert {b["entity"]: b["done"] for b in an["breakdown"]} == {"jev": 45, "lite": 60}  # lite = AL 10 + TX 50 stamps
-    assert an["last_at"].startswith("2026-12-09T23")
+    assert an["last_at"] == "2026-12-10T05:00:00+00:00"
     # reports light stays over the lite Part 1 stamps it is built from
     assert _all_row(report, "reports_light")["total"] == 60
 

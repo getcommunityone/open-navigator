@@ -10,9 +10,10 @@ import json
 import logging
 import os
 import time
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone, tzinfo
 from pathlib import Path
 from typing import Any, Dict, List, Optional
+from zoneinfo import ZoneInfo
 
 from psycopg2.extras import Json, RealDictCursor
 
@@ -342,9 +343,10 @@ def policy_event_counts_24h(conn: Any) -> Dict[str, Any]:
             out["transcripts_total"] = int(row[4] or 0)
             out["analysis_total"] = int(row[5] or 0)
             out["reports_total"] = int(row[6] or 0)
-            out["last_transcript_at"] = row[7].isoformat() if row[7] is not None else ""
-            out["last_analysis_at"] = row[8].isoformat() if row[8] is not None else ""
-            out["last_report_at"] = row[9].isoformat() if row[9] is not None else ""
+            tz = _session_tz(conn)
+            out["last_transcript_at"] = _iso_ts(row[7], tz)
+            out["last_analysis_at"] = _iso_ts(row[8], tz)
+            out["last_report_at"] = _iso_ts(row[9], tz)
     except Exception as exc:
         # Columns missing (pre-083) or transient DB error — degrade to zeros so the
         # dashboard falls back to the disk-scan counters.
@@ -454,7 +456,7 @@ def _stage_timing(conn: Any) -> Dict[str, Any]:
             if row:
                 out["avg_seconds"] = round(float(row[0]), 1) if row[0] is not None else None
                 out["last_path"] = str(row[1] or "")
-                out["last_at"] = row[2].isoformat() if row[2] is not None else ""
+                out["last_at"] = _iso_ts(row[2], _session_tz(conn))
                 out["stale_seconds"] = (
                     round(float(row[3]), 1) if row[3] is not None else None
                 )
@@ -624,13 +626,46 @@ def _cached_counts(fn: Any) -> Any:
     return wrapper
 
 
-def _iso_ts(v: Any) -> str:
-    """ISO text that compares as text with the report's naive local stamps: an aware value goes to local time."""
-    if v is None:
+_SESSION_TZ: Dict[str, tzinfo] = {}
+
+
+def _session_tz(conn: Any) -> Optional[tzinfo]:
+    """The database session's ``TimeZone``: a ``timestamp without time zone`` column
+    written with ``now()`` holds wall time in it (America/Chicago on the warehouse),
+    not this machine's zone (#3343). Cached once found; ``None`` when it can't be read."""
+    if "tz" in _SESSION_TZ:
+        return _SESSION_TZ["tz"]
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SHOW TimeZone")
+            row = cur.fetchone()
+        name = row[0] if isinstance(row, (tuple, list)) else next(iter(dict(row).values()))
+        tz = ZoneInfo(str(name))
+    except Exception:  # noqa: BLE001 - fake conns in tests, unknown zone names
+        try:
+            conn.rollback()
+        except Exception:  # noqa: BLE001
+            pass
+        return None
+    _SESSION_TZ["tz"] = tz
+    return tz
+
+
+def _iso_ts(v: Any, tz: Optional[tzinfo] = None) -> str:
+    """UTC ISO text (``...+00:00``) for a stamp the dashboard shows (#3343).
+
+    A naive value is wall time in the database session's zone ``tz``; without
+    ``tz`` it is read as this machine's local time. Every stamp leaves in UTC, so
+    they compare correctly as text and the browser reads them in its own zone."""
+    if v is None or v == "":
         return ""
-    if getattr(v, "tzinfo", None) is not None:
-        v = v.astimezone().replace(tzinfo=None)
-    return v.isoformat()
+    if isinstance(v, datetime):
+        if v.tzinfo is None:
+            v = v.replace(tzinfo=tz) if tz is not None else v.astimezone()
+        return v.astimezone(timezone.utc).isoformat()
+    if isinstance(v, date):
+        return v.isoformat()
+    return str(v)
 
 
 @_cached_counts
@@ -664,7 +699,7 @@ def _held_transcripts_by_state(
                 r = rec(str(st))
                 r["localview"] += int(localview or 0)
                 r["youtube"] += int(youtube or 0)
-                r["last_at"] = max(r["last_at"], _iso_ts(last_at))
+                r["last_at"] = max(r["last_at"], _iso_ts(last_at, _session_tz(conn)))
     except Exception as exc:
         conn.rollback()
         logger.debug("held transcripts unavailable: %s", exc)
@@ -689,7 +724,7 @@ def _held_transcripts_by_state(
             for st, n, last_at in cur.fetchall():
                 r = rec(str(st))
                 r["openpublica"] += int(n or 0)
-                r["last_at"] = max(r["last_at"], _iso_ts(last_at))
+                r["last_at"] = max(r["last_at"], _iso_ts(last_at, _session_tz(conn)))
     except Exception as exc:
         conn.rollback()
         logger.debug("Open Publica transcripts unavailable: %s", exc)
@@ -733,7 +768,7 @@ def _readings_by_state(
                 (jid_filter, jid_filter, state_filter, state_filter),
             )
             for st, done, jev, last_at in cur.fetchall():
-                out[str(st)] = {"done": int(done or 0), "jev": int(jev or 0), "last_at": _iso_ts(last_at)}
+                out[str(st)] = {"done": int(done or 0), "jev": int(jev or 0), "last_at": _iso_ts(last_at, _session_tz(conn))}
     except Exception as exc:
         conn.rollback()
         logger.debug("analysis readings unavailable: %s", exc)
@@ -782,8 +817,10 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
     """
     out: Dict[str, Any] = {"states": [], "rows": []}
 
+    db_tz = _session_tz(conn)
+
     def _iso(v: Any) -> str:
-        return v.isoformat() if v is not None else ""
+        return _iso_ts(v, db_tz)
 
     def _max_iso(a: str, b: str) -> str:
         return a if a >= b else b
@@ -1319,9 +1356,7 @@ def aggregate_dashboard_totals_from_db(*, limit: int = 30) -> Dict[str, Any]:
     if reports_total > 0:
         totals["files_reports"] = reports_total
     last_updated = row.get("last_updated")
-    totals["last_activity_at"] = (
-        last_updated.isoformat() if last_updated is not None else ""
-    )
+    totals["last_activity_at"] = _iso_ts(last_updated)
     return totals
 
 
@@ -1618,9 +1653,9 @@ def list_batch_job_meta_from_db(*, limit: int = 30) -> List[Dict[str, Any]]:
                 "batch_id": row["batch_id"],
                 "step": row["step"],
                 "status": row["status"],
-                "started_at": started.isoformat() if started else "",
-                "updated_at": updated.isoformat() if updated else "",
-                "finished_at": finished.isoformat() if finished else "",
+                "started_at": _iso_ts(started),
+                "updated_at": _iso_ts(updated),
+                "finished_at": _iso_ts(finished),
                 "config": row.get("config") or {},
                 "summary": row.get("summary") or {},
                 "jurisdictions": [],
