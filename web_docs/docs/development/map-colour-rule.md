@@ -238,6 +238,9 @@ Jev.
   "Public for" or "Public against" for a meeting passage, in the same stance colours as the left card's position chip.
   It changes as Previous and Next step through the quotes. A question, a split meeting, a vote or a quote with no
   recorded side gets no chip; we never guess a side (`cardSide`).
+- **The Question menu keeps its words** (owner, 2026-12-12, #3351: "The question does not fit on the screen"). A dropdown
+  can't wrap, so the question keeps at least 22rem (or the whole row when narrower). When the Question and Compare menus
+  don't both fit, Compare moves to the next line (`ReadsMenus`).
 - **The ⓘ is four plain sentences** (owner, 2026-12-11, #3194: the earlier eight-sentence version was "too much and
   complicated for regular people"). It says how many meetings we listened to here, what a colour means for the question
   shown (and that a lighter colour means fewer than 5 meetings), how the other places are shaded, and that every quote is
