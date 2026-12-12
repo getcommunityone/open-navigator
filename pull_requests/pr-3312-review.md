@@ -58,3 +58,12 @@ None from automated heuristics.
 ## Verdict
 
 **approve**
+
+## Coordinator review
+
+- Free and deterministic (no AI). The new fields are conservative: no_opposition is never set from silence alone, and a spoken tally must sit next to a result word. Known answers come from three real transcripts (5-2, voice vote, 6-0). No fabricated values (CLAUDE.md).
+- The schema change is additive (ADD COLUMN IF NOT EXISTS, nullable). Nothing is deleted. The ODCS contract and the meeting_vote mart contract are updated together. Docs updated.
+- Officials only; fixtures have names removed.
+- 31 extract tests (69 with episodes) and the contract tests pass locally.
+
+Verdict: **approve**. No blocking findings.
