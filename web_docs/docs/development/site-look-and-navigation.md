@@ -134,6 +134,21 @@ on what is selected national or state". Every row of the numbers card stays (#26
   both ways on the question shown, with the map's swatches. Its rule and its numbers are in
   [Map colour rule, #3179](map-colour-rule.md#the-left-columns-sides-row-3179-2026-12-11).
 
+## Decision (11 Dec 2026, #3316): "What happens next" lists only what is still ahead
+
+Owner, 11 Dec 2026: "only upcoming things should appear in what happens next - unpast bills - past bills should show in
+section above on left." Every row of the numbers card stays (#2630); only the grouping changes. `HomeKpiRows` (and the phone
+strip) now draw two groups, "So far" first, directly under the meeting counts, then "What happens next".
+
+- **What happens next** (still ahead): Coming up (meetings ahead); State bills pending (`pending_bills.total` from the
+  topic's upcoming read); Ballot measures ahead (`counts.upcoming` of the ballot-measures read).
+- **So far** (already happened): Votes; State bills passed and failed (`steps.bills.by_status.enacted` and `.failed` of the
+  outcomes read, shown as "3 · 2"; pending and passed-one-chamber bills stay ahead); Past ballot measures with their result
+  (`counts.passed` and `counts.failed`, "1 · 1"; a measure whose result isn't loaded is named in the row's sentence, not
+  counted); News; Data center sites or Cameras.
+- A count the API doesn't serve (no bill status, no ballot counts) shows "—", never a guess. Rows link where they linked
+  before. Helpers: `pastBills`, `pastMeasures`, `upcomingMeasures` in `web_app/src/utils/homeOutcomes.ts`.
+
 ## Decision (10 Dec 2026, #3134): no Meetings row in "What happens next"
 
 With the meeting count at the top of the left panel (#3107), the Meetings row under it said the same number again. The owner

@@ -9,7 +9,7 @@ import { ballotCardLine, newsCardLine, locationKind, locationCardLine } from '..
 import { useTopicUpcoming } from '../../hooks/useTopicUpcoming'
 import { useTopicOutcomes } from '../../hooks/useTopicOutcomes'
 import { upcomingCardLine } from '../../utils/topicUpcoming'
-import { outcomeCardHref, rowIsLink, type OutcomeCard } from '../../utils/homeOutcomes'
+import { outcomeCardHref, rowIsLink, pastBills, pastMeasures, upcomingMeasures, type OutcomeCard } from '../../utils/homeOutcomes'
 import { HOME_CARD_QUERY } from '../../utils/homeWindow'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import { useHoverPlace } from './homePlaceHover'
@@ -114,6 +114,10 @@ function useHomeKpiCards({ topic, subject, stateCode: pageState, city: pageCity,
   const actedOff = !outcomes.isPending && !outcomes.isError && acted?.available === false
   const bills = u?.pending_bills.total ?? null
   const scope = { stateCode, city: dataCenterStory ? city : null }
+  // #3316: the split by status, from what the API already serves (outcomes' bill statuses, the ballot measures' counts).
+  const billsDone = pastBills(billsStep?.available ? billsStep.by_status : null)
+  const ballotAhead = upcomingMeasures(ballot.data?.counts)
+  const ballotDone = pastMeasures(ballot.data?.counts)
 
   const cards: OutcomeCard[] = [
     {
@@ -129,6 +133,7 @@ function useHomeKpiCards({ topic, subject, stateCode: pageState, city: pageCity,
             : upcomingCardLine(u, label),
       screen: 'upcoming',
       lead: true,
+      group: 'next',
     },
     {
       key: 'votes',
@@ -144,10 +149,11 @@ function useHomeKpiCards({ topic, subject, stateCode: pageState, city: pageCity,
             ? 'No recorded votes or delays yet.'
             : `Meetings where a council or board acted on ${subject}.`,
       screen: 'votes',
+      group: 'past',
     },
     {
       key: 'bills',
-      eyebrow: 'State bills',
+      eyebrow: 'State bills pending',
       value: upcoming.isPending || upcoming.isError || billsOff ? null : (bills ?? 0),
       line: upcoming.isPending
         ? 'Loading…'
@@ -159,19 +165,63 @@ function useHomeKpiCards({ topic, subject, stateCode: pageState, city: pageCity,
             ? `No open state bill${stateCode ? ` in ${u?.state ?? stateCode}` : ''} yet.`
             : `Still open in the legislature${stateCode ? ` (${u?.state ?? stateCode})` : ''}.`,
       screen: 'bills',
+      group: 'next',
+    },
+    {
+      // #3316: bills that are over (passed or failed) sit in the block above; "—" when the status counts aren't served.
+      key: 'bills-past',
+      eyebrow: 'State bills passed \u00b7 failed',
+      value: billsDone.value,
+      display: billsDone.display ?? undefined,
+      line: outcomes.isPending
+        ? 'Loading\u2026'
+        : outcomes.isError
+          ? 'Could not be loaded right now. Try again below.'
+          : billsStep && !billsStep.available
+            ? NOT_TRACKED
+            : billsDone.value == null
+              ? 'Bill status is not available here yet.'
+              : `State bills that passed or failed${stateCode ? ` in ${u?.state ?? stateCode}` : ''}.`,
+      screen: 'bills',
+      group: 'past',
     },
     {
       key: 'ballot',
-      eyebrow: 'Ballot measures',
-      value: !stateCode || ballot.isPending || ballot.isError || !ballot.data?.available ? null : ballot.data.total,
+      eyebrow: 'Ballot measures ahead',
+      value: !stateCode || ballot.isPending || ballot.isError || !ballot.data?.available ? null : ballotAhead,
       line: !stateCode
         ? 'Statewide measures are by state. Pick a state to see them.'
         : ballot.isPending
-          ? 'Loading…'
+          ? 'Loading\u2026'
           : ballot.isError
             ? 'Could not be loaded right now. Try again below.'
-            : ballotCardLine(ballot.data, subject, label),
+            : !ballot.data.available || ballot.data.total <= 0
+              ? ballotCardLine(ballot.data, subject, label)
+              : ballotAhead == null
+                ? 'Election dates are not available here yet.'
+                : ballotAhead === 0
+                  ? 'None still ahead; the ones already decided are listed above.'
+                  : `${fmt(ballotAhead)} on the ballot next.`,
       screen: 'ballot',
+      group: 'next',
+    },
+    {
+      // #3316: measures already decided, with their result.
+      key: 'ballot-past',
+      eyebrow: 'Past ballot measures',
+      value: !stateCode || ballot.isPending || ballot.isError || !ballot.data?.available ? null : ballotDone.value,
+      display: !stateCode || ballot.isPending || ballot.isError || !ballot.data?.available ? undefined : (ballotDone.display ?? undefined),
+      line: !stateCode
+        ? 'Statewide measures are by state. Pick a state to see them.'
+        : ballot.isPending
+          ? 'Loading\u2026'
+          : ballot.isError
+            ? 'Could not be loaded right now. Try again below.'
+            : ballotDone.value == null
+              ? 'Results are not available here yet.'
+              : `Passed \u00b7 failed${ballotDone.notLoaded ? `; ${ballotDone.notLoaded} with no result loaded yet` : ''}.`,
+      screen: 'ballot',
+      group: 'past',
     },
     {
       key: 'news',
@@ -179,6 +229,7 @@ function useHomeKpiCards({ topic, subject, stateCode: pageState, city: pageCity,
       value: news.isPending || news.isError ? null : news.data.total,
       line: news.isPending ? 'Loading…' : news.isError ? 'Could not be loaded right now. Try again below.' : newsCardLine(news.data, subject, label),
       screen: 'news',
+      group: 'past',
     },
   ]
 
@@ -194,7 +245,7 @@ function useHomeKpiCards({ topic, subject, stateCode: pageState, city: pageCity,
       value = r.value
       line = r.line
     }
-    cards.push({ key: 'locations', eyebrow, value, line, screen: 'locations' })
+    cards.push({ key: 'locations', eyebrow, value, line, screen: 'locations', group: 'past' })
   }
 
   // A county: the rows have no county figure (its meetings are the count at the top of the panel, #3107).
@@ -202,6 +253,7 @@ function useHomeKpiCards({ topic, subject, stateCode: pageState, city: pageCity,
     const none = 'Not available for a single county.'
     for (const c of cards) {
       c.value = null
+      c.display = undefined
       c.line = none
       c.plain = true
     }
@@ -217,48 +269,54 @@ function useHomeKpiCards({ topic, subject, stateCode: pageState, city: pageCity,
     if (kind === 'sites' && sites.isError) void sites.refetch()
   }
 
-  return { cards, failed: failed && !county, retryFailed, scope, label }
+  const next = cards.filter((c) => c.group === 'next')
+  const past = cards.filter((c) => c.group === 'past')
+  return { cards: [...next, ...past], next, past, failed: failed && !county, retryFailed, scope, label }
 }
 
 export default function HomeOutcomesScroller(props: Props) {
   const { topic } = props
-  const { cards, failed, retryFailed, scope, label } = useHomeKpiCards(props)
+  const { next, past, failed, retryFailed, scope, label } = useHomeKpiCards(props)
   const showLocations = useShowLocations()
+  const renderCard = (c: OutcomeCard) => {
+    const body = (
+      <>
+        <span className="home-outcome-eyebrow">{c.eyebrow}</span>
+        <span className="home-outcome-num" aria-busy={c.value == null || undefined}>
+          {c.value == null ? '\u2014' : (c.display ?? fmt(c.value))}
+        </span>
+        <span className="home-outcome-line">{c.line}</span>
+      </>
+    )
+    const cls = `home-outcome${c.lead ? ' is-lead' : ''}`
+    const href = rowIsLink(c) ? outcomeCardHref(topic, scope, c.screen) : null
+    return (
+      <li key={c.key}>
+        {rowIsLink(c) && c.screen === 'locations' ? (
+          <button type="button" className={`${cls} home-outcome-btn`} onClick={() => showLocations(locationKind(topic) === 'cameras' ? 'cameras' : 'sites')}>
+            {body}
+          </button>
+        ) : href ? (
+          <Link to={href} className={cls}>
+            {body}
+          </Link>
+        ) : (
+          <div className={`${cls} is-plain`}>{body}</div>
+        )}
+      </li>
+    )
+  }
   return (
     <section className={`home-outcomes${props.column ? ' is-column' : ''}`} aria-labelledby="home-outcomes-h">
       <p id="home-outcomes-h" className="home-outcomes-h">
         What happens next · <span className="home-outcomes-scope">{label}</span>
       </p>
-      <ol className="home-outcomes-list">
-        {cards.map((c) => {
-          const body = (
-            <>
-              <span className="home-outcome-eyebrow">{c.eyebrow}</span>
-              <span className="home-outcome-num" aria-busy={c.value == null || undefined}>
-                {c.value == null ? '—' : fmt(c.value)}
-              </span>
-              <span className="home-outcome-line">{c.line}</span>
-            </>
-          )
-          const cls = `home-outcome${c.lead ? ' is-lead' : ''}`
-          const href = rowIsLink(c) ? outcomeCardHref(topic, scope, c.screen) : null
-          return (
-            <li key={c.key}>
-              {rowIsLink(c) && c.screen === 'locations' ? (
-                <button type="button" className={`${cls} home-outcome-btn`} onClick={() => showLocations(locationKind(topic) === 'cameras' ? 'cameras' : 'sites')}>
-                  {body}
-                </button>
-              ) : href ? (
-                <Link to={href} className={cls}>
-                  {body}
-                </Link>
-              ) : (
-                <div className={`${cls} is-plain`}>{body}</div>
-              )}
-            </li>
-          )
-        })}
-      </ol>
+      <ol className="home-outcomes-list">{next.map(renderCard)}</ol>
+      {/* #3316: what already happened sits in its own group; only what is still ahead is "What happens next". */}
+      <p className="home-outcomes-h">
+        So far · <span className="home-outcomes-scope">{label}</span>
+      </p>
+      <ol className="home-outcomes-list">{past.map(renderCard)}</ol>
       {failed && (
         <p className="home-outcomes-h" role="alert">
           Some of these could not be loaded.{' '}
@@ -277,41 +335,47 @@ export default function HomeOutcomesScroller(props: Props) {
  * empty and error words as the strip; each row opens its screen of the story at the same place.
  */
 export function HomeKpiRows(props: Props) {
-  const { cards, failed, retryFailed, scope, label } = useHomeKpiCards(props)
+  const { next, past, failed, retryFailed, scope, label } = useHomeKpiCards(props)
   const showLocations = useShowLocations()
+  const renderRow = (c: OutcomeCard) => {
+    const body = (
+      <>
+        <span className="home-kpi-num" aria-busy={c.value == null || undefined}>{c.value == null ? '\u2014' : (c.display ?? fmt(c.value))}</span>
+        <span className="home-kpi-text">
+          <span className="home-kpi-eyebrow">{c.eyebrow}</span>
+        </span>
+      </>
+    )
+    const href = rowIsLink(c) ? outcomeCardHref(props.topic, scope, c.screen) : null
+    // #2594: the sites row switches the map beside it to its locations layer (no page change); a 0 or "—" row is plain text.
+    if (rowIsLink(c) && c.screen === 'locations')
+      return (
+        <button key={c.key} type="button" className="home-kpi-row home-kpi-btn" title={c.line} onClick={() => showLocations(locationKind(props.topic) === 'cameras' ? 'cameras' : 'sites')}>
+          {body}
+        </button>
+      )
+    return href ? (
+      <Link key={c.key} to={href} className="home-kpi-row" title={c.line}>
+        {body}
+      </Link>
+    ) : (
+      <div key={c.key} className="home-kpi-row is-plain" title={c.line}>
+        {body}
+      </div>
+    )
+  }
   return (
-    <div className={`home-kpi-rows${props.layout === 'grid' ? ' is-grid' : ''}`} data-home-kpis="" aria-label={`What happens next, ${label}`}>
+    <div className={`home-kpi-rows${props.layout === 'grid' ? ' is-grid' : ''}`} data-home-kpis="" aria-label={`So far and what happens next, ${label}`}>
+      {/* #3316: what already happened first (directly under the meeting counts), then only what is still ahead. */}
+      <p className="home-kpi-whose" data-kpi-group="past" data-kpi-whose="">
+        So far · {label}
+      </p>
+      {past.map(renderRow)}
       {/* #3068: the rows are the place the heading names: the state (or nation) at rest, the pointed-at county or state otherwise. */}
-      <p className="home-kpi-whose" data-kpi-whose="">
+      <p className="home-kpi-whose" data-kpi-group="next" data-kpi-whose="">
         What happens next · {label}
       </p>
-      {cards.map((c) => {
-        const body = (
-          <>
-            <span className="home-kpi-num" aria-busy={c.value == null || undefined}>{c.value == null ? '—' : fmt(c.value)}</span>
-            <span className="home-kpi-text">
-              <span className="home-kpi-eyebrow">{c.eyebrow}</span>
-            </span>
-          </>
-        )
-        const href = rowIsLink(c) ? outcomeCardHref(props.topic, scope, c.screen) : null
-        // #2594: the sites row switches the map beside it to its locations layer (no page change); a 0 or "—" row is plain text.
-        if (rowIsLink(c) && c.screen === 'locations')
-          return (
-            <button key={c.key} type="button" className="home-kpi-row home-kpi-btn" title={c.line} onClick={() => showLocations(locationKind(props.topic) === 'cameras' ? 'cameras' : 'sites')}>
-              {body}
-            </button>
-          )
-        return href ? (
-          <Link key={c.key} to={href} className="home-kpi-row" title={c.line}>
-            {body}
-          </Link>
-        ) : (
-          <div key={c.key} className="home-kpi-row is-plain" title={c.line}>
-            {body}
-          </div>
-        )
-      })}
+      {next.map(renderRow)}
       {failed && (
         <button type="button" className="home-kpi-retry" onClick={retryFailed}>
           Some could not be loaded. Try again
