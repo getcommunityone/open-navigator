@@ -9,7 +9,7 @@ You can now **publish your jurisdiction discovery datasets to HuggingFace Hub** 
 ## New Capabilities
 
 ### 1. **HuggingFace Publisher Module**
-- File: [pipeline/huggingface_publisher.py](../pipeline/huggingface_publisher.py)
+- File: pipeline/huggingface_publisher.py
 - Publishes datasets to HuggingFace Hub
 - Supports all discovery data layers (Bronze/Silver/Gold)
 
@@ -30,15 +30,15 @@ python main.py publish-to-hf --dataset all
 ## Files Added/Updated
 
 ### New Files
-- Yes [pipeline/huggingface_publisher.py](../pipeline/huggingface_publisher.py) - HuggingFace publisher (~400 lines)
-- Yes [docs/HUGGINGFACE_PUBLISHING.md](HUGGINGFACE_PUBLISHING.md) - Complete publishing guide
+- Yes pipeline/huggingface_publisher.py - HuggingFace publisher (~400 lines)
+- Yes [docs/HUGGINGFACE_PUBLISHING.md](huggingface-publishing.md) - Complete publishing guide
 
 ### Updated Files
-- Yes [requirements.txt](../requirements.txt) - Added `datasets>=2.16.0` and `huggingface-hub>=0.20.0`
-- Yes [config/settings.py](../config/settings.py) - Added `huggingface_token`, `hf_organization`, `hf_dataset_prefix`
-- Yes [.env.example](../.env.example) - Added HuggingFace configuration
-- Yes [main.py](../main.py) - Added `publish-to-hf` CLI command
-- Yes [README.md](../README.md) - Added HuggingFace publishing section
+- Yes [requirements.txt](https://github.com/getcommunityone/open-navigator/blob/main/requirements.txt) - Added `datasets>=2.16.0` and `huggingface-hub>=0.20.0`
+- Yes [config/settings.py](https://github.com/getcommunityone/open-navigator/blob/main/packages/core/config/settings.py) - Added `huggingface_token`, `hf_organization`, `hf_dataset_prefix`
+- Yes [.env.example](https://github.com/getcommunityone/open-navigator/blob/main/.env.example) - Added HuggingFace configuration
+- Yes [main.py](https://github.com/getcommunityone/open-navigator/blob/main/main.py) - Added `publish-to-hf` CLI command
+- Yes [README.md](https://github.com/getcommunityone/open-navigator/blob/main/README.md) - Added HuggingFace publishing section
 
 ---
 
@@ -220,7 +220,7 @@ No **Never Publish:**
 
 ## Documentation
 
-Complete guide: [HUGGINGFACE_PUBLISHING.md](HUGGINGFACE_PUBLISHING.md)
+Complete guide: [HUGGINGFACE_PUBLISHING.md](huggingface-publishing.md)
 
 Covers:
 - Detailed setup instructions

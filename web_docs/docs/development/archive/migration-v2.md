@@ -37,19 +37,19 @@ Successfully refactored the **Jurisdiction Discovery System** to use a **sustain
 ## Files Updated
 
 ### Core Discovery Module
-- Yes [discovery/url_discovery_agent.py](../discovery/url_discovery_agent.py) - Complete rewrite with pattern matching
-- Yes [discovery/discovery_pipeline.py](../discovery/discovery_pipeline.py) - Updated to pass GSA data
-- Yes [config/settings.py](../config/settings.py) - Removed API key configs
-- Yes [.env.example](../.env.example) - Removed API key placeholders
+- Yes [discovery/url_discovery_agent.py](https://github.com/getcommunityone/open-navigator/blob/main/packages/scrapers/src/scrapers/discovery/url_discovery_agent.py) - Complete rewrite with pattern matching
+- Yes discovery/discovery_pipeline.py - Updated to pass GSA data
+- Yes [config/settings.py](https://github.com/getcommunityone/open-navigator/blob/main/packages/core/config/settings.py) - Removed API key configs
+- Yes [.env.example](https://github.com/getcommunityone/open-navigator/blob/main/.env.example) - Removed API key placeholders
 
 ### Documentation
-- Yes [docs/JURISDICTION_DISCOVERY.md](JURISDICTION_DISCOVERY.md) - Updated approach documentation
-- Yes [docs/JURISDICTION_DISCOVERY_SETUP.md](JURISDICTION_DISCOVERY_SETUP.md) - Simplified setup guide
-- Yes [docs/JURISDICTION_DISCOVERY_DEPLOYMENT.md](JURISDICTION_DISCOVERY_DEPLOYMENT.md) - Updated deployment options
-- Yes [README.md](../README.md) - Updated features section
+- Yes [docs/JURISDICTION_DISCOVERY.md](../../data-sources/jurisdiction-discovery.md) - Updated approach documentation
+- Yes [docs/JURISDICTION_DISCOVERY_SETUP.md](../../guides/jurisdiction-setup.md) - Simplified setup guide
+- Yes [docs/JURISDICTION_DISCOVERY_DEPLOYMENT.md](../../deployment/jurisdiction-discovery.md) - Updated deployment options
+- Yes [README.md](https://github.com/getcommunityone/open-navigator/blob/main/README.md) - Updated features section
 
 ### Notebooks
-- Yes [notebooks/Jurisdiction_Discovery.py](../notebooks/Jurisdiction_Discovery.py) - Removed API references
+- Yes [notebooks/Jurisdiction_Discovery.py](https://github.com/getcommunityone/open-navigator/blob/main/scripts/notebooks/Jurisdiction_Discovery.py) - Removed API references
 
 ### Removed
 - `discovery/mlflow_discovery_agent.py` - No longer needed
@@ -228,10 +228,10 @@ python main.py discovery-stats
 
 ## Documentation
 
-- **Setup Guide**: [JURISDICTION_DISCOVERY_SETUP.md](JURISDICTION_DISCOVERY_SETUP.md)
-- **Deployment Options**: [JURISDICTION_DISCOVERY_DEPLOYMENT.md](JURISDICTION_DISCOVERY_DEPLOYMENT.md)
-- **Technical Details**: [JURISDICTION_DISCOVERY.md](JURISDICTION_DISCOVERY.md)
-- **Changelog**: [CHANGELOG_DISCOVERY_V2.md](CHANGELOG_DISCOVERY_V2.md)
+- **Setup Guide**: [JURISDICTION_DISCOVERY_SETUP.md](../../guides/jurisdiction-setup.md)
+- **Deployment Options**: [JURISDICTION_DISCOVERY_DEPLOYMENT.md](../../deployment/jurisdiction-discovery.md)
+- **Technical Details**: [JURISDICTION_DISCOVERY.md](../../data-sources/jurisdiction-discovery.md)
+- **Changelog**: CHANGELOG_DISCOVERY_V2.md
 
 ---
 
@@ -266,4 +266,4 @@ Yes **Future-proof implementation**
 
 ---
 
-**Questions?** See [JURISDICTION_DISCOVERY_SETUP.md](JURISDICTION_DISCOVERY_SETUP.md) for detailed instructions.
+**Questions?** See [JURISDICTION_DISCOVERY_SETUP.md](../../guides/jurisdiction-setup.md) for detailed instructions.

@@ -151,7 +151,7 @@ print(f"High-revenue NY health orgs: {len(ny_health):,}")
 
 ### Install Utility
 
-The HuggingFace query utility is already created at [`frontend/src/utils/huggingface.ts`](../../frontend/src/utils/huggingface.ts).
+The HuggingFace query utility is already created at [`frontend/src/utils/huggingface.ts`](https://github.com/getcommunityone/open-navigator/blob/main/web_app/src/utils/huggingface.ts).
 
 ### Basic Usage
 
@@ -251,7 +251,7 @@ function NonprofitList() {
 
 ### Update Nonprofits Page
 
-Edit [`frontend/src/pages/Nonprofits.tsx`](../../frontend/src/pages/Nonprofits.tsx):
+Edit [`frontend/src/pages/Nonprofits.tsx`](https://github.com/getcommunityone/open-navigator/blob/main/web_app/src/pages/Nonprofits.tsx):
 
 ```typescript
 import { useQuery } from '@tanstack/react-query';

@@ -25,7 +25,7 @@ This guide documents the enterprise technology platforms and programs that suppo
 
 **Files:**
 - See [Nonprofit & Philanthropy](/docs/data-sources/citations#nonprofit--philanthropy) section
-- ERD: [Data Model](/data-sources/data-model-erd)
+- ERD: [Data Model](../data-sources/data-model-erd.md)
 
 **Resources:**
 - GitHub: https://github.com/microsoft/Industry-Accelerator-Nonprofit

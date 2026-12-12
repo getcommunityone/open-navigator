@@ -271,8 +271,8 @@ Results: Mixed results from all education-related entities
 ## Documentation
 
 For more details, see:
-- [Bronze to Production Merge](bronze-to-production-merge.md)
-- [Policy Analysis Prompt](../../prompts/policy_analysis.md)
+- [Bronze to Production Merge](../bronze-to-production-merge.md)
+- [Policy Analysis Prompt](https://github.com/getcommunityone/open-navigator/blob/main/prompts/policy_analysis.md)
 - [Search API Documentation](http://localhost:8001/docs)
 
 ---

@@ -347,6 +347,6 @@ Build search index for fast contact lookup:
 
 ## **Related Documentation**
 
-- [Meetings Gold Tables](website/docs/data-sources/meetings.md)
-- [Upload to HuggingFace](docs/HUGGINGFACE_DATASETS.md)
-- [API Integration](website/docs/integrations/)
+- [Meetings Gold Tables](../data-sources/meeting-data.md)
+- [Upload to HuggingFace](../data-sources/huggingface-datasets.md)
+- API Integration
