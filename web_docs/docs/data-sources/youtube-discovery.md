@@ -48,6 +48,21 @@ video under whichever town it was refreshing, and its upsert overwrote `jurisdic
   - Three channels got a channel-wide default because the whole channel was filed under the wrong place: `Union` → Carroll County, MD (plus per-video rows to the eight towns it names), `Clayton` → Clayton County, GA, and `hptv15` → Highland Park, NJ.
   - Four non-government channels are served with no place (empty default).
   - Angels Camp's videos were false alarms and stay where they are; AbingtonTownship's channel link still needs checking.
+- **Another state's government under a same-named Alabama place (#3008, 2026-12-12).** The Alabama data center
+  readings found channels of same-named counties in other states filed under Alabama. The seed now files them under
+  their real county: Jackson County, Michigan (the #526 row had the county right and the state wrong), Montgomery
+  County, Indiana, Douglas County, Georgia and Coffee County, Tennessee, each with caption counts as evidence (for
+  example Michigan 1,674 times and Alabama 24 times). The Houston County Commission channel gets a channel-wide row,
+  so its six videos filed under Midland City go back to Houston County. The 49 Tennessee Valley Authority board and
+  listening-session videos on the Scottsboro channel are a federal body's, not the city's: they are left unfiled
+  (state TN, or AL when the title names an Alabama place).
+  - The test `assert_recording_not_named_for_another_state` keeps this from coming back. It fails when a served data
+    center recording filed in a checked state names another state at least 3 times and 3 times as often as its own
+    (the unit builder's `other_state` rule). Only Alabama is checked (var `other_state_check_states`): elsewhere the
+    rule still flags places named after a state, such as Delaware County, Indiana, and those 83 flags are reviewed in
+    #3329 before their states join the check.
+  - The served tables take the seed through `event_youtube_with_jurisdiction`, so a rebuild of bronze can't bring the
+    old filing back. The run-operation only writes the same answer back into bronze and the append-only marts.
 
 ## YOUR QUESTION
 
