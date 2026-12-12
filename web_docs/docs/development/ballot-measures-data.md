@@ -41,8 +41,9 @@ Distinct staging states equal distinct `StateName` values (31).
   (`state_code`, `election_year`, `measure_title`, `ballot_label`). The raw rows repeat once per
   NCSL topic, so topics are collapsed into `ncsl_topics text[]`. `passed` is NULL while there is
   no result. `ballot_status` (`passed`, `failed`, `upcoming`, `result_not_loaded`) says why;
-  `is_upcoming` is `ballot_status = 'upcoming'`. `source_scraped_at` is the bronze `scraped_at`
-  of the export (freshness; NULL is never filled in). `yes_share` is a 0-1 fraction.
+  `is_upcoming` is `ballot_status = 'upcoming'`. `source_scraped_at` is when the export was
+  scraped: the UTC stamp in its file name (`ballot_measures_20260524T190605Z.csv` → 2026-05-24 19:06 UTC),
+  else the bronze `scraped_at`. The load time alone would say 2026-12-02 for a May export. `yes_share` is a 0-1 fraction.
   `election_date` is derived only for General elections (first Tuesday after the first Monday
   in November). American Samoa is dropped because it has no `jurisdictions` row (FK).
 - `ballot_measure_topic_link`: curated topic to measure, matched on the `curated_topics` seed

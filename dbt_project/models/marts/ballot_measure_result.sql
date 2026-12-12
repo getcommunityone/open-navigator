@@ -29,8 +29,8 @@ RESULT : passed = PassFailCalculation (Pass/Fail), NULL when undecided.
          upcoming only when there is no result AND (election_date >= current_date, or
          no date and election_year >= the current year). A past measure with no result
          is result_not_loaded, never upcoming. is_upcoming = (ballot_status = 'upcoming').
-         source_scraped_at = bronze scraped_at of the NCSL export (freshness; the
-         snapshot is from 2026-05-24 until the export is re-scraped).
+         source_scraped_at = when the NCSL export was scraped: the UTC stamp in the CSV
+         file name, else bronze scraped_at (the load time, which can be months later).
 DATE   : election_date is derived only for General elections (first Tuesday after
          the first Monday in November); NULL for primaries/specials (not in source).
 Not a dim_/fact_ model; the older ballot_measures / fct_ballot_measures_civic marts
@@ -63,7 +63,12 @@ collapsed as (
         bool_or(lower(outcome) = 'fail')                    as any_fail,
         max(yes_percent)                                    as yes_share,
         max(source_url)                                     as source_url,
-        max(scraped_at)                                     as source_scraped_at
+        -- the export's own scrape time from its file name (ballot_measures_20260524T190605Z.csv), else the load time
+        max(coalesce(
+            to_timestamp(substring(source_csv_path from '(\d{8}T\d{6})Z'), 'YYYYMMDD"T"HH24MISS')::timestamp
+                at time zone 'UTC',
+            scraped_at
+        ))                                                  as source_scraped_at
     from src
     group by state_code, election_year::integer, measure_title, coalesce(ballot_label, '')
 ),

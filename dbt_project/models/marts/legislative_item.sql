@@ -129,7 +129,9 @@ ballot_items as (
         r.measure_summary                                        as summary,
         m.status,
         case when r.passed is not null then 'passed: ' || r.passed::text
-             when r.is_upcoming then 'upcoming' end              as status_raw,
+             when r.is_upcoming then 'upcoming'
+             -- #2172: a past measure whose result isn't loaded has no status (null, never 'qualified'); say why here
+             when r.passed is null and r.is_upcoming is not true then 'result_not_loaded' end as status_raw,
         null::date                                               as introduced_date,
         case when r.passed is not null then r.election_date end  as final_action_date,
         null::date                                               as effective_date,
