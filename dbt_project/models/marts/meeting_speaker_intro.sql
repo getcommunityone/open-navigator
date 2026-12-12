@@ -109,7 +109,8 @@ classified as (
             m.jurisdiction_type = 'school_district'
             or coalesce(m.jurisdiction_name, '') ~* '(school|\misd\M|\musd\M|board\s+of\s+ed)'
             or coalesce(m.event_title, '') ~* ('(schools?\s+board|school\s+district|school\s+committee|board\s+of\s+ed'
-                || '|\mboe\M|\musd\M|\misd\M|board\s+of\s+trustees.*school|student)'),
+                || '|\mboe\M|\musd\M|\misd\M|board\s+of\s+trustees.*school|student)')
+            or i.video_id in (select video_id from {{ ref('int_school_board_recording') }}),  -- #3011, the shared rule
             false
         ) as is_school_board,
         exists (select 1 from given_name as g where g.given_name = i.name_tokens[1]) as is_given_name

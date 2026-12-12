@@ -1,0 +1,27 @@
+version: 2
+
+models:
+  - name: int_school_board_recording
+    description: >
+      School board recordings (#3011), the one rule the data center, topic and comment marts read to hold them out
+      (AGENTS.md, minors and students). One row per video_id that is a school board recording (YouTube id, or
+      'openpublica:' || meeting_id). A recording matches by the government's name, by its title (school board wording or
+      a district acronym), or, for a bare "Board Meeting" title, by sharing a channel with 2 or more recordings caught
+      by name or title. Internal, never published to public.
+    columns:
+      - name: video_id
+        description: "The recording (grain, primary key)."
+        data_tests: [unique, not_null]
+      - name: title
+        description: "The recording's title as the source wrote it."
+      - name: jurisdiction_name
+        description: "The government it is filed under."
+      - name: channel_id
+        description: "YouTube channel, null for Open Publica."
+      - name: matched_by
+        description: "Which rule caught it: name, title or channel."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['name', 'title', 'channel']
