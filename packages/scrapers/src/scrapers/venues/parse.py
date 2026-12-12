@@ -65,7 +65,7 @@ def parse_jsonld_events(html: str, base_url: str) -> list[ParsedEvent]:
             start = str(node["startDate"])
             has_time = "T" in start
             try:
-                dt = datetime.fromisoformat(start.replace("Z", "+00:00"))
+                dt = datetime.fromisoformat(start.removesuffix("Z"))
             except ValueError:
                 continue
             offers = node.get("offers")

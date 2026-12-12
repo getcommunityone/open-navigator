@@ -7,6 +7,7 @@ adds the one rule specific to venues: a ticket seller is never requested. The ti
 
 from __future__ import annotations
 
+from typing import Self
 from urllib.parse import urlsplit
 
 import httpx
@@ -76,7 +77,7 @@ class VenueFetcher:
     async def aclose(self) -> None:
         await self._polite.aclose()
 
-    async def __aenter__(self) -> VenueFetcher:
+    async def __aenter__(self) -> Self:
         return self
 
     async def __aexit__(self, *exc: object) -> None:
