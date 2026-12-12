@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { createPortal } from 'react-dom'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
 import { positionChipColors } from '../stance/quoteCardUtils'
+import type { MeetingLinks } from './meetingPopupLinks'
 
 /**
  * #3197 (owner, 11 Dec 2026: "simple controls to go next back through meetings and put volume indicator there not on
@@ -17,6 +19,11 @@ import { positionChipColors } from '../stance/quoteCardUtils'
  * #3295 (owner: "include an indicator if the comment is for or against at state on national and county on state"): the
  * card names the side of the quote shown, in the same stance colours as the left card's position chip. Only a recorded
  * for or against gets a chip; a question, a split meeting, a vote or no side gets none, so no side is ever guessed.
+ *
+ * #3399 (owner, 2026-12-12: "not showing the left-hand meeting as an overlay popup, it is too far down"): the hovered
+ * meeting (video preview, quote, speaker and position, place and date) now opens in this same card as an overlay popup
+ * beside the pointer, with Summary, Transcript and Watch video buttons. The left column keeps only the numbers card.
+ * On a phone the same content is a bottom sheet (`sheet`).
  */
 
 /** The sound choice for the map cards, shared by the national and drilled maps for the visit. */
@@ -79,18 +86,38 @@ export const CARD_GAP = 10
  * Where the card goes, in pixels inside the map's frame: beside the pointer (right of it and below it), flipped to the
  * left of it near the right edge and above it near the bottom, and kept inside the frame.
  */
-export function cardPosition(point: Point, frame: { width: number; height: number }, card: { width: number; height: number }): { left: number; top: number; flipX: boolean; flipY: boolean } {
-  const flipX = point.x + CARD_GAP + card.width > frame.width && point.x - CARD_GAP - card.width >= 0
-  const flipY = point.y + CARD_GAP + card.height > frame.height && point.y - CARD_GAP - card.height >= 0
-  const rawLeft = flipX ? point.x - CARD_GAP - card.width : point.x + CARD_GAP
-  const rawTop = flipY ? point.y - CARD_GAP - card.height : point.y + CARD_GAP
+export function cardPosition(
+  point: Point,
+  frame: { width: number; height: number },
+  card: { width: number; height: number },
+  opts: { gap?: number; minX?: number; minY?: number } = {},
+): { left: number; top: number; flipX: boolean; flipY: boolean } {
+  const gap = opts.gap ?? CARD_GAP
+  const minX = opts.minX ?? 0
+  const minY = opts.minY ?? 0
+  const flipX = point.x + gap + card.width > frame.width && point.x - gap - card.width >= minX
+  const flipY = point.y + gap + card.height > frame.height && point.y - gap - card.height >= minY
+  const rawLeft = flipX ? point.x - gap - card.width : point.x + gap
+  const rawTop = flipY ? point.y - gap - card.height : point.y + gap
   return {
-    left: Math.max(0, Math.min(frame.width - card.width, rawLeft)),
-    top: Math.max(0, Math.min(frame.height - card.height, rawTop)),
+    left: Math.max(minX, Math.min(frame.width - card.width, rawLeft)),
+    top: Math.max(minY, Math.min(frame.height - card.height, rawTop)),
     flipX,
     flipY,
   }
 }
+
+/**
+ * #3399: the room the popup may use, in screen pixels: the whole visible window less a margin. The popup is drawn in the
+ * page body, not inside the map, so the map's own box, its overflow and the lines above it never clip or cover it.
+ */
+export const POPUP_MARGIN = 8
+export function visibleRoom(viewport: { width: number; height: number }): { minX: number; minY: number; maxX: number; maxY: number } {
+  return { minX: POPUP_MARGIN, minY: POPUP_MARGIN, maxX: viewport.width - POPUP_MARGIN, maxY: viewport.height - POPUP_MARGIN }
+}
+
+/** The popup's gap from the pointer: wider than the small card's, so the pointer and the place under it stay clear. */
+export const POPUP_GAP = 18
 
 /** The pointer's position inside `wrap`, in pixels. */
 export function pointInWrap(wrap: HTMLElement, clientX: number, clientY: number): Point {
@@ -180,10 +207,53 @@ interface Props {
   sideSource?: 'speaker' | 'meeting'
   /** #3308: the county's plain reading, one line under the place name. When set the card shows even with no quotes. */
   reading?: string | null
+  /** #3399: the hovered meeting's card (video, quote, place, date) and where its buttons go; when set the card is the popup. */
+  meeting?: { card: ReactNode; links: MeetingLinks } | null
+  /** #3399: a phone's bottom sheet instead of a card beside the pointer (no hover on a phone). */
+  sheet?: boolean
+  /** The sheet's close (a tap on ✕). */
+  onClose?: () => void
 }
 
-export default function MapQuoteControls({ wrapRef, anchor, step, total, onStep, sound, onSound, showSound, placeName, noun = 'quote', onHold, drillLabel = null, onDrill, side = null, sideSource = 'speaker', reading = null }: Props) {
+/** #3399: Summary, Transcript and Watch video, as labelled buttons; one with no page to open is disabled and says why. */
+export function MeetingButtons({ links }: { links: MeetingLinks }) {
+  const items: { key: 'summary' | 'transcript' | 'watch'; label: string; href: string | null; icon: string }[] = [
+    { key: 'summary', label: 'Summary', href: links.summary, icon: '☰' },
+    { key: 'transcript', label: 'Transcript', href: links.transcript, icon: '❝' },
+    { key: 'watch', label: 'Watch video', href: links.watch, icon: '▶' },
+  ]
+  const missing = items.filter((i) => !i.href)
+  return (
+    <div className="map-meeting-actions" data-meeting-actions="">
+      <div className="map-meeting-buttons">
+        {items.map((i) =>
+          i.href ? (
+            <a key={i.key} className="map-meeting-btn" href={i.href} data-meeting-btn={i.key}>
+              <span aria-hidden="true">{i.icon}</span> {i.label}
+            </a>
+          ) : (
+            <button key={i.key} type="button" className="map-meeting-btn" disabled aria-disabled="true" data-meeting-btn={i.key} title={`${i.label} isn't available: ${NO_PAGE}`}>
+              <span aria-hidden="true">{i.icon}</span> {i.label}
+            </button>
+          ),
+        )}
+      </div>
+      {missing.length ? (
+        <p className="map-meeting-why" data-meeting-why="">
+          {missing.map((i) => i.label).join(' and ')} {missing.length > 1 ? 'are' : 'is'} not available: {NO_PAGE}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
+const NO_PAGE = 'we hold no recording or meeting page for this quote.'
+
+const subscribeNothing = () => () => {}
+
+export default function MapQuoteControls({ wrapRef, anchor, step, total, onStep, sound, onSound, showSound, placeName, noun = 'quote', onHold, drillLabel = null, onDrill, side = null, sideSource = 'speaker', reading = null, meeting = null, sheet = false, onClose }: Props) {
   const cardRef = useRef<HTMLDivElement>(null)
+  const onClient = useSyncExternalStore(subscribeNothing, () => true, () => false)
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null)
   const ax = anchor?.x
   const ay = anchor?.y
@@ -196,29 +266,46 @@ export default function MapQuoteControls({ wrapRef, anchor, step, total, onStep,
       const wrap = wrapRef.current
       const card = cardRef.current
       if (!wrap || !card || ax == null || ay == null) return
+      if (meeting) {
+        // #3399: the popup stays inside what is on screen (the map can run below the fold), flipping beside or above the pointer.
+        const r = wrap.getBoundingClientRect()
+        const room = visibleRoom({ width: document.documentElement.clientWidth, height: window.innerHeight })
+        const p = cardPosition({ x: r.left + ax, y: r.top + ay }, { width: room.maxX, height: room.maxY }, { width: card.offsetWidth, height: card.offsetHeight }, { gap: POPUP_GAP, minX: room.minX, minY: room.minY })
+        setPos({ left: p.left, top: p.top })
+        return
+      }
       const p = cardPosition({ x: ax, y: ay }, { width: wrap.clientWidth, height: wrap.clientHeight }, { width: card.offsetWidth, height: card.offsetHeight })
       setPos({ left: p.left, top: p.top })
     }
     place()
     window.addEventListener('resize', place)
-    return () => window.removeEventListener('resize', place)
-  }, [wrapRef, ax, ay, total, showSound, drillLabel, side, reading])
+    if (meeting) window.addEventListener('scroll', place, true)
+    // #3399: the popup grows when its video and quote load; place it again so its foot is never cut off.
+    const ro = meeting && typeof ResizeObserver !== 'undefined' && cardRef.current ? new ResizeObserver(place) : null
+    if (ro && cardRef.current) ro.observe(cardRef.current)
+    return () => {
+      window.removeEventListener('resize', place)
+      window.removeEventListener('scroll', place, true)
+      ro?.disconnect()
+    }
+  }, [wrapRef, ax, ay, total, showSound, drillLabel, side, reading, meeting, step])
   const shownSide = noun === 'vote' ? null : side
-  if (!many && !showSound && !drillLabel && !shownSide && !reading) return null
+  if (!meeting && !many && !showSound && !drillLabel && !shownSide && !reading) return null
   if (closedKey === openKey) return null
   const shown = Math.min(step, Math.max(0, total - 1))
   const nouns = noun === 'vote' ? 'votes' : 'quotes'
   const prevTitle = `Show the previous ${noun} from ${placeName}`
   const nextTitle = `Show the next ${noun} from ${placeName}`
   const soundTitle = sound ? 'Turn sound off' : 'Turn sound on'
-  return (
+  const node = (
     <div
       ref={cardRef}
-      className="map-quote-controls"
+      className={`map-quote-controls${meeting ? ' map-quote-controls--meeting' : ''}${sheet ? ' map-quote-sheet' : ''}`}
       role="group"
       aria-label={`${noun === 'vote' ? 'Votes' : 'Quotes'} from ${placeName}`}
       data-map-quote-controls=""
-      style={{ left: pos?.left ?? 0, top: pos?.top ?? 0, visibility: pos ? 'visible' : 'hidden' }}
+      data-map-meeting-popup={meeting ? '' : undefined}
+      style={sheet ? undefined : { left: pos?.left ?? 0, top: pos?.top ?? 0, visibility: pos ? 'visible' : 'hidden' }}
       onMouseEnter={onHold}
       onMouseMove={onHold}
     >
@@ -228,6 +315,7 @@ export default function MapQuoteControls({ wrapRef, anchor, step, total, onStep,
         onClick={(e) => {
           e.stopPropagation()
           setClosedKey(openKey)
+          onClose?.()
         }}
         aria-label="Close"
         title="Close this card"
@@ -247,6 +335,7 @@ export default function MapQuoteControls({ wrapRef, anchor, step, total, onStep,
           {drillLabel} <span aria-hidden="true">→</span>
         </button>
       ) : null}
+      {meeting ? <div className="map-meeting-card">{meeting.card}</div> : null}
       {many ? (
         <div className="map-quote-row">
           <button type="button" className="map-card-btn" disabled={shown === 0} onClick={() => onStep(Math.max(0, shown - 1))} aria-label={prevTitle} title={prevTitle}>
@@ -260,11 +349,12 @@ export default function MapQuoteControls({ wrapRef, anchor, step, total, onStep,
           </button>
         </div>
       ) : null}
-      {shownSide ? (
+      {shownSide && (!meeting || sideSource === 'meeting') ? (
         <span className="map-quote-side" data-map-quote-side={shownSide} style={positionChipColors(shownSide)}>
           {cardSideLabel(shownSide, sideSource)}
         </span>
       ) : null}
+      {meeting ? <MeetingButtons links={meeting.links} /> : null}
       {showSound ? (
         <button type="button" className="map-card-btn map-quote-sound" aria-pressed={sound} onClick={onSound} aria-label={soundTitle} title={soundTitle}>
           <span aria-hidden="true">{sound ? '🔊 Sound on' : '🔇 Sound off'}</span>
@@ -272,4 +362,6 @@ export default function MapQuoteControls({ wrapRef, anchor, step, total, onStep,
       ) : null}
     </div>
   )
+  // #3399: the popup and the sheet are drawn in the page body (never on the server), so nothing around the map clips them.
+  return meeting && onClient ? createPortal(node, document.body) : node
 }

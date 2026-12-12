@@ -132,7 +132,7 @@ export default function MeetingSummarySection({
   const text = summary?.text?.trim()
   const showHeadline = !(summary && text) && !!headline
   return (
-    <section className="mt-5" data-testid="meeting-summary" aria-labelledby="meeting-summary-heading">
+    <section id="summary" className="mt-5 scroll-mt-4" data-testid="meeting-summary" aria-labelledby="meeting-summary-heading">
       <h3 id="meeting-summary-heading" className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-gray-900">
         Summary
         {summary && text && <HowCalculated caption={{ method: summaryHowLines(summary).join(' '), basis: null }} />}

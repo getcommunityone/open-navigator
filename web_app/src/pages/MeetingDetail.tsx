@@ -1,3 +1,4 @@
+import { useScrollToHash } from '../hooks/useScrollToHash'
 import { useParams, useSearchParams, useNavigate, useLocation, Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import api from '../lib/api'
@@ -151,6 +152,9 @@ function MeetingDetailBody() {
       return res.data as MeetingDetailData
     },
   })
+
+  // #3399: /meetings/:id#summary and #transcript scroll to those sections once the page has loaded.
+  useScrollToHash(Boolean(data))
 
   if (isLoading) {
     return (

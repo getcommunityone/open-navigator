@@ -106,6 +106,7 @@ import HowCalculated from '../stance/HowCalculated'
 import { readsAreaLine, readsBasis, readsCountyReadings, readsMeasure, readsDrawnKey, readsHeadline, readsPassages, sidesKpi, spokePassages, spokeQuotes, withSpokeControl } from './questionReads'
 import { LAYER_BASE, layerPaint, spokePaint, voteEvidence, type VoteEvidence } from './compareLayers'
 import VoteCard from './VoteCard'
+import { meetingPopupLinks } from './meetingPopupLinks'
 import MapQuoteControls, { cardSide, pointerCardReading, pointInWrap, useCardSound, type Point } from './MapQuoteControls'
 
 const AR = COUNTRY_FRAME[2] / COUNTRY_FRAME[3]
@@ -582,7 +583,8 @@ export default function HomeShapeMap(p: Props) {
   const stateQuote = !touch && hoverCode ? quotes?.get(hoverCode)?.[0] : undefined
   // #2593: the hovered county's own best passage, fetched for that county (its places' top meetings on this reading), after
   // a short pause so a sweep across the map asks only for the county the pointer rests on; cached per county and reading.
-  const hoverCounty = !touch && hover?.kind === 'county' ? hover.id : null
+  // #3399: on a phone with the page's slot a tapped county opens the bottom sheet, so it asks for the county's passages too.
+  const hoverCounty = (!touch || slot) && hover?.kind === 'county' ? hover.id : null
   const [passageCounty, setPassageCounty] = useState<string | null>(null)
   // #3221: the card sits beside where the pointer rested on the county: the pointer's last position, and the position it
   // had when the county was rested on (kept while that county stays the card's).
@@ -638,6 +640,9 @@ export default function HomeShapeMap(p: Props) {
   const [sound, toggleSound] = useCardSound()
   const inlineVideo = keyNav.keyed || prefersStillMedia() ? 'click' : 'autoplay'
   const cardCounts = hoverCode ? cardCountsLine({ name: stateName(hoverCode), subject, meetings: meetings.get(hoverCode) ?? 0, sides: stanceBy.get(hoverCode)?.readingNote ?? null, missing: null, lean: null }) : null
+  // #3399 (owner, 2026-12-12): a county's quote card is an overlay popup beside the pointer (a bottom sheet on a phone), not a
+  // card at the foot of the left column. Only in the page's slot; the card under a map elsewhere stays where it is.
+  const popupOn = Boolean(slot && cardCounty && (countyPassage || readPassage))
   const card = stateQuote ? (
     <QuoteCard className="map-hover-card" compact speakerFirst layout={slot ? 'media-meta-quote' : undefined} counts={cardCounts} inlineVideo={inlineVideo} place={stateQuote.place} date={stateQuote.date} quote={slot ? stateQuote.text : excerptAroundMark(stateQuote.text, MAP_CARD_EXCERPT_CHARS)} side={stateQuote.side} speakerName={stateQuote.speakerName} role={stateQuote.role} item={stateQuote.item} meeting={stateQuote.meeting} stanceNote={stateQuote.stanceNote ?? null} videoId={resolveVideoId(stateQuote.videoId, stateQuote.url)} startSeconds={stateQuote.startSeconds ?? startFromUrl(stateQuote.url)} url={stateQuote.url}>
       {hoverCode && !mapState ? (
@@ -647,12 +652,12 @@ export default function HomeShapeMap(p: Props) {
       ) : null}
     </QuoteCard>
   ) : countyPassage ? (
-    <QuoteCard className="map-hover-card" compact speakerFirst layout={slot ? 'media-meta-quote' : undefined} inlineVideo={inlineVideo} place={[countyPassage.jurisdiction_name ?? countyPassage.city, countyPassage.state_code].filter(Boolean).join(', ')} date={countyPassage.date} quote={slot ? countyPassage.excerpt ?? '' : excerptAroundMark(countyPassage.excerpt ?? '', MAP_CARD_EXCERPT_CHARS)} meeting={countyPassage.title} stanceNote={quoteStanceNote(p.topicSlug, subject, countyPassage.public_stance)} videoId={resolveVideoId(countyPassage.youtube_id ?? countyPassage.video_id, countyPassage.video_url)} startSeconds={countyPassage.start_seconds ?? startFromUrl(countyPassage.video_url)} url={countyPassage.video_url} speakerName={countyPassage.speaker_display_name ?? null} role={countyPassage.speaker_display_name ? countyPassage.speaker_role ?? null : null} sound={sound}>
+    <QuoteCard className="map-hover-card" compact speakerFirst layout={slot && !popupOn ? 'media-meta-quote' : undefined} inlineVideo={inlineVideo} place={[countyPassage.jurisdiction_name ?? countyPassage.city, countyPassage.state_code].filter(Boolean).join(', ')} date={countyPassage.date} quote={slot && !popupOn ? countyPassage.excerpt ?? '' : excerptAroundMark(countyPassage.excerpt ?? '', MAP_CARD_EXCERPT_CHARS)} meeting={countyPassage.title} stanceNote={quoteStanceNote(p.topicSlug, subject, countyPassage.public_stance)} videoId={resolveVideoId(countyPassage.youtube_id ?? countyPassage.video_id, countyPassage.video_url)} startSeconds={countyPassage.start_seconds ?? startFromUrl(countyPassage.video_url)} url={countyPassage.video_url} speakerName={countyPassage.speaker_display_name ?? null} role={countyPassage.speaker_display_name ? countyPassage.speaker_role ?? null : null} sound={sound}>
     </QuoteCard>
   ) : votePassage ? (
     <VoteCard vote={votePassage} place={[votePassage.jurisdiction_name, shownState].filter(Boolean).join(', ')} />
   ) : readPassage ? (
-    <QuoteCard className="map-hover-card" compact speakerFirst layout={slot ? 'media-meta-quote' : undefined} inlineVideo={inlineVideo} place={[readPassage.jurisdiction_name, shownState].filter(Boolean).join(', ')} quote={slot ? readPassage.excerpt : excerptAroundMark(readPassage.excerpt, MAP_CARD_EXCERPT_CHARS)} side={readPassage.side} speakerName={readPassage.speaker_display_name} role={readsLayer === 'divergence' ? (readPassage.speaker_group === 'official' ? 'Official' : 'Member of the public') : undefined} videoId={resolveVideoId(readPassage.youtube_id, readPassage.video_url)} startSeconds={readPassage.start_seconds} url={readPassage.video_url} analysisUrl={readPassage.meeting_href} sound={sound}>
+    <QuoteCard className="map-hover-card" compact speakerFirst layout={slot && !popupOn ? 'media-meta-quote' : undefined} inlineVideo={inlineVideo} place={[readPassage.jurisdiction_name, shownState].filter(Boolean).join(', ')} quote={slot && !popupOn ? readPassage.excerpt : excerptAroundMark(readPassage.excerpt, MAP_CARD_EXCERPT_CHARS)} side={readPassage.side} speakerName={readPassage.speaker_display_name} role={readsLayer === 'divergence' ? (readPassage.speaker_group === 'official' ? 'Official' : 'Member of the public') : undefined} videoId={resolveVideoId(readPassage.youtube_id, readPassage.video_url)} startSeconds={readPassage.start_seconds} url={readPassage.video_url} analysisUrl={readPassage.meeting_href} sound={sound}>
     </QuoteCard>
   ) : null
   // #3197 (owner): Previous, Next and sound sit on the map beside the county the card plays, not in the left column. The
@@ -668,8 +673,18 @@ export default function HomeShapeMap(p: Props) {
   // A county with quotes or votes has its quote card; the reading line is only for counties without (owner, 2026-12-11).
   const pillReading = cardCounty && !countyPassage && !readPassage && !votePassage ? pointerCardReading(countyMeetings.get(cardCounty) ?? 0, infoFor({ kind: 'county', id: cardCounty })?.line) : null
   const pillFeat = inSlot && !touch && cardCounty && (countyPassage || readPassage || votePassage || pillReading) ? countyFeats.find((f) => f.id === cardCounty) : undefined
-  const quotePill = pillFeat && cardCounty ? (
+  const popupLinks = countyPassage
+    ? meetingPopupLinks({ url: countyPassage.meeting_url, videoId: countyPassage.video_id, youtubeId: countyPassage.youtube_id, startSeconds: countyPassage.start_seconds ?? startFromUrl(countyPassage.video_url) })
+    : readPassage
+      ? meetingPopupLinks({ videoId: readPassage.video_id, youtubeId: readPassage.youtube_id, url: readPassage.video_url, startSeconds: readPassage.start_seconds })
+      : null
+  const popupMeeting = popupOn && card && popupLinks ? { card, links: popupLinks } : null
+  // #3399: a phone has no hover: a tapped county's meeting opens as a bottom sheet with the same buttons.
+  const sheetOn = Boolean(touch && popupMeeting && cardCounty)
+  const quotePill = (pillFeat || sheetOn) && cardCounty ? (
     <MapQuoteControls
+      meeting={popupMeeting}
+      sheet={sheetOn}
       wrapRef={mapBoxRef}
       anchor={cardAnchor}
       step={step}
@@ -689,7 +704,8 @@ export default function HomeShapeMap(p: Props) {
       }}
     />
   ) : null
-  const quoteCardShown = card && (
+  // #3399: the popup holds the county's quote card, so the column keeps only what is not a county quote (a state's, a vote's).
+  const quoteCardShown = card && !popupMeeting && (
     <div className="map-hover-wrap" onMouseEnter={keepCard} onMouseLeave={hideSoon}>
       {card}
     </div>

@@ -231,6 +231,34 @@ shows" placement in the #3197 decision above; the rest of that decision stands.
 - **Code.** `MapQuoteControls.tsx` (`cardPosition`, `pointInWrap`, `useRestedPlace`), `StoryStatesMap.tsx`,
   `HomeShapeMap.tsx`; tests in `MapQuoteControls.test.tsx`.
 
+## Decision (12 Dec 2026, #3399): the hovered meeting is an overlay popup beside the pointer
+
+The owner: "The mouse-over in state drill-down is not showing the left-hand meeting as an overlay popup. It is too far
+down for people to see it. We also need to make sure they obviously drill down to the meeting summary, transcript and
+video previews." The meeting card sat at the foot of the left column (below the fold on a 1366 by 768 laptop), and the
+only way into the meeting was one small text link. This replaces the #3197 and #3221 placement of the quote card; the
+numbers card rules (#2630) stand.
+
+- **One popup.** Hovering a county on a drilled state, or a state on the national map, opens the meeting in the #3221 hover
+  card itself: the video preview, the quote with its speaker and position chip, the place and date, Previous / Next with
+  "1 of N quotes", the sound button and a close ✕ (#3269). The quote card is no longer in the left column. The numbers card
+  keeps all its KPI rows, and a hover still changes only its reading. A state with meetings but no quote keeps the
+  counts-only card in the column; a county's vote (Official votes layer) keeps its vote card there.
+- **Three labelled buttons.** **Summary** (`/meetings/:id#summary`), **Transcript** (`#transcript`) and **Watch video**
+  (`?t=<seconds>`, the quote's moment). With only a video id they go to `/meetings/video/:videoId`, which keeps the
+  `#anchor` and `?t=` when it forwards to the meeting page. A quote with no recording or meeting page gets the three
+  buttons disabled with the reason in plain words; no link is ever broken. `meetingPopupLinks` builds them.
+- **The meeting page.** `MeetingDetail` has `id="summary"` (the summary section) and `id="transcript"` (the transcript, in
+  `MeetingPlayer`), and scrolls to the hash once the page has loaded (`useScrollToHash`, which waits for the sections that
+  load late).
+- **Always on screen.** The popup's room is the map's box cut to what is on screen, less 8 px (`visibleRoom`). It sits right
+  of and below the pointer, `POPUP_GAP` = 18 px away, flips left or above when it would not fit, and is clamped to the room.
+  The pointer on the popup holds the place (`onHold`), so it can be reached; a click on the county still drills down.
+- **Phones.** No hover, so a tap on a county opens the same card as a bottom sheet (`sheet`) with the same buttons. The
+  national map still drills on a tap (a tap opens that state's counties); its sheet is not in this change.
+- **Code.** `MapQuoteControls.tsx` (`meeting`, `sheet`, `MeetingButtons`, `visibleRoom`), `meetingPopupLinks.ts`,
+  `StoryStatesMap.tsx`, `HomeShapeMap.tsx`, `MeetingDetail.tsx`, `MeetingByVideo.tsx`; tests in `meetingPopup.test.tsx`.
+
 ## Decision (11 Dec 2026, #3275): the line over the map keeps its height
 
 The plain-words line over a topic map (`ReadsSummary`) changes with the place under the pointer. When its height changed
