@@ -327,6 +327,16 @@ owned by another topic (issue 27).
   job fairs that are only announced.
 - **Worked example:** "Approve it, but only with clawbacks" is for incentive and for clawbacks.
 
+**Incentive deals are linked to the topic (owner, 2026-12-12, #3347).** The topic's keywords covered training, job
+fairs and job counts, but three of its four questions are about incentive deals, the ones residents come to oppose. So
+an abatement or incentive meeting was rarely linked to Jobs and workforce and never read for those questions. In
+Alabama, 40 of 68 read jobs meetings had public speakers, but only 3 had a public side on a jobs question. The keywords
+now add tax abatement(s), abatement agreement, tax incentive(s), incentive agreement, incentive package, economic
+development agreement, economic development incentive, megasite, prevailing wage, project labor agreement, clawback and
+payment in lieu of taxes. The two-phrase rule stays. On the 12 Dec warehouse, Alabama 2026 jobs transcripts go from
+88 to 138, and all 2026 from 4,926 to 6,849. "Industrial park" (landscaping and drainage bids) and "industrial
+development board" (board appointments) were tried and left out as mostly noise.
+
 **How often they come up.** Stored transcripts whose text has each sub-question's key words anywhere (SQL, 12-10, on
 `gold.event_documents`). There are 356,702 transcripts: 68,842 since 2025-12-01 and 11,049 from Alabama. These are
 upper limits, not meetings with an item:
