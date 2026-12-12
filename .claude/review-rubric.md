@@ -52,7 +52,7 @@ only, mandatory scans), with this repository's rules from `CLAUDE.md` and `AGENT
 
 | Rule | What to check |
 |---|---|
-| Issue first | Branch `<type>/<issue>-<slug>`; description says `Closes #<issue>`; the issue has Problem, Done when, Contract, Read first (`AGENTS.md`); follow-ups found are their own issues |
+| Issue first | Branch `<type>/<issue>-<slug>`; description says `Closes #<issue>`; the issue has Problem, Done when, Contract, Read first (`AGENTS.md`); follow-ups that are real work are their own issues, under a user story and epic; nits stay in this review file, and a nit filed as a new issue is itself a 🔵 Nit (#3360) |
 | Conventional Commits | `<type>(<scope>): <description>` on every commit; co-author trailer when an agent wrote it |
 | No fabricated data | Scan result above |
 | New Python in `packages/` | Nothing new in `scripts/`; new entry points are `python -m <lib>.<module>` CLIs |

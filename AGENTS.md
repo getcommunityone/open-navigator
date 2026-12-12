@@ -40,9 +40,21 @@ asked.
 
 ## Log what you find, as you go
 
-- **Follow-ups become issues, not notes.** Anything out of scope that you notice (a bug, a missing test, a stale doc)
-  gets its own issue, labelled `action-item`, with the four parts and the evidence. Link it from your PR. Never leave
-  it only in a TODO comment or a line of PR text.
+- **Follow-ups become issues when they are real work, not notes (owner, 2026-12-12, #3360).** A real defect, a missing
+  test for shipped behaviour, a wrong doc or missing work that you notice out of scope gets its own issue, labelled
+  `action-item`, with the four parts and the evidence. Link it from your PR. Never leave it only in a TODO comment or a
+  line of PR text. A nit (wording, style, small polish, a "nice to have") is not an issue: put it under Nits in the
+  PR's `pull_requests/pr-<n>-review.md`. In eight days in December 2026, 825 issues were opened against 688 closed,
+  mostly small follow-ups, and the backlog only grew.
+- **Every new issue sits under the plan.** File it as a sub-issue of the user story it serves, with the Attributes
+  table naming the story and its epic (see "Planned work opens with an Attributes table" above). If no story fits,
+  link the nearest epic and say so in the issue, so triage can place it. Work that no plan holds gets lost.
+- **Potential features go in the quarterly plan, not the open issues.** An owner idea or feature request that isn't
+  scheduled becomes a parked row on the Stories tab of the quarter's plan workbook (`pi4-quarterly-plan-2026-Q4.xlsx`
+  on the CommunityOne SharePoint, then each quarter's successor): key `IDEA-<n>`, `In PI4` = `no`, `Sprint` = `TBD`,
+  and the issue's URL in `GitHub issue`. Once the row is in the workbook, close the issue with a link to the row. When
+  it is scheduled, it becomes a story and the issue is reopened or a new one filed under that story. If you can't write
+  to SharePoint, give the owner the updated workbook and leave the issue open until the row is saved.
 - **Failures become issues.** When CI, a data load or a run fails for a reason your change doesn't fix, open a
   `bug` issue with the failing command, the error line and where it ran. Then carry on with your own work.
 - **Feedback becomes issues.** A reviewer's or user's feedback gets one issue per concrete item (as #137 to #151
