@@ -5,7 +5,7 @@ title: "docs(agents): follow-ups only for real work, every issue under a story, 
 author: jcbowyer
 reviewed_at: 2026-12-12
 reviewer: github-actions
-head_sha: 16fe8c455a3056abe6c981a599292a40f7fca58a
+head_sha: 968b796f1495c30b3ef2926238591d07fa48e25e
 verdict: approve
 ---
 
@@ -24,7 +24,7 @@ Automated review (#648) for PR #3361 on `docs/3360-issue-intake-rules`. Heuristi
 
 ## CI Status
 
-See the PR checks on `16fe8c455a30`.
+See the PR checks on `968b796f1495`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
