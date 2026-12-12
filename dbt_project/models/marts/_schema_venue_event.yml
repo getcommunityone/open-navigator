@@ -1,0 +1,90 @@
+version: 2
+
+# #3380: events on public venues' own calendars. Built into gold; not served in public yet (#3362 wires display).
+
+models:
+  - name: venue_event
+    description: >
+      One row per event at a public venue on a date (PK venue_event_id = md5(venue_id | event_date | normalised
+      title)), read from the venue's own calendar by `python -m scrapers.venues.crawl`. date_inferred is true when the
+      venue prints the date without a year: the year is the next occurrence on or after the fetch date, checked
+      against the printed weekday. A show that dropped off the calendar stays, with on_calendar = false. ticket_url is
+      stored and never fetched. venue_id references the public_venue seed (checked by a test: a seed table has no
+      unique key Postgres could enforce).
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+    columns:
+      - name: venue_event_id
+        description: "Primary key: md5(venue_id || '|' || event_date || '|' || lower title with punctuation collapsed)."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: primary_key
+        data_tests: [unique, not_null]
+      - name: venue_id
+        description: "References public_venue.venue_id."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('public_venue')
+                field: venue_id
+      - name: jurisdiction_id
+        description: "FK -> jurisdictions.jurisdiction_id."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: foreign_key
+            to: ref('jurisdictions')
+            to_columns: [jurisdiction_id]
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: state_code
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: state
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: title
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: performer
+        description: "The headliner as the venue prints it (the title)."
+        data_type: text
+      - name: event_date
+        data_type: date
+        constraints:
+          - type: not_null
+      - name: date_inferred
+        data_type: boolean
+        constraints:
+          - type: not_null
+      - name: gates_time
+        data_type: time
+      - name: start_time
+        data_type: time
+      - name: ticket_url
+        data_type: text
+      - name: ticket_vendor
+        data_type: text
+      - name: source_url
+        data_type: text
+      - name: first_seen_at
+        data_type: timestamp
+      - name: last_seen_at
+        data_type: timestamp
+      - name: on_calendar
+        description: "True when the event was on the venue's latest fetched calendar."
+        data_type: boolean
