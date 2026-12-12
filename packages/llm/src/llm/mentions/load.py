@@ -41,8 +41,18 @@ CREATE TABLE IF NOT EXISTS {TABLE} (
 )
 """
 COLS = (
-    "video_id", "transcript_id", "turn_id", "start_seconds", "mention_kind", "mention_norm", "mention_text",
-    "matched_id", "matched_text", "match_method", "score", "extracted_at",
+    "video_id",
+    "transcript_id",
+    "turn_id",
+    "start_seconds",
+    "mention_kind",
+    "mention_norm",
+    "mention_text",
+    "matched_id",
+    "matched_text",
+    "match_method",
+    "score",
+    "extracted_at",
 )
 KEY = ("video_id", "transcript_id", "turn_id", "mention_kind", "mention_norm")
 UPSERT = (
@@ -61,7 +71,11 @@ def rows_from_file(path: Path) -> list[dict[str, Any]]:
             "video_id": doc["video_id"],
             "transcript_id": doc["transcript_id"],
             "extracted_at": doc.get("extracted_at"),
-            **{k: m.get(k) for k in COLS if k not in ("video_id", "transcript_id", "extracted_at")},
+            **{
+                k: m.get(k)
+                for k in COLS
+                if k not in ("video_id", "transcript_id", "extracted_at")
+            },
         }
         for m in doc["mentions"]
     ]
@@ -94,12 +108,16 @@ def write(rows: Iterable[dict[str, Any]], url: str, chunk: int = 2000) -> int:
 
 def main(argv: Sequence[str] | None = None) -> int:
     p = argparse.ArgumentParser(description="Load meeting mentions into bronze (#3264)")
-    p.add_argument("--dir", default=str(DEFAULT_DIR), help="folder of <video_id>/ cache folders")
+    p.add_argument(
+        "--dir", default=str(DEFAULT_DIR), help="folder of <video_id>/ cache folders"
+    )
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--database-url", default="", help="default: the dev target")
     args = p.parse_args(argv)
     rows = collect(Path(args.dir))
-    logger.info("{:,} mentions in {:,} meetings", len(rows), len({r["video_id"] for r in rows}))
+    logger.info(
+        "{:,} mentions in {:,} meetings", len(rows), len({r["video_id"] for r in rows})
+    )
     if args.dry_run or not rows:
         return 0
     from core_lib.db.target_url import resolve_target_database_url

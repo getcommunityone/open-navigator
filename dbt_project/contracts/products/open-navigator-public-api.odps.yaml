@@ -720,6 +720,11 @@ outputPorts:
   contractId: open-navigator-public-meeting_reading_turn
   type: table
   description: The speaker-turn transcript of a meeting Pass 2 read, for the meeting page (#3090).
+- name: meeting_reading_mention
+  version: 1.0.0
+  contractId: open-navigator-public-meeting_reading_mention
+  type: table
+  description: 'What each turn of a Pass 2 read meeting mentions (#3264): places, roads and addresses, named features, organizations and businesses, projects, roster officials and people, found by code (llm.mentions.extract, no model call).'
 - name: topic_place_reading
   version: 1.0.0
   contractId: open-navigator-public-topic_place_reading

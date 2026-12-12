@@ -35,16 +35,51 @@ from llm.mentions.patterns import CAPS_RUN_RE, LEAD_STOP, Span, pattern_spans, t
 DEFAULT_DIR = Path("data/cache/gemini_audio")
 # NER guesses that are common words or not names of anything we want on a place page
 NER_BLOCK = frozenset(
-    "heavenly father god lord planning engineering sustainability madam city co-chairman earth southeast southwest "
-    "northeast northwest city council council member mayor police fire public works finance".split()
+    [
+        "heavenly",
+        "father",
+        "god",
+        "lord",
+        "planning",
+        "engineering",
+        "sustainability",
+        "madam",
+        "city",
+        "co-chairman",
+        "earth",
+        "southeast",
+        "southwest",
+        "northeast",
+        "northwest",
+        "city",
+        "council",
+        "council",
+        "member",
+        "mayor",
+        "police",
+        "fire",
+        "public",
+        "works",
+        "finance",
+    ]
 )
-NER_KINDS = {"GPE": "place", "LOC": "place", "FAC": "place", "ORG": "organization", "PERSON": "person"}
+NER_KINDS = {
+    "GPE": "place",
+    "LOC": "place",
+    "FAC": "place",
+    "ORG": "organization",
+    "PERSON": "person",
+}
 
 
 def latest_transcript(folder: Path) -> Path | None:
     """The transcript the newest passed Pass 2 read used (so turn ids match bronze_meeting_pass2_turn), else the newest
     stored transcript, preferring the caption-snapped one."""
-    for report in sorted(folder.glob("pass2-*-report.json"), key=lambda p: p.name.split("-")[2], reverse=True):
+    for report in sorted(
+        folder.glob("pass2-*-report.json"),
+        key=lambda p: p.name.split("-")[2],
+        reverse=True,
+    ):
         try:
             doc = json.loads(report.read_text(encoding="utf-8"))
         except ValueError:
@@ -53,7 +88,9 @@ def latest_transcript(folder: Path) -> Path | None:
         if doc.get("passed") and name and (folder / name).exists():
             return folder / name
     files = sorted(
-        f for f in folder.glob("transcribe-*.txt") if not f.name.endswith(("-compare.txt", "-poll.txt"))
+        f
+        for f in folder.glob("transcribe-*.txt")
+        if not f.name.endswith(("-compare.txt", "-poll.txt"))
     )
     snapped = [f for f in files if f.name.endswith("-snapped.txt")]
     return (snapped or files or [None])[-1]
@@ -64,9 +101,14 @@ def load_ner() -> Any | None:
     try:
         import spacy
 
-        return spacy.load("en_core_web_sm", disable=["lemmatizer", "tagger", "attribute_ruler", "parser"])
-    except Exception as exc:  # ImportError, or OSError when the model is missing
-        logger.warning("spaCy NER unavailable ({}); gazetteer and pattern mentions only", exc)
+        return spacy.load(
+            "en_core_web_sm",
+            disable=["lemmatizer", "tagger", "attribute_ruler", "parser"],
+        )
+    except (ImportError, OSError) as exc:  # spaCy, or its model, is not installed
+        logger.warning(
+            "spaCy NER unavailable ({}); gazetteer and pattern mentions only", exc
+        )
         return None
 
 
@@ -93,16 +135,29 @@ def _gazetteer_spans(text: str, gz: Gazetteer) -> list[Span]:
                     found = (off, 0.9) if off else None
                 if found and found[0].kind != "official" and strip_title(cand) != cand:
                     found = None  # "President Alexander" is a person, not the town of Alexander
-                if found and j - i == 1 and found[0].kind == "place" and (
-                    found[0].rank < 20_000 or (found[1] < 1.0 and (found[1] < 0.92 or len(cand) < 8))
+                if (
+                    found
+                    and j - i == 1
+                    and found[0].kind == "place"
+                    and (
+                        found[0].rank < 20_000
+                        or (found[1] < 1.0 and (found[1] < 0.92 or len(cand) < 8))
+                    )
                 ):
                     found = None  # a one-word small-town name is too often an ordinary word or surname
                 if found:
                     entry, score = found
                     start = base + len(" ".join(words[:i])) + (1 if i else 0)
                     hit = Span(
-                        start, start + len(cand), cand, entry.kind, "gazetteer", entry.matched_id, entry.text,
-                        round(score, 3), 1,
+                        start,
+                        start + len(cand),
+                        cand,
+                        entry.kind,
+                        "gazetteer",
+                        entry.matched_id,
+                        entry.text,
+                        round(score, 3),
+                        1,
                     )
                     i = j
                     break
@@ -121,22 +176,51 @@ def extract_turn_text(text: str, gz: Gazetteer, nlp: Any | None) -> list[Span]:
             kind = NER_KINDS.get(ent.label_)
             raw = ent.text.strip()
             end_char = ent.end_char
-            while " " in raw and raw.rsplit(" ", 1)[1].lower() in LEAD_STOP:  # "Planning and" -> "Planning"
+            while (
+                " " in raw and raw.rsplit(" ", 1)[1].lower() in LEAD_STOP
+            ):  # "Planning and" -> "Planning"
                 end_char -= len(raw.rsplit(" ", 1)[1]) + 1
                 raw = raw.rsplit(" ", 1)[0]
             if "_" in raw or (kind == "place" and " " not in raw):
                 continue  # a lone NER "place" ("Cozy", "North", "Main") is nearly always an ordinary word
-            if kind is None or len(raw) < 3 or not raw[0].isupper() or any(c.isdigit() for c in raw):
+            if (
+                kind is None
+                or len(raw) < 3
+                or not raw[0].isupper()
+                or any(c.isdigit() for c in raw)
+            ):
                 continue
-            if raw.lower() in LEAD_STOP or norm(raw) in NER_BLOCK or norm(raw).split()[0] in ("madam", "councilmember"):
+            if (
+                raw.lower() in LEAD_STOP
+                or norm(raw) in NER_BLOCK
+                or norm(raw).split()[0] in ("madam", "councilmember")
+            ):
                 continue
-            if kind == "organization" and " " not in raw and not (raw.isupper() and len(raw) >= 2):
+            if (
+                kind == "organization"
+                and " " not in raw
+                and not (raw.isupper() and len(raw) >= 2)
+            ):
                 continue  # a one-word ORG that isn't an acronym ("Hyperscale", "Notice") is noise
             if kind == "person" and " " not in strip_title(raw):
                 continue  # a single name is never kept as a person
-            spans.append(Span(ent.start_char, end_char, text[ent.start_char : end_char], kind, "ner", None, None, 0.6, 9))
+            spans.append(
+                Span(
+                    ent.start_char,
+                    end_char,
+                    text[ent.start_char : end_char],
+                    kind,
+                    "ner",
+                    None,
+                    None,
+                    0.6,
+                    9,
+                )
+            )
     chosen: list[Span] = []
-    for sp in sorted(spans, key=lambda x: (-(x.end - x.start), x.priority, x.start)):  # longest span wins
+    for sp in sorted(
+        spans, key=lambda x: (-(x.end - x.start), x.priority, x.start)
+    ):  # longest span wins
         if not any(_overlaps(sp, c) for c in chosen):
             chosen.append(sp)
     for idx, sp in enumerate(chosen):  # NER saw a person the roster holds: an official
@@ -144,13 +228,22 @@ def extract_turn_text(text: str, gz: Gazetteer, nlp: Any | None) -> list[Span]:
             found = gz.lookup(strip_title(sp.text), ("official",))
             if found:
                 chosen[idx] = Span(
-                    sp.start, sp.end, sp.text, "official", "gazetteer", found[0].matched_id, found[0].text,
-                    round(found[1], 3), 1,
+                    sp.start,
+                    sp.end,
+                    sp.text,
+                    "official",
+                    "gazetteer",
+                    found[0].matched_id,
+                    found[0].text,
+                    round(found[1], 3),
+                    1,
                 )
     return sorted(chosen, key=lambda x: x.start)
 
 
-def extract_transcript(video_id: str, transcript: Path, gz: Gazetteer, nlp: Any | None) -> dict[str, Any]:
+def extract_transcript(
+    video_id: str, transcript: Path, gz: Gazetteer, nlp: Any | None
+) -> dict[str, Any]:
     """The mentions.json document for one stored transcript."""
     from llm.claude.meeting_pass2 import number_turns
     from llm.gemini.audio_extract import parse_turns
@@ -192,7 +285,8 @@ def _meeting_place(conn: Any | None, video_id: str) -> tuple[str | None, str | N
         return None, None
     with conn.cursor() as cur:
         cur.execute(
-            "select jurisdiction_id, state_code from public.meeting_reading where video_id = %s limit 1", (video_id,)
+            "select jurisdiction_id, state_code from public.meeting_reading where video_id = %s limit 1",
+            (video_id,),
         )
         row = cur.fetchone()
     return (row[0], row[1]) if row else (None, None)
@@ -203,11 +297,10 @@ def connect(no_db: bool) -> Any | None:
         return None
     try:
         import psycopg2
-
         from core_lib.db.target_url import resolve_target_database_url
 
         return psycopg2.connect(resolve_target_database_url("dev"))
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - any connection failure falls back to the built-in lists
         logger.warning("no warehouse ({}); using the built-in lists only", exc)
         return None
 
@@ -226,20 +319,31 @@ def run(folders: Sequence[Path], no_db: bool = False) -> int:
             cache[(jid, sc)] = build_gazetteer(conn, sc, jid)
         doc = extract_transcript(folder.name, tfile, cache[(jid, sc)], nlp)
         doc["jurisdiction_id"], doc["state_code"] = jid, sc
-        (folder / "mentions.json").write_text(json.dumps(doc, indent=1, ensure_ascii=False), encoding="utf-8")
+        (folder / "mentions.json").write_text(
+            json.dumps(doc, indent=1, ensure_ascii=False), encoding="utf-8"
+        )
         done += 1
-        logger.success("{}: {:,} mentions in {:,} turns", folder.name, len(doc["mentions"]), doc["turn_count"])
+        logger.success(
+            "{}: {:,} mentions in {:,} turns",
+            folder.name,
+            len(doc["mentions"]),
+            doc["turn_count"],
+        )
     if conn is not None:
         conn.close()
     return done
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    p = argparse.ArgumentParser(description="Extract what each transcript turn mentions (#3264)")
+    p = argparse.ArgumentParser(
+        description="Extract what each transcript turn mentions (#3264)"
+    )
     g = p.add_mutually_exclusive_group(required=True)
     g.add_argument("--video-id")
     g.add_argument("--dir", help="folder of <video_id>/ cache folders")
-    p.add_argument("--base", default=str(DEFAULT_DIR), help="cache folder used with --video-id")
+    p.add_argument(
+        "--base", default=str(DEFAULT_DIR), help="cache folder used with --video-id"
+    )
     p.add_argument("--no-db", action="store_true", help="skip the warehouse gazetteer")
     args = p.parse_args(argv)
     if args.video_id:
