@@ -1,9 +1,14 @@
 import { BOX_COLORS } from '../home/storyColors'
 import { barShare, countsSentence, pickDisplay } from '../../utils/displayFit'
 import { GENERIC_POSITIONS, SPLIT_NOTE, type PositionCounts, type TopicPositions } from '../../utils/topicPositions'
+import { whoWords, type Who } from '../../utils/storyCaption'
 
 const ALL_SIDES_SPLIT_NOTE =
   'Both sides spoke: at those meetings the public or officials took both sides, or disagreed with each other. This is not neutral.'
+/** #2161: under Compare: Officials the counts are voting officials' positions, so the note names them, not the public. */
+const COUNCIL_SPLIT_NOTE = 'Both sides: at those meetings voting officials took both sides, or disagreed with each other. This is not neutral.'
+const SPLIT_NOTE_FOR: Record<Who, string> = { public: SPLIT_NOTE, all: ALL_SIDES_SPLIT_NOTE, council: COUNCIL_SPLIT_NOTE }
+const SILENT_FOR: Record<Exclude<Who, 'public'>, string> = { all: 'Neither took a side', council: 'No official took a side' }
 
 const fmt = (n: number) => n.toLocaleString('en-US')
 const pct = (n: number, of: number) => (of > 0 ? Math.round((n / of) * 100) : 0)
@@ -14,7 +19,10 @@ interface Props {
   /** Exactly the scope the counts are for ("National", "California"). */
   scopeLabel: string
   labelledBy?: string
-  /** True when `counts` combine the public's and officials' readings (v4 `side=all`, #2085). */
+  /** Whose positions `counts` are (#2161): the public, the public and officials (v4 `side=all`), or voting officials
+   *  (`side=council`). The words name that group. */
+  who?: Who
+  /** Older form of `who="all"` (#2085). */
   allSides?: boolean
 }
 
@@ -23,13 +31,14 @@ interface Props {
  * (utils/topicPositions, #1200). One bar per position, sized by its share of the meetings read; every count is a meeting
  * the AI (Jev) read, never a counted speaker. Meetings on record outside the four (not read yet, or a label outside the question, #1201) are said in a line, not drawn.
  */
-export default function TopicPositionsBreakdown({ counts, words, scopeLabel, labelledBy, allSides = false }: Props) {
-  const genericAll = allSides && words === GENERIC_POSITIONS
+export default function TopicPositionsBreakdown({ counts, words, scopeLabel, labelledBy, who: whoProp, allSides = false }: Props) {
+  const who: Who = whoProp ?? (allSides ? 'all' : 'public')
+  const genericAll = who !== 'public' && words === GENERIC_POSITIONS
   const rows = [
     { key: 'against', label: genericAll ? 'Mostly opposed' : words.against, n: counts.against, color: BOX_COLORS.against },
     { key: 'for', label: genericAll ? 'Mostly supported' : words.for, n: counts.for, color: BOX_COLORS.for },
     { key: 'split', label: words.split, n: counts.split, color: BOX_COLORS.neutral },
-    { key: 'silent', label: allSides ? 'Neither took a side' : words.silent, n: counts.silent, color: BOX_COLORS.meetings },
+    { key: 'silent', label: who === 'public' ? words.silent : SILENT_FOR[who], n: counts.silent, color: BOX_COLORS.meetings },
   ]
   // The shared display rule (#1289, applied here by #1290): no zero rows and no percentages; a few meetings read are a
   // sentence, 20 or more sorted count bars.
@@ -44,7 +53,7 @@ export default function TopicPositionsBreakdown({ counts, words, scopeLabel, lab
     <figure className="topic-positions" aria-labelledby={labelledBy}>
       {display.kind === 'empty' ? (
         <p className="stance-nodata" role="status">
-          No recorded positions yet: no meeting {scopeLabel === 'National' ? 'nationally' : `in ${scopeLabel}`} has a reading of {allSides ? "the public's or officials'" : "the public's"} position in these counts.
+          No recorded positions yet: no meeting {scopeLabel === 'National' ? 'nationally' : `in ${scopeLabel}`} has a reading of {whoWords(who).poss} position in these counts.
         </p>
       ) : asSentence ? (
         <p className="stance-fit-lead" data-display="sentence">
@@ -71,7 +80,7 @@ export default function TopicPositionsBreakdown({ counts, words, scopeLabel, lab
       <figcaption className="stance-note">
         {scopeLabel}: {fmt(counts.read)} {counts.read === 1 ? 'meeting' : 'meetings'} read by an AI (each meeting's transcript, never a count of
         speakers){unread ? `; ${fmt(unread)} more on record aren't shown here (not read yet, or read in a label this page can't show)` : ''}. {words.forMeans ? `${words.forMeans}. ` : ''}
-        {allSides ? ALL_SIDES_SPLIT_NOTE : SPLIT_NOTE}
+        {SPLIT_NOTE_FOR[who]}
       </figcaption>
     </figure>
   )

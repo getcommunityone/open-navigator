@@ -549,6 +549,14 @@ available — for positions on each of our topics, and state the conclusion summ
   "Public didn't speak on it" column), the Data Center Story's unit matrix "By who spoke" groups (`sideLabelsFor`), and
   the Overview, which states the same title.
 
+## Decision: the "Who spoke" screen names the group it counts (#2161)
+
+The positions screen of a topic story and its bars (`TopicPositionsBreakdown`) take the same three-way `Who` as the title
+(`whoOf`, #2158) instead of a yes/no "all sides" flag. Under Compare: Officials (`side=council`) they say "voting
+officials" ("Officials in Alabama are divided on data centers.", "12 of 20 meetings where voting officials took a side",
+"No official took a side"), never "the public", because the counts are officials' readings. The words live in
+`utils/positionsScreen.ts` (`positionsHeadline`, `positionsContext`) and are tested for public, all and council.
+
 ## Thresholds and why
 
 | Constant | Value | Why |
