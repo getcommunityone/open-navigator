@@ -48,6 +48,12 @@ video under whichever town it was refreshing, and its upsert overwrote `jurisdic
   - Three channels got a channel-wide default because the whole channel was filed under the wrong place: `Union` → Carroll County, MD (plus per-video rows to the eight towns it names), `Clayton` → Clayton County, GA, and `hptv15` → Highland Park, NJ.
   - Four non-government channels are served with no place (empty default).
   - Angels Camp's videos were false alarms and stay where they are; AbingtonTownship's channel link still needs checking.
+- **A school district's channel under its city (#3379, 2026-12-12).** All 149 videos filed under the
+  City of Dallas came from Dallas ISD's own channel (`UC7N0A6yCMQN-wdAFGSShNZA`, school board and ISD
+  commission meetings). A channel-wide default now files them under
+  `dallas_independent_school_district_4816230`. Known gap (#3381): a transcript whose event comes from
+  LocalView keeps LocalView's place in `event_documents`, so 47 of these transcripts, and about 6,000
+  under earlier overrides, still show the old place until that is fixed.
 - **Another state's government under a same-named Alabama place (#3008, 2026-12-12).** The Alabama data center
   readings found channels of same-named counties in other states filed under Alabama. The seed now files them under
   their real county: Jackson County, Michigan (the #526 row had the county right and the state wrong), Montgomery
