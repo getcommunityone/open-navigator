@@ -42,6 +42,16 @@ Two of the new counts read whole tables: the readings take about 5 s and the tra
 warehouse. The page polls every few seconds while a run is live, so each count is held for two minutes
 (`_cached_counts`). Videos, failures and the YouTube stamps stay uncached.
 
+## Times and zones
+
+Every time the page shows (Last activity, last file, the pace, "stalled" and the ETA) comes from the API as UTC
+ISO text ending in `+00:00` ([#3343](https://github.com/getcommunityone/open-navigator/issues/3343)). The
+warehouse session zone is `America/Chicago`, and the stage stamps (`created_at`, `last_updated`,
+`transcript_download_at`, the analysis stamps) are `timestamp without time zone`, so they hold Chicago wall time.
+The API reads them in the session zone (`SHOW TimeZone`, `_session_tz`) and converts them in `_iso_ts`. Before
+that, they went out with no zone, and an Eastern browser read every stamp as an hour old. Transcripts then showed
+"stalled" with an ETA of months while files were landing every 20 seconds.
+
 ## Local warehouse, 2026-12-09 (national)
 
 - Transcripts: 362,468 held (54,301 YouTube captions, 246,447 LocalView, 61,720 Open Publica). The row had shown
