@@ -90,6 +90,21 @@ Result: 78 items over six topics. Data centers 34 (12 states), guns 13, license 
 pickleball 8, water fluoridation 1 (Bargersville, IN). Water fluoridation in Georgia and data centers in Virginia have
 none; the screen says so and offers the national view (and Virginia's open data center bills).
 
+## Every known meeting portal (12 Dec 2026, #3180)
+
+The nightly crawl now reads every meeting portal we know of (`scrapers.platforms.run --data-center --known-sources`), not
+only Legistar and Granicus, and then reads the agenda text of meetings dated today or later
+(`scrapers.platforms.doctext --upcoming`), so a new agenda is matched to topics the night it is posted.
+
+- First full read, 11 Dec 2026: 1,378 portals in 7.5 hours, 29,837 meetings, 17,347 with an agenda link; meetings from
+  today on in 357 places (15 before).
+- Legistar, IQM2 and Municode Meetings refused the crawler's old User-Agent; after #3253 a re-read on 12 Dec got 70
+  Legistar, 66 IQM2 and 34 Municode portals (3,256 meetings). Portals still failing are tracked in #3237.
+- Agenda text of upcoming meetings: 300 documents read on 12 Dec, text from 222 (74%); the rest are scanned PDFs.
+- Result in `topic_upcoming` (built 12 Dec 2026): 1,329 future items whose agenda names a topic, in 232 places
+  (27 Nov: 78 items over six topics); 65,622 `place_discussed_before` meetings in 94 places, listed but not counted
+  (#3300). Data centers 32 confirmed in 24 places, traffic safety 23 in 19, short-term rentals 10 in 9.
+
 ## What is left out, and why
 
 - **Hearing dates on state bills.** Our OpenStates copy has events but none in the future tied to a topic bill, and it is
