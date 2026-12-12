@@ -132,6 +132,19 @@ counts keep out student events, and school-district passages lose first names.
   mosque, synagogue, temple, faith) shares a sentence with a removed name, the whole passage is withheld, because a
   religion is never tied to a private person. `redact_text` in `api/privacy_redaction.py` runs it for every served
   text field.
+- **School board recordings, one rule (#3011).** The dbt model `int_school_board_recording` (one row per `video_id`,
+  primary key `video_id`) is the single list of recordings that are school board meetings. A recording is on it when
+  the government is a school district or its name says school, ISD, USD or board of education (`matched_by` `name`);
+  when its title says school board, school district, school committee, board of education, BOE, USD, ISD, or a district
+  acronym such as "MPS Board Meeting" (`title`; "BOE" beside "commission", "CRA" or "equalization" is a county Board of
+  Equalization and stays out); or when it is a bare "[Special] [Called] Board Meeting" on a channel with two or more
+  recordings caught by name or title (`channel`), which finds a school board's channel filed under a city or county.
+  `data_center_meeting_mention` (and so `data_center_meeting_lean`, `data_center_meeting_position`,
+  `data_center_public_comment` and `data_center_project_mention`), `data_center_comment`,
+  `data_center_openpublica_comment`, `meeting_speaker_intro` and `int_trending_term__meeting` hold those recordings
+  out. The singular test `assert_school_board_recording_held_out_of_data_center` fails if one reaches a served data
+  center table, and names `EWOsvyEvvg4` and `c1gCPwSRjVM`. The caption wording rule behind the unit readings (#3006)
+  is not scanned in dbt.
 - **Precomputed marts and prod sync (#2030).** `topic_meeting_year`, `topic_place_meeting`, and
   `int_browse_entity_transcripts` (which feeds every browse count mart) anti-join `student_event_video` on their next
   rebuild (incremental/guarded for protected `topic_place_meeting`, never rebuilt from scratch). Outcome example lists
