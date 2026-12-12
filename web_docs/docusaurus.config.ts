@@ -21,6 +21,10 @@ function ensureGtagHeadStubPlugin() {
   }
 }
 
+// #3334: a footer link to a doc page, under the same rule as routeBasePath below. With the deployed base URL
+// (/docs/) the docs are served at the root of the site, so 'docs/intro' became /docs/docs/intro there.
+const docsRoute = (path: string): string => (process.env.DOCUSAURUS_BASE_URL ? '/' : '/docs/') + path;
+
 const config: Config = {
   title: 'CommunityOne Navigator',
   tagline: 'One Map for Every Community',
@@ -223,19 +227,19 @@ const config: Config = {
           items: [
             {
               label: 'Getting Started',
-              to: 'docs/intro',
+              to: docsRoute('intro'),
             },
             {
               label: 'Citations & Data Sources',
-              to: 'docs/data-sources/citations',
+              to: docsRoute('data-sources/citations'),
             },
             {
               label: 'Data Sources',
-              to: 'docs/data-sources/overview',
+              to: docsRoute('data-sources/overview'),
             },
             {
               label: 'For Developers',
-              to: 'docs/for-developers',
+              to: docsRoute('for-developers'),
             },
           ],
         },
@@ -290,15 +294,15 @@ const config: Config = {
           items: [
             {
               label: 'Privacy Policy',
-              to: 'docs/legal/privacy-policy',
+              to: docsRoute('legal/privacy-policy'),
             },
             {
               label: 'Terms of Service',
-              to: 'docs/legal/terms-of-service',
+              to: docsRoute('legal/terms-of-service'),
             },
             {
               label: 'Data Provider Terms',
-              to: 'docs/legal/data-provider-terms',
+              to: docsRoute('legal/data-provider-terms'),
             },
           ],
         },
