@@ -290,6 +290,17 @@ meetings where the public took a side on the question shown: "Meetings we read i
 - **Nothing made up.** Under All questions there is no row (the map draws no side either); while the reads load there is
   none; a place with no meeting read shows "No meetings read in California yet" and "—", never 0.
 - The measure, the source and what isn't read yet stay behind the ⓘ on the line over the map.
+- **The two counts filter the map (owner 2026-12-11, #3307).** On the Comments layer with one question shown, "spoke against"
+  and "spoke for" are buttons (`aria-pressed`). A press sets `?spoke=against|for` (a second press, or the chip's ✕, clears
+  it); the parameter survives a refresh, back and a drill from the national map into a state, and is ignored (not cleared)
+  under All questions, Official votes and Officials vs. public, which have no toggle. A place (a state on the national map, a
+  county on a drilled one) is drawn in that side's full colour when at least one person spoke that way there
+  (`public_speakers_<side> > 0`), every other place plain. It is one flat colour with no ramp: raw speaker counts rank our
+  coverage, so they never shade a place. The key names only those two things, the plain words over the map name the
+  filter ("People spoke against it in 9 Alabama counties."), the hover card steps through only that side's checked quotes
+  from the public, and a short list under the row ("What people who spoke against said": up to five quotes, each with
+  "First L.", the place and a link to our meeting page at the quoted second) says how much it shows ("5 of the 23 quotes we
+  checked · 48 people spoke against"), never implying it is everyone.
 
 
 ## Compare layers on the home topic maps (#3195, 2026-12-11)

@@ -14,9 +14,9 @@
 
 import type { ReadArea, ReadCounts, ReadQuote, TopicQuestionReadings } from '../../api/questionReadings'
 import type { LegendItem } from '../chart/ChartFrame'
-import { DIVERGENCE_COLORS } from './readingKey'
+import { DIVERGENCE_COLORS, readingColor } from './readingKey'
 import { readMeetingHref } from '../../lib/meetingHref'
-import type { SidesKpi } from './questionReads'
+import { sidesKpi, spokeAreaLine, spokeAreas, spokeBasis, spokeHeadline, spokeKey, type SidesKpi, type SpokeSide } from './questionReads'
 import type { StateStance } from './StoryStatesMap'
 
 export type ReadsLayer = 'public' | 'votes' | 'divergence' | 'survey'
@@ -269,7 +269,7 @@ export function divergenceBasis(o: { place: string; subject: string; counts: Par
 // --- One layer's paint ------------------------------------------------------------------------------------------------
 
 export interface LayerPaint {
-  layer: 'votes' | 'divergence'
+  layer: 'votes' | 'divergence' | 'spoke'
   /** Area id (county geoid or state code) -> its colour; an area not here is drawn in the plain base. */
   fills: Map<string, string>
   /** The key: one row per colour drawn, then the plain base where an area is drawn in it. */
@@ -345,6 +345,34 @@ export function layerPaint(
     headline: (place, counts) => divergenceHeadline({ place, subject: o.subject, counts, comparable }),
     basis: (place, counts) => divergenceBasis({ place, subject: o.subject, counts, comparable, questionLabel: d.question_label }),
     kpi: (place, counts) => divergenceKpi(place, counts),
+  }
+}
+
+/**
+ * #3307: the people-who-spoke filter's paint. A place where at least one person spoke on `side` (public_speakers_*) is drawn in
+ * that side's full colour, every other place in the plain base. One flat colour: raw speaker counts rank our coverage, so they
+ * never shade a place. The left column's row stays the Comments row (same counts, same swatches).
+ */
+export function spokePaint(
+  d: TopicQuestionReadings | null | undefined,
+  side: SpokeSide,
+  o: { subject: string; restrict: boolean; baseIds?: readonly string[]; base?: string },
+): LayerPaint | null {
+  if (!d?.available || d.sides_comparable !== true) return null
+  const base = o.base ?? LAYER_BASE
+  const color = readingColor(side, false, o.restrict)
+  const onMap = o.baseIds ? new Set(o.baseIds) : undefined
+  const hit = spokeAreas(d, side, onMap)
+  const fills = new Map(hit.map((a) => [a.area_id, color] as const))
+  const anyBase = (o.baseIds ?? []).some((id) => !fills.has(id))
+  return {
+    layer: 'spoke',
+    fills,
+    legend: spokeKey(side, { color, base, anySpoke: fills.size > 0, anyBase }),
+    line: (a) => spokeAreaLine(a, side),
+    headline: (place) => spokeHeadline({ side, place, level: d.area_level, count: hit.length }),
+    basis: () => spokeBasis(side),
+    kpi: (place, counts) => sidesKpi({ place, counts, comparable: true, restrict: o.restrict })!,
   }
 }
 
