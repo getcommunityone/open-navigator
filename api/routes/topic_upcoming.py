@@ -118,7 +118,10 @@ class TopicUpcoming(BaseModel):
     #: When the newest source row was fetched, and when the mart was built.
     last_updated: str | None = None
     built_at: str | None = None
+    #: Items whose published agenda, official notice or host's event page names the topic (#3300).
     total: int = 0
+    #: Meetings in places that discussed the topic before, whose agenda isn't posted yet: listed, not in ``total``.
+    watching: int = 0
     counts: UpcomingCounts = UpcomingCounts()
     items: list[UpcomingItem] = []
     pending_bills: PendingBills = PendingBills()
@@ -137,7 +140,9 @@ _ITEMS_SQL = """
       AND u.item_date >= current_date
       AND ($2::text IS NULL OR u.state_code = $2::text)
       AND ($3::text IS NULL OR lower(u.jurisdiction_name) = lower($3::text))
-    ORDER BY u.item_date, array_position(ARRAY['hearing', 'deadline', 'bill_action', 'meeting', 'event'], u.kind),
+    -- Confirmed items first (#3300): a meeting whose agenda names the topic before one where it only came up before.
+    ORDER BY (u.match_basis = 'place_discussed_before'), u.item_date,
+             array_position(ARRAY['hearing', 'deadline', 'bill_action', 'meeting', 'event'], u.kind),
              array_position(ARRAY['official_notice', 'agenda_text', 'place_discussed_before', 'hosted_by_org'], u.match_basis),
              u.jurisdiction_name, u.topic_upcoming_id
     LIMIT $4
@@ -145,7 +150,12 @@ _ITEMS_SQL = """
 
 # $1 topic, $2 state (or null), $3 city (or null).
 _COUNTS_SQL = """
-    SELECT u.kind, count(*)::int AS n, max(u.topic_id) AS topic_id,
+    -- n counts what a published agenda, an official notice or a host's event page names (#3300); a meeting in a place
+    -- that discussed the topic before is listed but only counted in `watching`, since its agenda isn't posted yet.
+    SELECT u.kind,
+           (count(*) FILTER (WHERE u.match_basis <> 'place_discussed_before'))::int AS n,
+           (count(*) FILTER (WHERE u.match_basis = 'place_discussed_before'))::int AS watching,
+           max(u.topic_id) AS topic_id,
            max(u.source_updated_at) AS last_updated, max(u.built_at) AS built_at
     FROM topic_upcoming u
     WHERE (u.topic_slug = $1::text OR u.topic_id::text = $1::text)
@@ -191,6 +201,11 @@ def _get(r: Any, key: str) -> Any:
         return r[key]
     except (KeyError, IndexError):
         return None
+
+
+def _watching(rows: list[Any]) -> int:
+    """Listed meetings in places that discussed the topic before: shown, not counted as coming up (#3300)."""
+    return sum(int(_get(r, "watching") or 0) for r in rows)
 
 
 def _counts(rows: list[Any]) -> UpcomingCounts:
@@ -318,6 +333,7 @@ async def topic_upcoming(
             last_updated=_iso(last_updated),
             built_at=_iso(meta["built_at"]) if meta else None,
             total=_total(counts),
+            watching=_watching(count_rows),
             counts=counts,
             items=shape_items(item_rows),
             pending_bills=shape_pending(pending_rows, latest_val),

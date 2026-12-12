@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from 'react'
 import HowCalculated from '../stance/HowCalculated'
+import type { SpokeSide } from './questionReads'
 
 /**
  * #3077: the plain-words line over a topic map that says what the checked meeting reads show for the place (or the county
@@ -9,7 +10,7 @@ import HowCalculated from '../stance/HowCalculated'
  * its height moves the map under a still pointer, onto a neighbouring place whose line has the other length, and back. It
  * reserves two lines, and it never gets shorter once a longer line has needed more, so the map stays put.
  */
-export default function ReadsSummary({ text, basis }: { text: string; basis: string }) {
+export default function ReadsSummary({ text, basis, spoke = null, onSpoke }: { text: string; basis: string; spoke?: SpokeSide | null; onSpoke?: (next: SpokeSide | null) => void }) {
   const ref = useRef<HTMLParagraphElement>(null)
   const tallest = useRef(0)
   useLayoutEffect(() => {
@@ -24,6 +25,15 @@ export default function ReadsSummary({ text, basis }: { text: string; basis: str
   return (
     <p ref={ref} className="basis-full min-h-[2.75em] text-sm leading-snug text-stone-800 [text-wrap:pretty]" data-reads-headline="" aria-live="polite">
       {text} <HowCalculated caption={{ basis }} />
+      {/* #3307: the filter's chip, with the one click that puts everyone back. */}
+      {spoke && onSpoke ? (
+        <span className="ml-2 inline-flex items-center gap-1 rounded-full border border-stone-300 bg-white px-2 py-0.5 text-xs text-stone-800" data-spoke-filter={spoke}>
+          Only people who spoke {spoke}
+          <button type="button" className="rounded px-1 font-bold leading-none text-stone-700 hover:bg-stone-100" aria-label="Show everyone" onClick={() => onSpoke(null)}>
+            <span aria-hidden="true">✕</span>
+          </button>
+        </span>
+      ) : null}
     </p>
   )
 }

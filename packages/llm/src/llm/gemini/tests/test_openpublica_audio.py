@@ -6,6 +6,7 @@ import argparse
 import json
 import shutil
 from pathlib import Path
+from unittest.mock import DEFAULT, Mock
 
 import httpx
 import pytest
@@ -183,6 +184,47 @@ class FakeFiles:
 
     def delete(self, *, name):
         self.deleted.append(name)
+
+
+@pytest.mark.parametrize(
+    "error", [httpx.RemoteProtocolError, httpx.ConnectTimeout, httpx.ReadTimeout]
+)
+def test_upload_recovers_from_a_dropped_connection(monkeypatch, error):
+    files = FakeFiles()
+    files.upload = Mock(wraps=files.upload, side_effect=[error("dropped"), DEFAULT])
+    waits = []
+    monkeypatch.setattr(op.time, "sleep", waits.append)
+
+    name, uri = op.upload_audio("k", FIXTURE, files=files)
+    assert files.uploaded == [name] and uri.endswith(name)
+    assert files.upload.call_count == 2
+    assert waits == [1]
+
+
+def test_upload_stops_after_two_retries(monkeypatch):
+    files = FakeFiles()
+    files.upload = Mock(side_effect=httpx.RemoteProtocolError("disconnected"))
+    waits = []
+    monkeypatch.setattr(op.time, "sleep", waits.append)
+    warning = Mock()
+    monkeypatch.setattr(op.logger, "warning", warning)
+
+    with pytest.raises(httpx.RemoteProtocolError, match="disconnected"):
+        op.upload_audio("k", FIXTURE, files=files)
+    assert files.upload.call_count == 3
+    assert waits == [1, 2]
+    assert warning.call_count == 2
+
+
+def test_upload_does_not_retry_a_files_api_refusal(monkeypatch):
+    from google.genai.errors import ClientError
+
+    files = FakeFiles()
+    files.upload = Mock(side_effect=ClientError(429, {"message": "rate limited"}))
+    monkeypatch.setattr(op.time, "sleep", lambda s: pytest.fail("unexpected retry"))
+    with pytest.raises(ClientError):
+        op.upload_audio("k", FIXTURE, files=files)
+    files.upload.assert_called_once()
 
 
 class FakeGeminiAudio:

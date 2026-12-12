@@ -59,7 +59,7 @@ Each real finding, the reviews that raised it, its issue and its state on Decemb
 | No Share control | 2 | [#1697](https://github.com/getcommunityone/open-navigator/issues/1697) | Open |
 | On a phone the Over time map is hidden while the timeline plays by itself; small controls | 4 | [#1698](https://github.com/getcommunityone/open-navigator/issues/1698) | Built |
 | A tap in a cluster opens the wrong site; the record lands out of view | 4 | [#1699](https://github.com/getcommunityone/open-navigator/issues/1699) | Built |
-| A site's square leaves the site without saying so | 4 | [#1700](https://github.com/getcommunityone/open-navigator/issues/1700) | Built; the link policy is the owner's call, so the issue stays open |
+| A site's square leaves the site without saying so | 4 | [#1700](https://github.com/getcommunityone/open-navigator/issues/1700) | Built; owner decided 2026-12-11: the registry is named, never linked |
 | The year label is clipped on Iowa | 4 | [#1701](https://github.com/getcommunityone/open-navigator/issues/1701) | Open |
 | A link to a screen can open another screen on a phone; a stuck blank state | 5, and found while checking | [#1702](https://github.com/getcommunityone/open-navigator/issues/1702) | Built (the blank state was not reproduced) |
 | Links without www return Not Found | 5 | [#1704](https://github.com/getcommunityone/open-navigator/issues/1704) | Owner's call |
@@ -307,7 +307,7 @@ changes the most and reads best once the rest is in.
 | Decision | Issue |
 |---|---|
 | Links without "www" return Not Found for every page but the home page. The redirect is set where the domain is managed, not in this repository. | [#1704](https://github.com/getcommunityone/open-navigator/issues/1704) |
-| May a site's source link point at a facility page that carries an attorney lead form, or should it cite the registry by name with no link? Today the link stays and says where it goes ("Open on suedatacenters.org ↗"). The answer is one line: `NO_LINK_HOSTS` in `web_app/src/utils/siteTimeline.ts`. | [#1700](https://github.com/getcommunityone/open-navigator/issues/1700) |
+| May a site's source link point at a facility page that carries an attorney lead form, or should it cite the registry by name with no link? **Decided 2026-12-11 (owner): named, never linked.** `NO_LINK_HOSTS` in `web_app/src/utils/siteTimeline.ts` holds `suedatacenters.org`, and the Sites credit names the registry as plain text. | [#1700](https://github.com/getcommunityone/open-navigator/issues/1700) |
 | 52 of the 283 "public against" meetings have no data center item on the agenda (the public spoke against in open comment). Should they count? | [#1717](https://github.com/getcommunityone/open-navigator/issues/1717) |
 | Charts with one series still draw in the "Spoke for" teal. Move them to navy, or allow teal for a single series? | [#1687](https://github.com/getcommunityone/open-navigator/issues/1687) |
 | Should a quote be listed under a position only when its own words state it? The record has the analysis's stance for the comment and the quote it kept, and nothing that says the quote alone states the stance. Checking needs a classifier pass over the quotes (a paid run) or a rule. Today every counted quote is shown under the analysis's stance. | [#1675](https://github.com/getcommunityone/open-navigator/issues/1675) |

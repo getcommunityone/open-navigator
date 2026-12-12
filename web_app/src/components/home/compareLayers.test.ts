@@ -37,6 +37,8 @@ const counts = (o: Partial<ReadCounts> = {}): ReadCounts => ({
   both_sided_meetings: 0,
   votes_passed: 0,
   votes_failed: 0,
+  votes_split: 0,
+  votes_unanimous: 0,
   ...o,
 })
 const area = (id: string, o: Partial<ReadArea> = {}): ReadArea => ({ area_id: id, name: null, governments: [], quotes: [], votes: [], divergence_quotes: [], ...counts(), ...o })
@@ -131,7 +133,7 @@ describe('Official votes: coloured by outcome, never by side', () => {
     expect(basis).toContain('Read so far: 33 meetings on data centers in Alabama.')
   })
   it('gives a county its own line, counting votes put off apart', () => {
-    expect(votesAreaLine(area('x', { votes_passed: 2, votes: [{ video_id: 'v', result: 'passed' }, { video_id: 'v', result: 'passed' }, { video_id: 'w', result: 'continued' }] }), 'data centers')).toBe(
+    expect(votesAreaLine(area('x', { votes_passed: 2, votes: [{ video_id: 'v', source: 'reading' as const, result: 'passed' }, { video_id: 'v', source: 'reading' as const, result: 'passed' }, { video_id: 'w', source: 'reading' as const, result: 'continued' }] }), 'data centers')).toBe(
       '2 votes on data centers passed and none failed here. Votes put off or not decided are listed in the card, not coloured.',
     )
     expect(votesAreaLine(undefined, 'data centers')).toBe('No vote on data centers read here.')
@@ -150,16 +152,72 @@ describe('Official votes: coloured by outcome, never by side', () => {
   it('the card names the item, outcome and tally, and opens our meeting at the vote', () => {
     const [v, w] = voteEvidence({
       votes: [
-        { video_id: 'abc', item_title: 'Data center ordinance', citation: 'ZAC 1', ayes: 7, nays: 0, result: 'passed', start_seconds: 3111, motion_by: 'Mr. Way', jurisdiction_name: 'Decatur' },
-        { video_id: 'def', item_title: 'Moratorium', result: 'passed', start_seconds: null },
+        { video_id: 'abc', source: 'reading' as const, item_title: 'Data center ordinance', citation: 'ZAC 1', ayes: 7, nays: 0, result: 'passed', start_seconds: 3111, motion_by: 'Mr. Way', jurisdiction_name: 'Decatur' },
+        { video_id: 'def', source: 'reading' as const, item_title: 'Moratorium', result: 'passed', start_seconds: null },
       ],
     })
-    expect(v).toMatchObject({ item: 'Data center ordinance (ZAC 1)', outcome: 'Passed, 7 to 0', movers: 'Moved by Mr. Way', meeting_href: '/meetings/video/abc?t=3111' })
-    expect(w).toMatchObject({ outcome: 'Passed (no tally heard)', movers: null, meeting_href: '/meetings/video/def' })
+    expect(v).toMatchObject({ item: 'Data center ordinance (ZAC 1)', outcome: 'Passed', tally: '7 yes, 0 no', opposed: null, source_href: null, movers: 'Moved by Mr. Way', meeting_href: '/meetings/video/abc?t=3111' })
+    expect(w).toMatchObject({ outcome: 'Passed', tally: 'Tally not recorded', opposed: null, movers: null, meeting_href: '/meetings/video/def' })
   })
   it('opens an Open Publica vote on its own meeting page (#3217)', () => {
-    const [v] = voteEvidence({ votes: [{ video_id: 'openpublica:6a5d54cd', item_title: 'Rezoning', result: 'passed', start_seconds: 600 }] })
+    const [v] = voteEvidence({ votes: [{ video_id: 'openpublica:6a5d54cd', source: 'openpublica' as const, item_title: 'Rezoning', result: 'passed', start_seconds: 600 }] })
     expect(v!.meeting_href).toBe('/meetings/openpublica/6a5d54cd?t=600')
+  })
+})
+
+describe('Official votes: how officials voted (#3285)', () => {
+  const ids = ['01073', '01001', '01003', '01005', '01007']
+  const d = resp({
+    totals: counts({ votes_passed: 4, votes_split: 1, votes_unanimous: 1, meetings_read: 9 }),
+    areas: [
+      area('01073', { votes_passed: 2, votes_split: 1, votes_unanimous: 1 }),
+      area('01001', { votes_passed: 1, votes_unanimous: 1 }),
+      area('01003', { votes_passed: 1 }),
+      area('01005', { votes_failed: 1 }),
+    ],
+  })
+  const paint = layerPaint(d, 'votes', { subject: 'data centers', baseIds: ids })!
+  it('split wins over unanimous, unanimous over outcome; untallied areas keep the outcome colour', () => {
+    expect(paint.fills.get('01073')).toBe(VOTE_COLORS.split)
+    expect(paint.fills.get('01001')).toBe(VOTE_COLORS.unanimous)
+    expect(paint.fills.get('01003')).toBe(VOTE_COLORS.passed)
+    expect(paint.fills.get('01005')).toBe(VOTE_COLORS.failed)
+  })
+  it('the new colours are not the stance, meetings or outcome colours', () => {
+    const others = [BOX_COLORS.for, BOX_COLORS.against, BOX_COLORS.neutral, BOX_COLORS.meetings, VOTE_COLORS.passed, VOTE_COLORS.failed, VOTE_COLORS.mixed]
+    expect(others).not.toContain(VOTE_COLORS.split)
+    expect(others).not.toContain(VOTE_COLORS.unanimous)
+  })
+  it('keys only colours drawn', () => {
+    expect(paint.legend.map((l) => l.label)).toEqual(['Officials split (at least one no)', 'Officials unanimous', 'Votes passed', 'Votes failed', 'No vote read'])
+    const onlyTallied = layerPaint(resp({ areas: [area('01073', { votes_passed: 1, votes_unanimous: 1 })] }), 'votes', { subject: 'data centers', baseIds: ['01073'] })!
+    expect(onlyTallied.legend.map((l) => l.label)).toEqual(['Officials unanimous'])
+  })
+  it('leads with how officials voted, with the no-tally count and the moratorium caveat behind the info', () => {
+    expect(votesHeadline({ place: 'Alabama', subject: 'data centers', counts: counts({ votes_passed: 4, votes_split: 1, votes_unanimous: 3 }) })).toBe('In Alabama, officials split on 1 of 4 votes on data centers with a recorded tally.')
+    const basis = votesBasis({ place: 'Alabama', subject: 'data centers', counts: counts({ votes_passed: 6, votes_split: 1, votes_unanimous: 3 }) })
+    expect(basis).toContain('2 votes of the 6 that passed or failed have no recorded tally')
+    expect(basis).toContain('A no on a moratorium is not a no on data centers')
+    expect(basis).toContain('Passed is not a side')
+  })
+  it('the row adds split and unanimous counts only where a tally exists', () => {
+    const k = votesKpi('Alabama', counts({ votes_passed: 4, votes_split: 1, votes_unanimous: 3 }), 'data centers')
+    expect(k.cells!.slice(2).map((c) => [c.label, c.value, c.color])).toEqual([['split', 1, VOTE_COLORS.split], ['unanimous', 3, VOTE_COLORS.unanimous]])
+    expect(votesKpi('Alabama', counts({ votes_passed: 4 }), 'data centers').cells).toHaveLength(2)
+  })
+  it('the card shows the tally, who voted no, and the source link for Open Publica', () => {
+    const [a, b, c, e] = voteEvidence({
+      votes: [
+        { video_id: 'openpublica:x1', source: 'openpublica', item_title: 'Suspension', result: 'passed', ayes: 8, nays: 1, members_opposed: ['Councilor Williams'], meeting_url: 'https://example.org/m/1' },
+        { video_id: 'v1', source: 'reading', result: 'passed' },
+        { video_id: 'openpublica:x2', source: 'openpublica', result: 'passed', members_opposed: ['Councilor Williams', 'Mr. Lee'], meeting_url: 'javascript:alert(1)' },
+        { video_id: 'openpublica:x3', source: 'openpublica', result: 'passed', ayes: 5, nays: 0, members_opposed: [] },
+      ],
+    })
+    expect(a).toMatchObject({ tally: '8 yes, 1 no', opposed: 'Councilor Williams', source_href: 'https://example.org/m/1' })
+    expect(b).toMatchObject({ tally: 'Tally not recorded', opposed: null, source_href: null })
+    expect(c).toMatchObject({ tally: 'Tally not recorded', opposed: 'Councilor Williams, Mr. Lee', source_href: null })
+    expect(e).toMatchObject({ tally: '5 yes, 0 no', opposed: null })
   })
 })
 

@@ -47,6 +47,7 @@ select
     v.nays::integer                                                        as nays,
     v.abstentions::integer                                                 as abstentions,
     v.unanimous::boolean                                                   as unanimous,
+    v.no_opposition::boolean                                               as no_opposition,
     v.call_text::text                                                      as call_text,
     v.passage::text                                                        as passage,
     v.extractor_version::text                                              as extractor_version
