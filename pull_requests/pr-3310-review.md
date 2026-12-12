@@ -54,3 +54,12 @@ None from automated heuristics.
 ## Verdict
 
 **approve**
+
+## Coordinator review
+
+- Checked in a local preview of the branch, Alabama data centers. Chilton and Calhoun show the reading card. Jefferson keeps its quote card. After a close on Jefferson, Chilton shows its card.
+- The reading reuses the line already shown above the map (no new wording). It appears only for a county with meetings, and nothing is made up.
+- The card stays beside the pointer and covers neither the numbers card nor the video card (AGENTS.md #3197/#3221).
+- 840/840 home+stance; tsc clean; doc updated.
+
+Verdict: **approve**. No blocking findings.
