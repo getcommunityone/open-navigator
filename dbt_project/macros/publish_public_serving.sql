@@ -232,6 +232,7 @@
     'meeting_reading_vote':                "_s.state_code in {{states}}",
     'meeting_reading_side':                "_s.state_code in {{states}}",
     'meeting_reading_turn':                "_s.state_code in {{states}}",
+    'meeting_reading_mention':             "_s.state_code in {{states}}",
     'topic_place_reading':                 "_s.state_code in {{states}}",
     'meeting_video_kind':
         "_s.video_id in (select video_id from gold.topic_transcript_link where state_code in {{states}} "
@@ -359,7 +360,7 @@
     'meeting_openpublica', 'openpublica_meeting_vote', 'data_center_openpublica_comment',
     'meeting_source_map',
     'proposition_meeting_reading', 'proposition_place_summary', 'proposition_area_summary',
-    'meeting_reading', 'meeting_reading_vote', 'meeting_reading_side', 'meeting_reading_turn', 'topic_place_reading',
+    'meeting_reading', 'meeting_reading_vote', 'meeting_reading_side', 'meeting_reading_turn', 'meeting_reading_mention', 'topic_place_reading',
     'topic_question',
     'meeting_video_kind',
     'student_event_video',
