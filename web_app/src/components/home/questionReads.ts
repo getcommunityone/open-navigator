@@ -10,7 +10,8 @@ import type { ReadArea, ReadCounts, ReadQuote, TopicQuestionReadings } from '../
 import type { TopicCaptionFacts } from '../../api/topics'
 import type { StateQuote, StateStance } from './StoryStatesMap'
 import type { LegendItem } from '../chart/ChartFrame'
-import { POSITION_FLOOR, READING_WORDS, readingColor, readingFill, readingSquareCounts, readingThin, shownFill, type AreaReading } from './readingKey'
+import { DISAGREEMENT_FLOOR, DIVIDED_COLOR, DIVIDED_LABEL, POSITION_FLOOR, READING_WORDS, readingColor, readingDivided, readingSquareCounts, readingThin, shownFill, type AreaReading, type SideWords } from './readingKey'
+import { areaMeasure, type AreaMeasure } from './shapeMeasure'
 import { shareBasis } from './shapeMeasure'
 import { readMeetingHref } from '../../lib/meetingHref'
 
@@ -18,7 +19,7 @@ const fmt = (n: number) => n.toLocaleString('en-US')
 const meetingsWord = (n: number) => `${fmt(n)} ${n === 1 ? 'meeting' : 'meetings'}`
 
 /** Meetings where the public took a side on the question: for only, against only, or both ways. */
-export const sidedMeetings = (c: Pick<ReadCounts, 'public_for' | 'public_against' | 'public_both'>): number =>
+export const sidedMeetings = (c: Partial<Pick<ReadCounts, 'public_for' | 'public_against' | 'public_both'>>): number =>
   Math.max(0, c.public_for ?? 0) + Math.max(0, c.public_against ?? 0) + Math.max(0, c.public_both ?? 0)
 
 /**
@@ -34,11 +35,32 @@ export function readsAreaReading(c: ReadCounts): AreaReading {
   return { read, for: f, against: a, split: both, silent: Math.max(0, read - f - a - both), publishable: true, publishReason: null }
 }
 
-/** The side an area is drawn with, or null (shaded by its meetings). Only one question at a time can colour a side. */
-export function readsFill(c: ReadCounts, comparable: boolean): 'for' | 'against' | null {
+/**
+ * The side an area is drawn with, or null (shaded by its meetings). Only one question at a time can colour a side.
+ * #3346: 'neutral' is Divided here: the public took both sides in the area (see `readingDivided`), drawn in `DIVIDED_COLOR`.
+ */
+export function readsFill(c: ReadCounts, comparable: boolean): 'for' | 'against' | 'neutral' | null {
   if (!comparable) return null
-  const f = shownFill(readsAreaReading(c))
+  const r = readsAreaReading(c)
+  if (r.read > 0 && readingDivided(r)) return 'neutral'
+  const f = shownFill(r)
   return f === 'for' || f === 'against' ? f : null
+}
+
+/** A county's measure for the shared county fill: its side, or Divided (#3346) whole and never split into squares. */
+export function readsMeasure(r: AreaReading): AreaMeasure {
+  const m = areaMeasure(r, 'exclude')
+  if (!(r.read > 0 && readingDivided(r))) return m
+  return { ...m, fill: 'neutral', thin: false, squares: null, divided: true, sided: r.for + r.against + r.split }
+}
+
+/** The two sides of the question shown in plain words (#3346), or null where the reading has none (All questions, an old response). */
+export function sideWordsOf(d: TopicQuestionReadings | null | undefined, question: string | null | undefined): SideWords | null {
+  if (!d?.sides_comparable || !question) return null
+  const q = (d.questions ?? []).find((x) => x.slug === question)
+  const f = q?.for_label?.trim()
+  const a = q?.against_label?.trim()
+  return f && a ? { for: f, against: a } : null
 }
 
 /** The drilled state's counties that carry a reading of their own (county geoid -> reading). Empty under All questions. */
@@ -63,7 +85,8 @@ export function readsStance(d: TopicQuestionReadings | null | undefined, subject
   for (const a of d.areas ?? []) {
     const r = readsAreaReading(a)
     if (r.read <= 0) continue
-    const fill = shownFill(r)
+    const divided = readingDivided(r)
+    const fill = divided ? ('neutral' as const) : shownFill(r)
     const sided = fill != null
     out.push({
       state_code: a.area_id,
@@ -75,8 +98,8 @@ export function readsStance(d: TopicQuestionReadings | null | undefined, subject
       silent_meetings: r.silent,
       disagreement_meetings: 0,
       readingFill: fill,
-      readingThin: readingThin(r),
-      readingSquares: readingSquareCounts(r, 'exclude'),
+      readingThin: divided ? false : readingThin(r),
+      readingSquares: divided ? null : readingSquareCounts(r, 'exclude'),
       readingNote: readsAreaLine(a, true, subject),
       readingDivergent: false,
       readingNotChecked: false,
@@ -105,6 +128,9 @@ export interface SidesKpi {
   speakersAgainst?: number | null
   /** #3286: the ⓘ's text for the people-who-spoke row (meeting counts, the double count, what the colours use). */
   basis?: string
+  /** #3346: the question's two sides in plain words ("Wants it here", "Not here"); absent, the row says "spoke for" and "spoke against". */
+  forLabel?: string
+  againstLabel?: string
   /** The map's colour for "for" and for "against" on this question. */
   forColor: string
   againstColor: string
@@ -134,7 +160,7 @@ export function withSpokeControl(kpi: SidesKpi | null, ctl: SpokeControl | null 
  * The sides row for one place, or null where there is nothing to show: under All questions (the questions point different
  * ways, so the map draws no side either) and while the reads are not in. A place with no meeting read gets "—", not 0.
  */
-export function sidesKpi(o: { place: string; counts: Partial<ReadCounts> | null | undefined; comparable: boolean; restrict: boolean }): SidesKpi | null {
+export function sidesKpi(o: { place: string; counts: Partial<ReadCounts> | null | undefined; comparable: boolean; restrict: boolean; sideWords?: SideWords | null }): SidesKpi | null {
   if (!o.comparable) return null
   const c = o.counts
   const read = (c?.meetings_read ?? 0) > 0
@@ -156,6 +182,7 @@ export function sidesKpi(o: { place: string; counts: Partial<ReadCounts> | null 
     speakersFor,
     speakersAgainst,
     basis,
+    ...(o.sideWords ? { forLabel: o.sideWords.for, againstLabel: o.sideWords.against } : {}),
     forColor: readingColor('for', false, o.restrict),
     againstColor: readingColor('against', false, o.restrict),
     words,
@@ -163,12 +190,12 @@ export function sidesKpi(o: { place: string; counts: Partial<ReadCounts> | null 
 }
 
 /** The national map's sides row: the reads' totals, or the hovered state's own row (none read there: "—"). */
-export function nationalSidesKpi(d: TopicQuestionReadings | null | undefined, hoverCode: string | null, hoverName: string | null, restrict: boolean): SidesKpi | null {
+export function nationalSidesKpi(d: TopicQuestionReadings | null | undefined, hoverCode: string | null, hoverName: string | null, restrict: boolean, sideWords: SideWords | null = null): SidesKpi | null {
   if (!d?.available || d.area_level !== 'state') return null
   const comparable = d.sides_comparable === true
-  if (!hoverCode) return sidesKpi({ place: readsNationalPlace(d), counts: d.totals, comparable, restrict })
+  if (!hoverCode) return sidesKpi({ place: readsNationalPlace(d), counts: d.totals, comparable, restrict, sideWords })
   const area = (d.areas ?? []).find((a) => a.area_id === hoverCode)
-  return sidesKpi({ place: area?.name ?? hoverName ?? hoverCode, counts: area ?? null, comparable, restrict })
+  return sidesKpi({ place: area?.name ?? hoverName ?? hoverCode, counts: area ?? null, comparable, restrict, sideWords })
 }
 
 /** "the public spoke for it in 1, against it in 2 and both ways in 2" (only the parts that are there). */
@@ -198,10 +225,42 @@ export function readsAreaLine(c: ReadCounts, comparable: boolean, subject: strin
  * lean only where the shared rule would colour the place in full (at least POSITION_FLOOR meetings where the public took a
  * side, and more than half on one side); below that it says the plain count and that it is too few to say.
  */
-export function readsHeadline(o: { place: string; subject: string; counts: ReadCounts | null | undefined; comparable: boolean }): string {
+export function readsHeadline(o: { place: string; subject: string; counts: ReadCounts | null | undefined; comparable: boolean; questionLabel?: string | null; sideWords?: SideWords | null }): string {
   const text = headlineText(o)
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
+
+/** #3346: the 20% line, shared with the map's Divided colour (`readingKey`). */
+export { DISAGREEMENT_FLOOR }
+
+/**
+ * The smaller side's share of the meetings where the public took a side, counting a Divided meeting (both sides spoke) on
+ * both sides, or null with no such meeting. 15 for, none against, none both: 0. 5 against, 1 for, 3 both: 4 of 9.
+ */
+export function minoritySide(c: Partial<Pick<ReadCounts, 'public_for' | 'public_against' | 'public_both'>>): { share: number; smaller: number; sided: number } | null {
+  const sided = sidedMeetings(c)
+  if (sided <= 0) return null
+  const both = Math.max(0, c.public_both ?? 0)
+  const smaller = Math.min(Math.max(0, c.public_for ?? 0) + both, Math.max(0, c.public_against ?? 0) + both)
+  return { share: smaller / sided, smaller, sided }
+}
+
+/** "5 meetings Not here, 1 Wants it here, 3 both": the sides' own words, the larger first, only the parts that are there. */
+export function sideCountsWords(c: Partial<Pick<ReadCounts, 'public_for' | 'public_against' | 'public_both'>>, w?: SideWords | null): string {
+  const f = Math.max(0, c.public_for ?? 0)
+  const a = Math.max(0, c.public_against ?? 0)
+  const b = Math.max(0, c.public_both ?? 0)
+  const parts = [
+    { n: a, text: w?.against ?? 'against it' },
+    { n: f, text: w?.for ?? 'for it' },
+    { n: b, text: 'both' },
+  ]
+    .filter((p) => p.n > 0)
+    .sort((x, y) => y.n - x.n)
+  return parts.map((p, i) => `${fmt(p.n)}${i === 0 ? ` ${p.n === 1 ? 'meeting' : 'meetings'}` : ''} ${p.text}`).join(', ')
+}
+
+const lowerFirst = (t: string) => (/^[A-Z][a-z]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t)
 
 /** The place the national map's reads speak for: the states read, by name (up to three), never "the United States". */
 export function readsNationalPlace(d: TopicQuestionReadings | null | undefined): string {
@@ -211,7 +270,7 @@ export function readsNationalPlace(d: TopicQuestionReadings | null | undefined):
   return `the ${names.length} states we read`
 }
 
-function headlineText(o: { place: string; subject: string; counts: ReadCounts | null | undefined; comparable: boolean }): string {
+function headlineText(o: { place: string; subject: string; counts: ReadCounts | null | undefined; comparable: boolean; questionLabel?: string | null; sideWords?: SideWords | null }): string {
   const c = o.counts
   const read = c?.meetings_read ?? 0
   if (!c || read <= 0) return `We haven't read any meetings on ${o.subject} in ${o.place} yet.`
@@ -225,10 +284,13 @@ function headlineText(o: { place: string; subject: string; counts: ReadCounts | 
   if (sided <= 0) return `${inRead}, the public took no side on this question.`
   const spoke = `the public spoke ${sidesWords(c)}`
   if (sided < POSITION_FLOOR) return `${inRead}, ${spoke}. Too few to say which way ${o.place} leans.`
-  const fill = readingFill(readsAreaReading(c))
-  if (fill === 'for') return `Most ${o.place} meetings where the public took a side were for it: ${fmt(c.public_for ?? 0)} of ${fmt(sided)}.`
-  if (fill === 'against') return `Most ${o.place} meetings where the public took a side were against it: ${fmt(c.public_against ?? 0)} of ${fmt(sided)}.`
-  return `${o.place} is split: in the meetings we read, ${spoke}.`
+  // #3346 (owner: "I need the map to show disagreement"): a one-sided question is not a debate, so the headline says so
+  // instead of "Most were for it: 15 of 15"; with real disagreement it names both sides in the question's own words.
+  // Question labels are verb phrases ("allow a data center at …"), so they read as "whether to …".
+  const q = o.questionLabel?.trim() ? `whether to ${lowerFirst(o.questionLabel.trim())}` : 'this question'
+  const minority = minoritySide(c)
+  if (minority && minority.share < DISAGREEMENT_FLOOR) return `hardly anyone disagreed about ${q} ${inRead}.`
+  return `${o.place} was divided on ${q}: ${sideCountsWords(c, o.sideWords)}.`
 }
 
 /**
@@ -244,7 +306,9 @@ function headlineText(o: { place: string; subject: string; counts: ReadCounts | 
 export function readsBasis(o: {
   place: string
   subject: string
-  counts: Partial<Pick<ReadCounts, 'meetings_read'>> | null | undefined
+  counts: Partial<Pick<ReadCounts, 'meetings_read' | 'public_for' | 'public_against' | 'public_both'>> | null | undefined
+  /** #3346: the question's sides in plain words, for the counts behind the headline. */
+  sideWords?: SideWords | null
   mapMeetings?: number | null
   comparable: boolean
   questionLabel?: string | null
@@ -263,11 +327,21 @@ export function readsBasis(o: {
     o.comparable && o.questionLabel
       ? `A place is coloured by which way the public leaned at its meetings on: ${o.questionLabel} (a lighter colour means fewer than ${POSITION_FLOOR} meetings).`
       : `Pick a question to see where the public was for or against it.`,
+    // #3346: the counts behind the headline, and the 20% line it uses to say nobody disagreed.
+    o.comparable ? disagreementBasis(o.counts, o.sideWords) : '',
     // #3202: the shading is the share of recorded meetings, never the raw count (the measure, years, floor and counts).
     shareBasis(o.subject, { place: o.place, topic: o.share?.topic ?? null, recorded: o.share?.recorded ?? null, counted: o.counted }),
     `Every quote is checked word for word against the meeting recording.`,
   ]
   return lines.filter(Boolean).join(' ')
+}
+
+/** #3346: the meetings where the public took a side, by side, and why the headline calls the question one-sided or divided. */
+function disagreementBasis(c: Partial<Pick<ReadCounts, 'public_for' | 'public_against' | 'public_both'>> | null | undefined, w?: SideWords | null): string {
+  const m = c ? minoritySide(c) : null
+  if (!c || !m) return ''
+  const pct = Math.round(DISAGREEMENT_FLOOR * 100)
+  return `Of the ${meetingsWord(m.sided)} where the public took a side: ${sideCountsWords(c, w)}. We say hardly anyone disagreed when the smaller side, counting a meeting where people spoke both ways on each side, is under ${pct}% of them.`
 }
 
 /** A county's quotes as the hover card's passages: verbatim, with the second they start at and our meeting page there. */
@@ -310,7 +384,7 @@ export function readsPassages(area: Pick<ReadArea, 'quotes'> | null | undefined)
 export function readsDrawnKey(items: readonly LegendItem[], drawn: ReadonlySet<string>, restrict: boolean): LegendItem[] {
   const lightFor = readingColor('for', true, restrict)
   const lightAgainst = readingColor('against', true, restrict)
-  return items.flatMap((it): LegendItem[] => {
+  const out = items.flatMap((it): LegendItem[] => {
     if (it.key === 'for' || it.key === 'against') return drawn.has(readingColor(it.key, false, restrict)) ? [it] : []
     if (it.key === 'lighter') {
       // One row per lighter colour drawn, saying which side it is (for a restrict question for is drawn red).
@@ -321,6 +395,11 @@ export function readsDrawnKey(items: readonly LegendItem[], drawn: ReadonlySet<s
     }
     return [it]
   })
+  // #3346: Divided is drawn where the public took both sides; the key names it in the same colour constant.
+  if (!drawn.has(DIVIDED_COLOR)) return out
+  const at = out.findIndex((it) => it.key === 'unknown' || it.key === 'meetings')
+  const row: LegendItem = { key: 'divided', label: DIVIDED_LABEL, color: DIVIDED_COLOR }
+  return at < 0 ? [...out, row] : [...out.slice(0, at), row, ...out.slice(at)]
 }
 
 /**

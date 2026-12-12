@@ -6,8 +6,9 @@ import { fetchTopicSurveyMap, type TopicSurveyMap } from '../api/topics'
 import QuestionMenu from '../components/stance/QuestionMenu'
 import ReadsLayerMenu from '../components/stance/ReadsLayerMenu'
 import ReadsSummary from '../components/home/ReadsSummary'
-import { activeSpoke, writeSpoke, nationalSidesKpi, parseSpoke, readsBasis, readsHeadline, readsNationalPlace, readsStance, spokeQuotes, spokeStateQuotes, withSpokeControl, type SidesKpi, type SpokeSide } from '../components/home/questionReads'
+import { activeSpoke, writeSpoke, nationalSidesKpi, parseSpoke, readsBasis, readsHeadline, readsNationalPlace, sideWordsOf, readsStance, spokeQuotes, spokeStateQuotes, withSpokeControl, type SidesKpi, type SpokeSide } from '../components/home/questionReads'
 import { layerOptions, layerPaint, layerStance, parseReadsLayer, spokePaint, resolveReadsLayer, writeReadsLayer, type LayerPaint, type ReadsLayer } from '../components/home/compareLayers'
+import type { SideWords } from '../components/home/readingKey'
 import { BOX_COLORS } from '../components/home/storyColors'
 import { restrictsTopic } from '../utils/propositionColor'
 import { STATE_CODE_TO_NAME } from '../utils/stateMapping'
@@ -21,6 +22,8 @@ export interface ShapeReads {
   /** The state's counties (null while loading or for another state). */
   data: TopicQuestionReadings | null
   subject: string
+  /** #3346: the question's two sides in plain words (null: For / Against). */
+  sideWords: SideWords | null
   /** The Question menu and the Compare menu (#3195), drawn in the map's controls. */
   menu: ReactNode
   /** #3195: the Compare layer the map draws (Public comments, Official votes, Officials vs. public; Survey is drawn apart). */
@@ -35,7 +38,7 @@ export interface HomeReads {
   stance: StateStance[] | undefined
   loading: boolean
   /** The shared reading props: the question shown (its words name the key's swatches) and that nothing is "not checked". */
-  positionReading: { notChecked: false; divergence: null; neutral: 'exclude'; question: string | null; proposition: string | null; colourWords: null }
+  positionReading: { notChecked: false; divergence: null; neutral: 'exclude'; question: string | null; proposition: string | null; colourWords: null; sideWords: SideWords | null }
   /** The national map's controls: the Question menu and the plain-words headline with its ⓘ. */
   control: ReactNode
   shape: ShapeReads
@@ -164,6 +167,7 @@ export function useQuestionReads({ topic, subject, mapState, sp, setSp }: { topi
     [setSp],
   )
   const label = comparable ? (d?.question_label ?? null) : null
+  const sideWords = useMemo(() => sideWordsOf(d, question), [d, question])
   const nationalCounts = nationalData?.totals
   // The national line names the states read (Alabama so far), so it never speaks for states nobody read.
   // #3176: its ⓘ states the meetings read only, never a second total of meetings on the topic (the map's KPI is the count).
@@ -183,8 +187,8 @@ export function useQuestionReads({ topic, subject, mapState, sp, setSp }: { topi
           <ReadsSummary text={paint.headline(nationalPlace, nationalCounts)} basis={paint.basis(nationalPlace, nationalCounts)} spoke={spoke} onSpoke={onSpoke} />
         ) : (
           <ReadsSummary
-            text={readsHeadline({ place: nationalPlace, subject, counts: nationalCounts, comparable })}
-            basis={readsBasis({ place: nationalPlace, subject, counts: nationalCounts, comparable, questionLabel: label })}
+            text={readsHeadline({ place: nationalPlace, subject, counts: nationalCounts, comparable, questionLabel: label, sideWords })}
+            basis={readsBasis({ place: nationalPlace, subject, counts: nationalCounts, comparable, questionLabel: label, sideWords })}
           />
         )
       ) : null}
@@ -198,7 +202,7 @@ export function useQuestionReads({ topic, subject, mapState, sp, setSp }: { topi
         // #3307: the speaker counts are buttons here (Comments layer, one question); the list follows the row's scope.
         const scope = code ? (nationalData?.areas ?? []).filter((a) => a.area_id === code) : (nationalData?.areas ?? [])
         const quotes = [...spokeQuotes(scope, 'against'), ...spokeQuotes(scope, 'for')]
-        return withSpokeControl(nationalSidesKpi(nationalData, code, name, restrict), layer === 'public' && comparable ? { spoke, onSpoke, quotes } : null)
+        return withSpokeControl(nationalSidesKpi(nationalData, code, name, restrict, sideWords), layer === 'public' && comparable ? { spoke, onSpoke, quotes } : null)
       }
       if (!nationalData?.available) return null
       // #3195: the row follows the layer: votes passed and failed, or the meetings where officials went against the public.
@@ -206,15 +210,15 @@ export function useQuestionReads({ topic, subject, mapState, sp, setSp }: { topi
       const area = (nationalData.areas ?? []).find((a) => a.area_id === code)
       return paint.kpi(area?.name ?? name ?? code, area ?? null)
     },
-    [nationalData, restrict, paint, nationalPlace, layer, comparable, spoke, onSpoke],
+    [nationalData, restrict, paint, nationalPlace, layer, comparable, spoke, onSpoke, sideWords],
   )
   const spokeCards = useSpokeQuotes(nationalData, spoke)
   return {
     stance,
     loading: scoped.isLoading || surveyPending || (Boolean(question) && national.isLoading && !nationalData),
-    positionReading: { notChecked: false, divergence: null, neutral: 'exclude', question: label, proposition: comparable ? question : null, colourWords: null },
+    positionReading: { notChecked: false, divergence: null, neutral: 'exclude', question: label, proposition: comparable ? question : null, colourWords: null, sideWords },
     control,
-    shape: { data: stateData, subject, menu, layer, spoke, onSpoke },
+    shape: { data: stateData, subject, sideWords, menu, layer, spoke, onSpoke },
     question,
     sides,
     layer,

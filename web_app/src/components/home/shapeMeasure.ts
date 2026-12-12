@@ -17,6 +17,7 @@ import {
   areaReading,
   compareReading,
   placeReading,
+  DIVIDED_COLOR,
   readingColor,
   readingSquareCounts,
   readingThin,
@@ -137,6 +138,8 @@ export interface AreaMeasure {
   for: number
   against: number
   reading: AreaReading
+  /** #3346: the public took both sides here: the area is drawn Divided (`DIVIDED_COLOR`), whole. */
+  divided?: boolean
 }
 
 export function areaMeasure(reading: AreaReading, neutral: TopicNeutral = 'exclude'): AreaMeasure {
@@ -280,6 +283,7 @@ export function acrossStateNote(name: string, o: { line?: string | null; against
  */
 export function areaSlotColours(m: AreaMeasure, restrict: boolean, n = SLOTS): string[] {
   if (m.notChecked) return new Array<string>(n).fill(NEITHER_COLOR)
+  if (m.divided) return new Array<string>(n).fill(DIVIDED_COLOR)
   if (m.squares) return bandSides(m.squares, n).map((s) => (s === 'for' || s === 'against' ? readingColor(s, m.thin, restrict) : NEITHER_COLOR))
   // #2141: a side from a small sample is drawn in its lighter colour.
   if (m.fill === 'for' || m.fill === 'against') return new Array<string>(n).fill(readingColor(m.fill, m.thin, restrict))
@@ -293,6 +297,8 @@ export function countySolid(colours: readonly string[], restrict: boolean): stri
   const fl = readingColor('for', true, restrict)
   const al = readingColor('against', true, restrict)
   const count = (x: string) => colours.filter((c) => c === x).length
+  // #3346: a county whose public took both sides is Divided, whole.
+  if (colours.length > 0 && colours.every((c) => c === DIVIDED_COLOR)) return DIVIDED_COLOR
   const nf = count(f) + count(fl)
   const na = count(a) + count(al)
   // #2141: the side's lighter colour when its slices are mostly the small-sample (light) ones.

@@ -10,13 +10,16 @@ import {
   readsNationalPlace,
   readsPassages,
   readsStance,
+  readsMeasure,
+  sideWordsOf,
   nationalSidesKpi,
   sidesKpi,
   withoutJevReadings,
 } from './questionReads'
 import type { TopicCaptionFacts } from '../../api/topics'
 import { pickCaption } from '../../utils/storyCaption'
-import { readingColor } from './readingKey'
+import { DIVIDED_COLOR, countyReadingKey, questionWords, readingColor } from './readingKey'
+import { areaSlotColours, countySolid } from './shapeMeasure'
 
 // Test stand-ins shaped like the API, not warehouse figures.
 const counts = (o: Partial<ReadCounts>): ReadCounts => ({
@@ -60,9 +63,57 @@ describe('the colour rule on the reads (#3077)', () => {
   it('colours only where the public took a side, lighter below 5 meetings, never a split', () => {
     expect(readsFill(counts({ meetings_read: 4 }), true)).toBeNull()
     expect(readsFill(counts({ meetings_read: 4, public_against: 2 }), true)).toBe('against')
-    expect(readsFill(counts({ meetings_read: 4, public_for: 1, public_against: 1 }), true)).toBeNull()
-    expect(readsFill(counts({ meetings_read: 9, public_for: 4, public_against: 1 }), true)).toBe('for')
-    expect(readsFill(counts({ meetings_read: 9, public_for: 2, public_against: 2, public_both: 1 }), true)).toBeNull()
+    expect(readsFill(counts({ meetings_read: 4, public_for: 4 }), true)).toBe('for')
+  })
+
+  it('draws an area where the public took both sides Divided, whole, in the plum constant (#3346)', () => {
+    // 'neutral' is the plum of DIVIDED_COLOR on every map: a meeting with both sides, or one for and one against.
+    expect(readsFill(counts({ meetings_read: 4, public_for: 1, public_against: 1 }), true)).toBe('neutral')
+    expect(readsFill(counts({ meetings_read: 9, public_for: 4, public_against: 1 }), true)).toBe('neutral')
+    expect(readsFill(counts({ meetings_read: 9, public_for: 2, public_both: 1 }), true)).toBe('neutral')
+    // one side only keeps its own colour; no sides keeps the meetings shading; All questions draws no side at all
+    expect(readsFill(counts({ meetings_read: 9, public_for: 4 }), true)).toBe('for')
+    expect(readsFill(counts({ meetings_read: 9 }), true)).toBeNull()
+    expect(readsFill(counts({ meetings_read: 9, public_for: 1, public_against: 1 }), false)).toBeNull()
+    const m = readsMeasure({ read: 9, for: 4, against: 1, split: 0, silent: 4, publishable: true })
+    expect(m).toMatchObject({ fill: 'neutral', divided: true, squares: null, thin: false, sided: 5 })
+    expect(areaSlotColours(m, false).every((c) => c === DIVIDED_COLOR)).toBe(true)
+    expect(countySolid(areaSlotColours(m, false), false)).toBe(DIVIDED_COLOR)
+    expect(readsMeasure({ read: 9, for: 4, against: 0, split: 0, silent: 5, publishable: true }).divided).toBeUndefined()
+  })
+
+  it('names Divided in the key only where it is drawn, in the colour drawn', () => {
+    const items = [
+      { key: 'for', label: 'Wants it here', color: readingColor('for', false) },
+      { key: 'against', label: 'Not here', color: readingColor('against', false) },
+      { key: 'unknown', label: 'Unknown', color: '#999' },
+    ]
+    const out = readsDrawnKey(items, new Set([readingColor('for', false), DIVIDED_COLOR]), false)
+    expect(out.map((i) => i.key)).toEqual(['for', 'divided', 'unknown'])
+    expect(out[1]).toMatchObject({ label: 'Divided', color: DIVIDED_COLOR })
+    expect(readsDrawnKey(items, new Set([readingColor('for', false)]), false).map((i) => i.key)).not.toContain('divided')
+  })
+
+  it('uses the question\'s own side words in the key, else For and Against (#3346)', () => {
+    const w = { for: 'Wants it here', against: 'Not here' }
+    expect(questionWords('q', false, null, w)).toEqual({ for: 'Wants it here', against: 'Not here' })
+    expect(countyReadingKey({ question: 'q', sideWords: w }).filter((i) => i.key === 'for' || i.key === 'against').map((i) => i.label).sort()).toEqual(['Not here', 'Wants it here'])
+    // colours stay as set: a restrict question still draws for in red
+    expect(countyReadingKey({ question: 'q', sideWords: w, restrict: true }).find((i) => i.key === 'for')!.color).toBe(readingColor('for', false, true))
+    expect(questionWords('q', false, null, null)).toEqual({ for: 'For', against: 'Against' })
+    const q = (for_label: string | null, against_label: string | null) => resp({ question: 'a.b', questions: [{ slug: 'a.b', label: 'x', for_label, against_label }] })
+    expect(sideWordsOf(q('Wants it here', 'Not here'), 'a.b')).toEqual(w)
+    expect(sideWordsOf(q(null, 'Not here'), 'a.b')).toBeNull()
+    expect(sideWordsOf(q('Wants it here', 'Not here'), 'all')).toBeNull()
+    expect(sideWordsOf(resp({ sides_comparable: false, questions: q('a', 'b').questions }), 'a.b')).toBeNull()
+  })
+
+  it('puts the question\'s words on the sides row, else spoke for / against', () => {
+    const c = counts({ meetings_read: 9, public_for: 6, public_against: 2, public_speakers_for: 6, public_speakers_against: 2 })
+    expect(sidesKpi({ place: 'Alabama', counts: c, comparable: true, restrict: false, sideWords: { for: 'Wants it here', against: 'Not here' } })).toMatchObject({ forLabel: 'Wants it here', againstLabel: 'Not here' })
+    const plain = sidesKpi({ place: 'Alabama', counts: c, comparable: true, restrict: false })!
+    expect(plain.forLabel).toBeUndefined()
+    expect(plain.againstLabel).toBeUndefined()
   })
 
   it('never colours All questions: its questions point different ways', () => {
@@ -85,8 +136,11 @@ describe('the colour rule on the reads (#3077)', () => {
 
   it('shades every state by meetings when no state is coloured, and colours a sided state', () => {
     expect(readsStance(undefined, 'data centers')).toBeUndefined()
+    const none = resp({ area_level: 'state', areas: [{ ...counts({ meetings_read: 38 }), area_id: 'AL', governments: [], quotes: [] }] })
+    expect(readsStance(none, 'data centers')).toBeUndefined()
+    // #3346: a state where the public took both sides is drawn Divided (plum), whole
     const split = resp({ area_level: 'state', areas: [{ ...counts({ meetings_read: 38, public_for: 1, public_against: 2, public_both: 2 }), area_id: 'AL', governments: [], quotes: [] }] })
-    expect(readsStance(split, 'data centers')).toBeUndefined()
+    expect(readsStance(split, 'data centers')![0]).toMatchObject({ state_code: 'AL', readingFill: 'neutral', readingThin: false, readingSquares: null })
     const sided = resp({ area_level: 'state', areas: [{ ...counts({ meetings_read: 39, public_for: 2 }), area_id: 'AL', governments: [], quotes: [] }] })
     const st = readsStance(sided, 'traffic safety')!
     expect(st).toHaveLength(1)
@@ -97,14 +151,39 @@ describe('the colour rule on the reads (#3077)', () => {
 describe('the plain words', () => {
   it('says the plain count and does not claim a lean below the floor', () => {
     const h = readsHeadline({ place: 'Alabama', subject: 'data centers', counts: counts({ meetings_read: 38, public_for: 1, public_against: 2, public_both: 2 }), comparable: true })
-    expect(h).toBe('Alabama is split: in the meetings we read, the public spoke for it in 1, against it in 2 and both ways in 2.')
+    expect(h).toBe('Alabama was divided on this question: 2 meetings against it, 2 both, 1 for it.')
     const thin = readsHeadline({ place: 'Alabama', subject: 'traffic safety', counts: counts({ meetings_read: 39, public_for: 2 }), comparable: true })
     expect(thin).toBe('In the meetings we read in Alabama, the public spoke for it in 2. Too few to say which way Alabama leans.')
   })
 
-  it('claims a lean only with 5 or more sided meetings and a majority', () => {
-    const h = readsHeadline({ place: 'Alabama', subject: 'data centers', counts: counts({ meetings_read: 20, public_against: 5, public_for: 1 }), comparable: true })
-    expect(h).toBe('Most Alabama meetings where the public took a side were against it: 5 of 6.')
+  it('says hardly anyone disagreed when the smaller side is under 20% of the sided meetings (#3346)', () => {
+    const q = 'Allow a data center at the proposed location'
+    expect(readsHeadline({ place: 'Alabama', subject: 'data centers', counts: counts({ meetings_read: 20, public_for: 15 }), comparable: true, questionLabel: q })).toBe(
+      'Hardly anyone disagreed about whether to allow a data center at the proposed location in the meetings we read in Alabama.',
+    )
+    // 1 of 6 is 17%
+    expect(readsHeadline({ place: 'Alabama', subject: 'data centers', counts: counts({ meetings_read: 20, public_against: 5, public_for: 1 }), comparable: true })).toBe(
+      'Hardly anyone disagreed about this question in the meetings we read in Alabama.',
+    )
+    // never "Most ... were for it: 15 of 15"
+    expect(readsHeadline({ place: 'Alabama', subject: 'x', counts: counts({ meetings_read: 20, public_for: 15 }), comparable: true })).not.toMatch(/Most/)
+  })
+
+  it('headlines real disagreement in the question\'s own words, both-side meetings counted (#3346)', () => {
+    const c = counts({ meetings_read: 30, public_against: 5, public_for: 1, public_both: 3 })
+    expect(readsHeadline({ place: 'Alabama', subject: 'data centers', counts: c, comparable: true, questionLabel: 'Allow it at this site', sideWords: { for: 'Wants it here', against: 'Not here' } })).toBe(
+      'Alabama was divided on whether to allow it at this site: 5 meetings Not here, 3 both, 1 Wants it here.',
+    )
+    // exactly 20% (2 of 10) is real disagreement
+    expect(readsHeadline({ place: 'Alabama', subject: 'x', counts: counts({ meetings_read: 30, public_against: 8, public_for: 2 }), comparable: true })).toBe('Alabama was divided on this question: 8 meetings against it, 2 for it.')
+    // no sides at all keeps the empty state
+    expect(readsHeadline({ place: 'Alabama', subject: 'x', counts: counts({ meetings_read: 30 }), comparable: true })).toBe('In the meetings we read in Alabama, the public took no side on this question.')
+  })
+
+  it('puts the counts and the 20% line behind the info text', () => {
+    const b = readsBasis({ place: 'Alabama', subject: 'data centers', counts: counts({ meetings_read: 20, public_for: 15 }), comparable: true, sideWords: { for: 'Wants it here', against: 'Not here' } })
+    expect(b).toContain('15 meetings Wants it here')
+    expect(b).toContain('under 20%')
   })
 
   it('says when nothing is read, and when the public took no side', () => {
@@ -219,9 +298,7 @@ describe('the left column sides row (#3179)', () => {
     const k = nationalSidesKpi(national, null, null, false)!
     expect(k).toMatchObject({ place: 'Testland', read: true, for: 1, against: 2, both: 2 })
     const head = readsHeadline({ place: 'Testland', subject: 'data centers', counts: national.totals, comparable: true })
-    expect(head).toContain('for it in 1')
-    expect(head).toContain('against it in 2')
-    expect(head).toContain('both ways in 2')
+    expect(head).toBe('Testland was divided on this question: 2 meetings against it, 2 both, 1 for it.')
     expect(k.words).toBe('In the meetings we read in Testland, the public spoke for it in 1, against it in 2 and both ways in 2.')
   })
 

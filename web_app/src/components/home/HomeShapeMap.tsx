@@ -55,7 +55,7 @@ import { rollUpCounties } from '../stance/countyRollup'
 import { scopeMark } from './scopeMark'
 import { useSearchParams } from 'react-router-dom'
 import { featPath, stateMapTopologyQuery, type StateMarker, type StateQuote, type StateStance } from './StoryStatesMap'
-import { DIVERGENCE_COLORS, NOT_CHECKED, areaReading, divergentAreas, readingLine, countyReadingKey, type PlaceReadingFields } from './readingKey'
+import { DIVERGENCE_COLORS, NOT_CHECKED, areaReading, divergentAreas, readingLine, countyReadingKey, type PlaceReadingFields, type SideWords } from './readingKey'
 import { cardCountsLine, stateCountsLine } from './stateCountsLine'
 import NotCheckedPattern from './NotCheckedPattern'
 import { useFlyingFrame } from './useFlyingFrame'
@@ -103,8 +103,7 @@ import type { PlaceCount } from '../stance/StoryCountyMap'
 import type { ShapeReads } from '../../hooks/useQuestionReads'
 import ReadsSummary from './ReadsSummary'
 import HowCalculated from '../stance/HowCalculated'
-import { readsAreaLine, readsBasis, readsCountyReadings, readsDrawnKey, readsHeadline, readsPassages, sidesKpi, spokePassages, spokeQuotes, withSpokeControl } from './questionReads'
-import { areaMeasure } from './shapeMeasure'
+import { readsAreaLine, readsBasis, readsCountyReadings, readsMeasure, readsDrawnKey, readsHeadline, readsPassages, sidesKpi, spokePassages, spokeQuotes, withSpokeControl } from './questionReads'
 import { LAYER_BASE, layerPaint, spokePaint, voteEvidence, type VoteEvidence } from './compareLayers'
 import VoteCard from './VoteCard'
 import MapQuoteControls, { cardSide, pointerCardReading, pointInWrap, useCardSound, type Point } from './MapQuoteControls'
@@ -153,7 +152,7 @@ interface Props {
   quotes?: Map<string, StateQuote[]>
   subject: string
   positions?: TopicPositions
-  positionReading?: { notChecked: boolean; divergence?: TopicNeutral | null; neutral?: TopicNeutral; question?: string | null; proposition?: string | null; colourWords?: ColourWords | null } | null
+  positionReading?: { notChecked: boolean; divergence?: TopicNeutral | null; neutral?: TopicNeutral; question?: string | null; proposition?: string | null; colourWords?: ColourWords | null; sideWords?: SideWords | null } | null
   side: TopicSide
   compare: TopicCompare
   neutral: TopicNeutral
@@ -361,7 +360,7 @@ export default function HomeShapeMap(p: Props) {
   const measures = useMemo<Map<string, AreaMeasure>>(
     () =>
       p.reads
-        ? new Map([...readsCountyReadings(readsData)].map(([id, r]) => [id, areaMeasure(r, 'exclude')] as const))
+        ? new Map([...readsCountyReadings(readsData)].map(([id, r]) => [id, readsMeasure(r)] as const))
         : v4
         ? countyMeasures({
             byCounty: places.data?.by_county,
@@ -770,7 +769,7 @@ export default function HomeShapeMap(p: Props) {
   const siteMarks = showSites ? siteList.flatMap((site) => { const pt = albersPoint(site.longitude, site.latitude); return pt ? [{ site, x: pt[0], y: pt[1] }] : [] }) : []
   const siteBubbles = nationalPlain ? spreadBubbles(stateSiteBubbles(siteMarks.map((m) => m.site), (c) => { const f = featByCode.get(c); return f ? featCentre(f) : null }, 12), 1) : []
   const fullKey0: LegendItem[] = p.positionReading
-    ? countyReadingKey({ divergence: p.positionReading.divergence, question: p.positionReading.question, restrict, colourWords: p.positionReading.colourWords })
+    ? countyReadingKey({ divergence: p.positionReading.divergence, question: p.positionReading.question, restrict, colourWords: p.positionReading.colourWords, sideWords: p.positionReading.sideWords })
     : countyReadingKey({ restrict })
   // #3077: with the reads, a drilled state's key names only the side colours its counties are drawn in.
   const fullKey: LegendItem[] = p.reads && mapState && mode === 'counties' ? readsDrawnKey(fullKey0, new Set(countyFeats.map((f) => countyFill(f.id))), restrict) : fullKey0
@@ -803,11 +802,11 @@ export default function HomeShapeMap(p: Props) {
       <ReadsSummary
         spoke={spoke}
         onSpoke={p.reads?.onSpoke}
-        text={readCountyId ? [`${countyLabel(readCountyId)}: ${countyLine(readCountyId) ?? `No meetings on ${subject} read here yet.`}`, paint ? null : countyShareLine(readCountyId)].filter(Boolean).join(' ') : paint ? paint.headline(stateName(mapState), readsData.totals) : readsHeadline({ place: stateName(mapState), subject, counts: readsData.totals, comparable: readsComparable })}
+        text={readCountyId ? [`${countyLabel(readCountyId)}: ${countyLine(readCountyId) ?? `No meetings on ${subject} read here yet.`}`, paint ? null : countyShareLine(readCountyId)].filter(Boolean).join(' ') : paint ? paint.headline(stateName(mapState), readsData.totals) : readsHeadline({ place: stateName(mapState), subject, counts: readsData.totals, comparable: readsComparable, questionLabel: readsData.question_label, sideWords: p.reads.sideWords })}
         basis={
           paint
             ? paint.basis(readCountyId ? countyLabel(readCountyId) : stateName(mapState), readCountyCounts ?? readsData.totals)
-            : readsBasis({ place: readCountyId ? countyLabel(readCountyId) : stateName(mapState), subject, counts: readCountyCounts ?? readsData.totals, mapMeetings: readMapMeetings, comparable: readsComparable, questionLabel: readsData.question_label, share: readCountyId ? (countyShares?.get(readCountyId) ?? null) : mapState ? stateShares.get(mapState) ?? null : null, counted: rampCounted })
+            : readsBasis({ place: readCountyId ? countyLabel(readCountyId) : stateName(mapState), subject, counts: readCountyCounts ?? readsData.totals, mapMeetings: readMapMeetings, comparable: readsComparable, questionLabel: readsData.question_label, sideWords: p.reads.sideWords, share: readCountyId ? (countyShares?.get(readCountyId) ?? null) : mapState ? stateShares.get(mapState) ?? null : null, counted: rampCounted })
         }
       />
     ) : null
@@ -826,7 +825,7 @@ export default function HomeShapeMap(p: Props) {
         ? paint.kpi(readCountyId ? countyLabel(readCountyId) : stateName(mapState), readCountyCounts ?? readsData.totals)
         : // #3307: the speaker counts are buttons (Comments layer, one question); the list follows the row's scope.
           withSpokeControl(
-            sidesKpi({ place: readCountyId ? countyLabel(readCountyId) : stateName(mapState), counts: readCountyCounts ?? readsData.totals, comparable: readsComparable, restrict }),
+            sidesKpi({ place: readCountyId ? countyLabel(readCountyId) : stateName(mapState), counts: readCountyCounts ?? readsData.totals, comparable: readsComparable, restrict, sideWords: p.reads.sideWords }),
             readsComparable && readsLayer === 'public' ? { spoke, onSpoke: p.reads.onSpoke, quotes: [...spokeQuotes(sidesScope, 'against'), ...spokeQuotes(sidesScope, 'for')] } : null,
           )
       : null

@@ -173,10 +173,10 @@ describe('one key for the national, state and county maps (#2016)', () => {
   })
   it('is what each of the three maps builds its key from', () => {
     const src = (f: string) => readFileSync(join(__dirname, '..', f), 'utf8')
-    expect(src('home/StoryStatesMap.tsx')).toMatch(/positionReading \? topicReadingKey\(\{ notChecked: positionReading\.notChecked, divergence: positionReading\.divergence, neutral: positionReading\.neutral, question: positionReading\.question, restrict, colourWords: positionReading\.colourWords \}\)/)
+    expect(src('home/StoryStatesMap.tsx')).toMatch(/positionReading \? topicReadingKey\(\{ notChecked: positionReading\.notChecked, divergence: positionReading\.divergence, neutral: positionReading\.neutral, question: positionReading\.question, restrict, colourWords: positionReading\.colourWords, sideWords: positionReading\.sideWords \}\)/)
     // #2449: the two state-level county maps share the three-row key (For, Against, Neither).
     expect(src('stance/StoryCountyMap.tsx')).toMatch(/\.\.\.countyReadingKey\(\{ divergence:.*question: positionReading\?\.question, restrict/)
-    expect(src('home/HomeShapeMap.tsx')).toMatch(/countyReadingKey\(\{ divergence: p\.positionReading\.divergence, question: p\.positionReading\.question, restrict, colourWords: p\.positionReading\.colourWords \}\)/)
+    expect(src('home/HomeShapeMap.tsx')).toMatch(/countyReadingKey\(\{ divergence: p\.positionReading\.divergence, question: p\.positionReading\.question, restrict, colourWords: p\.positionReading\.colourWords, sideWords: p\.positionReading\.sideWords \}\)/)
   })
   it('keys the county maps with For, Against, Lighter and Unknown (#2449, #2468, #2141)', () => {
     const k = countyReadingKey({ question: null, restrict: false })
@@ -400,5 +400,17 @@ describe('the Survey option (#3112)', () => {
     expect(resolveCompare(asked, { available: true, pending: false }).compare).toBe('survey')
     expect(resolveCompare(asked, { available: false, pending: true }).compare).toBe('survey')
     expect(resolveCompare({ compare: 'officials', neutral: 'include' }, { available: false, pending: false })).toEqual({ compare: 'officials', neutral: 'include' })
+  })
+})
+
+describe('readingDivided (#3346: the map uses the headline 20% line)', () => {
+  it('a 14 to 1 area is not divided; a 5 to 1 with 3 both-ways meetings is', async () => {
+    const { readingDivided } = await import('./readingKey')
+    expect(readingDivided({ for: 14, against: 1, split: 0 })).toBe(false)
+    expect(readingDivided({ for: 1, against: 5, split: 3 })).toBe(true)
+    expect(readingDivided({ for: 4, against: 1, split: 0 })).toBe(true) // exactly 20%
+    expect(readingDivided({ for: 0, against: 0, split: 2 })).toBe(true)
+    expect(readingDivided({ for: 6, against: 0, split: 0 })).toBe(false)
+    expect(readingDivided({ for: 0, against: 0, split: 0 })).toBe(false)
   })
 })

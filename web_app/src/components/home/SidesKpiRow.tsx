@@ -69,8 +69,8 @@ export default function SidesKpiRow({ sides, spoke: spokeProp, onSpoke: onSpokeP
         ) : (
           <>
             {/* #3286: people who spoke (the API's public_speakers_*), not meetings; the meeting counts are behind the ⓘ. */}
-            {cell('against', sides.speakersAgainst ?? null, 'spoke against', sides.read ? sides.againstColor : null)}
-            {cell('for', sides.speakersFor ?? null, 'spoke for', sides.read ? sides.forColor : null)}
+            {cell('against', sides.speakersAgainst ?? null, sides.againstLabel ?? 'spoke against', sides.read ? sides.againstColor : null)}
+            {cell('for', sides.speakersFor ?? null, sides.forLabel ?? 'spoke for', sides.read ? sides.forColor : null)}
           </>
         )}
       </div>

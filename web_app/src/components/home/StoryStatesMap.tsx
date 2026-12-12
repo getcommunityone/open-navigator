@@ -73,7 +73,7 @@ import { useStateCoverage } from '../../hooks/useStateCoverage'
 import { restrictsTopic } from '../../utils/propositionColor'
 import MapMeetingKpis, { MapKpisInColumn, nationalKpis } from './MapMeetingKpis'
 import type { ColourWords } from '../../utils/allQuestionsWords'
-import { DIVERGENCE_COLORS, NOT_CHECKED, readingColor, topicReadingKey } from './readingKey'
+import { DIVERGENCE_COLORS, NOT_CHECKED, readingColor, topicReadingKey, type SideWords } from './readingKey'
 import NotCheckedPattern from './NotCheckedPattern'
 import { stateHasRecord } from '../stance/positionPlaces'
 
@@ -196,7 +196,7 @@ interface Props {
   positions?: TopicPositions
   /** The topic's map reads the v4 position readings (#2016): the key is the shared `topicReadingKey` (the same entries and
    *  words as the state and county maps), and `notChecked` adds its "not checked yet" entry. Absent: the v1 or speaker map. */
-  positionReading?: { notChecked: boolean; divergence?: 'exclude' | 'include' | null; neutral?: 'exclude' | 'include'; question?: string | null; proposition?: string | null; colourWords?: ColourWords | null } | null
+  positionReading?: { notChecked: boolean; divergence?: 'exclude' | 'include' | null; neutral?: 'exclude' | 'include'; question?: string | null; proposition?: string | null; colourWords?: ColourWords | null; sideWords?: SideWords | null } | null
   /** The Compare menu (#2038), drawn in the frame's top-right control slot. */
   compareControl?: ReactNode
   /** #3112: the survey the map draws while Compare is on Survey; it replaces the meeting map. */
@@ -999,7 +999,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   // #2080: the question every colour is for or against, first.
   // #2247, #2264: say what the colour bands mean; a square is part of the state's shape, never one meeting.
   const caption = showSites ? (jobLayer ? 'American Job Centers, U.S. Department of Labor' : shelterLayer ? 'Shelters from open directories' : 'Data center sites from open inventories, by status') : undefined
-  const fullKey: LegendItem[] = positionReading ? topicReadingKey({ notChecked: positionReading.notChecked, divergence: positionReading.divergence, neutral: positionReading.neutral, question: positionReading.question, restrict, colourWords: positionReading.colourWords }) : [
+  const fullKey: LegendItem[] = positionReading ? topicReadingKey({ notChecked: positionReading.notChecked, divergence: positionReading.divergence, neutral: positionReading.neutral, question: positionReading.question, restrict, colourWords: positionReading.colourWords, sideWords: positionReading.sideWords }) : [
     ...(hasStance && split.length > 0 ? stanceMapKey.stances(words ? { ...LEGEND_LABEL, against: words.against, for: words.for, neutral: words.split } : byMeetings ? AI_LEGEND_LABEL : LEGEND_LABEL) : []),
     // #2275: no separate pink entry; those areas are drawn in the same red as Spoke against, and the note says why.
     ...(shareDraw

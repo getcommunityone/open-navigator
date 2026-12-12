@@ -30,6 +30,15 @@ describe('SidesKpiRow (#3179)', () => {
     expect(s.basis).toContain("map's colours come from those meetings")
   })
 
+  it('names the two sides in the question\'s words when it has them (#3346), colours unchanged', () => {
+    const sides = sidesKpi({ place: 'Testland', counts: { meetings_read: 9, public_for: 6, public_against: 2, public_speakers_for: 6, public_speakers_against: 2 }, comparable: true, restrict: false, sideWords: { for: 'Wants it here', against: 'Not here' } })
+    const html = renderToStaticMarkup(<SidesKpiRow sides={sides} />)
+    expect(html).toMatch(/data-side="against".*>2<.*Not here/)
+    expect(html).toMatch(/data-side="for".*>6<.*Wants it here/)
+    expect(html).not.toContain('spoke against')
+    expect(html).toContain(`data-swatch="${readingColor('for', false, false)}"`)
+  })
+
   it('a missing speaker count shows "—", never a made-up 0', () => {
     const html = renderToStaticMarkup(<SidesKpiRow sides={sidesKpi({ place: 'Testland', counts: { meetings_read: 9, public_for: 1 }, comparable: true, restrict: false })} />)
     expect(html.match(/—/g)?.length).toBe(2)
