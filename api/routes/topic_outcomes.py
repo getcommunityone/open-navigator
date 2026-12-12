@@ -37,13 +37,13 @@ from opentelemetry import trace
 from pydantic import BaseModel, Field
 
 from api.privacy_redaction import TEXT_FIELDS, redact_response
-from api.student_events import not_student_event
-from api.topic_readings import youtube_watch_url
 from api.routes.search_postgres import get_db_pool
-from api.ttl_cache import cached_call
 from api.routes.topic_caption_facts import PUBLIC_STANCE_SQL
 from api.routes.topic_policy import _iso, _state_code, _state_name, _topic_key
 from api.routes.topic_upcoming import _PENDING_SQL
+from api.student_events import not_student_event
+from api.topic_readings import youtube_watch_url
+from api.ttl_cache import cached_call
 
 router = APIRouter(prefix="/api/topics", tags=["topics"])
 tracer = trace.get_tracer(__name__)
