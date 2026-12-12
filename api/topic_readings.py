@@ -97,6 +97,14 @@ PROPOSITION_DIRECTION: dict[str, str] = {
     "traffic-safety.p2-lower-speed-limit": "support",
     "traffic-safety.p3-safety-plan": "support",
     "traffic-safety.p4-location-design": "support",
+    "data-centers.q-incentive": "support",
+    "license-plate-readers.q-cameras": "restrict",
+    "short-term-rentals.q-restrict": "support",
+    "homelessness-and-shelters.q-enforcement": "restrict",
+    "homelessness-and-shelters.q-spending": "support",
+    "traffic-safety.q-cameras": "support",
+    "traffic-safety.q-lanes": "support",
+    "traffic-safety.q-street-change": "support",
 }
 
 #: The ``restrict`` slugs, as a SQL list (constants from the table above, safe to inline).
