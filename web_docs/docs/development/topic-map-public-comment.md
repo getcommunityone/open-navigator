@@ -46,6 +46,23 @@ where the AI reading colours nothing, the places are recounted from these commen
 data-centers map uses (#2400), so the for and against colours and the key match. Where nobody took a side, the meetings
 shading stays (#2952).
 
+## Official votes: how officials voted (#3285)
+
+The Official votes layer of the Compare menu (`?compare=votes`) shows how officials voted, not only whether a vote passed.
+`GET /api/topics/{topic}/question-readings` gives each vote `ayes`/`nays`, `members_opposed` (the officials the source names
+as voting no, public role), `source` (`reading` or `openpublica`) and `meeting_url`, and each area and the totals
+`votes_split` (a recorded tally with at least one no) and `votes_unanimous` (a recorded tally with none). A vote with no tally
+is in neither. Open Publica votes (`openpublica_meeting_vote`) are included for the data-centers topic only.
+
+- **Card:** "8 yes, 1 no" and "Voted no: Councilor Williams" where the source has them; "Tally not recorded" otherwise.
+  Names with no tally still show. Open Publica votes link to the meeting at its source.
+- **Map:** an area is rust (`#8C3A12`) where any tallied vote had a no, moss (`#5E8C4A`) where tallied votes had none, else the
+  outcome colours (ochre passed, navy failed, slate some of each) for votes with no tally. The key names only colours drawn.
+- **Words:** "In Alabama, officials split on 1 of 4 votes on data centers with a recorded tally." Behind the info icon: how many
+  passed or failed votes have no tally, and that a no on a moratorium is not a no on the topic. With no tally anywhere the
+  line is the old passed/failed count.
+- **Left card row:** passed, failed, and "split" and "unanimous" cells when a tally exists.
+
 ## Known limits
 
 - **Coverage.** Measured 2026-12-10: only meetings already split into comments can count.
