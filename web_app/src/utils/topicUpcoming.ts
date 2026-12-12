@@ -44,12 +44,18 @@ export function upcomingHeadline(d: TopicUpcomingResponse | undefined, topic: st
   if (!d) return `What's coming up on ${topic}.`
   const where = label === 'National' ? '' : ` in ${label}`
   if (d.total > 0) {
-    const first = d.items[0]
+    // #3300: the total counts only items an agenda, a notice or a host's event page ties to the topic.
+    const first = d.items.find((i) => i.match_basis !== 'place_discussed_before')
     const soon = first ? upcomingDate(first.date, false) : null
     const n = d.total
     const events = d.counts?.event ?? 0
     const what = events > 0 ? (n === 1 ? 'meeting, hearing or event' : 'meetings, hearings and events') : n === 1 ? 'meeting or hearing' : 'meetings and hearings'
-    return `${fmt(n)} ${what} on the calendar${where} where ${topic} could come up${soon ? `, the next on ${soon}` : ''}.`
+    const tie = events > 0 ? `on ${topic}` : `with ${topic} on the agenda`
+    return `${fmt(n)} ${what} coming up${where} ${tie}${soon ? `, the next on ${soon}` : ''}.`
+  }
+  const watching = d.watching ?? 0
+  if (watching > 0) {
+    return `No posted agenda${where} names ${topic} yet; ${fmt(watching)} ${watching === 1 ? 'meeting' : 'meetings'} soon where it came up before.`
   }
   const bills = d.pending_bills.total
   if (bills > 0) {
@@ -61,8 +67,11 @@ export function upcomingHeadline(d: TopicUpcomingResponse | undefined, topic: st
 /** One line for the home card: the soonest item, or why there is none. */
 export function upcomingCardLine(d: TopicUpcomingResponse | undefined, label: string): string {
   if (!d) return ''
-  const first = d.items[0]
+  // #3300: "Next" names an item whose agenda or notice names the topic, never a "came up here before" meeting.
+  const first = d.items.find((i) => i.match_basis !== 'place_discussed_before')
   if (first) return `Next: ${upcomingPlace(first)}, ${upcomingDate(first.date, false)}`
+  const watching = d.watching ?? 0
+  if (watching > 0) return `No posted agenda names it yet; ${fmt(watching)} ${watching === 1 ? 'meeting' : 'meetings'} soon where it came up before.`
   if (d.broader && d.broader.total > 0) return `${nothingUpcoming(label).replace(/\.$/, '')}; ${fmt(d.broader.total)} ${d.broader.label === 'National' ? 'nationally' : `in ${d.broader.label}`}.`
   return nothingUpcoming(label)
 }

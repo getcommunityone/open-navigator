@@ -20,11 +20,24 @@ const resp = (over: Partial<TopicUpcomingResponse> = {}): TopicUpcomingResponse 
 
 describe('upcoming words (#1302)', () => {
   it('counts what is on the calendar and names the soonest', () => {
-    const d = resp({ total: 6, items: [item()] })
+    const d = resp({ total: 6, items: [item({ match_basis: 'agenda_text' })] })
     expect(upcomingHeadline(d, 'data centers', 'Georgia')).toBe(
-      '6 meetings and hearings on the calendar in Georgia where data centers could come up, the next on Dec 1.',
+      '6 meetings and hearings coming up in Georgia with data centers on the agenda, the next on Dec 1.',
     )
     expect(upcomingCardLine(d, 'Georgia')).toBe('Next: Henry County, GA, Dec 1')
+  })
+
+  it('never counts or names a "came up here before" meeting as coming up (#3300)', () => {
+    const mixed = resp({ total: 1, watching: 5, items: [item(), item({ upcoming_id: 'u2', match_basis: 'agenda_text', date: '2026-12-09', jurisdiction_name: 'Fulton County' })] })
+    expect(upcomingCardLine(mixed, 'Georgia')).toBe('Next: Fulton County, GA, Dec 9')
+    expect(upcomingHeadline(mixed, 'data centers', 'Georgia')).toBe(
+      '1 meeting or hearing coming up in Georgia with data centers on the agenda, the next on Dec 9.',
+    )
+    const onlyWatching = resp({ total: 0, watching: 5, items: [item()] })
+    expect(upcomingCardLine(onlyWatching, 'Georgia')).toBe('No posted agenda names it yet; 5 meetings soon where it came up before.')
+    expect(upcomingHeadline(onlyWatching, 'data centers', 'Georgia')).toBe(
+      'No posted agenda in Georgia names data centers yet; 5 meetings soon where it came up before.',
+    )
   })
 
   it('says nothing is upcoming, never a stand-in, and points at open bills or the wider scope', () => {

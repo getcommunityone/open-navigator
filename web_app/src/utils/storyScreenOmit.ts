@@ -69,7 +69,7 @@ export function upcomingAvailability(load: LoadState, data?: TopicUpcomingRespon
   if (load === 'loading') return 'loading'
   if (load === 'error') return 'error'
   if (!data || data.available === false) return 'empty'
-  if ((data.total ?? 0) <= 0 && (data.pending_bills?.total ?? 0) <= 0) return 'empty'
+  if ((data.total ?? 0) + (data.watching ?? 0) <= 0 && (data.pending_bills?.total ?? 0) <= 0) return 'empty'
   return 'ready'
 }
 
