@@ -159,6 +159,16 @@ describe('Official votes: coloured by outcome, never by side', () => {
     expect(v).toMatchObject({ item: 'Data center ordinance (ZAC 1)', outcome: 'Passed', tally: '7 yes, 0 no', opposed: null, source_href: null, movers: 'Moved by Mr. Way', meeting_href: '/meetings/video/abc?t=3111' })
     expect(w).toMatchObject({ outcome: 'Passed', tally: 'Tally not recorded', opposed: null, movers: null, meeting_href: '/meetings/video/def' })
   })
+  it('shows the roll call tally over the read and calls a vote nobody opposed a voice vote (#3311)', () => {
+    const [roll, voice] = voteEvidence({
+      votes: [
+        { video_id: 'a', source: 'reading' as const, item_title: 'Zoning', ayes: 5, nays: 2, read_ayes: 7, read_nays: 0, tally_source: 'transcript' as const, result: 'passed' },
+        { video_id: 'b', source: 'reading' as const, item_title: 'Moratorium', voice_vote_no_opposition: true, result: 'passed' },
+      ],
+    })
+    expect(roll).toMatchObject({ tally: '5 yes, 2 no', tally_note: 'Counted from the roll call in the meeting video' })
+    expect(voice).toMatchObject({ tally: 'Voice vote: no one opposed', tally_note: null })
+  })
   it('opens an Open Publica vote on its own meeting page (#3217)', () => {
     const [v] = voteEvidence({ votes: [{ video_id: 'openpublica:6a5d54cd', source: 'openpublica' as const, item_title: 'Rezoning', result: 'passed', start_seconds: 600 }] })
     expect(v!.meeting_href).toBe('/meetings/openpublica/6a5d54cd?t=600')

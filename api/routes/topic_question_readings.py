@@ -37,6 +37,10 @@ What the checked Claude meeting reads found on a topic's questions, per county o
       item-level tie (``topic_summary_link`` ties whole meetings), so they carry reads only. ``votes_split`` (a tally
       with at least one no) and ``votes_unanimous`` (a tally, no no) count every vote of the area; a vote with no tally
       is in neither and its numbers stay null.
+    - #3311: each read vote is matched to the rule vote extracted from the transcript (``meeting_vote``) at the same
+      video within ``RULE_VOTE_WINDOW_SECONDS``; a spoken tally wins (``tally_source`` ``transcript``, the read's own
+      kept in ``read_ayes`` / ``read_nays`` where they differ), and a voice vote nobody opposed is
+      ``voice_vote_no_opposition`` (unanimous in the counts, no numbers made up).
     - ``divergent_meetings``: meetings where the officials took only one side of the question shown and the public
       only the other; ``same_side_meetings``: both took the same one side (and none diverged); ``both_sided_meetings``:
       both took a side at all. Under ``all``, a meeting counts once, divergent on any question first. The officials'
@@ -129,6 +133,22 @@ class ReadVote(BaseModel):
     source: Literal["reading", "openpublica"] = Field(
         "reading",
         description="Where the vote comes from: our checked Claude read, or Open Publica's recorded vote (#3285).",
+    )
+    read_ayes: int | None = Field(
+        None,
+        description="The read's own yes count, kept for audit when the roll call heard in the transcript gave another (#3311).",
+    )
+    read_nays: int | None = Field(None, description="The read's own no count, set only where it differs (#3311).")
+    tally_source: Literal["transcript", "reading", "openpublica"] | None = Field(
+        None,
+        description=(
+            "Where ayes/nays come from: 'transcript' (the tally spoken in the meeting video, which wins over the read), "
+            "'reading' (the read's own), 'openpublica', or null when no tally was said (#3311)."
+        ),
+    )
+    voice_vote_no_opposition: bool | None = Field(
+        None,
+        description="True for a voice vote where no one opposed and no tally was said. It counts as unanimous; no counts are made up (#3311).",
     )
     meeting_url: str | None = Field(
         None, description="The meeting's page at its source (Open Publica votes), else null."
@@ -359,8 +379,34 @@ _READ_PLACES = """(
 # #3195: the votes on the topic's items in the scope, as topic_place_reading counts them (the latest read of a public
 # meeting at a placed government), at most VOTES_PER_AREA per area: decided votes first, then by meeting and second.
 # $1 topic_id, $2 state (or null).
-_VOTES_SQL = (
+# #3311: a read vote is matched to the rule vote the transcript's own words gave (meeting_vote) at the same video, the
+# nearest one within RULE_VOTE_WINDOW_SECONDS. A spoken tally (ayes AND nays) wins over the read's; the read's own counts
+# are kept in read_ayes / read_nays where they differ. A voice vote with no opposition and no tally is served as that,
+# never as invented counts. Both feed the area's split / unanimous counts through the effective columns below.
+RULE_VOTE_WINDOW_SECONDS = 120
+
+_RULE_COLUMNS = """rv.ayes AS rule_ayes, rv.nays AS rule_nays, rv.abstentions AS rule_abstain,
+               coalesce(rv.no_opposition, false) AS rule_no_opposition,"""
+_RULE_JOIN = (
     """
+        LEFT JOIN LATERAL (
+            SELECT mv.ayes, mv.nays, mv.abstentions, mv.no_opposition
+            FROM meeting_vote mv
+            WHERE mv.video_id = v.video_id AND v.start_seconds IS NOT NULL AND mv.start_seconds IS NOT NULL
+              AND abs(mv.start_seconds - v.start_seconds) <= """
+    + str(RULE_VOTE_WINDOW_SECONDS)
+    + """
+            ORDER BY abs(mv.start_seconds - v.start_seconds), mv.vote_no
+            LIMIT 1
+        ) rv ON true"""
+)
+_NO_RULE_COLUMNS = """NULL::int AS rule_ayes, NULL::int AS rule_nays, NULL::int AS rule_abstain,
+               false AS rule_no_opposition,"""
+
+
+def _votes_sql(with_rule: bool) -> str:
+    return (
+        """
     WITH v AS (
         SELECT v.video_id, v.video_url, v.start_seconds, v.item_title, v.citation, v.ayes, v.nays, v.abstain,
                v.derived_outcome AS result,
@@ -368,34 +414,61 @@ _VOTES_SQL = (
                CASE WHEN v.second_by ~* '^(s|speaker[ _]?)[0-9]+$' THEN NULL ELSE v.second_by END AS second_by,
                r.jurisdiction_name,
                """
-    + _AREA.format(a="r")
-    + """ AS area_id
+        + (_RULE_COLUMNS if with_rule else _NO_RULE_COLUMNS)
+        + """
+               """
+        + _AREA.format(a="r")
+        + """ AS area_id
         FROM meeting_reading_vote v
         JOIN meeting_reading m
           ON m.video_id = v.video_id AND m.prompt_version = v.prompt_version AND m.is_public_meeting IS NOT FALSE
         JOIN """
-    + _READ_PLACES
-    + """ r ON r.jurisdiction_id = v.jurisdiction_id
-        LEFT JOIN jurisdiction_county_crosswalk x ON x.geoid = r.geoid AND x.state_code = r.state_code
+        + _READ_PLACES
+        + """ r ON r.jurisdiction_id = v.jurisdiction_id
+        LEFT JOIN jurisdiction_county_crosswalk x ON x.geoid = r.geoid AND x.state_code = r.state_code"""
+        + (_RULE_JOIN if with_rule else "")
+        + """
         WHERE v.topic_id = $1 AND ($2::text IS NULL OR r.state_code = $2::text)
           -- #3167: only topics Pass 2 asks questions about, as topic_place_reading counts votes
           AND v.topic_id IN (SELECT topic_id FROM topic_question)
+    ), e AS (
+        SELECT v.video_id, v.video_url, v.start_seconds, v.item_title, v.citation, v.result, v.motion_by, v.second_by,
+               v.jurisdiction_name, v.area_id,
+               CASE WHEN v.rule_ayes IS NOT NULL AND v.rule_nays IS NOT NULL THEN v.rule_ayes ELSE v.ayes END AS ayes,
+               CASE WHEN v.rule_ayes IS NOT NULL AND v.rule_nays IS NOT NULL THEN v.rule_nays ELSE v.nays END AS nays,
+               CASE WHEN v.rule_ayes IS NOT NULL AND v.rule_nays IS NOT NULL THEN v.rule_abstain ELSE v.abstain END AS abstain,
+               CASE WHEN v.rule_ayes IS NOT NULL AND v.rule_nays IS NOT NULL
+                         AND (v.ayes IS DISTINCT FROM v.rule_ayes OR v.nays IS DISTINCT FROM v.rule_nays) THEN v.ayes END AS read_ayes,
+               CASE WHEN v.rule_ayes IS NOT NULL AND v.rule_nays IS NOT NULL
+                         AND (v.ayes IS DISTINCT FROM v.rule_ayes OR v.nays IS DISTINCT FROM v.rule_nays) THEN v.nays END AS read_nays,
+               CASE WHEN v.rule_ayes IS NOT NULL AND v.rule_nays IS NOT NULL THEN 'transcript'
+                    WHEN v.ayes IS NOT NULL AND v.nays IS NOT NULL THEN 'reading' END AS tally_source,
+               (v.rule_no_opposition AND NOT (v.rule_ayes IS NOT NULL AND v.rule_nays IS NOT NULL)
+                    AND NOT (v.ayes IS NOT NULL AND v.nays IS NOT NULL)) AS voice_vote_no_opposition
+        FROM v
     )
     SELECT * FROM (
-        SELECT v.*,
+        SELECT e.*,
             -- #3285: counted over every vote of the area, not only the VOTES_PER_AREA shown; a tally is ayes AND nays
-            count(*) FILTER (WHERE v.ayes IS NOT NULL AND v.nays > 0) OVER (PARTITION BY v.area_id) AS area_votes_split,
-            count(*) FILTER (WHERE v.ayes IS NOT NULL AND v.nays = 0) OVER (PARTITION BY v.area_id) AS area_votes_unanimous,
+            count(*) FILTER (WHERE e.ayes IS NOT NULL AND e.nays > 0) OVER (PARTITION BY e.area_id) AS area_votes_split,
+            -- #3311: a voice vote with no opposition counts as unanimous, never as split
+            count(*) FILTER (WHERE (e.ayes IS NOT NULL AND e.nays = 0) OR e.voice_vote_no_opposition)
+                OVER (PARTITION BY e.area_id) AS area_votes_unanimous,
             row_number() OVER (
-            PARTITION BY v.area_id
-            ORDER BY (v.result IN ('passed', 'failed')) DESC, v.video_id, v.start_seconds NULLS LAST
+            PARTITION BY e.area_id
+            ORDER BY (e.result IN ('passed', 'failed')) DESC, e.video_id, e.start_seconds NULLS LAST
         ) AS n
-        FROM v
+        FROM e
     ) t WHERE n <= """
-    + str(VOTES_PER_AREA)
-    + """
+        + str(VOTES_PER_AREA)
+        + """
 """
-)
+    )
+
+
+_VOTES_SQL = _votes_sql(True)
+# A serving copy without public.meeting_vote: the reads' own tallies, as before #3311.
+_VOTES_SQL_READ_ONLY = _votes_sql(False)
 
 # #3285: Open Publica's recorded votes on the topic's items (tally and the officials who voted no), in the scope. Only
 # the data-centers topic ties votes to items (data_center_decision.item_id = openpublica_meeting_vote_id, source
@@ -576,7 +649,7 @@ def _tally_kind(v: dict[str, Any]) -> str | None:
     """'split' / 'unanimous' for a vote with a recorded tally (both counts), else None: no tally is in neither."""
     ayes, nays = v.get("ayes"), v.get("nays")
     if ayes is None or nays is None:
-        return None
+        return "unanimous" if v.get("voice_vote_no_opposition") else None
     return "split" if nays > 0 else "unanimous"
 
 
@@ -584,7 +657,13 @@ def merge_votes(reads: list[dict[str, Any]], openpublica: list[dict[str, Any]]) 
     """One area's shown votes: decided first, then those with a tally, then reads before Open Publica, by meeting
     and second; at most VOTES_PER_AREA. Open Publica's yes/no counts are the ayes/nays."""
     merged = [{**v, "source": "reading"} for v in reads] + [
-        {**v, "source": "openpublica", "members_opposed": _names(v.get("members_opposed"))} for v in openpublica
+        {
+            **v,
+            "source": "openpublica",
+            "tally_source": "openpublica" if v.get("ayes") is not None and v.get("nays") is not None else None,
+            "members_opposed": _names(v.get("members_opposed")),
+        }
+        for v in openpublica
     ]
     merged.sort(
         key=lambda v: (
@@ -666,9 +745,20 @@ async def topic_question_readings(
                         _QUOTES_SQL, topic_id, state_code, chosen, slugs
                     )
                 ]
-                vote_rows = [
-                    dict(r) for r in await conn.fetch(_VOTES_SQL, topic_id, state_code)
-                ]
+                try:
+                    vote_rows = [
+                        dict(r) for r in await conn.fetch(_VOTES_SQL, topic_id, state_code)
+                    ]
+                except (
+                    asyncpg.exceptions.UndefinedTableError,
+                    asyncpg.exceptions.UndefinedColumnError,
+                ) as e:
+                    # #3311: no rule votes in this serving copy; the reads' own tallies stand.
+                    logger.warning("topic question readings: rule votes not published ({})", e)
+                    vote_rows = [
+                        dict(r)
+                        for r in await conn.fetch(_VOTES_SQL_READ_ONLY, topic_id, state_code)
+                    ]
                 op_rows: list[dict[str, Any]] = []
                 if str(t["query_id"] or key) in _OPENPUBLICA_TOPICS:
                     with tracer.start_as_current_span("topic-question-readings.openpublica-votes"):

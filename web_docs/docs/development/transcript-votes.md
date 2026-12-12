@@ -69,3 +69,21 @@ cd dbt_project && dbt build --select stg_votes__meeting_vote meeting_vote
 ```
 
 `--database-url` overrides `DATABASE_URL`. Tests: `packages/llm/tests/test_extract_votes.py`.
+
+## How the site uses rule votes
+
+The question-readings API (`/api/topics/{topic}/question-readings`, #3311) matches each vote our paid-model read found
+(`meeting_reading_vote`) to the rule vote extracted from the transcript (`public.meeting_vote`):
+
+- **Match window.** Same `video_id`, and the rule vote's `start_seconds` within 120 seconds of the read's; if several
+  fall in the window the nearest wins. A read with no rule vote that close keeps its own values (no wider search). The
+  match is done in SQL (`LEFT JOIN LATERAL ... ORDER BY abs(start difference) LIMIT 1`), so the area's split and
+  unanimous counts use the same rule.
+- **Tally precedence.** A spoken tally (the rule vote has both `ayes` and `nays`) wins: it is served as `ayes` / `nays`
+  with `tally_source` `transcript`, and the read's own counts are kept as `read_ayes` / `read_nays` where they differ,
+  for audit. Otherwise the read's tally is served (`reading`); Open Publica votes keep their own counts
+  (`openpublica`) and are never overridden; a vote with no tally has `tally_source` null.
+- **Voice votes.** A rule vote with `no_opposition` and no spoken tally is served as `voice_vote_no_opposition: true`
+  with no numbers. It counts as unanimous in `votes_unanimous` and never as split. The vote card says "Voice vote: no
+  one opposed" instead of "Tally not recorded".
+- **Without the table.** A serving copy with no `public.meeting_vote` falls back to the reads' own tallies.

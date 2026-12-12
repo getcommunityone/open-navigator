@@ -13708,6 +13708,16 @@ export interface components {
             /** Nays */
             nays?: number | null;
             /**
+             * Read Ayes
+             * @description The read's own yes count, kept for audit when the roll call heard in the transcript gave another (#3311).
+             */
+            read_ayes?: number | null;
+            /**
+             * Read Nays
+             * @description The read's own no count, set only where it differs (#3311).
+             */
+            read_nays?: number | null;
+            /**
              * Result
              * @description The derived outcome: passed, failed, continued, tabled, withdrawn, no_vote or unclear.
              */
@@ -13723,10 +13733,20 @@ export interface components {
             source: "reading" | "openpublica";
             /** Start Seconds */
             start_seconds?: number | null;
+            /**
+             * Tally Source
+             * @description Where ayes/nays come from: 'transcript' (the tally spoken in the meeting video, which wins over the read), 'reading' (the read's own), 'openpublica', or null when no tally was said (#3311).
+             */
+            tally_source?: ("transcript" | "reading" | "openpublica") | null;
             /** Video Id */
             video_id: string;
             /** Video Url */
             video_url?: string | null;
+            /**
+             * Voice Vote No Opposition
+             * @description True for a voice vote where no one opposed and no tally was said. It counts as unanimous; no counts are made up (#3311).
+             */
+            voice_vote_no_opposition?: boolean | null;
         };
         /** RecentSpeaker */
         RecentSpeaker: {

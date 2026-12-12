@@ -442,8 +442,10 @@ export interface VoteEvidence {
   item: string
   /** "Passed" / "Failed" / "Put off to a later meeting": what the body did, never a side. */
   outcome: string
-  /** "8 yes, 1 no" where the source has a tally, else "Tally not recorded". Never made up. */
+  /** "8 yes, 1 no" where the source has a tally, "Voice vote: no one opposed" for a voice vote, else "Tally not recorded". Never made up. */
   tally: string
+  /** Plain words on where the numbers come from, for the ⓘ ("Counted from the roll call in the meeting video"); null otherwise. */
+  tally_note: string | null
   /** "Councilor Williams" ... the officials the source names as voting no; null when none are named. */
   opposed: string | null
   /** Open Publica votes link to the meeting at its source (http/https only). */
@@ -483,7 +485,8 @@ export function voteEvidence(a: Pick<ReadArea, 'votes'> | null | undefined): Vot
       video_id: v.video_id,
       item: [v.item_title?.trim() || 'An item', v.citation?.trim() ? `(${v.citation.trim()})` : ''].filter(Boolean).join(' '),
       outcome,
-      tally: tallyWords(v.ayes, v.nays, v.abstain) ?? 'Tally not recorded',
+      tally: tallyWords(v.ayes, v.nays, v.abstain) ?? (v.voice_vote_no_opposition ? 'Voice vote: no one opposed' : 'Tally not recorded'),
+      tally_note: v.tally_source === 'transcript' && tallyWords(v.ayes, v.nays) ? 'Counted from the roll call in the meeting video' : null,
       opposed: names.length > 0 ? names.join(', ') : null,
       source_href: sourceHref,
       movers: movers ? movers.charAt(0).toUpperCase() + movers.slice(1) : null,

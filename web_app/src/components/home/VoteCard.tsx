@@ -22,8 +22,14 @@ export default function VoteCard({ vote, place, children }: { vote: VoteEvidence
           <p className="qcard-lead" data-vote-outcome="">
             <span className="qcard-lead-name">Vote: {vote.outcome}</span>
           </p>
-          <p className="qcard-where" data-vote-tally="">
+          <p className="qcard-where" data-vote-tally="" title={vote.tally_note ?? undefined}>
             {vote.tally}
+            {vote.tally_note ? (
+              <span aria-label={vote.tally_note} title={vote.tally_note} data-vote-tally-note="">
+                {' '}
+                ⓘ
+              </span>
+            ) : null}
           </p>
           {vote.opposed ? (
             <p className="qcard-where" data-vote-opposed="">

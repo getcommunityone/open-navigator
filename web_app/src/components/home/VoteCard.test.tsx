@@ -8,6 +8,7 @@ const vote = (o: Partial<VoteEvidence> = {}): VoteEvidence => ({
   item: 'Suspension hearing',
   outcome: 'Passed',
   tally: 'Tally not recorded',
+  tally_note: null,
   opposed: null,
   source_href: null,
   movers: null,
@@ -35,5 +36,16 @@ describe('VoteCard (#3285)', () => {
     const h = html(vote({ opposed: 'Mr. Lee' }))
     expect(h).toContain('Tally not recorded')
     expect(h).toContain('Voted no: Mr. Lee')
+  })
+  it('says a voice vote had no opposition, with no numbers', () => {
+    const h = html(vote({ tally: 'Voice vote: no one opposed' }))
+    expect(h).toContain('Voice vote: no one opposed')
+    expect(h).not.toContain('Tally not recorded')
+    expect(h).not.toContain('yes,')
+  })
+  it('notes where a roll-call tally was counted', () => {
+    const h = html(vote({ tally: '5 yes, 2 no', tally_note: 'Counted from the roll call in the meeting video' }))
+    expect(h).toContain('5 yes, 2 no')
+    expect(h).toContain('Counted from the roll call in the meeting video')
   })
 })
