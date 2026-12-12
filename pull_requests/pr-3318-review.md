@@ -57,3 +57,10 @@ None from automated heuristics.
 ## Verdict
 
 **approve**
+
+## Coordinator review
+
+- I ran the route's SQL against the local warehouse (AL, data centers, 24 read votes). Vr_4H8kdZdE becomes 5–2 from the roll call, with the read's 7–0 kept as `read_ayes` / `read_nays`. bV46SU4-ZQs is a voice vote with no opposition. One served tally changes in total.
+- I found and fixed a wrong match in the first version: eNWbpVhnGDk's read 4–0 (6133 s) matched the 3–0 roll call on suspending the rules (6041 s), where the captions cut off after three answers. A transcript tally now wins only when it counts at least as many voters (`rule_wins`), and a test covers it.
+- No made-up numbers: a voice vote carries no ayes or nays, and Open Publica counts are never overridden. The fallback without `meeting_vote` is tested. `meeting_vote` is already on the public serving list.
+- verdict: approve
