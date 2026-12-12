@@ -56,7 +56,7 @@ is in neither. Open Publica votes (`openpublica_meeting_vote`) are included for 
 
 - **Card:** "8 yes, 1 no" and "Voted no: Councilor Williams" where the source has them; "Tally not recorded" otherwise.
   Names with no tally still show. Open Publica votes link to the meeting at its source.
-- **Map:** an area is rust (`#8C3A12`) where any tallied vote had a no, moss (`#5E8C4A`) where tallied votes had none, else the
+- **Map:** an area is rust (`#8C3A12`) where any tallied vote had a no, warm grey (`#8A817C`) where tallied votes had none, else the
   outcome colours (ochre passed, navy failed, slate some of each) for votes with no tally. The key names only colours drawn.
 - **Words:** "In Alabama, officials split on 1 of 4 votes on data centers with a recorded tally." Behind the info icon: how many
   passed or failed votes have no tally, and that a no on a moratorium is not a no on the topic. With no tally anywhere the

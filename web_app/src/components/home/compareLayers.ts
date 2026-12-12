@@ -56,10 +56,10 @@ export const VOTE_COLORS = {
   passed: '#B07A12',
   failed: '#36489F',
   mixed: '#354F52',
-  // #3285: where a vote has a recorded tally the area is drawn by how officials voted. Rust for split (at least one no), moss
-  // for unanimous; neither is the stance teal/red/plum, a meetings blue, nor the ochre/navy outcome colours kept for votes with no tally.
+  // #3285: where a vote has a recorded tally the area is drawn by how officials voted. Rust for split (at least one no), warm grey
+  // for unanimous (neutral, so only a split stands out; green would read as "for"); neither is the stance teal/red/plum, a meetings blue, nor the ochre/navy outcome colours kept for votes with no tally.
   split: '#8C3A12',
-  unanimous: '#5E8C4A',
+  unanimous: '#8A817C',
 } as const
 /** A county or state with nothing to show on a votes or divergence layer: a pale grey, so the white county lines show. */
 export const LAYER_BASE = '#E7EBEE'
