@@ -30,7 +30,9 @@
                                      state code, so it takes state_code.)
     6. each append-only event mart   geo columns from the override, joined through
                                      c1_event_id = civic_event.id.
-    7. event_documents               geo columns for event-orphan transcripts.
+    7. event_documents               geo columns for every transcript of an overridden video, the
+                                     event-linked ones included (#3381: a LocalView event's place
+                                     must not win over the review).
     8. bronze_question_instance      (LLM clustering output) local_decision rows
                                      re-copy state/name/city from the repaired
                                      event_decision they point at.
@@ -210,12 +212,11 @@
             ~ ' state = o.state, city = o.city ' ~ diff) -%}
     {%- endfor -%}
 
-    {#- 7. event_documents: event-orphan transcripts take the YouTube geography -#}
+    {#- 7. event_documents: every transcript of an overridden video takes the reviewed geography (#3381) -#}
     {%- set docs = ref('event_documents') -%}
     {%- set doc_diff -%}
         from {{ ov }} o
         where d.video_id = o.video_id
-          and d.event_id is null
           and (d.jurisdiction_name is distinct from o.jurisdiction_name
             or d.jurisdiction_type is distinct from o.jurisdiction_type
             or d.state_code is distinct from o.state_code

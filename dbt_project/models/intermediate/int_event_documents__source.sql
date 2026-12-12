@@ -93,6 +93,14 @@ localview AS (
     FROM {{ source('bronze', 'bronze_events_localview') }}
 ),
 
+-- #3381: the hand-reviewed attribution (seed youtube_channel_attribution_override) wins over every other source,
+-- the event's included. A LocalView event keeps LocalView's place, which is the place the override moved the video
+-- away from; without this, 6,024 served transcripts showed it. An override with no jurisdiction serves no place.
+reviewed AS (
+    SELECT video_id, jurisdiction_name, jurisdiction_type, state_code, state, city
+    FROM {{ ref('int_youtube__attribution_override') }}
+),
+
 -- LEFT JOIN to the current event build: validates event_id for the FK (only a
 -- real golden event_id survives; otherwise NULL) and denormalizes the fields
 -- search needs. Orphan transcripts (no golden event) are kept and searchable,
@@ -111,16 +119,22 @@ joined AS (
         t.created_at,
         COALESCE(e.event_title,       y.event_title,       lv.event_title)       AS event_title,
         COALESCE(e.event_date,        y.event_date,        lv.event_date)        AS event_date,
-        COALESCE(e.jurisdiction_name, y.jurisdiction_name, lv.jurisdiction_name) AS jurisdiction_name,
-        COALESCE(e.jurisdiction_type, y.jurisdiction_type, lv.jurisdiction_type) AS jurisdiction_type,
-        COALESCE(e.state_code,        y.state_code,        lv.state_code)        AS state_code,
-        COALESCE(e.state,             y.state,             lv.state)             AS state,
-        COALESCE(e.city,              y.city::text,        lv.city)              AS city,
+        CASE WHEN r.video_id IS NOT NULL THEN r.jurisdiction_name
+             ELSE COALESCE(e.jurisdiction_name, y.jurisdiction_name, lv.jurisdiction_name) END AS jurisdiction_name,
+        CASE WHEN r.video_id IS NOT NULL THEN r.jurisdiction_type
+             ELSE COALESCE(e.jurisdiction_type, y.jurisdiction_type, lv.jurisdiction_type) END AS jurisdiction_type,
+        CASE WHEN r.video_id IS NOT NULL THEN r.state_code
+             ELSE COALESCE(e.state_code,        y.state_code,        lv.state_code)        END AS state_code,
+        CASE WHEN r.video_id IS NOT NULL THEN r.state
+             ELSE COALESCE(e.state,             y.state,             lv.state)             END AS state,
+        CASE WHEN r.video_id IS NOT NULL THEN r.city::text
+             ELSE COALESCE(e.city,              y.city::text,        lv.city)              END AS city,
         COALESCE(e.video_url,         y.video_url,         lv.video_url)         AS video_url
     FROM transcripts t
     LEFT JOIN {{ ref('event') }} e ON e.event_id = t.event_id
     LEFT JOIN youtube y ON y.video_id = t.video_id
     LEFT JOIN localview lv ON lv.video_id = t.video_id
+    LEFT JOIN reviewed r ON r.video_id = t.video_id
     WHERE NOT EXISTS (SELECT 1 FROM junk_gated_videos j WHERE j.video_id = t.video_id)
       AND NOT EXISTS (SELECT 1 FROM non_us_videos n WHERE n.video_id = t.video_id)
 

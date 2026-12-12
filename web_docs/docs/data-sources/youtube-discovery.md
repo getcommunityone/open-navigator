@@ -60,13 +60,17 @@ video under whichever town it was refreshing, and its upsert overwrote `jurisdic
   - **Town Meeting TV, Chittenden County, VT:** each video goes to the town its title names. Community programmes
     naming no town, which had been filed under Essex County (a county these towns aren't in), get no place.
 
-  After the repair, all 1,032 agree. Transcripts tied to a LocalView event still show LocalView's place until #3381.
+  After the repair, all 1,032 agree.
 - **A school district's channel under its city (#3379, 2026-12-12).** All 149 videos filed under the
   City of Dallas came from Dallas ISD's own channel (`UC7N0A6yCMQN-wdAFGSShNZA`, school board and ISD
   commission meetings). A channel-wide default now files them under
-  `dallas_independent_school_district_4816230`. Known gap (#3381): a transcript whose event comes from
-  LocalView keeps LocalView's place in `event_documents`, so 47 of these transcripts, and about 6,000
-  under earlier overrides, still show the old place until that is fixed.
+  `dallas_independent_school_district_4816230`.
+- **The review wins in `event_documents` too (#3381, 2026-12-12).** A transcript took its event's place first,
+  and a LocalView event keeps LocalView's place, the one the review moved the video away from. 6,216 served
+  transcripts showed the old place, including 47 of the Dallas ISD ones. `int_event_documents__source` now
+  takes the override's place ahead of the event's. The repair's step 7 patches every transcript of an
+  overridden video, not only those with no event, so the fix lands without the 35-minute rebuild. The test
+  `assert_event_documents_follow_youtube_override` fails on any transcript off its reviewed place.
 - **Another state's government under a same-named Alabama place (#3008, 2026-12-12).** The Alabama data center
   readings found channels of same-named counties in other states filed under Alabama. The seed now files them under
   their real county: Jackson County, Michigan (the #526 row had the county right and the state wrong), Montgomery
