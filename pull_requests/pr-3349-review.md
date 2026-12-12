@@ -61,3 +61,15 @@ None from automated heuristics.
 ## Verdict
 
 **approve**
+
+## Coordinator review
+
+Checked by the coordinator on 2026-12-12, against the local warehouse.
+
+- **Scope.** The questions and their side names only. Nothing is re-read; the paid stance re-read waits for the owner's yes. `PROPOSITIONS`, which the Jev readings use, is unchanged. The 12 kept slugs are byte-identical, so their stored reads stay valid.
+- **Found and fixed here.** The new slugs had no colour direction in `api/topic_readings.py` or `web_app/src/utils/propositionColor.ts`. They would have drawn "for" in teal, so license plate cameras and clearing camps would have shown as the protective colour, against the owner's rule. I added directions to both tables per the existing rules. The traffic questions and the data center incentive are marked `proposed` for the owner to confirm. `tests/test_api_topic_readings.py` passes 68 and the colour vitest files pass 11.
+- **Data.** The seed table needed the two new columns before `dbt seed`. I added them with `ALTER TABLE … ADD COLUMN`, which is additive. `pass2_question` and `topic_question` were rebuilt: 21 questions, 28 of 28 pass. The removed questions leave the topic maps when `topic_place_reading` next rebuilds. Their reads stay in bronze.
+- **Follow-up (part B, #3346):** the page and map use `for_label` and `against_label`, add the "Divided" colour, open on the most divided question, and apply the 20% "Hardly anyone disagreed" rule.
+- **Scans.** No secrets, no fabricated values, no personal data, nothing deleted.
+
+Verdict: **approve**.
