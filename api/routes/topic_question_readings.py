@@ -385,8 +385,13 @@ _READ_PLACES = """(
 # never as invented counts. Both feed the area's split / unanimous counts through the effective columns below.
 RULE_VOTE_WINDOW_SECONDS = 120
 
+# The transcript tally wins only when it counts at least as many voters as the read's: a roll call whose captions
+# caught 3 of 4 answers, or the rule-suspension roll call just before the item's own vote, never replaces a fuller
+# tally (eNWbpVhnGDk: rule 3-0 at 6041 s vs read 4-0 at 6133 s keeps 4-0).
 _RULE_COLUMNS = """rv.ayes AS rule_ayes, rv.nays AS rule_nays, rv.abstentions AS rule_abstain,
-               coalesce(rv.no_opposition, false) AS rule_no_opposition,"""
+               coalesce(rv.no_opposition, false) AS rule_no_opposition,
+               (rv.ayes IS NOT NULL AND rv.nays IS NOT NULL
+                AND (v.ayes IS NULL OR v.nays IS NULL OR rv.ayes + rv.nays >= v.ayes + v.nays)) AS rule_wins,"""
 _RULE_JOIN = (
     """
         LEFT JOIN LATERAL (
@@ -401,7 +406,7 @@ _RULE_JOIN = (
         ) rv ON true"""
 )
 _NO_RULE_COLUMNS = """NULL::int AS rule_ayes, NULL::int AS rule_nays, NULL::int AS rule_abstain,
-               false AS rule_no_opposition,"""
+               false AS rule_no_opposition, false AS rule_wins,"""
 
 
 def _votes_sql(with_rule: bool) -> str:
@@ -434,16 +439,16 @@ def _votes_sql(with_rule: bool) -> str:
     ), e AS (
         SELECT v.video_id, v.video_url, v.start_seconds, v.item_title, v.citation, v.result, v.motion_by, v.second_by,
                v.jurisdiction_name, v.area_id,
-               CASE WHEN v.rule_ayes IS NOT NULL AND v.rule_nays IS NOT NULL THEN v.rule_ayes ELSE v.ayes END AS ayes,
-               CASE WHEN v.rule_ayes IS NOT NULL AND v.rule_nays IS NOT NULL THEN v.rule_nays ELSE v.nays END AS nays,
-               CASE WHEN v.rule_ayes IS NOT NULL AND v.rule_nays IS NOT NULL THEN v.rule_abstain ELSE v.abstain END AS abstain,
-               CASE WHEN v.rule_ayes IS NOT NULL AND v.rule_nays IS NOT NULL
+               CASE WHEN v.rule_wins THEN v.rule_ayes ELSE v.ayes END AS ayes,
+               CASE WHEN v.rule_wins THEN v.rule_nays ELSE v.nays END AS nays,
+               CASE WHEN v.rule_wins THEN v.rule_abstain ELSE v.abstain END AS abstain,
+               CASE WHEN v.rule_wins
                          AND (v.ayes IS DISTINCT FROM v.rule_ayes OR v.nays IS DISTINCT FROM v.rule_nays) THEN v.ayes END AS read_ayes,
-               CASE WHEN v.rule_ayes IS NOT NULL AND v.rule_nays IS NOT NULL
+               CASE WHEN v.rule_wins
                          AND (v.ayes IS DISTINCT FROM v.rule_ayes OR v.nays IS DISTINCT FROM v.rule_nays) THEN v.nays END AS read_nays,
-               CASE WHEN v.rule_ayes IS NOT NULL AND v.rule_nays IS NOT NULL THEN 'transcript'
+               CASE WHEN v.rule_wins THEN 'transcript'
                     WHEN v.ayes IS NOT NULL AND v.nays IS NOT NULL THEN 'reading' END AS tally_source,
-               (v.rule_no_opposition AND NOT (v.rule_ayes IS NOT NULL AND v.rule_nays IS NOT NULL)
+               (v.rule_no_opposition AND NOT v.rule_wins
                     AND NOT (v.ayes IS NOT NULL AND v.nays IS NOT NULL)) AS voice_vote_no_opposition
         FROM v
     )

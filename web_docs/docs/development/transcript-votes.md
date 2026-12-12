@@ -79,10 +79,13 @@ The question-readings API (`/api/topics/{topic}/question-readings`, #3311) match
   fall in the window the nearest wins. A read with no rule vote that close keeps its own values (no wider search). The
   match is done in SQL (`LEFT JOIN LATERAL ... ORDER BY abs(start difference) LIMIT 1`), so the area's split and
   unanimous counts use the same rule.
-- **Tally precedence.** A spoken tally (the rule vote has both `ayes` and `nays`) wins: it is served as `ayes` / `nays`
+- **Tally precedence.** A spoken tally (the rule vote has both `ayes` and `nays`, counting at least as many voters as
+  the read's tally) wins: it is served as `ayes` / `nays`
   with `tally_source` `transcript`, and the read's own counts are kept as `read_ayes` / `read_nays` where they differ,
   for audit. Otherwise the read's tally is served (`reading`); Open Publica votes keep their own counts
-  (`openpublica`) and are never overridden; a vote with no tally has `tally_source` null.
+  (`openpublica`) and are never overridden; a vote with no tally has `tally_source` null. A rule tally with fewer
+  voters than the read's never wins: captions can miss an answer, and the rule-suspension roll call just before an
+  item's own vote can fall in the window (eNWbpVhnGDk: rule 3–0 at 6041 s, read 4–0 at 6133 s keeps 4–0).
 - **Voice votes.** A rule vote with `no_opposition` and no spoken tally is served as `voice_vote_no_opposition: true`
   with no numbers. It counts as unanimous in `votes_unanimous` and never as split. The vote card says "Voice vote: no
   one opposed" instead of "Tally not recorded".

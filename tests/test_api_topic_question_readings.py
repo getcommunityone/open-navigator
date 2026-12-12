@@ -538,3 +538,12 @@ def test_votes_sql_matches_the_nearest_rule_vote_within_the_window() -> None:
     assert "LEFT JOIN LATERAL" in sql and "meeting_vote" in sql and "<= 120" in sql
     assert "ORDER BY abs(mv.start_seconds - v.start_seconds)" in sql and "no_opposition" in sql
     assert "meeting_vote" not in tqr._VOTES_SQL_READ_ONLY.replace("meeting_reading_vote", "")
+
+
+def test_rule_tally_with_fewer_voters_never_replaces_the_read() -> None:
+    # #3311: a partial roll call (captions caught 3 of 4) or the rule-suspension roll call just before the item's vote
+    # must not turn a read 4-0 into 3-0; the transcript wins only with at least as many voters.
+    sql = tqr._VOTES_SQL
+    assert "rv.ayes + rv.nays >= v.ayes + v.nays" in sql
+    assert "CASE WHEN v.rule_wins THEN v.rule_ayes ELSE v.ayes END AS ayes" in sql
+    assert "false AS rule_wins" in tqr._VOTES_SQL_READ_ONLY
