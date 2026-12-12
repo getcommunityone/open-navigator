@@ -106,7 +106,7 @@ _VOTE = re.compile(
 )
 # A vote actually being taken (not "motion" said in discussion): used only by the cut-vote coverage check.
 _VOTE_CALL = re.compile(
-    r"\b(?:all (?:those )?in favor|those in favor|roll call|call the (?:question|roll)|all opposed|any opposed)\b",
+    r"\b(?:all (?:those )?in favor|those in favor|roll call|call (?:the )?roll|call the question|all opposed|any opposed)\b",
     re.IGNORECASE,
 )
 # A vote that is over: the tally or the result is said.
