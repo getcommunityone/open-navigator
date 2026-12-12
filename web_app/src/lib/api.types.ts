@@ -17075,6 +17075,11 @@ export interface components {
              * @default 0
              */
             total: number;
+            /**
+             * Watching
+             * @default 0
+             */
+            watching: number;
         };
         /** TopicsOut */
         TopicsOut: {

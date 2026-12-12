@@ -51,8 +51,8 @@ bills.
 
 ## API
 
-`GET /api/topics/{topic}/upcoming?state=&city=&limit=` (`api/routes/topic_upcoming.py`) returns the items, `counts` per
-kind over the whole scope, `pending_bills` (total, the newest action date in our copy, the five furthest along) and,
+`GET /api/topics/{topic}/upcoming?state=&city=&limit=` (`api/routes/topic_upcoming.py`) returns the items, `total` and
+`counts` per kind over the whole scope (confirmed items only, below), `watching` (the `place_discussed_before` meetings), `pending_bills` (total, the newest action date in our copy, the five furthest along) and,
 when the scope has nothing upcoming, `broader`: the count one level up (city → state → national) so the page can say
 "Nothing upcoming on record for Georgia" and link to the wider view.
 
@@ -61,6 +61,19 @@ places the item by id rather than by name ("Montgomery" the city and the county 
 of `topic_upcoming.jurisdiction_id` to `public.jurisdictions` (one row per id); an item with no matched jurisdiction, or
 a jurisdiction with no coordinates, gets nulls, never a guessed point. On 11 Dec 2026, 118 of 462 mart rows had no
 `jurisdiction_id`.
+
+### Coming up counts only confirmed items (11 Dec 2026, #3300)
+
+`total` and `counts` count only items whose published agenda (`agenda_text`), official notice (`official_notice`) or
+host's event page (`hosted_by_org`) ties them to the topic. A `place_discussed_before` meeting is still listed, after the
+confirmed ones, with its "Agenda not posted yet" note, but is counted only in `watching`. The home page's **Coming up**
+card, its "Next:" line and the screen's headline read the confirmed figure; with none confirmed and some to watch they
+say "No posted agenda names it yet; N meetings soon where it came up before."
+
+Why: after the 11 Dec portal crawl, `topic_upcoming` had 64,574 future rows, 63,394 of them `place_discussed_before`
+(84 places that discussed a topic before, times each of their scheduled meetings). Short-term rentals showed 630 "coming
+up" when 9 meetings in 8 places had it on a posted agenda; jobs 1,217 against 20 confirmed. A figure that size claims
+more than the evidence shows (`AGENTS.md`, "Prove every claim").
 
 ## What the warehouse had (27 Nov 2026)
 
