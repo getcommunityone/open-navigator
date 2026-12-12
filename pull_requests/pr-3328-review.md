@@ -56,3 +56,10 @@ None from automated heuristics.
 ## Verdict
 
 **approve**
+
+## Coordinator review
+
+- My own change, so I am reviewing my own work here. Under `side=council` the positions screen and its bars now take main's `Who` and say "voting officials". The new tests assert that no "public" appears under council, and that the public and all wording is unchanged.
+- The headline wording moved into `utils/positionsScreen.ts` with no change for public and all; the existing TopicStory tests (1,366 in src/pages and src/utils) still pass. "Officials in [Place] are divided" matches the title wording #3327 introduced.
+- The `allSides` prop is kept as the older form of `who="all"`, so the one other caller (its test) is unchanged.
+- verdict: approve
