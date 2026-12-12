@@ -54,3 +54,22 @@ None from automated heuristics.
 ## Verdict
 
 **approve**
+
+## Coordinator review
+
+Checked by the overnight coordinator (2026-12-12), against the warehouse it was built on.
+
+- **Scans.** No secrets. No fabricated numbers: every evidence count in the seed comes from caption counts run on
+  `bronze.bronze_event_youtube_transcript` the same night. Personal data: the only name added is the Coffee County,
+  Tennessee mayor, a public official, in a channel title. Nothing deleted: the seed changes one row and adds 54; the
+  bronze write-back macro was only dry-run, because it deletes 3 `int_events_channels` rows, and waits for the owner.
+- **Correctness.** Each channel's state was checked three ways (titles, caption state counts and the county seat's
+  name in the captions); all 6 target `jurisdiction_id`s exist in `int_jurisdictions`. The new test passed after the
+  rebuild, and its rule matches `reading_units.other_state` (video part): ≥3 and ≥3× the filed state, "west virginia"
+  as its own token, `\m…\M` boundaries so Kansas never matches inside Arkansas. It runs in about 7 s.
+- **Scope.** Alabama only, by design: 83 flags elsewhere are mostly place names (Delaware County, Indiana) and go to
+  #3329 to be reviewed first. The unit test inputs fix a real break from #3324/#3325 (compile error "node not found").
+- **Rebuilt marts.** All PASS: final batch 69/69. Other children (topic_company_mention, meeting_video_kind, …)
+  refresh on the next normal rebuild; none of them fails a test against the rebuilt parents.
+
+Verdict: **approve**.
