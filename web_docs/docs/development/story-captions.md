@@ -33,6 +33,24 @@ against, 33 split) when the public alone took a side in only 245.
   took a side", "How the public and officials leaned").
 - `side=public` and v1 topics (which ignore `side` and always return public-only counts) are unchanged.
 
+## Decision (12 Dec 2026, #2135): a "divided" title names who is divided
+
+A bare "[Place] is divided on [topic]." left the reader guessing who disagrees with whom (the subtitle could say the public
+was against in 146 of 162 meetings). Every "divided" title now names the groups, built on the Compare `Who` model
+(`Who` / `whoOf` in `storyCaption.ts`, #2158):
+
+| Case | Title |
+|---|---|
+| Officials sided against the public at volume (rule b) | "[Place]'s public and officials are divided on [topic]." |
+| The public's side is the opposite of the recorded votes (#1781) | "[Place]'s public and its recorded votes are divided on [topic]." (Compare: All "public, officials and recorded votes"; Officials "officials and their recorded votes") |
+| The public splits within itself (counted speakers, or the positions split verdict) | "The public in [Place] is divided on [topic]." (All: "The public and officials in [Place] are divided ..."; Officials: "Officials in [Place] are divided ...") |
+
+For the nation [Place] reads "America". "[Place]'s" folds the possessive into the place control (#2240), so the blank still
+works. A one-sided title (rules p, a, p2, a2) says whose view it is when Compare is not the public: "The public and
+officials in [Place] mostly oppose [topic]." (All), "Officials in [Place] ..." (Officials). The public is the default, so its
+titles stay "[Place] mostly opposes [topic]." and the ⓘ under the title names the public. The "How we counted" strong-verb note
+says the same: where more recorded decisions went the other way, the title names who disagrees.
+
 ## Decision (6 Dec 2026, #2103): `side=council` captions, hero points and the strong-verb note name voting officials
 
 [#2103](https://github.com/getcommunityone/open-navigator/issues/2103). Under `side=council` the API fills `public_*` with
@@ -350,7 +368,7 @@ The owner (26 Nov 2026) wants the conclusion style as the one title: "[Place] ha
 | # | Kind | Title | Needs | Source |
 |---|------|-------|-------|--------|
 | a | `sentiment` | "[America] hates [data centers]." | Confident public-against meetings at volume (AI reading), or the counted-speaker gate | `data_center_meeting_lean` / `topic_meeting_lean`; `data_center_meeting_position` |
-| b | `disagreement` | "[America] is divided on [data centers]." | Officials sided against the public at volume (AI reading), or counted speakers split | the lean marts; `data_center_meeting_position` |
+| b | `disagreement` | "[America]'s public and officials are divided on [data centers]." (counted speakers split: "The public in [America] is divided on [data centers].") | Officials sided against the public at volume (AI reading), or counted speakers split | the lean marts; `data_center_meeting_position` |
 | r | `state_rising` (**off**, #2676) | **Off until #2620:** `captionFlags.rising` is false because the tagger never scanned 2025 OpenPublica or any LocalView transcripts, so every rise is inflated. "[America]'s fastest-rising state on [short-term rentals] is Texas: up 2.4 times on last year." / "[Ohio] is talking about [short-term rentals] more and more: up 80% on last year." | #2464: this calendar year's share of recorded meetings over last year's (the `topicsYoy` rule, so more recordings never read as growth), from both years' real counts: `STATE_GAP_MIN_MEETINGS` this year, `RISING_MIN_LAST_YEAR_MEETINGS` last year, at least `RISING_MIN_GROWTH`; nationally the fastest state leads the next by `RISING_MIN_LEAD`. A missing year means no trend title. No city title (the counts are the state's) | caption-facts `states[].meetings_*_year` / `recorded_*_year` (`topic_meeting_year` over `recorded_meeting_year`) |
 | c | `state_gap` (**off**, #2707) | **Off until places compare on shares (#2620):** `captionFlags.gap` is false. Meetings per 100,000 residents ranked our coverage, not the state (South Dakota led jobs and workforce on 7,600 recorded meetings; on the share of recorded meetings it was about seventh), and `CLAUDE.md` compares places only on shares. "[America]'s most talkative state on [short-term rentals] is Oregon." / "[Ohio] talks about [pickleball] more than any other state." / "… the second most of any state." | #2464 conclusion first: the rank is the title, and the count, the rate per 100,000 residents and "Rates use Census ACS population." are in the basis; a title never says "population". Ranking unchanged (#2094): a clear lead in meetings per 100,000 residents; a near tie names both ("… states on [T] are A and B."); states under `STATE_GAP_MIN_MEETINGS`, or without a population, are left out. The city scope ranks places by meetings ("[Orlando, Florida] talks about [T] more than any other place in Florida.") | browse transcript-count marts, `data_center_meeting_mention` |
 | c2 | `state_least` | "[Ohio] talks about [pickleball] less than any other state." | #2464, state scope: the lowest rate of all listed states, only when at least `LEAST_MIN_STATES` are listed and every one has a population (a state not listed has no meetings, so would be lower still), and the state has `STATE_GAP_MIN_MEETINGS` | same |
