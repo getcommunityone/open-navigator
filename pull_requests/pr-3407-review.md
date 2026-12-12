@@ -5,7 +5,7 @@ title: "fix(home): a map draws its outline and county lines first, and the topic
 author: jcbowyer
 reviewed_at: 2026-12-12
 reviewer: github-actions
-head_sha: 0b2403499234a425279949c0d2288a4cf15c35c3
+head_sha: c4141fbcb166f22d51f9b97a15525141d4998ed5
 verdict: approve
 ---
 
@@ -21,6 +21,7 @@ Automated review (#648) for PR #3407 on `fix/3406-map-first-paint`. Heuristic ru
 - `api/routes/topic_outcomes.py`
 - `api/routes/topic_question_readings.py`
 - `api/ttl_cache.py`
+- `pull_requests/pr-3407-review.md`
 - `tests/test_api_topic_outcomes.py`
 - `tests/test_api_topic_question_readings.py`
 - `web_app/src/components/home/HomeShapeMap.tsx`
@@ -31,7 +32,7 @@ Automated review (#648) for PR #3407 on `fix/3406-map-first-paint`. Heuristic ru
 
 ## CI Status
 
-See the PR checks on `0b2403499234`.
+See the PR checks on `c4141fbcb166`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
@@ -59,18 +60,3 @@ None from automated heuristics.
 ## Verdict
 
 **approve**
-
-## Agent review, 2026-12-12
-
-Verdict: **approve-with-nits**.
-
-- First paint (Georgia, 1366×768): the state outline and county lines draw in the no-data colour, with "Loading Georgia's meetings…". No flat grey box, and no numbers, caption or legend while loading (CLAUDE.md "No Fabricated Data").
-- The cause was the readings, not the geometry: `HomeShapeMap` returned the skeleton while `stanceLoading` was true. The skeleton now draws the real shapes.
-- `api/ttl_cache.py` is a 60 s in-process cache with in-flight dedupe. Keys hold every query param of both routes (`topic`, `state`, `question`; `topic`, `state`, `city`). Errors aren't cached and the map is bounded to 512 entries. Response fields are unchanged.
-- Main (#3402, the popup) merged in cleanly. This PR doesn't touch the popup code.
-- Tests: tsc is clean. vitest `src/components/home`: 391 pass. pytest on the two route test files: 34 pass, 4 skipped, with a cache-clear fixture.
-
-Nits (not blocking):
-- The before/after timing rows aren't like for like on repeats: "before" busted the cache, "after" repeated the URL. The cold first call costs about the same either way. The gain is on repeat and concurrent calls.
-- No first-paint screenshot for AL or the national map.
-- The real speed work is #3408: stop waiting on the national read, shrink `site-points` and `meeting-mentions`, and run the `/outcomes` queries concurrently.
