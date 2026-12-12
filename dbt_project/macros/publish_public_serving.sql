@@ -232,6 +232,7 @@
     'meeting_reading_vote':                "_s.state_code in {{states}}",
     'meeting_reading_side':                "_s.state_code in {{states}}",
     'meeting_reading_turn':                "_s.state_code in {{states}}",
+    'meeting_reading_mention':             "_s.state_code in {{states}}",
     'topic_place_reading':                 "_s.state_code in {{states}}",
     'meeting_video_kind':
         "_s.video_id in (select video_id from gold.topic_transcript_link where state_code in {{states}} "

@@ -1,0 +1,68 @@
+---
+title: Meeting mentions
+description: What each meeting turn mentions (places, roads, parks, businesses, projects, officials, people), found by code with no model call, and how it is served (#3264).
+sidebar_label: Meeting mentions
+---
+
+# Meeting mentions (#3264)
+
+Pass 1 gives verbatim turns. This step reads the stored transcripts again, in code, and lists what each turn mentions.
+It is free (no Gemini or Claude call) and it does not change the Pass 1 prompt (owner, 2026-12-11: spelling is
+post-processing, not a `{glossary}` slot).
+
+It feeds the place page (#3354: for example River Run Park in Northport, hotel brands, the developer) and topic linking
+(#3256: a data center meeting worded as "Project X" or "the Bell Road rezoning").
+
+## How to run
+
+```bash
+python -m llm.mentions.extract --video-id u2u5LVKGJPk      # writes data/cache/gemini_audio/<id>/mentions.json
+python -m llm.mentions.extract --dir data/cache/gemini_audio
+python -m llm.mentions.load --dir data/cache/gemini_audio  # bronze.bronze_meeting_mention
+dbt run --select stg_meeting_mention meeting_reading_mention
+```
+
+`turn_id` is the T1, T2 ... number Pass 2 gives each turn (`llm.claude.meeting_pass2.number_turns`), so it joins
+`bronze_meeting_pass2_turn` and `meeting_reading_turn`. Each mention keeps its turn id and the turn's start second.
+
+## Three layers, in this order
+
+1. **Rules** (`llm.mentions.patterns`): roads and addresses ("Bell Road", "101 Seraton Drive", "I-65"), named features
+   ("River Run Park", lakes, plazas, airports), organizations with a company suffix (LLC, Inc, Holdings ...), hotel and
+   retail brands (Hampton Inn, Walmart), and "Project X".
+2. **Gazetteer** (`llm.mentions.gazetteer`): the governments of the meeting's state (`public.jurisdictions`), the
+   government's current roster (`public.person_government`), and project and company names
+   (`topic_project_term` when #3256's seed exists, else `public.data_center_project` and its companies). Spelling is
+   fuzzy (difflib ratio at least 0.88). `mention_text` stays as Gemini wrote it; the corrected form is `matched_text`,
+   with `matched_id` (jurisdiction, project, company or roster person id). A one-word small-town name is matched only
+   exactly and only for towns of about 10,000 people or more, because it is too often an ordinary word or a surname.
+3. **spaCy NER** (`en_core_web_sm`) for other places, organizations and people. When spaCy or the model is missing, the
+   step logs a warning and writes the first two layers only.
+
+`match_method` is `gazetteer`, `pattern` or `ner`. (The issue's contract listed gazetteer and ner; `pattern` was added for
+the rule matches, which are not a name list. Dated 2026-12-12.)
+
+## Tables
+
+- **Bronze** `bronze.bronze_meeting_mention`: PK (video_id, transcript_id, turn_id, mention_kind, mention_norm). Keeps every
+  mention, private people's names whole (privacy is applied where data is served).
+- **Mart** `meeting_reading_mention`: one row per (video_id, turn_id, mention_kind, served text); PK
+  `meeting_reading_mention_id`; FK (video_id, turn_id) to `meeting_reading_turn`; FK `jurisdiction_id` to `jurisdictions`;
+  `state_code`, `state`. Columns: `start_seconds`, `mention_text`, `mention_kind` (place, road_address, organization,
+  project, official, person), `matched_id`, `matched_text` (added to the contract), `match_method`.
+
+## Privacy (AGENTS.md)
+
+- Only mentions in a turn that `meeting_reading_turn` serves reach the mart (flagged, student and flagged-private-speaker
+  turns have no row, so their mentions are not served).
+- `official`: served only when the roster of the meeting's own government matched it; the roster's name is shown.
+- `person` not matched to an official: shortened to "First L." (titles cut) or dropped; dropped altogether in a turn whose
+  text the name filter held back. `matched_id` is never set for a person. Nobody is enriched.
+- `road_address` spoken by a public or unknown speaker loses the house number (a resident's own address).
+- Test: `dbt_project/tests/assert_meeting_reading_mention_no_private_full_name.sql` returns any served person that is not
+  "First L.". Python tests: `packages/llm/src/llm/mentions/tests/test_mentions.py`.
+
+## Setup
+
+`spacy>=3.8` and the `en-core-web-sm` wheel are dependencies of `packages/llm` (`pyproject.toml`). After pulling, run
+`uv sync` (the lock file needs refreshing for the two new entries).

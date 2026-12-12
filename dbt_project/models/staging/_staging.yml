@@ -2711,6 +2711,27 @@ sources:
           - name: start_seconds
           - name: turn_text
           - name: loaded_at
+      - name: bronze_meeting_mention
+        description: >
+          What each transcript turn mentions: places, roads and addresses, named features, organizations, projects,
+          roster officials and people, found by code (llm.mentions.extract, loaded by llm.mentions.load, #3264).
+          PK (video_id, transcript_id, turn_id, mention_kind, mention_norm). turn_id is the T1, T2 ... number of
+          bronze_meeting_pass2_turn. Heard names stay whole here; the meeting_reading_mention mart applies privacy.
+        loaded_at_field: loaded_at
+        columns:
+          - name: video_id
+          - name: transcript_id
+          - name: turn_id
+          - name: start_seconds
+          - name: mention_kind
+          - name: mention_norm
+          - name: mention_text
+          - name: matched_id
+          - name: matched_text
+          - name: match_method
+          - name: score
+          - name: extracted_at
+          - name: loaded_at
       - name: bronze_proposition_validation
         description: >
           The #1792 known-answer harness result per (proposition, axis, question_version, generated_at), loaded from
