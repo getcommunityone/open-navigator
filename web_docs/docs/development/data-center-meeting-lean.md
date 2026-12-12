@@ -273,6 +273,26 @@ they are the "First L." names Open Publica's comments are served with.
 **Shares.** `recorded_meeting_year` already counts Open Publica transcripts (#2596), so a data center share of
 recorded meetings has them in the numerator and the denominator alike.
 
+## Recaps, highlights and news are not meetings (#3009)
+
+A recap show, a highlights reel, a news conference, a ceremony, a "State of the City" speech, an episode of a mayor's
+programme or a local news programme is not a meeting of a public body, so it is not counted as one. One dbt model,
+`int_not_a_meeting_recording` (one row per `video_id`, primary key `video_id`), holds the rule, and
+`data_center_meeting_mention`, `data_center_meeting_lean` (through the mentions), `data_center_meeting_position`,
+`data_center_comment`, `data_center_openpublica_comment` and `meeting_comment` read it. It reads the meeting screen
+kind (`stg_jev__video_meeting_kind`) and the title, not `meeting_video_kind`, which is downstream of the data center
+marts. `matched_by` says why:
+
+- `not_government`: the screen says the video is not government and the title has no meeting, session or workshop word.
+- `title`: the screen says `government_other` and the title says recap, highlights, news or press conference, ceremony,
+  flag raising, state of the city / county / community, mayor's minutes / take, episode or key moments.
+- `other_no_body`: the screen says `government_other` and the title names no body or meeting.
+- `recap_title`: the title is a recap of a meeting, whatever the screen said.
+
+The singular test `assert_not_a_meeting_recording_held_out_of_data_center` holds the 14 Alabama recordings in the issue,
+and every row of the model, out of the served tables. Titles with a meeting word ("Council Meeting", "Work Session")
+are never caught by the screen rules.
+
 ## Limits
 
 - It is a classifier's reading of a transcript. A meeting can be misread; the hover line says "AI reading" and the

@@ -105,3 +105,5 @@ inner join {{ ref('int_meeting_comment__stance_shape') }} as sh on sh.comment_se
 inner join {{ ref('int_meeting_comment__turns') }} as tu on tu.comment_segment_id = f.comment_segment_id
 inner join {{ ref('meeting_speaker_turn') }} as mst on mst.meeting_speaker_turn_id = tu.meeting_speaker_turn_id
 inner join {{ ref('segmented_meeting') }} as m on m.video_id = f.video_id
+-- #3009: a recap, highlight reel, news conference, ceremony or news programme is not a meeting of a public body.
+where f.video_id not in (select video_id from {{ ref('int_not_a_meeting_recording') }})
