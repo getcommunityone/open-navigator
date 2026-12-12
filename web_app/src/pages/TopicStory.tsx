@@ -786,7 +786,9 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
               : verdict.kind === 'majority'
                 ? `${city && stateName ? `In ${cityName}, ${stateName}` : stateName ? `In ${stateName}` : 'Across America'}, ${positionsMajorityClause(verdict.side === 'against' ? words.againstVerb : words.forVerb, topicWord, allSides)}.`
                 : verdict.kind === 'split'
-                  ? `${placeWord} is divided on ${topicWord}.`
+                  ? allSides
+                    ? `The public and officials in ${placeWord} are divided on ${topicWord}.`
+                    : `The public in ${placeWord} is divided on ${topicWord}.`
                   : allSides
                     ? `Too few meetings where the public or officials took a side to say which way ${placeWord} leans.`
                     : `Too few meetings where the public spoke to say which way ${placeWord} leans.`,

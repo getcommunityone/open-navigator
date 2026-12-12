@@ -97,20 +97,20 @@ describe('pickCaption (b) divided', () => {
   it('officials sided against the public at volume (AI reading)', () => {
     const c = pickCaption('data-centers', facts({ lean_meetings: 1828, public_against_meetings: 20, disagreement_meetings: 23, disagreement_states: 10 }), nat)
     expect(c.kind).toBe('disagreement')
-    expect(captionText(c, 'data centers')).toBe('America is divided on data centers.')
+    expect(captionText(c, 'data centers')).toBe('America’s public and officials are divided on data centers.')
     expect(c.basis).toBe('In 23 meetings across 10 states, officials backed data centers while the public pushed back.')
     expect(c.ai).toBe(true)
   })
 
   it('in a state, and for a topic without a "hates" verb', () => {
     const c = pickCaption('guns', facts({ disagreement_meetings: 12, public_against_meetings: 40 }, ga), ga)
-    expect(captionText(c, 'guns')).toBe('Georgia is divided on guns.')
+    expect(captionText(c, 'guns')).toBe('Georgia’s public and officials are divided on guns.')
     expect(c.basis).toBe('In 12 meetings in Georgia, officials sided against the public on gun control.')
   })
 
   it('or counted speakers split with both sides substantial', () => {
     const c = pickCaption('data-centers', facts({ speakers: { for: 14, against: 12, question: 0, neutral: 2 } }), nat)
-    expect(captionText(c, 'data centers')).toBe('America is divided on data centers.')
+    expect(captionText(c, 'data centers')).toBe('The public in America is divided on data centers.')
     expect(c.basis).toBe('28 speakers counted by hand: 14 for and 12 against.')
   })
 

@@ -81,7 +81,7 @@ describe('pickCaption (p) position, in the topic words (#1200)', () => {
     const c = pickCaption('license-plate-readers', facts({ against: 6, for: 5, split: 2, silent: 30 }, oh), oh)
     expect(c.verdict).toBe('split')
     expect(captionText(c, 'Flock and license plate readers')).toBe(
-      'Ohio is divided on Flock and license plate readers.',
+      'The public in Ohio is divided on Flock and license plate readers.',
     )
     expect(c.basis).toMatch(/^The public was mixed on Flock and license plate readers in the 13 meetings where it spoke\. /)
   })
@@ -136,7 +136,7 @@ describe('pickCaption (p) position, in the topic words (#1200)', () => {
     const t = pickCaption('data-centers', facts({ against: 0, for: 1, split: 0, silent: 1 }, tus, { meetings: 2, wider: [NATIONAL_DC] }), tus)
     expect(captionText(t, 'data centers')).toBe('Tuscaloosa, Alabama talked about data centers in 2 meetings.')
     const sp = pickCaption('short-term-rentals', facts({ against: 30, for: 30, split: 10, silent: 0 }), nat)
-    expect(captionText(sp, 'short-term rentals')).toBe('America is divided on short-term rentals.')
+    expect(captionText(sp, 'short-term rentals')).toBe('The public in America is divided on short-term rentals.')
     const ca: StoryScope = { stateCode: 'CA', stateName: 'California', city: null }
     expect(text('short-term-rentals', facts({ against: 30, for: 5, split: 2, silent: 0 }, ca), ca, 'short-term rentals')).toBe('California mostly wants limits on short-term rentals.')
     for (const c of [n, sp]) {
@@ -206,7 +206,7 @@ describe('pickCaption (p) lower tier: the place named from 5 meetings where the 
 
   it('no majority from 5 meetings is split', () => {
     const c = pickCaption('guns', facts({ against: 2, for: 2, split: 2, silent: 40 }, oh), oh)
-    expect(captionText(c, 'gun control')).toBe('Ohio is divided on gun control.')
+    expect(captionText(c, 'gun control')).toBe('The public in Ohio is divided on gun control.')
   })
 
   it('under 5 meetings where the public spoke keeps the broader fallback (the place is not the title)', () => {
@@ -445,7 +445,7 @@ describe('a split title names the chosen question (#2133)', () => {
     })
     const c = pickCaption('homelessness', f, nat, site)
     const text = c.template.map((p) => (typeof p === 'string' ? p : `[${p.blank}]`)).join('')
-    expect(text).toBe('[place] on [topic] is divided over plans to approve the proposed location for a homeless shelter.')
+    expect(text).toBe('The public in [place] on [topic] is divided over plans to approve the proposed location for a homeless shelter.')
   })
   it('the counts say for/against once, not the whole question again (#2123)', () => {
     const f = facts({ for: 41, against: 40, split: 12, silent: 1929 }, nat, { topic: 'homelessness', meetings: 2022, reading: 'v4', side: 'public' })
