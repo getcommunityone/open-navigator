@@ -51,3 +51,10 @@ None from automated heuristics.
 ## Verdict
 
 **approve**
+
+## Coordinator review
+
+- Removes NULs from every string in a JSON value, keys included, before json.dumps. jsonb refuses the \\u0000 escape, and the old text-level strip could not see it. Recursion covers dict, list and tuple. Other values pass through unchanged.
+- Test covers nested raw, votes_json and a caption cue. test_platforms 32/32.
+
+Verdict: **approve**.
