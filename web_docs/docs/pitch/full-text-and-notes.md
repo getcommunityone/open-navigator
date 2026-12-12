@@ -186,22 +186,24 @@ Plan: github.com/getcommunityone/open-navigator/issues/236 · 10
 
 Where it stands  
 Live, useful, and still uneven  
+Meetings with a transcript  
+State bills  
 Nonprofits  
-Meetings and events  
 Government officials  
 Decisions extracted by AI  
+356,679  
+1,554,660  
 1,926,908  
-153,235  
-34,289  
-4,495  
+91,767  
+13,605  
 Working today  
 The app, docs and API are live at communityone.com. Nationwide directories of jurisdictions and nonprofits; search, lenses, maps and policy questions.  
 Not there yet  
 Meeting analysis is deep in a few states and thin elsewhere. Jurisdiction counts in the stats aren’t right yet and are left out. Older scripts are being moved into tested packages.  
 A small nonprofit project with one maintainer. Help with data, review and pilot communities moves it fastest.  
-Figures: communityone.com/api/stats, snapshot dated June 5, 2026, read November 14, 2026 · 11  
+Figures: counts in the Open Navigator warehouse (event_documents, bills, nonprofits, contact_official, event_policy_decision), read December 12, 2026 · 11  
 
-**Speaker notes:** An honest status. It's live: the app, the docs and the API at communityone.com, with nationwide directories and the search, lenses, maps and policy questions you've seen. It is not finished. Meeting analysis is deep in a few states and thin elsewhere, so coverage is uneven. The figures at the top come straight from the live stats endpoint; that snapshot is from June, and its jurisdiction count is wrong, so I leave that one out until it's fixed. And older scripts are being moved into tested packages. It's a small nonprofit project with one maintainer, which is why help matters.
+**Speaker notes:** An honest status. It's live: the app, the docs and the API at communityone.com, with nationwide directories and the search, lenses, maps and policy questions you've seen. It is not finished. Meeting analysis is deep in a few states and thin elsewhere, so coverage is uneven. The figures at the top are counts in our warehouse, read on December 12, 2026: meetings with a transcript, state bills, nonprofits, officials and decisions extracted by AI. The jurisdiction count is still wrong, so I leave it out until it's fixed. And older scripts are being moved into tested packages. It's a small nonprofit project with one maintainer, which is why help matters.
 
 ## Slide 12: One map for every community.
 
