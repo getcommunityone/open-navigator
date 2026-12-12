@@ -973,7 +973,10 @@ export const SHARE_MIN_TOPIC = 3
  * state's), and that the count is a floor. Every number comes from the caption facts.
  */
 function volumeBasis(copy: CaptionCopy, facts: TopicCaptionFacts, scope: StoryScope, where: string, m: number): string {
-  const parts = [`${meetingsWord(m)} ${where} where ${copy.topic} came up, counted from local meeting recordings and transcripts that name it.`]
+  const phrases = phraseNote(facts)
+  const parts = phrases
+    ? [`${meetingsWord(m)} ${where} where ${copy.topic} came up.`, phrases]
+    : [`${meetingsWord(m)} ${where} where ${copy.topic} came up, counted from local meeting recordings and transcripts that name it.`]
   if (!scope.city) {
     const rows = (facts.states ?? []).filter((s) => !scope.stateCode || s.state_code === scope.stateCode)
     let topic = 0
@@ -994,6 +997,22 @@ function volumeBasis(copy: CaptionCopy, facts: TopicCaptionFacts, scope: StorySc
 }
 
 const COVERAGE = 'Counted from local meeting recordings and transcripts on record; how many meetings are on record varies by state.'
+
+/**
+ * #1776: what makes a meeting count, with the topic's phrases (one hit links a transcript, int_topic_phrase): "A meeting
+ * counts when its transcript uses one of these phrases: “speed limit”, “school zone” or “traffic calming”." Null when the
+ * API sends no phrases (data centers, CivicSearch themes, an older API), so the sentence is never guessed.
+ */
+export function phraseNote(facts: Pick<TopicCaptionFacts, 'phrases'>): string | null {
+  const list = (facts.phrases ?? []).map((p) => p.trim()).filter(Boolean)
+  if (!list.length) return null
+  const quoted = list.map((p) => `\u201c${p}\u201d`)
+  const joined = quoted.length === 1 ? quoted[0] : `${quoted.slice(0, -1).join(', ')} or ${quoted[quoted.length - 1]}`
+  return `A meeting counts when its transcript uses ${list.length === 1 ? 'this phrase' : 'one of these phrases'}: ${joined}.`
+}
+
+/** The coverage sentence, after the phrase sentence when there is one (#1776). */
+const coverage = (facts: Pick<TopicCaptionFacts, 'phrases'>) => [phraseNote(facts), COVERAGE].filter(Boolean).join(' ')
 
 /** A rate of meetings per 100,000 residents, one decimal ("9.4"). */
 const fmtRate = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
@@ -1024,7 +1043,7 @@ function stateGap(copy: CaptionCopy, facts: TopicCaptionFacts, scope: StoryScope
       kind: 'state_gap',
       template: [P, ' talks about ', T, ` more than any other place in ${scope.stateName}.`],
       place: storyScopeLabel(scope),
-      basis: `${storyScopeLabel(scope)} ${copy.verb} ${copy.topic} in ${meetingsWord(mine.meetings)}. Then ${next.name}, ${meetingsWord(next.meetings)}. ${COVERAGE}`,
+      basis: `${storyScopeLabel(scope)} ${copy.verb} ${copy.topic} in ${meetingsWord(mine.meetings)}. Then ${next.name}, ${meetingsWord(next.meetings)}. ${coverage(facts)}`,
       ai: false,
     }
   }
@@ -1040,7 +1059,7 @@ function stateGap(copy: CaptionCopy, facts: TopicCaptionFacts, scope: StoryScope
         kind: 'state_gap',
         template: [P, '\u2019s most talkative state on ', T, ` is ${name(top)}.`],
         place: 'America',
-        basis: `${counted} ${RANKED_BY} ${fmtRate(top.rate)} in ${name(top)}. Then ${name(next)}, ${fmtRate(next.rate)}. ${RATE_BASIS} ${COVERAGE}`,
+        basis: `${counted} ${RANKED_BY} ${fmtRate(top.rate)} in ${name(top)}. Then ${name(next)}, ${fmtRate(next.rate)}. ${RATE_BASIS} ${coverage(facts)}`,
         ai: false,
       }
     }
@@ -1052,7 +1071,7 @@ function stateGap(copy: CaptionCopy, facts: TopicCaptionFacts, scope: StoryScope
         kind: 'state_gap',
         template: [P, '\u2019s most talkative states on ', T, ` are ${name(top)} and ${name(next)}.`],
         place: 'America',
-        basis: `${counted} ${RANKED_BY} ${rates}. ${third ? `Then ${name(third)}, ${fmtRate(third.rate)}. ` : ''}${RATE_BASIS} ${COVERAGE}`,
+        basis: `${counted} ${RANKED_BY} ${rates}. ${third ? `Then ${name(third)}, ${fmtRate(third.rate)}. ` : ''}${RATE_BASIS} ${coverage(facts)}`,
         ai: false,
       }
     }
@@ -1071,7 +1090,7 @@ function stateGap(copy: CaptionCopy, facts: TopicCaptionFacts, scope: StoryScope
           kind: 'state_gap',
           template: [P, ' talks about ', T, ' more than any other state.'],
           place: storyScopeLabel(scope),
-          basis: `${counted} ${RANKED_BY} ${fmtRate(mine.rate)} in ${name(mine)}. Then ${name(next)}, ${fmtRate(next.rate)}. ${RATE_BASIS} ${COVERAGE}`,
+          basis: `${counted} ${RANKED_BY} ${fmtRate(mine.rate)} in ${name(mine)}. Then ${name(next)}, ${fmtRate(next.rate)}. ${RATE_BASIS} ${coverage(facts)}`,
           ai: false,
         }
       }
@@ -1083,7 +1102,7 @@ function stateGap(copy: CaptionCopy, facts: TopicCaptionFacts, scope: StoryScope
         kind: 'state_gap',
         template: [P, ' talks about ', T, ` the ${RANK_WORDS[idx + 1]} most of any state.`],
         place: storyScopeLabel(scope),
-        basis: `${counted} ${RANKED_BY} ${fmtRate(mine.rate)} in ${name(mine)}. Ahead: ${states.slice(0, idx).map((s) => `${name(s)} (${fmtRate(s.rate)})`).join(', ')}. ${RATE_BASIS} ${COVERAGE}`,
+        basis: `${counted} ${RANKED_BY} ${fmtRate(mine.rate)} in ${name(mine)}. Ahead: ${states.slice(0, idx).map((s) => `${name(s)} (${fmtRate(s.rate)})`).join(', ')}. ${RATE_BASIS} ${coverage(facts)}`,
         ai: false,
       }
     }
@@ -1111,7 +1130,7 @@ function stateLeast(copy: CaptionCopy, facts: TopicCaptionFacts, scope: StorySco
     kind: 'state_least',
     template: [P, ' talks about ', T, ' less than any other state.'],
     place: storyScopeLabel(scope),
-    basis: `${name(last)} ${copy.verb} ${copy.topic} in ${meetingsWord(last.meetings)}. ${RANKED_BY} ${fmtRate(last.rate)} in ${name(last)}, the lowest of ${fmt(ranked.length)} states. Next lowest: ${name(above)}, ${fmtRate(above.rate)}. ${RATE_BASIS} ${COVERAGE}`,
+    basis: `${name(last)} ${copy.verb} ${copy.topic} in ${meetingsWord(last.meetings)}. ${RANKED_BY} ${fmtRate(last.rate)} in ${name(last)}, the lowest of ${fmt(ranked.length)} states. Next lowest: ${name(above)}, ${fmtRate(above.rate)}. ${RATE_BASIS} ${coverage(facts)}`,
     ai: false,
   }
 }
@@ -1180,8 +1199,8 @@ function stateRising(copy: CaptionCopy, facts: TopicCaptionFacts, scope: StorySc
       // Owner, #2513: the title says the period first ("In the last year America’s ▾ fastest-rising state on …").
       template: ['In the last year ', P, '\u2019s fastest-rising state on ', T, ` is ${name(top)}: ${riseLabel(top.growth)} on last year.`],
       place: 'America',
-      basis: [detail(top), then, SHARE_NOTE, COVERAGE].filter(Boolean).join(' '),
-      method: riseMethod(top, y1, y0, copy.topic, name(top)),
+      basis: [detail(top), then, SHARE_NOTE, coverage(facts)].filter(Boolean).join(' '),
+      method: [riseMethod(top, y1, y0, copy.topic, name(top)), phraseNote(facts)].filter(Boolean).join(' '),
       ai: false,
     }
   }
@@ -1192,8 +1211,8 @@ function stateRising(copy: CaptionCopy, facts: TopicCaptionFacts, scope: StorySc
     kind: 'state_rising',
     template: [P, ' is talking about ', T, ` more and more: ${riseLabel(mine.growth)} on last year.`],
     place: storyScopeLabel(scope),
-    basis: [detail(mine), SHARE_NOTE, COVERAGE].join(' '),
-    method: riseMethod(mine, y1, y0, copy.topic, name(mine)),
+    basis: [detail(mine), SHARE_NOTE, coverage(facts)].join(' '),
+    method: [riseMethod(mine, y1, y0, copy.topic, name(mine)), phraseNote(facts)].filter(Boolean).join(' '),
     ai: false,
   }
 }

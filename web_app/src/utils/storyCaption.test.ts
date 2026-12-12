@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { TopicCaptionFacts } from '../api/topics'
 import type { StoryScope } from './dataStory'
-import { CAPTION_COPY, DISAGREEMENT_MIN_MEETINGS, HATES_MIN_MEETINGS, LEAST_MIN_STATES, STATE_GAP_MIN_MEETINGS, captionFlags, captionSubhead, captionText, pickCaption, storyStartLabel, type Caption } from './storyCaption'
+import { CAPTION_COPY, DISAGREEMENT_MIN_MEETINGS, HATES_MIN_MEETINGS, LEAST_MIN_STATES, STATE_GAP_MIN_MEETINGS, captionFlags, captionSubhead, captionText, phraseNote, pickCaption, storyStartLabel, type Caption } from './storyCaption'
 
 // Test stand-ins: shapes of the caption-facts response, not warehouse figures.
 const nat: StoryScope = { stateName: null, city: null }
@@ -620,5 +620,40 @@ describe('every headline has an ⓘ with its details (#2713)', () => {
     const c = pickCaption('data-centers', facts({ meetings: 0, speakers: null, disagreement_meetings: null, public_against_meetings: null, states: [] }), nat)
     expect(c.kind).toBe('question')
     expect(c.basis).toBeTruthy()
+  })
+})
+
+// #1776: the ⓘ says what makes a meeting count, with the topic's phrases, when the API sends them.
+describe('phraseNote and the count captions', () => {
+  it('lists the phrases, quoted, joined with "or"', () => {
+    expect(phraseNote({ phrases: ['speed limit', 'school zone', 'traffic calming'] })).toBe(
+      'A meeting counts when its transcript uses one of these phrases: \u201cspeed limit\u201d, \u201cschool zone\u201d or \u201ctraffic calming\u201d.',
+    )
+    expect(phraseNote({ phrases: ['vision zero'] })).toBe('A meeting counts when its transcript uses this phrase: \u201cvision zero\u201d.')
+  })
+
+  it('says nothing when no phrases are sent (data centers, an older API)', () => {
+    expect(phraseNote({ phrases: null })).toBeNull()
+    expect(phraseNote({})).toBeNull()
+    expect(phraseNote({ phrases: [' ', ''] })).toBeNull()
+  })
+
+  it('a volume caption names the phrases instead of "transcripts that name it"', () => {
+    const states = [
+      { state_code: 'TX', state: 'Texas', meetings: 900, population: null },
+      { state_code: 'NC', state: 'North Carolina', meetings: 300, population: 10_000_000 },
+    ]
+    const c = pickCaption('guns', facts({ states, phrases: ['gun violence', 'firearm'] }), nat)
+    expect(c.kind).toBe('volume')
+    expect(c.basis).toContain('A meeting counts when its transcript uses one of these phrases: \u201cgun violence\u201d or \u201cfirearm\u201d.')
+    expect(c.basis).not.toContain('transcripts that name it')
+    const old = pickCaption('guns', facts({ states }), nat)
+    expect(old.basis).toContain('transcripts that name it')
+  })
+
+  it('a state ranking caption carries the phrases before the coverage sentence', () => {
+    const c = pickCaption('guns', facts({ phrases: ['gun violence'] }), nat)
+    expect(c.kind).not.toBe('volume')
+    expect(c.basis).toContain('this phrase: \u201cgun violence\u201d. Counted from local meeting recordings')
   })
 })

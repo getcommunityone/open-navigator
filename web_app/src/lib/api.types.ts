@@ -15573,6 +15573,11 @@ export interface components {
              */
             official_for_meetings?: number | null;
             /**
+             * Phrases
+             * @description #1776: the phrases a meeting's transcript must use to count for the topic (civicsearch_topic.keyword_stats, one hit links it). Curated topics only, data centers excepted (they count data_center_meeting_mention); null otherwise.
+             */
+            phrases?: string[] | null;
+            /**
              * Place
              * @description City scope: the place name the city matched.
              */
