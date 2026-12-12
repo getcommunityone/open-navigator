@@ -244,8 +244,9 @@ and exit code `2` when a portal is gone, instead of failing every document
 
 - `scrape` stops when the portal redirects off its own host (the vendor homepage then answers 403) or answers an HTTP
   error, as Tuscaloosa's does (500 on every path, checked 12 Dec 2026).
-- `doctext` stops at the first document that redirects off the portal host, or after 5 downloads in a row fail. It
-  writes no row for the document that stopped it, and it keeps text already extracted for older documents.
+- `doctext` stops at the first SuiteOne link that redirects off the portal host, or after 5 downloads in a row from one
+  host fail (an HTTP error, or a web page where a PDF should be). A PDF that won't parse doesn't count. It writes no row
+  for the document that stopped it, and it keeps text already extracted for older documents.
 
 ## Suggested nightly order
 
