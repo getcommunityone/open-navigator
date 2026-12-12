@@ -468,7 +468,10 @@ The comparison transcripts are used to:
   minutes) fails the meeting as `download incomplete` rather than passing a partial meeting as whole (#3231).
   ffmpeg cuts it into the same 30-minute slices (mono 16 kHz MP3), each slice is uploaded through the Gemini Files
   API and sent as an `audio` input with the same prompt, output cap and cost accounting, and the upload and the local
-  audio are deleted when the run ends (an upload whose request is still unresolved is kept; it expires in 48 hours). The audio is billed at 32 tokens a second, so a slice's worst case uses that
+  audio are deleted when the run ends (an upload whose request is still unresolved is kept; it expires in 48 hours).
+  If the connection drops or times out, Pass 1 logs and retries the free upload after one second, then after two
+  seconds (#3273). It stops on an HTTP refusal. These retries never repeat the paid transcription request.
+  The audio is billed at 32 tokens a second, so a slice's worst case uses that
   rate (`AUDIO_TOKENS_PER_SECOND`), not the 29 a second of a YouTube video. The YouTube path is unchanged.
   A simple duplicate guard reads a meeting once, until #3218's `meeting_key` matching replaces it. OpenPublica's
   dates are often wrong, so `python -m llm.gemini.openpublica_audio meetings --scores <side_vote_score.jsonl>
