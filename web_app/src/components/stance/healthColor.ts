@@ -1,2 +1,7 @@
-/** The health center layer's one colour (#2960): teal-green, apart from the camera amber, the stance reds and the county shades. */
-export const HEALTH_COLOR = '#0f766e'
+import { SITE_INK } from './siteMarkers'
+
+/**
+ * The health center layer's one colour (#2960): the locations ink (#3101, owner 2026-12-11), dark grey like the camera
+ * and data center marks. Never teal, which means "for" on our maps.
+ */
+export const HEALTH_COLOR = SITE_INK
