@@ -26,10 +26,26 @@ import httpx
 from loguru import logger
 
 from scrapers.net.direct import get_with_direct_fallback
+from scrapers.suiteone.portal import (
+    PortalMovedError,
+    PortalUnavailableError,
+    ensure_same_host,
+)
 from scrapers.suiteone.scrape import _TABLE, _census_geoid, _resolve_dsn
 
 _TEXT_TABLE = "bronze.bronze_meeting_document_text"
 _UA = "Mozilla/5.0 (compatible; open-navigator/1.0; civic-data)"
+# Stop a pass after this many downloads fail in a row: the portal is down or
+# retired, and every remaining row would fail too (#394: 2,129 failed requests).
+MAX_CONSECUTIVE_FAILURES = 5
+
+
+def _check_breaker(failures: int, url: str, exc: Exception) -> None:
+    if failures >= MAX_CONSECUTIVE_FAILURES:
+        raise PortalUnavailableError(
+            f"{failures} documents in a row failed to download (last {url}: {exc}). "
+            "The portal looks down or retired."
+        ) from exc
 
 _DDL = f"""
 CREATE TABLE IF NOT EXISTS {_TEXT_TABLE} (
@@ -151,7 +167,7 @@ def extract(jurisdiction_id: str, *, doc_types: list[str], dsn: str,
 
     conn = psycopg2.connect(dsn)
     geoid = _census_geoid(jurisdiction_id)
-    extracted = with_text = 0
+    extracted = with_text = failures = 0
     try:
         # Idempotent schema — created even on a dry run so the resumability
         # NOT IN subquery has a table to reference (creates nothing else).
@@ -169,14 +185,24 @@ def extract(jurisdiction_id: str, *, doc_types: list[str], dsn: str,
                 text, pages, method = "", None, "error"
                 try:
                     resp = get_with_direct_fallback(client, url)
+                    ensure_same_host(resp, url)
                     resp.raise_for_status()
                     if "pdf" not in resp.headers.get("content-type", "").lower() and not resp.content[:5].startswith(b"%PDF"):
                         method = "not_pdf"
                     else:
                         text, pages = extract_pdf_text(resp.content)
                         method = "pymupdf_text" if text else "empty_needs_ocr"
+                except PortalMovedError:
+                    # The whole portal is gone (#394): every other row would fail
+                    # the same way. Stop now, write no 'error' row for it, and keep
+                    # the text already extracted for older documents.
+                    raise
                 except Exception as exc:  # noqa: BLE001 — one bad PDF must not abort
                     logger.warning("Extract failed id-sha={} {}: {}", url_sha[:12], url, exc)
+                    failures += 1
+                    _check_breaker(failures, url, exc)
+                else:
+                    failures = 0
 
                 if text:
                     with_text += 1
@@ -204,7 +230,7 @@ def run_ocr(jurisdiction_id: str, *, dsn: str, limit: Optional[int], sleep: floa
     import psycopg2
 
     conn = psycopg2.connect(dsn)
-    processed = recovered = 0
+    processed = recovered = failures = 0
     try:
         with conn.cursor() as cur:
             cur.execute(_OCR_SELECT, (jurisdiction_id,))
@@ -218,14 +244,21 @@ def run_ocr(jurisdiction_id: str, *, dsn: str, limit: Optional[int], sleep: floa
                 text, pages, method = "", None, "ocr_error"
                 try:
                     resp = get_with_direct_fallback(client, url)
+                    ensure_same_host(resp, url)
                     resp.raise_for_status()
                     if "pdf" in resp.headers.get("content-type", "").lower() or resp.content[:5].startswith(b"%PDF"):
                         text, pages = ocr_pdf_text(resp.content, dpi=dpi, max_pages=max_pages)
                         method = "rapidocr_ocr" if text else "empty_after_ocr"
                     else:
                         method = "not_pdf"
+                except PortalMovedError:
+                    raise  # portal gone (#394): stop, don't mark every row ocr_error
                 except Exception as exc:  # noqa: BLE001 — one bad PDF must not abort the run
                     logger.warning("OCR failed id-sha={} {}: {}", url_sha[:12], url, exc)
+                    failures += 1
+                    _check_breaker(failures, url, exc)
+                else:
+                    failures = 0
 
                 if text:
                     recovered += 1
@@ -258,7 +291,14 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--ocr-dpi", type=int, default=200, help="render DPI for OCR (default 200)")
     p.add_argument("--ocr-max-pages", type=int, default=30, help="cap pages OCR'd per PDF (default 30)")
     args = p.parse_args(argv)
+    try:
+        return _run(args)
+    except PortalUnavailableError as exc:
+        logger.error("{} Stopped early; text already extracted is kept.", exc)
+        return 2
 
+
+def _run(args: argparse.Namespace) -> int:
     if args.ocr:
         processed, recovered = run_ocr(
             args.jurisdiction_id, dsn=_resolve_dsn(), limit=args.limit, sleep=args.sleep,
