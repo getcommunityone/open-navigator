@@ -11,6 +11,7 @@ writes that queue as a TSV (``platform, meeting_uid, meeting_date, video_url``).
 
 Usage::
 
+    python -m scrapers.platforms.run --known-sources --since 2026-11-27 --apply     # every known portal (#3180)
     python -m scrapers.platforms.run --data-center --pattern-target 20            # dry run
     python -m scrapers.platforms.run --data-center --pattern-target 20 --apply
     python -m scrapers.platforms.run --data-center --state-code FL --apply   # only the FL survey portals (#1425)
@@ -109,8 +110,14 @@ def summarize(results: Sequence[PortalResult]) -> dict[str, Any]:
     today = date.today()
     meetings = [m for r in results for m in r.meetings]
     held = [m.meeting_date for m in meetings if m.meeting_date and m.meeting_date <= today]
+    # #3180: what "Coming up" can use: meetings dated today or later, and how many already link their agenda.
+    upcoming = [m for m in meetings if m.meeting_date and m.meeting_date >= today]
     return {
         "portals": len(results),
+        "governments": len({r.jurisdiction_id for r in results if r.jurisdiction_id}),
+        "upcoming_meetings": len(upcoming),
+        "upcoming_with_agenda_url": sum(1 for m in upcoming if m.agenda_url),
+        "upcoming_governments": len({m.jurisdiction_id for m in upcoming if m.jurisdiction_id}),
         "portals_by_status": dict(Counter(f"{r.platform}:{r.status}" for r in results)),
         "meetings_read": len(meetings),
         "with_agenda_url": sum(1 for m in meetings if m.agenda_url),
@@ -262,7 +269,7 @@ async def run(args: argparse.Namespace, store: Any) -> dict[str, Any]:
     cur = store._conn.cursor() if store is not None else None  # noqa: SLF001
     if args.data_center:
         if cur is None:
-            raise SystemExit("--data-center needs the warehouse (it reads the #460 survey)")
+            raise SystemExit("--known-sources needs the warehouse (it reads bronze_jurisdiction_meeting_source)")
         survey = load_survey_rows(cur)
         if args.state_code:  # one state's portals only (#1425); manual targets below keep their own state
             survey = [r for r in survey if (r.get("state_code") or "").upper() == args.state_code.upper()]
@@ -340,8 +347,11 @@ async def run(args: argparse.Namespace, store: Any) -> dict[str, Any]:
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--data-center", action="store_true", help="read the #460 survey's public meeting portals")
-    p.add_argument("--platform", action="append", help="with --data-center, only this platform (repeatable)")
+    # #3180: the survey table holds every known meeting portal (not only data center governments), so the flag that
+    # reads it is named for that. --data-center is the old name, kept so existing commands still work.
+    p.add_argument("--known-sources", "--data-center", dest="data_center", action="store_true",
+                   help="read every known meeting portal in bronze_jurisdiction_meeting_source that has a reader")
+    p.add_argument("--platform", action="append", help="with --known-sources, only this platform (repeatable)")
     p.add_argument("--pattern-target", type=int, default=0, help="find this many more Legistar portals by URL pattern")
     p.add_argument("--max-probes", type=int, default=250, help="most governments to probe by URL pattern")
     p.add_argument("--legistar-client", action="append", help="read this Legistar client (repeatable)")
@@ -350,7 +360,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--granicus-view-id", type=int, action="append")
     p.add_argument("--jurisdiction-id", help="jurisdiction for --legistar-client / --granicus-host / --civicclerk-tenant; "
                    "alone, read that government's current sources from the dated history (#1824)")
-    p.add_argument("--state-code", help="state of --legistar-client/--granicus-host/--civicclerk-tenant; with --data-center, limits the survey portals to this state")
+    p.add_argument("--state-code", help="state of --legistar-client/--granicus-host/--civicclerk-tenant; with --known-sources, limits the portals to this state")
     p.add_argument("--since", type=date.fromisoformat, default=date(2025, 1, 1))
     p.add_argument("--max-events", type=int, default=400, help="most recent meetings per Legistar client")
     p.add_argument("--min-interval", type=float, default=0.75, help="seconds between requests to one host")

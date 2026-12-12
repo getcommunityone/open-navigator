@@ -245,6 +245,24 @@ def test_polite_fetcher_missing_location_and_redirect_hop_429() -> None:
     assert c2.calls == [a, cdn, b]
 
 
+def test_default_run_reads_every_platform_not_just_five(monkeypatch) -> None:
+    """#3180: with no --platform, no platform filter is applied, so CivicWeb, eScribe, IQM2 ... agendas are read too."""
+    seen: dict = {}
+
+    def fake_run(**kw):
+        seen.update(kw)
+        return 0, 0
+
+    monkeypatch.setattr(doctext, "run", fake_run)
+    monkeypatch.setattr(doctext, "_resolve_dsn", lambda: "postgresql://local/test")
+    doctext.main([])
+    assert tuple(seen["platforms"]) == ()
+    sql = doctext.build_select_sql(with_platforms=False)
+    assert "m.platform = ANY" not in sql
+    for p in ("civicweb", "escribe", "iqm2", "primegov", "novusagenda", "municode_meetings", "cablecast"):
+        assert p in doctext.PLATFORMS
+
+
 def test_upcoming_documents_are_read_again_once_a_day_past_ones_are_not() -> None:
     """#2026: an agenda for a meeting today or later is re-read when its last read is REREAD_HOURS old; past meetings
     keep the skip-if-done rule."""
@@ -294,3 +312,19 @@ def test_upsert_placeholders_match_its_columns() -> None:
     up = doctext._UPSERT_WITH_SOURCE
     cols = up.split("(", 1)[1].split(")", 1)[0]
     assert len([c for c in cols.split(",") if c.strip()]) == up.split("VALUES", 1)[1].split(")", 1)[0].count("%s") == 15
+
+
+def test_upcoming_flag_reads_only_agendas_of_meetings_today_or_later(monkeypatch) -> None:
+    """#3180: --upcoming selects what "Coming up" reads; the default run keeps every dated document."""
+    assert "AND k.meeting_date >= current_date" in doctext.build_select_sql(upcoming_only=True)
+    assert "AND k.meeting_date >= current_date\n" not in doctext.build_select_sql()
+    seen: dict = {}
+
+    def fake_run(**kw):
+        seen.update(kw)
+        return 0, 0
+
+    monkeypatch.setattr(doctext, "run", fake_run)
+    monkeypatch.setattr(doctext, "_resolve_dsn", lambda: "postgresql://local/test")
+    doctext.main(["--upcoming"])
+    assert seen["upcoming_only"] is True and tuple(seen["doc_types"]) == ("agenda",)

@@ -51,7 +51,13 @@ from scrapers.net.direct import get_with_direct_fallback
 from scrapers.suiteone.doctext import _DDL, _TEXT_TABLE, _UA, extract_pdf_text
 from scrapers.suiteone.scrape import _resolve_dsn
 
-PLATFORMS: tuple[str, ...] = ("legistar", "granicus", "civicplus_agenda_center", "swagit", "civicclerk")
+# #3180: every platform whose meetings land in bronze_platform_meeting with document links. The default run reads them
+# all; it used to read only the first five, so CivicWeb, eScribe, IQM2, PrimeGov, NovusAGENDA, Municode Meetings and
+# Cablecast agendas were linked but never read. The document is fetched and sniffed the same way whatever the platform.
+PLATFORMS: tuple[str, ...] = (
+    "legistar", "granicus", "civicplus_agenda_center", "swagit", "civicclerk",
+    "civicweb", "escribe", "iqm2", "primegov", "novusagenda", "municode_meetings", "cablecast",
+)
 DOC_TYPES: tuple[str, ...] = ("agenda", "minutes")
 BLOCK_STATUSES: frozenset[int] = frozenset({403, 429})
 REDIRECT_STATUSES: frozenset[int] = frozenset({301, 302, 303, 307, 308})
@@ -73,7 +79,7 @@ def url_sha256(url: str) -> str:
     return hashlib.sha256(url.encode("utf-8")).hexdigest()
 
 
-def build_select_sql(*, skip_done: bool = True, with_platforms: bool = False) -> str:
+def build_select_sql(*, skip_done: bool = True, with_platforms: bool = False, upcoming_only: bool = False) -> str:
     """Documents of dated, jurisdiction-tagged platform meetings that still need text.
 
     Mirrors the staging model's rows (a document URL on a meeting with a
@@ -100,6 +106,8 @@ def build_select_sql(*, skip_done: bool = True, with_platforms: bool = False) ->
         else ""
     )
     platforms = "AND m.platform = ANY(%(platforms)s)" if with_platforms else ""
+    # #3180: "Coming up" needs only the agendas of meetings today or later; a full catch-up of past minutes can wait.
+    upcoming = "AND k.meeting_date >= current_date" if upcoming_only else ""
     return f"""
 WITH k AS (
     SELECT DISTINCT ON (m.jurisdiction_id, {URL_SHA256_SQL})
@@ -128,6 +136,7 @@ SELECT k.platform, k.jurisdiction_id, k.census_geoid, k.state_code, k.url, k.url
        k.doc_type, k.meeting_date
 FROM k
 WHERE k.census_geoid IS NOT NULL
+  {upcoming}
   {done}
 ORDER BY k.platform, k.meeting_date DESC
 """
@@ -334,9 +343,15 @@ REREAD_HOURS = 20
 
 
 def select_docs(
-    cur: Any, *, platforms: Sequence[str], doc_types: Sequence[str], skip_done: bool, reread_hours: int = REREAD_HOURS
+    cur: Any,
+    *,
+    platforms: Sequence[str],
+    doc_types: Sequence[str],
+    skip_done: bool,
+    reread_hours: int = REREAD_HOURS,
+    upcoming_only: bool = False,
 ) -> list[PortalDoc]:
-    sql = build_select_sql(skip_done=skip_done, with_platforms=bool(platforms))
+    sql = build_select_sql(skip_done=skip_done, with_platforms=bool(platforms), upcoming_only=upcoming_only)
     cur.execute(sql, {"platforms": list(platforms), "doc_types": list(doc_types), "reread_hours": reread_hours})
     return [PortalDoc(*row) for row in cur.fetchall()]
 
@@ -349,6 +364,7 @@ def run(
     limit: int | None = None,
     min_interval: float = 1.0,
     dry_run: bool = False,
+    upcoming_only: bool = False,
 ) -> tuple[int, int]:
     """Extract portal documents. Returns (processed, with_text)."""
     import psycopg2
@@ -362,13 +378,13 @@ def run(
                 skip_done = _table_exists(cur)
                 if not skip_done:
                     logger.warning("{} does not exist yet: every document counts as to-do", _TEXT_TABLE)
-                docs = select_docs(cur, platforms=platforms, doc_types=doc_types, skip_done=skip_done)
+                docs = select_docs(cur, platforms=platforms, doc_types=doc_types, skip_done=skip_done, upcoming_only=upcoming_only)
         else:
             with conn, conn.cursor() as cur:
                 cur.execute(_DDL)  # idempotent; recreates the table lost in the 2026-11-30 drop
                 cur.execute(_SOURCE_DDL)
             with conn.cursor() as cur:
-                docs = select_docs(cur, platforms=platforms, doc_types=doc_types, skip_done=True)
+                docs = select_docs(cur, platforms=platforms, doc_types=doc_types, skip_done=True, upcoming_only=upcoming_only)
         if limit:
             docs = docs[:limit]
         by_host = Counter((d.platform, host_of(d.url)) for d in docs)
@@ -416,14 +432,18 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--dry-run", action="store_true",
                    help="count what would be fetched per platform/host; no downloads, no writes")
     p.add_argument("--dsn", default=None, help="Postgres DSN (default: the local warehouse)")
+    p.add_argument("--upcoming", action="store_true",
+                   help="only agendas of meetings today or later (what 'Coming up' reads, #3180)")
     args = p.parse_args(argv)
 
     processed, with_text = run(
         dsn=args.dsn or _resolve_dsn(),
-        platforms=args.platform or PLATFORMS,
+        platforms=args.platform or (),  # no --platform: every platform (no filter), #3180
         limit=args.limit,
         min_interval=args.min_interval,
         dry_run=args.dry_run,
+        doc_types=("agenda",) if args.upcoming else DOC_TYPES,
+        upcoming_only=args.upcoming,
     )
     if not args.dry_run:
         logger.success(
