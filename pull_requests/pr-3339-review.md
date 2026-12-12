@@ -50,3 +50,17 @@ None from automated heuristics.
 ## Verdict
 
 **approve**
+
+## Coordinator review
+
+Checked by the overnight coordinator (2026-12-12).
+
+- Every rule the page states comes from a governed source: `data/cache/` is never deleted (`CLAUDE.md`, Database
+  Access); production on Lakebase and Neon for development (`deployment/lakebase-production.md`); publishing waits for
+  the owner and bronze keeps sources whole (`AGENTS.md`); GPU only on the owner's Colab with a yes per run
+  (`development/gpu-compute-decisions.md`). The page quotes no storage figures; it links Hugging Face's own limits page.
+- The removed advice is exactly what the issue named: delete raw files after upload, "free and unlimited" storage,
+  Kaggle GPUs, stale scripts. Route and `sidebar_position` unchanged.
+- Local docs build succeeds with 0 broken-link entries. No data, secrets or personal data involved.
+
+Verdict: **approve**.
