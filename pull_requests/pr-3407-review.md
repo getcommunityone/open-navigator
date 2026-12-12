@@ -59,3 +59,18 @@ None from automated heuristics.
 ## Verdict
 
 **approve**
+
+## Agent review, 2026-12-12
+
+Verdict: **approve-with-nits**.
+
+- First paint (Georgia, 1366×768): the state outline and county lines draw in the no-data colour, with "Loading Georgia's meetings…". No flat grey box, and no numbers, caption or legend while loading (CLAUDE.md "No Fabricated Data").
+- The cause was the readings, not the geometry: `HomeShapeMap` returned the skeleton while `stanceLoading` was true. The skeleton now draws the real shapes.
+- `api/ttl_cache.py` is a 60 s in-process cache with in-flight dedupe. Keys hold every query param of both routes (`topic`, `state`, `question`; `topic`, `state`, `city`). Errors aren't cached and the map is bounded to 512 entries. Response fields are unchanged.
+- Main (#3402, the popup) merged in cleanly. This PR doesn't touch the popup code.
+- Tests: tsc is clean. vitest `src/components/home`: 391 pass. pytest on the two route test files: 34 pass, 4 skipped, with a cache-clear fixture.
+
+Nits (not blocking):
+- The before/after timing rows aren't like for like on repeats: "before" busted the cache, "after" repeated the URL. The cold first call costs about the same either way. The gain is on repeat and concurrent calls.
+- No first-paint screenshot for AL or the national map.
+- The real speed work is #3408: stop waiting on the national read, shrink `site-points` and `meeting-mentions`, and run the `/outcomes` queries concurrently.
