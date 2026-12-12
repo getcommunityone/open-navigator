@@ -90,3 +90,18 @@ None from automated heuristics.
 ## Verdict
 
 **approve-with-nits**
+
+## Coordinator review
+
+Checked by the overnight coordinator (2026-12-12).
+
+- Scope: 55 files under `web_docs/docs/`, 168 lines changed and 168 removed, link targets only; no route, slug or prose changes.
+- Every GitHub `blob`/`tree` path the PR adds exists on main (checked each with `test -e`). Relative `.md` targets
+  resolve: the after build has 0 "Markdown link couldn't be resolved" warnings (90 before) and 5 broken-link entries
+  (146 before), all on `src/pages/index.tsx`, tracked in #3332.
+- One doubled anchor (`README.md#quick-start#quick-start`) was fixed before the PR: "Start all services" now points to
+  `development/start-all.md`.
+- Nit (not fixed here): some link texts still show old file names, e.g. `[HUGGINGFACE_FILE_LIMITS.md](huggingface-limits.md)`;
+  the destinations are right.
+
+Verdict: **approve-with-nits**.
