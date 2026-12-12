@@ -5,9 +5,32 @@ from __future__ import annotations
 import re
 from datetime import date, time
 
-MONTHS = {m: i for i, m in enumerate(["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"], 1)}
-WEEKDAYS = {d: i for i, d in enumerate(["mon", "tue", "wed", "thu", "fri", "sat", "sun"])}
-_DATE_RE = re.compile(r"(?:(?P<wd>[A-Za-z]{3})[a-z]*\.?,?\s+)?(?P<mon>[A-Za-z]{3})[a-z]*\.?\s+(?P<day>\d{1,2})\b(?!\s*,?\s*\d{4})")
+MONTHS = {
+    m: i
+    for i, m in enumerate(
+        [
+            "jan",
+            "feb",
+            "mar",
+            "apr",
+            "may",
+            "jun",
+            "jul",
+            "aug",
+            "sep",
+            "oct",
+            "nov",
+            "dec",
+        ],
+        1,
+    )
+}
+WEEKDAYS = {
+    d: i for i, d in enumerate(["mon", "tue", "wed", "thu", "fri", "sat", "sun"])
+}
+_DATE_RE = re.compile(
+    r"(?:(?P<wd>[A-Za-z]{3})[a-z]*\.?,?\s+)?(?P<mon>[A-Za-z]{3})[a-z]*\.?\s+(?P<day>\d{1,2})\b(?!\s*,?\s*\d{4})"
+)
 _TIME_RE = re.compile(r"(\d{1,2})(?::(\d{2}))?\s*([AaPp])\.?[Mm]\.?")
 MAX_YEARS_AHEAD = 8
 

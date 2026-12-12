@@ -43,7 +43,9 @@ def load_venues(path: Path = SEED_PATH) -> list[Venue]:
     with path.open(newline="", encoding="utf-8") as fh:
         for row in csv.DictReader(fh):
             if row["read_method"] not in READ_METHODS:
-                raise ValueError(f"{row['venue_id']}: read_method must be one of {READ_METHODS}")
+                raise ValueError(
+                    f"{row['venue_id']}: read_method must be one of {READ_METHODS}"
+                )
             venues.append(
                 Venue(
                     venue_id=row["venue_id"],

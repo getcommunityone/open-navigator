@@ -53,21 +53,45 @@ def local_dsn(explicit: str | None = None) -> str:
     """``--dsn`` or OPEN_NAVIGATOR_DATABASE_URL; only a localhost warehouse is accepted (never Neon or Lakebase)."""
     dsn = (explicit or os.environ.get("OPEN_NAVIGATOR_DATABASE_URL") or "").strip()
     if not dsn.startswith(("postgresql://", "postgres://")):
-        raise RuntimeError("Set OPEN_NAVIGATOR_DATABASE_URL (local Postgres) or pass --dsn.")
+        raise RuntimeError(
+            "Set OPEN_NAVIGATOR_DATABASE_URL (local Postgres) or pass --dsn."
+        )
     if (urlsplit(dsn).hostname or "") not in ("localhost", "127.0.0.1", "::1"):
-        raise RuntimeError("Venue events land in the local warehouse only; refusing a non-local database.")
+        raise RuntimeError(
+            "Venue events land in the local warehouse only; refusing a non-local database."
+        )
     return dsn
 
 
-def rows_for(venue_id: str, events: list[ParsedEvent], *, sha256: str, listing_url: str,
-             read_method: str, fetched_at: datetime) -> list[dict]:
+def rows_for(
+    venue_id: str,
+    events: list[ParsedEvent],
+    *,
+    sha256: str,
+    listing_url: str,
+    read_method: str,
+    fetched_at: datetime,
+) -> list[dict]:
     return [
-        {"venue_id": venue_id, "source_event_key": e.source_event_key, "raw_html_sha256": sha256,
-         "title": e.title, "subtitle": e.subtitle, "date_text": e.date_text, "event_date": e.event_date,
-         "date_inferred": e.date_inferred, "gates_text": e.gates_text, "show_text": e.show_text,
-         "gates_time": e.gates_time, "start_time": e.start_time, "ticket_url": e.ticket_url,
-         "source_url": e.source_url or listing_url, "listing_url": listing_url,
-         "read_method": read_method, "fetched_at": fetched_at}
+        {
+            "venue_id": venue_id,
+            "source_event_key": e.source_event_key,
+            "raw_html_sha256": sha256,
+            "title": e.title,
+            "subtitle": e.subtitle,
+            "date_text": e.date_text,
+            "event_date": e.event_date,
+            "date_inferred": e.date_inferred,
+            "gates_text": e.gates_text,
+            "show_text": e.show_text,
+            "gates_time": e.gates_time,
+            "start_time": e.start_time,
+            "ticket_url": e.ticket_url,
+            "source_url": e.source_url or listing_url,
+            "listing_url": listing_url,
+            "read_method": read_method,
+            "fetched_at": fetched_at,
+        }
         for e in events
     ]
 

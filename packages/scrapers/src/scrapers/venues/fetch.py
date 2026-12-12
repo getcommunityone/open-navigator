@@ -7,12 +7,11 @@ adds the one rule specific to venues: a ticket seller is never requested. The ti
 
 from __future__ import annotations
 
-from typing import Optional
 from urllib.parse import urlsplit
 
 import httpx
 
-from scrapers.platforms.http import PoliteClient, PlatformFetchError
+from scrapers.platforms.http import PlatformFetchError, PoliteClient
 
 MIN_INTERVAL_S = 2.0
 # Ticket sellers: stored as a link only, never requested (AGENTS.md scraping rules, #3380).
@@ -58,8 +57,12 @@ def is_ticket_host(url: str) -> bool:
 class VenueFetcher:
     """GET a venue's own pages; refuses ticket sellers; everything else is the PoliteClient's rules."""
 
-    def __init__(self, client: Optional[httpx.AsyncClient] = None, *, use_vpn_bypass: bool = False) -> None:
-        self._polite = PoliteClient(client, min_interval_s=MIN_INTERVAL_S, use_vpn_bypass=use_vpn_bypass)
+    def __init__(
+        self, client: httpx.AsyncClient | None = None, *, use_vpn_bypass: bool = False
+    ) -> None:
+        self._polite = PoliteClient(
+            client, min_interval_s=MIN_INTERVAL_S, use_vpn_bypass=use_vpn_bypass
+        )
 
     @property
     def requests(self) -> int:
@@ -73,7 +76,7 @@ class VenueFetcher:
     async def aclose(self) -> None:
         await self._polite.aclose()
 
-    async def __aenter__(self) -> "VenueFetcher":
+    async def __aenter__(self) -> VenueFetcher:
         return self
 
     async def __aexit__(self, *exc: object) -> None:
