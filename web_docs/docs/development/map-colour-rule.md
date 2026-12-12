@@ -143,6 +143,11 @@ without is navy (`OPERATING_INK` #1E3A8A), under construction is orange (`CONSTR
 white with a slate edge. No filled pin uses the slate of the numbered cluster circles (`CLUSTER_FILL`), so an operating
 pin never reads as a cluster. A test checks this.
 
+**Changed 11 Dec 2026 (#3101, owner):** the locations ink is dark grey (`SITE_INK` #374151), not slate green, which read as a
+side. It colours the numbered group circles (`CLUSTER_FILL`), the planned outline, the camera pins (`CAMERA_COLOR`), the
+health center pins (`HEALTH_COLOR`, teal before) and the building dialog's pin. A test (`locationsInk3101.test.ts`)
+keeps it apart from the status colours.
+
 ## Counties with no side shade by their meetings (#2952, 2026-12-09)
 
 Owner, 2026-12-09, on Alabama data centers (140 meetings in 20 counties, sides in 3): "a map where 95% of our meetings

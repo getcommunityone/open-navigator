@@ -6,7 +6,7 @@ import type { GeoJsonObject } from 'geojson'
 import 'leaflet/dist/leaflet.css'
 import { useQuery } from '@tanstack/react-query'
 import { fetchDataCenterSiteStructure } from '../../api/dataCenters'
-import type { MapSite } from './siteMarkers'
+import { SITE_INK, type MapSite } from './siteMarkers'
 import { APPROXIMATE_LINE, OUTLINE_CREDIT, buildingFactLines, capacityLines, countyLine, isApproximate, outlineLine, sourcesLine, statusLine } from './siteDetails'
 import { ESRI_ATTRIBUTION, ESRI_IMAGERY_URL, googleDirectionsUrl, googleSatelliteUrl } from './siteLinks'
 import { OUTLINE_FILL, OUTLINE_STROKE } from './siteStreet'
@@ -19,7 +19,7 @@ import { OUTLINE_FILL, OUTLINE_STROKE } from './siteStreet'
  */
 
 type View = 'satellite' | 'street'
-const PIN = L.divIcon({ className: '', html: '<span style="display:block;width:14px;height:14px;border-radius:50%;background:#354F52;border:2px solid #fff;box-shadow:0 0 3px rgba(0,0,0,.6)"></span>', iconSize: [14, 14], iconAnchor: [7, 7] })
+const PIN = L.divIcon({ className: '', html: `<span style="display:block;width:14px;height:14px;border-radius:50%;background:${SITE_INK};border:2px solid #fff;box-shadow:0 0 3px rgba(0,0,0,.6)"></span>`, iconSize: [14, 14], iconAnchor: [7, 7] })
 const OSM_URL = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'
 const OSM_ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
 // Yellow reads on the photo; the street map uses the street drill's amber (#2813).

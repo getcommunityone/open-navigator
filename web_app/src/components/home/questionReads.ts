@@ -100,6 +100,11 @@ export interface SidesKpi {
   for: number | null
   against: number | null
   both: number | null
+  /** #3286: people who spoke (per meeting, so one who spoke at two meetings counts twice); null where unread or not given: "—". */
+  speakersFor?: number | null
+  speakersAgainst?: number | null
+  /** #3286: the ⓘ's text for the people-who-spoke row (meeting counts, the double count, what the colours use). */
+  basis?: string
   /** The map's colour for "for" and for "against" on this question. */
   forColor: string
   againstColor: string
@@ -120,6 +125,12 @@ export function sidesKpi(o: { place: string; counts: Partial<ReadCounts> | null 
   const read = (c?.meetings_read ?? 0) > 0
   const n = (v: number | null | undefined) => (read ? Math.max(0, v ?? 0) : null)
   const k = { for: n(c?.public_for), against: n(c?.public_against), both: n(c?.public_both) }
+  const ns = (v: number | null | undefined) => (read && typeof v === 'number' ? Math.max(0, v) : null)
+  const speakersFor = ns(c?.public_speakers_for)
+  const speakersAgainst = ns(c?.public_speakers_against)
+  const basis = read
+    ? `${speakersAgainst == null || speakersFor == null ? 'We have not counted the people who spoke here yet. ' : `${fmt(speakersAgainst)} people spoke against it and ${fmt(speakersFor)} spoke for it, in the meetings we read in ${o.place}. `}Each meeting counts its own speakers, so a person who spoke at two meetings counts twice. The public spoke for it in ${meetingsWord(k.for!)}, against it in ${meetingsWord(k.against!)} and both ways in ${meetingsWord(k.both!)}. The map's colours come from those meetings, not from the number of people.`
+    : ''
   const words = read
     ? `In the meetings we read in ${o.place}, the public spoke for it in ${fmt(k.for!)}, against it in ${fmt(k.against!)} and both ways in ${fmt(k.both!)}.`
     : `We haven't read any meetings in ${o.place} yet.`
@@ -127,6 +138,9 @@ export function sidesKpi(o: { place: string; counts: Partial<ReadCounts> | null 
     place: o.place,
     read,
     ...k,
+    speakersFor,
+    speakersAgainst,
+    basis,
     forColor: readingColor('for', false, o.restrict),
     againstColor: readingColor('against', false, o.restrict),
     words,

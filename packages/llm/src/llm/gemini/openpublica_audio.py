@@ -55,6 +55,7 @@ SLICE_ARGS = ("-vn", "-ac", "1", "-ar", "16000", "-c:a", "libmp3lame", "-b:a", "
 #: A 429 waits at most this long (its Retry-After, else this) and is tried once more; a second 429 stops.
 MAX_429_WAIT_S = 120
 FILE_ACTIVE_WAIT_S = 300
+UPLOAD_RETRIES = 2
 
 
 class DownloadRefused(RuntimeError):
@@ -453,9 +454,30 @@ def upload_audio(
 ) -> tuple[str, str]:
     """Upload one slice to the Gemini Files API under ``key``'s project; ``(name, uri)`` once it is ACTIVE."""
     files = files or _genai_files(key)
-    f = files.upload(
-        file=str(path), config={"mime_type": SLICE_MIME, "display_name": path.name}
-    )
+    # Retry only the free upload, never an HTTP refusal, activation poll or paid request.
+    for attempt in range(UPLOAD_RETRIES + 1):
+        try:
+            f = files.upload(
+                file=str(path),
+                config={"mime_type": SLICE_MIME, "display_name": path.name},
+            )
+            break
+        except (
+            httpx.RemoteProtocolError,
+            httpx.NetworkError,
+            httpx.TimeoutException,
+        ) as err:
+            if attempt == UPLOAD_RETRIES:
+                raise
+            delay = 2**attempt
+            logger.warning(
+                "Audio upload interrupted ({}); retrying in {}s ({} of {})",
+                type(err).__name__,
+                delay,
+                attempt + 1,
+                UPLOAD_RETRIES,
+            )
+            time.sleep(delay)
     waited = 0.0
     while _state(f) == "PROCESSING" and waited < wait_s:
         time.sleep(2)

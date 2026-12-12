@@ -89,3 +89,11 @@ after another. The fix, with no change to fields or parameters:
 
 No index change: the plan showed none that would help (`proposition_meeting_reading` is read by `topic_id` with an
 existing index and returns about 24,000 rows).
+
+## The numbers card counts people who spoke (#3286)
+
+The left card's public row used to count meetings ("1 for it, 5 against it, 3 both ways"), and a reader took the 5 as five
+people. It now says how many people spoke: "48 spoke against, 10 spoke for" (Alabama, siting question), from the readings'
+`public_speakers_against` and `public_speakers_for`. The ⓘ gives the meeting counts and says that each meeting counts its
+own speakers, so a person who spoke at two meetings counts twice. The map's colours still come from meetings, and the ⓘ says
+so. A place with no meeting read, or no speaker count, shows "—", never 0.
