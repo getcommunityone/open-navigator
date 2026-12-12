@@ -30,6 +30,8 @@
                                      state code, so it takes state_code.)
     6. each append-only event mart   geo columns from the override, joined through
                                      c1_event_id = civic_event.id.
+    6b. event                        LocalView rows (datasource_id = video_id): geo columns and
+                                     jurisdiction_id from the override (#3387).
     7. event_documents               geo columns for every transcript of an overridden video, the
                                      event-linked ones included (#3381: a LocalView event's place
                                      must not win over the review).
@@ -211,6 +213,25 @@
             ~ ' jurisdiction_type = o.jurisdiction_type, state_code = o.state_code,'
             ~ ' state = o.state, city = o.city ' ~ diff) -%}
     {%- endfor -%}
+
+    {#- 6b. event: LocalView rows take the reviewed geography (#3387); event_id is untouched -#}
+    {%- set ev = ref('event') -%}
+    {%- set ev_diff -%}
+        from {{ ov }} o
+        where e.source = 'localview'
+          and e.datasource_id = o.video_id
+          and (e.jurisdiction_id is distinct from o.jurisdiction_id
+            or e.jurisdiction_name is distinct from o.jurisdiction_name
+            or e.jurisdiction_type is distinct from o.jurisdiction_type
+            or e.state_code is distinct from o.state_code
+            or e.state is distinct from o.state
+            or e.city is distinct from o.city)
+    {%- endset -%}
+    {%- do _repair_attribution_step(dry_run, 'event',
+        'select count(*) from ' ~ ev ~ ' e where exists (select 1 ' ~ ev_diff ~ ')',
+        'update ' ~ ev ~ ' e set jurisdiction_id = o.jurisdiction_id,'
+        ~ ' jurisdiction_name = o.jurisdiction_name, jurisdiction_type = o.jurisdiction_type,'
+        ~ ' state_code = o.state_code, state = o.state, city = o.city ' ~ ev_diff) -%}
 
     {#- 7. event_documents: every transcript of an overridden video takes the reviewed geography (#3381) -#}
     {%- set docs = ref('event_documents') -%}
