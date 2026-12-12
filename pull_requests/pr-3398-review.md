@@ -5,7 +5,7 @@ title: "docs(agents): every new issue names its Jira story and is filed in Jira 
 author: jcbowyer
 reviewed_at: 2026-12-12
 reviewer: github-actions
-head_sha: ca3ae475e3e7244a216f206a6cade7f8b962325b
+head_sha: 6bbe08a468081a0c51322026cd530934a66e574c
 verdict: approve
 ---
 
@@ -20,10 +20,11 @@ Automated review (#648) for PR #3398 on `docs/3397-jira-story-attach`. Heuristic
 
 - `.github/ISSUE_TEMPLATE/work-item.md`
 - `AGENTS.md`
+- `pull_requests/pr-3398-review.md`
 
 ## CI Status
 
-See the PR checks on `ca3ae475e3e7`.
+See the PR checks on `6bbe08a46808`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
