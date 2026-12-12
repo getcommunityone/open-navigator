@@ -13453,6 +13453,18 @@ export interface components {
              * @description Votes on items of the topic that passed (the same for every question: a vote is on an item).
              */
             votes_passed?: number | null;
+            /**
+             * Votes Split
+             * @description Votes with a recorded tally and at least one no (reads and Open Publica). A vote with no tally is in neither split nor unanimous.
+             * @default 0
+             */
+            votes_split: number;
+            /**
+             * Votes Unanimous
+             * @description Votes with a recorded tally and no no votes.
+             * @default 0
+             */
+            votes_unanimous: number;
         };
         /** ReadCounts */
         ReadCounts: {
@@ -13534,6 +13546,18 @@ export interface components {
              * @description Votes on items of the topic that passed (the same for every question: a vote is on an item).
              */
             votes_passed?: number | null;
+            /**
+             * Votes Split
+             * @description Votes with a recorded tally and at least one no (reads and Open Publica). A vote with no tally is in neither split nor unanimous.
+             * @default 0
+             */
+            votes_split: number;
+            /**
+             * Votes Unanimous
+             * @description Votes with a recorded tally and no no votes.
+             * @default 0
+             */
+            votes_unanimous: number;
         };
         /**
          * ReadQuote
@@ -13667,6 +13691,16 @@ export interface components {
             /** Jurisdiction Name */
             jurisdiction_name?: string | null;
             /**
+             * Meeting Url
+             * @description The meeting's page at its source (Open Publica votes), else null.
+             */
+            meeting_url?: string | null;
+            /**
+             * Members Opposed
+             * @description The officials the source names as voting no (public role, served as given). Null when the source names none (our reads never do); an empty list means the source names nobody opposed.
+             */
+            members_opposed?: string[] | null;
+            /**
              * Motion By
              * @description The mover as heard (officials in their role); a bare speaker label is left out.
              */
@@ -13680,6 +13714,13 @@ export interface components {
             result?: string | null;
             /** Second By */
             second_by?: string | null;
+            /**
+             * Source
+             * @description Where the vote comes from: our checked Claude read, or Open Publica's recorded vote (#3285).
+             * @default reading
+             * @enum {string}
+             */
+            source: "reading" | "openpublica";
             /** Start Seconds */
             start_seconds?: number | null;
             /** Video Id */
@@ -16653,7 +16694,9 @@ export interface components {
              *       "public_for": 0,
              *       "public_speakers_against": 0,
              *       "public_speakers_for": 0,
-             *       "same_side_meetings": 0
+             *       "same_side_meetings": 0,
+             *       "votes_split": 0,
+             *       "votes_unanimous": 0
              *     }
              */
             totals: components["schemas"]["ReadCounts"];
@@ -16670,7 +16713,9 @@ export interface components {
              *       "public_for": 0,
              *       "public_speakers_against": 0,
              *       "public_speakers_for": 0,
-             *       "same_side_meetings": 0
+             *       "same_side_meetings": 0,
+             *       "votes_split": 0,
+             *       "votes_unanimous": 0
              *     }
              */
             unplaced: components["schemas"]["ReadCounts"];

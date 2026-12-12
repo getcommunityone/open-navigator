@@ -305,7 +305,7 @@ the menu `ReadsLayerMenu.tsx`.
 | Layer | Drawn from | Colours |
 |---|---|---|
 | Public comments (default) | the public's sides, as above | teal / red, the no-side meetings ramp |
-| Official votes | `meeting_reading_vote`, votes on agenda items Pass 2 filed under the topic | ochre `#B07A12` passed, navy `#36489F` failed, slate `#354F52` some of each |
+| Official votes | `meeting_reading_vote`, votes on agenda items Pass 2 filed under the topic, plus Open Publica votes (`openpublica_meeting_vote`, data centers only) | rust `#8C3A12` split (a tallied vote with at least one no), warm grey `#8A817C` unanimous (neutral, so only a split stands out; green would read as "for") (tallied, no no); where no vote has a tally, ochre `#B07A12` passed, navy `#36489F` failed, slate `#354F52` some of each (#3285) |
 | Officials vs. public | `meeting_reading_side`, officials' and the public's sides in the same meeting on the question shown | orange `#C2410C` officials went against the public, grey `#9AA5A9` same side |
 | Survey | `survey_measure` (#3112), only on a topic with a measure | the survey map's own ramp |
 

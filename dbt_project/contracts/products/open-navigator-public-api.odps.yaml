@@ -670,6 +670,11 @@ outputPorts:
   contractId: open-navigator-public-meeting_openpublica
   type: table
   description: 'One row per Open Publica meeting: title, date, body, Open Publica''s AI summary and topics, links (Open Publica page, the government''s source recording, the archive copy, the transcript JSON), attached to our jurisdiction through openpublica_jurisdiction_crosswalk.'
+- name: openpublica_meeting_vote
+  version: 1.0.0
+  contractId: open-navigator-public-openpublica_meeting_vote
+  type: table
+  description: '#2772: one row per vote-like outcome in an Open Publica summary''s "Key Outcomes" section: what the item was, whether it passed, failed or was postponed, the tally when one is written, and the members written as opposed or recused (elected officials, public role).'
 - name: data_center_openpublica_comment
   version: 1.0.0
   contractId: open-navigator-public-data_center_openpublica_comment
