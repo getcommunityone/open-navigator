@@ -63,3 +63,17 @@ None from automated heuristics.
 ## Verdict
 
 **approve**
+
+## Coordinator review
+
+Checked by the coordinator on 2026-12-12, in a browser and against the local warehouse.
+
+- **Owner's ask** ("I need the map to show disagreement"). Met for the data we have. Alabama data centers shows the Divided headline, the plum counties and the "Divided" legend row. One-sided questions now say "Hardly anyone disagreed" instead of "15 of 15". Traffic and homelessness will show sides only after the paid re-read, which waits for the owner's yes.
+- **Changed from the frontend agent's draft.**
+  - The map's Divided rule used to mean any two sides at all, so a 14-to-1 county turned plum. It now uses the headline's 20% line (`DISAGREEMENT_FLOOR`, one constant shared by both). New test `readingDivided`.
+  - The headline said "divided on allow a data center"; it now says "divided on whether to allow …".
+- **Rules.** Every figure comes from the response, nothing is invented (CLAUDE.md, No Fabricated Data). The legend names the Divided colour only when it is drawn. Colours are unchanged except plum, which the reads maps never used before. The home numbers card and its rows are untouched (AGENTS.md).
+- **Not changed, already like this before:** the area hover text keeps "spoke for it in N", and on the traffic map the legend lists "Lower the limit" and "Keep the limit" even where no county is coloured. Neither comes from this PR.
+- **Checks.** API tests 89 pass. vitest: 2,603 for the full suite, then 390 in `src/components/home` after the wording fix. `tsc` is clean, and the `api.types.ts` diff is only the new fields.
+
+Verdict: **approve**.
