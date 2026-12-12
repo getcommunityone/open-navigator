@@ -17,6 +17,13 @@ SQL/geo logic in the Python loader). This model ties each event to:
   `int_localview_jurisdiction_geography` (place_name + state → typed GEOID) joined
   to `int_jurisdictions` on (state_code, geoid, jurisdiction_type). Events whose
   place did not resolve to a GEOID keep `jurisdiction_id` NULL.
+
+  #3232: the place lookup is keyed on the name only and prefers a municipality, so
+  a meeting LocalView types `county` came out as the same-named city (Jackson County,
+  AL as the city of Jackson). A county-typed event whose `st_fips` is a 5-digit
+  county GEOID we hold resolves to that county first. A county-typed event whose
+  `st_fips` is a 7-digit place code keeps the place match: LocalView's own code
+  names the town there (Hope Mills, NC; Matthews, NC), so its type is the doubtful part.
 */
 
 WITH geo AS (
@@ -48,6 +55,21 @@ geo_resolved AS (
        AND j.geoid             = g.geoid
        AND j.jurisdiction_type = g.matched_type
     WHERE g.geoid IS NOT NULL
+),
+
+county_typed AS (
+    -- #3232: county-typed events carrying a county GEOID, resolved to that county.
+    SELECT
+        e.event_id,
+        j.jurisdiction_id,
+        j.geoid
+    FROM {{ source('bronze', 'bronze_events_localview') }} e
+    JOIN {{ ref('int_jurisdictions') }} j
+        ON j.geoid             = e.st_fips
+       AND j.state_code        = e.state_code
+       AND j.jurisdiction_type = 'county'
+    WHERE e.jurisdiction_type = 'county'
+      AND length(e.st_fips) = 5
 )
 
 SELECT
@@ -63,9 +85,9 @@ SELECT
     e.video_url,
     COALESCE(m.channel_id, y.channel_id) AS channel_id,
     e.channel_type,
-    gr.jurisdiction_id,
-    gr.geoid        AS jurisdiction_geoid,
-    gr.matched_type AS jurisdiction_match_type,
+    COALESCE(ct.jurisdiction_id, gr.jurisdiction_id) AS jurisdiction_id,
+    COALESCE(ct.geoid, gr.geoid)                     AS jurisdiction_geoid,
+    CASE WHEN ct.event_id IS NOT NULL THEN 'county' ELSE gr.matched_type END AS jurisdiction_match_type,
     -- Video metrics (carried from bronze for the event mart). The parquet has
     -- a handful of non-finite floats (NaN/Inf) — null them so bigint casts
     -- downstream don't overflow.
@@ -81,6 +103,8 @@ LEFT JOIN intermediate.int_localview_youtube_video_channels m
     ON e.datasource_id = m.video_id
 LEFT JOIN {{ source('bronze', 'bronze_event_youtube') }} y
     ON e.datasource_id = y.video_id
+LEFT JOIN county_typed ct
+    ON ct.event_id = e.event_id
 LEFT JOIN geo_resolved gr
     ON gr.state_code     = e.state_code
    AND gr.place_name_raw = e.jurisdiction_name
