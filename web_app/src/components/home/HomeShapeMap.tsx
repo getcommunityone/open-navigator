@@ -107,7 +107,7 @@ import { readsAreaLine, readsBasis, readsCountyReadings, readsDrawnKey, readsHea
 import { areaMeasure } from './shapeMeasure'
 import { LAYER_BASE, layerPaint, voteEvidence, type VoteEvidence } from './compareLayers'
 import VoteCard from './VoteCard'
-import MapQuoteControls, { pointInWrap, useCardSound, type Point } from './MapQuoteControls'
+import MapQuoteControls, { cardSide, pointInWrap, useCardSound, type Point } from './MapQuoteControls'
 
 const AR = COUNTRY_FRAME[2] / COUNTRY_FRAME[3]
 /** #2605: the numbers card over the map (`md:w-56`, 224 px), its `right-2` offset (8 px) and an 8 px gap. */
@@ -669,6 +669,8 @@ export default function HomeShapeMap(p: Props) {
       showSound={inlineVideo === 'autoplay' && cardHasVideo}
       placeName={countyLabel(cardCounty)}
       noun={votePassage ? 'vote' : 'quote'}
+      side={readPassage ? cardSide(readPassage.side) : countyPassage ? cardSide(countyPassage.public_stance) : null}
+      sideSource={readPassage ? 'speaker' : 'meeting'}
       onHold={() => {
         keepCard()
         if (hover?.kind !== 'county' || hover.id !== cardCounty) setHover({ kind: 'county', id: cardCounty })

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { positionChipColors } from '../stance/quoteCardUtils'
 
 /**
  * #3197 (owner, 11 Dec 2026: "simple controls to go next back through meetings and put volume indicator there not on
@@ -12,6 +13,10 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObje
  *
  * #3269 (owner: "we need a close button top right, it gets in the way of navigating to other states"): an ✕ at the card's
  * top right hides it until the pointer rests on another place, so the card never blocks the next state or county.
+ *
+ * #3295 (owner: "include an indicator if the comment is for or against at state on national and county on state"): the
+ * card names the side of the quote shown, in the same stance colours as the left card's position chip. Only a recorded
+ * for or against gets a chip; a question, a split meeting, a vote or no side gets none, so no side is ever guessed.
  */
 
 /** The sound choice for the map cards, shared by the national and drilled maps for the visit. */
@@ -38,6 +43,20 @@ export function useCardSound(): [boolean, () => void] {
     [],
   )
   return [sound, toggle]
+}
+
+/** #3295: the quote's side for the card's chip: a speaker's own side, or a meeting's public stance. */
+export type CardSide = 'for' | 'against'
+
+/** #3295: only a recorded for or against becomes a chip; anything else (question, neutral, split, silent, none) is none. */
+export function cardSide(value: unknown): CardSide | null {
+  return value === 'for' || value === 'against' ? value : null
+}
+
+/** #3295: the chip's words: a speaker "Spoke for", a meeting passage "Public for". */
+export function cardSideLabel(side: CardSide, source: 'speaker' | 'meeting' = 'speaker'): string {
+  if (source === 'meeting') return side === 'for' ? 'Public for' : 'Public against'
+  return side === 'for' ? 'Spoke for' : 'Spoke against'
 }
 
 export interface Point {
@@ -139,9 +158,13 @@ interface Props {
   /** #3221: the national map's "<State> · Click to drill down" line, in the same card; absent on a drilled map. */
   drillLabel?: string | null
   onDrill?: () => void
+  /** #3295: the side of the quote shown, when the record gives one. */
+  side?: CardSide | null
+  /** #3295: a speaker's own side, or the public's stance at a meeting passage. */
+  sideSource?: 'speaker' | 'meeting'
 }
 
-export default function MapQuoteControls({ wrapRef, anchor, step, total, onStep, sound, onSound, showSound, placeName, noun = 'quote', onHold, drillLabel = null, onDrill }: Props) {
+export default function MapQuoteControls({ wrapRef, anchor, step, total, onStep, sound, onSound, showSound, placeName, noun = 'quote', onHold, drillLabel = null, onDrill, side = null, sideSource = 'speaker' }: Props) {
   const cardRef = useRef<HTMLDivElement>(null)
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null)
   const ax = anchor?.x
@@ -161,8 +184,9 @@ export default function MapQuoteControls({ wrapRef, anchor, step, total, onStep,
     place()
     window.addEventListener('resize', place)
     return () => window.removeEventListener('resize', place)
-  }, [wrapRef, ax, ay, total, showSound, drillLabel])
-  if (!many && !showSound && !drillLabel) return null
+  }, [wrapRef, ax, ay, total, showSound, drillLabel, side])
+  const shownSide = noun === 'vote' ? null : side
+  if (!many && !showSound && !drillLabel && !shownSide) return null
   if (closedKey === openKey) return null
   const shown = Math.min(step, Math.max(0, total - 1))
   const nouns = noun === 'vote' ? 'votes' : 'quotes'
@@ -210,6 +234,11 @@ export default function MapQuoteControls({ wrapRef, anchor, step, total, onStep,
             <span aria-hidden="true">Next ▶</span>
           </button>
         </div>
+      ) : null}
+      {shownSide ? (
+        <span className="map-quote-side" data-map-quote-side={shownSide} style={positionChipColors(shownSide)}>
+          {cardSideLabel(shownSide, sideSource)}
+        </span>
       ) : null}
       {showSound ? (
         <button type="button" className="map-card-btn map-quote-sound" aria-pressed={sound} onClick={onSound} aria-label={soundTitle} title={soundTitle}>
