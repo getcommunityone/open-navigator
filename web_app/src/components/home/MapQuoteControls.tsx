@@ -145,6 +145,14 @@ export function cardKey(placeName: string, anchor: Point | null): string {
   return `${placeName}|${anchor?.x ?? ''}|${anchor?.y ?? ''}`
 }
 
+/**
+ * #3308: the one plain line a county's pointer card carries when it has no quotes: the reading the line above the map
+ * gives for it. A county with no meetings on the topic gets none, so no card is drawn for it and nothing is made up.
+ */
+export function pointerCardReading(meetings: number, line: string | null | undefined): string | null {
+  return meetings > 0 && line ? line : null
+}
+
 interface Props {
   wrapRef: RefObject<HTMLElement | null>
   /** Where the pointer rested on the place, in pixels inside the wrapper. */
@@ -170,9 +178,11 @@ interface Props {
   side?: CardSide | null
   /** #3295: a speaker's own side, or the public's stance at a meeting passage. */
   sideSource?: 'speaker' | 'meeting'
+  /** #3308: the county's plain reading, one line under the place name. When set the card shows even with no quotes. */
+  reading?: string | null
 }
 
-export default function MapQuoteControls({ wrapRef, anchor, step, total, onStep, sound, onSound, showSound, placeName, noun = 'quote', onHold, drillLabel = null, onDrill, side = null, sideSource = 'speaker' }: Props) {
+export default function MapQuoteControls({ wrapRef, anchor, step, total, onStep, sound, onSound, showSound, placeName, noun = 'quote', onHold, drillLabel = null, onDrill, side = null, sideSource = 'speaker', reading = null }: Props) {
   const cardRef = useRef<HTMLDivElement>(null)
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null)
   const ax = anchor?.x
@@ -192,9 +202,9 @@ export default function MapQuoteControls({ wrapRef, anchor, step, total, onStep,
     place()
     window.addEventListener('resize', place)
     return () => window.removeEventListener('resize', place)
-  }, [wrapRef, ax, ay, total, showSound, drillLabel, side])
+  }, [wrapRef, ax, ay, total, showSound, drillLabel, side, reading])
   const shownSide = noun === 'vote' ? null : side
-  if (!many && !showSound && !drillLabel && !shownSide) return null
+  if (!many && !showSound && !drillLabel && !shownSide && !reading) return null
   if (closedKey === openKey) return null
   const shown = Math.min(step, Math.max(0, total - 1))
   const nouns = noun === 'vote' ? 'votes' : 'quotes'
@@ -225,6 +235,13 @@ export default function MapQuoteControls({ wrapRef, anchor, step, total, onStep,
       >
         <span aria-hidden="true">✕</span>
       </button>
+      {reading ? (
+        <p className="map-quote-reading" data-map-quote-reading="">
+          <strong>{placeName}</strong>
+          <br />
+          {reading}
+        </p>
+      ) : null}
       {drillLabel ? (
         <button type="button" className="map-quote-drill" onClick={onDrill} title={`Open ${placeName} on the map`} data-hover-drill-cue="">
           {drillLabel} <span aria-hidden="true">→</span>

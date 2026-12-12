@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createRef } from 'react'
 import { describe, expect, it } from 'vitest'
-import MapQuoteControls, { CARD_GAP, cardKey, cardPosition, cardSide, cardSideLabel, pointInWrap, quoteCardSide, type CardSide } from './MapQuoteControls'
+import MapQuoteControls, { CARD_GAP, cardKey, cardPosition, cardSide, cardSideLabel, pointerCardReading, pointInWrap, quoteCardSide, type CardSide } from './MapQuoteControls'
 
 // #3197, #3221: the quote card's Previous / Next / sound controls and the drill line are one hover card beside the pointer.
 describe('cardPosition', () => {
@@ -213,5 +213,35 @@ describe('the side chip', () => {
   it('shows the card for a single quote when it has a side', () => {
     expect(card({ side: 'against', total: 1 })).toContain('Spoke against')
     expect(card({ side: null, total: 1 })).toBe('')
+  })
+})
+
+// #3308: every county with a meeting on the topic shows the pointer card with its plain reading, quotes or not.
+describe('pointer card for a county with no quotes', () => {
+  const county = (placeName: string, reading: string | null) =>
+    renderToStaticMarkup(
+      <MapQuoteControls wrapRef={createRef<HTMLDivElement>()} anchor={{ x: 10, y: 10 }} step={0} total={0} onStep={() => {}} sound={false} onSound={() => {}} showSound={false} placeName={placeName} onHold={() => {}} reading={reading} />,
+    )
+  const line = '6 of 76 meetings were on data centers; the public took no side here.'
+
+  it('shows the name and the reading, with a close button and no Previous, Next or Sound', () => {
+    const h = county('Chilton County', pointerCardReading(6, line))
+    expect(h).toContain('Chilton County')
+    expect(h).toContain(line)
+    expect(h).toContain('data-map-quote-close')
+    expect(h).not.toContain('Previous')
+    expect(h).not.toContain('Sound')
+  })
+
+  it('draws no card for a county with no meetings, or with no reading', () => {
+    expect(pointerCardReading(0, line)).toBeNull()
+    expect(pointerCardReading(3, null)).toBeNull()
+    expect(county('Greene County', pointerCardReading(0, line))).toBe('')
+  })
+
+  it('a close for one county does not close the next one', () => {
+    const a = { x: 10, y: 10 }
+    expect(cardKey('Chilton County', a)).not.toBe(cardKey('Calhoun County', a))
+    expect(cardKey('Chilton County', a)).not.toBe(cardKey('Chilton County', { x: 80, y: 40 }))
   })
 })

@@ -715,3 +715,11 @@ div.qcard-media {
   outline: 2px solid #0f766e;
   outline-offset: 1px;
 }
+/* #3308: a county's plain reading, one line under its name, on the pointer card. */
+.map-quote-reading {
+  margin: 0;
+  max-width: 230px;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: #44403c;
+}
