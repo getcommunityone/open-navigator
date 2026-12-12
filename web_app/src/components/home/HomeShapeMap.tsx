@@ -107,7 +107,7 @@ import { readsAreaLine, readsBasis, readsCountyReadings, readsDrawnKey, readsHea
 import { areaMeasure } from './shapeMeasure'
 import { LAYER_BASE, layerPaint, spokePaint, voteEvidence, type VoteEvidence } from './compareLayers'
 import VoteCard from './VoteCard'
-import MapQuoteControls, { cardSide, pointInWrap, useCardSound, type Point } from './MapQuoteControls'
+import MapQuoteControls, { cardSide, pointerCardReading, pointInWrap, useCardSound, type Point } from './MapQuoteControls'
 
 const AR = COUNTRY_FRAME[2] / COUNTRY_FRAME[3]
 /** #2605: the numbers card over the map (`md:w-56`, 224 px), its `right-2` offset (8 px) and an 8 px gap. */
@@ -664,7 +664,11 @@ export default function HomeShapeMap(p: Props) {
     : readPassage
       ? Boolean(resolveVideoId(readPassage.youtube_id, readPassage.video_url))
       : false
-  const pillFeat = inSlot && !touch && cardCounty && (countyPassage || readPassage || votePassage) ? countyFeats.find((f) => f.id === cardCounty) : undefined
+  // #3308: any rested county with a meeting on the topic gets the card, with its plain reading (the line above the map);
+  // Previous / Next and Sound still need quotes, and a county with no meetings gets none.
+  // A county with quotes or votes has its quote card; the reading line is only for counties without (owner, 2026-12-11).
+  const pillReading = cardCounty && !countyPassage && !readPassage && !votePassage ? pointerCardReading(countyMeetings.get(cardCounty) ?? 0, infoFor({ kind: 'county', id: cardCounty })?.line) : null
+  const pillFeat = inSlot && !touch && cardCounty && (countyPassage || readPassage || votePassage || pillReading) ? countyFeats.find((f) => f.id === cardCounty) : undefined
   const quotePill = pillFeat && cardCounty ? (
     <MapQuoteControls
       wrapRef={mapBoxRef}
@@ -679,6 +683,7 @@ export default function HomeShapeMap(p: Props) {
       noun={votePassage ? 'vote' : 'quote'}
       side={readPassage ? cardSide(readPassage.side) : countyPassage ? cardSide(countyPassage.public_stance) : null}
       sideSource={readPassage ? 'speaker' : 'meeting'}
+      reading={pillReading}
       onHold={() => {
         keepCard()
         if (hover?.kind !== 'county' || hover.id !== cardCounty) setHover({ kind: 'county', id: cardCounty })

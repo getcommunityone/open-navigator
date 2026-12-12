@@ -97,3 +97,12 @@ people. It now says how many people spoke: "48 spoke against, 10 spoke for" (Ala
 `public_speakers_against` and `public_speakers_for`. The ⓘ gives the meeting counts and says that each meeting counts its
 own speakers, so a person who spoke at two meetings counts twice. The map's colours still come from meetings, and the ⓘ says
 so. A place with no meeting read, or no speaker count, shows "—", never 0.
+
+## The pointer card on a drilled state (#3308)
+
+On a state's county map, the small card beside the pointer shows for every county with at least one meeting on the
+topic, not only counties with quotes, read passages or votes. It gives the county name and the same plain reading the
+line above the map gives (for example "6 of 76 meetings were on data centers; the public took no side here").
+Previous and Next appear only when the county has more than one quote, and Sound only with video. A county with no
+meetings gets no card, and nothing is made up. The ✕ hides the card for that county's resting point only; resting on
+another county shows it again (`cardKey`). The national map's card is unchanged.
