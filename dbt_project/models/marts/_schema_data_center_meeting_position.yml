@@ -326,6 +326,11 @@ unit_tests:
         format: sql
         rows: |
           select null::text as meeting_key, null::integer as votes_for, null::integer as votes_against where false
+      # #3009 hold-out (added to the model without its unit tests; found in #3008)
+      - input: ref('int_not_a_meeting_recording')
+        format: sql
+        rows: |
+          select null::text as video_id where false
     expect:
       rows:
         - {event_meeting_id: 101, decisions_with_tally: 1, votes_for: 5, votes_against: 2}
@@ -382,6 +387,11 @@ unit_tests:
         rows: |
           select 'openpublica:m1'::text as meeting_key, 5::integer as votes_for, 2::integer as votes_against
           union all select 'openpublica:m1', null::integer, null::integer
+      # #3009 hold-out (added to the model without its unit tests; found in #3008)
+      - input: ref('int_not_a_meeting_recording')
+        format: sql
+        rows: |
+          select null::text as video_id where false
     expect:
       rows:
         - {event_meeting_id: null, video_id: "openpublica:m1", source: openpublica, meeting_id: m1, state_code: AL,

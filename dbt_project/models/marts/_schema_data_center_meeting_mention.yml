@@ -170,6 +170,15 @@ unit_tests:
         format: sql
         rows: |
           select null::text as jurisdiction_id, null::text as name where false
+      # #3011 / #3009 hold-outs (added to the model without its unit test; found in #3008)
+      - input: ref('int_school_board_recording')
+        format: sql
+        rows: |
+          select null::text as video_id where false
+      - input: ref('int_not_a_meeting_recording')
+        format: sql
+        rows: |
+          select null::text as video_id where false
     expect:
       rows:
         - {data_center_meeting_mention_id: 7b972bb373bcee27e1e2d2dc61575945, source: youtube, meeting_id: null,
