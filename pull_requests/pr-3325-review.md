@@ -58,3 +58,11 @@ None from automated heuristics.
 ## Verdict
 
 **approve**
+
+## Coordinator review
+
+- I posted the Contract line on #3009, dated, before the first commit.
+- Two judgement calls from the sub-agent are kept, and written in the PR body: recaps of meetings stay out, and `other_no_body` adds 8 videos the screen had already judged not meetings.
+- I checked `meeting_comment`'s new `NOT IN` filter for null safety: the model's `video_id` is `not_null` (tested and filtered), and `meeting_comment` has 0 rows with a null `video_id`, so no row is dropped by accident.
+- I rebuilt `meeting_comment` (named model only) so its test passes before merge: 252,264 → 251,955, exactly the 309 held-out rows. PASS=26.
+- verdict: approve
