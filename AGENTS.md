@@ -19,12 +19,12 @@ Every change starts from a GitHub issue, and agents open it themselves. Don't wa
 
 Write all four parts, as headings, before the first commit. The template is `.github/ISSUE_TEMPLATE/work-item.md`.
 
-**Planned work opens with an Attributes table.** When the work belongs to the quarter's plan (a PI epic and its user
-stories, filed as parent issues and sub-issues), the issue starts with a table that names its `Epic` and `User story`
-as markdown links to their issues, plus `PI · Sprint` and `Points` where the plan gives them. A story links its epic and
-says "this issue" for itself. A task, bug or follow-up under a story links both. The pull request repeats the table, so
-a reader can go from any change to the story and the epic it serves. Examples: the CORE epic #235, its story #242,
-and that story's pull request #253.
+**Planned work opens with an Attributes table.** The quarter's plan (its epics and user stories) lives in Jira
+project `SCRUM` at communityone.atlassian.net, and every GitHub issue is a subtask of one story there. The issue starts
+with a table that names its `Epic` and `User story` by key (for example `READ` and `READ-3.1`), plus `PI · Sprint` and
+`Points` where the plan gives them. The pull request repeats the table, so a reader can go from any change to the story
+and the epic it serves. Older examples, from before the plan moved to Jira: the CORE epic #235, its story #242, and
+that story's pull request #253.
 
 - **Problem:** what is wrong or missing, and who it affects, with the evidence linked (a failing test, a log line,
   a screenshot, a feedback issue).
@@ -46,12 +46,25 @@ asked.
   line of PR text. A nit (wording, style, small polish, a "nice to have") is not an issue: put it under Nits in the
   PR's `pull_requests/pr-<n>-review.md`. In eight days in December 2026, 825 issues were opened against 688 closed,
   mostly small follow-ups, and the backlog only grew.
-- **Every new issue sits under the plan.** File it as a sub-issue of the user story it serves, with the Attributes
-  table naming the story and its epic (see "Planned work opens with an Attributes table" above). If no story fits,
-  link the nearest epic and say so in the issue, so triage can place it. Work that no plan holds gets lost.
+- **Every new issue sits under a Jira story, the moment it is opened (owner, 2026-12-12).** Work that no plan holds
+  gets lost, and an issue without a story never shows up in the sprint. Before opening an issue, find the story it
+  serves: story keys such as `CORE-4.2` or `READ-3.1` are in Jira and on the Stories tab of the current plan workbook
+  (`plan-2027.xlsx`, CommunityOne SharePoint Shared Documents). Start the issue body with a `Story:` line naming it
+  (`Story: READ-3.1`); the Attributes table's `User story` row counts too. Then, right after opening the issue, file it:
+
+  ```bash
+  python ~/projects/agile-navigator/scripts/tracker_sync.py attach --apply
+  ```
+
+  That creates the issue's Jira subtask under the story and appends a `Jira:` line to the issue body, between
+  `<!-- jira-sync -->` markers (leave them alone). An issue with no `Story:` line, or one naming a story Jira doesn't
+  have, goes onto the quarter's triage story ("Which new issues still need a story?") until someone moves it, so leave
+  the line out only when no story fits, and say why in the issue. Don't file GitHub sub-issues, or epic and story
+  issues, for the plan: those live in Jira. If you can't run the command (no agile-navigator checkout, or no Jira
+  settings in its `.env`), say so in your final message so the owner can run it.
 - **Potential features go in the quarterly plan, not the open issues.** An owner idea or feature request that isn't
   scheduled becomes a parked row on the Stories tab of the current PI plan workbook in the CommunityOne SharePoint
-  Shared Documents (today `pi4-quarterly-plan-2026-Q4.xlsx`, until the 2027 plan replaces it): key `IDEA-<n>`, the
+  Shared Documents (today `plan-2027.xlsx`): key `IDEA-<n>`, the
   "in this PI" column = `no`, `Sprint` = `TBD`, and the issue's URL in `GitHub issue`. Save each change as a new file
   under the same name and move the copy it replaces into the `archive` folder beside it, with its date added to the
   name (owner, 2026-12-12), so the link stays the same and every old version is kept. Once the row is in the

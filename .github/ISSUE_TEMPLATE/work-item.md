@@ -5,14 +5,19 @@ title: "<type>(<scope>): <what changes>"
 labels: ""
 ---
 
-<!-- Planned work (a PI epic or one of its stories, or a task under them): keep this table and fill in the links.
-Otherwise delete it. A story says "this issue" for itself; anything under a story links both. -->
+Story: <story key>
+
+<!-- Every issue names the Jira story it serves, for example `Story: READ-3.1` (project SCRUM; keys are on the
+Stories tab of the plan workbook).
+After opening the issue, run `python ~/projects/agile-navigator/scripts/tracker_sync.py attach --apply`: it files the
+issue as a subtask of that story and adds a Jira line below. No story fits? Delete the Story line and say why; the
+issue goes to the quarter's triage story. -->
 
 | Attribute | Value |
 |---|---|
-| Epic | [<key> · <epic name>](https://github.com/getcommunityone/open-navigator/issues/<epic>) |
-| User story | [<key> · <story title>](https://github.com/getcommunityone/open-navigator/issues/<story>) |
-| PI · Sprint | <PI> · <sprint> |
+| Epic | <epic key, for example READ> |
+| User story | <story key> · <story title> |
+| PI · Sprint | <quarter> · <sprint> |
 | Points | <points> |
 
 ## Problem
