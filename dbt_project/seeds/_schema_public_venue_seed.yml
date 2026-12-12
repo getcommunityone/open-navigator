@@ -1,7 +1,7 @@
 version: 2
 
 seeds:
-  - name: public_venue
+  - name: public_venue_seed
     config:
       column_types:
         venue_id: text
