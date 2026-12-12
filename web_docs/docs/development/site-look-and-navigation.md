@@ -239,3 +239,20 @@ moved 19 px under a still mouse, onto a neighbouring county whose line had the o
 map "gyrate". The line now reserves two lines, and once a longer line has needed more it never gets shorter, so the map
 can move once at most and never back. Anything new drawn above a map follows the same rule: its height doesn't depend on
 the place under the pointer.
+
+## Decision (12 Dec 2026, #3406): a map draws its outline first, then its shading
+
+The owner saw a flat grey box where a drilled state's map goes, for a long time on a slow load. The box waited for the
+readings (`useQuestionReads`, which asks the state's read first and then the national read) before drawing anything,
+though the state and county shapes were in the browser a second or two before.
+
+- **Shapes first.** `MapSkeleton` (`web_app/src/components/stance/MapSkeleton.tsx`) draws the static shapes as soon as they
+  load: every state on the national map, or the drilled state's county lines (`stateCode`). They are the plain no-data
+  colour, breathing gently (still under reduced motion). The shading fills in when the readings arrive.
+- **No numbers while loading.** The box holds no count, caption, legend or card. A placeholder never carries a figure.
+- **One plain line.** After 2.5 s: "Loading Georgia's meetings…" (the national map: "Loading the meetings…"). A failure
+  says "The map could not be loaded right now." with Try again, over the outline.
+- **Faster server side.** `GET /api/topics/{topic}/question-readings` and `/outcomes` keep their answer for 60 s
+  (`api/ttl_cache.py`; concurrent callers share one run; errors are never kept; fields unchanged).
+- **Not done here.** On a drilled state the readings still wait for the national read, which only feeds the state's
+  fallback colour; splitting that wait needs the drilled map to colour from the state's own read alone.

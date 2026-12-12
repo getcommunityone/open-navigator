@@ -40,6 +40,7 @@ from api.privacy_redaction import TEXT_FIELDS, redact_response
 from api.student_events import not_student_event
 from api.topic_readings import youtube_watch_url
 from api.routes.search_postgres import get_db_pool
+from api.ttl_cache import cached_call
 from api.routes.topic_caption_facts import PUBLIC_STANCE_SQL
 from api.routes.topic_policy import _iso, _state_code, _state_name, _topic_key
 from api.routes.topic_upcoming import _PENDING_SQL
@@ -421,6 +422,9 @@ def _reading_example(e: Any, label: str | None = None) -> Example:
     )
 
 
+OUTCOMES_CACHE_TTL_S = 60.0
+
+
 @router.get("/{topic}/outcomes", response_model=TopicOutcomes)
 async def topic_outcomes(
     topic: str = Path(..., description="Topic slug (e.g. water-fluoridation) or numeric topic id."),
@@ -428,6 +432,11 @@ async def topic_outcomes(
     city: str | None = Query(None, max_length=80, description="Optional city or government name (needs state)."),
 ) -> TopicOutcomes:
     """The chain from the meetings where a topic came up to what followed, with linked examples (#1314)."""
+    # #3406: about fifteen queries in one go; reuse the answer for a minute (concurrent callers share one run).
+    return await cached_call(("outcomes", topic, state, city), OUTCOMES_CACHE_TTL_S, lambda: _topic_outcomes_uncached(topic, state, city))
+
+
+async def _topic_outcomes_uncached(topic: str, state: str | None, city: str | None) -> TopicOutcomes:
     key = _topic_key(topic)
     state_code = _state_code(state)
     city_name = city.strip() if city and city.strip() and state_code else None

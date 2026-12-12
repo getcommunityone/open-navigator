@@ -64,6 +64,7 @@ from opentelemetry import trace
 from pydantic import BaseModel, Field
 
 from api.routes.search_postgres import get_db_pool
+from api.ttl_cache import cached_call
 from api.routes.topic_policy import _iso, _state_code, _state_name, _topic_key
 
 router = APIRouter(prefix="/topics", tags=["topics"])
@@ -707,6 +708,9 @@ def _by_area(rows: list[dict[str, Any]]) -> dict[str | None, list[dict[str, Any]
     return out
 
 
+READINGS_CACHE_TTL_S = 60.0
+
+
 @router.get("/{topic}/question-readings", response_model=TopicQuestionReadings)
 async def topic_question_readings(
     topic: str = Path(..., description="Topic slug or numeric id."),
@@ -718,6 +722,15 @@ async def topic_question_readings(
         description="A sub-question slug of the topic, or 'all'. Absent: the default.",
     ),
 ) -> TopicQuestionReadings:
+    # #3406: the marts change on a pipeline run, so a minute's reuse (shared by concurrent callers) never shows stale reads.
+    return await cached_call(
+        ("question-readings", topic, state, question),
+        READINGS_CACHE_TTL_S,
+        lambda: _topic_question_readings_uncached(topic, state, question),
+    )
+
+
+async def _topic_question_readings_uncached(topic: str, state: str | None, question: str | None) -> TopicQuestionReadings:
     key = _topic_key(topic)
     state_code = _state_code(state)
     asked = question.strip() if question and question.strip() else None
