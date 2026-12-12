@@ -1,58 +1,54 @@
 ---
 pr: 3378
 branch: fix/1776-topic-count-phrases
-title: "fix(topics): the story's \u24d8 lists the phrases a meeting's transcript must use to count (#1776)"
+title: "fix(topics): the story's ⓘ lists the phrases a meeting's transcript must use to count (#1776)"
 author: jcbowyer
 reviewed_at: 2026-12-12
-reviewer: github-actions
-head_sha: 6295b52c9befffe707d21a0483f175edb91c2ee5
-verdict: approve
+reviewer: coordinator (open-navigator-ba), against .claude/review-rubric.md
+verdict: approve-with-nits
 ---
 
 # PR Review: fix(topics): the story's ⓘ lists the phrases a meeting's transcript must use to count (#1776)
 
 ## Summary
+Done-when line 2 of #1776. A curated topic counts a meeting when its transcript uses one of the topic's phrases, and
+the ⓘ now says so and lists them. The API sends `phrases` with the caption facts, and the volume, state-ranking and
+rising captions add one sentence. Lines 3 (candidate phrases) and 4 (load timing) stay open on the issue, so the PR
+says `Refs`, not `Closes`.
 
-Automated review (#648) for PR #3378 on `fix/1776-topic-count-phrases`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+## Scope of change
+- `api/routes/topic_caption_facts.py`: `phrases: list[str] | null` from `civicsearch_topic.keyword_stats`, for curated
+  topics other than data centers.
+- `web_app/src/utils/storyCaption.ts`: `phraseNote()`, used in `volumeBasis`, through `coverage(facts)` in the
+  ranking captions, and in the rising `method`.
+- Types (`api/topics.ts`, regenerated `api.types.ts`), tests, `story-captions.md`.
 
-## Scope of Change
-
-- `api/routes/topic_caption_facts.py`
-- `tests/test_api_topic_caption_facts.py`
-- `web_app/src/api/topics.ts`
-- `web_app/src/lib/api.types.ts`
-- `web_app/src/utils/storyCaption.test.ts`
-- `web_app/src/utils/storyCaption.ts`
-- `web_docs/docs/development/story-captions.md`
-
-## CI Status
-
-See the PR checks on `6295b52c9bef`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+## Rubric checks
+- **Issue and branch**: `fix/1776-…`, `Refs #1776`; the issue has its four parts.
+- **No fabricated data**: the phrases are the warehouse's own list. A query showed `int_topic_phrase` drops none of the
+  curated keywords (no empty tsquery, none on the boilerplate list), so the list shown is exactly what links meetings.
+  Without phrases the old general wording stays, and nothing is guessed.
+- **Every claim proved**: the count's definition now sits behind the ⓘ, as AGENTS.md "Plain words up front" asks. The
+  headline is unchanged.
+- **Data centers**: their count comes from `data_center_meeting_mention`, not phrases. The API sends null and a test
+  checks it.
+- **Surfaces**: story cards (`HomeTopicStoryCard`, `TopicStory`, `DataStory`) go through `pickCaption`. Candidate
+  cards are CivicSearch themes, with no ⓘ and no phrases, so they're unaffected.
+- **Sentence split**: `howCalculatedLines` splits only after `.`/`!`/`?`, so a comma-joined quoted list stays one bullet.
+- **Contract and docs**: an additive, nullable response field; `api.types.ts` was regenerated; `story-captions.md`
+  documents it.
+- **Scans**: no secrets, personal data or destructive SQL in the diff.
+- **Tests**: 2 API and 4 vitest tests are new; the affected suites pass (79 pytest, 564 vitest); tsc is clean.
 
 ## Findings
 
 ### 🔴 Blocking (Critical)
-
 None.
 
 ### 🟡 Should fix (Important)
+None.
 
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+### Nits
+- Traffic safety lists 21 phrases, so its ⓘ grows by one long bullet. That's acceptable for now. If a topic's list
+  grows past about 30, consider "… and N more" with a link to Browse topics.
+- `keyword_stats` comes back with each request through `RESOLVE_SQL`. It's tiny (one row), so the cost is nothing.
