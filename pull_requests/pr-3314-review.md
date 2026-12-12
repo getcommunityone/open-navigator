@@ -50,3 +50,10 @@ None from automated heuristics.
 ## Verdict
 
 **approve**
+
+## Coordinator review
+
+- Test-only fix: adds the two count fields #3306 made required to the spokeFilter test stand-in. No served code changes. It unblocks main CI (Frontend Build, API Types).
+- tsc clean; spokeFilter 18/18.
+
+Verdict: **approve**.
