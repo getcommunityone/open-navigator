@@ -58,3 +58,12 @@ None from automated heuristics.
 ## Verdict
 
 **approve**
+
+## Coordinator review
+
+- I posted the Contract line on #3011, dated, before the first commit. I checked the catches against the warehouse by hand:
+  - title matches sampled: all school committees and boards of education;
+  - all 56 channel matches sit on school district channels (Chicago BOE, Brownsville ISD, Dallas ISD, Bibb County BOE, Montgomery Public Schools).
+- Known, deliberate over-exclusion: the existing "student" wording holds out 111 council sessions with students in them, on the cautious side of AGENTS.md "Minors and students". It is written in the PR body.
+- Named models only, row counts in the PR. The held-out test passes. No served columns change, so no ODCS change. The chain from `meeting_speaker_intro` is not rebuilt here; that is follow-up #3322.
+- verdict: approve
