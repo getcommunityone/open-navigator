@@ -54,3 +54,10 @@ None from automated heuristics.
 ## Verdict
 
 **approve**
+
+## Coordinator review
+
+- Applies the owner's 2026-12-11 answer on #1700 in the one place it was designed to go (NO_LINK_HOSTS); the Sites credit is plain text. The source is still named, so CC BY attribution stands.
+- Test added; 545/545 site and stance tests; tsc clean; both docs record the decision.
+
+Verdict: **approve**. No blocking findings.
