@@ -5,6 +5,7 @@ import OpenPublicaPanel from '../components/OpenPublicaPanel'
 import { useQuery } from '@tanstack/react-query'
 import { fetchOpenPublicaByVideo } from '../api/openpublica'
 import { parseTimestamp } from '../lib/timestamp'
+import { useScrollToHash } from '../hooks/useScrollToHash'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
 import api from '../lib/api'
 
@@ -39,8 +40,10 @@ export function meetingRedirectPath(
   lookup: MeetingByVideoLookup | null | undefined,
   search: string,
   currentVideoId?: string,
+  hash = '',
 ): string | null {
-  const q = search && search !== '?' ? (search.startsWith('?') ? search : `?${search}`) : ''
+  // #3399: the link's #summary / #transcript anchor rides along to the meeting page.
+  const q = (search && search !== '?' ? (search.startsWith('?') ? search : `?${search}`) : '') + (hash && hash !== '#' ? hash : '')
   const id = lookup?.event_meeting_id
   if (id != null && Number.isInteger(id) && id >= 1) return `/meetings/${id}${q}`
   const key = lookup?.video_id
@@ -57,7 +60,7 @@ export function meetingRedirectPath(
 export default function MeetingByVideo() {
   const { videoId = '' } = useParams<{ videoId: string }>()
   const [sp] = useSearchParams()
-  const { search } = useLocation()
+  const { search, hash } = useLocation()
   const navigate = useNavigate()
   const startAt = parseTimestamp(sp.get('t'))
   const { data: page, isLoading: pageLoading } = useQuery({
@@ -67,7 +70,7 @@ export default function MeetingByVideo() {
     staleTime: 10 * 60 * 1000,
     retry: false,
   })
-  const redirectTo = meetingRedirectPath(page, search, videoId)
+  const redirectTo = meetingRedirectPath(page, search, videoId, hash)
   const { data: op, isLoading } = useQuery({
     queryKey: ['openpublica-by-video', videoId],
     queryFn: () => fetchOpenPublicaByVideo(videoId),
@@ -79,6 +82,7 @@ export default function MeetingByVideo() {
   useDocumentTitle(title)
   const caption = [op?.body_name, op?.meeting_date].filter(Boolean).join(' · ')
 
+  useScrollToHash(!isLoading && !pageLoading && !redirectTo)
   if (redirectTo) return <Navigate to={redirectTo} replace />
   if (pageLoading) {
     return (
@@ -111,7 +115,7 @@ export default function MeetingByVideo() {
         </div>
         <OpenPublicaPanel videoId={videoId} />
         {!isLoading && !op && (
-          <div className="rounded-lg border border-dashed border-gray-200 bg-white p-8 text-center text-sm text-gray-500" data-testid="no-summary">
+          <div id="summary" className="rounded-lg border border-dashed border-gray-200 bg-white p-8 text-center text-sm text-gray-500" data-testid="no-summary">
             No summary yet. The recording and its transcript, where we hold one, are above.{' '}
             <Link to="/search" className="text-[#1d6b5f] hover:underline">Search meetings</Link>
           </div>
