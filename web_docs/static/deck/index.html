@@ -46,7 +46,7 @@
 <nav class="topnav" aria-label="Main">
 <a class="home" href="https://www.communityone.com/" title="Back to CommunityOne"><span class="mark" aria-hidden="true">←</span><span class="name">CommunityOne</span></a>
 <div class="links"><a class="doc" href="https://www.communityone.com/docs/">Docs</a><span class="pager"><button id="deck-prev" aria-label="Previous slide" title="Previous slide (←)">‹<span class="lbl"> Previous</span></button>
-<select id="deck-jump" aria-label="Go to slide"><option value="cover">1. Local decisions shape daily life.</option><option value="audience">2. Four kinds of people, one record</option><option value="problem">3. 91,438 local governments. No common record.</option><option value="solution">4. Find it, read it, follow it</option><option value="lenses">5. Five ways to spot what matters in the record</option><option value="policy-model">6. From one vote to the question behind it</option><option value="pipeline">7. How a meeting becomes a searchable decision</option><option value="trust">8. Rules that keep it honest</option><option value="open">9. Anyone can check it, use it or build on it</option><option value="data-centers">10. Data centers: what’s coming, and whether the jobs are real</option><option value="status">11. Live, useful, and still uneven</option><option value="close">12. One map for every community.</option></select>
+<select id="deck-jump" aria-label="Go to slide"><option value="cover">1. Local decisions shape daily life.</option><option value="audience">2. Four kinds of people, one record</option><option value="problem">3. 91,438 local governments. No common record.</option><option value="solution">4. Find it, read it, follow it</option><option value="lenses">5. Five ways to spot what matters in the record</option><option value="policy-model">6. From one vote to the question behind it</option><option value="pipeline">7. How a meeting becomes a searchable decision</option><option value="trust">8. Rules that keep it honest</option><option value="open">9. Anyone can check it, use it or build on it</option><option value="data-centers">10. Data centers: what’s coming, and whether the jobs are real</option><option value="status">11. Live, useful, and still uneven</option><option value="counts">12. Counted by kind</option><option value="close">13. One map for every community.</option></select>
 <button id="deck-next" aria-label="Next slide" title="Next slide (→)"><span class="lbl">Next </span>›</button></span>
 <button id="deck-notes-btn" aria-pressed="false" title="Speaker notes (N)">Notes</button>
 <a class="cta" href="https://github.com/getcommunityone/open-navigator" target="_blank" rel="noopener">GitHub ↗</a></div></nav>
@@ -196,16 +196,52 @@
 <div style="display:flex;flex-direction:column;gap:16px"><p class="eyebrow">Where it stands</p>
 <h2>Live, useful, and still uneven</h2></div>
 <table>
-<tr><th>Meetings with a transcript</th><th>State bills</th><th>Nonprofits</th><th>Government officials</th><th>Decisions extracted by AI</th></tr>
-<tr><td><b>356,679</b></td><td><b>1,554,660</b></td><td><b>1,926,908</b></td><td><b>91,767</b></td><td><b>13,605</b></td></tr>
+<tr><th>Meetings with a transcript</th><th>State bills</th><th>Local ordinances and resolutions</th><th>Government officials</th><th>Decisions extracted by AI</th></tr>
+<tr><td><b>356,679</b></td><td><b>1,205,027</b></td><td><b>24,597</b></td><td><b>91,767</b></td><td><b>13,605</b></td></tr>
 </table>
 <div class="row">
 <div class="card"><h3>Working today</h3><p>The app, docs and API are live at communityone.com. Nationwide directories of jurisdictions and nonprofits; search, lenses, maps and policy questions.</p></div>
 <div class="card"><h3>Not there yet</h3><p>Meeting analysis is deep in a few states and thin elsewhere. Jurisdiction counts in the stats aren&rsquo;t right yet and are left out. Older scripts are being moved into tested packages.</p></div>
 </div>
 <p class="callout">A small nonprofit project with one maintainer. Help with data, review and pilot communities moves it fastest.</p>
-<p class="foot">Figures: counts in the Open Navigator warehouse (event_documents, bills, nonprofits, contact_official, event_policy_decision), read December 12, 2026 · 11</p>
-<aside class="notes">An honest status. It's live: the app, the docs and the API at communityone.com, with nationwide directories and the search, lenses, maps and policy questions you've seen. It is not finished. Meeting analysis is deep in a few states and thin elsewhere, so coverage is uneven. The figures at the top are counts in our warehouse, read on December 12, 2026: meetings with a transcript, state bills, nonprofits, officials and decisions extracted by AI. The jurisdiction count is still wrong, so I leave it out until it's fixed. And older scripts are being moved into tested packages. It's a small nonprofit project with one maintainer, which is why help matters.</aside>
+<p class="foot">Figures: counts in the Open Navigator warehouse (event_documents, legislative_item, contact_official, event_policy_decision), read December 12, 2026 · 11</p>
+<aside class="notes">An honest status. It's live: the app, the docs and the API at communityone.com, with nationwide directories and the search, lenses, maps and policy questions you've seen. It is not finished. Meeting analysis is deep in a few states and thin elsewhere, so coverage is uneven. The figures at the top are counts in our warehouse, read on December 12, 2026: meetings with a transcript, state bills, local ordinances and resolutions, officials and decisions extracted by AI. The next slide breaks them down by kind. The jurisdiction count is still wrong, so I leave it out until it's fixed. And older scripts are being moved into tested packages. It's a small nonprofit project with one maintainer, which is why help matters.</aside>
+</section>
+
+<section id="counts" class="s" data-transition="fade">
+<div style="display:flex;flex-direction:column;gap:16px"><p class="eyebrow">What&rsquo;s in it</p>
+<h2>Counted by kind</h2></div>
+<div class="row">
+<div class="card"><h3>Legislation</h3>
+<table style="font-size:26px">
+<tr><td>State bills</td><td><b>1,205,027</b></td></tr>
+<tr><td>State resolutions</td><td><b>233,120</b></td></tr>
+<tr><td>Ballot measures</td><td><b>5,906</b></td></tr>
+<tr><td>Local ordinances</td><td><b>9,110</b></td></tr>
+<tr><td>Local resolutions</td><td><b>15,487</b></td></tr>
+</table></div>
+<div class="card"><h3>Organizations</h3>
+<table style="font-size:26px">
+<tr><td>Nonprofits</td><td><b>2,041,580</b></td></tr>
+<tr><td>Churches</td><td><b>251,285</b></td></tr>
+<tr><td>Governments</td><td><b>110,077</b></td></tr>
+<tr><td>Health care</td><td><b>7,783</b></td></tr>
+<tr><td>Businesses</td><td><b>5,846</b></td></tr>
+<tr><td>Schools and colleges</td><td><b>1,227</b></td></tr>
+<tr><td>Political</td><td><b>101</b></td></tr>
+<tr><td>Other</td><td><b>9,570</b></td></tr>
+</table></div>
+<div class="card"><h3>Events</h3>
+<table style="font-size:26px">
+<tr><td>Meetings with a transcript</td><td><b>356,679</b></td></tr>
+<tr><td>Meetings read in full by AI</td><td><b>378</b></td></tr>
+<tr><td>Votes recorded in those reads</td><td><b>3,271</b></td></tr>
+<tr><td>Organization events</td><td><b>157</b></td></tr>
+<tr><td>Public venue events</td><td><b>2</b></td></tr>
+</table></div>
+</div>
+<p class="foot">Figures: Open Navigator warehouse, read December 12, 2026. Legislation: legislative_item. Organizations: mdm_organization, seen in a source in 2024 or later. Events: event_documents, meeting_reading, meeting_reading_vote, organization_event, venue_event · 12</p>
+<aside class="notes">Here is what those totals are made of. Legislation: state bills and resolutions from every legislature, statewide ballot measures, and the local ordinances and resolutions we have read so far. Organizations: our master list, counted by type, keeping only those a source listed in 2024 or later: mostly nonprofits, then churches and governments. Events: meetings with a transcript, the few hundred we have read in full by AI and the votes recorded in them, plus organization events and public venue events, which we have only just started collecting.</aside>
 </section>
 
 <section id="close" class="s dark" data-transition="fade">
