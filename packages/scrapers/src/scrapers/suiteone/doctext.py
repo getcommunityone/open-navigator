@@ -26,10 +26,57 @@ import httpx
 from loguru import logger
 
 from scrapers.net.direct import get_with_direct_fallback
+from scrapers.suiteone.portal import (
+    PortalMovedError,
+    PortalUnavailableError,
+    _bare_host,
+    ensure_same_host,
+)
 from scrapers.suiteone.scrape import _TABLE, _census_geoid, _resolve_dsn
 
 _TEXT_TABLE = "bronze.bronze_meeting_document_text"
 _UA = "Mozilla/5.0 (compatible; open-navigator/1.0; civic-data)"
+# Stop a pass after this many downloads from one host fail in a row: the portal
+# is down or retired, and every remaining row would fail too (#394: 2,129
+# failed requests). Only downloads count (HTTP errors, an HTML page where a PDF
+# should be); a corrupt PDF that won't parse does not.
+MAX_CONSECUTIVE_FAILURES = 5
+
+
+class _DownloadBreaker:
+    """Counts failed downloads in a row from one host and trips at the cap.
+
+    Per host, because the OCR pass reads rows from every source in the shared
+    text table (crawled sites and platforms too), not only the SuiteOne portal.
+    """
+
+    def __init__(self) -> None:
+        self.host: str | None = None
+        self.count = 0
+
+    def ok(self) -> None:
+        self.host, self.count = None, 0
+
+    def fail(self, url: str, reason: object) -> None:
+        host = _bare_host(url)
+        if host != self.host:
+            self.host, self.count = host, 0
+        self.count += 1
+        if self.count >= MAX_CONSECUTIVE_FAILURES:
+            raise PortalUnavailableError(
+                f"{self.count} downloads in a row from {host} failed (last {url}: {reason}). "
+                "The portal looks down or retired."
+            )
+
+
+def _ensure_portal_host(resp: httpx.Response, url: str) -> None:
+    """Off-host redirect check, for SuiteOne portal links only.
+
+    Other sources in the shared text table may legitimately redirect to a CDN or
+    vendor host, so the check applies only to ``*.suiteonemedia.com`` links.
+    """
+    if _bare_host(url).endswith("suiteonemedia.com"):
+        ensure_same_host(resp, url)
 
 _DDL = f"""
 CREATE TABLE IF NOT EXISTS {_TEXT_TABLE} (
@@ -145,6 +192,28 @@ WHERE jurisdiction_id = %s AND url_sha256 = %s
 """
 
 
+def _download(
+    client: httpx.Client, url: str, url_sha: str, breaker: _DownloadBreaker, what: str
+) -> httpx.Response | None:
+    """GET one document. ``None`` when the download failed (counted by ``breaker``).
+
+    A SuiteOne link that redirects off its portal raises ``PortalMovedError``
+    (#394): every other row would fail the same way, so the pass stops there,
+    writes no row for that document, and keeps text already extracted.
+    """
+    try:
+        resp = get_with_direct_fallback(client, url)
+        _ensure_portal_host(resp, url)
+        resp.raise_for_status()
+    except PortalMovedError:
+        raise
+    except Exception as exc:  # noqa: BLE001 — one bad download must not abort
+        logger.warning("{} download failed id-sha={} {}: {}", what, url_sha[:12], url, exc)
+        breaker.fail(url, exc)
+        return None
+    return resp
+
+
 def extract(jurisdiction_id: str, *, doc_types: list[str], dsn: str,
             limit: Optional[int], sleep: float, dry_run: bool) -> tuple[int, int]:
     import psycopg2
@@ -152,6 +221,7 @@ def extract(jurisdiction_id: str, *, doc_types: list[str], dsn: str,
     conn = psycopg2.connect(dsn)
     geoid = _census_geoid(jurisdiction_id)
     extracted = with_text = 0
+    breaker = _DownloadBreaker()
     try:
         # Idempotent schema — created even on a dry run so the resumability
         # NOT IN subquery has a table to reference (creates nothing else).
@@ -167,16 +237,18 @@ def extract(jurisdiction_id: str, *, doc_types: list[str], dsn: str,
         with httpx.Client(follow_redirects=True, timeout=45.0, headers={"User-Agent": _UA}) as client:
             for url, url_sha, doc_type, meeting_date, dgeoid, state_code in rows:
                 text, pages, method = "", None, "error"
-                try:
-                    resp = get_with_direct_fallback(client, url)
-                    resp.raise_for_status()
+                resp = _download(client, url, url_sha, breaker, "Extract")
+                if resp is not None:
                     if "pdf" not in resp.headers.get("content-type", "").lower() and not resp.content[:5].startswith(b"%PDF"):
                         method = "not_pdf"
+                        breaker.fail(url, "not a PDF")
                     else:
-                        text, pages = extract_pdf_text(resp.content)
-                        method = "pymupdf_text" if text else "empty_needs_ocr"
-                except Exception as exc:  # noqa: BLE001 — one bad PDF must not abort
-                    logger.warning("Extract failed id-sha={} {}: {}", url_sha[:12], url, exc)
+                        breaker.ok()
+                        try:
+                            text, pages = extract_pdf_text(resp.content)
+                            method = "pymupdf_text" if text else "empty_needs_ocr"
+                        except Exception as exc:  # noqa: BLE001 — one bad PDF must not abort
+                            logger.warning("Extract failed id-sha={} {}: {}", url_sha[:12], url, exc)
 
                 if text:
                     with_text += 1
@@ -205,6 +277,7 @@ def run_ocr(jurisdiction_id: str, *, dsn: str, limit: Optional[int], sleep: floa
 
     conn = psycopg2.connect(dsn)
     processed = recovered = 0
+    breaker = _DownloadBreaker()
     try:
         with conn.cursor() as cur:
             cur.execute(_OCR_SELECT, (jurisdiction_id,))
@@ -216,16 +289,18 @@ def run_ocr(jurisdiction_id: str, *, dsn: str, limit: Optional[int], sleep: floa
         with httpx.Client(follow_redirects=True, timeout=60.0, headers={"User-Agent": _UA}) as client:
             for url, url_sha, doc_type, meeting_date in rows:
                 text, pages, method = "", None, "ocr_error"
-                try:
-                    resp = get_with_direct_fallback(client, url)
-                    resp.raise_for_status()
+                resp = _download(client, url, url_sha, breaker, "OCR")
+                if resp is not None:
                     if "pdf" in resp.headers.get("content-type", "").lower() or resp.content[:5].startswith(b"%PDF"):
-                        text, pages = ocr_pdf_text(resp.content, dpi=dpi, max_pages=max_pages)
-                        method = "rapidocr_ocr" if text else "empty_after_ocr"
+                        breaker.ok()
+                        try:
+                            text, pages = ocr_pdf_text(resp.content, dpi=dpi, max_pages=max_pages)
+                            method = "rapidocr_ocr" if text else "empty_after_ocr"
+                        except Exception as exc:  # noqa: BLE001 — one bad PDF must not abort the run
+                            logger.warning("OCR failed id-sha={} {}: {}", url_sha[:12], url, exc)
                     else:
                         method = "not_pdf"
-                except Exception as exc:  # noqa: BLE001 — one bad PDF must not abort the run
-                    logger.warning("OCR failed id-sha={} {}: {}", url_sha[:12], url, exc)
+                        breaker.fail(url, "not a PDF")
 
                 if text:
                     recovered += 1
@@ -258,7 +333,14 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--ocr-dpi", type=int, default=200, help="render DPI for OCR (default 200)")
     p.add_argument("--ocr-max-pages", type=int, default=30, help="cap pages OCR'd per PDF (default 30)")
     args = p.parse_args(argv)
+    try:
+        return _run(args)
+    except PortalUnavailableError as exc:
+        logger.error("{} Stopped early; text already extracted is kept.", exc)
+        return 2
 
+
+def _run(args: argparse.Namespace) -> int:
     if args.ocr:
         processed, recovered = run_ocr(
             args.jurisdiction_id, dsn=_resolve_dsn(), limit=args.limit, sleep=args.sleep,

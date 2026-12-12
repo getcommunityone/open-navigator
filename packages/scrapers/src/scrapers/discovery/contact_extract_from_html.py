@@ -10,6 +10,8 @@ schema.org JSON-LD ``Person`` blocks and prominent ``mailto:`` anchors (for dire
 
 from __future__ import annotations
 
+import copy
+import functools
 import json
 import re
 from html import unescape
@@ -33,6 +35,20 @@ _BOGUS_EMAIL_SUFFIX = re.compile(
     r"\.(png|jpe?g|gif|webp|svg|ico|css|js|map|woff2?|ttf|eot)(\b|$)",
     re.I,
 )
+
+
+
+@functools.lru_cache(maxsize=4)
+def _parse_html(html: str) -> Any:
+    """Parse a page once and share the tree between the extractors (#1746).
+
+    ``extract_structured_contacts_from_html`` runs about 30 extractors over the same page, and each used to
+    parse it again: 23 parses of a 515 KB Ben Hill meeting page took 14 of its 16 seconds. The tree is shared,
+    so an extractor must never change it; copy a subtree first (``copy.copy(tag)``) to edit it.
+    """
+    from bs4 import BeautifulSoup
+
+    return BeautifulSoup(html, "html.parser")
 
 
 def _clean_mailto(raw: str) -> str:
@@ -195,11 +211,10 @@ def extract_structured_contacts_from_html(
     Sources: ``application/ld+json`` Person entities; ``mailto:`` anchors with link text
     that looks like a person's name.
     """
-    from bs4 import BeautifulSoup
 
     rows: List[Dict[str, Any]] = []
     seen: Set[Tuple[str, str]] = set()
-    soup = BeautifulSoup(html or "", "html.parser")
+    soup = _parse_html(html or "")
 
     for script in soup.find_all("script", attrs={"type": re.compile(r"ld\+json", re.I)}):
         raw = script.string or script.get_text() or ""
@@ -593,8 +608,78 @@ def extract_structured_contacts_from_html(
                     row["department"] = place_m.group(1).strip()
             continue
         normalize_structured_contact_row(row)
+    rows = clean_non_person_contact_rows(rows)
     rows = dedupe_structured_contact_rows(rows)
     return rows[:max_rows]
+
+
+# The last word on a row's ``person_name`` (#1746). The extractors each read one kind of page, and on pages they
+# weren't written for they emit labels, file names and meeting titles as people: "WEBSITE:", "Meetings",
+# "government-clipart-transparent-1.png", 91 "Regular Monthly Meeting 10/08/2024" rows on Ben Hill County's
+# meeting pages. This pass runs over every extractor's rows.
+_NON_PERSON_NAME_RE = re.compile(
+    r":\s*$"  # a label: "WEBSITE:", "Contact:", "FOR IMMEDIATE RELEASE:"
+    r"|\.(?:png|jpe?g|gif|svg|webp)\b"  # an image file name
+    r"|\b\d{1,2}/\d{1,2}(?:/\d{2,4})?\b"  # a date: a meeting or agenda title
+    r"|\b(?:meetings?|agenda|minutes|budget|profile|qualifications?|vacant|splost)\b",
+    re.I,
+)
+# Text a roster runs on after the name: "Jessica Burton Term Expires: December 31, 2026", "Jim Litchford,
+# Appointment of the Constitutional Officers".
+_NAME_TAIL_RE = re.compile(r"\s+term\s+expires\b.*$|,\s*appointment\s+of\b.*$", re.I)
+# A title that is another role or a seat, not a person: "Commissioner District 2", "Vice Chair", "Place 3".
+_ROLE_OR_SEAT_TITLE_RE = re.compile(
+    r"\d|\b(?:district|ward|place|seat|post|at[\s-]+large|pro\s+tem|vice|chair(?:man|woman|person)?|"
+    r"commissioner|mayor|clerk|member|council(?:man|woman|member)?|manager|administrator|director)\b",
+    re.I,
+)
+# A role read as the name, with the person's name in the title: ("Chairman", "Taylor Griffith").
+_ROLE_ONLY_NAME_RE = re.compile(
+    r"^(?:vice[\s-]+)?(?:chair(?:man|woman|person)?|commissioner|mayor|clerk|county\s+(?:manager|clerk|administrator))$",
+    re.I,
+)
+
+
+def clean_non_person_contact_rows(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Fix or drop rows whose ``person_name`` is not a person.
+
+    - A name that runs on into a term or appointment note is cut back to the name.
+    - A role read as the name swaps with a title that looks like a person's name.
+    - A label, file name, date or meeting title is not a name: the name is cleared, and the row is kept only when
+      it carries an email or phone that no other row has (an office contact), else it is dropped.
+    """
+    cleared: Set[int] = set()
+    for row in rows:
+        name = str(row.get("person_name") or "").strip()
+        if not name:
+            continue
+        cut = _NAME_TAIL_RE.sub("", name).strip(" ,")
+        if cut and cut != name:
+            row["person_name"] = name = cut
+        title = str(row.get("title_or_role") or "").strip()
+        if (
+            _ROLE_ONLY_NAME_RE.match(name)
+            and title
+            and not _ROLE_OR_SEAT_TITLE_RE.search(title)
+            and not _NON_PERSON_NAME_RE.search(title)
+            and _looks_like_person_name_line(title)
+        ):
+            row["person_name"], row["title_or_role"] = title, name
+        elif _NON_PERSON_NAME_RE.search(name):
+            row["person_name"] = None
+            cleared.add(id(row))
+
+    def _reach(r: Dict[str, Any]) -> Set[str]:
+        email = str(r.get("email") or "").strip().lower()
+        phone = re.sub(r"\D", "", str(r.get("phone") or ""))
+        return {v for v in (email, phone) if v}
+
+    others: Set[str] = set()
+    for r in rows:
+        if id(r) not in cleared:
+            others |= _reach(r)
+    # A cleared row stays only as an office contact: an email or phone that no other row carries.
+    return [r for r in rows if id(r) not in cleared or (_reach(r) - others)]
 
 
 _BG_IMAGE_URL_RE = re.compile(
@@ -787,12 +872,11 @@ def extract_department_office_contacts_from_html(
 
     Emits ``contact_scope=department`` rows (no ``person_name``) with shared mailing address / phone.
     """
-    from bs4 import BeautifulSoup
 
     out: List[Dict[str, Any]] = []
     if not html or max_rows <= 0:
         return out
-    soup = BeautifulSoup(html, "html.parser")
+    soup = _parse_html(html)
     seen: Set[str] = set()
 
     for h in soup.find_all(["h2", "h3", "h4"]):
@@ -815,6 +899,8 @@ def extract_department_office_contacts_from_html(
             if "mailing" in label:
                 rich = unit.select_one(".richtext, .text-holder .richtext")
                 if rich:
+                    # A copy, so the shared parse (``_parse_html``) is never changed.
+                    rich = copy.copy(rich)
                     for br in rich.find_all("br"):
                         br.replace_with(", ")
                     mailing_address = re.sub(
@@ -1416,13 +1502,12 @@ def extract_caboose_person_detail_urls_from_html(
     """
     Enqueue targets from council index cards: ``a.btn`` / ``More Info`` → district detail pages.
     """
-    from bs4 import BeautifulSoup
 
     out: List[str] = []
     seen: Set[str] = set()
     if not html:
         return out
-    soup = BeautifulSoup(html, "html.parser")
+    soup = _parse_html(html)
     for card in soup.select("div.city-council-index div.councilor"):
         if len(out) >= max_urls:
             break
@@ -1472,12 +1557,11 @@ def extract_civicplus_staff_directory_hcard_contacts_from_html(
 
     Parses ``p-name``, ``p-job-title``, ``u-email``, ``p-tel``, and ``p-link`` detail URLs.
     """
-    from bs4 import BeautifulSoup
 
     out: List[Dict[str, Any]] = []
     if not html or max_rows <= 0:
         return out
-    soup = BeautifulSoup(html, "html.parser")
+    soup = _parse_html(html)
     seen_emails: Set[str] = set()
     seen_no_email: Set[Tuple[str, str]] = set()
 
@@ -1666,12 +1750,11 @@ def extract_civicplus_mayor_council_roster_contacts_from_html(
 
     ``<ul><li><a href="directory.aspx?eid=195">Joe Garris</a>, Place One</li>…``
     """
-    from bs4 import BeautifulSoup
 
     out: List[Dict[str, Any]] = []
     if not html or max_rows <= 0:
         return out
-    soup = BeautifulSoup(html, "html.parser")
+    soup = _parse_html(html)
     seen: Set[Tuple[str, str]] = set()
 
     for h2 in soup.find_all("h2"):
@@ -1755,12 +1838,11 @@ def extract_civicplus_council_table_roster_contacts_from_html(
 
     ``<table><th>City Council Members</th><td><a href="Directory.aspx?EID=80">Greg Farrell</a> Ward 4…``
     """
-    from bs4 import BeautifulSoup
 
     out: List[Dict[str, Any]] = []
     if not html or max_rows <= 0:
         return out
-    soup = BeautifulSoup(html, "html.parser")
+    soup = _parse_html(html)
     seen: Set[Tuple[str, str]] = set()
 
     for table in soup.find_all("table"):
@@ -1842,12 +1924,11 @@ def extract_civicplus_bio_detail_contacts_from_html(
     """
     CivicPlus ``directory.aspx?eid=`` staff bio pages (``h1.BioName``, ``Title:``, JS email).
     """
-    from bs4 import BeautifulSoup
 
     if not html or max_rows <= 0 or not _CIVICPLUS_EID_HREF_RE.search(page_url):
         return []
 
-    soup = BeautifulSoup(html, "html.parser")
+    soup = _parse_html(html)
     h1 = soup.select_one("h1.BioName")
     if h1 is None:
         return []
@@ -1953,11 +2034,10 @@ def extract_civicplus_directory_detail_urls_from_html(
     max_urls: int = 40,
 ) -> List[str]:
     """CivicPlus ``directory.aspx?eid=`` detail URLs (h-card cards and mayor/council roster links)."""
-    from bs4 import BeautifulSoup
 
     out: List[str] = []
     seen: Set[str] = set()
-    soup = BeautifulSoup(html or "", "html.parser")
+    soup = _parse_html(html or "")
 
     def _add(href: str) -> None:
         if len(out) >= max_urls:
@@ -1996,12 +2076,11 @@ def extract_caboose_directory_contacts_from_html(
     - ``div.staff-block`` district bios (detail pages with email + bio)
     - ``div.city-council-index div.councilor`` listing cards (photo + More Info link)
     """
-    from bs4 import BeautifulSoup
 
     out: List[Dict[str, Any]] = []
     if not html or max_rows <= 0:
         return out
-    soup = BeautifulSoup(html, "html.parser")
+    soup = _parse_html(html)
     seen_emails: Set[str] = set()
     seen_no_email: Set[Tuple[str, str]] = set()
 
@@ -2143,11 +2222,10 @@ def extract_caboose_flex_grid_profile_jobs(
     max_jobs: int = 40,
 ) -> List[Dict[str, Any]]:
     """Profile download jobs for Caboose flex-grid council cards (``image-block-holder`` + ``rtedit``)."""
-    from bs4 import BeautifulSoup
 
     out: List[Dict[str, Any]] = []
     seen: Set[str] = set()
-    soup = BeautifulSoup(html or "", "html.parser")
+    soup = _parse_html(html or "")
     for unit in soup.select("div.flex-grid-unit"):
         if len(out) >= max_jobs:
             break
@@ -2179,11 +2257,10 @@ def extract_caboose_background_profile_jobs(
     max_jobs: int = 40,
 ) -> List[Dict[str, Any]]:
     """Download jobs for Caboose ``background-image`` headshots (not ``<img>`` tags)."""
-    from bs4 import BeautifulSoup
 
     out: List[Dict[str, Any]] = []
     seen: Set[str] = set()
-    soup = BeautifulSoup(html or "", "html.parser")
+    soup = _parse_html(html or "")
 
     def _job_from_block(
         container: Any,
@@ -2278,12 +2355,11 @@ def extract_centreville_big_box_profile_contacts_from_html(
     Headshots are CSS ``background-image`` on ``div.profile-picture``; names in ``div.upper``,
     district in ``div.lower``; shared ``mailto:`` buttons with ``subject=Contact Commissioner …``.
     """
-    from bs4 import BeautifulSoup
 
     out: List[Dict[str, Any]] = []
     if not html or max_rows <= 0:
         return out
-    soup = BeautifulSoup(html, "html.parser")
+    soup = _parse_html(html)
     seen: Set[Tuple[str, str]] = set()
 
     for box in soup.select("div.big-box-profiles"):
@@ -2583,12 +2659,11 @@ def extract_infomedia_official_paragraph_contacts_from_html(
     max_rows: int = 40,
 ) -> List[Dict[str, Any]]:
     """Official bios in Infomedia WordPress ``<p>`` blocks (City of Trussville council / mayor)."""
-    from bs4 import BeautifulSoup
 
     out: List[Dict[str, Any]] = []
     if not html or max_rows <= 0:
         return out
-    soup = BeautifulSoup(html, "html.parser")
+    soup = _parse_html(html)
     seen: Set[Tuple[str, str]] = set()
 
     for p in soup.find_all("p"):
@@ -2647,12 +2722,11 @@ def extract_divi_team_member_contacts_from_html(
 
     Structure: ``.et_pb_team_member_image img`` + ``h4.et_pb_module_header`` + ``p.et_pb_member_position``.
     """
-    from bs4 import BeautifulSoup
 
     out: List[Dict[str, Any]] = []
     if not html or max_rows <= 0:
         return out
-    soup = BeautifulSoup(html, "html.parser")
+    soup = _parse_html(html)
     seen: Set[str] = set()
 
     for mod in soup.select("div.et_pb_team_member"):
@@ -2733,12 +2807,11 @@ def extract_wp_caption_figure_contacts_from_html(
     max_rows: int = 40,
 ) -> List[Dict[str, Any]]:
     """Official portraits in WordPress ``figure.wp-caption`` blocks with ``figcaption`` bios."""
-    from bs4 import BeautifulSoup
 
     out: List[Dict[str, Any]] = []
     if not html or max_rows <= 0:
         return out
-    soup = BeautifulSoup(html, "html.parser")
+    soup = _parse_html(html)
     seen: Set[Tuple[str, str]] = set()
 
     for figure in soup.find_all("figure"):
@@ -2772,12 +2845,11 @@ def extract_divi_team_member_contacts_from_html(
 
     Structure: ``.et_pb_team_member_image img`` + ``h4.et_pb_module_header`` + ``p.et_pb_member_position``.
     """
-    from bs4 import BeautifulSoup
 
     out: List[Dict[str, Any]] = []
     if not html or max_rows <= 0:
         return out
-    soup = BeautifulSoup(html, "html.parser")
+    soup = _parse_html(html)
     seen: Set[Tuple[str, str]] = set()
 
     for mod in soup.select("div.et_pb_team_member"):
@@ -3019,13 +3091,12 @@ def extract_cityofwp_staff_cards_contacts_from_html(
     max_rows: int = 120,
 ) -> List[Dict[str, Any]]:
     """Extract contacts from CityOfWP-style staff cards (e.g. ``li.mc-staff``)."""
-    from bs4 import BeautifulSoup
 
     out: List[Dict[str, Any]] = []
     if not html or max_rows <= 0:
         return out
 
-    soup = BeautifulSoup(html, "html.parser")
+    soup = _parse_html(html)
     seen: Set[Tuple[str, str]] = set()
 
     for card in soup.select("li.mc-staff, li[class*='mc-staff']"):
@@ -3109,13 +3180,12 @@ def extract_duda_gallery_staff_contacts_from_html(
     max_rows: int = 120,
 ) -> List[Dict[str, Any]]:
     """Extract staff rows from Duda photo gallery cards with caption blocks."""
-    from bs4 import BeautifulSoup
 
     out: List[Dict[str, Any]] = []
     if not html or max_rows <= 0:
         return out
 
-    soup = BeautifulSoup(html, "html.parser")
+    soup = _parse_html(html)
     seen: Set[Tuple[str, str]] = set()
 
     for card in soup.select("div.photoGalleryThumbs"):
@@ -3216,13 +3286,13 @@ def extract_brochure_card_contacts_from_html(
     max_rows: int = 120,
 ) -> List[Dict[str, Any]]:
     """Extract single-person brochure cards from compact ``div`` blocks with one image and one email."""
-    from bs4 import BeautifulSoup, Tag
+    from bs4 import Tag
 
     out: List[Dict[str, Any]] = []
     if not html or max_rows <= 0:
         return out
 
-    soup = BeautifulSoup(html, "html.parser")
+    soup = _parse_html(html)
     seen: Set[Tuple[str, str]] = set()
     candidates: List[Tag] = []
 
@@ -3395,13 +3465,13 @@ def extract_brochure_staff_section_contacts_from_html(
     max_rows: int = 120,
 ) -> List[Dict[str, Any]]:
     """Extract role/name/email sequences from grouped brochure office staff sections."""
-    from bs4 import BeautifulSoup, NavigableString, Tag
+    from bs4 import NavigableString, Tag
 
     out: List[Dict[str, Any]] = []
     if not html or max_rows <= 0:
         return out
 
-    soup = BeautifulSoup(html, "html.parser")
+    soup = _parse_html(html)
     seen: Set[Tuple[str, str]] = set()
 
     for marker in soup.find_all(string=re.compile(r"commission\s+office\s+staff", re.I)):
@@ -3604,12 +3674,11 @@ def extract_elementor_directory_contacts_from_html(
     max_rows: int = 80,
 ) -> List[Dict[str, Any]]:
     """Official cards on Elementor flex rows (e.g. Tuscaloosa County Commission districts)."""
-    from bs4 import BeautifulSoup
 
     out: List[Dict[str, Any]] = []
     if not html or max_rows <= 0:
         return out
-    soup = BeautifulSoup(html or "", "html.parser")
+    soup = _parse_html(html or "")
     seen_emails: Set[str] = set()
 
     for band in _iter_elementor_official_bands(soup):
@@ -3667,12 +3736,11 @@ def extract_elementor_image_box_directory_contacts_from_html(
     role / sub-title) and the headshot URL. Skips boxes whose title is not a
     plausible person name (chrome like "COUNTY COMMISSIONERS", "TAX ASSESSOR").
     """
-    from bs4 import BeautifulSoup
 
     out: List[Dict[str, Any]] = []
     if not html or max_rows <= 0:
         return out
-    soup = BeautifulSoup(html, "html.parser")
+    soup = _parse_html(html)
     seen: Set[Tuple[str, str]] = set()
 
     for box in soup.select("div.elementor-image-box-wrapper"):
@@ -3765,13 +3833,13 @@ def extract_hostinger_grid_textbox_officials_from_html(
     Hostinger / Zyro city sites: ``h6`` name + sibling ``p`` role inside ``GridTextBox`` cards
     (Abbeville ``/elected-officials`` and similar).
     """
-    from bs4 import BeautifulSoup, Tag
+    from bs4 import Tag
 
     out: List[Dict[str, Any]] = []
     if not html or max_rows <= 0:
         return out
 
-    soup = BeautifulSoup(html, "html.parser")
+    soup = _parse_html(html)
     page_text = soup.get_text(" ", strip=True)[:8000]
     if not _HOSTINGER_OFFICIAL_PAGE_RE.search(page_url) and not _HOSTINGER_OFFICIAL_PAGE_RE.search(
         page_text
@@ -3862,13 +3930,12 @@ def extract_wix_commissioner_lines_contacts_from_html(
     max_rows: int = 80,
 ) -> List[Dict[str, Any]]:
     """Extract commissioner rows from Wix plain text lines and headshot image alts."""
-    from bs4 import BeautifulSoup
 
     out: List[Dict[str, Any]] = []
     if not html or max_rows <= 0:
         return out
 
-    soup = BeautifulSoup(html, "html.parser")
+    soup = _parse_html(html)
     lines = [
         re.sub(r"\s+", " ", x).strip()
         for x in soup.get_text("\n").split("\n")
@@ -3937,13 +4004,13 @@ def extract_fusion_boc_heading_roster_contacts_from_html(
     Avada / Fusion Builder county board pages: ``h3`` person name + following ``p`` role
     (e.g. Atkinson County ``/board-of-commissioners/``).
     """
-    from bs4 import BeautifulSoup, NavigableString, Tag
+    from bs4 import NavigableString, Tag
 
     out: List[Dict[str, Any]] = []
     seen: Set[Tuple[str, str]] = set()
     if not html or max_rows <= 0:
         return out
-    soup = BeautifulSoup(html, "html.parser")
+    soup = _parse_html(html)
     page_context = any(
         _FUSION_BOC_PAGE_RE.search(re.sub(r"\s+", " ", el.get_text(" ", strip=True) or ""))
         for el in soup.find_all(["h1", "h2"], limit=6)
@@ -4058,13 +4125,12 @@ def extract_heading_section_contacts_from_html(
     WordPress / brochure layouts: ``h2``–``h6`` section titles with plain-text ``Email:`` / phones
     (no ``mailto:``), e.g. Tuscaloosa County Commission district blocks.
     """
-    from bs4 import BeautifulSoup
 
     out: List[Dict[str, Any]] = []
     roster_seen: Set[Tuple[str, str]] = set()
     if not html or max_rows <= 0:
         return out
-    soup = BeautifulSoup(html, "html.parser")
+    soup = _parse_html(html)
 
     for h in soup.find_all(["h2", "h3", "h4", "h5", "h6"]):
         if len(out) >= max_rows:
@@ -4225,14 +4291,14 @@ def extract_civicplus_commission_member_list_contacts_from_html(
 
     List items look like ``Kevin Morris - District 1`` with profile links ``/94/Kevin-Morris``.
     """
-    from bs4 import BeautifulSoup, Tag
+    from bs4 import Tag
 
     out: List[Dict[str, Any]] = []
     if not html or max_rows <= 0:
         return out
 
     on_commission_page = bool(_COUNTY_COMMISSION_PAGE_RE.search(page_url or ""))
-    soup = BeautifulSoup(html, "html.parser")
+    soup = _parse_html(html)
     seen: Set[Tuple[str, str]] = set()
 
     def _parse_li(li: Tag, section_title: str) -> None:
@@ -4305,9 +4371,17 @@ def extract_civicplus_commission_member_list_contacts_from_html(
             if sib.name == "ul":
                 uls.append(sib)
         if not uls:
-            nxt = h.find_next("ul")
-            if isinstance(nxt, Tag):
-                uls = [nxt]
+            # The first list after the heading, but only inside its own section: stop at the next heading. Taking
+            # the next list anywhere read Ben Hill County's meeting list under a "Commissioner" heading as 91
+            # commissioners (#1746).
+            for el in h.next_elements:
+                if not isinstance(el, Tag) or el is h or any(p is h for p in el.parents):
+                    continue
+                if el.name in ("h1", "h2", "h3", "h4", "h5", "h6"):
+                    break
+                if el.name == "ul":
+                    uls = [el]
+                    break
         for ul in uls:
             for li in ul.find_all("li", recursive=False):
                 _parse_li(li, title)
@@ -4335,11 +4409,10 @@ def extract_civicplus_commission_profile_urls_from_html(
     max_urls: int = 24,
 ) -> List[str]:
     """Profile pages linked from CivicPlus commission member lists (``/94/Kevin-Morris``)."""
-    from bs4 import BeautifulSoup
 
     out: List[str] = []
     seen: Set[str] = set()
-    soup = BeautifulSoup(html or "", "html.parser")
+    soup = _parse_html(html or "")
     for a in soup.find_all("a", href=True):
         if len(out) >= max_urls:
             break
@@ -4373,13 +4446,13 @@ def extract_commissioner_roster_list_contacts_from_html(
           </li>
         </ul>
     """
-    from bs4 import BeautifulSoup, Tag
+    from bs4 import Tag
 
     out: List[Dict[str, Any]] = []
     if not html or max_rows <= 0:
         return out
 
-    soup = BeautifulSoup(html, "html.parser")
+    soup = _parse_html(html)
     seen: Set[Tuple[str, str, str]] = set()
 
     for h in soup.find_all(["h2", "h3", "h4", "h5", "h6"]):
@@ -4480,12 +4553,11 @@ def extract_directory_cards_contacts_from_html(
     Captures mayor/council cards (name + role + phone) and committee assignment blurbs when phones
     are absent. Intended for pages already flagged as directory-like by the meetings crawl.
     """
-    from bs4 import BeautifulSoup
 
     out: List[Dict[str, Any]] = []
     if not html or max_rows <= 0:
         return out
-    soup = BeautifulSoup(html, "html.parser")
+    soup = _parse_html(html)
     seen: Set[Tuple[str, str, str]] = set()
 
     for card in soup.select("div.card"):

@@ -15,19 +15,28 @@ const k = (o: { sf?: number; sa?: number; place?: string; read?: number; f?: num
   })
 
 describe('SidesKpiRow (#3179)', () => {
-  it('counts people who spoke, with the map swatches, and keeps the meeting counts behind the i', () => {
+  it('shows residents who took a side, then the meetings row, as KPIs (#3353)', () => {
     const html = renderToStaticMarkup(<SidesKpiRow sides={k()} />)
-    expect(html).toContain('People who spoke at meetings we read in Testland:')
-    expect(html).toMatch(/data-side="against".*>48<.*spoke against/)
-    expect(html).toMatch(/data-side="for".*>10<.*spoke for/)
-    expect(html).not.toContain('both ways</span>')
-    expect(html).not.toContain('against it</span>')
+    expect(html).toContain('Residents who took a side in Testland')
+    expect(html).toMatch(/data-side="for".*>10<.*>for</)
+    expect(html).toMatch(/data-side="against".*>48<.*>against</)
+    expect(html.indexOf('data-side="for"')).toBeLessThan(html.indexOf('data-side="against"'))
+    // the meetings row sits below the residents row: 1 for, 2 against, 2 both
+    expect(html.indexOf('data-meetings-kpi')).toBeGreaterThan(html.indexOf('data-side="against"'))
+    expect(html).toMatch(/data-meeting-side="for".*?>1<.*?data-meeting-side="against".*?>2<.*?data-meeting-side="both".*?>2</)
+    expect(html).toContain('>Meetings<')
+    expect(html).not.toContain('where the public spoke')
     expect(html).toContain(`data-swatch="${readingColor('for', false, false)}"`)
     expect(html).toContain(`data-swatch="${readingColor('against', false, false)}"`)
     const s = k()!
-    expect(s.basis).toContain('counts twice')
+    expect(s.basis).toContain('once per meeting')
+    expect(s.basis).toContain('by the sides its residents took')
     expect(s.basis).toContain('against it in 2 meetings')
-    expect(s.basis).toContain("map's colours come from those meetings")
+  })
+
+  it('a missing meeting count shows "—" in the meetings row too', () => {
+    const html = renderToStaticMarkup(<SidesKpiRow sides={sidesKpi({ place: 'Otherland', counts: { meetings_read: 0 }, comparable: true, restrict: false })} />)
+    expect(html.match(/data-meeting-value="">—</g)?.length).toBe(3)
   })
 
   it('names the two sides in the question\'s words when it has them (#3346), colours unchanged', () => {
@@ -35,25 +44,24 @@ describe('SidesKpiRow (#3179)', () => {
     const html = renderToStaticMarkup(<SidesKpiRow sides={sides} />)
     expect(html).toMatch(/data-side="against".*>2<.*Not here/)
     expect(html).toMatch(/data-side="for".*>6<.*Wants it here/)
-    expect(html).not.toContain('spoke against')
     expect(html).toContain(`data-swatch="${readingColor('for', false, false)}"`)
   })
 
   it('a missing speaker count shows "—", never a made-up 0', () => {
     const html = renderToStaticMarkup(<SidesKpiRow sides={sidesKpi({ place: 'Testland', counts: { meetings_read: 9, public_for: 1 }, comparable: true, restrict: false })} />)
-    expect(html.match(/—/g)?.length).toBe(2)
+    expect(html.match(/data-side-value="">—</g)?.length).toBe(2)
     expect(html).not.toMatch(/data-side-value="">0</)
   })
 
   it('switches with the scope: the hovered place replaces the label and the counts', () => {
-    expect(renderToStaticMarkup(<SidesKpiRow sides={k({ place: 'Test County', f: 0, a: 1, b: 0 })} />)).toContain('People who spoke at meetings we read in Test County:')
+    expect(renderToStaticMarkup(<SidesKpiRow sides={k({ place: 'Test County', f: 0, a: 1, b: 0 })} />)).toContain('Residents who took a side in Test County')
   })
 
   it('a place with no meeting read shows "—", never 0', () => {
     const html = renderToStaticMarkup(<SidesKpiRow sides={k({ place: 'Otherland', read: 0 })} />)
     expect(html).toContain('No meetings read in Otherland yet')
     expect(html).toContain('data-read="no"')
-    expect(html.match(/—/g)?.length).toBe(2)
+    expect(html.match(/data-side-value="">—</g)?.length).toBe(2)
     expect(html).not.toMatch(/data-side-value="">0</)
     expect(html).not.toContain('data-swatch')
   })
