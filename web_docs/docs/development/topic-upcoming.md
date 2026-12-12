@@ -92,7 +92,7 @@ none; the screen says so and offers the national view (and Virginia's open data 
 
 ## Every known meeting portal (12 Dec 2026, #3180)
 
-The nightly crawl now reads every meeting portal we know of (`scrapers.platforms.run --data-center --known-sources`), not
+The nightly crawl now reads every meeting portal we know of (`scrapers.platforms.run --known-sources`), not
 only Legistar and Granicus, and then reads the agenda text of meetings dated today or later
 (`scrapers.platforms.doctext --upcoming`), so a new agenda is matched to topics the night it is posted.
 
