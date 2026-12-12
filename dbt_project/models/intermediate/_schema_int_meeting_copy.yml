@@ -25,3 +25,56 @@ models:
       - dbt_utils.unique_combination_of_columns:
           arguments:
             combination_of_columns: [op_id, rec_id]
+
+  - name: int_meeting_copy__youtube_pair
+    description: >
+      #3010: candidate pairs of two YouTube recordings of the same government dated within 3 days that share at
+      least 15 rare 6-word runs of their first and last 8,000 caption characters. One row per pair, the kept recording
+      (longer transcript, then smaller video id) first. The evidence int_duplicate_youtube_recording applies a
+      threshold to. Internal.
+    columns:
+      - name: kept_video_id
+        description: "The recording with the longer transcript (then the smaller video id)."
+        data_tests: [not_null]
+      - name: duplicate_video_id
+        description: "The other recording of the pair."
+        data_tests: [not_null]
+      - name: jurisdiction_id
+        description: "The government both recordings belong to."
+      - name: state_code
+        description: "Two-letter state code."
+      - name: same_date
+        description: "True when both recordings carry the same meeting date."
+      - name: shared_runs
+        description: "Rare 6-word runs both transcripts contain."
+      - name: kept_runs
+        description: "Rare runs in the kept recording's sample."
+      - name: duplicate_runs
+        description: "Rare runs in the duplicate recording's sample."
+      - name: score
+        description: "shared_runs over the smaller of the two samples' run counts (0-1)."
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [kept_video_id, duplicate_video_id]
+
+  - name: int_duplicate_youtube_recording
+    description: >
+      #3010: the YouTube recordings that are the second upload of a meeting we already count from another recording,
+      linked to the kept one and never deleted. One row per duplicate_video_id. meeting_source_map, meeting_comment and
+      the data center marts read it. Internal, never published to public.
+    columns:
+      - name: duplicate_video_id
+        description: "The recording held out (grain, primary key)."
+        data_tests: [unique, not_null]
+      - name: kept_video_id
+        description: "The recording counted for the meeting; never itself a duplicate."
+        data_tests: [not_null]
+      - name: jurisdiction_id
+        description: "The government both recordings belong to."
+      - name: state_code
+        description: "Two-letter state code."
+      - name: shared_runs
+        description: "Rare 6-word runs the two transcripts share."
+      - name: score
+        description: "Head/tail overlap score of the pair (0-1)."

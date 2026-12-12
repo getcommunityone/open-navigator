@@ -106,6 +106,8 @@ base as (
     where p.video_id not in (select video_id from {{ ref('int_school_board_recording') }})
       -- #3009: a recap, highlight reel, news conference, ceremony or news programme is not a meeting of a public body.
       and p.video_id not in (select video_id from {{ ref('int_not_a_meeting_recording') }})
+      -- #3010: the same meeting uploaded on a second channel is counted once: the duplicate recording is held out, linked to its kept one in int_duplicate_youtube_recording.
+      and not exists (select 1 from {{ ref('int_duplicate_youtube_recording') }} as dup where dup.duplicate_video_id = p.video_id)
 ),
 
 named as (

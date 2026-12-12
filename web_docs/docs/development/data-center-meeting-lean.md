@@ -293,6 +293,39 @@ The singular test `assert_not_a_meeting_recording_held_out_of_data_center` holds
 and every row of the model, out of the served tables. Titles with a meeting word ("Council Meeting", "Work Session")
 are never caught by the screen rules.
 
+## The same meeting on two channels counts once (#3010)
+
+A city that posts one meeting on two YouTube channels (Homewood posts its council and committee meetings twice, as
+"Homewood City Council July 14, 2025" and "Homewood Council Meeting - July 14, 2025") had both recordings counted: the
+same data center mention, lean and public comments appeared twice. Two models hold the rule.
+
+- `int_meeting_copy__youtube_pair` (one row per pair `kept_video_id`, `duplicate_video_id`, primary key both): two YouTube
+  recordings with a transcript, of the same government (`jurisdiction_id`), dated within 3 days, that share at least 15
+  rare 6-word runs. It scores like `int_meeting_copy__overlap` (the Open Publica copy score, #3218): the first and last
+  8,000 characters, 6-word runs, one run in four by hash, runs found in more than 3 candidate transcripts dropped,
+  `score` = shared runs over the smaller sample's runs. **The kept recording** is the one with the longer transcript,
+  then the smaller video id (the catalog has no upload time).
+- `int_duplicate_youtube_recording` (one row per `duplicate_video_id`, primary key `duplicate_video_id`; `kept_video_id`
+  is never itself a duplicate): a pair is a copy when `score >= 0.70`, or `score >= 0.40` and both recordings carry
+  the same meeting date. Chosen from the Alabama measurement: on the same date nearly every pair at 0.4 or more is the
+  same meeting (a combined "Committee Meetings" video against one committee's video scores 0.4 to 0.6, because the
+  score looks only at the two ends), and the 0.2 to 0.4 same-date pairs are different videos of one day.
+
+`data_center_meeting_mention`, `data_center_meeting_lean` (through the mentions), `data_center_meeting_position`,
+`data_center_comment`, `data_center_openpublica_comment` and `meeting_comment` skip a `duplicate_video_id`
+(`NOT EXISTS`, so a null id never drops a row). `meeting_source_map` gives the duplicate the kept recording's
+`meeting_key` (`match_rule = 'youtube_duplicate'`), and so does any Open Publica meeting merged onto it, so
+`recorded_meeting_year`, `topic_meeting_year` and `topic_place_reading` count the meeting once. Nothing is deleted: the
+duplicate stays in every source table and in `int_duplicate_youtube_recording`, linked to its kept recording.
+
+The singular test `assert_youtube_duplicate_held_out_of_meeting_marts` fails when two recordings of one place within 3
+days that overlap by 0.9 or more are both still in `data_center_meeting_mention` or `meeting_comment`, or when a held
+out recording is still served.
+
+The pair model reads the YouTube catalog (`event_youtube_with_jurisdiction`), not `int_recorded_meeting`: that model is
+downstream of `student_event_video`, which reads `data_center_meeting_mention`, so reading it would be a cycle.
+Recordings that exist only as LocalView captions (not in the catalog) are not compared.
+
 ## Limits
 
 - It is a classifier's reading of a transcript. A meeting can be misread; the hover line says "AI reading" and the

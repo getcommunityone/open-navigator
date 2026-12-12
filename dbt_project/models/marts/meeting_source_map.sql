@@ -52,6 +52,10 @@
     (the catalog date is often the upload day); else the Granicus clip's date when Open Publica's recording is a clip we
     hold; else the copy's own date. source_meeting_date is the copy's own date as recorded.
 
+    YouTube against YouTube (#3010): a recording that is the second upload of a meeting (int_duplicate_youtube_recording)
+    takes the meeting_key of its kept recording (match_rule youtube_duplicate), and so does any Open Publica meeting
+    merged onto it, so recorded_meeting_year and topic_meeting_year count the meeting once.
+
     No LLM, rebuilt on every dbt run. Consumers count meeting_key, not source_id, and keep one row per key
     (recorded_meeting_year, topic_meeting_year).
 */
@@ -200,14 +204,34 @@ source as (
     from op as o
     left join {{ ref('jurisdictions') }} as j on j.jurisdiction_id::text = o.jurisdiction_id
     where not exists (select 1 from recorded as r where r.source_id = o.source_id)
+),
+
+keyed as (
+    select
+        s.*,
+        m.rec_id, m.match_rule as matched_rule, m.score as matched_score,
+        coalesce(m.rec_id, s.source_id) as own_key
+    from source as s
+    left join matched as m on m.op_id = s.source_id
+),
+
+-- #3010: a recording that is the second upload of a meeting takes the key of the kept recording, whichever copy it
+-- (or the Open Publica meeting merged onto it) started from.
+final_key as (
+    select
+        k.*,
+        coalesce(d.kept_video_id, k.own_key) as meeting_key,
+        d.duplicate_video_id is not null     as is_youtube_duplicate
+    from keyed as k
+    left join {{ ref('int_duplicate_youtube_recording') }} as d on d.duplicate_video_id = k.own_key
 )
 
 select
     s.source_id::text                                                       as source_id,
-    coalesce(m.rec_id, s.source_id)::text                                   as meeting_key,
+    s.meeting_key::text                                                     as meeting_key,
     s.source::text                                                          as source,
-    coalesce(m.match_rule, 'own')::text                                     as match_rule,
-    m.score::numeric                                                        as match_score,
+    coalesce(s.matched_rule, case when s.is_youtube_duplicate then 'youtube_duplicate' end, 'own')::text as match_rule,
+    s.matched_score::numeric                                                as match_score,
     coalesce(rd_key.meeting_date, oc.clip_date, s.source_meeting_date)::date as meeting_date,
     s.source_meeting_date::date                                             as source_meeting_date,
     s.is_recorded::boolean                                                  as is_recorded,
@@ -215,7 +239,6 @@ select
     s.state::text                                                           as state,
     s.jurisdiction_id::text                                                 as jurisdiction_id,
     s.jurisdiction_name::text                                               as jurisdiction_name
-from source as s
-left join matched as m on m.op_id = s.source_id
-left join recording_date as rd_key on rd_key.source_id = coalesce(m.rec_id, s.source_id)
+from final_key as s
+left join recording_date as rd_key on rd_key.source_id = s.meeting_key
 left join op_clip_date as oc on oc.source_id = s.source_id

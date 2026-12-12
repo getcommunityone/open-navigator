@@ -57,14 +57,14 @@ models:
               arguments:
                 values: ['youtube', 'platform', 'openpublica']
       - name: match_rule
-        description: "own (nothing matched), same_recording, same_clip or transcript_overlap."
+        description: "own (nothing matched), same_recording, same_clip, transcript_overlap, or youtube_duplicate (the second upload of a meeting, #3010)."
         data_type: text
         constraints:
           - type: not_null
         data_tests:
           - accepted_values:
               arguments:
-                values: ['own', 'same_recording', 'same_clip', 'transcript_overlap']
+                values: ['own', 'same_recording', 'same_clip', 'transcript_overlap', 'youtube_duplicate']
       - name: match_score
         description: "transcript_overlap only: shared rare 6-word runs over the smaller transcript's runs (0-1)."
         data_type: numeric
@@ -129,6 +129,7 @@ unit_tests:
           union all select 'openpublica:op-weak', '2026-05-19'::date, 'AL', 'Alabama', 'birmingham_0107000', 'Birmingham', 'city', 'Birmingham City Council Meeting - May 19, 2026'
           union all select 'councilVid12', '2026-02-12'::date, 'AL', 'Alabama', 'birmingham_0107000', 'Birmingham', 'city', 'Council Meeting for 2-12-26'
           union all select 'openpublica:op-late', '2026-02-17'::date, 'AL', 'Alabama', 'birmingham_0107000', 'Birmingham', 'city', 'Birmingham City Council Meeting - February 17, 2026'
+          union all select 'councilVid12b', '2026-02-12'::date, 'AL', 'Alabama', 'birmingham_0107000', 'Birmingham', 'city', 'Birmingham City Council 02/12/26'
       - input: ref('meeting_openpublica')
         format: sql
         rows: |
@@ -157,6 +158,10 @@ unit_tests:
         rows: |
           select 'birmingham_0107000'::text as jurisdiction_id
           union all select 'baldwin_01003'::text
+      - input: ref('int_duplicate_youtube_recording')
+        format: sql
+        rows: |
+          select 'councilVid12b'::text as duplicate_video_id, 'councilVid12'::text as kept_video_id
     expect:
       rows:
         - {source_id: 'g6umyGE8XoI', meeting_key: 'g6umyGE8XoI', match_rule: own, meeting_date: '2026-04-28'}
@@ -173,6 +178,7 @@ unit_tests:
         - {source_id: 'openpublica:op-weak', meeting_key: 'openpublica:op-weak', match_rule: own, meeting_date: '2026-05-19'}
         - {source_id: 'councilVid12', meeting_key: 'councilVid12', match_rule: own, meeting_date: '2026-02-12'}
         - {source_id: 'openpublica:op-late', meeting_key: 'councilVid12', match_rule: transcript_overlap, meeting_date: '2026-02-12'}
+        - {source_id: 'councilVid12b', meeting_key: 'councilVid12', match_rule: youtube_duplicate, meeting_date: '2026-02-12'}
 
   - name: int_meeting_copy_overlap_scores_shared_spoken_lines
     description: >

@@ -57,3 +57,5 @@ where (mo.video_id is null or mo.video_id not in (select video_id from youtube_v
   and (mo.video_id is null or mo.video_id not in (select video_id from {{ ref('int_school_board_recording') }}))
   -- #3009: its recording is not a meeting of a public body (a recap, news conference, ceremony or news programme).
   and (mo.video_id is null or mo.video_id not in (select video_id from {{ ref('int_not_a_meeting_recording') }}))
+  -- #3010: the same meeting uploaded on a second channel is counted once: the duplicate recording is held out, linked to its kept one in int_duplicate_youtube_recording.
+  and not exists (select 1 from {{ ref('int_duplicate_youtube_recording') }} as dup where dup.duplicate_video_id = mo.video_id)
