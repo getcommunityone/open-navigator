@@ -74,3 +74,11 @@ def test_session_tz_failure_is_not_cached_and_falls_back_to_local():
     assert "tz" not in batch_job_db._SESSION_TZ
     naive = datetime(2026, 12, 12, 8, 0)
     assert _iso_ts(naive, None) == naive.astimezone().astimezone(UTC).isoformat()
+
+
+def test_freshest_text_max_matches_time_order_once_all_are_utc():
+    """The launcher takes ``max()`` of these strings (``_dashboard_runtime``)."""
+    batch_row = _iso_ts(datetime(2026, 12, 12, 7, 40, tzinfo=CHICAGO))  # aware batch-run stamp, 13:40 UTC
+    transcript = _iso_ts(datetime(2026, 12, 12, 7, 49), CHICAGO)  # naive Chicago stamp, 13:49 UTC
+    assert max(batch_row, transcript) == transcript
+    assert batch_row.endswith("+00:00") and transcript.endswith("+00:00")

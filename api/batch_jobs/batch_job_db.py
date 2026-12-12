@@ -1356,9 +1356,7 @@ def aggregate_dashboard_totals_from_db(*, limit: int = 30) -> Dict[str, Any]:
     if reports_total > 0:
         totals["files_reports"] = reports_total
     last_updated = row.get("last_updated")
-    totals["last_activity_at"] = (
-        last_updated.isoformat() if last_updated is not None else ""
-    )
+    totals["last_activity_at"] = _iso_ts(last_updated)
     return totals
 
 
@@ -1655,9 +1653,9 @@ def list_batch_job_meta_from_db(*, limit: int = 30) -> List[Dict[str, Any]]:
                 "batch_id": row["batch_id"],
                 "step": row["step"],
                 "status": row["status"],
-                "started_at": started.isoformat() if started else "",
-                "updated_at": updated.isoformat() if updated else "",
-                "finished_at": finished.isoformat() if finished else "",
+                "started_at": _iso_ts(started),
+                "updated_at": _iso_ts(updated),
+                "finished_at": _iso_ts(finished),
                 "config": row.get("config") or {},
                 "summary": row.get("summary") or {},
                 "jurisdictions": [],
