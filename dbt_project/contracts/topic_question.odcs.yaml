@@ -77,3 +77,15 @@ schema:
     physicalType: integer
     description: Order of the question within its topic, from 1.
     required: true
+  - id: for_label
+    name: for_label
+    logicalType: string
+    physicalType: text
+    description: The plain name of the side that is for the question (for example Wants it here), shown in place of For (#3346).
+    required: true
+  - id: against_label
+    name: against_label
+    logicalType: string
+    physicalType: text
+    description: The plain name of the side that is against the question (for example Not here), shown in place of Against (#3346).
+    required: true

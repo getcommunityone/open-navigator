@@ -252,9 +252,9 @@ def test_sides_cli_writes_a_loadable_report_that_keeps_items_and_votes(tmp_path)
     ask = FakeAsk([reply(S2, S3, S4)])
     args = ns()
     assert p2.run_sides(args, ask=ask, audio_root=tmp_path) == 0
-    (path,) = folder.glob("pass2-v2-*-report.json")
+    (path,) = folder.glob("pass2-v3-*-report.json")
     report = json.loads(path.read_text())
-    assert report["prompt_version"] == "pass2-v2"
+    assert report["prompt_version"] == "pass2-v3"
     assert report["passed"] and report["problems"] == []
     assert report["items"] == PREVIOUS["items"] and report["summary"] == PREVIOUS["summary"]
     assert report["outcomes"] == PREVIOUS["outcomes"]
@@ -268,7 +268,7 @@ def test_sides_cli_writes_a_loadable_report_that_keeps_items_and_votes(tmp_path)
     from llm.claude import load_pass2 as lp
 
     row = lp.report_row(path, report)
-    assert row["prompt_version"] == "pass2-v2" and row["passed"] and row["transcript_id"] == "transcribe-20261210T100000Z"
+    assert row["prompt_version"] == "pass2-v3" and row["passed"] and row["transcript_id"] == "transcribe-20261210T100000Z"
 
 
 def test_a_failed_recall_reads_again_on_sonnet_and_keeps_its_answer(tmp_path):

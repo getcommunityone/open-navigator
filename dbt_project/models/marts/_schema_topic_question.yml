@@ -53,3 +53,13 @@ models:
         data_type: integer
         constraints:
           - type: not_null
+      - name: for_label
+        description: "The plain name of the side that is for the question (for example Wants it here), shown in place of For (#3346)."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: against_label
+        description: "The plain name of the side that is against the question (for example Not here), shown in place of Against (#3346)."
+        data_type: text
+        constraints:
+          - type: not_null

@@ -51,6 +51,16 @@ export const PROPOSITION_DIRECTION: Readonly<Record<string, Entry>> = {
   'traffic-safety.p2-lower-speed-limit': support('a lower speed limit protects pedestrians, cyclists and neighbours'),
   'traffic-safety.p3-safety-plan': support('a safety plan protects people on the street'),
   'traffic-safety.p4-location-design': support('approving the location or design lets a safety measure go ahead'),
+  // #3346 (2026-12-12): the questions that replace the one-sided ones. Directions follow the rules above; the traffic and
+  // data center incentive ones are proposed for the owner to confirm.
+  'data-centers.q-incentive': support('a tax break is for the data center; against a data center is red (owner), so for draws teal', true),
+  'license-plate-readers.q-cameras': restrict('buying, renewing, expanding or keeping readers adds surveillance of residents'),
+  'short-term-rentals.q-restrict': support('caps, moratoriums and operating rules protect neighbours and long-term housing'),
+  'homelessness-and-shelters.q-enforcement': restrict('clearing camps or banning camping is enforcement against people experiencing homelessness'),
+  'homelessness-and-shelters.q-spending': support('more shelter, housing and services helps people experiencing homelessness'),
+  'traffic-safety.q-cameras': support('speed and red-light cameras are a safety measure for people on the street', true),
+  'traffic-safety.q-lanes': support('bike lanes, sidewalks and road diets protect people walking and cycling', true),
+  'traffic-safety.q-street-change': support('closures, speed humps and stop signs protect neighbours on the street', true),
 }
 
 /** Which side "for" is drawn on: 'restrict' draws it red, anything else (and any slug not in the table) teal. */

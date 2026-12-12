@@ -59,10 +59,10 @@ python -m llm.claude.meeting_pass2 sides --video-id <id> --from-stored --cap-usd
   keep-short --video-id <id>` applies the same rule to a stored report with no model call. On the first run (10 AL
   meetings, 2026-12-11) it kept u2u5LVKGJPk (5 → 37 residents), AqiDrz7i1Mg (3 → 14) and 2NdCe_zpqJU (2 → 3), and left
   eNWbpVhnGDk on its older read (8 against 7).
-- **Report.** The new `pass2-v2-<stamp>-report.json` keeps `summary`, `meeting`, `items`, `votes`, `outcomes` and
+- **Report.** The sides pass writes `pass2-v3-<stamp>-report.json` (`pass2-v2` before #3346) keeps `summary`, `meeting`, `items`, `votes`, `outcomes` and
   `missed_items_audit` from the newest earlier report (`sides_from` names it) and replaces `sides_kept` and
   `sides_dropped`. Flags from both reads are kept. It adds `sides_recall`, `topic_speakers`, `side_speakers`,
-  `sides_windows`, and `prompt_version` is `pass2-v2`. `cost_usd` is this pass only. Items, votes and the summary are
+  `sides_windows`, and `prompt_version` is `pass2-v3`. `cost_usd` is this pass only. Items, votes and the summary are
   not read again.
 - **Loading.** `llm.claude.load_pass2` loads it like any report. Its key is `(video_id, prompt_version, run_at)`, so
   the v1 and v2 reports sit side by side in bronze. The marts read one report per meeting: `stg_meeting_pass2.is_latest_passed` is the newest passed report for a `video_id` across prompt versions (#3260), so the v2 sides read replaces the v1 read and a meeting is never counted twice (a failed newer report does not win).
@@ -298,9 +298,10 @@ test asserts every `topic_id` is in `topic_question.topic_id`. The votes stay in
 
 ## Which topic a question belongs to (#3077)
 
-`topic_question` lists the sub-questions Pass 2 asks for the 7 Tier 1 topics, in order: Homelessness and shelters 5,
-Traffic safety 4, Access to health care 4, Jobs and workforce 4, Data centers 3, License plate readers 3, Short-term
-rentals 3. It is built from the seed `dbt_project/seeds/pass2_question.csv`, which
+`topic_question` lists the sub-questions Pass 2 asks for the 7 Tier 1 topics, in order: Traffic safety 4,
+Access to health care 4, Homelessness and shelters 3, Jobs and workforce 3, Data centers 3, License plate readers 2,
+Short-term rentals 2 (21 in all, the set in [Topic questions rule](topic-questions-rule.md), #3346). Each row also
+carries `for_label` and `against_label`, the two plain side names. It is built from the seed `dbt_project/seeds/pass2_question.csv`, which
 `python -m llm.claude.question_seed --write` writes from `tier1_subquestions()` in `llm.gemini.audio_extract`; the
 seed's test (`packages/llm/tests/test_question_seed.py`) fails when the registry changes and the seed doesn't.
 

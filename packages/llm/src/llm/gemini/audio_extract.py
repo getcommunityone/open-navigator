@@ -49,7 +49,7 @@ MODEL = "gemini-3.1-flash-lite"
 #: A per-minute 429 waits this long and retries the same key, up to this many times (#3127).
 MINUTE_WAIT_SECONDS = 30
 MINUTE_RETRIES = 4
-PROMPT_VERSION = "audio-v1"
+PROMPT_VERSION = "audio-v2"
 INTERACTIONS_URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
 
 FPS = 0.05
@@ -176,7 +176,70 @@ TIER1_TOPICS = (
     "access-to-health-care",
     "jobs-and-workforce",
 )
+#: Every Tier 1 question, in order (#3346). Each is something people in our meetings take both sides on. Kept slugs are
+#: byte-identical to the earlier set so their stored reads stay valid; ``q-`` slugs are new. The slug prefix is not
+#: always the topic (``local-taxation.abatement`` is asked under jobs). ``llm.typesafe.propositions`` is unchanged.
 PLANNED_SUBQUESTIONS: dict[str, list[tuple[str, str]]] = {
+    "data-centers": [
+        ("data-centers.p1-approve-project", "approve the named data center project"),
+        (
+            "data-centers.p2-siting",
+            "allow a data center at the proposed location or district",
+        ),
+        (
+            "data-centers.q-incentive",
+            "give a data center a tax break, abatement or other incentive",
+        ),
+    ],
+    "license-plate-readers": [
+        (
+            "license-plate-readers.q-cameras",
+            "buy, renew, expand or keep license plate reader cameras (Flock or similar)",
+        ),
+        (
+            "license-plate-readers.p2-limits",
+            "adopt data retention or sharing limits for license plate reader data",
+        ),
+    ],
+    "short-term-rentals": [
+        (
+            "short-term-rentals.p1-permit",
+            "approve the named short-term rental permit",
+        ),
+        (
+            "short-term-rentals.q-restrict",
+            "restrict short-term rentals (a cap, moratorium, ban in residential areas or tighter operating rules)",
+        ),
+    ],
+    "homelessness-and-shelters": [
+        (
+            "homelessness-and-shelters.p5-site",
+            "approve the proposed location for a homeless shelter, service site or housing project",
+        ),
+        (
+            "homelessness-and-shelters.q-enforcement",
+            "clear encampments, or ban or tighten rules on public camping",
+        ),
+        (
+            "homelessness-and-shelters.q-spending",
+            "spend more public money on shelter, housing or services for people experiencing homelessness",
+        ),
+    ],
+    "traffic-safety": [
+        (
+            "traffic-safety.q-cameras",
+            "install or keep speed or red-light cameras",
+        ),
+        (
+            "traffic-safety.q-lanes",
+            "take a driving lane or street parking for bike lanes, sidewalks or a road diet",
+        ),
+        (
+            "traffic-safety.q-street-change",
+            "close a street to through traffic, or add speed humps or stop signs on a particular street",
+        ),
+        ("traffic-safety.p2-lower-speed-limit", "lower a speed limit"),
+    ],
     "access-to-health-care": [
         (
             "access-to-health-care.treatment-siting",
@@ -198,19 +261,52 @@ PLANNED_SUBQUESTIONS: dict[str, list[tuple[str, str]]] = {
             "approve the named local tax abatement or tax incentive",
         ),
         (
-            "jobs-and-workforce.clawbacks",
-            "require job, wage or local-hire targets, with clawbacks, in incentive deals",
-        ),
-        (
             "jobs-and-workforce.labor-standards",
             "require prevailing wage, local hiring or a project labor agreement on public or subsidized projects",
         ),
         (
-            "jobs-and-workforce.job-training",
-            "fund a local job training, apprenticeship or reskilling program, including AI reskilling",
+            "jobs-and-workforce.q-project-site",
+            "allow a warehouse, plant or other large industrial project (not a data center) at the proposed location",
         ),
     ],
 }
+
+#: slug -> (for_label, against_label): the two plain side names the page shows in place of For and Against (#3346).
+SIDE_LABELS: dict[str, tuple[str, str]] = {
+    "data-centers.p1-approve-project": ("Wants the project", "Against the project"),
+    "data-centers.p2-siting": ("Wants it here", "Not here"),
+    "data-centers.q-incentive": ("Supports the tax break", "Against the tax break"),
+    "license-plate-readers.q-cameras": ("Wants the cameras", "Against the cameras"),
+    "license-plate-readers.p2-limits": ("Wants limits on the data", "Against limits"),
+    "short-term-rentals.p1-permit": ("Approve the permit", "Deny the permit"),
+    "short-term-rentals.q-restrict": ("Restrict them", "Against restrictions"),
+    "homelessness-and-shelters.p5-site": ("Wants it here", "Not here"),
+    "homelessness-and-shelters.q-enforcement": ("Clear the camps", "Against clearing them"),
+    "homelessness-and-shelters.q-spending": ("Spend more", "Against spending more"),
+    "traffic-safety.q-cameras": ("Wants the cameras", "Against the cameras"),
+    "traffic-safety.q-lanes": ("Change the street", "Keep the lanes and parking"),
+    "traffic-safety.q-street-change": ("Wants the change", "Against the change"),
+    "traffic-safety.p2-lower-speed-limit": ("Lower the limit", "Keep the limit"),
+    "access-to-health-care.treatment-siting": ("Wants it here", "Not here"),
+    "water-fluoridation.p1-fluoridate": ("Fluoridate the water", "Against fluoride"),
+    "access-to-health-care.crisis-response": ("Send clinicians", "Keep it with police"),
+    "access-to-health-care.harm-reduction": ("Allow or fund it", "Against it"),
+    "local-taxation.abatement": ("Supports the tax break", "Against the tax break"),
+    "jobs-and-workforce.labor-standards": ("Require it", "Against requiring it"),
+    "jobs-and-workforce.q-project-site": ("Wants it here", "Not here"),
+}
+
+#: The sides rule both reading passes carry (#3346). One wording, so the two prompts cannot drift.
+INDIRECT_OPPOSITION_RULE = (
+    'Indirect opposition is against the phrase: "not in our neighborhood", "put it somewhere else", "we already have '
+    'too many", or asking for a different place or a smaller version. A resident only asking for something, with no '
+    'one opposing, is still for.'
+)
+
+
+def side_labels(slug: str) -> tuple[str, str]:
+    """The (for, against) side names of a Tier 1 question. A slug with none is a bug, so this raises KeyError."""
+    return SIDE_LABELS[slug]
 
 
 def tier1_subquestions() -> list[tuple[str, str, str]]:
@@ -240,7 +336,8 @@ def build_prompt(
     subqs = tier1_subquestions()
     topics = "\n".join(f"- {t}" for t in TIER1_TOPICS)
     questions = "\n".join(
-        f'- {slug} [{topic}]: "for" means for: {verb}' for topic, slug, verb in subqs
+        f'- {slug} [{topic}]: "for" means for: {verb} (side names: {" / ".join(side_labels(slug))})'
+        for topic, slug, verb in subqs
     )
     roster_txt = ", ".join(roster) if roster else "none on file (do not guess names)"
     hints = ", ".join(jev_hints) if jev_hints else "none"
@@ -261,6 +358,7 @@ Rules:
   name_basis. Otherwise name is null. Never guess a name or a role. Role is official, staff, public or unknown.
 - Side is read per sub-question: for, against, asked_question, no_side or unclear. There is no "neutral".
   Read sides only for the sub-questions listed above.
+- {INDIRECT_OPPOSITION_RULE}
 - Keep outcome (what the body decided) separate from sides (what speakers argued).
 - Never infer a health condition, religion, immigration status or other sensitive trait. If a speaker describes their
   own illness or personal case, set individual_case true. If a speaker may be a minor or a student, set possible_minor

@@ -5,7 +5,8 @@
 
 One row per Tier 1 sub-question Pass 2 asks (:func:`llm.gemini.audio_extract.tier1_subquestions`): the topic it is
 asked under (``topic_query_id``, a curated topic's ``query_id``), the question's slug, its label (the "for" verb phrase,
-the words the map's Question menu shows) and its order within the topic. A slug can carry another topic's prefix
+the words the map's Question menu shows) its order within the topic, and the two plain side names the page shows instead of For and Against
+(``for_label``, ``against_label``, #3346). A slug can carry another topic's prefix
 (``local-taxation.abatement`` is asked under Jobs and workforce), so the seed, not the slug, says which topic a question
 belongs to. The ``topic_question`` mart serves it, and ``topic_place_reading`` files each side under that topic.
 """
@@ -22,18 +23,27 @@ from loguru import logger
 
 SEEDS_DIR = Path(__file__).resolve().parents[5] / "dbt_project" / "seeds"
 QUESTION_CSV = "pass2_question.csv"
-COLUMNS = ("topic_query_id", "proposition_slug", "label", "display_order")
+COLUMNS = (
+    "topic_query_id",
+    "proposition_slug",
+    "label",
+    "display_order",
+    "for_label",
+    "against_label",
+)
 
 
 def build_rows() -> list[list[str]]:
     """The seed rows, in registry order (Tier 1 topic order, then each topic's own question order)."""
-    from llm.gemini.audio_extract import tier1_subquestions
+    from llm.gemini.audio_extract import side_labels, tier1_subquestions
 
     rows: list[list[str]] = []
     order: dict[str, int] = {}
     for topic, slug, verb in tier1_subquestions():
         order[topic] = order.get(topic, 0) + 1
-        rows.append([topic, slug, " ".join(verb.split()), str(order[topic])])
+        rows.append(
+            [topic, slug, " ".join(verb.split()), str(order[topic]), *side_labels(slug)]
+        )
     return rows
 
 

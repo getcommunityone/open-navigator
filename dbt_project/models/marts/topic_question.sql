@@ -16,7 +16,9 @@ select
     q.topic_query_id::text              as topic_slug,
     q.proposition_slug::text            as proposition_slug,
     q.label::text                       as label,
-    q.display_order::integer            as display_order
+    q.display_order::integer            as display_order,
+    q.for_label::text                   as for_label,
+    q.against_label::text               as against_label
 from {{ ref('pass2_question') }} as q
 join {{ ref('civicsearch_topic') }} as t
     on t.query_id = q.topic_query_id and t.source = 'curated'
