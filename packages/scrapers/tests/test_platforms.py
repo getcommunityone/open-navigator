@@ -711,6 +711,23 @@ def test_store_rows_and_upsert_sql():
     assert portal_row(p, now)[7] == "not_configured"
 
 
+def test_store_rows_repair_lone_surrogates_3302():
+    """One half-emoji used to stop the whole crawl (UnicodeEncodeError in execute_values)."""
+    from datetime import datetime, timezone
+    now = datetime.now(timezone.utc)
+    pair, lone = "\ud83d\ude00", "\ud83d"  # a split 😀, and half of one
+    m = PlatformMeeting(platform="legistar", meeting_uid="j:1", portal="j", title=f"Council {lone}",
+                        agenda_text=f"Item 4 {pair} zoning\x00", raw={"Name": f"x{lone}"}, votes_json=[{"v": lone}],
+                        caption=MeetingCaption("granicus_vtt", None, "vtt", f"hi {lone}", [CaptionCue(1.0, 2.0, lone)]))
+    row, cap = meeting_row(m, now), caption_row(m, now)
+    for v in (*row, *cap):
+        if isinstance(v, str):
+            v.encode("utf-8")  # raises on any surrogate left
+    assert row[6] == "Council \ufffd" and row[16] == "Item 4 \U0001f600 zoning"
+    assert json.loads(row[-2]) == {"Name": "x\ufffd"} and json.loads(row[18]) == [{"v": "\ufffd"}]
+    assert cap[6] == "hi \ufffd" and json.loads(cap[7])[0]["text"] == "\ufffd"
+
+
 def test_official_site_link_carries_the_state():
     from scrapers.platforms.discover import official_site_names_state
 
