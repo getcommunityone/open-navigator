@@ -70,6 +70,6 @@ Checked by the overnight coordinator (2026-12-12), against the warehouse it was 
 - **Scope.** Alabama only, by design: 83 flags elsewhere are mostly place names (Delaware County, Indiana) and go to
   #3329 to be reviewed first. The unit test inputs fix a real break from #3324/#3325 (compile error "node not found").
 - **Rebuilt marts.** All PASS: final batch 69/69. Other children (topic_company_mention, meeting_video_kind, …)
-  refresh on the next normal rebuild; none of them fails a test against the rebuilt parents.
+  refresh on the next normal rebuild; their tests against the rebuilt parents were not run tonight.
 
 Verdict: **approve**.
