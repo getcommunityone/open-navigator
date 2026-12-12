@@ -30,7 +30,9 @@ it publishes an official feed or API. First row: Mercedes-Benz Amphitheater, Tus
 `python -m scrapers.venues.crawl [--venue ID] [--dry-run]` (library: `packages/scrapers/src/scrapers/venues/`).
 
 - Fetches through the shared `PoliteClient`: identifies as `open-navigator`, reads robots.txt first and refuses a disallowed URL, one request at a time per host, at least 2 seconds apart.
-- A 403, a 429 or a bot-check page stops the venue. Nothing retries with another identity.
+- A 403 or a bot-check page over the VPN gets one retry from the home line, once per host, with the same identity
+  (AGENTS.md, #2555, #3394). If it answers, the host is read from the home line from then on. A 403 after that, or any
+  429, stops the venue. Nothing retries with another identity.
 - **Never fetches Ticketmaster or any ticket seller.** The ticket link is stored, not followed (`scrapers.venues.fetch.TICKET_HOSTS`).
 - Read order: schema.org `Event` JSON-LD, else an ICS feed the page lists, else the listing markup. The Mercedes-Benz page has no event JSON-LD or feed, so it is read as a page.
 - A date printed without a year resolves to its next occurrence on or after the fetch date, with `date_inferred = true`. A printed weekday ("Thu, Apr 1") picks the year it fits.
