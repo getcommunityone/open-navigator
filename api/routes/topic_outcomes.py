@@ -433,7 +433,11 @@ async def topic_outcomes(
 ) -> TopicOutcomes:
     """The chain from the meetings where a topic came up to what followed, with linked examples (#1314)."""
     # #3406: about fifteen queries in one go; reuse the answer for a minute (concurrent callers share one run).
-    return await cached_call(("outcomes", topic, state, city), OUTCOMES_CACHE_TTL_S, lambda: _topic_outcomes_uncached(topic, state, city))
+    # The cache holds the unredacted model; every response still goes through redact_response (privacy rule).
+    return await redact_response(
+        await cached_call(("outcomes", topic, state, city), OUTCOMES_CACHE_TTL_S, lambda: _topic_outcomes_uncached(topic, state, city)),
+        TEXT_FIELDS,
+    )
 
 
 async def _topic_outcomes_uncached(topic: str, state: str | None, city: str | None) -> TopicOutcomes:
@@ -536,6 +540,6 @@ async def _topic_outcomes_uncached(topic: str, state: str | None, city: str | No
     steps.bills.available = steps.bills.available and bills_covered
     steps.linked_bills.available = steps.linked_bills.available and bills_covered
     steps.next.available = steps.next.available and (upcoming_covered or bills_covered)
-    return await redact_response(TopicOutcomes(
+    return TopicOutcomes(
         topic=key, state_code=state_code, state=_state_name(None, state_code), city=city_name, steps=steps
-    ), TEXT_FIELDS)
+    )
