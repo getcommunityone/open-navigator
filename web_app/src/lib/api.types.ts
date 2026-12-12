@@ -5835,6 +5835,8 @@ export interface components {
             passed?: boolean | null;
             /** Source Name */
             source_name: string;
+            /** Source Scraped At */
+            source_scraped_at?: string | null;
             /** Source Url */
             source_url: string;
             /** State */
@@ -15451,6 +15453,8 @@ export interface components {
              *     }
              */
             counts: components["schemas"]["BallotCounts"];
+            /** Last Updated */
+            last_updated?: string | null;
             /**
              * Match Evidence
              * @default Tied to this topic when a curated term appears in the measure's title or summary; each measure names its term.

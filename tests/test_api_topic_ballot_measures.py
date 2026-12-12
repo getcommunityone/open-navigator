@@ -14,7 +14,8 @@ from api.routes import topic_ballot_measures as tbm
 
 
 class _Conn:
-    def __init__(self, rows=None, topic=None, missing=False):
+    def __init__(self, rows=None, topic=None, missing=False, legacy=False):
+        self.legacy = legacy  # a mart copy without ballot_status / source_scraped_at (#2172)
         self.rows = rows or []
         self.topic = topic if topic is not None else {"topic_id": 100018, "query_id": "homelessness-and-shelters"}
         self.missing = missing
@@ -24,7 +25,9 @@ class _Conn:
         self.calls.append((sql, params))
         if self.missing:
             raise asyncpg.exceptions.UndefinedTableError("missing")
-        return self.rows if sql is tbm._MEASURES_SQL else []
+        if sql is tbm._MEASURES_SQL and self.legacy:
+            raise asyncpg.exceptions.UndefinedColumnError("ballot_status")
+        return self.rows if sql in (tbm._MEASURES_SQL, tbm._MEASURES_SQL_LEGACY) else []
 
     async def fetchrow(self, sql: str, *params: Any):
         self.calls.append((sql, params))
@@ -146,3 +149,24 @@ def test_unknown_topic_404_and_bad_state_400(monkeypatch) -> None:
 def test_unpublished_relation_answers_unavailable(monkeypatch) -> None:
     r = _get(monkeypatch, _Conn(missing=True), "/api/topics/homelessness-and-shelters/ballot-measures")
     assert r.status_code == 200 and r.json()["available"] is False
+
+
+def test_last_updated_and_mart_status(monkeypatch) -> None:
+    from datetime import datetime, timezone
+
+    older = datetime(2026, 5, 24, 12, 0, tzinfo=timezone.utc)
+    newer = datetime(2026, 12, 2, 16, 3, tzinfo=timezone.utc)
+    conn = _Conn(rows=[
+        _row(ballot_status="result_not_loaded", source_scraped_at=older),
+        _row(ballot_measure_result_id="m2", ballot_status="upcoming", source_scraped_at=newer),
+    ])
+    body = _get(monkeypatch, conn, "/api/topics/homelessness-and-shelters/ballot-measures").json()
+    assert body["last_updated"] == newer.isoformat()
+    assert body["counts"]["upcoming"] == 1 and body["counts"]["result_not_loaded"] == 1
+
+
+def test_last_updated_is_null_when_unknown_and_legacy_fallback(monkeypatch) -> None:
+    conn = _Conn(rows=[_row(election_year=1911, election_date=date(1911, 11, 7), passed=None)], legacy=True)
+    body = _get(monkeypatch, conn, "/api/topics/homelessness-and-shelters/ballot-measures").json()
+    assert body["available"] is True and body["last_updated"] is None
+    assert body["counts"]["result_not_loaded"] == 1 and body["counts"]["upcoming"] == 0

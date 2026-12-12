@@ -39,18 +39,32 @@ Distinct staging states equal distinct `StateName` values (31).
 
 - `ballot_measure_result`: one row per statewide measure per election
   (`state_code`, `election_year`, `measure_title`, `ballot_label`). The raw rows repeat once per
-  NCSL topic, so topics are collapsed into `ncsl_topics text[]`. `passed` is NULL and
-  `is_upcoming` true while there is no result. `yes_share` is a 0-1 fraction.
+  NCSL topic, so topics are collapsed into `ncsl_topics text[]`. `passed` is NULL while there is
+  no result. `ballot_status` (`passed`, `failed`, `upcoming`, `result_not_loaded`) says why;
+  `is_upcoming` is `ballot_status = 'upcoming'`. `source_scraped_at` is the bronze `scraped_at`
+  of the export (freshness; NULL is never filled in). `yes_share` is a 0-1 fraction.
   `election_date` is derived only for General elections (first Tuesday after the first Monday
   in November). American Samoa is dropped because it has no `jurisdictions` row (FK).
 - `ballot_measure_topic_link`: curated topic to measure, matched on the `curated_topics` seed
   keywords (word-start match) against title, summary and NCSL topics, the same rule as
   `topic_transcript_link`, plus a few ballot-wording phrases in the `ballot_measure_topic_term` seed (e.g. "illegal camping"). `matched_term` keeps the evidence.
 
-## Caveat: stale snapshot
+## Status rule (#2172)
 
-The snapshot predates the 2026-11-03 election, so 2026 measures still show as upcoming.
-Re-scrape the NCSL export (public download, per AGENTS.md scraping rules) to pick up results.
+`ballot_status` is `passed` / `failed` when the export carries a result. With no result it is
+`upcoming` only when `election_date >= current_date`, or when there is no date and the
+`election_year` is this year or later. Otherwise it is `result_not_loaded`: the election has
+happened and our copy has no result. The mart is a table, so the status is as of the last
+`dbt build`; the dbt test fails if any row is upcoming with a past `election_date`.
+
+## Caveat: stale snapshot (re-download still pending)
+
+The snapshot predates the 2026-11-03 election, so 2026 measures show as `result_not_loaded`
+after election day until the export is re-downloaded. The re-download is not done yet (#2172):
+fetch the NCSL Ballot Measures Database export again (public download, per AGENTS.md scraping
+rules), reload it into `bronze.bronze_ballot_measures_powerbi` with `ingestion.powerbi.ballot_measures`,
+then `dbt build --select stg_powerbi__ballot_measure ballot_measure_result`.
+`source_scraped_at` and the API's `last_updated` move with that load.
 
 ## On the site: the "Voters decided" screen
 
@@ -62,10 +76,12 @@ the statewide measures that `ballot_measure_topic_link` ties to the topic, read 
   result is a whole electorate's vote. A few speakers and a statewide vote are not the same evidence,
   so the measures get their own screen and never change the map's colours. Pass and fail are written
   in words and ink, not in teal and red, so they cannot be read as the map's for and against.
-- **Status comes from the date, not `is_upcoming`.** The API derives `status` (`passed`, `failed`,
-  `upcoming`, `result_not_loaded`) from the result and the election date. A measure with no result
-  whose election has passed is "Result not loaded", never upcoming and never a pass or a fail.
-  The mart's own flag is wrong for 627 past rows (#2172).
+- **Status comes from the mart's `ballot_status`.** The API returns it as `status` (`passed`,
+  `failed`, `upcoming`, `result_not_loaded`). A measure with no result whose election has passed
+  is "Result not loaded", never upcoming and never a pass or a fail. Until a database has the
+  column, the API falls back to deriving it from the result and the election date.
+- **Freshness.** The response carries `last_updated`, the newest `source_scraped_at` of the
+  returned scope as an ISO string, or null when unknown.
 - **Match evidence.** Each measure shows the curated term that tied it to the topic
   (web_app/CLAUDE.md, "show the match evidence").
 - **Source.** The export has no per-measure URL, so each measure links the NCSL Statewide Ballot
@@ -74,4 +90,4 @@ the statewide measures that `ballot_measure_topic_link` ties to the topic, read 
   measure, so their stories have no Voters decided screen, and the story quality report says why.
   Measures are statewide, so a city story shows its state's measures.
 - **Not built yet:** the meeting-vs-ballot disagreement list (#2173) and the November 2026 results
-  and freshness date (#2172).
+  (waiting on the re-download, #2172).
