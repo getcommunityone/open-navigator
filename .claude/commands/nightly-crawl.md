@@ -73,7 +73,7 @@ nohup .venv/bin/python -m scrapers.platforms.doctext --upcoming --min-interval 1
 ```
 
 The first command needs `SURVEY_DATABASE_URL` (or `OPEN_NAVIGATOR_DATABASE_URL`) set to the local warehouse; never a
-Neon URL. It takes about 3 hours for ~1,400 portals, one request at a time per host. A portal that answers 403 or 429 is
+Neon URL. The first full read of ~1,400 portals took 7.5 hours (11 Dec 2026), one request at a time per host. A portal that answers 403 or 429 is
 recorded as blocked and not retried. Report the summary's `upcoming_meetings`, `upcoming_with_agenda_url`,
 `upcoming_governments` and the portals by status. Step 4's `tag:serving` build rebuilds `topic_upcoming` from them.
 
