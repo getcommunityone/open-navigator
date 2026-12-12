@@ -67,8 +67,6 @@ const HEADER_CSS = `
 .site-header .font-mono-x { font-family: 'IBM Plex Mono', monospace; }
 .site-header .sh-top { display: flex; align-items: center; gap: 16px; max-width: 1280px; margin: 0 auto; padding: 5px 20px; position: relative; z-index: 3; background: #fff; }
 .site-header .sh-brand { display: flex; align-items: center; gap: 10px; flex-shrink: 0; text-decoration: none; color: ${INK}; }
-/* #3280: the circular C1 badge is a compact icon for mobile only; on desktop the wordmark does the job. */
-@media (min-width: ${PHONE_BREAKPOINT}px) { .site-header .sh-brand-icon { display: none; } }
 .site-header .sh-nav { display: flex; align-items: center; gap: 20px; flex: none; margin-left: auto; }
 .site-header .sh-navlink { position: relative; background: none; border: none; padding: 6px 0; font-size: 15px; font-weight: 600; color: #3f3f3a; cursor: pointer; font-family: inherit; text-decoration: none; white-space: nowrap; }
 .site-header .sh-navlink::after { content: ''; position: absolute; left: 0; right: 0; bottom: -4px; height: 3px; width: 0; margin: 0 auto; background: ${TEAL}; transition: width .2s ease; }
@@ -484,9 +482,9 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
       <style>{HEADER_CSS}</style>
       <div className="sh-top">
         <Link to={homeHref} onClick={onNavClick(goHome)} aria-label="Open Navigator home" data-testid="header-home-link" className="sh-brand">
-          {/* #3280: circle badge shows on mobile only; desktop shows wordmark text. */}
+          {/* #3287: circular C1 badge is part of the full brand mark on desktop and mobile alike. */}
           <div
-            className="font-mono-x sh-brand-icon"
+            className="font-mono-x"
             aria-hidden="true"
             style={{ width: 34, height: 34, borderRadius: '50%', border: `2px solid ${TEAL}`, display: 'grid', placeItems: 'center', fontWeight: 800, color: TEAL_DARK, fontSize: 13 }}
           >
