@@ -105,6 +105,10 @@ report, the done list and the queue. Answers 1 and 2 (test pastes from the first
    `data/cache/gemini_audio/lookup-<state>-<YYYYMMDD>.json`, the list `python -m llm.gemini.audio_extract batch
    --meetings` reads (`video_id`, `place`, `state`, `date`, `minutes`, `title`). It never starts a run: a paid read
    needs the owner's yes, and 2026 meetings only.
+   `minutes` is always a whole number (#3442). A YouTube video with no stored duration takes its length from where its
+   timed captions end, rounded down, so no slice runs past the end of the video (the result counts these in
+   `length_from_captions`). A video with neither is left out and listed in `skipped_no_length`. The batch itself
+   skips a row with no `minutes` as `skipped_no_length` instead of guessing a length.
 
 ## The prompt
 

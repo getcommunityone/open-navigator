@@ -1931,6 +1931,12 @@ def run_batch(ns: argparse.Namespace) -> int:
                 done.append({**m, "status": "skipped_no_openpublica_speakers", "transcript_source": None, "cost_usd": 0.0})
                 out_path.write_text(json.dumps(done, indent=1))
                 continue
+        if not m.get("minutes"):
+            # never guess a length: slices past the end of a video are refused (#3442)
+            logger.warning("{} {} {}: no length in the list; left out", m["video_id"], m["place"], m["date"])
+            done.append({**m, "status": "skipped_no_length", "cost_usd": 0.0})
+            out_path.write_text(json.dumps(done, indent=1))
+            continue
         secs = m["minutes"] * 60
         tps = AUDIO_TOKENS_PER_SECOND if m.get("media_url") else VIDEO_TOKENS_PER_SECOND
         gem = (
