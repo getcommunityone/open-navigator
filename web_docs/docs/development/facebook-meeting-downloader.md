@@ -20,7 +20,26 @@ public-interest civic reporting. This page is the tool for that.
 - **Keep the source.** Each save is a row in `bronze.bronze_manual_recording` with the Facebook link and the time
   saved. Only the audio is kept.
 
-## Steps
+## The admin page
+
+The easiest way is the admin page **Facebook meetings** (`/admin/facebook-meetings?state=AL`, #3473), next to Website
+lookup. It shows one meeting at a time, newest first, and walks the steps:
+
+1. The meeting: place, body, date, topic, and the page Google named for it.
+2. **Search Facebook videos** opens a Facebook video search in a new tab. Find the government's own upload and copy
+   the link of the video itself (it has `/videos/` or `/watch` in it).
+3. Paste the link and click **Download**. A page, post or profile link is refused at once. The save runs in the
+   background (a full meeting takes a few minutes), and the page shows the saved file's length or why it stopped
+   (a login wall, bot check, 403 or 429). Only one download runs at a time. Skip moves to the next meeting.
+
+The page's API is `GET /api/admin/facebook-meetings?state_code=AL`, `POST /api/admin/facebook-meetings/download` and
+`GET /api/admin/facebook-meetings/download/{job_id}`, all admin-only. A download's status is kept in the API's memory,
+so a restart forgets it; the saved row in `bronze.bronze_manual_recording` stays.
+
+The page lives in this repo, not agile-navigator, by the owner's decision (2026-12-13): it works on the warehouse's
+meeting lookup tables and saves into this machine's `data/cache`, which agile-navigator can't reach.
+
+## Steps without the page
 
 1. List the meetings we hold no recording of, from the [meeting lookup](./meeting-lookup-paste.md):
 
