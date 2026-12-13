@@ -15,15 +15,31 @@ searching.
 
 ## Register it
 
-From the repository root, once:
+From the repository root, once, on the machine that has the local warehouse:
 
 ```bash
-claude mcp add meeting-lookup -- .venv/bin/python -m navigator_mcp.meeting_lookup_admin
+claude mcp add --scope user meeting-lookup -- "$PWD/.venv/bin/python" -m navigator_mcp.meeting_lookup_admin
+.venv/bin/python -m navigator_mcp.meeting_lookup_admin --check
 ```
 
-It works from the phone through Remote Control: the prompt asks for five short lines, so a select-all copy from Google
-and a paste into the chat is enough. The server is stdio only, runs on the owner's machine and writes the local
-warehouse (`OPEN_NAVIGATOR_DATABASE_URL`). It is not part of the public MCP server.
+`--check` prints the tool names and `OK` when the warehouse answers, or `FAIL` with the reason (no
+`OPEN_NAVIGATOR_DATABASE_URL` in `.env`, or the database is down). The server is stdio only, runs on the owner's
+machine and writes the local warehouse (`OPEN_NAVIGATOR_DATABASE_URL`). It is not part of the public MCP server.
+
+### From the phone
+
+The phone uses the server through Claude Code Remote Control: the phone drives a Claude Code session running on the
+machine, and that session starts the server ([#3432](https://github.com/getcommunityone/open-navigator/issues/3432)).
+
+- **Register with `--scope user` and an absolute path**, as above. Without them (the plain `claude mcp add` the page
+  gave before), the server loads only in the folder it was added from, and a relative `.venv/bin/python` does not
+  run anywhere else, so a phone session started from another folder has no meeting lookup tools.
+- **Start a new session after registering.** A session loads its MCP servers when it starts. Check with `/mcp` in that
+  session: `meeting-lookup` should show as connected.
+- **Open the Remote Control session, not a new claude.ai chat.** A plain chat in the Claude app runs in the cloud and
+  cannot reach a server on your machine. Use the session listed under Code in the app, or the link Claude Code shows
+  (Remote Control on: `/remote-control`, or `/config` → "Enable Remote Control for all sessions").
+- The prompt asks for short lines, so a select-all copy from Google and a paste into the chat is enough.
 
 ## The loop
 
@@ -43,7 +59,12 @@ warehouse (`OPEN_NAVIGATOR_DATABASE_URL`). It is not part of the public MCP serv
 3. `meeting_lookup_status(answer_id=None)` shows whether each answer is still matching, and its matched and read counts.
 4. `meeting_lookup_report(state_code)` gives each question's found, matched and read counts and the not-found meetings
    (place, body, date, link) for discovery.
-5. `meeting_lookup_queue(state_code)` writes the matched, unread meetings to
+5. `meeting_lookup_done(state=None)` ([#3432](https://github.com/getcommunityone/open-navigator/issues/3432)) lists
+   the complete (state, topic) items: answered (a topic answer, or per-question answers covering every question) with
+   no answer still matching. Each has `state_code`, `topic`, `answer_ids`, `last_pasted_at` and its `found`,
+   `matched` and `read` meeting counts. Items still matching are under `in_progress`, items with a failed answer
+   under `errors`, and `states` gives `topics_done` of `topics_total` for each state with an answer.
+6. `meeting_lookup_queue(state_code)` writes the matched, unread meetings to
    `data/cache/gemini_audio/lookup-<state>-<YYYYMMDD>.json`, the list `python -m llm.gemini.audio_extract batch
    --meetings` reads (`video_id`, `place`, `state`, `date`, `minutes`, `title`). It never starts a run: a paid read
    needs the owner's yes, and 2026 meetings only.
