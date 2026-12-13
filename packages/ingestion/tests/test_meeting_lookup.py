@@ -855,3 +855,44 @@ def test_set_aside_marks_void_and_needs_a_reason():
     )
     assert update[0] == "void" and update[1] == "set aside: test paste"
     assert not any(s.lstrip().upper().startswith("DELETE") for s, _ in conn.log)
+
+
+# ---- Alaska and Louisiana (#3440) ----
+AK_PLACES = [
+    Place("anc_c", "Anchorage Municipality", "county"),
+    Place("anc", "Anchorage municipality", "city"),
+    Place("jnu_c", "Juneau City and Borough", "county"),
+    Place("jnu", "Juneau city and", "city"),
+    Place("ps", "Petersburg Borough", "county"),
+    Place("nome", "Nome Census Area", "county"),
+]
+
+
+@pytest.mark.parametrize(
+    "place,body,want",
+    [
+        ("Anchorage, Alaska", "Anchorage Assembly", "anc"),
+        ("Municipality of Anchorage", "Assembly", "anc"),
+        ("City and Borough of Juneau", "Assembly", "jnu"),
+        ("Petersburg Borough, Alaska", "Petersburg Borough Assembly", "ps"),
+        ("Nome Census Area", "", "nome"),
+    ],
+)
+def test_alaska_place_names_resolve(place, body, want):
+    hit, basis = matcher.resolve_place(place, body or None, AK_PLACES)
+    assert basis == "place" and hit.jurisdiction_id == want
+
+
+def test_fallback_prompt_names_the_state_local_bodies():
+    assert (
+        "Alaska city council or borough assembly meetings"
+        in pairs.build_fallback_prompt("ak", "x")
+    )
+    assert (
+        "Louisiana city council or parish council meetings"
+        in pairs.build_fallback_prompt("LA", "x")
+    )
+    assert (
+        "Ohio city council or county commission meetings"
+        in pairs.build_fallback_prompt("OH", "x")
+    )

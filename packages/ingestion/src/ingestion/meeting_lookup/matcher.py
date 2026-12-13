@@ -79,9 +79,17 @@ class Match:
 
 
 def _base(name: str) -> str:
+    """The bare place name: 'City of X', 'X County', 'X Parish', and Alaska's 'X Municipality', 'X Census Area',
+    'City and Borough of X' / 'X City and Borough' (and the census's cut-off 'X city and') all give 'x' (#3440)."""
     s = re.sub(r"\s+", " ", (name or "").lower()).strip()
-    s = re.sub(r"^(?:city|town|village|borough) of\s+", "", s)
-    return re.sub(r"\s+(?:county|parish|city|town|village|borough)$", "", s).strip()
+    s = re.sub(
+        r"^(?:city and borough|municipality|city|town|village|borough) of\s+", "", s
+    )
+    return re.sub(
+        r"\s+(?:city and borough|city and|census area|municipality|county|parish|city|town|village|borough)$",
+        "",
+        s,
+    ).strip()
 
 
 def resolve_place(

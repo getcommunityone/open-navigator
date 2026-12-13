@@ -97,11 +97,22 @@ def build_topic_prompt(state_code: str, questions: list[str]) -> str:
     )
 
 
+# The local bodies a state has, where they are not counties (#3440): Alaska's boroughs, Louisiana's parishes.
+LOCAL_BODIES = {
+    "AK": "city council or borough assembly",
+    "LA": "city council or parish council",
+}
+
+
+def local_bodies(state_code: str) -> str:
+    return LOCAL_BODIES.get(state_code.upper(), "city council or county commission")
+
+
 def build_fallback_prompt(state_code: str, question: str, q: int = 1) -> str:
     """One short, looser prompt for one question, for a topic link Google returned nothing for (#3429)."""
     state = STATE_NAMES[state_code.upper()]
     return (
-        f"Up to 5 {state} city council or county commission meetings in 2026 that debated {question}. "
+        f"Up to 5 {state} {local_bodies(state_code)} meetings in 2026 that debated {question}. "
         f"One per line: Q{q} | place | body | date (YYYY-MM-DD) | link"
     )
 

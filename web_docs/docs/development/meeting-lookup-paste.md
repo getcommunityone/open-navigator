@@ -43,6 +43,9 @@ machine, and that session starts the server ([#3432](https://github.com/getcommu
 
 ## One question at a time (the default)
 
+The per-question prompt names the state's local bodies: "city council or borough assembly" in Alaska, "city council or
+parish council" in Louisiana, and "city council or county commission" elsewhere (#3440).
+
 Google AI Mode often refuses a whole-topic prompt ("no response available", or 0 results), so the MCP walks the owner
 through short per-question links, one at a time ([#3438](https://github.com/getcommunityone/open-navigator/issues/3438)):
 
@@ -128,6 +131,8 @@ and never guessed.
 - **Place:** the state's government counties, cities and towns in `public.jurisdictions`, matched on the whole name. A
   body or place that says "County" picks the county, any other body the city or town ("Montgomery" is both).
   `ingestion.news.paste.PlaceIndex` is not used because it drops every name two places share.
+  Alaska's names match on their bare name too: "Anchorage municipality", "Nome Census Area" and "Juneau City and
+  Borough" are "Anchorage", "Nome" and "Juneau" ([#3440](https://github.com/getcommunityone/open-navigator/issues/3440)).
 - **Meeting:** `bronze.bronze_event_youtube` for that place, within 3 days of a single date; for a month range, every
   meeting in the range (the newest 10). When a body is given, its distinctive words (council, commission, education)
   must appear in the title. The place's own name doesn't count as one of those words ("Montgomery City Council" needs
