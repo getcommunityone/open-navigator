@@ -507,3 +507,18 @@ def test_the_cli_loads_a_key_from_dotenv(tmp_path, monkeypatch):
 
         for name in ("GEMINI_API_KEY_5", "GEMINI_KEY_TIER_5"):
             os.environ.pop(name, None)
+
+
+def test_batch_leaves_out_a_meeting_with_no_length(tmp_path, monkeypatch):
+    """#3442: a list row with no minutes is skipped with a reason, not a TypeError, and no request is made."""
+    script = Scripted()
+    ns, out = _batch(tmp_path, monkeypatch, script, FREE8)
+    from pathlib import Path
+
+    mpath = Path(ns.meetings)
+    meetings = json.loads(mpath.read_text())
+    meetings[0]["minutes"] = None
+    mpath.write_text(json.dumps(meetings))
+    assert ae.run_batch(ns) == 0
+    rows = json.loads(out.read_text())
+    assert [r["status"] for r in rows] == ["skipped_no_length", "passed", "passed"]

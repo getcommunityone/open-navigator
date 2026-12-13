@@ -676,6 +676,29 @@ def test_queue_mixes_youtube_and_openpublica(tmp_path):
     )
 
 
+def test_queue_takes_caption_length_and_leaves_out_a_video_with_none(tmp_path):
+    """#3442: never a null length; captions fill it, and a video with neither is left out and listed."""
+    base = {"place": "Athens", "state": "AL", "date": date(2026, 6, 1), "title": "t"}
+    youtube = [
+        {"video_id": "dur", **base, "minutes": 90, "minutes_from": "duration"},
+        {"video_id": "cap", **base, "minutes": 75, "minutes_from": "captions"},
+        {"video_id": "none", **base, "minutes": None, "minutes_from": None},
+    ]
+    res = assistant.queue(
+        _QueueConn(youtube, []), "AL", today=date(2026, 12, 13), out_dir=tmp_path
+    )
+    items = json.loads(Path(res["path"]).read_text())
+    assert [(i["video_id"], i["minutes"]) for i in items] == [("cap", 75), ("dur", 90)]
+    assert res["skipped_no_length"] == ["none"] and res["length_from_captions"] == 1
+    assert all(isinstance(i["minutes"], int) for i in items)
+
+
+def test_queue_sql_reads_caption_end_only_when_duration_is_missing():
+    sql = assistant.QUEUE_YOUTUBE_SQL
+    assert "coalesce(e.duration_minutes, cap.minutes) AS minutes" in sql
+    assert "ON e.duration_minutes IS NULL" in sql and "floor(" in sql
+
+
 def test_fallback_prompt_is_one_short_question():
     p = pairs.build_fallback_prompt("AL", "whether to do a", 2)
     assert p == (

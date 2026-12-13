@@ -632,12 +632,25 @@ def summarise(
     }
 
 
+# A video with no stored duration takes its length from where its timed captions end (#3442): the last caption ends
+# at or before the video does, so slices cut from it never run past the end. Rounded down, for the same reason.
 QUEUE_YOUTUBE_SQL = """
 SELECT DISTINCT ON (e.video_id) e.video_id, e.jurisdiction_name AS place, e.state_code AS state,
-       e.event_date AS date, e.duration_minutes AS minutes, e.title
+       e.event_date AS date, coalesce(e.duration_minutes, cap.minutes) AS minutes, e.title,
+       CASE WHEN e.duration_minutes IS NOT NULL THEN 'duration' WHEN cap.minutes IS NOT NULL THEN 'captions' END
+           AS minutes_from
 FROM bronze.bronze_meeting_lookup_meeting m
 JOIN bronze.bronze_meeting_lookup_answer a USING (answer_id)
 JOIN bronze.bronze_event_youtube e ON e.video_id = m.video_id
+LEFT JOIN LATERAL (
+    SELECT nullif(floor(max((s ->> 'start')::numeric + coalesce((s ->> 'duration')::numeric, 0)) / 60), 0)::int
+               AS minutes
+    FROM bronze.bronze_event_youtube_transcript t
+    CROSS JOIN LATERAL jsonb_array_elements(
+        CASE WHEN jsonb_typeof(t.segments) = 'array' THEN t.segments ELSE '[]'::jsonb END
+    ) AS s
+    WHERE t.video_id = e.video_id AND s ? 'start'
+) cap ON e.duration_minutes IS NULL
 WHERE a.state_code = %s AND a.status <> 'void' AND m.video_id IS NOT NULL AND NOT m.already_read
 ORDER BY e.video_id"""
 
@@ -683,6 +696,10 @@ def queue(
     state = state_code.upper()
     rows = _rows(conn, QUEUE_YOUTUBE_SQL, (state,))
     op_rows = _rows(conn, QUEUE_OPENPUBLICA_SQL, (state,))
+    no_length = [r for r in rows if not r.get("minutes")]
+    for r in no_length:
+        logger.warning("{} {} {}: no duration and no timed captions; not queued", r["video_id"], r["place"], r["date"])
+    rows = [r for r in rows if r.get("minutes")]
     items = meetings_file(rows, state) + openpublica_entries(op_rows)
     path = (
         out_dir or QUEUE_DIR
@@ -694,6 +711,8 @@ def queue(
         "meetings": len(items),
         "youtube": len(rows),
         "openpublica": len(items) - len(rows),
+        "length_from_captions": sum(1 for r in rows if r.get("minutes_from") == "captions"),
+        "skipped_no_length": [r["video_id"] for r in no_length],
         "next_step": "Review the file; a paid read needs the owner's yes: "
         f"python -m llm.gemini.audio_extract batch --meetings {path}",
     }
@@ -709,7 +728,7 @@ def meetings_file(rows: list[dict[str, Any]], state: str) -> list[dict[str, Any]
             "date": r["date"].isoformat()
             if hasattr(r["date"], "isoformat")
             else str(r["date"]),
-            "minutes": r["minutes"],
+            "minutes": int(r["minutes"]),
             "title": r["title"],
         }
         for r in sorted(rows, key=lambda r: (str(r["date"]), r["video_id"]))
