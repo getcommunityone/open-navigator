@@ -1,0 +1,567 @@
+"""Pass 1 turn files from OpenPublica's speaker-labelled transcripts (#3410), so the meeting-read batch never pays
+Gemini to transcribe a meeting that already has a transcript with speakers.
+
+``bronze.bronze_openpublica_transcript.raw -> 'segments'`` holds ``{"id", "start", "end", "text", "speaker": 5}``
+segments; ``speaker_names`` maps a speaker number to ``{name, attribution{...}}``. This module:
+
+1. merges consecutive segments of one speaker into a turn, labelled ``op:S<n>`` for the whole meeting;
+2. gives each speaker a role by code rules first: an official (a name matched in ``gold.contact_official`` for the
+   meeting's jurisdiction, or ``bronze_openpublica_comment_speaker.is_official``), a resident (a self-introduction
+   with a residence), or the person the chair hands the floor to for public comment;
+3. sends the speakers still unknown to one Haiku call per meeting (``claude-haiku-5-5``), cost counted against the cap;
+4. writes ``<out-dir>/<video_id>/turns-openpublica-<stamp>.txt`` in the batch's ``abs_sec | speaker | role | name |
+   text`` format (``llm.gemini.audio_extract.parse_turns``).
+
+Names of anyone who isn't an official are shortened to "First L." (AGENTS.md, privacy). Nothing infers a person's
+sensitive traits: roles are about what the person did in the meeting.
+
+Run: ``python -m llm.openpublica.turns --meetings meetings.json --out-dir data/cache/gemini_audio``.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from loguru import logger
+
+HAIKU_MODEL = "claude-haiku-5-5"
+ROLES = ("official", "staff", "public", "unknown")
+#: Output cap of the one role call, and the lines of each label it sees.
+ROLE_MAX_OUTPUT_TOKENS = (
+    3000  # adaptive thinking is billed inside it; 600 returned an empty answer
+)
+ROLE_LINES_PER_LABEL = 6
+ROLE_CHARS_PER_LINE = 280
+SOURCE_NAME = "openpublica"
+
+
+@dataclass(frozen=True)
+class RawTurn:
+    """Consecutive segments of one speaker."""
+
+    start: int
+    speaker: int
+    text: str
+
+
+@dataclass
+class MeetingTurns:
+    video_id: str
+    turns: list[RawTurn]
+    roles: dict[int, str]
+    names: dict[int, str]
+    role_basis: dict[int, str] = field(default_factory=dict)
+    role_cost_usd: float = 0.0
+    role_model_called: bool = False
+
+    def label(self, speaker: int) -> str:
+        return f"op:S{speaker}"
+
+    def lines(self) -> list[str]:
+        return [
+            f"{t.start} | {self.label(t.speaker)} | {self.roles.get(t.speaker, 'unknown')} | "
+            f"{self.names.get(t.speaker) or '-'} | {t.text}"
+            for t in self.turns
+        ]
+
+    def role_mix(self) -> dict[str, int]:
+        mix: dict[str, int] = {}
+        for t in self.turns:
+            r = self.roles.get(t.speaker, "unknown")
+            mix[r] = mix.get(r, 0) + 1
+        return mix
+
+
+# --- segments -> turns ---------------------------------------------------------------------------------------
+
+
+def _clean(text: Any) -> str:
+    return re.sub(r"\s+", " ", str(text or "").replace("|", "/")).strip()
+
+
+def merge_segments(segments: list[dict[str, Any]]) -> list[RawTurn]:
+    """Merge consecutive segments of one speaker into turns, in time order. A segment with no speaker or no text is
+    dropped; the turn starts at its first segment's second."""
+    ordered = sorted(
+        (s for s in segments if s.get("speaker") is not None and _clean(s.get("text"))),
+        key=lambda s: (float(s.get("start") or 0), int(s.get("id") or 0)),
+    )
+    turns: list[RawTurn] = []
+    for seg in ordered:
+        speaker = int(seg["speaker"])
+        text = _clean(seg["text"])
+        if turns and turns[-1].speaker == speaker:
+            turns[-1] = RawTurn(turns[-1].start, speaker, f"{turns[-1].text} {text}")
+        else:
+            turns.append(RawTurn(int(float(seg.get("start") or 0)), speaker, text))
+    return turns
+
+
+def has_speakers(segments: Any) -> bool:
+    return isinstance(segments, list) and any(
+        isinstance(s, dict) and s.get("speaker") is not None for s in segments
+    )
+
+
+# --- names ---------------------------------------------------------------------------------------------------
+
+_SUFFIX = {"jr", "sr", "ii", "iii", "iv"}
+
+
+def _tokens(name: str) -> list[str]:
+    return [t for t in re.findall(r"[a-z']+", name.lower()) if t not in _SUFFIX]
+
+
+def name_key(name: str) -> str:
+    """'Dr. Jane Q. Smith Jr.' -> 'jane smith': first and last token, for matching rosters."""
+    toks = [
+        t
+        for t in _tokens(name)
+        if t not in {"dr", "mr", "mrs", "ms", "mayor", "councilor", "councilman"}
+    ]
+    return f"{toks[0]} {toks[-1]}" if len(toks) >= 2 else ""
+
+
+def short_name(name: str) -> str:
+    """'Portia Clark' -> 'Portia C.'; one word stays as it is. Private residents are shown only this way."""
+    words = [
+        w
+        for w in re.split(r"\s+", name.strip())
+        if w and w.lower().strip(".") not in _SUFFIX
+    ]
+    words = [
+        w for w in words if w.lower().strip(".") not in {"dr", "mr", "mrs", "ms"}
+    ] or words
+    if len(words) < 2:
+        return words[0].title() if words else ""
+    return f"{words[0].title()} {words[-1][0].upper()}."
+
+
+def speaker_name_map(speaker_names: Any) -> dict[int, str]:
+    """``speaker_names`` JSON -> {speaker number: name}; entries without a usable name are left out."""
+    out: dict[int, str] = {}
+    if not isinstance(speaker_names, dict):
+        return out
+    for key, val in speaker_names.items():
+        name = val.get("name") if isinstance(val, dict) else None
+        if str(key).isdigit() and isinstance(name, str) and name.strip():
+            out[int(key)] = _clean(name)
+    return out
+
+
+# --- role rules ----------------------------------------------------------------------------------------------
+
+_RESIDENCE = re.compile(
+    r"\b(i live (at|on|in|near)|i reside|i'm a resident|i am a resident|resident of|live at|"
+    r"my address is|\d{1,5}\s+[a-z]+(?:\s+[a-z]+)?\s+(street|st|road|rd|avenue|ave|drive|dr|lane|ln|court|ct|"
+    r"boulevard|blvd|circle|way|place)\b)",
+    re.IGNORECASE,
+)
+_INTRO = re.compile(r"\b(my name is|name is|i'm|i am|this is)\b", re.IGNORECASE)
+_CUE = re.compile(
+    r"\b(the floor is yours|state your name|come (up|forward)|to the podium|have (two|three|2|3|five|5) minutes|"
+    r"next speaker|next up)\b",
+    re.IGNORECASE,
+)
+#: A resident speaks a few times; a speaker with more turns is a member, chair or staff, whatever cue came before.
+MAX_PUBLIC_TURNS = 12
+_PUBLIC_CONTEXT = re.compile(
+    r"\b(public comment|public hearing|citizen|citizens' comments|open the floor|comments?)\b",
+    re.IGNORECASE,
+)
+
+
+def is_self_introduction_resident(text: str) -> bool:
+    """A self-introduction with a residence: "My name is ... I live at ..." or a street address."""
+    return bool(_RESIDENCE.search(text)) and bool(
+        _INTRO.search(text) or re.search(r"\d{1,5}\s+\w+", text)
+    )
+
+
+def apply_role_rules(
+    turns: list[RawTurn],
+    names: dict[int, str],
+    official_keys: set[str],
+    flagged_official_keys: set[str],
+) -> tuple[dict[int, str], dict[int, str]]:
+    """Roles by code: returns ({speaker: role}, {speaker: the rule that decided it}). Speakers no rule decides are
+    absent. An official is never reset to public by a later rule."""
+    roles: dict[int, str] = {}
+    basis: dict[int, str] = {}
+    for sp, nm in names.items():
+        key = name_key(nm)
+        if key and key in flagged_official_keys:
+            roles[sp], basis[sp] = "official", "comment_speaker.is_official"
+        elif key and key in official_keys:
+            roles[sp], basis[sp] = "official", "contact_official"
+    # a resident introduces themself with a residence in their first few turns
+    first: dict[int, list[str]] = {}
+    counts: dict[int, int] = {}
+    for t in turns:
+        counts[t.speaker] = counts.get(t.speaker, 0) + 1
+    for t in turns:
+        if len(first.setdefault(t.speaker, [])) < 3:
+            first[t.speaker].append(t.text)
+    for sp, texts in first.items():
+        if (
+            sp not in roles
+            and counts[sp] <= MAX_PUBLIC_TURNS
+            and any(is_self_introduction_resident(x) for x in texts)
+        ):
+            roles[sp], basis[sp] = "public", "self_introduction_residence"
+    # the chair's cue marks the next different speaker as public, in a public-comment stretch
+    for i, t in enumerate(turns):
+        if (
+            not _CUE.search(t.text)
+            or roles.get(t.speaker) == "public"
+            or counts[t.speaker] <= 2
+        ):
+            continue
+        window = " ".join(x.text for x in turns[max(0, i - 6) : i + 1])
+        if not _PUBLIC_CONTEXT.search(window):
+            continue
+        for nxt in turns[i + 1 : i + 3]:
+            if nxt.speaker != t.speaker:
+                if nxt.speaker not in roles and counts[nxt.speaker] <= MAX_PUBLIC_TURNS:
+                    roles[nxt.speaker], basis[nxt.speaker] = "public", "chair_cue"
+                break
+    return roles, basis
+
+
+# --- the Haiku call for what the rules left unknown ----------------------------------------------------------
+
+ROLE_SYSTEM = (
+    "You label the speakers of a US local-government meeting transcript by what they did in the meeting. For each "
+    "speaker label, answer one role: official (an elected or appointed member of the body, or its presiding officer), "
+    "staff (an employee presenting or answering for the government: clerk, manager, attorney, department head), "
+    "public (a resident, business owner or other outsider speaking in public comment or as an invited guest) or "
+    "unknown (the lines don't show it). Judge from the lines given and how often the label speaks: a label that speaks all through the meeting, moves, seconds, votes or discusses agenda items is a member or staff, and a member introducing themselves by occupation at the start is still a member; public speakers speak a few times, usually after being called on. Never infer a person's health, religion, "
+    "race, ethnicity, immigration status, age, family or any other personal trait. Reply with one JSON object, "
+    "label to role, and nothing else."
+)
+
+
+def sample_turns(mine: list[RawTurn]) -> list[RawTurn]:
+    """The first lines and a few spread over the rest: a member's opening introduction can look like a resident's."""
+    if len(mine) <= ROLE_LINES_PER_LABEL:
+        return mine
+    head, rest = mine[:3], mine[3:]
+    step = max(len(rest) // 3, 1)
+    return head + rest[step - 1 :: step][:3]
+
+
+def role_prompt(turns: list[RawTurn], labels: list[int], names: dict[int, str]) -> str:
+    """Each unknown label's turn count and sampled lines (names given by the transcript included), by label id."""
+    lines: list[str] = []
+    for sp in labels:
+        mine = [t for t in turns if t.speaker == sp]
+        shown = names.get(sp)
+        lines.append(
+            f"op:S{sp}: {len(mine)} turns in the meeting"
+            + (f", introduced as {shown}" if shown else "")
+        )
+        lines.extend(
+            f"  - [{t.start}s] {t.text[:ROLE_CHARS_PER_LINE]}"
+            for t in sample_turns(mine)
+        )
+    return "Speakers:\n" + "\n".join(lines) + "\n\nReturn the JSON object."
+
+
+def parse_roles(text: str, labels: list[int]) -> dict[int, str]:
+    """The model's JSON reply -> {speaker: role}, for asked labels only and valid roles only."""
+    m = re.search(r"\{.*\}", text, re.DOTALL)
+    if not m:
+        return {}
+    try:
+        data = json.loads(m.group(0))
+    except ValueError:
+        return {}
+    out: dict[int, str] = {}
+    for key, val in data.items() if isinstance(data, dict) else []:
+        num = re.sub(r"\D", "", str(key))
+        role = str(val).strip().lower()
+        if num.isdigit() and int(num) in labels and role in ROLES:
+            out[int(num)] = role
+    return out
+
+
+def estimate_role_usd(model: str, prompt: str) -> float:
+    """The most one role call can cost: the prompt at about 3 characters a token, the output at its cap."""
+    from llm.claude import meeting_pass2 as p2
+
+    return p2.estimate_usd(
+        model, len(ROLE_SYSTEM + prompt) // 3 + 50, output_tokens=ROLE_MAX_OUTPUT_TOKENS
+    )
+
+
+def ask_roles(
+    turns: list[RawTurn],
+    labels: list[int],
+    names: dict[int, str],
+    *,
+    model: str = HAIKU_MODEL,
+    client: Any = None,
+) -> tuple[dict[int, str], float]:
+    """One Haiku call (``llm.claude.text_client.call_claude_text``): returns the roles and the call's cost."""
+    from llm.claude import meeting_pass2 as p2
+    from llm.claude.text_client import call_claude_text
+
+    prompt = role_prompt(turns, labels, names)
+    result = call_claude_text(
+        model=model,
+        system=ROLE_SYSTEM,
+        user_text=prompt,
+        max_tokens=ROLE_MAX_OUTPUT_TOKENS,
+        effort="low",
+        client=client,
+    )
+    rate_in, rate_out = p2.rates(model, "interactive")
+    cost = (
+        (result.input_tokens or 0) * rate_in + (result.output_tokens or 0) * rate_out
+    ) / 1e6
+    return parse_roles(result.text, labels), round(cost, 5)
+
+
+# --- one meeting ---------------------------------------------------------------------------------------------
+
+
+def build_meeting(
+    video_id: str,
+    segments: list[dict[str, Any]],
+    speaker_names: Any,
+    official_keys: set[str],
+    flagged_official_keys: set[str],
+    *,
+    budget_usd: float | None = None,
+    use_model: bool = True,
+    client: Any = None,
+) -> MeetingTurns:
+    """Turns, roles and names for one meeting. The Haiku call is skipped (labels stay unknown) when every label has a
+    role, when ``use_model`` is False, or when its worst case would pass ``budget_usd``."""
+    turns = merge_segments(segments)
+    raw_names = speaker_name_map(speaker_names)
+    roles, basis = apply_role_rules(
+        turns, raw_names, official_keys, flagged_official_keys
+    )
+    present = sorted({t.speaker for t in turns})
+    unknown = [sp for sp in present if sp not in roles]
+    meeting = MeetingTurns(video_id, turns, roles, {}, basis)
+    if unknown and use_model:
+        prompt = role_prompt(turns, unknown, raw_names)
+        worst = estimate_role_usd(HAIKU_MODEL, prompt)
+        if budget_usd is not None and worst > budget_usd:
+            logger.warning(
+                "{}: role call worst case ${:.4f} passes the ${:.4f} left; labels stay unknown",
+                video_id,
+                worst,
+                budget_usd,
+            )
+        else:
+            got, cost = ask_roles(turns, unknown, raw_names, client=client)
+            meeting.role_cost_usd, meeting.role_model_called = cost, True
+            for sp, r in got.items():
+                roles[sp], basis[sp] = r, "haiku"
+    for sp in present:
+        roles.setdefault(sp, "unknown")
+        nm = raw_names.get(sp)
+        if nm:  # officials keep the full name; everyone else is "First L."
+            meeting.names[sp] = nm if roles[sp] == "official" else short_name(nm)
+    return meeting
+
+
+def write_turns(meeting: MeetingTurns, out_dir: Path, stamp: str) -> Path:
+    d = out_dir / meeting.video_id
+    d.mkdir(parents=True, exist_ok=True)
+    path = d / f"turns-{SOURCE_NAME}-{stamp}.txt"
+    path.write_text("\n".join(meeting.lines()) + "\n", encoding="utf-8")
+    if meeting.role_cost_usd:
+        # a settled Claude call whose Pass 2 report isn't written yet: audio_extract.pending_on_disk counts paid_usd
+        (d / f"roles-{SOURCE_NAME}-{stamp}-pending.json").write_text(
+            json.dumps(
+                {
+                    "paid_usd": meeting.role_cost_usd,
+                    "model": HAIKU_MODEL,
+                    "requests": 0,
+                    "role_call": True,
+                }
+            )
+        )
+    return path
+
+
+def role_stats_path(out_dir: Path, video_id: str, stamp: str) -> Path:
+    return out_dir / video_id / f"roles-{SOURCE_NAME}-{stamp}.json"
+
+
+# --- database ------------------------------------------------------------------------------------------------
+
+
+def fetch_meeting_inputs(
+    meeting_ids: list[str], database_url: str | None = None
+) -> dict[str, dict[str, Any]]:
+    """Read-only: per OpenPublica meeting id, its segments, speaker_names, official name keys and flagged names."""
+    import psycopg2
+    from psycopg2.extras import RealDictCursor
+
+    from llm.gemini.analyze_backlog import _resolve_database_url
+
+    out: dict[str, dict[str, Any]] = {}
+    conn = psycopg2.connect(_resolve_database_url(database_url))
+    try:
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute(
+                "SELECT meeting_id, raw -> 'segments' AS segments, speaker_names "
+                "FROM bronze.bronze_openpublica_transcript WHERE meeting_id = ANY(%s)",
+                [meeting_ids],
+            )
+            for r in cur.fetchall():
+                out[r["meeting_id"]] = {
+                    "segments": r["segments"],
+                    "speaker_names": r["speaker_names"],
+                    "official_keys": set(),
+                    "flagged": set(),
+                }
+            cur.execute(
+                "SELECT meeting_id, jurisdiction_name, state_code FROM gold.meeting_openpublica WHERE meeting_id = ANY(%s)",
+                [meeting_ids],
+            )
+            places = {r["meeting_id"]: r for r in cur.fetchall()}
+            cur.execute(
+                "SELECT meeting_id, speaker_name FROM bronze.bronze_openpublica_comment_speaker "
+                "WHERE is_official AND meeting_id = ANY(%s)",
+                [meeting_ids],
+            )
+            for r in cur.fetchall():
+                if r["meeting_id"] in out and name_key(r["speaker_name"] or ""):
+                    out[r["meeting_id"]]["flagged"].add(name_key(r["speaker_name"]))
+            by_place: dict[tuple[str, str], set[str]] = {}
+            for mid, p in places.items():
+                if mid not in out or not p["jurisdiction_name"]:
+                    continue
+                key = (p["jurisdiction_name"], p["state_code"])
+                if key not in by_place:
+                    cur.execute(
+                        "SELECT full_name FROM gold.contact_official WHERE state_code = %s AND jurisdiction ILIKE %s",
+                        [p["state_code"], p["jurisdiction_name"] + "%"],
+                    )
+                    by_place[key] = {
+                        name_key(x["full_name"] or "") for x in cur.fetchall()
+                    } - {""}
+                out[mid]["official_keys"] = by_place[key]
+    finally:
+        conn.close()
+    return out
+
+
+# --- CLI -----------------------------------------------------------------------------------------------------
+
+
+def openpublica_id(video_id: str) -> str:
+    return (
+        video_id.split(":", 1)[1] if video_id.startswith("openpublica:") else video_id
+    )
+
+
+def run(
+    meetings: list[dict[str, Any]],
+    out_dir: Path,
+    *,
+    database_url: str | None = None,
+    budget_usd: float | None = None,
+    use_model: bool = True,
+) -> list[dict[str, Any]]:
+    """Write a turn file for each meeting with speaker segments; the rows say which was written and what it cost."""
+    ids = [openpublica_id(m["video_id"]) for m in meetings]
+    inputs = fetch_meeting_inputs(ids, database_url)
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    rows: list[dict[str, Any]] = []
+    left = budget_usd
+    for m in meetings:
+        vid = m["video_id"]
+        data = inputs.get(openpublica_id(vid))
+        if not data or not has_speakers(data["segments"]):
+            logger.info("{}: no speaker segments", vid)
+            rows.append(
+                {"video_id": vid, "status": "no_speaker_segments", "cost_usd": 0.0}
+            )
+            continue
+        meeting = build_meeting(
+            vid,
+            data["segments"],
+            data["speaker_names"],
+            data["official_keys"],
+            data["flagged"],
+            budget_usd=left,
+            use_model=use_model,
+        )
+        path = write_turns(meeting, out_dir, stamp)
+        if left is not None:
+            left -= meeting.role_cost_usd
+        row = {
+            "video_id": vid,
+            "status": "written",
+            "turns_file": str(path),
+            "turns": len(meeting.turns),
+            "speakers": len(meeting.roles),
+            "role_mix_turns": meeting.role_mix(),
+            "role_basis": {f"op:S{k}": v for k, v in meeting.role_basis.items()},
+            "role_model_called": meeting.role_model_called,
+            "cost_usd": meeting.role_cost_usd,
+        }
+        role_stats_path(out_dir, vid, stamp).write_text(json.dumps(row, indent=1))
+        rows.append(row)
+        logger.success(
+            "{}: {} turns, roles {}, ${:.5f}",
+            vid,
+            row["turns"],
+            row["role_mix_turns"],
+            row["cost_usd"],
+        )
+    return rows
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(
+        prog="python -m llm.openpublica.turns", description=__doc__.splitlines()[0]
+    )
+    ap.add_argument(
+        "--meetings",
+        required=True,
+        help='JSON list of {"video_id": "openpublica:<id>", ...}',
+    )
+    ap.add_argument(
+        "--out-dir", required=True, help="the batch cache, data/cache/gemini_audio"
+    )
+    ap.add_argument(
+        "--cap-usd",
+        type=float,
+        default=None,
+        help="most the Haiku role calls may cost together",
+    )
+    ap.add_argument(
+        "--no-model",
+        action="store_true",
+        help="rules only: no Haiku call, labels left unknown stay unknown",
+    )
+    ap.add_argument("--database-url", default=None)
+    ns = ap.parse_args(argv)
+    meetings = json.loads(Path(ns.meetings).read_text())
+    rows = run(
+        [m if isinstance(m, dict) else {"video_id": m} for m in meetings],
+        Path(ns.out_dir),
+        database_url=ns.database_url,
+        budget_usd=ns.cap_usd,
+        use_model=not ns.no_model,
+    )
+    print(json.dumps(rows, indent=1))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
