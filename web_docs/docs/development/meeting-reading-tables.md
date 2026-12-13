@@ -371,6 +371,40 @@ python -m llm.gemini.audio_extract batch --meetings m.json --out progress.json -
   surname, or by a bare title, are left to Haiku. The known-answer test (#3410, PR #3411) is the reference for how close the
   role mix lands to a Gemini read.
 
+## Failures and cost by key tier in the Gemini meeting read (#3412)
+
+`python -m llm.gemini.audio_extract batch` loads `.env` (the working directory's, then the main checkout's), so a
+`GEMINI_API_KEY_n` and its `GEMINI_KEY_TIER_n` there are found. A key named by `--key` that is not set stops the batch
+before any meeting is read (exit 2); no meeting is marked failed.
+
+**Every Gemini failure has a class** (`llm.gemini.failures`), written to the progress row (`failure_class`), the log line
+and the `llm_calls` row (`error_type`):
+
+| Class | What it is | What the batch does |
+|---|---|---|
+| `free_daily_quota` | 429 naming a per-day or free-tier quota (read by `llm.gemini.keys.classify_failure`, #3127) | sets the key aside until midnight Pacific and switches to the next free key; with none left, stops with `free quota used; resumes after <time>` (exit 3), unless `--allow-paid-keys` goes on with a paid key. The meeting is not marked failed |
+| `per_minute_quota` | 429 naming only a per-minute quota | waits 30 s and retries the same key, up to 4 times |
+| `unavailable` | HTTP 5xx, or an interaction that ended `failed` with `UNAVAILABLE` (not billed) | retries up to 3 times, waiting 10, 30 and 90 s, then skips the meeting |
+| `refused` | any other 4xx | skips the meeting |
+| `no_key` | the key is not in the environment | stops the batch |
+| `media` | the recording could not be downloaded, cut or uploaded | skips the meeting |
+
+**Cost is logged by tier.** A call on a key tagged `free` is billed $0 though it has a list price; a call on a paid or
+untagged key, and every Claude call, is billed at list price.
+
+- Each progress row carries `api_key_name`, `api_key_tier`, `list_usd` and `billed_usd`. `cost_usd` is kept as an alias of
+  `list_usd` for old readers.
+- Each `llm_calls` row (and `bronze.bronze_llm_call`, which gains `list_usd` and `billed_usd`) carries the same two
+  figures, so the dollars are stored, not derived in dbt. A call with no sourced price has `null`, never a guess.
+- `--cap-usd` counts **billed** dollars only: on a free key a slice's worst case adds nothing to it, and a saved Gemini
+  reply is stamped with its key tier so `spent_on_disk` skips a free one. A reply saved before #3412 has no tier and
+  still counts at list price.
+- `--cap-free-requests` (default 500, the free tier's daily requests, `GEMINI_FREE_DAILY_REQUESTS` overrides it) bounds
+  requests on free keys in one batch run; at the cap the batch stops like a used daily quota.
+- The summary printed at the end of a batch has `billed_usd`, `list_usd`, `free_requests`, `failures` (by class) and
+  `stopped` (the stop line, if any). `python -m llm.usage.report` shows `cost_usd` (list), `billed_usd` and
+  `free_call_count` side by side.
+
 ## Free gate before the paid read (#3099)
 
 `python -m llm.gemini.audio_extract gate --meetings <ids.json> --out <rows.json>` scores each meeting for free from the

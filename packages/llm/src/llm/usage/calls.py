@@ -229,6 +229,21 @@ def append_row(prefix: str, row: dict[str, Any], *, when: datetime | None = None
         return None
 
 
+def _list_usd(
+    provider: str, model: str, api_mode: str | None, used: LLMCallUsage, when: datetime
+) -> float | None:
+    """The call's list price from ``prices.yaml``, or ``None`` when there is no sourced price or token count."""
+    try:
+        from llm.usage.prices import call_cost_usd, load_prices
+
+        return call_cost_usd(
+            {"model": model, "api_mode": api_mode or "interactive", "called_at": when.isoformat(), **asdict(used)},
+            load_prices(),
+        )
+    except Exception:  # noqa: BLE001 - a missing price file must never break usage logging
+        return None
+
+
 def record_llm_call(
     *,
     provider: str,
@@ -238,13 +253,24 @@ def record_llm_call(
     error_type: str | None = None,
     api_mode: str | None = None,
     called_at: datetime | None = None,
+    list_usd: float | None = None,
+    billed_usd: float | None = None,
     **labels: Any,
 ) -> dict[str, Any]:
-    """Write one call's row and return it. Labels given here win over the context."""
+    """Write one call's row and return it. Labels given here win over the context.
+
+    ``list_usd`` is what the call costs at list price and ``billed_usd`` what is billed: 0 on a free-tier Gemini key,
+    the list price otherwise (#3412). Either may be given; left out, the list price is worked out from the tokens
+    and ``prices.yaml`` (``None`` when unpriced, never guessed) and the billed one from ``api_key_tier``."""
     context = current_context()
     context.update({k: str(v) for k, v in labels.items() if k in CONTEXT_LABELS and v})
     when = called_at or datetime.now(UTC)
     used = usage or LLMCallUsage()
+    tier = context.get("api_key_tier")
+    if list_usd is None and is_ok:
+        list_usd = _list_usd(provider, model, api_mode or context.get("api_mode"), used, when)
+    if billed_usd is None and list_usd is not None:
+        billed_usd = 0.0 if provider == "gemini" and tier == "free" else list_usd
     row: dict[str, Any] = {
         "llm_call_id": str(uuid.uuid4()),
         "called_at": when.isoformat(),
@@ -257,7 +283,9 @@ def record_llm_call(
         "run_id": run_id(),
         # Which key paid for the call (name and tier only, never the value; #3127).
         "api_key_name": context.get("api_key_name"),
-        "api_key_tier": context.get("api_key_tier"),
+        "api_key_tier": tier,
+        "list_usd": list_usd,
+        "billed_usd": billed_usd,
         **{name: getattr(used, name) for name in TOKEN_COLUMNS},
         "latency_seconds": (
             round(used.latency_seconds, 3) if used.latency_seconds is not None else None
