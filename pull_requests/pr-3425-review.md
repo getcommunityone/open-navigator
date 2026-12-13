@@ -5,7 +5,7 @@ title: "feat(mcp): meeting lookup asks one Google link per topic (#3424)"
 author: jcbowyer
 reviewed_at: 2026-12-13
 reviewer: github-actions
-head_sha: e6dc0b41e85952778da1ced52b5e2ff990a0c6b7
+head_sha: 91647d26521c83f5d7db6e075f44305680184ee7
 verdict: approve
 ---
 
@@ -25,11 +25,12 @@ Automated review (#648) for PR #3425 on `feat/3424-meeting-lookup-per-topic`. He
 - `packages/ingestion/tests/fixtures/meeting_lookup/topic_paste_al_health.txt`
 - `packages/ingestion/tests/test_meeting_lookup.py`
 - `packages/mcp-server/src/navigator_mcp/meeting_lookup_admin.py`
+- `pull_requests/pr-3425-review.md`
 - `web_docs/docs/development/meeting-lookup-paste.md`
 
 ## CI Status
 
-See the PR checks on `e6dc0b41e859`.
+See the PR checks on `91647d26521c`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
