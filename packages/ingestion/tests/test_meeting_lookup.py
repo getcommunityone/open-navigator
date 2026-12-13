@@ -304,3 +304,141 @@ def test_threaded_matching_runs_in_parallel_workers():
     assert all(
         r["status"] == "error" for r in seen
     )  # failures are reported, never raised into the pool
+
+
+# ---- one link per topic (#3424) ----
+SUBS = [
+    ("health", "health.a", "do a"),
+    ("health", "health.b", "do b"),
+    ("jobs", "jobs.a", "do c"),
+]
+
+
+def test_topic_prompt_lists_numbered_questions():
+    p = pairs.build_topic_prompt("AL", ["whether to do a", "whether to do b"])
+    assert p.startswith(
+        "For each question below, the top 5 local government meetings in 2026 in Alabama"
+    )
+    assert "Q<n> | place | body | date (YYYY-MM-DD) | link" in p
+    assert p.endswith("Q1: whether to do a. Q2: whether to do b.")
+
+
+def test_topic_units_one_per_topic_and_answered_skipped():
+    units = pairs.topic_units(SUBS, ["AL", "AK"])
+    assert [(u.state_code, u.topic) for u in units] == [
+        ("AL", "health"),
+        ("AL", "jobs"),
+        ("AK", "health"),
+        ("AK", "jobs"),
+    ]
+    assert [s for s, _ in units[0].questions] == ["health.a", "health.b"]
+    # a topic answer, or per-question answers covering every question, count as answered
+    nxt = pairs.next_units(
+        units, {("AL", "topic:health"), ("AK", "health.a"), ("AK", "health.b")}, 5
+    )
+    assert [(u.state_code, u.topic) for u in nxt] == [("AL", "jobs"), ("AK", "jobs")]
+    # one of two per-question answers is not enough
+    assert len(pairs.next_units(units, {("AL", "health.a")}, 5)) == 4
+
+
+def test_parse_topic_paste_reads_q_column_and_keeps_prose():
+    r = parse_answer((FIX / "topic_paste_al_health.txt").read_text())
+    got = [(m.q, m.place_text, m.body_text) for m in r.mentions]
+    assert got == [
+        (1, "Montgomery", "City Council"),
+        (1, "Montgomery", "County Commission"),
+        (2, "Autauga County", "County Commission"),
+        (None, "Montgomery", "City Council"),  # prose bullet: no Q number
+        (3, "Nowhere", "Town Council"),
+    ]
+    assert r.mentions[1].link == "https://example.org/b"
+    assert r.unparsed == ["Here are the meetings I found:"]
+
+
+def test_old_four_field_lines_have_no_q():
+    (m,) = parse_answer("Montgomery | County Commission | 2026-12-01 | x").mentions
+    assert m.q is None and m.place_text == "Montgomery"
+
+
+def test_mention_slugs_map_q_numbers():
+    r = parse_answer((FIX / "topic_paste_al_health.txt").read_text())
+    t = assistant.resolve_target("AL", None, "health", SUBS)
+    assert t["answer_slug"] == "topic:health"
+    # Q3 is outside the two questions, the prose line has no Q: stored with no question
+    assert assistant.mention_slugs(t, r.mentions) == [
+        "health.a",
+        "health.a",
+        "health.b",
+        None,
+        None,
+    ]
+    one = assistant.resolve_target("AL", None, "jobs", SUBS)
+    assert assistant.mention_slugs(
+        one, parse_answer("Montgomery | City Council | 2026-11-03 | x").mentions
+    ) == ["jobs.a"]
+    q = assistant.resolve_target("AL", "health.b", None, SUBS)
+    assert (
+        q["topic"] is None
+        and assistant.mention_slugs(q, r.mentions) == ["health.b"] * 5
+    )
+    assert "error" in assistant.resolve_target("AL", None, "nope", SUBS)
+
+
+def test_submit_topic_stores_slug_per_meeting():
+    conn, ex = _Conn(), _Inline()
+    text = (FIX / "topic_paste_al_health.txt").read_text()
+    out = assistant.submit(
+        conn, "al", None, text, topic="health", executor=ex, subquestions=SUBS
+    )
+    assert out["mentions_parsed"] == 5 and out["no_question"] == 2 and len(ex.jobs) == 1
+    ans = next(
+        p for s, p in conn.log if "INSERT INTO bronze.bronze_meeting_lookup_answer" in s
+    )
+    assert ans[1] == "topic:health" and ans[5] == "health" and ans[3] == text
+    rows = [
+        p
+        for s, p in conn.log
+        if "INSERT INTO bronze.bronze_meeting_lookup_meeting" in s
+    ]
+    assert [p[-1] for p in rows] == ["health.a", "health.a", "health.b", None, None]
+
+
+def test_next_units_returns_items_and_skips_answered():
+    class Cur(_Cur):
+        def execute(self, sql, params=None):
+            self.rows = [("AL", "topic:health")]
+
+        def fetchall(self):
+            return self.rows
+
+    class C(_Conn):
+        def cursor(self):
+            return Cur(self.log)
+
+    units = pairs.topic_units(SUBS, ["AL"])
+    out = assistant.next_units(C(), count=5, units=units)
+    (item,) = out["items"]
+    assert item["topic"] == "jobs" and item["questions"] == [
+        {"q": "Q1", "slug": "jobs.a", "question": "whether to do c"}
+    ]
+    assert (
+        item["google_url"].startswith("https://www.google.com/search?udm=50&q=")
+        and out["left"] == 0
+    )
+
+
+def test_summarise_groups_by_row_slug():
+    base = {
+        "already_read": False,
+        "place_text": "a",
+        "body_text": None,
+        "date_text": None,
+        "link": None,
+        "match_basis": "x",
+    }
+    rows = [
+        {**base, "proposition_slug": "health.a", "video_id": "v1"},
+        {**base, "proposition_slug": "health.b", "video_id": None},
+    ]
+    q = assistant.summarise("AL", rows)["questions"]
+    assert q["health.a"]["matched"] == 1 and q["health.b"]["found"] == 1

@@ -1,7 +1,8 @@
 """Parse a pasted Google AI Mode answer into meeting mentions, by code rules only (#3422).
 
 Two shapes are read:
-  * the asked-for lines ``place | body | date (YYYY-MM-DD) | link``;
+  * the asked-for lines ``Q<n> | place | body | date (YYYY-MM-DD) | link`` (the ``Q<n> |`` is optional: the older
+    per-question form has only ``place | body | date | link``);
   * free prose bullets such as ``Montgomery City Council & County Commission Meetings (October-December 2026): ...``
     (a place, one or more bodies, a date or month range; a full date or month later in the bullet that sits next to
     a body names that body's meeting).
@@ -89,6 +90,7 @@ class Mention:
     date_text: str | None
     link: str | None
     source_line: str
+    q: int | None = None  # the Q<n> a per-topic line starts with, else None
 
     @property
     def is_range(self) -> bool:
@@ -140,8 +142,22 @@ def _link(s: str) -> str | None:
     return (m.group(1) if m.re.groups else m.group(0)) if m else None
 
 
+_Q_CELL = re.compile(r"^\W*Q(\d{1,2})\W*$", re.IGNORECASE)
+_Q_PREFIX = re.compile(r"^\W*Q(\d{1,2})\s*[:.)\-]\s*(?=\S)", re.IGNORECASE)
+
+
+def _split_q(cells: list[str]) -> tuple[int | None, list[str]]:
+    """``Q2 | place | ...`` or ``Q2: place | ...``: the question number and the cells after it."""
+    if m := _Q_CELL.match(cells[0]):
+        return int(m[1]), cells[1:]
+    if m := _Q_PREFIX.match(cells[0]):
+        return int(m[1]), [cells[0][m.end() :], *cells[1:]]
+    return None, cells
+
+
 def _parse_pipe(line: str) -> Mention | None:
     cells = [c.strip() for c in line.strip().strip("|").split("|")]
+    q, cells = _split_q(cells)
     if len(cells) < 3:
         return None
     place = _clean(re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", cells[0]))
@@ -157,6 +173,7 @@ def _parse_pipe(line: str) -> Mention | None:
         _clean(cells[2]),
         _link(" ".join(cells[3:])),
         line.strip(),
+        q,
     )
 
 
@@ -186,6 +203,9 @@ def _body_date(body: str, rest: str) -> tuple[date | None, date | None, str | No
 
 
 def _parse_prose(line: str) -> list[Mention]:
+    q = None
+    if m := _Q_PREFIX.match(line):
+        q, line = int(m[1]), line[m.end() :]
     text = _BULLET.sub("", line.strip())
     head, _, rest = text.partition(":")
     if not rest:
@@ -219,7 +239,14 @@ def _parse_prose(line: str) -> list[Mention]:
             d_from, d_to, d_text = h_from, h_to, h_text
         out.append(
             Mention(
-                place, _clean(body), d_from, d_to, d_text, _link(text), line.strip()
+                place,
+                _clean(body),
+                d_from,
+                d_to,
+                d_text,
+                _link(text),
+                line.strip(),
+                q,
             )
         )
     return out

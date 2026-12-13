@@ -78,11 +78,22 @@ def question_text(verb_phrase: str) -> str:
 
 
 def build_prompt(state_code: str, question: str) -> str:
-    """Short on purpose: the owner pastes from a phone. Five fixed-format lines, nothing else."""
+    """One question (the #3422 per-question form, kept for answers already stored)."""
     state = STATE_NAMES[state_code.upper()]
     return (
         f"Top 5 local government meetings in 2026 in {state} where residents argued {question}. "
         "Answer ONLY as 5 lines: place | body | date (YYYY-MM-DD) | link. No other text."
+    )
+
+
+def build_topic_prompt(state_code: str, questions: list[str]) -> str:
+    """One topic: short on purpose, the owner pastes from a phone. Lines only, each led by its Q number."""
+    state = STATE_NAMES[state_code.upper()]
+    numbered = " ".join(f"Q{i}: {q}." for i, q in enumerate(questions, start=1))
+    return (
+        f"For each question below, the top 5 local government meetings in 2026 in {state} where residents argued it. "
+        "Answer ONLY as lines: Q<n> | place | body | date (YYYY-MM-DD) | link. No other text. "
+        f"{numbered}"
     )
 
 
@@ -113,3 +124,47 @@ def next_pairs(
 ) -> list[Pair]:
     """The first ``count`` pairs not yet answered."""
     return [p for p in pairs if (p.state_code, p.slug) not in answered][:count]
+
+
+@dataclass(frozen=True)
+class TopicUnit:
+    """One Google link: a state and a topic, with the topic's questions numbered Q1..Qn in order."""
+
+    state_code: str
+    topic: str
+    questions: tuple[tuple[str, str], ...]  # (slug, question text)
+
+    @property
+    def key(self) -> tuple[str, str]:
+        return (self.state_code, f"topic:{self.topic}")
+
+
+def topic_units(
+    subquestions: list[tuple[str, str, str]], states: list[str] | None = None
+) -> list[TopicUnit]:
+    """Every topic for every state (Alabama first, then by state name), its questions in list order."""
+    by_topic: dict[str, list[tuple[str, str]]] = {}
+    for topic, slug, verb in subquestions:
+        by_topic.setdefault(topic, []).append((slug, question_text(verb)))
+    codes = states or sorted(STATE_NAMES, key=lambda c: (c != "AL", STATE_NAMES[c]))
+    return [TopicUnit(c, t, tuple(qs)) for c in codes for t, qs in by_topic.items()]
+
+
+def tier1_units(states: list[str] | None = None) -> list[TopicUnit]:
+    from llm.gemini.audio_extract import tier1_subquestions
+
+    return topic_units(tier1_subquestions(), states)
+
+
+def unit_answered(unit: TopicUnit, answered: set[tuple[str, str]]) -> bool:
+    """A topic answer covers all its questions; so do per-question answers (#3422) that cover every one of them."""
+    return unit.key in answered or all(
+        (unit.state_code, slug) in answered for slug, _ in unit.questions
+    )
+
+
+def next_units(
+    units: list[TopicUnit], answered: set[tuple[str, str]], count: int
+) -> list[TopicUnit]:
+    """The first ``count`` units not yet answered."""
+    return [u for u in units if not unit_answered(u, answered)][:count]

@@ -26,8 +26,10 @@ CREATE TABLE IF NOT EXISTS bronze.bronze_meeting_lookup_answer (
     status text NOT NULL DEFAULT 'matching',
     unparsed jsonb NOT NULL DEFAULT '[]'::jsonb,
     error text,
-    matched_at timestamptz
+    matched_at timestamptz,
+    topic text
 );
+ALTER TABLE bronze.bronze_meeting_lookup_answer ADD COLUMN IF NOT EXISTS topic text;
 CREATE TABLE IF NOT EXISTS bronze.bronze_meeting_lookup_meeting (
     meeting_lookup_id bigserial PRIMARY KEY,
     answer_id bigint NOT NULL REFERENCES bronze.bronze_meeting_lookup_answer (answer_id),
@@ -43,8 +45,10 @@ CREATE TABLE IF NOT EXISTS bronze.bronze_meeting_lookup_meeting (
     event_date date,
     match_basis text NOT NULL DEFAULT 'pending',
     has_transcript boolean NOT NULL DEFAULT false,
-    already_read boolean NOT NULL DEFAULT false
+    already_read boolean NOT NULL DEFAULT false,
+    proposition_slug text
 );
+ALTER TABLE bronze.bronze_meeting_lookup_meeting ADD COLUMN IF NOT EXISTS proposition_slug text;
 CREATE INDEX IF NOT EXISTS bronze_meeting_lookup_meeting_answer_idx
     ON bronze.bronze_meeting_lookup_meeting (answer_id);
 """
@@ -110,26 +114,36 @@ def fetch_candidates(
 
 
 def insert_answer(
-    conn, state: str, slug: str, prompt: str, text: str, unparsed: list[str]
+    conn,
+    state: str,
+    slug: str,
+    prompt: str,
+    text: str,
+    unparsed: list[str],
+    topic: str | None = None,
 ) -> int:
     with conn.cursor() as cur:
         cur.execute(
             "INSERT INTO bronze.bronze_meeting_lookup_answer "
-            "(state_code, proposition_slug, prompt, pasted_text, unparsed) VALUES (%s,%s,%s,%s,%s) "
+            "(state_code, proposition_slug, prompt, pasted_text, unparsed, topic) VALUES (%s,%s,%s,%s,%s,%s) "
             "RETURNING answer_id",
-            (state.upper(), slug, prompt, text, json.dumps(unparsed)),
+            (state.upper(), slug, prompt, text, json.dumps(unparsed), topic),
         )
         return cur.fetchone()[0]
 
 
-def insert_mentions(conn, answer_id: int, mentions: list[Mention]) -> list[int]:
+def insert_mentions(
+    conn, answer_id: int, mentions: list[Mention], slugs: list[str | None] | None = None
+) -> list[int]:
+    """One row per mention; ``slugs[i]`` is the question slug of ``mentions[i]`` (None when not known)."""
     ids: list[int] = []
+    slugs = slugs or [None] * len(mentions)
     with conn.cursor() as cur:
-        for m in mentions:
+        for m, slug in zip(mentions, slugs, strict=True):
             cur.execute(
                 "INSERT INTO bronze.bronze_meeting_lookup_meeting "
-                "(answer_id, place_text, body_text, meeting_date, meeting_date_to, date_text, link) "
-                "VALUES (%s,%s,%s,%s,%s,%s,%s) RETURNING meeting_lookup_id",
+                "(answer_id, place_text, body_text, meeting_date, meeting_date_to, date_text, link, proposition_slug) "
+                "VALUES (%s,%s,%s,%s,%s,%s,%s,%s) RETURNING meeting_lookup_id",
                 (
                     answer_id,
                     m.place_text,
@@ -138,6 +152,7 @@ def insert_mentions(conn, answer_id: int, mentions: list[Mention]) -> list[int]:
                     m.date_to,
                     m.date_text,
                     m.link,
+                    slug,
                 ),
             )
             ids.append(cur.fetchone()[0])
@@ -154,21 +169,29 @@ def answer_state(conn, answer_id: int) -> str | None:
         return r[0] if r else None
 
 
-def pending_mentions(conn, answer_id: int) -> list[tuple[int, Mention]]:
+def pending_mentions(conn, answer_id: int) -> list[tuple[int, Mention, str | None]]:
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT meeting_lookup_id, place_text, body_text, meeting_date, meeting_date_to, date_text, link "
+            "SELECT meeting_lookup_id, place_text, body_text, meeting_date, meeting_date_to, date_text, link, "
+            "proposition_slug "
             "FROM bronze.bronze_meeting_lookup_meeting WHERE answer_id = %s ORDER BY meeting_lookup_id",
             (answer_id,),
         )
         return [
-            (r[0], Mention(r[1], r[2], r[3], r[4], r[5], r[6], ""))
+            (r[0], Mention(r[1], r[2], r[3], r[4], r[5], r[6], ""), r[7])
             for r in cur.fetchall()
         ]
 
 
 def write_match(
-    conn, row_id: int, answer_id: int, mention: Mention, match, *, first: bool
+    conn,
+    row_id: int,
+    answer_id: int,
+    mention: Mention,
+    match,
+    *,
+    first: bool,
+    slug: str | None = None,
 ) -> None:
     """The first result of a mention updates its pending row; further results (a range) become new rows."""
     c = match.candidate
@@ -192,7 +215,7 @@ def write_match(
             cur.execute(
                 "INSERT INTO bronze.bronze_meeting_lookup_meeting (answer_id, place_text, body_text, meeting_date, "
                 "meeting_date_to, date_text, link, jurisdiction_id, video_id, event_title, event_date, match_basis, "
-                "has_transcript, already_read) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                "has_transcript, already_read, proposition_slug) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
                 (
                     answer_id,
                     mention.place_text,
@@ -202,6 +225,7 @@ def write_match(
                     mention.date_text,
                     mention.link,
                     *vals,
+                    slug,
                 ),
             )
 

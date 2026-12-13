@@ -15,14 +15,16 @@ from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
-INSTRUCTIONS = """Meeting lookup: the top 5 local government meetings per state and question (admin, local warehouse).
+INSTRUCTIONS = """Meeting lookup: the top 5 local government meetings per state, topic and question (admin, local warehouse).
 
 The loop:
-1. meeting_lookup_next (count 5 by default): show the owner each pair's state, plain question and its google_url as a
-   link. Several at once, so the owner opens them in tabs.
-2. The owner opens a link in Google AI Mode, copies the whole answer and pastes it into the chat, in any order.
-3. meeting_lookup_submit with that pair's state_code, proposition_slug and the text exactly as pasted. It returns at
-   once with an answer_id; matching to our catalog runs in the background, and several submits can run together.
+1. meeting_lookup_next (count 5 by default): show the owner each item's state, topic, its numbered questions and its
+   google_url as a link. One link per topic (7 per state), several at once, so the owner opens them in tabs.
+2. The owner opens a link in Google AI Mode, copies the whole answer and pastes it into the chat. The owner pastes
+   each answer; paste order doesn't matter.
+3. meeting_lookup_submit with that item's state_code, topic and the text exactly as pasted. Lines read
+   `Q<n> | place | body | date | link`. It returns at once with an answer_id; matching to our catalog runs in the
+   background, and several submits can run together.
 4. meeting_lookup_status shows when matching is done; meeting_lookup_report shows each question's found, matched and
    read counts and the not-found meetings.
 5. meeting_lookup_queue writes the matched, unread meetings for a state as a meetings file. It never starts a run:
@@ -56,20 +58,19 @@ def build_server() -> MCPServer:
     @mcp.tool(annotations=READS, structured_output=True)
     def meeting_lookup_next(
         count: Annotated[
-            int, Field(ge=1, le=20, description="How many pairs to return")
+            int, Field(ge=1, le=20, description="How many topic links to return")
         ] = 5,
         state: Annotated[
             str | None,
             Field(description="Only this state (2-letter code); default Alabama first"),
         ] = None,
     ) -> dict[str, Any]:
-        """The next unanswered (state, question) pairs, each with its plain question and a Google AI Mode link."""
-        return _with_conn(assistant.next_pairs, count=count, state=state)
+        """The next unanswered (state, topic) items: one Google AI Mode link per topic, listing its questions Q1..Qn."""
+        return _with_conn(assistant.next_units, count=count, state=state)
 
     @mcp.tool(annotations=WRITES, structured_output=True)
     def meeting_lookup_submit(
         state_code: Annotated[str, Field(min_length=2, max_length=2)],
-        proposition_slug: Annotated[str, Field(min_length=1)],
         text: Annotated[
             str,
             Field(
@@ -78,9 +79,24 @@ def build_server() -> MCPServer:
                 description="Google's answer, exactly as pasted",
             ),
         ],
+        topic: Annotated[
+            str | None,
+            Field(
+                description="The topic id from meeting_lookup_next (one link per topic)"
+            ),
+        ] = None,
+        proposition_slug: Annotated[
+            str | None,
+            Field(
+                description="Only for an answer to one question (the older per-question form)"
+            ),
+        ] = None,
     ) -> dict[str, Any]:
-        """Store and parse the pasted answer now; matching runs in the background. Returns the answer_id at once."""
-        return _with_conn(assistant.submit, state_code, proposition_slug, text)
+        """Store and parse the pasted topic answer (Q<n> | place | body | date | link lines) now; matching runs in the
+        background. Returns the answer_id at once."""
+        return _with_conn(
+            assistant.submit, state_code, proposition_slug, text, topic=topic
+        )
 
     @mcp.tool(annotations=READS, structured_output=True)
     def meeting_lookup_status(
