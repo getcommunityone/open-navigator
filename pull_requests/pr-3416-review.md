@@ -1,63 +1,29 @@
 ---
 pr: 3416
-branch: fix/3412-free-cap-cost
-title: "fix(llm): meeting reads classify free-quota and server failures, switch or stop on the free cap, and log billed vs list cost (#3412)"
-author: jcbowyer
-reviewed_at: 2026-12-13
-reviewer: github-actions
-head_sha: a48243f0e87ba3a9a519c09daa288145e3068357
-verdict: approve
+issue: 3412
+verdict: approve-with-nits
 ---
 
-# PR Review: fix(llm): meeting reads classify free-quota and server failures, switch or stop on the free cap, and log billed vs list cost (#3412)
+# PR #3416 review
 
-## Summary
+Reviewed against `.claude/review-rubric.md`.
 
-Automated review (#648) for PR #3416 on `fix/3412-free-cap-cost`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+- **Issue and branch:** `fix/3412-free-cap-cost`, `Closes #3412`, the Attributes table names the epic and story; the issue has all four parts.
+- **Scans:** no secrets (key names and tiers only are logged or stored, never values), no fabricated data (a call with no sourced price gets `null`; the 500 free-request default is a documented, overridable limit), no personal data, no data deleted.
+- **Correctness (traced in the code):**
+  - Classes come from `llm.gemini.failures`: a saved `failed` interaction with `UNAVAILABLE` is `unavailable` and is retried with 10, 30, 90 s; a daily 429 sets the key aside through `keys.mark_exhausted` and `fail.next_key` picks the next free key, a paid one only with `--allow-paid-keys`.
+  - The stop for a used free quota returns exit 5 from `_transcribe` and breaks `run_batch` before a row is written, so the meeting is not marked failed and a rerun reuses its saved slices. A missing key stops before the loop (no rows written).
+  - `--cap-usd` counts billed dollars: the slice worst case, the pending reservation and `spent_on_disk` all treat a free-tier reply as 0. An older saved reply with no `api_key_tier` still counts at list price, the cautious side.
+  - The OpenPublica path (#3411) keeps working: its rows get the same fields with list equal to billed, and its tests pass.
+- **Verification:** `pytest packages/llm -q` 1,337 passed; 19 new tests cover the classes, retries, key switch, stops, caps, rows, `.env` loading and the report. `ruff check` is clean on the changed files except one finding in `usage/prices.py` that is on main.
+- **Docs:** `meeting-reading-tables.md` and `gpu-compute-decisions.md` are updated in this PR.
 
-## Scope of Change
+No blocking findings.
 
-- `packages/llm/src/llm/gemini/audio_extract.py`
-- `packages/llm/src/llm/gemini/failures.py`
-- `packages/llm/src/llm/gemini/tests/conftest.py`
-- `packages/llm/src/llm/gemini/tests/test_audio_extract.py`
-- `packages/llm/src/llm/gemini/tests/test_openpublica_audio.py`
-- `packages/llm/src/llm/usage/calls.py`
-- `packages/llm/src/llm/usage/load_bronze.py`
-- `packages/llm/src/llm/usage/report.py`
-- `packages/llm/tests/conftest.py`
-- `packages/llm/tests/test_audio_extract_failures_3412.py`
-- `web_docs/docs/development/gpu-compute-decisions.md`
-- `web_docs/docs/development/meeting-reading-tables.md`
+## Nits
 
-## CI Status
-
-See the PR checks on `a48243f0e87b`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
-
-## Findings
-
-### 🔴 Blocking (Critical)
-
-None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+- `--cap-free-requests` counts requests in one batch run, not a day across runs; the key-state file carries a key's exhaustion across runs.
+- The 500 default for the free daily limit was not re-read against the live AI Studio account.
+- `smoke` and `audio_batch` do not take part in key switching.
+- A poll that is still running at its limit is tagged `unavailable` but is not retried (it may still be billed).
+- dbt staging and cost marts do not read the new columns yet: tracked as a follow-up action-item issue.

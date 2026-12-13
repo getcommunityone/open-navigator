@@ -18,6 +18,9 @@ from llm.gemini import openpublica_audio as op
 def _keys_present(monkeypatch):
     """A batch stops before any meeting when its key is not set (#3412); these tests fake the API, not the key."""
     monkeypatch.setattr(ae, "_api_keys", lambda: [("GEMINI_API_KEY_1", "k"), ("GEMINI_API_KEY_8", "k")])
+    # a key tagged free bills nothing, so the cap tests below need the keys untagged whatever a loaded .env says
+    for n in (1, 8):
+        monkeypatch.delenv(f"GEMINI_KEY_TIER_{n}", raising=False)
 
 FIXTURE = Path(__file__).parent / "fixtures" / "tone-3s.mp3"
 HAS_FFMPEG = bool(shutil.which("ffmpeg") and shutil.which("ffprobe"))
