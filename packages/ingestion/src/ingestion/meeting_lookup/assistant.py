@@ -76,6 +76,80 @@ def next_units(
 next_pairs = next_units  # the #3422 name
 
 
+def topic_title(topic: str) -> str:
+    """'access-to-health-care' -> 'Access to health care'."""
+    return topic.replace("-", " ").capitalize()
+
+
+STEP_NEXT = (
+    "Show the owner this one link. When they paste Google's answer, call meeting_lookup_submit (state_code, text, "
+    "proposition_slug=slug); if Google found nothing, meeting_lookup_empty (state_code, proposition_slug=slug). "
+    "Then call meeting_lookup_step again."
+)
+
+
+def next_question(
+    conn: Any,
+    *,
+    state: str | None = None,
+    units: list[pairs.TopicUnit] | None = None,
+) -> dict[str, Any]:
+    """The one next unanswered question (#3438), in topic order, as a short per-question link.
+
+    Google AI Mode often refuses a whole-topic prompt, so the walk goes question by question. A question counts as
+    done when it has an answer or an empty record, or when its topic was answered as a whole.
+    """
+    universe = (
+        units
+        if units is not None
+        else pairs.tier1_units([state.upper()] if state else None)
+    )
+    answered = store.answered_pairs(conn)
+    todo = [
+        (u, i, slug, q)
+        for u in universe
+        if u.key not in answered
+        for i, (slug, q) in enumerate(u.questions, start=1)
+        if (u.state_code, slug) not in answered
+    ]
+    if not todo:
+        return {
+            "item": None,
+            "left_in_state": 0,
+            "next_step": "Every question has an answer.",
+        }
+    u, i, slug, question = todo[0]
+    prompt = pairs.build_fallback_prompt(u.state_code, question, i)
+    return {
+        "item": {
+            "state_code": u.state_code,
+            "state": pairs.STATE_NAMES[u.state_code],
+            "topic": u.topic,
+            "step": f"{topic_title(u.topic)}, {i} of {len(u.questions)}",
+            "q": f"Q{i}",
+            "slug": slug,
+            "question": question,
+            "prompt": prompt,
+            "google_url": pairs.google_url(prompt),
+        },
+        "left_in_state": sum(1 for t in todo if t[0].state_code == u.state_code),
+        "next_step": STEP_NEXT,
+    }
+
+
+def set_aside(conn: Any, answer_id: int, reason: str) -> dict[str, Any]:
+    """Mark an answer void (#3438): its rows stay, but it no longer counts as answered and its meetings leave the
+    report, the done list and the queue. Nothing is deleted."""
+    reason = (reason or "").strip()
+    if not reason:
+        return {"error": "Give a reason"}
+    if store.answer_state(conn, answer_id) is None:
+        return {"answer_id": answer_id, "error": "no such answer"}
+    store.set_status(conn, answer_id, store.VOID, f"set aside: {reason}")
+    conn.commit()
+    return {"answer_id": answer_id, "status": store.VOID}
+
+
 def match_answer(
     answer_id: int, connect: Callable[[], Any] = store.connect
 ) -> dict[str, Any]:
@@ -395,7 +469,7 @@ def status(conn: Any, answer_id: int | None = None) -> dict[str, Any]:
            count(m.*) FILTER (WHERE m.already_read) AS read
     FROM bronze.bronze_meeting_lookup_answer a
     LEFT JOIN bronze.bronze_meeting_lookup_meeting m USING (answer_id)
-    WHERE (%s::bigint IS NULL OR a.answer_id = %s)
+    WHERE (%s::bigint IS NULL OR a.answer_id = %s) AND a.status <> 'void'
     GROUP BY a.answer_id ORDER BY a.answer_id DESC LIMIT 50
     """
     rows = _rows(conn, sql, (answer_id, answer_id))
@@ -412,7 +486,7 @@ SELECT a.answer_id, a.state_code, a.proposition_slug, a.status, a.pasted_at,
        count(m.*) FILTER (WHERE m.video_id IS NOT NULL AND m.already_read) AS read
 FROM bronze.bronze_meeting_lookup_answer a
 LEFT JOIN bronze.bronze_meeting_lookup_meeting m USING (answer_id)
-WHERE (%s::text IS NULL OR a.state_code = %s)
+WHERE (%s::text IS NULL OR a.state_code = %s) AND a.status <> 'void'
 GROUP BY a.answer_id ORDER BY a.answer_id
 """
 
@@ -511,7 +585,7 @@ def report(conn: Any, state_code: str) -> dict[str, Any]:
                m.has_transcript, m.already_read, m.event_title, m.event_date
         FROM bronze.bronze_meeting_lookup_answer a
         JOIN bronze.bronze_meeting_lookup_meeting m USING (answer_id)
-        WHERE a.state_code = %s AND a.status <> 'matching' AND m.match_basis <> 'superseded' ORDER BY a.answer_id, m.meeting_lookup_id""",
+        WHERE a.state_code = %s AND a.status NOT IN ('matching', 'void') AND m.match_basis <> 'superseded' ORDER BY a.answer_id, m.meeting_lookup_id""",
         (state,),
     )
     empty = _rows(
@@ -564,7 +638,7 @@ SELECT DISTINCT ON (e.video_id) e.video_id, e.jurisdiction_name AS place, e.stat
 FROM bronze.bronze_meeting_lookup_meeting m
 JOIN bronze.bronze_meeting_lookup_answer a USING (answer_id)
 JOIN bronze.bronze_event_youtube e ON e.video_id = m.video_id
-WHERE a.state_code = %s AND m.video_id IS NOT NULL AND NOT m.already_read
+WHERE a.state_code = %s AND a.status <> 'void' AND m.video_id IS NOT NULL AND NOT m.already_read
 ORDER BY e.video_id"""
 
 # Matched meetings we hold only as transcripts (#3428): OpenPublica ids, with the recording ``audio_extract batch
@@ -576,7 +650,7 @@ SELECT DISTINCT ON (o.meeting_id) o.meeting_id, coalesce(o.jurisdiction_name, o.
 FROM bronze.bronze_meeting_lookup_meeting m
 JOIN bronze.bronze_meeting_lookup_answer a USING (answer_id)
 JOIN gold.meeting_openpublica o ON 'openpublica:' || o.meeting_id = m.video_id
-WHERE a.state_code = %s AND m.video_id LIKE 'openpublica:%%' AND NOT m.already_read
+WHERE a.state_code = %s AND a.status <> 'void' AND m.video_id LIKE 'openpublica:%%' AND NOT m.already_read
 ORDER BY o.meeting_id"""
 
 

@@ -41,7 +41,25 @@ machine, and that session starts the server ([#3432](https://github.com/getcommu
   (Remote Control on: `/remote-control`, or `/config` → "Enable Remote Control for all sessions").
 - The prompt asks for short lines, so a select-all copy from Google and a paste into the chat is enough.
 
-## The loop
+## One question at a time (the default)
+
+Google AI Mode often refuses a whole-topic prompt ("no response available", or 0 results), so the MCP walks the owner
+through short per-question links, one at a time ([#3438](https://github.com/getcommunityone/open-navigator/issues/3438)):
+
+1. `meeting_lookup_step(state=None)` returns one `item`: `step` (for example "Access to health care, 3 of 5"), `q`,
+   `slug`, `question`, `prompt` and `google_url`, plus `left_in_state`. Questions go in topic order; one is done when
+   it has an answer or an empty record, or when its whole topic was answered.
+2. The owner opens the link and pastes Google's answer. Claude files it with
+   `meeting_lookup_submit(state_code, text, proposition_slug=<slug>)`, or with
+   `meeting_lookup_empty(state_code, proposition_slug=<slug>)` when Google found none.
+3. Claude says what matched, then calls `meeting_lookup_step` again.
+
+`meeting_lookup_set_aside(answer_id, reason)` marks a test or mistaken answer `void`. Nothing is deleted: the answer
+and its meetings stay in `bronze`, but it no longer counts as answered, and its meetings leave the status list, the
+report, the done list and the queue. Answers 1 and 2 (test pastes from the first night) were set aside this way on
+2026-12-13.
+
+## The loop (whole-topic links, for tabs)
 
 1. `meeting_lookup_next(count=5, state=None)` returns up to 20 unanswered (state, topic) items, Alabama first, then
    by state. Each has `state_code`, `topic`, `questions` (`[{q: "Q1", slug, question}]`), the `prompt` and one
