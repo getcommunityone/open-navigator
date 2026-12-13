@@ -126,9 +126,9 @@ export default function FacebookMeetingsAdminPage() {
         <input
           id="fb-state"
           value={stateInput}
-          onChange={(e) => setStateInput(e.target.value)}
+          onChange={(e) => setStateInput(e.target.value.toUpperCase())}
           maxLength={2}
-          className="w-14 rounded border border-slate-300 px-2 py-1 uppercase"
+          className="w-14 rounded border border-slate-300 px-2 py-1"
         />
         <button type="submit" className="rounded border border-slate-300 px-3 py-1 hover:bg-slate-50">
           Show
