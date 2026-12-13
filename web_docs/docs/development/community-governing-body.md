@@ -88,6 +88,10 @@ On 2026-12-09, 5,361 videos filed on places with no government were re-filed thr
   channel default → the township. The Access Government archive's Callicoon videos, by title: Town of Callicoon (17),
   Town of Delaware (1), Sullivan County Legislature (2); Callicoon hamlet itself lies in the Town of Delaware. The DC
   channel → `district_of_columbia_11001` (7).
+- **Little Rock, AR (#3451, 2026-12-13):** two channels filed on the City of Little Rock are not the city's. The
+  Convention & Visitors Bureau channel (tourism shorts) moves to no place; the Little Rock School District channel, and
+  four of its videos with no channel id, move to `little_rock_school_district_0509000`. The city's own Board of
+  Directors recordings are not in the catalog yet.
 
 Per-video rows may have an empty `channel_id` when bronze holds none for the video.
 
