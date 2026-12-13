@@ -160,7 +160,9 @@ highlighted quote) are incremental too.
   incremental strategy is now `merge`, which updates a link in place: the old `delete+insert` deleted rows that
   `meeting_passage_speaker` still referenced, and the foreign key stopped the run. The test
   `assert_topic_link_place_matches_keyword_topic` (severity error) fails when any link's state or place differs from
-  `int_transcript_keyword_topic`.
+  `int_transcript_keyword_topic` or from `event_documents`. The keyword table refreshes its place from `event_documents`
+  only when it is built (`keyword_topic_sync()`), so build it before `topic_transcript_link`: on 13 December 33,291 of
+  its rows (5,680 meetings, among them Carroll County, Maryland, filed under Mississippi) were stale.
 - **The nightly build runs both (#3050, 2026-12-10).** The nightly selector (`+meeting_browse …`) doesn't reach either
   model, so they had run only by hand: the tagger re-scanned every topic on 8 December, `topic_transcript_link` was last
   built on 7 December, and 897,514 curated links (3,679 for data centers, including Birmingham's ordinance meetings)
