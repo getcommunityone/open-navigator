@@ -6,7 +6,7 @@ import { fetchTopicSurveyMap, type TopicSurveyMap } from '../api/topics'
 import QuestionMenu from '../components/stance/QuestionMenu'
 import ReadsLayerMenu from '../components/stance/ReadsLayerMenu'
 import ReadsSummary from '../components/home/ReadsSummary'
-import { activeSpoke, writeSpoke, nationalSidesKpi, parseSpoke, readsBasis, readsHeadline, readsNationalPlace, sideWordsOf, readsStance, spokeQuotes, spokeStateQuotes, withSpokeControl, type SidesKpi, type SpokeSide } from '../components/home/questionReads'
+import { sidedQuestions, activeSpoke, writeSpoke, nationalSidesKpi, parseSpoke, readsBasis, readsHeadline, readsNationalPlace, sideWordsOf, readsStance, spokeQuotes, spokeStateQuotes, withSpokeControl, type SidesKpi, type SpokeSide } from '../components/home/questionReads'
 import { layerOptions, layerPaint, layerStance, parseReadsLayer, spokePaint, resolveReadsLayer, writeReadsLayer, type LayerPaint, type ReadsLayer } from '../components/home/compareLayers'
 import type { SideWords } from '../components/home/readingKey'
 import { BOX_COLORS } from '../components/home/storyColors'
@@ -127,7 +127,8 @@ export function useQuestionReads({ topic, subject, mapState, sp, setSp }: { topi
     [setSp],
   )
   const d = scoped.data
-  const questions = d?.questions ?? []
+  // #3400: only the questions where residents took a side in this scope (all of them from an API without the field).
+  const questions = sidedQuestions(d?.questions ?? [], d?.sided_by_question, d?.default_reason === 'explicit' ? d.question : null)
   // #3195: the Compare layer, from the URL, offered only where the scope has something to draw.
   const surveyAvailable = surveyQ.data?.measure != null
   const surveyPending = askedLayer === 'survey' && surveyQ.isPending

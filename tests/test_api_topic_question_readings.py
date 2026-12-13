@@ -243,6 +243,10 @@ def test_counties_of_a_state_with_the_default_question(get) -> None:
     assert d["question_label"] == "allow a data center at the proposed location"
     assert d["sides_comparable"] is True
     assert [q["slug"] for q in d["questions"]] == SLUGS
+    # #3400: the per-scope resident-sided meetings, one entry per question (0 where residents took no side).
+    assert set(d["sided_by_question"]) == set(SLUGS)
+    assert d["sided_by_question"]["data-centers.p2-siting"] == 5
+    assert [v for k, v in d["sided_by_question"].items() if k != "data-centers.p2-siting"] == [0] * (len(SLUGS) - 1)
     assert [a["area_id"] for a in d["areas"]] == ["01073", "01001"]
     top = d["areas"][0]
     assert top["public_against"] == 2 and top["governments"] == ["Town A"]

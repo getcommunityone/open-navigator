@@ -14,6 +14,7 @@ import {
   sideWordsOf,
   nationalSidesKpi,
   sidesKpi,
+  sidedQuestions,
   withoutJevReadings,
 } from './questionReads'
 import type { TopicCaptionFacts } from '../../api/topics'
@@ -331,5 +332,27 @@ describe('the left column sides row (#3179)', () => {
     const rs = sidesKpi({ place: 'Testland', counts: national.totals, comparable: true, restrict: true })!
     expect(rs.forColor).toBe(readingColor('for', false, true))
     expect(rs.forColor).toBe(plain.againstColor)
+  })
+})
+
+describe('the Question menu lists only questions residents took a side on (#3400)', () => {
+  const qs = [{ slug: 'a' }, { slug: 'b' }, { slug: 'c' }]
+  it('drops the questions with no resident side in scope', () => {
+    expect(sidedQuestions(qs, { a: 3, b: 0, c: 1 }).map((q) => q.slug)).toEqual(['a', 'c'])
+  })
+  it('hides the menu when none has a side', () => {
+    expect(sidedQuestions(qs, { a: 0, b: 0, c: 0 })).toEqual([])
+    expect(sidedQuestions(qs, { a: 0, b: 0, c: 0 }, 'b')).toEqual([])
+  })
+  it('keeps an asked question whose link must stay valid', () => {
+    expect(sidedQuestions(qs, { a: 3, b: 0, c: 0 }, 'b').map((q) => q.slug)).toEqual(['a', 'b'])
+  })
+  it('falls back to every question from an API without the field', () => {
+    expect(sidedQuestions(qs, undefined)).toHaveLength(3)
+  })
+  it('flags a read place where no side was taken', () => {
+    expect(sidesKpi({ place: 'T', counts: { meetings_read: 4 }, comparable: true, restrict: false })?.noSide).toBe(true)
+    expect(sidesKpi({ place: 'T', counts: { meetings_read: 4, public_for: 1 }, comparable: true, restrict: false })?.noSide).toBeUndefined()
+    expect(sidesKpi({ place: 'T', counts: { meetings_read: 0 }, comparable: true, restrict: false })?.noSide).toBeUndefined()
   })
 })

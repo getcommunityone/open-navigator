@@ -50,6 +50,15 @@ The home topic map draws one question at a time, from the meetings read (#3346).
   "Alabama was divided on the question: 5 meetings Not here, 3 both, 1 Wants it here." Below 5 such meetings it says the
   count and that it is too few to say. With none it keeps the "took no side" line. The counts and the 20% line are behind
   the headline's ⓘ. The API opens on the question where the public split most (`default_reason` `most_divided`).
+- **The Question menu (#3400).** It lists only the questions where residents took a side (for, against or both) in the
+  scope (nation, state or county map), from `sided_by_question` in `GET /api/topics/{topic}/question-readings`
+  (`{slug: resident-sided meetings in scope}`). A question with none leaves the menu. With none in scope the menu doesn't
+  show, and the map keeps to the AGENTS.md topic-map rule for a topic where the public took no side (meetings shading, no
+  green or red). An explicit `?question=` with no side still opens and stays in the menu, so the link stays valid. An API
+  without the field lists every question, as before.
+- **No row of zeros (#3400).** Where meetings were read and no resident took a side on the question, the left column's
+  resident and meeting rows are one plain line, "Residents took no side on this topic in the meetings we read here.",
+  with the counts behind the ⓘ.
 
 ## Removed questions
 
