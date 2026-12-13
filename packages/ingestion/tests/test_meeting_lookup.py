@@ -542,3 +542,89 @@ def test_rematch_resets_then_queues_matching():
     assert jobs == [(assistant.match_answer, (3,))] and conn.commits == 1
     sqls = " ".join(s for s, _ in conn.log)
     assert "match_basis='pending'" in sqls and "INSERT" not in sqls
+
+
+class _QueueConn:
+    """A fake connection: the YouTube query and the OpenPublica query each return their canned rows."""
+
+    def __init__(self, youtube, openpublica):
+        self.sets = {
+            "bronze_event_youtube": youtube,
+            "meeting_openpublica": openpublica,
+        }
+
+    def cursor(self):
+        return self
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+    def execute(self, sql, params):
+        key = (
+            "meeting_openpublica"
+            if "meeting_openpublica" in sql
+            else "bronze_event_youtube"
+        )
+        self.rows = self.sets[key]
+        self.description = [(k,) for k in (self.rows[0] if self.rows else {})]
+
+    def fetchall(self):
+        return [tuple(r.values()) for r in self.rows]
+
+
+def test_queue_mixes_youtube_and_openpublica(tmp_path):
+    youtube = [
+        {
+            "video_id": "yt1",
+            "place": "Madison",
+            "state": "AL",
+            "date": date(2026, 6, 22),
+            "minutes": 90,
+            "title": "yt",
+        }
+    ]
+    op = [
+        {
+            "meeting_id": "abc",
+            "place": "Huntsville",
+            "state_code": "AL",
+            "meeting_date": "2026-11-05",
+            "openpublica_meeting_date": None,
+            "spoken_meeting_date": None,
+            "title": "Huntsville City Council Regular Meeting",
+            "duration_seconds": 3600.0,
+            "video_url": "https://archive.org/download/x/x.mp4",
+            "source_url": "https://huntsville.gov/live",
+        },
+        {  # no recording link: left out
+            "meeting_id": "nolink",
+            "place": "Pelham",
+            "state_code": "AL",
+            "meeting_date": "2026-11-05",
+            "openpublica_meeting_date": None,
+            "spoken_meeting_date": None,
+            "title": "t",
+            "duration_seconds": None,
+            "video_url": None,
+            "source_url": None,
+        },
+    ]
+    res = assistant.queue(
+        _QueueConn(youtube, op), "al", today=date(2026, 12, 12), out_dir=tmp_path
+    )
+    items = json.loads(Path(res["path"]).read_text())
+    assert (res["meetings"], res["youtube"], res["openpublica"]) == (2, 1, 1)
+    yt, opitem = items
+    assert yt["video_id"] == "yt1"
+    assert opitem["video_id"] == "openpublica:abc"
+    assert opitem["media_url"] == "https://archive.org/download/x/x.mp4"
+    assert opitem["fallback_url"] == "https://huntsville.gov/live"
+    assert (opitem["place"], opitem["state"], opitem["date"], opitem["minutes"]) == (
+        "Huntsville",
+        "AL",
+        "2026-11-05",
+        60,
+    )
