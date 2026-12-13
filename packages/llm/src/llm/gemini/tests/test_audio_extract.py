@@ -740,6 +740,7 @@ def test_smoke_counts_spend_already_on_disk_against_the_cap(tmp_path, monkeypatc
 
 def test_batch_reads_the_side_vote_ranked_list_highest_first(tmp_path, monkeypatch):
     """#3203: `batch --ranked` reads the scorer's highest scores first and drops the meetings it skips."""
+    monkeypatch.setattr(ae, "_api_keys", lambda: [("GEMINI_API_KEY_1", "k")])
     import argparse
     import json as _json
 
