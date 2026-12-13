@@ -241,6 +241,10 @@ PLANNED_SUBQUESTIONS: dict[str, list[tuple[str, str]]] = {
             "close a street to through traffic, or add speed humps or stop signs on a particular street",
         ),
         ("traffic-safety.p2-lower-speed-limit", "lower a speed limit"),
+        (
+            "traffic-safety.q-dangerous-road",
+            "add a traffic signal, crosswalk, lower speed or other safety fix at a road or intersection where people have been hurt or killed",
+        ),
     ],
     "access-to-health-care": [
         (
@@ -293,6 +297,7 @@ SIDE_LABELS: dict[str, tuple[str, str]] = {
     "traffic-safety.q-lanes": ("Change the street", "Keep the lanes and parking"),
     "traffic-safety.q-street-change": ("Wants the change", "Against the change"),
     "traffic-safety.p2-lower-speed-limit": ("Lower the limit", "Keep the limit"),
+    "traffic-safety.q-dangerous-road": ("Wants the safety fix", "Against it"),
     "access-to-health-care.treatment-siting": ("Wants it here", "Not here"),
     "water-fluoridation.p1-fluoridate": ("Fluoridate the water", "Against fluoride"),
     "access-to-health-care.crisis-response": ("Send clinicians", "Keep it with police"),
