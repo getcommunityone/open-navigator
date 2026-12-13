@@ -1,0 +1,85 @@
+---
+sidebar_position: 69
+title: Meeting lookup from a Google paste
+description: How the owner asks Google AI Mode for the top 5 local government meetings per state and question, pastes the answer, and how we parse it with code rules, match it to our catalog and queue unread meetings.
+---
+
+# Meeting lookup from a Google paste
+
+[#3422](https://github.com/getcommunityone/open-navigator/issues/3422), story READ-3.1. We pick meetings to read with a
+transcript keyword gate, which misses short resident comments and meetings with no transcript. The owner asks Google AI
+Mode for the top 5 meetings in 2026 where residents argued each Tier 1 question, per state, pastes the answer, and we
+match it to our catalog. It is the same loop as the [Google website lookup](../data-sources/google-website-lookup.md).
+No tool fetches Google or any search engine: the owner opens each link, because Google's terms forbid automated
+searching.
+
+## Register it
+
+From the repository root, once:
+
+```bash
+claude mcp add meeting-lookup -- .venv/bin/python -m navigator_mcp.meeting_lookup_admin
+```
+
+It works from the phone through Remote Control: the prompt asks for five short lines, so a select-all copy from Google
+and a paste into the chat is enough. The server is stdio only, runs on the owner's machine and writes the local
+warehouse (`OPEN_NAVIGATOR_DATABASE_URL`). It is not part of the public MCP server.
+
+## The loop
+
+1. `meeting_lookup_next(count=5, state=None)` returns up to 20 unanswered (state, question) pairs, Alabama first, then
+   by state, each with its plain question and its own Google AI Mode link. Open them in tabs.
+2. Paste each answer back, in any order, with `meeting_lookup_submit(state_code, proposition_slug, text)`. The paste
+   is stored as pasted and parsed at once; matching runs on a thread pool (one connection per worker), so the call
+   returns an `answer_id` straight away and several submits can run together.
+3. `meeting_lookup_status(answer_id=None)` shows whether each answer is still matching, and its matched and read counts.
+4. `meeting_lookup_report(state_code)` gives each question's found, matched and read counts and the not-found meetings
+   (place, body, date, link) for discovery.
+5. `meeting_lookup_queue(state_code)` writes the matched, unread meetings to
+   `data/cache/gemini_audio/lookup-<state>-<YYYYMMDD>.json`, the list `python -m llm.gemini.audio_extract batch
+   --meetings` reads (`video_id`, `place`, `state`, `date`, `minutes`, `title`). It never starts a run: a paid read
+   needs the owner's yes, and 2026 meetings only.
+
+## The prompt
+
+"Top 5 local government meetings in 2026 in `<State>` where residents argued whether to `<question>`. Answer ONLY as 5
+lines: place | body | date (YYYY-MM-DD) | link. No other text." Questions come from the active Tier 1 list
+(`llm.gemini.audio_extract.tier1_subquestions()`); pairs that already have an answer are skipped.
+
+## Parsing (code rules, no AI)
+
+`ingestion.meeting_lookup.parser` reads the asked-for pipe lines and also free prose bullets, because Google often
+ignores the format. A prose bullet needs a place, a body (City Council, County Commission, Board of Education and so
+on) and a date: an ISO date, `December 1, 2026`, `November 2026` or a range such as `October-December 2026`. A date
+written next to a body later in the bullet (for example "County Commission (unanimously on December 1, 2026)") wins over
+the heading's range. Anything else, including a bullet with a cut-off start or only a year, is listed as `unparsed`
+and never guessed.
+
+## Matching
+
+`ingestion.meeting_lookup.matcher`:
+
+- **Place:** the state's government counties, cities and towns in `public.jurisdictions`, matched on the whole name. A
+  body or place that says "County" picks the county, any other body the city or town ("Montgomery" is both).
+  `ingestion.news.paste.PlaceIndex` is not used because it drops every name two places share.
+- **Meeting:** `bronze.bronze_event_youtube` for that place, within 3 days of a single date; for a month range, every
+  meeting in the range (the newest 10). When a body is given, its distinctive words (council, commission, education)
+  must appear in the title.
+- **Flags:** `has_transcript` is a downloaded transcript or a `gold.event_documents` row for the video;
+  `already_read` is a `gold.meeting_reading` row.
+- **Not found** keeps a reason in `match_basis`: `no_place`, `ambiguous_place`, `no_date`, `no_meeting_in_window`,
+  `no_body_match`.
+
+OpenPublica meetings are not matched yet: the join from `bronze.bronze_openpublica_transcript` to a place and date is
+not settled.
+
+## Tables (schema `bronze`, local warehouse)
+
+- `bronze_meeting_lookup_answer`: one row per paste. Key `answer_id`. State, `proposition_slug`, `prompt`,
+  `pasted_text`, `pasted_at`, plus `status` (matching, done, error), `unparsed` and `error`.
+- `bronze_meeting_lookup_meeting`: one row per meeting result. Key `meeting_lookup_id`; `answer_id` references the
+  answer. Place, body, date, link, `jurisdiction_id`, `video_id`, `match_basis`, `has_transcript`, `already_read`,
+  plus the date range end, the catalog title and date. `ensure_tables` creates both.
+
+Code: `ingestion.meeting_lookup` (`pairs`, `parser`, `matcher`, `store`, `assistant`, all tested) and
+`navigator_mcp.meeting_lookup_admin` (the MCP wrapper).
