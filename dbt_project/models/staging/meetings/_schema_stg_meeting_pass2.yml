@@ -31,3 +31,13 @@ models:
         tests: [not_null]
       - name: turn_id
         tests: [not_null]
+      - name: speaker_name
+        description: >
+          The name Pass 2 gave the speaker, else (#3459) a name a non-official speaker says themselves ("my name is
+          ...") on their unbroken run of turns, when the run holds exactly one. Whole here; marts serve "First L.".
+      - name: speaker_name_source
+        description: "'read' (Pass 2 gave it), 'own_words' (the speaker said it, #3459) or null."
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['read', 'own_words']

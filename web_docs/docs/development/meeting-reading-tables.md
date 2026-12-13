@@ -91,6 +91,14 @@ and `state`. Foreign keys: to `meeting_reading`, `civicsearch_topic` and `jurisd
   `speaker`) becomes `unknown`, so it is never treated as an official's voice (#3391).
 - `speaker_display` is a roster official's full name only when the heard surname matches exactly one current
   `person_government` row of the meeting's own government. Otherwise "First L.", or null (a title and surname gives null).
+- **Where a heard name comes from (#3459).** The name column of Gemini's Pass 1 transcript (`speaker_name_source` =
+  `read` in `stg_meeting_pass2_turn`). Gemini filled it on only 157 of 499 public turns that say "my name is"
+  (352 transcripts, 2026-12-13), so when it is empty on a turn that is not an official's or staff member's, the
+  speaker's own words fill it (`own_words`): "my name is" or "my name's" followed by two or three capitalised words,
+  across that speaker's unbroken run of turns, only when the run holds exactly one such name. It is not carried across
+  a whole speaker label, because residents at one microphone often share a label. Alabama public speakers shown with a
+  name went from 106 to 154 of 271. dbt test `assert_own_words_name_never_official` keeps officials and one-word names
+  out of it. The name still goes through the quote filter and is served as "First L.".
 - The `public` views are `meeting_reading`, `meeting_reading_vote`, `meeting_reading_side`, `meeting_reading_turn`
   (#3090) and `topic_place_reading`.
   `public.meeting_reading_side` has **no raw quote**. It serves `quote_served`, the name-filtered quote (#3085), and
