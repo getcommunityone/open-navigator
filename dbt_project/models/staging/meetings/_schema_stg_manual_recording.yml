@@ -1,0 +1,37 @@
+version: 2
+
+models:
+  - name: stg_manual_recording
+    description: >
+      One row per public meeting recording a person saved by hand (#3465): Facebook meetings saved one video at a
+      time under the owner's rule (AGENTS.md, Scraping). meeting_reading places a reading with this recording_id at
+      its jurisdiction and links its source_url. Doc: web_docs/docs/development/facebook-meeting-downloader.md.
+    columns:
+      - name: recording_id
+        description: "'facebook:<video id>'; the video_id of its reading."
+        data_tests: [not_null, unique]
+      - name: platform
+        description: Where the recording was saved from (facebook).
+        data_tests: [not_null]
+      - name: source_url
+        description: The public video link the person saved it from.
+        data_tests: [not_null]
+      - name: meeting_lookup_id
+        description: The meeting lookup row it answers, when saved from the lookup list.
+      - name: jurisdiction_id
+        description: The government whose meeting it is.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: meeting_date
+        description: The meeting's date.
+        data_tests: [not_null]
+      - name: title
+        description: The video's title on Facebook.
+      - name: duration_seconds
+        description: The recording's length.
+      - name: fetched_at
+        description: When it was saved.

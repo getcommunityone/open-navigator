@@ -41,6 +41,13 @@ Also:
 - meeting_lookup_queue writes the matched, unread meetings for a state as a meetings file. It never starts a run:
   a paid read needs the owner's yes.
 
+Facebook meetings (#3465, owner's rule in AGENTS.md):
+- facebook_meetings lists a state's lookup meetings we hold no recording of. The owner finds each video on the
+  government's Facebook page and gives you its link.
+- facebook_download saves that one video (url, jurisdiction_id, meeting_date, meeting_lookup_id). One call per link
+  the owner gave; never loop it over a list or go looking for videos yourself. If it reports a login wall, bot check,
+  403 or 429, stop and tell the owner.
+
 Never fetch Google or any search engine yourself."""
 
 READS = ToolAnnotations(
@@ -48,6 +55,9 @@ READS = ToolAnnotations(
 )
 WRITES = ToolAnnotations(
     readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False
+)
+FETCHES = ToolAnnotations(
+    readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=True
 )
 
 
@@ -187,6 +197,65 @@ def build_server() -> MCPServer:
     ) -> dict[str, Any]:
         """Write the state's matched, unread meetings as an audio_extract batch meetings file. Starts no run."""
         return _with_conn(assistant.queue, state_code)
+
+    @mcp.tool(annotations=READS, structured_output=True)
+    def facebook_meetings(
+        state_code: Annotated[str, Field(min_length=2, max_length=2)],
+    ) -> dict[str, Any]:
+        """The state's lookup meetings we hold no recording of (#3465): place, body, date, Google's link and the
+        jurisdiction_id. The owner finds each one's video on the government's Facebook page and saves it with
+        facebook_download, one at a time."""
+        from ingestion.manual_recording import store as rec
+
+        def run(conn: Any) -> dict[str, Any]:
+            rec.ensure_table(conn)
+            rows = rec.unheld_meetings(conn, state_code)
+            return {
+                "state_code": state_code.upper(),
+                "count": len(rows),
+                "meetings": rows,
+            }
+
+        return _with_conn(run)
+
+    @mcp.tool(annotations=FETCHES, structured_output=True)
+    def facebook_download(
+        url: Annotated[
+            str,
+            Field(
+                description="One public Facebook video link the owner gave (not a page or post)"
+            ),
+        ],
+        jurisdiction_id: Annotated[
+            str, Field(description="The government whose meeting it is")
+        ],
+        meeting_date: Annotated[
+            str, Field(description="The meeting's date, YYYY-MM-DD")
+        ],
+        meeting_lookup_id: Annotated[
+            int | None,
+            Field(description="The facebook_meetings row it answers, if any"),
+        ] = None,
+    ) -> dict[str, Any]:
+        """Save one public Facebook meeting video's audio for the paid reader (#3465). Only for a link the owner
+        gave, one call per video; never loop it over a list. Logged off; a login wall, bot check, 403 or 429 stops it."""
+        from datetime import date
+
+        from ingestion.manual_recording import facebook
+
+        def run(conn: Any) -> dict[str, Any]:
+            try:
+                return facebook.download(
+                    conn,
+                    url,
+                    jurisdiction_id,
+                    date.fromisoformat(meeting_date),
+                    meeting_lookup_id,
+                )
+            except (facebook.NotOneVideo, facebook.StopFetch, ValueError) as e:
+                return {"saved": False, "reason": str(e)}
+
+        return _with_conn(run)
 
     return mcp
 
