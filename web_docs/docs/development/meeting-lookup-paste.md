@@ -1,17 +1,25 @@
 ---
 sidebar_position: 69
 title: Meeting lookup from a Google paste
-description: How the owner asks Google AI Mode for the top 5 local government meetings per state and topic (one link per topic, questions numbered Q1..Qn), pastes the answer, and how we parse it with code rules, match it to our catalog and queue unread meetings.
+description: How the owner asks Google AI Mode for the top 10 local government meetings per state and topic (one link per topic, questions numbered Q1..Qn), pastes the answer, and how we parse it with code rules, match it to our catalog and queue unread meetings.
 ---
 
 # Meeting lookup from a Google paste
 
 [#3422](https://github.com/getcommunityone/open-navigator/issues/3422), changed to one link per topic in [#3424](https://github.com/getcommunityone/open-navigator/issues/3424), story READ-3.1. We pick meetings to read with a
 transcript keyword gate, which misses short resident comments and meetings with no transcript. The owner asks Google AI
-Mode for the top 5 meetings in 2026 where residents argued each Tier 1 question of a topic, one link per topic and state (7 pastes a state, not one per question), pastes the answer, and we
+Mode for the top 10 meetings in 2026 where residents argued each Tier 1 question of a topic, one link per topic and state (7 pastes a state, not one per question), pastes the answer, and we
 match it to our catalog. It is the same loop as the [Google website lookup](../data-sources/google-website-lookup.md).
 No tool fetches Google or any search engine: the owner opens each link, because Google's terms forbid automated
 searching.
+
+
+## Round 2: top 10 with a recording link (#3467)
+
+On 13 December 2026 the owner asked for the top 10 meetings per question instead of the top 5, and the prompt now asks
+for a recording link (#3463). An answer counts toward the queue only when its prompt asked for the top 10 (the fallback:
+up to 10) with a recording link (`pairs.is_current_round`), so every topic is asked again, Alabama first. Answers to the
+older prompts, and the meetings they matched, stay stored and keep counting in the report.
 
 ## Register it
 
@@ -114,7 +122,7 @@ report, the done list and the queue. Answers 1 and 2 (test pastes from the first
 
 One link per topic. The prompt is short, because the owner pastes from a phone:
 
-> For each question below, the top 5 local government meetings in 2026 in Alabama where residents argued it. Only
+> For each question below, the top 10 local government meetings in 2026 in Alabama where residents argued it. Only
 > meetings with a public video recording; the link is the recording (YouTube, Granicus, CivicClerk, Legistar, Swagit or
 > the government's own video page), not news or social media. Answer ONLY as lines:
 > `Q<n> | place | body | date (YYYY-MM-DD) | recording link`. No other text. Q1: whether to ... Q2: whether to ...
@@ -137,7 +145,7 @@ every one of its questions has a per-question answer; answered topics are skippe
 
 The fallback prompt, one per question (looser than the topic prompt, up to 5):
 
-> Up to 5 Alabama city council or county commission meetings in 2026 that debated whether to ... Only meetings with a
+> Up to 10 Alabama city council or county commission meetings in 2026 that debated whether to ... Only meetings with a
 > public video recording; the link is the recording (...), not news or social media. One per line:
 > `Q<n> | place | body | date (YYYY-MM-DD) | recording link`
 

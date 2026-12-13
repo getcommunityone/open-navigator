@@ -84,13 +84,25 @@ def question_text(verb_phrase: str) -> str:
     return f"whether to {verb_phrase.strip()}"
 
 
+# How many meetings each question asks for (owner, 2026-12-13, #3467: top 10, not top 5).
+TOP_N = 10
+# A pasted answer counts toward the current round only when its prompt asked for TOP_N meetings with a recording
+# link (#3463, #3467); answers to older prompts stay stored and matched, but their topics are asked again.
+ROUND_MARKS = (f"top {TOP_N} ", f"up to {TOP_N} ")
+
+
+def is_current_round(prompt: str) -> bool:
+    p = prompt.lower()
+    return "recording link" in p and any(m in p for m in ROUND_MARKS)
+
+
 def build_prompt(state_code: str, question: str) -> str:
     """One question (the #3422 per-question form, kept for answers already stored)."""
     state = STATE_NAMES[state_code.upper()]
     return (
-        f"Top 5 local government meetings in 2026 in {state} where residents argued {question}. "
+        f"Top {TOP_N} local government meetings in 2026 in {state} where residents argued {question}. "
         f"{RECORDING_RULE} "
-        "Answer ONLY as 5 lines: place | body | date (YYYY-MM-DD) | recording link. No other text."
+        f"Answer ONLY as {TOP_N} lines: place | body | date (YYYY-MM-DD) | recording link. No other text."
     )
 
 
@@ -99,7 +111,7 @@ def build_topic_prompt(state_code: str, questions: list[str]) -> str:
     state = STATE_NAMES[state_code.upper()]
     numbered = " ".join(f"Q{i}: {q}." for i, q in enumerate(questions, start=1))
     return (
-        f"For each question below, the top 5 local government meetings in 2026 in {state} where residents argued it. "
+        f"For each question below, the top {TOP_N} local government meetings in 2026 in {state} where residents argued it. "
         f"{RECORDING_RULE} "
         "Answer ONLY as lines: Q<n> | place | body | date (YYYY-MM-DD) | recording link. No other text. "
         f"{numbered}"
@@ -146,7 +158,7 @@ def build_fallback_prompt(state_code: str, question: str, q: int = 1) -> str:
     """One short, looser prompt for one question, for a topic link Google returned nothing for (#3429)."""
     state = STATE_NAMES[state_code.upper()]
     return (
-        f"Up to 5 {state} {local_bodies(state_code)} meetings in 2026 that debated {question}. "
+        f"Up to {TOP_N} {state} {local_bodies(state_code)} meetings in 2026 that debated {question}. "
         f"{RECORDING_RULE} "
         f"One per line: Q{q} | place | body | date (YYYY-MM-DD) | recording link"
     )

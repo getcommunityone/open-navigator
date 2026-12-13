@@ -19,7 +19,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
-INSTRUCTIONS = """Meeting lookup: the top 5 local government meetings per state, topic and question (admin, local warehouse).
+INSTRUCTIONS = """Meeting lookup: the top 10 local government meetings per state, topic and question (admin, local warehouse).
 
 The loop, one question at a time (#3438). Google AI Mode often refuses a whole-topic prompt, so walk the owner through
 short per-question links:
