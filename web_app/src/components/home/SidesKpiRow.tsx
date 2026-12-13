@@ -1,4 +1,4 @@
-import { spokeList, spokeQuotes, type SidesKpi, type SpokeSide } from './questionReads'
+import { NO_SIDE_LINE, spokeList, spokeQuotes, type SidesKpi, type SpokeSide } from './questionReads'
 import HowCalculated from '../stance/HowCalculated'
 
 const fmt = (n: number | null) => (n == null ? '—' : n.toLocaleString('en-US'))
@@ -52,6 +52,19 @@ export default function SidesKpiRow({ sides, spoke: spokeProp, onSpoke: onSpokeP
       <span className="flex min-w-0 items-baseline gap-1.5" data-side={key}>
         {body}
       </span>
+    )
+  }
+  if (sides.noSide && !sides.cells) {
+    // #3400: no resident took a side here: one plain line, the counts behind the ⓘ, no row of zeros.
+    return (
+      <div className="mt-2 border-t border-stone-200 pt-1.5" data-sides-kpi="" data-read="yes" data-no-side="" title={NO_SIDE_LINE}>
+        <p className="m-0 text-sm leading-snug text-stone-700" data-no-side-line="">{NO_SIDE_LINE}</p>
+        {sides.basis ? (
+          <p className="m-0 mt-1 text-xs text-stone-600" data-sides-info="">
+            How this is counted <HowCalculated caption={{ basis: sides.basis }} />
+          </p>
+        ) : null}
+      </div>
     )
   }
   const list = toggles && spoke ? spokeList(spokeQuotes([{ quotes: ctl?.quotes ?? [] }], spoke), spoke, spoke === 'for' ? sides.speakersFor : sides.speakersAgainst) : null

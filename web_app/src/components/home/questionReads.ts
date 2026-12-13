@@ -136,6 +136,8 @@ export interface SidesKpi {
   againstColor: string
   /** The row as one sentence, for its title and screen readers. */
   words: string
+  /** #3400: meetings were read here and no resident took a side on this question: the row is one plain line, never zeros. */
+  noSide?: boolean
   /** #3195: another Compare layer's row (votes, divergence): its own heading and cells in place of for / against / both. */
   heading?: string
   cells?: { key: string; value: number | null; label: string; color: string | null }[]
@@ -154,6 +156,20 @@ export interface SpokeControl {
 /** The row with its spoke toggle; none where the row isn't the people-who-spoke row (votes, divergence, All questions). */
 export function withSpokeControl(kpi: SidesKpi | null, ctl: SpokeControl | null | undefined): SidesKpi | null {
   return kpi && ctl && !kpi.cells ? { ...kpi, spokeControl: ctl } : kpi
+}
+
+/** #3400: the one line that replaces a row of zeros. */
+export const NO_SIDE_LINE = 'Residents took no side on this topic in the meetings we read here.'
+
+/**
+ * #3400: the topic's questions where residents took a side in the current scope, from the API's `sided_by_question`.
+ * Absent (an older API): every question, as before. An asked question that has no side stays listed (its link stays valid),
+ * but only while some other question has one: with none, the menu is gone.
+ */
+export function sidedQuestions<Q extends { slug: string }>(questions: readonly Q[], sidedBy: Record<string, number> | null | undefined, asked?: string | null): Q[] {
+  if (!sidedBy) return [...questions]
+  if (!Object.values(sidedBy).some((n) => n > 0)) return []
+  return questions.filter((q) => (sidedBy[q.slug] ?? 0) > 0 || q.slug === asked)
 }
 
 /**
@@ -175,9 +191,11 @@ export function sidesKpi(o: { place: string; counts: Partial<ReadCounts> | null 
   const words = read
     ? `In the meetings we read in ${o.place}, the public spoke for it in ${fmt(k.for!)}, against it in ${fmt(k.against!)} and both ways in ${fmt(k.both!)}.`
     : `We haven't read any meetings in ${o.place} yet.`
+  const noSide = read && (k.for ?? 0) + (k.against ?? 0) + (k.both ?? 0) === 0 && (speakersFor ?? 0) + (speakersAgainst ?? 0) === 0
   return {
     place: o.place,
     read,
+    ...(noSide ? { noSide: true } : {}),
     ...k,
     speakersFor,
     speakersAgainst,

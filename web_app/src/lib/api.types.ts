@@ -16702,6 +16702,13 @@ export interface components {
              */
             questions: components["schemas"]["QuestionRef"][];
             /**
+             * Sided By Question
+             * @description #3400: per question slug, the meetings in scope where residents took a side (for, against or both). A question with none leaves the home map's Question menu.
+             */
+            sided_by_question?: {
+                [key: string]: number;
+            };
+            /**
              * Sides Comparable
              * @default false
              */

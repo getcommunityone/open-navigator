@@ -244,6 +244,11 @@ class TopicQuestionReadings(BaseModel):
     default_reason: Literal["explicit", "most_divided", "most_sides", "no_sides"] = "explicit"
     sides_comparable: bool = False
     questions: list[QuestionRef] = []
+    sided_by_question: dict[str, int] = Field(
+        default_factory=dict,
+        description="#3400: per question slug, the meetings in scope where residents took a side (for, against or both). "
+        "A question with none leaves the home map's Question menu.",
+    )
     totals: ReadCounts = ReadCounts()
     unplaced: ReadCounts = ReadCounts()
     areas: list[ReadArea] = []
@@ -908,6 +913,7 @@ async def _topic_question_readings_uncached(topic: str, state: str | None, quest
             default_reason=reason,  # type: ignore[arg-type]
             sides_comparable=chosen != ALL,
             questions=questions,
+            sided_by_question={q.slug: sided.get(q.slug, 0) for q in questions},
             totals=totals,
             unplaced=sum_counts(unplaced),
             areas=areas,

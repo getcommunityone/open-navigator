@@ -76,4 +76,18 @@ describe('SidesKpiRow (#3179)', () => {
     expect(html).toContain('data centers meetings nationwide')
     expect(html).not.toContain('data-sides-kpi')
   })
+
+  it('with no resident side in scope is one plain line, never a row of zeros (#3400)', () => {
+    const html = renderToStaticMarkup(<SidesKpiRow sides={k({ f: 0, a: 0, b: 0, sf: 0, sa: 0 })} />)
+    expect(html).toContain('Residents took no side on this topic in the meetings we read here.')
+    expect(html).not.toContain('data-side=')
+    expect(html).not.toContain('data-meetings-kpi')
+    expect(html).not.toContain('data-swatch')
+    expect(html).toContain('data-sides-info')
+  })
+
+  it('keeps the counts row where a resident took a side (#3400)', () => {
+    const html = renderToStaticMarkup(<SidesKpiRow sides={k()} />)
+    expect(html).not.toContain('took no side')
+  })
 })
