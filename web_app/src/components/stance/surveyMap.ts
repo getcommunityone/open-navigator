@@ -1,13 +1,24 @@
 import type { LegendItem } from '../chart/ChartFrame'
 import type { SurveyArea, SurveyMeasure } from '../../api/topics'
 import { COUNTY_LIGHT } from '../home/shapeMeasure'
+import { BOX_COLORS, tint } from '../home/storyColors'
 import { CT_PLANNING_REGION_UNAVAILABLE_TEXT, isConnecticutPlanningRegionGap } from '../../utils/censusMapTransforms'
 
 /**
  * The Survey option's colours (#3112). One hue, light to dark on the measure's value, never green and red (a survey
- * reading is not a side). The fill and the legend both read this constant. Light blue to dark blue.
+ * reading is not a side). The fill and the legend both read this constant. Light blue to dark blue. An opinion
+ * measure (share opposed) uses SURVEY_OPPOSE_RAMP instead (#3457).
  */
 export const SURVEY_RAMP: readonly string[] = ['#dbeafe', '#93c5fd', '#3b82f6', '#1d4ed8', '#1e3a8a']
+/**
+ * #3457 (owner, 2026-12-13): an opinion measure is the share opposed (`survey_area_estimate` stores a poll's oppose
+ * share), which is a side, so it shades in the site's own "spoke against" red, light to dark, not the survey blue.
+ */
+export const SURVEY_OPPOSE_RAMP: readonly string[] = [0.8, 0.6, 0.4, 0.2, 0].map((a) => tint(BOX_COLORS.against, a))
+/** The ramp a measure draws in: red for an opinion measure (share opposed), blue for an experience measure. */
+export function surveyRampFor(m: Pick<SurveyMeasure, 'kind'> | null | undefined): readonly string[] {
+  return m?.kind === 'opinion' ? SURVEY_OPPOSE_RAMP : SURVEY_RAMP
+}
 /** An area the survey has no estimate for stays plain, the same light colour the other maps give an empty area. */
 export const SURVEY_NO_ESTIMATE = COUNTY_LIGHT
 
@@ -15,11 +26,16 @@ const pct1 = (n: number) => `${Number.isInteger(n) ? n : n.toFixed(1)}%`
 export const fmtPct = (n: number): string => pct1(Math.round(n * 10) / 10)
 
 /** The shade of a value on a [min, max] scale: five equal steps of the range. Null (no estimate) is the plain colour. */
-export function surveyFill(value: number | null | undefined, min: number, max: number): string {
+export function surveyFill(
+  value: number | null | undefined,
+  min: number,
+  max: number,
+  ramp: readonly string[] = SURVEY_RAMP,
+): string {
   if (value == null || !Number.isFinite(value)) return SURVEY_NO_ESTIMATE
-  if (max <= min) return SURVEY_RAMP[SURVEY_RAMP.length - 1]!
+  if (max <= min) return ramp[ramp.length - 1]!
   const t = (value - min) / (max - min)
-  return SURVEY_RAMP[Math.min(SURVEY_RAMP.length - 1, Math.max(0, Math.floor(t * SURVEY_RAMP.length)))]!
+  return ramp[Math.min(ramp.length - 1, Math.max(0, Math.floor(t * ramp.length)))]!
 }
 
 /** The real range of the estimates in scope, or null where there are none. */
@@ -121,13 +137,14 @@ export function surveyTitle(m: SurveyMeasure, areas: readonly SurveyArea[], stat
 /** The key: the ramp from the real low to the real high, and the plain colour for no estimate. */
 export function surveyLegend(m: SurveyMeasure, range: { min: number; max: number } | null, anyMissing: boolean): LegendItem[] {
   const out: LegendItem[] = []
+  const ramp = surveyRampFor(m)
   if (range) {
     out.push({
       key: 'survey-ramp',
       label: `${m.measure_label}: ${fmtPct(range.min)} (lightest) to ${fmtPct(range.max)} (darkest)`,
       shape: 'ramp',
-      ramp: SURVEY_RAMP,
-      color: SURVEY_RAMP[SURVEY_RAMP.length - 1],
+      ramp,
+      color: ramp[ramp.length - 1],
     })
   }
   if (anyMissing || !range)

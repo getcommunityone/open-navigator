@@ -1,9 +1,10 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { SurveyMapFrame } from './SurveyMap'
-import { SURVEY_NO_ESTIMATE, SURVEY_RAMP, areaReadout, formatPeriod, surveyFill, surveyHowText, surveyTitle } from './surveyMap'
+import { SURVEY_NO_ESTIMATE, SURVEY_OPPOSE_RAMP, SURVEY_RAMP, areaReadout, surveyRampFor, formatPeriod, surveyFill, surveyHowText, surveyTitle } from './surveyMap'
 import type { Feat } from '../../lib/dotMatrix'
 import type { SurveyArea, SurveyMeasure, TopicSurveyMap } from '../../api/topics'
+import { BOX_COLORS } from '../home/storyColors'
 
 // Fixtures live in this test only: they are never served.
 const measure = (o: Partial<SurveyMeasure> = {}): SurveyMeasure => ({
@@ -134,5 +135,15 @@ describe('state opinion polls (#3444)', () => {
   it('says no state poll found for the plain states', () => {
     const html = renderToStaticMarkup(<SurveyMapFrame data={data(pollMeasure, rows)} stateCode={null} feats={[sq('01', 0), sq('02', 10), sq('04', 20)]} />)
     expect(html).toContain('No state poll found')
+  })
+
+  it('shades the share opposed in the site red, light to dark, on the map and in the key (#3457)', () => {
+    const html = renderToStaticMarkup(<SurveyMapFrame data={data(pollMeasure, rows)} stateCode={null} feats={[sq('01', 0), sq('02', 10), sq('04', 20)]} />)
+    expect(html).toContain(`fill="${SURVEY_OPPOSE_RAMP[0]}"`)
+    expect(html).toContain(`fill="${SURVEY_OPPOSE_RAMP[SURVEY_OPPOSE_RAMP.length - 1]}"`)
+    for (const c of SURVEY_RAMP) expect(html).not.toContain(`fill="${c}"`)
+    expect(SURVEY_OPPOSE_RAMP[SURVEY_OPPOSE_RAMP.length - 1]).toBe(BOX_COLORS.against.toUpperCase())
+    expect(surveyRampFor(pollMeasure)).toBe(SURVEY_OPPOSE_RAMP)
+    expect(surveyRampFor(measure())).toBe(SURVEY_RAMP)
   })
 })

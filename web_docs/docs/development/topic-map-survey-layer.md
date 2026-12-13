@@ -106,8 +106,10 @@ comparable). A 2026 HTOPS cycle with a state figure for any topic does not exist
   care and jobs, which have no for-or-against reading, get a two-choice menu, Meetings (the default) and Survey. An old
   `?compare=survey` link on a topic without a measure opens the default view.
 - **One map, one measure.** `SurveyMap` replaces the meeting map while Survey is chosen, and the locations layer switch is
-  hidden. Areas shade light to dark blue (`SURVEY_RAMP`, read by both the fill and the key); an area with no estimate
-  stays plain and the key says so.
+  hidden. An experience measure (CDC PLACES, Census Household Pulse) shades light to dark blue (`SURVEY_RAMP`); an
+  opinion measure, which is the share opposed (state polls, #3444), shades light to dark in the site's own "spoke
+  against" red (`SURVEY_OPPOSE_RAMP`, five tints of `BOX_COLORS.against`; owner, 2026-12-13, #3457). `surveyRampFor`
+  picks the ramp, and the fill and the key both read it. An area with no estimate stays plain and the key says so.
 - **Finest level, one scale.** A county measure draws every US county nationally and the state's counties on a drilled
   state; a state measure draws states, and a drilled state keeps its shade with "This survey isn't reported by county."
   The colour scale is always the whole country's range, so an area keeps its shade when the reader drills in.
