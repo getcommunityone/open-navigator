@@ -172,11 +172,12 @@ def record_empty(
         if unit is None:
             return {"error": f"Unknown question slug {slug!r}"}
         question = next(q for s, q in unit.questions if s == slug)
+        q_no = next(i for i, (s, _) in enumerate(unit.questions, start=1) if s == slug)
         answer_id = store.insert_answer(
             conn,
             state,
             slug,
-            pairs.build_fallback_prompt(state, question),
+            pairs.build_fallback_prompt(state, question, q_no),
             "",
             [],
             unit.topic,
@@ -211,7 +212,7 @@ def record_empty(
     conn.commit()
     items = []
     for i, (qslug, question) in enumerate(unit.questions, start=1):
-        prompt = pairs.build_fallback_prompt(state, question)
+        prompt = pairs.build_fallback_prompt(state, question, i)
         items.append(
             {
                 "q": f"Q{i}",

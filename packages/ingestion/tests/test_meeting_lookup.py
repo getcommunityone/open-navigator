@@ -631,10 +631,10 @@ def test_queue_mixes_youtube_and_openpublica(tmp_path):
 
 
 def test_fallback_prompt_is_one_short_question():
-    p = pairs.build_fallback_prompt("AL", "whether to do a")
+    p = pairs.build_fallback_prompt("AL", "whether to do a", 2)
     assert p == (
         "Up to 5 Alabama city council or county commission meetings in 2026 that debated whether to do a. "
-        "One per line: Q<n> | place | body | date (YYYY-MM-DD) | link"
+        "One per line: Q2 | place | body | date (YYYY-MM-DD) | link"
     )
 
 
@@ -665,7 +665,7 @@ def test_record_empty_topic_returns_one_short_link_per_question():
         ("Q2", "health.b"),
     ]
     assert out["items"][0]["prompt"] == pairs.build_fallback_prompt(
-        "AL", "whether to do a"
+        "AL", "whether to do a", 1
     )
     assert out["items"][0]["google_url"].startswith(
         "https://www.google.com/search?udm=50&q="

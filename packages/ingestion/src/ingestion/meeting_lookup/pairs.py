@@ -97,12 +97,12 @@ def build_topic_prompt(state_code: str, questions: list[str]) -> str:
     )
 
 
-def build_fallback_prompt(state_code: str, question: str) -> str:
+def build_fallback_prompt(state_code: str, question: str, q: int = 1) -> str:
     """One short, looser prompt for one question, for a topic link Google returned nothing for (#3429)."""
     state = STATE_NAMES[state_code.upper()]
     return (
         f"Up to 5 {state} city council or county commission meetings in 2026 that debated {question}. "
-        "One per line: Q<n> | place | body | date (YYYY-MM-DD) | link"
+        f"One per line: Q{q} | place | body | date (YYYY-MM-DD) | link"
     )
 
 
