@@ -178,6 +178,7 @@ def match_answer(
                     mention,
                     places,
                     lambda j, a, b: store.fetch_candidates(conn, j, a, b),
+                    lambda v: store.fetch_by_video(conn, v),
                 )
                 for i, match in enumerate(results):
                     if i < len(group):

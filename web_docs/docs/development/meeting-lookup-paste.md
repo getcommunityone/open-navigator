@@ -114,8 +114,15 @@ report, the done list and the queue. Answers 1 and 2 (test pastes from the first
 
 One link per topic. The prompt is short, because the owner pastes from a phone:
 
-> For each question below, the top 5 local government meetings in 2026 in Alabama where residents argued it. Answer
-> ONLY as lines: `Q<n> | place | body | date (YYYY-MM-DD) | link`. No other text. Q1: whether to ... Q2: whether to ...
+> For each question below, the top 5 local government meetings in 2026 in Alabama where residents argued it. Only
+> meetings with a public video recording; the link is the recording (YouTube, Granicus, CivicClerk, Legistar, Swagit or
+> the government's own video page), not news or social media. Answer ONLY as lines:
+> `Q<n> | place | body | date (YYYY-MM-DD) | recording link`. No other text. Q1: whether to ... Q2: whether to ...
+
+**Why a recording (#3463, 2026-12-13).** The prompt used to ask for "link", any link, and Google returned news stories,
+agendas and Facebook posts. Of 92 Alabama meetings Google named, 46 matched no meeting of ours. A meeting Google can
+point to a recording of is one we can read. Facebook is not asked for: its terms forbid automated collection, so a
+Facebook video can be linked but never transcribed.
 
 The answer lines look like this (Q number, place, body, date, link):
 
@@ -130,8 +137,9 @@ every one of its questions has a per-question answer; answered topics are skippe
 
 The fallback prompt, one per question (looser than the topic prompt, up to 5):
 
-> Up to 5 Alabama city council or county commission meetings in 2026 that debated whether to ... One per line:
-> `Q<n> | place | body | date (YYYY-MM-DD) | link`
+> Up to 5 Alabama city council or county commission meetings in 2026 that debated whether to ... Only meetings with a
+> public video recording; the link is the recording (...), not news or social media. One per line:
+> `Q<n> | place | body | date (YYYY-MM-DD) | recording link`
 
 ## Parsing (code rules, no AI)
 
@@ -153,6 +161,11 @@ and never guessed.
   `ingestion.news.paste.PlaceIndex` is not used because it drops every name two places share.
   Alaska's names match on their bare name too: "Anchorage municipality", "Nome Census Area" and "Juneau City and
   Borough" are "Anchorage", "Nome" and "Juneau" ([#3440](https://github.com/getcommunityone/open-navigator/issues/3440)).
+- **Recording link first (#3463):** when the link is a YouTube video we hold (`bronze.bronze_event_youtube`, else
+  `gold.event_documents`), that video is the match (`match_basis = 'video_link'`), when it is the named place's or the
+  place is unknown. Otherwise the place-and-date match below runs; if it finds nothing and the link was a recording
+  (YouTube or a meeting platform such as Granicus, CivicClerk, Legistar, Swagit), the basis is
+  `recording_not_in_catalog` and the link stays on the row for cataloging.
 - **Meeting:** `bronze.bronze_event_youtube` for that place, within 3 days of a single date; for a month range, every
   meeting in the range (the newest 10). When a body is given, its distinctive words (council, commission, education)
   must appear in the title. The place's own name doesn't count as one of those words ("Montgomery City Council" needs

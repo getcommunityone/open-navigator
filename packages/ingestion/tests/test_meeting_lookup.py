@@ -160,7 +160,7 @@ def test_prompt_and_url():
     assert (
         "Top 5" in p
         and "Alabama" in p
-        and "place | body | date (YYYY-MM-DD) | link" in p
+        and "place | body | date (YYYY-MM-DD) | recording link" in p
     )
     assert pairs.google_url(p).startswith("https://www.google.com/search?udm=50&q=")
 
@@ -320,7 +320,7 @@ def test_topic_prompt_lists_numbered_questions():
     assert p.startswith(
         "For each question below, the top 5 local government meetings in 2026 in Alabama"
     )
-    assert "Q<n> | place | body | date (YYYY-MM-DD) | link" in p
+    assert "Q<n> | place | body | date (YYYY-MM-DD) | recording link" in p
     assert p.endswith("Q1: whether to do a. Q2: whether to do b.")
 
 
@@ -703,7 +703,8 @@ def test_fallback_prompt_is_one_short_question():
     p = pairs.build_fallback_prompt("AL", "whether to do a", 2)
     assert p == (
         "Up to 5 Alabama city council or county commission meetings in 2026 that debated whether to do a. "
-        "One per line: Q2 | place | body | date (YYYY-MM-DD) | link"
+        f"{pairs.RECORDING_RULE} "
+        "One per line: Q2 | place | body | date (YYYY-MM-DD) | recording link"
     )
 
 
@@ -835,7 +836,7 @@ def test_next_question_walks_one_question_in_topic_order():
     item = out["item"]
     assert item["slug"] == "health.a" and item["step"] == "Health, 1 of 2"
     assert item["prompt"].endswith(
-        "One per line: Q1 | place | body | date (YYYY-MM-DD) | link"
+        "One per line: Q1 | place | body | date (YYYY-MM-DD) | recording link"
     )
     assert item["google_url"].startswith("https://www.google.com/search?udm=50&q=")
     assert out["left_in_state"] == 3
@@ -933,3 +934,58 @@ def test_fallback_prompt_names_the_state_local_bodies():
 )
 def test_fallback_prompt_names_each_state_county_board(state, wording):
     assert wording in pairs.build_fallback_prompt(state, "x")
+
+
+# ---- recording links (#3463) ----
+
+
+@pytest.mark.parametrize(
+    "link",
+    [
+        "https://www.youtube.com/watch?v=iM4bOMbHjmo",
+        "https://youtube.com/watch?feature=share&v=iM4bOMbHjmo&t=30",
+        "https://youtu.be/iM4bOMbHjmo?si=x",
+        "https://www.youtube.com/live/iM4bOMbHjmo",
+        "https://www.youtube.com/embed/iM4bOMbHjmo",
+        "https://www.youtube.com/shorts/iM4bOMbHjmo",
+    ],
+)
+def test_youtube_video_id_forms(link):
+    assert matcher.youtube_video_id(link) == "iM4bOMbHjmo"
+
+
+def test_youtube_video_id_none_for_other_links():
+    assert matcher.youtube_video_id("https://auburnal.new.swagit.com/videos/394178") is None
+    assert matcher.youtube_video_id(None) is None
+
+
+def _by_video(vid):
+    held = {
+        "iM4bOMbHjmo": Candidate("iM4bOMbHjmo", date(2026, 3, 3), "Zoning Board", "montgomery_0151000", 90, True, False),
+        "otherPlace1": Candidate("otherPlace1", date(2026, 3, 3), "Council", "autauga_01001", 90, True, False),
+    }
+    return held.get(vid)
+
+
+def test_a_held_youtube_link_is_used_as_is_ahead_of_the_date():
+    m = parse_answer("Montgomery | City Council | 2026-08-01 | https://youtu.be/iM4bOMbHjmo").mentions[0]
+    (hit,) = matcher.match_mention(m, PLACES, _fetch, _by_video)
+    assert (hit.video_id, hit.basis) == ("iM4bOMbHjmo", "video_link")
+
+
+def test_a_youtube_link_for_another_place_falls_back_to_the_date_match():
+    m = parse_answer("Montgomery | City Council | 2026-08-01 | https://youtu.be/otherPlace1").mentions[0]
+    (hit,) = matcher.match_mention(m, PLACES, _fetch, _by_video)
+    assert (hit.video_id, hit.basis) == (None, "recording_not_in_catalog")
+
+
+def test_a_recording_we_dont_hold_is_marked_and_a_news_link_is_not():
+    rec = parse_answer("Montgomery | City Council | 2026-08-01 | https://auburnal.new.swagit.com/videos/394178").mentions[0]
+    assert matcher.match_mention(rec, PLACES, _fetch, _by_video)[0].basis == "recording_not_in_catalog"
+    news = parse_answer("Montgomery | City Council | 2026-08-01 | https://www.waff.com/2026/07/22/story").mentions[0]
+    assert matcher.match_mention(news, PLACES, _fetch, _by_video)[0].basis == "no_meeting_in_window"
+
+
+def test_prompts_ask_for_a_recording():
+    assert pairs.RECORDING_RULE in pairs.build_topic_prompt("AL", ["whether to do a"])
+    assert "Granicus" in pairs.RECORDING_RULE and "CivicClerk" in pairs.RECORDING_RULE

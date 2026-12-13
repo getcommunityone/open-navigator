@@ -81,6 +81,26 @@ ORDER BY d.video_id, d.event_date
 """
 
 
+# #3463: one meeting by the video id in a recording link: our YouTube catalog first, then a transcript-only meeting.
+VIDEO_SQL = """
+SELECT e.video_id, e.event_date, e.title, e.jurisdiction_id, e.duration_minutes,
+       (e.transcript_download_at IS NOT NULL
+        OR EXISTS (SELECT 1 FROM gold.event_documents d WHERE d.video_id = e.video_id)) AS has_transcript,
+       EXISTS (SELECT 1 FROM gold.meeting_reading r WHERE r.video_id = e.video_id) AS already_read
+FROM bronze.bronze_event_youtube e
+WHERE e.video_id = %s AND e.event_date IS NOT NULL
+LIMIT 1
+"""
+
+DOCUMENT_VIDEO_SQL = """
+SELECT d.video_id, d.event_date, d.event_title,
+       EXISTS (SELECT 1 FROM gold.meeting_reading r WHERE r.video_id = d.video_id) AS already_read
+FROM gold.event_documents d
+WHERE d.video_id = %s AND d.event_date IS NOT NULL
+LIMIT 1
+"""
+
+
 @contextmanager
 def connect(dsn: str | None = None):
     conn = psycopg2.connect(dsn or os.environ["OPEN_NAVIGATOR_DATABASE_URL"])
@@ -138,6 +158,21 @@ def fetch_candidates(
                 )
         out.sort(key=lambda c: (c.event_date, c.video_id))
         return out
+
+
+def fetch_by_video(conn, video_id: str) -> Candidate | None:
+    """The meeting a YouTube recording link points to, if we hold it (#3463). A transcript-only meeting has no
+    jurisdiction of its own here (""), so it is taken for the place Google named."""
+    with conn.cursor() as cur:
+        cur.execute(VIDEO_SQL, (video_id,))
+        r = cur.fetchone()
+        if r:
+            return Candidate(r[0], r[1], r[2] or "", r[3] or "", r[4], bool(r[5]), bool(r[6]))
+        cur.execute(DOCUMENT_VIDEO_SQL, (video_id,))
+        r = cur.fetchone()
+        if r:
+            return Candidate(r[0], r[1], r[2] or "", "", None, True, bool(r[3]))
+    return None
 
 
 def insert_answer(
@@ -273,7 +308,7 @@ def write_match(
     """The first result of a mention updates its pending row; further results (a range) become new rows."""
     c = match.candidate
     vals = (
-        match.place.jurisdiction_id if match.place else None,
+        match.place.jurisdiction_id if match.place else ((match.candidate.jurisdiction_id or None) if match.candidate else None),
         match.video_id,
         c.title if c else None,
         c.event_date if c else None,
