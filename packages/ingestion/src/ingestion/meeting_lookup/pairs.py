@@ -98,9 +98,34 @@ def build_topic_prompt(state_code: str, questions: list[str]) -> str:
 
 
 # The local bodies a state has, where they are not counties (#3440): Alaska's boroughs, Louisiana's parishes.
+_SUPERVISORS = "city council or county board of supervisors"
+_COUNTY_COUNCIL = "city council or county council"
+_SELECT_BOARD = "city council or select board"
+# What a state calls its local bodies, so Google is asked for the meetings that state actually holds (#3440, #3446).
 LOCAL_BODIES = {
     "AK": "city council or borough assembly",
     "LA": "city council or parish council",
+    "AZ": _SUPERVISORS,
+    "CA": _SUPERVISORS,
+    "IA": _SUPERVISORS,
+    "MS": _SUPERVISORS,
+    "VA": _SUPERVISORS,
+    "WI": _SUPERVISORS,
+    "AR": "city council or county quorum court",
+    "KY": "city council or county fiscal court",
+    "TX": "city council or county commissioners court",
+    "NY": "city council or county legislature",
+    "IL": "city council or county board",
+    "SC": _COUNTY_COUNCIL,
+    "DE": _COUNTY_COUNCIL,
+    "HI": "county council",  # Hawaii has no city governments; its four counties are the local governments
+    # no county government: cities and towns
+    "CT": "city council or town council",
+    "RI": "city council or town council",
+    "MA": _SELECT_BOARD,
+    "VT": _SELECT_BOARD,
+    "NH": _SELECT_BOARD,
+    "ME": _SELECT_BOARD,
 }
 
 
