@@ -21,9 +21,9 @@ from bs4 import BeautifulSoup
 
 logger = logging.getLogger(__name__)
 
-from scrapers.discovery.http_fetch import BROWSER_USER_AGENT
+from scrapers.discovery.http_fetch import USER_AGENT  # open-navigator identity (#3375)
 
-_USER_AGENT = BROWSER_USER_AGENT
+_USER_AGENT = USER_AGENT
 _TIMEOUT_S = 12
 
 _AGENDA_VIEW_RE = re.compile(r"/AgendaCenter/ViewFile/Agenda/", re.I)

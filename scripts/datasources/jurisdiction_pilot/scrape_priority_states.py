@@ -219,9 +219,9 @@ MIN_CHANNEL_CONFIDENCE = float(
 # Stricter bar for the single primary on ``*_scraped`` (counties-scraped loader reads this).
 SCRAPED_PRIMARY_MIN_CONFIDENCE = float(os.getenv("SCRAPED_PRIMARY_MIN_CONFIDENCE", "0.7"))
 
-from scrapers.discovery.http_fetch import BROWSER_USER_AGENT
+from scrapers.discovery.http_fetch import USER_AGENT  # open-navigator identity (#3375)
 
-_USER_AGENT = BROWSER_USER_AGENT
+_USER_AGENT = USER_AGENT
 _REQUEST_TIMEOUT_S = 20
 _CHECKPOINT_ROOT = _ROOT / "data" / "bronze" / "jurisdiction_pilot_progress"
 _SCRAPED_MEETINGS_ROOT = _ROOT / "data" / "cache" / "scraped_meetings"

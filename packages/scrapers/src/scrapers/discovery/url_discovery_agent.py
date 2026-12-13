@@ -27,6 +27,7 @@ from urllib.parse import urlparse, urljoin
 import httpx
 from bs4 import BeautifulSoup
 from loguru import logger
+from scrapers.discovery.http_fetch import USER_AGENT
 from difflib import SequenceMatcher
 
 
@@ -79,7 +80,7 @@ class URLDiscoveryAgent:
             timeout=15.0,
             follow_redirects=True,
             headers={
-                "User-Agent": "Mozilla/5.0 (compatible; OralHealthPolicyBot/2.0)"
+                "User-Agent": USER_AGENT
             }
         )
         
