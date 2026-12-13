@@ -5,7 +5,7 @@ title: "feat(admin): a Facebook meetings page walks a person through saving one 
 author: jcbowyer
 reviewed_at: 2026-12-13
 reviewer: github-actions
-head_sha: fe22323e99ca807b5ab7a83dd6af49fbb1d14d9a
+head_sha: 777bb07ae2aec8ab1c2202f533c96c00256af803
 verdict: approve
 ---
 
@@ -22,6 +22,7 @@ Automated review (#648) for PR #3474 on `feat/3473-fb-page`. Heuristic rubric sc
 - `api/app.py`
 - `api/main.py`
 - `api/routes/facebook_meetings.py`
+- `pull_requests/pr-3474-review.md`
 - `tests/test_api_facebook_meetings.py`
 - `web_app/src/App.tsx`
 - `web_app/src/api/facebookMeetings.ts`
@@ -33,7 +34,7 @@ Automated review (#648) for PR #3474 on `feat/3473-fb-page`. Heuristic rubric sc
 
 ## CI Status
 
-See the PR checks on `fe22323e99ca`.
+See the PR checks on `777bb07ae2ae`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
