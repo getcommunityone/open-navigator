@@ -1,7 +1,7 @@
 ---
 sidebar_position: 48
 title: What each Batch Job Status row counts
-description: Where the Discover, Videos, Transcripts, Analysis and Reports counts on /admin/batch-jobs come from, including LocalView and Open Publica transcripts and Jev readings (#3005).
+description: Where the Discover, Videos, Transcripts, Analysis and Reports counts on /admin/batch-jobs come from, including videos by platform (#3475), LocalView and Open Publica transcripts and Jev readings (#3005).
 ---
 
 # What each Batch Job Status row counts
@@ -13,11 +13,38 @@ description: Where the Discover, Videos, Transcripts, Analysis and Reports count
 | Row | Counts | Last activity |
 |---|---|---|
 | **1 · Discover** | Places with a YouTube channel out of all scraped places. The rest show as "no channel yet" in grey: that's not a failure. A line shows the Open Publica places, whose meetings need no channel. They aren't added to the headline. | A channel found, or a Discover run trying a place |
-| **2 · Videos** | YouTube caption fetches that succeeded out of those attempted | A catalog or caption stamp |
+| **2 · Videos** | Every meeting video held in the Filter, each once, with a line per platform: YouTube, Granicus, CivicClerk / CivicPlus, Cablecast, Swagit, Facebook, Vimeo, a city's own site, and Open Publica meetings whose source isn't given ([#3475](https://github.com/getcommunityone/open-navigator/issues/3475)). See [Videos by platform](#videos-by-platform). | A catalog or caption stamp |
 | **3 · Transcripts** | Every transcript held for meetings in the Filter, with a line per source: YouTube captions we fetched, LocalView, Open Publica. An Open Publica meeting that also has a YouTube transcript counts once. The total adds attempted YouTube videos that still have no transcript. | The newest transcript of any source |
 | **4 · Analysis light** | Meetings with a Jev reading (screen, topic lean or proposition) or a lite Part 1 stamp, each meeting once. A line shows each kind. | The newest reading of either kind |
 | **5 · Reports light** | Lite Part 2 stamps out of lite Part 1 stamps | A Part 2 stamp |
 | **6, 7 · Full** | Deep Part 1 and Part 2 stamps | A full stamp |
+
+## Videos by platform
+
+Until #3475, row 2 showed YouTube caption fetches: `transcript_download_at` out of that stamp plus
+`transcript_file_error` on `bronze_event_youtube`. That wasn't a count of videos. Most of the stamps (101,666 of
+162k on 2026-12-13) are on videos whose transcript came from LocalView, and Open Publica's meetings, most of them not on
+YouTube, were left out. So Transcripts, which counts every source, read 366k under a Videos row of 163k.
+
+Row 2 now counts each video once (`_held_videos_by_state`):
+
+- **YouTube:** every video catalogued in `bronze_event_youtube`, else listed by LocalView
+  (`bronze_events_localview.datasource_id`), else with a row in `bronze_event_youtube_transcript` (3 videos).
+- **Open Publica:** each meeting in `bronze_openpublica_meeting`, placed through the crosswalk, by the host of its
+  `source_url`: Granicus, CivicClerk / CivicPlus, Cablecast, Swagit, Vimeo, Facebook, YouTube, or a city's own site
+  (NYC Council's viebit, Seattle Channel). One with no `source_url` is "source not given". A meeting whose YouTube
+  video is already counted above is skipped. We hold Open Publica's transcript, not the video file: its `video_url`
+  is an archive.org copy (Swagit's own link for Swagit).
+- **Saved by hand:** `bronze_manual_recording` by its `platform` (Facebook, #3465), placed through
+  `public.jurisdictions`.
+
+The Transcripts total still adds attempted YouTube videos with no transcript, so it isn't videos held: catalogued
+videos we haven't tried yet aren't in it. The YouTube caption-fetch failures stay on the Transcripts row's failed
+count. The count takes 5 to 8 s on a warm local warehouse (up to about 30 s cold) and is held for two minutes like
+the others.
+
+Local warehouse, 2026-12-13 (national): 433,074 YouTube, 43,206 Granicus, 5,738 CivicClerk / CivicPlus, 3,694
+source not given, 3,232 Cablecast, 2,187 Swagit, 258 city sites. No Facebook or Vimeo yet.
 
 ## Sources
 

@@ -249,3 +249,46 @@ def test_jurisdiction_filter_reaches_the_new_counts(monkeypatch: pytest.MonkeyPa
     assert len(tagged) == 4
     for sql, params in tagged:
         assert params[0] == ["county_01001"] or set(params[0]) == {"county_01001"}, sql
+
+
+class _VideosCursor(_SourcesCursor):
+    def fetchall(self) -> list:
+        sql, _ = self.calls[-1]
+        if "-- held_videos" in sql:
+            return [("AL", "youtube", 300), ("AL", "granicus", 40), ("TX", "swagit", 5), ("??", "youtube", 9),
+                    ("AL", "facebook", 0)]
+        return super().fetchall()
+
+
+def test_videos_row_counts_every_video_by_platform():
+    """Owner, 2026-12-13 (#3475): Videos was caption fetches, so Transcripts looked bigger than the videos."""
+    cur = _VideosCursor(filtered_yt_ok=0, national_yt_ok=10)
+    with _mock_conn(cur) as conn:
+        report = pipeline_stage_report(conn, cohort=None)
+    vids = _all_row(report, "videos")
+    assert [(b["entity"], b["done"]) for b in vids["breakdown"]] == [("youtube", 309), ("granicus", 40), ("swagit", 5)]
+    assert vids["done"] == vids["total"] == 354  # state-less YouTube videos count in ALL only
+    al = next(r for r in report["rows"] if r["scope"] == "AL" and r["stage"] == "videos")
+    assert al["done"] == 340 and {b["entity"] for b in al["breakdown"]} == {"youtube", "granicus"}
+    # Transcripts never outgrow the videos they come from
+    assert _all_row(report, "transcripts")["done"] <= vids["done"]
+
+
+def test_videos_sql_counts_an_openpublica_youtube_video_once_and_takes_the_filter(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr("api.batch_jobs.cohorts.data_center_jurisdiction_ids", lambda _conn: {"county_01001"})
+    cur = _VideosCursor(filtered_yt_ok=3, national_yt_ok=10)
+    with _mock_conn(cur) as conn:
+        pipeline_stage_report(conn, cohort="data_centers")
+    (sql, params), = [c for c in cur.calls if "-- held_videos" in c[0]]
+    assert params[0] == ["county_01001"] or set(params[0]) == {"county_01001"}
+    # an Open Publica meeting whose YouTube video we already hold is skipped there
+    assert "m.video_id IS NULL" in sql and "bronze_events_localview l" in sql
+    assert "bronze_manual_recording" in sql
+
+
+def test_videos_row_falls_back_to_caption_stamps_without_the_count():
+    cur = _RecordingCursor(filtered_yt_ok=0, national_yt_ok=10)
+    with _mock_conn(cur) as conn:
+        report = pipeline_stage_report(conn, cohort=None)
+    vids = _all_row(report, "videos")
+    assert "breakdown" not in vids and vids["total"] >= vids["done"]

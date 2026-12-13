@@ -1777,6 +1777,20 @@ export default function BatchJobStatusPage() {
               jev: 'Jev reading',
               lite: 'Lite Part 1',
             }
+            // Where the Videos row's videos are hosted (#3475). A hand-saved recording shows its own platform name.
+            const platformLabel: Record<string, string> = {
+              youtube: 'YouTube',
+              granicus: 'Granicus',
+              civicclerk: 'CivicClerk / CivicPlus',
+              cablecast: 'Cablecast',
+              swagit: 'Swagit',
+              facebook: 'Facebook',
+              vimeo: 'Vimeo',
+              website: 'City website',
+              unknown: 'Open Publica, source not given',
+            }
+            const breakdownLabel = (stage: string): Record<string, string> =>
+              stage === 'discover' ? entityLabel : stage === 'videos' ? platformLabel : sourceLabel
             // A breakdown entry that is a count of its own, not a share of the stage's total.
             const countOnly = (stage: string, entity: string) => stage !== 'discover' || entity === 'openpublica'
             // Which runnable step each stage's "Run" button kicks off.
@@ -1826,7 +1840,8 @@ export default function BatchJobStatusPage() {
               {
                 n: 1,
                 stage: 'videos',
-                unit: 'attempted',
+                unit: 'videos',
+                sub: 'every meeting video held in this Filter, by where it is hosted; each video once',
                 pill: false,
                 drill: openReasons('videos'),
                 failTitle: 'Videos whose caption fetch failed — tap to see why',
@@ -2306,10 +2321,10 @@ export default function BatchJobStatusPage() {
                               countOnly(st.stage, b.entity) ? (
                                 <span
                                   key={b.entity}
-                                  title={`${(st.stage === 'discover' ? entityLabel : sourceLabel)[b.entity] ?? b.entity}: ${formatCompactNumber(b.done)}`}
+                                  title={`${breakdownLabel(st.stage)[b.entity] ?? b.entity}: ${formatCompactNumber(b.done)}`}
                                 >
                                   <span className="font-medium text-slate-600">
-                                    {(st.stage === 'discover' ? entityLabel : sourceLabel)[b.entity] ?? b.entity}
+                                    {breakdownLabel(st.stage)[b.entity] ?? b.entity}
                                   </span>{' '}
                                   <span className="tabular-nums text-slate-400">{formatCompactNumber(b.done)}</span>
                                 </span>
