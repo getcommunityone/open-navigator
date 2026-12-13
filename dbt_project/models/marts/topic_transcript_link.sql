@@ -1,7 +1,7 @@
 {{
     config(
         materialized='incremental',
-        incremental_strategy='delete+insert',
+        incremental_strategy='merge',
         unique_key='topic_transcript_link_id',
         post_hook=["{{ topic_link_sync() }}"],
         indexes=[
@@ -14,6 +14,8 @@
         contract={'enforced': true}
     )
 }}
+
+{#- #3462: merge updates rows in place; delete+insert deleted rows meeting_passage_speaker still references (FK). -#}
 {#- #2510: quotes are cut only for links new to this table or re-scanned by the latest int_transcript_keyword_topic run.
     --vars '{full_run: true}' cuts them all again, without a table swap. -#}
 {%- set full_scan = (not is_incremental()) or var('full_run', false) -%}
