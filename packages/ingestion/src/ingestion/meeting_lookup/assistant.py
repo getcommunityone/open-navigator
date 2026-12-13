@@ -44,7 +44,12 @@ def next_units(
         else pairs.tier1_units([state.upper()] if state else None)
     )
     answered = store.answered_pairs(conn)
-    todo = [u for u in universe if not pairs.unit_answered(u, answered)]
+    # a topic link Google returned nothing for (#3429) is handed out per question by meeting_lookup_empty, not again here
+    todo = [
+        u
+        for u in universe
+        if not pairs.unit_answered(u, answered) and u.empty_key not in answered
+    ]
     out = []
     for u in todo[:count]:
         prompt = pairs.build_topic_prompt(u.state_code, [q for _, q in u.questions])
@@ -135,6 +140,96 @@ def match_answer(
         except Exception:  # noqa: BLE001
             logger.error("Could not record the failure of answer {}", answer_id)
         return {"answer_id": answer_id, "status": "error", "error": str(exc)}
+
+
+def record_empty(
+    conn: Any,
+    state_code: str,
+    topic: str | None = None,
+    slug: str | None = None,
+    *,
+    subquestions: list[tuple[str, str, str]] | None = None,
+) -> dict[str, Any]:
+    """Google returned nothing (#3429).
+
+    For a topic: record it and return one shorter link per question. For one question (``slug``): record it as an
+    empty answer (status ``empty``, no meeting rows); the topic counts as answered once every question is answered or empty.
+    """
+    state = (state_code or "").upper()
+    if state not in pairs.STATE_NAMES:
+        return {"error": f"Unknown state_code {state_code!r}"}
+    if subquestions is None:
+        from llm.gemini.audio_extract import tier1_subquestions
+
+        subquestions = tier1_subquestions()
+    units = {u.topic: u for u in pairs.topic_units(subquestions, [state])}
+    topic = (topic or "").strip().removeprefix("topic:") or None
+    slug = (slug or "").strip() or None
+    if slug:
+        unit = next(
+            (u for u in units.values() if any(s == slug for s, _ in u.questions)), None
+        )
+        if unit is None:
+            return {"error": f"Unknown question slug {slug!r}"}
+        question = next(q for s, q in unit.questions if s == slug)
+        q_no = next(i for i, (s, _) in enumerate(unit.questions, start=1) if s == slug)
+        answer_id = store.insert_answer(
+            conn,
+            state,
+            slug,
+            pairs.build_fallback_prompt(state, question, q_no),
+            "",
+            [],
+            unit.topic,
+        )
+        store.set_status(conn, answer_id, "empty")
+        conn.commit()
+        topic_answered = pairs.unit_answered(unit, store.answered_pairs(conn))
+        return {
+            "answer_id": answer_id,
+            "status": "empty",
+            "topic": unit.topic,
+            "topic_answered": topic_answered,
+            "next_step": "Every question of this topic is now answered or empty."
+            if topic_answered
+            else "Paste the next question's answer, or record it empty too.",
+        }
+    if topic not in units:
+        return {
+            "error": f"Give a topic or a question slug; known topics: {', '.join(sorted(units))}"
+        }
+    unit = units[topic]
+    answer_id = store.insert_answer(
+        conn,
+        state,
+        unit.empty_key[1],
+        pairs.build_topic_prompt(state, [q for _, q in unit.questions]),
+        "",
+        [],
+        topic,
+    )
+    store.set_status(conn, answer_id, "empty")
+    conn.commit()
+    items = []
+    for i, (qslug, question) in enumerate(unit.questions, start=1):
+        prompt = pairs.build_fallback_prompt(state, question, i)
+        items.append(
+            {
+                "q": f"Q{i}",
+                "slug": qslug,
+                "question": question,
+                "prompt": prompt,
+                "google_url": pairs.google_url(prompt),
+            }
+        )
+    return {
+        "answer_id": answer_id,
+        "status": "empty",
+        "topic": topic,
+        "items": items,
+        "next_step": "Open each link, paste its answer with meeting_lookup_submit (state_code, text, proposition_slug), "
+        "or meeting_lookup_empty with that proposition_slug when Google finds none.",
+    }
 
 
 def rematch(
@@ -419,13 +514,23 @@ def report(conn: Any, state_code: str) -> dict[str, Any]:
         WHERE a.state_code = %s AND a.status <> 'matching' AND m.match_basis <> 'superseded' ORDER BY a.answer_id, m.meeting_lookup_id""",
         (state,),
     )
-    return summarise(state, rows)
+    empty = _rows(
+        conn,
+        "SELECT DISTINCT proposition_slug FROM bronze.bronze_meeting_lookup_answer "
+        "WHERE state_code = %s AND status = 'empty' AND proposition_slug NOT LIKE 'empty:topic:%%'",
+        (state,),
+    )
+    return summarise(state, rows, [r["proposition_slug"] for r in empty])
 
 
-def summarise(state: str, rows: list[dict[str, Any]]) -> dict[str, Any]:
+def summarise(
+    state: str, rows: list[dict[str, Any]], empty_slugs: list[str] | None = None
+) -> dict[str, Any]:
     per: dict[str, dict[str, Any]] = defaultdict(
         lambda: {"found": 0, "matched": 0, "read": 0, "not_found": []}
     )
+    for slug in empty_slugs or []:  # Google returned nothing for this question (#3429)
+        per[slug]["note"] = "Google found none"
     for r in rows:
         q = per[r["proposition_slug"]]
         if r["video_id"]:

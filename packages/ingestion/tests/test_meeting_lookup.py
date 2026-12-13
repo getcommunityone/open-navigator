@@ -673,3 +673,77 @@ def test_queue_mixes_youtube_and_openpublica(tmp_path):
         "2026-11-05",
         60,
     )
+
+
+def test_fallback_prompt_is_one_short_question():
+    p = pairs.build_fallback_prompt("AL", "whether to do a", 2)
+    assert p == (
+        "Up to 5 Alabama city council or county commission meetings in 2026 that debated whether to do a. "
+        "One per line: Q2 | place | body | date (YYYY-MM-DD) | link"
+    )
+
+
+class _EmptyCur(_Cur):
+    def __init__(self, log, answered):
+        super().__init__(log)
+        self.answered = answered
+
+    def fetchall(self):
+        return sorted(self.answered)
+
+
+class _EmptyConn(_Conn):
+    def __init__(self, answered=()):
+        super().__init__()
+        self.answered = set(answered)
+
+    def cursor(self):
+        return _EmptyCur(self.log, self.answered)
+
+
+def test_record_empty_topic_returns_one_short_link_per_question():
+    conn = _EmptyConn()
+    out = assistant.record_empty(conn, "al", "health", subquestions=SUBS)
+    assert out["status"] == "empty" and out["topic"] == "health" and conn.commits == 1
+    assert [(i["q"], i["slug"]) for i in out["items"]] == [
+        ("Q1", "health.a"),
+        ("Q2", "health.b"),
+    ]
+    assert out["items"][0]["prompt"] == pairs.build_fallback_prompt(
+        "AL", "whether to do a", 1
+    )
+    assert out["items"][0]["google_url"].startswith(
+        "https://www.google.com/search?udm=50&q="
+    )
+    ins = next(
+        p for s, p in conn.log if "INSERT INTO bronze.bronze_meeting_lookup_answer" in s
+    )
+    assert ins[1] == "empty:topic:health" and ins[3] == ""
+    assert any(p and p[0] == "empty" for s, p in conn.log if "SET status" in s)
+    assert not any("bronze_meeting_lookup_meeting" in s for s, _ in conn.log)
+
+
+def test_record_empty_question_and_topic_answered_when_all_covered():
+    conn = _EmptyConn({("AL", "health.a")})
+    out = assistant.record_empty(conn, "AL", "health", "health.b", subquestions=SUBS)
+    assert (
+        out["status"] == "empty" and out["topic_answered"] is False
+    )  # health.b not yet in the fake answered set
+    conn = _EmptyConn({("AL", "health.a"), ("AL", "health.b")})
+    out = assistant.record_empty(conn, "AL", None, "health.b", subquestions=SUBS)
+    assert out["topic_answered"] is True
+    assert "error" in assistant.record_empty(
+        conn, "AL", None, "nope", subquestions=SUBS
+    )
+    assert "error" in assistant.record_empty(conn, "AL", "nope", subquestions=SUBS)
+    assert "error" in assistant.record_empty(conn, "ZZ", "health", subquestions=SUBS)
+
+
+def test_empty_topic_is_not_offered_again_and_report_says_google_found_none():
+    conn = _EmptyConn({("AL", "empty:topic:health")})
+    units = pairs.topic_units(SUBS, ["AL"])
+    out = assistant.next_units(conn, count=5, units=units)
+    assert [i["topic"] for i in out["items"]] == ["jobs"]
+    rep = assistant.summarise("AL", [], ["health.a"])
+    assert rep["questions"]["health.a"]["note"] == "Google found none"
+    assert rep["questions"]["health.a"]["found"] == 0

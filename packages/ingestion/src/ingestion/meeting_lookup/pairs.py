@@ -97,6 +97,15 @@ def build_topic_prompt(state_code: str, questions: list[str]) -> str:
     )
 
 
+def build_fallback_prompt(state_code: str, question: str, q: int = 1) -> str:
+    """One short, looser prompt for one question, for a topic link Google returned nothing for (#3429)."""
+    state = STATE_NAMES[state_code.upper()]
+    return (
+        f"Up to 5 {state} city council or county commission meetings in 2026 that debated {question}. "
+        f"One per line: Q{q} | place | body | date (YYYY-MM-DD) | link"
+    )
+
+
 def google_url(prompt: str) -> str:
     return GOOGLE_URL + quote_plus(prompt)
 
@@ -137,6 +146,11 @@ class TopicUnit:
     @property
     def key(self) -> tuple[str, str]:
         return (self.state_code, f"topic:{self.topic}")
+
+    @property
+    def empty_key(self) -> tuple[str, str]:
+        """Recorded when Google returned nothing for the topic link (#3429); the questions go one by one instead."""
+        return (self.state_code, f"empty:topic:{self.topic}")
 
 
 def topic_units(
