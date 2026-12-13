@@ -5,7 +5,7 @@ title: "fix(mcp): meeting lookup queue includes matched meetings held only as tr
 author: jcbowyer
 reviewed_at: 2026-12-13
 reviewer: github-actions
-head_sha: 2ee27b2e8cf117a1e2b707774c78fa7b8985ce5f
+head_sha: 655f8717505c9d89a329af8956b26547fdadb922
 verdict: approve
 ---
 
@@ -20,10 +20,11 @@ Automated review (#648) for PR #3430 on `fix/3428-lookup-queue-transcripts`. Heu
 
 - `packages/ingestion/src/ingestion/meeting_lookup/assistant.py`
 - `packages/ingestion/tests/test_meeting_lookup.py`
+- `pull_requests/pr-3430-review.md`
 
 ## CI Status
 
-See the PR checks on `2ee27b2e8cf1`.
+See the PR checks on `655f8717505c`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
