@@ -33,6 +33,21 @@ GENERIC_BODY_WORDS = frozenset(
         "meeting",
     }
 )
+# Words that say a title names a meeting, for a body with no word of its own left (#3436).
+MEETING_TITLE_WORDS = (
+    "meeting",
+    "council",
+    "commission",
+    "session",
+    "hearing",
+    "committee",
+    "board",
+)
+# Videos about a meeting rather than of it: recaps, briefings, promos (#3436).
+NON_MEETING_TITLE = re.compile(
+    r"\b(?:recaps?|highlights|promo|trailer|interview|podcast"
+    r"|(?:press|news) conference|(?:media|press) briefing)\b"
+)
 
 
 @dataclass(frozen=True)
@@ -95,19 +110,27 @@ def resolve_place(
     return hits[0], "place"
 
 
-def body_keywords(body: str | None) -> list[str]:
+def body_keywords(body: str | None, place_name: str | None = None) -> list[str]:
+    """The body's own words: not generic ones, and not the place's name ("Birmingham City Council" -> council)."""
+    own = set(re.findall(r"[a-z]+", (place_name or "").lower()))
     return [
         w
         for w in re.findall(r"[a-z]+", (body or "").lower())
-        if w not in GENERIC_BODY_WORDS and len(w) > 2
+        if w not in GENERIC_BODY_WORDS and w not in own and len(w) > 2
     ]
 
 
-def title_fits_body(title: str, body: str | None) -> bool:
-    kws = body_keywords(body)
-    if not kws:
-        return True
+def title_fits_body(
+    title: str, body: str | None, place_name: str | None = None
+) -> bool:
     low = (title or "").lower()
+    if NON_MEETING_TITLE.search(low):
+        return False
+    if not body:
+        return True
+    kws = body_keywords(body, place_name)
+    if not kws:
+        return any(w in low for w in MEETING_TITLE_WORDS)
     return any(k in low or (k.endswith("s") and k[:-1] in low) for k in kws)
 
 
@@ -153,7 +176,7 @@ def match_mention(
     cands = fetch(place.jurisdiction_id, win[0], win[1])
     if not cands:
         return [Match(place, None, "no_meeting_in_window")]
-    fits = [c for c in cands if title_fits_body(c.title, m.body_text)]
+    fits = [c for c in cands if title_fits_body(c.title, m.body_text, place.name)]
     if not fits:
         return [Match(place, None, "no_body_match")]
     if m.is_range:

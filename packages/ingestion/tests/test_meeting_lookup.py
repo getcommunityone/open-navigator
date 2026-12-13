@@ -6,6 +6,7 @@ import json
 from datetime import date
 from pathlib import Path
 
+import pytest
 from ingestion.meeting_lookup import assistant, matcher, pairs
 from ingestion.meeting_lookup.matcher import Candidate, Place
 from ingestion.meeting_lookup.parser import parse_answer
@@ -747,3 +748,43 @@ def test_empty_topic_is_not_offered_again_and_report_says_google_found_none():
     rep = assistant.summarise("AL", [], ["health.a"])
     assert rep["questions"]["health.a"]["note"] == "Google found none"
     assert rep["questions"]["health.a"]["found"] == 0
+
+
+@pytest.mark.parametrize(
+    "place_name,body,title",
+    [
+        ("Birmingham", "City Council", "ReInvest Birmingham | Your Clear Path Forward"),
+        (
+            "Montgomery",
+            "Montgomery City Council",
+            "Montgomery Cares Media Briefing (November 19, 2026)",
+        ),
+        (
+            "Auburn",
+            "Auburn City Council",
+            "Mayor's Minutes: City Council recap for July 21, 2026",
+        ),
+    ],
+)
+def test_non_meeting_titles_do_not_match(place_name, body, title):
+    """#3436: the place's name is not a body word, and recaps, briefings and promos are not meetings."""
+    assert not matcher.title_fits_body(title, body, place_name)
+    cands = [Candidate("v", date(2026, 11, 17), title, "p")]
+    m = parse_answer(
+        f"{place_name} | {body} | 2026-11-17 | https://x.example"
+    ).mentions[0]
+    (res,) = matcher.match_mention(
+        m, [Place("p", place_name, "city")], lambda j, a, b: cands
+    )
+    assert res.video_id is None and res.basis == "no_body_match"
+
+
+def test_place_named_body_still_matches_its_meeting():
+    assert matcher.title_fits_body(
+        "Montgomery City Council Meeting (November 3, 2026)",
+        "Montgomery City Council",
+        "Montgomery",
+    )
+    assert matcher.title_fits_body(
+        "Tuscaloosa Pre-Council Briefing - Nov 17, 2026", "City Council", "Tuscaloosa"
+    )
