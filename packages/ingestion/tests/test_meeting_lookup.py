@@ -487,3 +487,103 @@ def test_group_units_sorts_complete_in_progress_and_errors():
         ("AL", 1, 2),
         ("AK", 1, 2),
     ]
+
+
+# ---- matcher fixes (#3426) ----
+def test_parenthesised_url_is_stripped_from_every_field():
+    line = (
+        "Q1 | Mobile, AL (https://www.google.com/search?kgmid=%2Fm%2F058cm) | City Council (https://x.org/a) "
+        "| 2026-11-17 | https://mobile.example/agenda"
+    )
+    (m,) = parse_answer(line).mentions
+    assert m.place_text == "Mobile, AL" and m.body_text == "City Council"
+    assert m.link == "https://mobile.example/agenda"
+    mobile = [Place("mobile_0150000", "Mobile", "city")]
+    assert matcher.resolve_place(m.place_text, m.body_text, mobile)[1] == "place"
+
+
+def test_body_phrase_beats_partial_word_hit():
+    cands = [
+        Candidate(
+            "brief",
+            date(2026, 11, 17),
+            "Tuscaloosa Pre-Council Briefing - Nov 17, 2026",
+            "t",
+        ),
+        Candidate(
+            "cmte",
+            date(2026, 11, 17),
+            "Tuscaloosa City Council Committee Meeting - November 17, 2026",
+            "t",
+        ),
+        Candidate(
+            "mtg",
+            date(2026, 11, 17),
+            "Tuscaloosa City Council Meeting - November 17, 2026",
+            "t",
+        ),
+    ]
+    place = [Place("t", "Tuscaloosa", "city")]
+    m = parse_answer(
+        "Tuscaloosa | City Council | 2026-11-17 | https://t.example"
+    ).mentions[0]
+    (res,) = matcher.match_mention(m, place, lambda j, a, b: cands)
+    assert res.video_id == "mtg"
+
+
+class _SeqCur(_Cur):
+    def __init__(self, log, results):
+        super().__init__(log)
+        self.results = results
+
+    def execute(self, sql, params=None):
+        super().execute(sql, params)
+        self._last = sql
+
+    def fetchall(self):
+        return self.results.get("DISTINCT ON (d.video_id)" in self._last, [])
+
+
+class _SeqConn(_Conn):
+    def __init__(self, bronze, docs):
+        super().__init__()
+        self.results = {False: bronze, True: docs}
+
+    def cursor(self):
+        return _SeqCur(self.log, self.results)
+
+
+def test_fetch_candidates_adds_event_documents_meetings_once_per_video():
+    from ingestion.meeting_lookup import store
+
+    conn = _SeqConn(
+        [("v1", date(2026, 11, 17), "yt", "t", 60, True, False)],
+        [
+            ("v1", date(2026, 11, 17), "dup of youtube", True),
+            (
+                "openpublica:x",
+                date(2026, 11, 17),
+                "Tuscaloosa City Council Meeting",
+                True,
+            ),
+        ],
+    )
+    out = store.fetch_candidates(conn, "t", date(2026, 11, 14), date(2026, 11, 20))
+    assert sorted(c.video_id for c in out) == ["openpublica:x", "v1"]
+    doc = next(c for c in out if c.video_id == "openpublica:x")
+    assert doc.minutes is None and doc.has_transcript and doc.already_read
+
+
+def test_rematch_resets_then_queues_matching():
+    conn, jobs = _Conn(), []
+    conn_state = [("AL",)]
+    conn.cursor = lambda: type(
+        "C",
+        (_Cur,),
+        {"fetchone": lambda self: conn_state[0], "rowcount": 3},
+    )(conn.log)
+    out = assistant.rematch(conn, 3, submit_job=lambda fn, *a: jobs.append((fn, a)))
+    assert out == {"answer_id": 3, "status": "matching", "rows": 3}
+    assert jobs == [(assistant.match_answer, (3,))] and conn.commits == 1
+    sqls = " ".join(s for s, _ in conn.log)
+    assert "match_basis='pending'" in sqls and "INSERT" not in sqls

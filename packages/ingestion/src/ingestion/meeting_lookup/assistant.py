@@ -80,16 +80,48 @@ def match_answer(
             state = store.answer_state(conn, answer_id)
             places = store.state_places(conn, state) if state else []
             rows = store.pending_mentions(conn, answer_id)
-            for row_id, mention, slug in rows:
+            groups: dict[Any, list[tuple[int, Any, str | None]]] = {}
+            for row in rows:  # identical rows are one mention: a range's earlier extra rows are reused
+                m = row[1]
+                key = (
+                    m.place_text,
+                    m.body_text,
+                    m.date_from,
+                    m.date_to,
+                    m.date_text,
+                    m.link,
+                    row[2],
+                )
+                groups.setdefault(key, []).append(row)
+            for group in groups.values():
+                _, mention, slug = group[0]
                 results = matcher.match_mention(
                     mention,
                     places,
                     lambda j, a, b: store.fetch_candidates(conn, j, a, b),
                 )
                 for i, match in enumerate(results):
-                    store.write_match(
-                        conn, row_id, answer_id, mention, match, first=i == 0, slug=slug
-                    )
+                    if i < len(group):
+                        store.write_match(
+                            conn,
+                            group[i][0],
+                            answer_id,
+                            mention,
+                            match,
+                            first=True,
+                            slug=slug,
+                        )
+                    else:
+                        store.write_match(
+                            conn,
+                            group[0][0],
+                            answer_id,
+                            mention,
+                            match,
+                            first=False,
+                            slug=slug,
+                        )
+                store.supersede(conn, [r[0] for r in group[len(results) :]])
             store.set_status(conn, answer_id, "done")
         logger.success(
             "Meeting lookup answer {} matched ({} mentions)", answer_id, len(rows)
@@ -103,6 +135,18 @@ def match_answer(
         except Exception:  # noqa: BLE001
             logger.error("Could not record the failure of answer {}", answer_id)
         return {"answer_id": answer_id, "status": "error", "error": str(exc)}
+
+
+def rematch(
+    conn: Any, answer_id: int, submit_job: Callable[..., Any] | None = None
+) -> dict[str, Any]:
+    """Reset an answer's meeting rows to pending (parsed text kept) and match them again in the pool (#3426)."""
+    if store.answer_state(conn, answer_id) is None:
+        return {"answer_id": answer_id, "error": "no such answer"}
+    rows = store.reset_answer(conn, answer_id)
+    conn.commit()
+    (submit_job or store.pool().submit)(match_answer, answer_id)
+    return {"answer_id": answer_id, "status": "matching", "rows": rows}
 
 
 def resolve_target(
@@ -372,7 +416,7 @@ def report(conn: Any, state_code: str) -> dict[str, Any]:
                m.has_transcript, m.already_read, m.event_title, m.event_date
         FROM bronze.bronze_meeting_lookup_answer a
         JOIN bronze.bronze_meeting_lookup_meeting m USING (answer_id)
-        WHERE a.state_code = %s AND a.status <> 'matching' ORDER BY a.answer_id, m.meeting_lookup_id""",
+        WHERE a.state_code = %s AND a.status <> 'matching' AND m.match_basis <> 'superseded' ORDER BY a.answer_id, m.meeting_lookup_id""",
         (state,),
     )
     return summarise(state, rows)

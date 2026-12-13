@@ -111,6 +111,23 @@ def title_fits_body(title: str, body: str | None) -> bool:
     return any(k in low or (k.endswith("s") and k[:-1] in low) for k in kws)
 
 
+def body_rank(title: str, body: str | None) -> int:
+    """0: the title is the body's meeting ("City Council Meeting", "City Council Regular Meeting"); 1: it holds the
+    body's whole phrase ("City Council Committee Meeting"); 2: only a word of it ("Pre-Council Briefing")."""
+
+    def norm(x: str) -> str:
+        return re.sub(r"[^a-z0-9]+", " ", (x or "").lower()).strip()
+
+    phrase, low = norm(body or ""), norm(title)
+    if not phrase or phrase not in low:
+        return 2
+    return (
+        0
+        if re.search(rf"\b{re.escape(phrase)} (?:(?:regular|special) )?meeting\b", low)
+        else 1
+    )
+
+
 def window(m: Mention) -> tuple[date, date] | None:
     if m.date_from is None or m.date_to is None:
         return None
@@ -146,6 +163,13 @@ def match_mention(
             for c in fits
         ]
     target = m.date_from
-    best = min(fits, key=lambda c: (abs((c.event_date - target).days), c.video_id))
+    best = min(
+        fits,
+        key=lambda c: (
+            body_rank(c.title, m.body_text),
+            abs((c.event_date - target).days),
+            c.video_id,
+        ),
+    )
     kind = "date_exact" if best.event_date == target else "date_near"
     return [Match(place, best.video_id, kind + ("_body" if m.body_text else ""), best)]
