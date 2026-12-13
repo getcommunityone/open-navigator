@@ -1,6 +1,7 @@
 """The meeting lookup as a chat workflow (#3422): the functions the local admin MCP server exposes.
 
-1. ``next_pairs``: several (state, question) pairs, each with its own Google AI Mode link (open them in tabs);
+1. ``next_units``: several (state, topic) units, each with one Google AI Mode link listing the topic's questions
+   Q1..Qn (open them in tabs);
 2. the owner pastes each answer back, in any order: ``submit``: stores and parses at once, matching runs on a
    thread pool, and the call returns the answer_id straight away;
 3. ``status`` / ``report``: results when matching is done; ``queue``: a meetings file for
@@ -23,54 +24,51 @@ from ingestion.meeting_lookup.parser import parse_answer
 
 NEXT_STEP = (
     "Open each google_url (Google AI Mode), copy the whole answer and paste it back with meeting_lookup_submit "
-    "(state_code, proposition_slug, text). Any order; several at once is fine."
+    "(state_code, topic, text). One link per topic; any order; several at once is fine."
 )
 QUEUE_DIR = Path("data/cache/gemini_audio")
 
 
-def next_pairs(
+def next_units(
     conn: Any,
     *,
     count: int = 5,
     state: str | None = None,
-    all_pairs: list[pairs.Pair] | None = None,
+    units: list[pairs.TopicUnit] | None = None,
 ) -> dict[str, Any]:
+    """The next unanswered (state, topic) units, each with one Google AI Mode link listing the topic's questions."""
     count = max(1, min(int(count), 20))
     universe = (
-        all_pairs
-        if all_pairs is not None
-        else pairs.tier1_pairs([state.upper()] if state else None)
+        units
+        if units is not None
+        else pairs.tier1_units([state.upper()] if state else None)
     )
-    chosen = pairs.next_pairs(universe, store.answered_pairs(conn), count)
+    answered = store.answered_pairs(conn)
+    todo = [u for u in universe if not pairs.unit_answered(u, answered)]
     out = []
-    for p in chosen:
-        prompt = pairs.build_prompt(p.state_code, p.question)
+    for u in todo[:count]:
+        prompt = pairs.build_topic_prompt(u.state_code, [q for _, q in u.questions])
         out.append(
             {
-                "state_code": p.state_code,
-                "state": pairs.STATE_NAMES[p.state_code],
-                "proposition_slug": p.slug,
-                "topic": p.topic,
-                "question": p.question,
+                "state_code": u.state_code,
+                "state": pairs.STATE_NAMES[u.state_code],
+                "topic": u.topic,
+                "questions": [
+                    {"q": f"Q{i}", "slug": slug, "question": q}
+                    for i, (slug, q) in enumerate(u.questions, start=1)
+                ],
                 "prompt": prompt,
                 "google_url": pairs.google_url(prompt),
             }
         )
     return {
-        "pairs": out,
-        "left": max(
-            0,
-            len(
-                [
-                    1
-                    for p in universe
-                    if (p.state_code, p.slug) not in store.answered_pairs(conn)
-                ]
-            )
-            - len(out),
-        ),
-        "next_step": NEXT_STEP if out else "Every pair has an answer.",
+        "items": out,
+        "left": max(0, len(todo) - len(out)),
+        "next_step": NEXT_STEP if out else "Every topic has an answer.",
     }
+
+
+next_pairs = next_units  # the #3422 name
 
 
 def match_answer(
@@ -82,7 +80,7 @@ def match_answer(
             state = store.answer_state(conn, answer_id)
             places = store.state_places(conn, state) if state else []
             rows = store.pending_mentions(conn, answer_id)
-            for row_id, mention in rows:
+            for row_id, mention, slug in rows:
                 results = matcher.match_mention(
                     mention,
                     places,
@@ -90,7 +88,7 @@ def match_answer(
                 )
                 for i, match in enumerate(results):
                     store.write_match(
-                        conn, row_id, answer_id, mention, match, first=i == 0
+                        conn, row_id, answer_id, mention, match, first=i == 0, slug=slug
                     )
             store.set_status(conn, answer_id, "done")
         logger.success(
@@ -107,16 +105,95 @@ def match_answer(
         return {"answer_id": answer_id, "status": "error", "error": str(exc)}
 
 
+def resolve_target(
+    state: str,
+    slug: str | None,
+    topic: str | None,
+    subquestions: list[tuple[str, str, str]] | None = None,
+) -> dict[str, Any]:
+    """What a paste answers: a whole topic (``topic`` or ``topic:<id>``) or one question (#3422's per-question form).
+
+    Returns ``answer_slug`` (the question slug, or ``topic:<id>``), ``topic``, ``questions`` ([(slug, question)],
+    topic form) and the ``prompt``; or ``{"error": ...}``.
+    """
+    if subquestions is None:
+        from llm.gemini.audio_extract import tier1_subquestions
+
+        subquestions = tier1_subquestions()
+    units = {u.topic: u for u in pairs.topic_units(subquestions, [state])}
+    slug = (slug or "").strip() or None
+    topic = (topic or "").strip() or None
+    if topic is None and slug:
+        if slug.startswith("topic:"):
+            topic = slug[len("topic:") :]
+        elif slug in units and not any(s == slug for _, s, _ in subquestions):
+            topic = slug
+    if topic:
+        topic = topic.removeprefix("topic:")
+        if topic not in units:
+            return {
+                "error": f"Unknown topic {topic!r}; known: {', '.join(sorted(units))}"
+            }
+        u = units[topic]
+        return {
+            "answer_slug": f"topic:{topic}",
+            "topic": topic,
+            "questions": list(u.questions),
+            "prompt": pairs.build_topic_prompt(state, [q for _, q in u.questions]),
+        }
+    if not slug:
+        return {"error": "Give the topic (one link per topic) or a question slug."}
+    for u in units.values():
+        for s, q in u.questions:
+            if s == slug:
+                return {
+                    "answer_slug": slug,
+                    "topic": None,
+                    "questions": [(s, q)],
+                    "prompt": pairs.build_prompt(state, q),
+                }
+    # an unknown slug still stores (as before): the slug stands in for the question
+    return {
+        "answer_slug": slug,
+        "topic": None,
+        "questions": [(slug, slug)],
+        "prompt": pairs.build_prompt(state, slug),
+    }
+
+
+def mention_slugs(target: dict[str, Any], mentions: list[Any]) -> list[str | None]:
+    """The question slug of each parsed mention: its Q<n> in a topic paste, else the answer's only question."""
+    qs = target["questions"]
+    if target["topic"] is None:
+        return [target["answer_slug"]] * len(mentions)
+    out: list[str | None] = []
+    for m in mentions:
+        if m.q is not None and 1 <= m.q <= len(qs):
+            out.append(qs[m.q - 1][0])
+        elif m.q is None and len(qs) == 1:
+            out.append(qs[0][0])
+        else:
+            out.append(
+                None
+            )  # no (or an unknown) Q number on a multi-question topic: matched, but no question
+    return out
+
+
 def submit(
     conn: Any,
     state_code: str,
-    slug: str,
+    slug: str | None,
     text: str,
     *,
+    topic: str | None = None,
     executor: Any = None,
     connect: Callable[[], Any] = store.connect,
+    subquestions: list[tuple[str, str, str]] | None = None,
 ) -> dict[str, Any]:
-    """Store and parse the paste now; matching runs in the thread pool. Returns at once with the answer_id."""
+    """Store and parse the paste now; matching runs in the thread pool. Returns at once with the answer_id.
+
+    Pass ``topic`` (the per-topic answer, ``Q<n> | place | ...`` lines) or ``slug`` (one question, #3422).
+    """
     state = (state_code or "").upper()
     if state not in pairs.STATE_NAMES:
         return {"error": f"Unknown state_code {state_code!r}"}
@@ -124,16 +201,22 @@ def submit(
         return {
             "error": "The paste is empty: copy Google's whole answer and paste it again."
         }
+    target = resolve_target(state, slug, topic, subquestions)
+    if "error" in target:
+        return target
     parsed = parse_answer(text)
-    prompt = pairs.build_prompt(
-        state, slug
-    )  # slug stands in for the question only when it is not a known pair
-    for p in pairs.tier1_pairs([state]):
-        if p.slug == slug:
-            prompt = pairs.build_prompt(state, p.question)
-            break
-    answer_id = store.insert_answer(conn, state, slug, prompt, text, parsed.unparsed)
-    store.insert_mentions(conn, answer_id, parsed.mentions)
+    answer_id = store.insert_answer(
+        conn,
+        state,
+        target["answer_slug"],
+        target["prompt"],
+        text,
+        parsed.unparsed,
+        target["topic"],
+    )
+    store.insert_mentions(
+        conn, answer_id, parsed.mentions, mention_slugs(target, parsed.mentions)
+    )
     conn.commit()  # the worker reads the rows on its own connection
     if parsed.mentions:
         (executor or store.pool()).submit(match_answer, answer_id, connect)
@@ -144,6 +227,9 @@ def submit(
         "answer_id": answer_id,
         "status": "matching" if parsed.mentions else "done",
         "mentions_parsed": len(parsed.mentions),
+        "no_question": sum(
+            1 for s in mention_slugs(target, parsed.mentions) if s is None
+        ),
         "unparsed": parsed.unparsed,
         "next_step": (
             "Matching runs in the background; call meeting_lookup_status, or paste the next answer."
@@ -163,7 +249,7 @@ def _rows(conn: Any, sql: str, params: tuple) -> list[dict[str, Any]]:
 def status(conn: Any, answer_id: int | None = None) -> dict[str, Any]:
     """Each answer's matching state and counts (all recent answers, or one)."""
     sql = """
-    SELECT a.answer_id, a.state_code, a.proposition_slug, a.status, a.error, jsonb_array_length(a.unparsed) AS unparsed,
+    SELECT a.answer_id, a.state_code, a.proposition_slug, a.topic, a.status, a.error, jsonb_array_length(a.unparsed) AS unparsed,
            count(m.*) FILTER (WHERE m.match_basis <> 'pending') AS mentions_done,
            count(m.*) AS mention_rows,
            count(m.video_id) AS matched,
@@ -181,12 +267,12 @@ def status(conn: Any, answer_id: int | None = None) -> dict[str, Any]:
 
 
 def report(conn: Any, state_code: str) -> dict[str, Any]:
-    """Per question: mentions found, matched to a meeting, already read; and the not-found meetings."""
+    """Per question (a topic paste's lines grouped by their Q number): mentions found, matched to a meeting, already read; and the not-found meetings."""
     state = state_code.upper()
     rows = _rows(
         conn,
         """
-        SELECT a.proposition_slug, m.place_text, m.body_text, m.date_text, m.link, m.video_id, m.match_basis,
+        SELECT coalesce(m.proposition_slug, a.proposition_slug) AS proposition_slug, m.place_text, m.body_text, m.date_text, m.link, m.video_id, m.match_basis,
                m.has_transcript, m.already_read, m.event_title, m.event_date
         FROM bronze.bronze_meeting_lookup_answer a
         JOIN bronze.bronze_meeting_lookup_meeting m USING (answer_id)
