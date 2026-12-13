@@ -357,6 +357,46 @@ def summarise(state: str, rows: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+QUEUE_YOUTUBE_SQL = """
+SELECT DISTINCT ON (e.video_id) e.video_id, e.jurisdiction_name AS place, e.state_code AS state,
+       e.event_date AS date, e.duration_minutes AS minutes, e.title
+FROM bronze.bronze_meeting_lookup_meeting m
+JOIN bronze.bronze_meeting_lookup_answer a USING (answer_id)
+JOIN bronze.bronze_event_youtube e ON e.video_id = m.video_id
+WHERE a.state_code = %s AND m.video_id IS NOT NULL AND NOT m.already_read
+ORDER BY e.video_id"""
+
+# Matched meetings we hold only as transcripts (#3428): OpenPublica ids, with the recording ``audio_extract batch
+# --transcripts-from openpublica`` reads. A meeting with a YouTube row of the same id is already in the other leg.
+QUEUE_OPENPUBLICA_SQL = """
+SELECT DISTINCT ON (o.meeting_id) o.meeting_id, coalesce(o.jurisdiction_name, o.government_id) AS place,
+       o.state_code, o.meeting_date::text AS meeting_date, o.openpublica_meeting_date::text AS openpublica_meeting_date,
+       o.spoken_meeting_date::text AS spoken_meeting_date, o.title, o.duration_seconds, o.video_url, o.source_url
+FROM bronze.bronze_meeting_lookup_meeting m
+JOIN bronze.bronze_meeting_lookup_answer a USING (answer_id)
+JOIN gold.meeting_openpublica o ON 'openpublica:' || o.meeting_id = m.video_id
+WHERE a.state_code = %s AND m.video_id LIKE 'openpublica:%%' AND NOT m.already_read
+ORDER BY o.meeting_id"""
+
+
+def openpublica_entries(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Batch entries for OpenPublica meetings (``media_url`` etc.); one without a recording is left out and logged."""
+    from llm.gemini.openpublica_audio import meeting_entry
+
+    out = []
+    for r in sorted(rows, key=lambda r: (str(r["meeting_date"]), r["meeting_id"])):
+        entry = meeting_entry(r)
+        if entry is None:
+            logger.warning(
+                "OpenPublica meeting {} has no recording link; not queued",
+                r["meeting_id"],
+            )
+            continue
+        entry["title"] = r["title"]
+        out.append(entry)
+    return out
+
+
 def queue(
     conn: Any,
     state_code: str,
@@ -366,19 +406,9 @@ def queue(
 ) -> dict[str, Any]:
     """Write the state's matched, unread meetings as an ``audio_extract batch --meetings`` file. Starts no run."""
     state = state_code.upper()
-    rows = _rows(
-        conn,
-        """
-        SELECT DISTINCT ON (e.video_id) e.video_id, e.jurisdiction_name AS place, e.state_code AS state,
-               e.event_date AS date, e.duration_minutes AS minutes, e.title
-        FROM bronze.bronze_meeting_lookup_meeting m
-        JOIN bronze.bronze_meeting_lookup_answer a USING (answer_id)
-        JOIN bronze.bronze_event_youtube e ON e.video_id = m.video_id
-        WHERE a.state_code = %s AND m.video_id IS NOT NULL AND NOT m.already_read
-        ORDER BY e.video_id""",
-        (state,),
-    )
-    items = meetings_file(rows, state)
+    rows = _rows(conn, QUEUE_YOUTUBE_SQL, (state,))
+    op_rows = _rows(conn, QUEUE_OPENPUBLICA_SQL, (state,))
+    items = meetings_file(rows, state) + openpublica_entries(op_rows)
     path = (
         out_dir or QUEUE_DIR
     ) / f"lookup-{state.lower()}-{(today or date.today()):%Y%m%d}.json"
@@ -387,6 +417,8 @@ def queue(
     return {
         "path": str(path),
         "meetings": len(items),
+        "youtube": len(rows),
+        "openpublica": len(items) - len(rows),
         "next_step": "Review the file; a paid read needs the owner's yes: "
         f"python -m llm.gemini.audio_extract batch --meetings {path}",
     }
