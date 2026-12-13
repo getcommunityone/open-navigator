@@ -466,6 +466,12 @@ def test_body_phrase_beats_partial_word_hit():
             "t",
         ),
         Candidate(
+            "cmte",
+            date(2026, 11, 17),
+            "Tuscaloosa City Council Committee Meeting - November 17, 2026",
+            "t",
+        ),
+        Candidate(
             "mtg",
             date(2026, 11, 17),
             "Tuscaloosa City Council Meeting - November 17, 2026",
@@ -518,9 +524,7 @@ def test_fetch_candidates_adds_event_documents_meetings_once_per_video():
         ],
     )
     out = store.fetch_candidates(conn, "t", date(2026, 11, 14), date(2026, 11, 20))
-    assert [c.video_id for c in out] == ["openpublica:x", "v1"] or {
-        c.video_id for c in out
-    } == {"v1", "openpublica:x"}
+    assert sorted(c.video_id for c in out) == ["openpublica:x", "v1"]
     doc = next(c for c in out if c.video_id == "openpublica:x")
     assert doc.minutes is None and doc.has_transcript and doc.already_read
 

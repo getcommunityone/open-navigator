@@ -112,13 +112,20 @@ def title_fits_body(title: str, body: str | None) -> bool:
 
 
 def body_rank(title: str, body: str | None) -> int:
-    """0 when the title holds the body's whole phrase ("City Council Meeting" for "City Council"), else 1."""
+    """0: the title is the body's meeting ("City Council Meeting", "City Council Regular Meeting"); 1: it holds the
+    body's whole phrase ("City Council Committee Meeting"); 2: only a word of it ("Pre-Council Briefing")."""
 
     def norm(x: str) -> str:
         return re.sub(r"[^a-z0-9]+", " ", (x or "").lower()).strip()
 
-    phrase = norm(body or "")
-    return 0 if phrase and phrase in norm(title) else 1
+    phrase, low = norm(body or ""), norm(title)
+    if not phrase or phrase not in low:
+        return 2
+    return (
+        0
+        if re.search(rf"\b{re.escape(phrase)} (?:(?:regular|special) )?meeting\b", low)
+        else 1
+    )
 
 
 def window(m: Mention) -> tuple[date, date] | None:
