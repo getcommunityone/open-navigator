@@ -330,6 +330,47 @@ topic map's Comments layer and its Question menu:
 
 It never reads Jev. While the tables are only local, a serving copy without them returns `available: false`.
 
+## Read from OpenPublica's transcript, not a second Gemini transcription (#3410)
+
+Gemini audio is about 40% of a meeting's read cost. For an OpenPublica meeting that already has a speaker-labelled
+transcript (`bronze.bronze_openpublica_transcript.raw -> 'segments'` with a `speaker` on the segments; 17,013 of 64,608
+meetings), the batch can skip transcription and the caption compare and go straight to Pass 2:
+
+```bash
+python -m llm.gemini.audio_extract batch --meetings m.json --out progress.json --cap-usd 5 \
+    --transcripts-from openpublica          # default is gemini; add --allow-gemini to transcribe the rest
+```
+
+- **When the existing transcript is used.** `--transcripts-from openpublica` and the meeting is `openpublica:<id>` with
+  speaker segments. No Gemini call is made.
+- **When Gemini is used.** `--transcripts-from gemini` (the default), or openpublica with `--allow-gemini` for a
+  meeting that has no speaker segments. Without `--allow-gemini` such a meeting is left out
+  (`skipped_no_openpublica_speakers`), and a YouTube meeting is never read from OpenPublica.
+- **The turn file.** `python -m llm.openpublica.turns --meetings m.json --out-dir data/cache/gemini_audio` writes
+  `<video_id>/turns-openpublica-<stamp>.txt` in the batch's `abs_sec | speaker | role | name | text` format.
+  Consecutive segments of one speaker are one turn; labels are `op:S<n>` for the whole meeting; officials keep their
+  name from `speaker_names`, everyone else is "First L.".
+- **Roles.** Code rules first, then Haiku for what stays unknown.
+  - Official: a name or surname in the jurisdiction's `gold.contact_official`, or flagged `is_official` in
+    `bronze_openpublica_comment_speaker`; an answer of "here" to a roll call; the speaker who follows a turn ending
+    in an address by title with a name ("Commissioner Rumsey") when the name is that speaker's own or a roster
+    surname (a bare "Commissioner" or "Madam Chair" marks no one, and a speaker with at most 2 short turns marked only
+    this way goes to Haiku); a self-introduction by title in the first 15
+    minutes; the members who answer in turn when the chair asks them to introduce themselves or calls the roll.
+  - Staff: a self-introduction or an address as attorney, clerk, engineer, director, manager, administrator or chief.
+  - Public: a self-introduction with a residence, or the speaker a chair hands public comment to. A speaker with more
+    than 12 turns is never marked public by a rule.
+  - The labels left unknown go to one `claude-haiku-5-5` call per meeting (turn counts and sampled lines). It answers
+    `unknown` rather than `public` unless the lines show a member of the public speaking. Its cost counts against
+    `--cap-usd` (a `roles-openpublica-<stamp>-pending.json` holds it until the Pass 2 report is written).
+  - A turn is capped at 90 seconds or 1,200 characters, so Pass 2 still sees item boundaries.
+- **Recorded.** The progress row and the final summary carry `transcript_source`; the Pass 2 report's `prompt_version`
+  is `pass2-v1+openpublica`, so a read from this transcript is its own row beside a Gemini read.
+- **Known limits.** OpenPublica's own transcript can be shorter than a Gemini one (Tuscaloosa 2026-10-20: 78% of the
+  characters, 6 items against 12), so a read from it can name fewer items. Members addressed only by "Mr." and a
+  surname, or by a bare title, are left to Haiku. The known-answer test (#3410, PR #3411) is the reference for how close the
+  role mix lands to a Gemini read.
+
 ## Free gate before the paid read (#3099)
 
 `python -m llm.gemini.audio_extract gate --meetings <ids.json> --out <rows.json>` scores each meeting for free from the

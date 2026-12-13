@@ -1591,6 +1591,40 @@ def run_gate(ns: argparse.Namespace) -> int:
     return 0
 
 
+def _openpublica_item(m: dict[str, Any], ns: argparse.Namespace, ids: Sequence[str]) -> dict[str, Any] | None:
+    """One batch meeting read from OpenPublica's speaker-labelled transcript (#3410): no Gemini call, no compare.
+
+    Writes the turn file (``llm.openpublica.turns``; its Haiku role call, when a label is still unknown, is paid out of
+    what ``--cap-usd`` has left), then runs Pass 2 on it. Returns ``None`` when the meeting is not an OpenPublica one
+    or has no speaker segments, so the caller can leave it out or hand it to Gemini."""
+    from llm.claude import meeting_pass2 as p2
+    from llm.openpublica import turns as op
+
+    if not str(m["video_id"]).startswith("openpublica:"):
+        return None
+    left = ns.cap_usd - spent_on_disk(ids)
+    rows = op.run([m], _audio_root(), budget_usd=max(left, 0.0))
+    got = rows[0]
+    if got["status"] != "written":
+        return None
+    row: dict[str, Any] = {
+        **m, "status": "started", "transcript_source": "openpublica", "cost_usd": got["cost_usd"],
+        "transcript": got["turns_file"], "role_mix_turns": got["role_mix_turns"],
+    }
+    a_ns = argparse.Namespace(
+        video_id=m["video_id"], place=m["place"], state=m["state"], date=m["date"],
+        transcript=got["turns_file"], model=p2.DEFAULT_MODEL, effort="medium", no_escalate=False,
+        cap_usd=ns.cap_usd, spent_before_usd=spent_on_disk(ids), transcript_source="openpublica",
+    )
+    code = run_analyze(a_ns)
+    report = getattr(a_ns, "result", None) or {}
+    row["cost_usd"] = round(row["cost_usd"] + (report.get("cost_usd") or 0), 5)
+    row["model_used"] = report.get("model_used")
+    row["report"] = str(_cache_dir(m["video_id"])) if report else None
+    row["status"] = {0: "passed", 1: "failed_checks"}.get(code, f"analyze_stopped_{code}")
+    return row
+
+
 def run_batch(ns: argparse.Namespace) -> int:
     """Run transcribe, compare and analyze for each meeting in a JSON list, stopping before the total passes the cap.
 
@@ -1662,9 +1696,31 @@ def run_batch(ns: argparse.Namespace) -> int:
     # their worst case, from their -pending.json files: so a rerun after a crash still counts them.
     spent = spent_on_disk(ids)
     p = gemini_rates("interactive")
+    source = getattr(ns, "transcripts_from", "gemini")
     for m in meetings:
         if m["video_id"] in finished:
             continue
+        if source == "openpublica":
+            row = _openpublica_item(m, ns, ids)
+            if row is not None:
+                done.append(row)
+                spent = spent_on_disk(ids)
+                out_path.write_text(json.dumps(done, indent=1))
+                if row["status"] not in ("passed", "failed_checks"):
+                    if row["status"].startswith("analyze_stopped") or row["status"] == "stopped_at_cap":
+                        logger.error("Stopping: {}", row["status"])
+                        break
+                    continue
+                logger.success(
+                    "{} {}: {} from the OpenPublica transcript for ${:.4f}; total ${:.4f} of ${:.2f}",
+                    m["place"], m["date"], row["status"], row["cost_usd"], spent, ns.cap_usd,
+                )
+                continue
+            if not getattr(ns, "allow_gemini", False):
+                logger.info("{}: no OpenPublica speaker segments; left out (pass --allow-gemini to transcribe it)", m["video_id"])
+                done.append({**m, "status": "skipped_no_openpublica_speakers", "transcript_source": None, "cost_usd": 0.0})
+                out_path.write_text(json.dumps(done, indent=1))
+                continue
         secs = m["minutes"] * 60
         tps = AUDIO_TOKENS_PER_SECOND if m.get("media_url") else VIDEO_TOKENS_PER_SECOND
         gem = (
@@ -1685,7 +1741,7 @@ def run_batch(ns: argparse.Namespace) -> int:
                 ns.cap_usd,
             )
             break
-        row: dict[str, Any] = {**m, "status": "started", "cost_usd": 0.0}
+        row: dict[str, Any] = {**m, "status": "started", "cost_usd": 0.0, "transcript_source": "gemini"}
         base = {
             "video_id": m["video_id"],
             "place": m["place"],
@@ -1801,6 +1857,7 @@ def run_batch(ns: argparse.Namespace) -> int:
                 "spent_usd": spent,
                 "possibly_billed_usd": round(pending_on_disk(ids), 4),
                 "skipped_duplicates": len(duplicates),
+                "by_transcript_source": _count(done, "transcript_source"),
                 "out": str(out_path),
             },
             indent=1,
@@ -2027,7 +2084,12 @@ def _claude_attempt(
 
 
 def pass2_report(
-    video_id: str, transcript: Path, n_turns: int, tokens: int, attempts: list[dict[str, Any]]
+    video_id: str,
+    transcript: Path,
+    n_turns: int,
+    tokens: int,
+    attempts: list[dict[str, Any]],
+    transcript_source: str = "gemini",
 ) -> dict[str, Any]:
     """The Pass 2 report for a meeting from its attempts (oldest first); the last one is the answer."""
     from llm.claude import meeting_pass2 as p2
@@ -2037,7 +2099,9 @@ def pass2_report(
     reasons = check.needs_escalation()
     return {
         "video_id": video_id,
-        "prompt_version": p2.PROMPT_VERSION,
+        # the transcript source is part of the version (#3410): a read from OpenPublica's transcript is a separate row
+        "prompt_version": p2.PROMPT_VERSION if transcript_source == "gemini" else f"{p2.PROMPT_VERSION}+{transcript_source}",
+        "transcript_source": transcript_source,
         "transcript": str(transcript),
         "turns": n_turns,
         "prompt_tokens": tokens,
@@ -2202,7 +2266,9 @@ def run_analyze(ns: argparse.Namespace) -> int:
     final = attempts[-1]
     check = final["check"]
     api_error = final["api_error"]
-    report = pass2_report(ns.video_id, path, len(turns), tokens, attempts)
+    report = pass2_report(
+        ns.video_id, path, len(turns), tokens, attempts, getattr(ns, "transcript_source", "gemini")
+    )
     report_path = out_dir / f"{p2.PROMPT_VERSION}-{stamp}-report.json"
     report_path.write_text(json.dumps(report, indent=1, ensure_ascii=False))
     for pending in held:  # the report now records every attempt's cost
@@ -2818,6 +2884,18 @@ def main(argv: list[str] | None = None) -> int:
     )
     b.add_argument("--key", default="GEMINI_API_KEY_1")
     b.add_argument("--cap-usd", type=float, required=True)
+    b.add_argument(
+        "--transcripts-from",
+        choices=("gemini", "openpublica"),
+        default="gemini",
+        help="gemini: transcribe each meeting's audio; openpublica (#3410): use its speaker-labelled OpenPublica "
+        "transcript and go straight to Pass 2, leaving out a meeting that has none unless --allow-gemini",
+    )
+    b.add_argument(
+        "--allow-gemini",
+        action="store_true",
+        help="with --transcripts-from openpublica, transcribe meetings that have no speaker segments with Gemini",
+    )
     b.add_argument(
         "--gate",
         action="store_true",
