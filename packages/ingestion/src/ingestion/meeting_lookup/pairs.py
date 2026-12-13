@@ -73,6 +73,13 @@ class Pair:
     )
 
 
+# #3463: a meeting Google can point to a recording of is one we can read. The link is the recording, not a news story.
+RECORDING_RULE = (
+    "Only meetings with a public video recording; the link is the recording (YouTube, Granicus, CivicClerk, Legistar, "
+    "Swagit or the government's own video page), not news or social media."
+)
+
+
 def question_text(verb_phrase: str) -> str:
     return f"whether to {verb_phrase.strip()}"
 
@@ -82,7 +89,8 @@ def build_prompt(state_code: str, question: str) -> str:
     state = STATE_NAMES[state_code.upper()]
     return (
         f"Top 5 local government meetings in 2026 in {state} where residents argued {question}. "
-        "Answer ONLY as 5 lines: place | body | date (YYYY-MM-DD) | link. No other text."
+        f"{RECORDING_RULE} "
+        "Answer ONLY as 5 lines: place | body | date (YYYY-MM-DD) | recording link. No other text."
     )
 
 
@@ -92,7 +100,8 @@ def build_topic_prompt(state_code: str, questions: list[str]) -> str:
     numbered = " ".join(f"Q{i}: {q}." for i, q in enumerate(questions, start=1))
     return (
         f"For each question below, the top 5 local government meetings in 2026 in {state} where residents argued it. "
-        "Answer ONLY as lines: Q<n> | place | body | date (YYYY-MM-DD) | link. No other text. "
+        f"{RECORDING_RULE} "
+        "Answer ONLY as lines: Q<n> | place | body | date (YYYY-MM-DD) | recording link. No other text. "
         f"{numbered}"
     )
 
@@ -138,7 +147,8 @@ def build_fallback_prompt(state_code: str, question: str, q: int = 1) -> str:
     state = STATE_NAMES[state_code.upper()]
     return (
         f"Up to 5 {state} {local_bodies(state_code)} meetings in 2026 that debated {question}. "
-        f"One per line: Q{q} | place | body | date (YYYY-MM-DD) | link"
+        f"{RECORDING_RULE} "
+        f"One per line: Q{q} | place | body | date (YYYY-MM-DD) | recording link"
     )
 
 

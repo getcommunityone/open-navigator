@@ -159,6 +159,33 @@ def body_rank(title: str, body: str | None) -> int:
     )
 
 
+# #3463: the YouTube video id in a recording link (watch?v=, youtu.be/, /live/, /embed/, /shorts/).
+_YOUTUBE_ID = re.compile(
+    r"(?:youtube\.com/(?:watch\?(?:[^#\s]*&)?v=|live/|embed/|shorts/)|youtu\.be/)([A-Za-z0-9_-]{11})(?![A-Za-z0-9_-])"
+)
+
+
+def youtube_video_id(link: str | None) -> str | None:
+    """The 11-character video id of a YouTube link, else None."""
+    if not link:
+        return None
+    m = _YOUTUBE_ID.search(link)
+    return m.group(1) if m else None
+
+
+# A government meeting video platform (AGENTS.md "Public meeting platforms"); news and social media are not recordings.
+_RECORDING_HOSTS = re.compile(
+    r"(?:granicus\.com|civicclerk\.com|legistar\.com|swagit\.com|vimeo\.com|boxcast\.(?:tv|com)|cablecast|iqm2\.com"
+    r"|escribemeetings\.com|primegov\.com|civicweb\.net|boarddocs\.com|municodemeetings\.com|novusagenda\.com"
+    r"|suiteonemedia\.com|townhallstreams\.com|zoom\.us/rec|youtube\.com|youtu\.be)",
+    re.IGNORECASE,
+)
+
+
+def _is_recording_link(link: str) -> bool:
+    return bool(_RECORDING_HOSTS.search(link))
+
+
 def window(m: Mention) -> tuple[date, date] | None:
     if m.date_from is None or m.date_to is None:
         return None
@@ -173,20 +200,32 @@ def match_mention(
     m: Mention,
     places: Sequence[Place],
     fetch: Callable[[str, date, date], list[Candidate]],
+    by_video: Callable[[str], Candidate | None] | None = None,
 ) -> list[Match]:
-    """Every result row for one mention. ``fetch(jurisdiction_id, from, to)`` lists the catalog's meetings."""
+    """Every result row for one mention. ``fetch(jurisdiction_id, from, to)`` lists the catalog's meetings.
+
+    #3463: a YouTube recording link we hold is used as is (``video_link``), ahead of the place-and-date match, when the
+    video is the named place's or its place is unknown. A recording link we don't hold falls back to the place-and-date
+    match, and is marked ``recording_not_in_catalog`` (the link stays on the row) when that finds nothing.
+    """
     place, basis = resolve_place(m.place_text, m.body_text, places)
+    vid = youtube_video_id(m.link)
+    if vid and by_video is not None:
+        cand = by_video(vid)
+        if cand is not None and (place is None or cand.jurisdiction_id in ("", place.jurisdiction_id)):
+            return [Match(place, cand.video_id, "video_link", cand)]
+    has_recording = bool(m.link) and (vid is not None or _is_recording_link(m.link))
     if place is None:
         return [Match(None, None, basis)]
     win = window(m)
     if win is None:
-        return [Match(place, None, "no_date")]
+        return [Match(place, None, "recording_not_in_catalog" if has_recording else "no_date")]
     cands = fetch(place.jurisdiction_id, win[0], win[1])
     if not cands:
-        return [Match(place, None, "no_meeting_in_window")]
+        return [Match(place, None, "recording_not_in_catalog" if has_recording else "no_meeting_in_window")]
     fits = [c for c in cands if title_fits_body(c.title, m.body_text, place.name)]
     if not fits:
-        return [Match(place, None, "no_body_match")]
+        return [Match(place, None, "recording_not_in_catalog" if has_recording else "no_body_match")]
     if m.is_range:
         fits = sorted(fits, key=lambda c: c.event_date, reverse=True)[:RANGE_CAP]
         return [
