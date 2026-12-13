@@ -12,7 +12,7 @@ import psycopg2
 from loguru import logger
 
 from ingestion.meeting_lookup.matcher import Candidate, Place
-from ingestion.meeting_lookup.parser import Mention
+from ingestion.meeting_lookup.parser import Mention, strip_urls
 
 DDL = """
 CREATE SCHEMA IF NOT EXISTS bronze;
@@ -69,6 +69,17 @@ WHERE e.jurisdiction_id = %s AND e.event_date BETWEEN %s AND %s
 ORDER BY e.event_date, e.video_id
 """
 
+# Meetings only in gold.event_documents (#3426): its jurisdiction_name + state_code equal the jurisdiction's own.
+# One row per video_id; event_date and state_code are indexed, and the transcript text is never selected.
+DOCUMENT_CANDIDATES_SQL = """
+SELECT DISTINCT ON (d.video_id) d.video_id, d.event_date, d.event_title,
+       EXISTS (SELECT 1 FROM gold.meeting_reading r WHERE r.video_id = d.video_id) AS already_read
+FROM public.jurisdictions j
+JOIN gold.event_documents d ON d.state_code = j.state_code AND d.jurisdiction_name = j.name
+WHERE j.jurisdiction_id = %s AND d.event_date BETWEEN %s AND %s AND d.video_id IS NOT NULL
+ORDER BY d.video_id, d.event_date
+"""
+
 
 @contextmanager
 def connect(dsn: str | None = None):
@@ -107,10 +118,22 @@ def fetch_candidates(
 ) -> list[Candidate]:
     with conn.cursor() as cur:
         cur.execute(CANDIDATES_SQL, (jurisdiction_id, d_from, d_to))
-        return [
+        out = [
             Candidate(r[0], r[1], r[2] or "", r[3], r[4], bool(r[5]), bool(r[6]))
             for r in cur.fetchall()
         ]
+        seen = {c.video_id for c in out}
+        cur.execute(DOCUMENT_CANDIDATES_SQL, (jurisdiction_id, d_from, d_to))
+        for r in cur.fetchall():
+            if r[0] not in seen:
+                seen.add(r[0])
+                out.append(
+                    Candidate(
+                        r[0], r[1], r[2] or "", jurisdiction_id, None, True, bool(r[3])
+                    )
+                )
+        out.sort(key=lambda c: (c.event_date, c.video_id))
+        return out
 
 
 def insert_answer(
@@ -178,9 +201,59 @@ def pending_mentions(conn, answer_id: int) -> list[tuple[int, Mention, str | Non
             (answer_id,),
         )
         return [
-            (r[0], Mention(r[1], r[2], r[3], r[4], r[5], r[6], ""), r[7])
+            (
+                r[0],
+                Mention(
+                    strip_urls(r[1]) or "",
+                    strip_urls(r[2]),
+                    r[3],
+                    r[4],
+                    strip_urls(r[5]),
+                    r[6],
+                    "",
+                ),
+                r[7],
+            )
             for r in cur.fetchall()
         ]
+
+
+def reset_answer(conn, answer_id: int) -> int:
+    """Back to pending for a rematch (#3426): the parsed text is kept (URLs stripped), the match is cleared.
+
+    A range mention earlier wrote extra rows with the same parsed fields. They stay and are reused by
+    ``assistant.match_answer`` (one group of identical rows = one mention), so a rematch never duplicates rows.
+    Returns the number of rows reset.
+    """
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE bronze.bronze_meeting_lookup_meeting SET jurisdiction_id=NULL, video_id=NULL, event_title=NULL, "
+            "event_date=NULL, match_basis='pending', has_transcript=false, already_read=false, "
+            "place_text=regexp_replace(place_text, '\\s*\\(\\s*https?://[^)]*\\)', '', 'gi'), "
+            "body_text=regexp_replace(body_text, '\\s*\\(\\s*https?://[^)]*\\)', '', 'gi'), "
+            "date_text=regexp_replace(date_text, '\\s*\\(\\s*https?://[^)]*\\)', '', 'gi') "
+            "WHERE answer_id=%s",
+            (answer_id,),
+        )
+        n = cur.rowcount
+        cur.execute(
+            "UPDATE bronze.bronze_meeting_lookup_answer SET status='matching', error=NULL, matched_at=NULL "
+            "WHERE answer_id=%s",
+            (answer_id,),
+        )
+        return n
+
+
+def supersede(conn, row_ids: list[int]) -> None:
+    """Rows a rematch no longer needs (it found fewer results than the earlier run's range): hidden from the report."""
+    if row_ids:
+        with conn.cursor() as cur:
+            cur.execute(
+                "UPDATE bronze.bronze_meeting_lookup_meeting SET match_basis='superseded', jurisdiction_id=NULL, "
+                "video_id=NULL, event_title=NULL, event_date=NULL, has_transcript=false, already_read=false "
+                "WHERE meeting_lookup_id = ANY(%s)",
+                (row_ids,),
+            )
 
 
 def write_match(

@@ -133,8 +133,18 @@ def parse_date(text: str) -> tuple[date | None, date | None]:
     return None, None
 
 
+_PAREN_URL = re.compile(r"\s*\(\s*https?://[^)]*\)", re.IGNORECASE)
+
+
+def strip_urls(s: str | None) -> str | None:
+    """Drop a parenthesised URL, e.g. ``Mobile, AL (https://www.google.com/search?kgmid=%2Fm%2F058cm)`` (#3426)."""
+    if s is None:
+        return None
+    return _PAREN_URL.sub("", s)
+
+
 def _clean(s: str) -> str:
-    return re.sub(r"\s+", " ", s.replace("*", "")).strip(" \t-:;,.")
+    return re.sub(r"\s+", " ", (strip_urls(s) or "").replace("*", "")).strip(" \t-:;,.")
 
 
 def _link(s: str) -> str | None:
@@ -162,7 +172,7 @@ def _parse_pipe(line: str) -> Mention | None:
         return None
     place = _clean(re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", cells[0]))
     body = _clean(cells[1]) or None
-    d_from, d_to = parse_date(cells[2])
+    d_from, d_to = parse_date(strip_urls(cells[2]) or "")
     if not place or d_from is None:
         return None
     return Mention(
