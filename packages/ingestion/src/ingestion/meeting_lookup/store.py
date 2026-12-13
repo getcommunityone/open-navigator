@@ -99,10 +99,14 @@ def ensure_tables(conn) -> None:
         cur.execute(DDL)
 
 
+VOID = "void"  # an answer set aside (#3438): kept, but no longer counted anywhere
+
+
 def answered_pairs(conn) -> set[tuple[str, str]]:
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT DISTINCT state_code, proposition_slug FROM bronze.bronze_meeting_lookup_answer"
+            "SELECT DISTINCT state_code, proposition_slug FROM bronze.bronze_meeting_lookup_answer "
+            "WHERE status <> 'void'"
         )
         return {(r[0], r[1]) for r in cur.fetchall()}
 

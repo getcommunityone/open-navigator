@@ -7,7 +7,7 @@ from datetime import date
 from pathlib import Path
 
 import pytest
-from ingestion.meeting_lookup import assistant, matcher, pairs
+from ingestion.meeting_lookup import assistant, matcher, pairs, store
 from ingestion.meeting_lookup.matcher import Candidate, Place
 from ingestion.meeting_lookup.parser import parse_answer
 
@@ -788,3 +788,70 @@ def test_place_named_body_still_matches_its_meeting():
     assert matcher.title_fits_body(
         "Tuscaloosa Pre-Council Briefing - Nov 17, 2026", "City Council", "Tuscaloosa"
     )
+
+
+# ---- one question at a time, and set aside (#3438) ----
+def _answered_conn(rows):
+    class Cur(_Cur):
+        def execute(self, sql, params=None):
+            super().execute(sql, params)
+
+        def fetchall(self):
+            return rows
+
+    class C(_Conn):
+        def cursor(self):
+            return Cur(self.log)
+
+    return C()
+
+
+def test_next_question_walks_one_question_in_topic_order():
+    units = pairs.topic_units(SUBS, ["AL"])
+    out = assistant.next_question(_answered_conn([]), units=units)
+    item = out["item"]
+    assert item["slug"] == "health.a" and item["step"] == "Health, 1 of 2"
+    assert item["prompt"].endswith(
+        "One per line: Q1 | place | body | date (YYYY-MM-DD) | link"
+    )
+    assert item["google_url"].startswith("https://www.google.com/search?udm=50&q=")
+    assert out["left_in_state"] == 3
+
+
+def test_next_question_skips_answered_empty_and_whole_topics():
+    units = pairs.topic_units(SUBS, ["AL"])
+    out = assistant.next_question(_answered_conn([("AL", "health.a")]), units=units)
+    assert out["item"]["slug"] == "health.b" and out["item"]["q"] == "Q2"
+    out = assistant.next_question(_answered_conn([("AL", "topic:health")]), units=units)
+    assert out["item"]["slug"] == "jobs.a" and out["left_in_state"] == 1
+    done = [("AL", "health.a"), ("AL", "health.b"), ("AL", "jobs.a")]
+    assert assistant.next_question(_answered_conn(done), units=units)["item"] is None
+
+
+def test_answered_pairs_leaves_out_void_answers():
+    conn = _answered_conn([])
+    store.answered_pairs(conn)
+    (sql, _), *_ = conn.log
+    assert "status <> 'void'" in sql
+
+
+def test_set_aside_marks_void_and_needs_a_reason():
+    class Cur(_Cur):
+        def fetchone(self):
+            return ("AL",)
+
+    class C(_Conn):
+        def cursor(self):
+            return Cur(self.log)
+
+    conn = C()
+    assert "error" in assistant.set_aside(conn, 2, "  ")
+    out = assistant.set_aside(conn, 2, "test paste")
+    assert out == {"answer_id": 2, "status": "void"}
+    update = next(
+        p
+        for s, p in conn.log
+        if s.startswith("UPDATE bronze.bronze_meeting_lookup_answer")
+    )
+    assert update[0] == "void" and update[1] == "set aside: test paste"
+    assert not any(s.lstrip().upper().startswith("DELETE") for s, _ in conn.log)

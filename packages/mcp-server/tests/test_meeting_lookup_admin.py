@@ -14,4 +14,7 @@ def test_check_lists_tools_and_fails_without_database(monkeypatch, capsys):
     monkeypatch.delenv("OPEN_NAVIGATOR_DATABASE_URL", raising=False)
     assert meeting_lookup_admin.main(["--check"]) == 1
     out = capsys.readouterr().out
-    assert "meeting_lookup_done" in out and "FAIL: OPEN_NAVIGATOR_DATABASE_URL" in out
+    assert "meeting_lookup_done" in out and "meeting_lookup_step" in out
+    assert (
+        "meeting_lookup_set_aside" in out and "FAIL: OPEN_NAVIGATOR_DATABASE_URL" in out
+    )
