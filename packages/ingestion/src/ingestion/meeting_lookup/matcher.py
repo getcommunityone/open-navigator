@@ -1,0 +1,151 @@
+"""Match parsed meeting mentions to our catalog (#3422): pure rules, the database is passed in as callables.
+
+Place: the state's government jurisdictions by whole-name match (a county is "<Name> County"; a body that says
+"County" picks the county, any other body the city or town). ``ingestion.news.paste.PlaceIndex`` is not used: it drops
+every name two places share, and "Montgomery" is both a county and a city. Meetings: within 3 days of a single date,
+or every meeting in a month range (capped at 10), with the body's words in the title when a body is given.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from datetime import date, timedelta
+
+from ingestion.meeting_lookup.parser import Mention
+
+DAY_WINDOW = 3
+RANGE_CAP = 10
+GENERIC_BODY_WORDS = frozenset(
+    {
+        "city",
+        "county",
+        "town",
+        "village",
+        "borough",
+        "of",
+        "the",
+        "board",
+        "metro",
+        "common",
+        "and",
+        "meeting",
+    }
+)
+
+
+@dataclass(frozen=True)
+class Place:
+    jurisdiction_id: str
+    name: str
+    jurisdiction_type: str  # county, city or town
+
+
+@dataclass(frozen=True)
+class Candidate:
+    video_id: str
+    event_date: date
+    title: str
+    jurisdiction_id: str
+    minutes: int | None = None
+    has_transcript: bool = False
+    already_read: bool = False
+
+
+@dataclass(frozen=True)
+class Match:
+    """One result row: ``video_id`` is None for 'not found', with ``basis`` saying why."""
+
+    place: Place | None
+    video_id: str | None
+    basis: str
+    candidate: Candidate | None = None
+
+
+def _base(name: str) -> str:
+    s = re.sub(r"\s+", " ", (name or "").lower()).strip()
+    s = re.sub(r"^(?:city|town|village|borough) of\s+", "", s)
+    return re.sub(r"\s+(?:county|parish|city|town|village|borough)$", "", s).strip()
+
+
+def resolve_place(
+    place_text: str, body: str | None, places: Sequence[Place]
+) -> tuple[Place | None, str]:
+    """(place, basis). Basis is 'place' on success, else 'no_place' or 'ambiguous_place'."""
+    text = re.sub(
+        r",\s*[A-Za-z .]+$", "", place_text or ""
+    ).strip()  # drop ", Alabama" / ", AL"
+    wants_county = bool(
+        re.search(r"\bcount(?:y|ies)\b", (text + " " + (body or "")), re.IGNORECASE)
+    ) or bool(re.search(r"\bparish\b", body or "", re.IGNORECASE))
+    base = _base(text)
+    if not base:
+        return None, "no_place"
+    hits = [p for p in places if _base(p.name) == base]
+    if wants_county:
+        hits = [p for p in hits if p.jurisdiction_type == "county"]
+    elif any(p.jurisdiction_type != "county" for p in hits):
+        hits = [p for p in hits if p.jurisdiction_type != "county"]
+    ids = {p.jurisdiction_id for p in hits}
+    if not ids:
+        return None, "no_place"
+    if len(ids) > 1:
+        return None, "ambiguous_place"
+    return hits[0], "place"
+
+
+def body_keywords(body: str | None) -> list[str]:
+    return [
+        w
+        for w in re.findall(r"[a-z]+", (body or "").lower())
+        if w not in GENERIC_BODY_WORDS and len(w) > 2
+    ]
+
+
+def title_fits_body(title: str, body: str | None) -> bool:
+    kws = body_keywords(body)
+    if not kws:
+        return True
+    low = (title or "").lower()
+    return any(k in low or (k.endswith("s") and k[:-1] in low) for k in kws)
+
+
+def window(m: Mention) -> tuple[date, date] | None:
+    if m.date_from is None or m.date_to is None:
+        return None
+    if m.is_range:
+        return m.date_from, m.date_to
+    return m.date_from - timedelta(days=DAY_WINDOW), m.date_to + timedelta(
+        days=DAY_WINDOW
+    )
+
+
+def match_mention(
+    m: Mention,
+    places: Sequence[Place],
+    fetch: Callable[[str, date, date], list[Candidate]],
+) -> list[Match]:
+    """Every result row for one mention. ``fetch(jurisdiction_id, from, to)`` lists the catalog's meetings."""
+    place, basis = resolve_place(m.place_text, m.body_text, places)
+    if place is None:
+        return [Match(None, None, basis)]
+    win = window(m)
+    if win is None:
+        return [Match(place, None, "no_date")]
+    cands = fetch(place.jurisdiction_id, win[0], win[1])
+    if not cands:
+        return [Match(place, None, "no_meeting_in_window")]
+    fits = [c for c in cands if title_fits_body(c.title, m.body_text)]
+    if not fits:
+        return [Match(place, None, "no_body_match")]
+    if m.is_range:
+        fits = sorted(fits, key=lambda c: c.event_date, reverse=True)[:RANGE_CAP]
+        return [
+            Match(place, c.video_id, "range_body" if m.body_text else "range", c)
+            for c in fits
+        ]
+    target = m.date_from
+    best = min(fits, key=lambda c: (abs((c.event_date - target).days), c.video_id))
+    kind = "date_exact" if best.event_date == target else "date_near"
+    return [Match(place, best.video_id, kind + ("_body" if m.body_text else ""), best)]
