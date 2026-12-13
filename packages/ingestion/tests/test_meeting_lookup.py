@@ -158,7 +158,7 @@ def test_range_is_capped_at_ten():
 def test_prompt_and_url():
     p = pairs.build_prompt("AL", "whether to approve X")
     assert (
-        "Top 5" in p
+        "Top 10" in p
         and "Alabama" in p
         and "place | body | date (YYYY-MM-DD) | recording link" in p
     )
@@ -318,7 +318,7 @@ SUBS = [
 def test_topic_prompt_lists_numbered_questions():
     p = pairs.build_topic_prompt("AL", ["whether to do a", "whether to do b"])
     assert p.startswith(
-        "For each question below, the top 5 local government meetings in 2026 in Alabama"
+        "For each question below, the top 10 local government meetings in 2026 in Alabama"
     )
     assert "Q<n> | place | body | date (YYYY-MM-DD) | recording link" in p
     assert p.endswith("Q1: whether to do a. Q2: whether to do b.")
@@ -702,7 +702,7 @@ def test_queue_sql_reads_caption_end_only_when_duration_is_missing():
 def test_fallback_prompt_is_one_short_question():
     p = pairs.build_fallback_prompt("AL", "whether to do a", 2)
     assert p == (
-        "Up to 5 Alabama city council or county commission meetings in 2026 that debated whether to do a. "
+        "Up to 10 Alabama city council or county commission meetings in 2026 that debated whether to do a. "
         f"{pairs.RECORDING_RULE} "
         "One per line: Q2 | place | body | date (YYYY-MM-DD) | recording link"
     )
@@ -955,37 +955,87 @@ def test_youtube_video_id_forms(link):
 
 
 def test_youtube_video_id_none_for_other_links():
-    assert matcher.youtube_video_id("https://auburnal.new.swagit.com/videos/394178") is None
+    assert (
+        matcher.youtube_video_id("https://auburnal.new.swagit.com/videos/394178")
+        is None
+    )
     assert matcher.youtube_video_id(None) is None
 
 
 def _by_video(vid):
     held = {
-        "iM4bOMbHjmo": Candidate("iM4bOMbHjmo", date(2026, 3, 3), "Zoning Board", "montgomery_0151000", 90, True, False),
-        "otherPlace1": Candidate("otherPlace1", date(2026, 3, 3), "Council", "autauga_01001", 90, True, False),
+        "iM4bOMbHjmo": Candidate(
+            "iM4bOMbHjmo",
+            date(2026, 3, 3),
+            "Zoning Board",
+            "montgomery_0151000",
+            90,
+            True,
+            False,
+        ),
+        "otherPlace1": Candidate(
+            "otherPlace1", date(2026, 3, 3), "Council", "autauga_01001", 90, True, False
+        ),
     }
     return held.get(vid)
 
 
 def test_a_held_youtube_link_is_used_as_is_ahead_of_the_date():
-    m = parse_answer("Montgomery | City Council | 2026-08-01 | https://youtu.be/iM4bOMbHjmo").mentions[0]
+    m = parse_answer(
+        "Montgomery | City Council | 2026-08-01 | https://youtu.be/iM4bOMbHjmo"
+    ).mentions[0]
     (hit,) = matcher.match_mention(m, PLACES, _fetch, _by_video)
     assert (hit.video_id, hit.basis) == ("iM4bOMbHjmo", "video_link")
 
 
 def test_a_youtube_link_for_another_place_falls_back_to_the_date_match():
-    m = parse_answer("Montgomery | City Council | 2026-08-01 | https://youtu.be/otherPlace1").mentions[0]
+    m = parse_answer(
+        "Montgomery | City Council | 2026-08-01 | https://youtu.be/otherPlace1"
+    ).mentions[0]
     (hit,) = matcher.match_mention(m, PLACES, _fetch, _by_video)
     assert (hit.video_id, hit.basis) == (None, "recording_not_in_catalog")
 
 
 def test_a_recording_we_dont_hold_is_marked_and_a_news_link_is_not():
-    rec = parse_answer("Montgomery | City Council | 2026-08-01 | https://auburnal.new.swagit.com/videos/394178").mentions[0]
-    assert matcher.match_mention(rec, PLACES, _fetch, _by_video)[0].basis == "recording_not_in_catalog"
-    news = parse_answer("Montgomery | City Council | 2026-08-01 | https://www.waff.com/2026/07/22/story").mentions[0]
-    assert matcher.match_mention(news, PLACES, _fetch, _by_video)[0].basis == "no_meeting_in_window"
+    rec = parse_answer(
+        "Montgomery | City Council | 2026-08-01 | https://auburnal.new.swagit.com/videos/394178"
+    ).mentions[0]
+    assert (
+        matcher.match_mention(rec, PLACES, _fetch, _by_video)[0].basis
+        == "recording_not_in_catalog"
+    )
+    news = parse_answer(
+        "Montgomery | City Council | 2026-08-01 | https://www.waff.com/2026/07/22/story"
+    ).mentions[0]
+    assert (
+        matcher.match_mention(news, PLACES, _fetch, _by_video)[0].basis
+        == "no_meeting_in_window"
+    )
 
 
 def test_prompts_ask_for_a_recording():
     assert pairs.RECORDING_RULE in pairs.build_topic_prompt("AL", ["whether to do a"])
     assert "Granicus" in pairs.RECORDING_RULE and "CivicClerk" in pairs.RECORDING_RULE
+
+
+def test_current_round_is_top_10_with_recording_link_3467():
+    from ingestion.meeting_lookup import pairs
+
+    assert pairs.TOP_N == 10
+    assert pairs.is_current_round(pairs.build_topic_prompt("AL", ["do a"]))
+    assert pairs.is_current_round(pairs.build_prompt("AL", "do a"))
+    assert pairs.is_current_round(pairs.build_fallback_prompt("AL", "do a"))
+    old = "For each question below, the top 5 local government meetings in 2026 in Alabama where residents argued it."
+    assert not pairs.is_current_round(
+        old + " Answer ONLY as lines: Q<n> | place | body | date | link."
+    )
+    assert not pairs.is_current_round(
+        "Top 10 meetings. Answer as place | body | date | link."
+    )
+
+
+def test_answered_pairs_counts_only_the_current_round_3467():
+    conn = _answered_conn([])
+    store.answered_pairs(conn)
+    (sql, params), *_ = conn.log
+    assert "recording link" in sql and params == ("%top 10 %", "%up to 10 %")

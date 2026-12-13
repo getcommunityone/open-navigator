@@ -123,10 +123,16 @@ VOID = "void"  # an answer set aside (#3438): kept, but no longer counted anywhe
 
 
 def answered_pairs(conn) -> set[tuple[str, str]]:
+    """The (state, slug) pairs answered in the current round: a prompt asking for the top 10 with a recording link
+    (``pairs.is_current_round``, #3467). Older answers stay stored and matched; their topics are asked again."""
+    from ingestion.meeting_lookup.pairs import ROUND_MARKS
+
+    marks = " OR ".join("lower(prompt) LIKE %s" for _ in ROUND_MARKS)
     with conn.cursor() as cur:
         cur.execute(
             "SELECT DISTINCT state_code, proposition_slug FROM bronze.bronze_meeting_lookup_answer "
-            "WHERE status <> 'void'"
+            f"WHERE status <> 'void' AND lower(prompt) LIKE '%%recording link%%' AND ({marks})",
+            tuple(f"%{m}%" for m in ROUND_MARKS),
         )
         return {(r[0], r[1]) for r in cur.fetchall()}
 
@@ -167,7 +173,9 @@ def fetch_by_video(conn, video_id: str) -> Candidate | None:
         cur.execute(VIDEO_SQL, (video_id,))
         r = cur.fetchone()
         if r:
-            return Candidate(r[0], r[1], r[2] or "", r[3] or "", r[4], bool(r[5]), bool(r[6]))
+            return Candidate(
+                r[0], r[1], r[2] or "", r[3] or "", r[4], bool(r[5]), bool(r[6])
+            )
         cur.execute(DOCUMENT_VIDEO_SQL, (video_id,))
         r = cur.fetchone()
         if r:
@@ -308,7 +316,9 @@ def write_match(
     """The first result of a mention updates its pending row; further results (a range) become new rows."""
     c = match.candidate
     vals = (
-        match.place.jurisdiction_id if match.place else ((match.candidate.jurisdiction_id or None) if match.candidate else None),
+        match.place.jurisdiction_id
+        if match.place
+        else ((match.candidate.jurisdiction_id or None) if match.candidate else None),
         match.video_id,
         c.title if c else None,
         c.event_date if c else None,
