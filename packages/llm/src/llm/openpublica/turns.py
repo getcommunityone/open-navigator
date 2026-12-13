@@ -191,11 +191,7 @@ _MEMBER_TITLE = (
     r"(?:commissioner|councilman|councilwoman|councilor|councillor|council\s?member|alderman|alderwoman|"
     r"supervisor|trustee|selectman|mayor|chair(?:man|woman|person)?|vice[- ]chair|president)"
 )
-_TITLE_NAME = re.compile(rf"\b(?i:{_MEMBER_TITLE})\.?\s+[A-Z][a-z]+")
-_BARE_ADDRESS = re.compile(
-    r"\b(?:madam|mister|mr\.?|ms\.?|mrs\.?)\s+(?i:chair(?:man|woman|person)?|mayor|president)\b",
-    re.IGNORECASE,
-)
+_TITLE_NAME = re.compile(rf"\b(?i:{_MEMBER_TITLE})\.?\s+([A-Z][a-z]+)")
 _INTRO_TITLE = re.compile(
     rf"\b(?:i'm|i am|this is|my name is)\b[^.?!]{{0,40}}?\b{_MEMBER_TITLE}\b",
     re.IGNORECASE,
@@ -219,6 +215,8 @@ _STAFF_ADDRESS = re.compile(
 )
 #: Roll calls and introductions of members happen at the start; a member's self-introduction by title counts then.
 INTRO_WINDOW_SECONDS = 15 * 60
+#: About 30 seconds of speech.
+SHORT_SPEAKER_WORDS = 75
 
 
 def is_self_introduction_resident(text: str) -> bool:
@@ -266,8 +264,11 @@ def apply_role_rules(
         elif t.start <= INTRO_WINDOW_SECONDS and _INTRO_TITLE.search(t.text[:200]):
             roles[t.speaker], basis[t.speaker] = "official", "title_introduction"
         elif before and before.speaker != t.speaker:
-            tail = before.text[-90:]
-            if _TITLE_NAME.search(tail) or _BARE_ADDRESS.search(tail):
+            # only a title with a name counts, and only when the name is this speaker's or a roster surname; a bare
+            # "Commissioner" or "Madam Chair" is said to and by members of the public too
+            named = {m.lower() for m in _TITLE_NAME.findall(before.text[-90:])}
+            own = set(_tokens(names.get(t.speaker, "")))
+            if named & (own | surnames):
                 roles[t.speaker], basis[t.speaker] = "official", "addressed_by_title"
     # members answer a roll or introduce themselves one after another when the chair asks, in the first 15 minutes
     for i, t in enumerate(turns):
@@ -282,6 +283,13 @@ def apply_role_rules(
             seen.add(nxt.speaker)
             if nxt.speaker not in roles and nxt.speaker != t.speaker:
                 roles[nxt.speaker], basis[nxt.speaker] = "official", "roll_block"
+    # a speaker marked official only by an address, with at most 2 short turns (about 30 s), goes to Haiku instead
+    words: dict[int, int] = {}
+    for t in turns:
+        words[t.speaker] = words.get(t.speaker, 0) + len(t.text.split())
+    for sp in [k for k, v in basis.items() if v == "addressed_by_title"]:
+        if counts[sp] <= 2 and words[sp] <= SHORT_SPEAKER_WORDS:
+            del roles[sp], basis[sp]
     for i, t in enumerate(turns):
         if t.speaker in roles:
             continue

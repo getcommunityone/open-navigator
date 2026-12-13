@@ -183,21 +183,49 @@ def test_write_turns_and_pending_cost(tmp_path):
     assert (tmp_path / "openpublica:1" / "roles-openpublica-S-pending.json").exists()
 
 
-def test_roll_call_and_address_by_title_make_officials():
+def test_roll_call_makes_officials():
     turns = op.merge_segments(
-        [
-            seg(1, 0, 1, "Roll call. Commissioner Rumsey?"),
-            seg(2, 5, 3, "Here."),
-            seg(3, 9, 1, "Thank you. Madam Chair, I move to approve."),
-            seg(4, 14, 4, "Second."),
-            seg(5, 20, 1, "Mr. Chairman, one question."),
-            seg(6, 24, 5, "Go ahead."),
-        ]
+        [seg(1, 0, 1, "Roll call. Commissioner Rumsey?"), seg(2, 5, 3, "Here.")]
     )
     roles, basis = op.apply_role_rules(turns, {}, set(), set())
-    assert roles[3] == "official" and basis[3] == "roll_call"
-    assert roles[4] == "official" and basis[4] == "addressed_by_title"
-    assert roles[5] == "official" and basis[5] == "addressed_by_title"
+    assert roles == {3: "official"} and basis[3] == "roll_call"
+
+
+def _long(sp, start, text="Fine."):
+    return [
+        seg(100 * sp + i, start + 10 * i, sp, "word " * 20 + text) for i in range(4)
+    ]
+
+
+def test_title_with_a_matching_name_marks_the_next_speaker():
+    turns = op.merge_segments(
+        [seg(1, 100, 1, "Thank you. Commissioner Rumsey, your motion?"), *_long(2, 110)]
+        + [seg(300, 200, 1, "Councilwoman Smith?"), *_long(3, 210)]
+    )
+    roles, basis = op.apply_role_rules(
+        turns, {2: "Stephen Rumsey"}, {"bo smith"}, set()
+    )
+    assert (
+        roles[2] == "official" and basis[2] == "addressed_by_title"
+    )  # attributed name
+    assert roles[3] == "official" and basis[3] == "addressed_by_title"  # roster surname
+
+
+def test_bare_title_or_unmatched_name_never_marks():
+    turns = op.merge_segments(
+        [seg(1, 100, 1, "Thank you, Commissioner."), *_long(2, 110)]
+        + [seg(300, 200, 1, "Madam Chair?"), *_long(3, 210)]
+        + [seg(301, 300, 1, "Commissioner Jones?"), *_long(4, 310)]
+    )
+    assert op.apply_role_rules(turns, {4: "Pat Lee"}, {"bo smith"}, set())[0] == {}
+
+
+def test_short_speaker_marked_only_by_address_goes_to_haiku():
+    turns = op.merge_segments(
+        [seg(1, 100, 1, "Commissioner Rumsey?"), seg(2, 105, 2, "Yes, I agree.")]
+    )
+    roles, _ = op.apply_role_rules(turns, {2: "Stephen Rumsey"}, set(), set())
+    assert roles == {}
 
 
 def test_title_introduction_only_in_first_fifteen_minutes():

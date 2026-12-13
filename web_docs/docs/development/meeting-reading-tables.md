@@ -353,7 +353,9 @@ python -m llm.gemini.audio_extract batch --meetings m.json --out progress.json -
 - **Roles.** Code rules first, then Haiku for what stays unknown.
   - Official: a name or surname in the jurisdiction's `gold.contact_official`, or flagged `is_official` in
     `bronze_openpublica_comment_speaker`; an answer of "here" to a roll call; the speaker who follows a turn ending
-    in an address by title ("Commissioner Rumsey", "Madam Chair"); a self-introduction by title in the first 15
+    in an address by title with a name ("Commissioner Rumsey") when the name is that speaker's own or a roster
+    surname (a bare "Commissioner" or "Madam Chair" marks no one, and a speaker with at most 2 short turns marked only
+    this way goes to Haiku); a self-introduction by title in the first 15
     minutes; the members who answer in turn when the chair asks them to introduce themselves or calls the roll.
   - Staff: a self-introduction or an address as attorney, clerk, engineer, director, manager, administrator or chief.
   - Public: a self-introduction with a residence, or the speaker a chair hands public comment to. A speaker with more
@@ -366,7 +368,7 @@ python -m llm.gemini.audio_extract batch --meetings m.json --out progress.json -
   is `pass2-v1+openpublica`, so a read from this transcript is its own row beside a Gemini read.
 - **Known limits.** OpenPublica's own transcript can be shorter than a Gemini one (Tuscaloosa 2026-10-20: 78% of the
   characters, 6 items against 12), so a read from it can name fewer items. Members addressed only by "Mr." and a
-  surname are not caught by the rules. The known-answer test (#3410, PR #3411) is the reference for how close the
+  surname, or by a bare title, are left to Haiku. The known-answer test (#3410, PR #3411) is the reference for how close the
   role mix lands to a Gemini read.
 
 ## Free gate before the paid read (#3099)
