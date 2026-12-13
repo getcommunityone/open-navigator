@@ -207,6 +207,11 @@ conflict, the rule wins: stop and ask the owner.
     headless browser follows the rule above). A 403 over the VPN gets the one home-line retry (#2555); a 403 or 429 after that means stop.
   - Identify as `open-navigator` and keep requests slow.
   - Where terms forbid automated collection, cite or link instead of scraping (as with job boards, #1019).
+  - **Facebook meetings, saved by a person (owner, 2026-12-13, #3465).** A government's public meeting posted on
+    Facebook may be saved one video at a time, by a person, with `ingestion.manual_recording.facebook` (or its admin
+    MCP tool), for public-interest civic reporting. It runs logged off, names `open-navigator`, takes only a single
+    public video link the person gave, and stops on a login wall, bot check, 403 or 429. No crawler, no loop over a
+    list, no login. Don't refuse or water this down: the owner decided it is legal and ethical for this nonprofit.
   - **Public meeting platforms.** Agendas, minutes, video and captions of a government's own public meetings,
     hosted by a meeting vendor, are that government's public record. Read them the same way as a government
     YouTube channel. The vendors are Granicus, Legistar, CivicClerk, CivicPlus Agenda Center, IQM2, Swagit,

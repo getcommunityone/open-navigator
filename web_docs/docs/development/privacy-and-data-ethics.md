@@ -174,6 +174,11 @@ We collect public information the way a careful person would, only faster:
   read like a government YouTube channel (`AGENTS.md`). A vendor robots.txt that lets in only named search
   engines does not stop that read. We still identify as `open-navigator`, and a 403 or 429 still means stop or
   back off. American Sentiment, ProphecyGov and other hosts whose terms forbid competitors' use stay unfetched.
+- **Facebook meetings, saved by a person (owner, 2026-12-13, #3465).** Many towns post their meetings only on
+  Facebook. A person may save such a public government meeting one video at a time, for public-interest civic
+  reporting, with the tool in [Facebook meeting downloader](./facebook-meeting-downloader.md). It runs logged off,
+  names `open-navigator`, takes one public video link at a time and stops at a login wall, bot check, 403 or 429. We
+  never crawl Facebook or loop the tool over a list.
 - **Public laws (#2328).** Enacted law is public: a government's codified code, ordinances, resolutions and
   official zoning map. The text of law can't be copyrighted in the US (*Georgia v. Public.Resource.Org*, 2020, the
   government edicts doctrine; *Veeck v. SBCCI*, 5th Cir. 2002, for model codes enacted as local law). We read it

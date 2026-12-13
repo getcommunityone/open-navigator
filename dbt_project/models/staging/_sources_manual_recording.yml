@@ -1,0 +1,11 @@
+version: 2
+
+sources:
+  - name: bronze
+    schema: bronze
+    tables:
+      - name: bronze_manual_recording
+        description: >
+          Public government meeting recordings a person saved by hand, one at a time, from a host we never crawl
+          (Facebook), with the source link and the time fetched. Written by ingestion.manual_recording.facebook (#3465).
+          PK recording_id ('facebook:<video id>').

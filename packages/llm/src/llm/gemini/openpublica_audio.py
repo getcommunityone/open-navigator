@@ -303,6 +303,38 @@ def audio_from_url(url: str, dest: Path) -> Path:
     return dest
 
 
+def local_media_path(media_url: str) -> Path | None:
+    """A saved file on this machine (an absolute path or a ``file://`` link, #3465), else None for a web link."""
+    raw = media_url.removeprefix("file://")
+    if "://" in raw or not raw.startswith("/"):
+        return None
+    path = Path(raw)
+    if not path.is_file():
+        raise FileNotFoundError(f"saved recording not found: {path}")
+    return path
+
+
+def local_audio(src: Path, dest: Path) -> Path:
+    """A saved recording as the reader's audio file: an mp3 is copied, anything else goes through ffmpeg."""
+    if src.suffix.lower() == ".mp3":
+        shutil.copyfile(src, dest)
+        return dest
+    _run(
+        [
+            _ffmpeg(),
+            "-nostdin",
+            "-loglevel",
+            "error",
+            "-y",
+            "-i",
+            str(src),
+            *SLICE_ARGS,
+            str(dest),
+        ]
+    )
+    return dest
+
+
 def download_audio(
     media_url: str,
     dest_dir: Path,
@@ -317,6 +349,9 @@ def download_audio(
     government's own recording) read, the same way; any other archive.org error raises. Any other ``media_url`` is
     read through ffmpeg. Every remote file ffmpeg reads is checked first (:func:`check_media_url`)."""
     dest_dir.mkdir(parents=True, exist_ok=True)
+    local = local_media_path(media_url)
+    if local is not None:  # a recording a person saved by hand (#3465): no fetch at all
+        return local_audio(local, dest_dir / "audio.mp3")
     own = client is None
     client = client or httpx.Client(
         headers={"User-Agent": USER_AGENT}, follow_redirects=True, timeout=120
