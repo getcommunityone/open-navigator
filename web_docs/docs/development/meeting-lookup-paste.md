@@ -112,7 +112,11 @@ and never guessed.
   `ingestion.news.paste.PlaceIndex` is not used because it drops every name two places share.
 - **Meeting:** `bronze.bronze_event_youtube` for that place, within 3 days of a single date; for a month range, every
   meeting in the range (the newest 10). When a body is given, its distinctive words (council, commission, education)
-  must appear in the title.
+  must appear in the title. The place's own name doesn't count as one of those words ("Montgomery City Council" needs
+  "council", not just "Montgomery"), and a body with no word of its own left needs a meeting word in the title
+  (meeting, council, commission, session, hearing, committee, board). Titles about a meeting rather than of it never
+  match: recaps, highlights, promos, trailers, interviews, podcasts, press or news conferences and media or press
+  briefings (#3436).
 - **Flags:** `has_transcript` is a downloaded transcript or a `gold.event_documents` row for the video;
   `already_read` is a `gold.meeting_reading` row.
 - **Not found** keeps a reason in `match_basis`: `no_place`, `ambiguous_place`, `no_date`, `no_meeting_in_window`,
