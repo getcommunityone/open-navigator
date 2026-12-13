@@ -4,7 +4,7 @@
    Q1..Qn (open them in tabs);
 2. the owner pastes each answer back, in any order: ``submit``: stores and parses at once, matching runs on a
    thread pool, and the call returns the answer_id straight away;
-3. ``status`` / ``report``: results when matching is done; ``queue``: a meetings file for
+3. ``status`` / ``report``: results when matching is done; ``completed``: the (state, topic) units that are done; ``queue``: a meetings file for
    ``python -m llm.gemini.audio_extract batch --meetings``. Nothing here starts a paid run, and nothing fetches Google.
 """
 
@@ -263,6 +263,102 @@ def status(conn: Any, answer_id: int | None = None) -> dict[str, Any]:
     return {
         "answers": rows,
         "still_matching": sum(1 for r in rows if r["status"] == "matching"),
+    }
+
+
+ANSWER_COUNTS_SQL = """
+SELECT a.answer_id, a.state_code, a.proposition_slug, a.status, a.pasted_at,
+       count(m.*) AS found,
+       count(m.video_id) AS matched,
+       count(m.*) FILTER (WHERE m.video_id IS NOT NULL AND m.already_read) AS read
+FROM bronze.bronze_meeting_lookup_answer a
+LEFT JOIN bronze.bronze_meeting_lookup_meeting m USING (answer_id)
+WHERE (%s::text IS NULL OR a.state_code = %s)
+GROUP BY a.answer_id ORDER BY a.answer_id
+"""
+
+
+def completed(
+    conn: Any,
+    state: str | None = None,
+    *,
+    units: list[pairs.TopicUnit] | None = None,
+) -> dict[str, Any]:
+    """The (state, topic) units that are done (answered, no answer still matching), with their counts (#3432)."""
+    code = state.upper() if state else None
+    universe = (
+        units if units is not None else pairs.tier1_units([code] if code else None)
+    )
+    return group_units(universe, _rows(conn, ANSWER_COUNTS_SQL, (code, code)))
+
+
+def group_units(
+    units: list[pairs.TopicUnit], answers: list[dict[str, Any]]
+) -> dict[str, Any]:
+    """Sort each answered unit into complete, in_progress (still matching) or errors; count topics done per state.
+
+    ``answers``: one row per pasted answer, with ``answer_id``, ``state_code``, ``proposition_slug``, ``status``,
+    ``pasted_at``, ``found``, ``matched`` and ``read``.
+    """
+    by_key: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
+    for a in answers:
+        by_key[(a["state_code"], a["proposition_slug"])].append(a)
+    answered = set(by_key)
+    out: dict[str, list[dict[str, Any]]] = {
+        "complete": [],
+        "in_progress": [],
+        "errors": [],
+    }
+    states: dict[str, dict[str, Any]] = {}
+    for u in units:
+        st = states.setdefault(
+            u.state_code,
+            {
+                "state_code": u.state_code,
+                "state": pairs.STATE_NAMES[u.state_code],
+                "topics_done": 0,
+                "topics_total": 0,
+            },
+        )
+        st["topics_total"] += 1
+        if not pairs.unit_answered(u, answered):
+            continue
+        keys = [u.key] + [(u.state_code, slug) for slug, _ in u.questions]
+        rows = [a for k in keys for a in by_key.get(k, [])]
+        statuses = {a["status"] for a in rows}
+        bucket = (
+            "in_progress"
+            if "matching" in statuses
+            else "errors"
+            if "error" in statuses
+            else "complete"
+        )
+        last = max((a["pasted_at"] for a in rows if a["pasted_at"]), default=None)
+        out[bucket].append(
+            {
+                "state_code": u.state_code,
+                "state": pairs.STATE_NAMES[u.state_code],
+                "topic": u.topic,
+                "answer_ids": sorted(a["answer_id"] for a in rows),
+                "last_pasted_at": last.isoformat()
+                if hasattr(last, "isoformat")
+                else last,
+                "found": sum(int(a["found"] or 0) for a in rows),
+                "matched": sum(int(a["matched"] or 0) for a in rows),
+                "read": sum(int(a["read"] or 0) for a in rows),
+            }
+        )
+        if bucket == "complete":
+            st["topics_done"] += 1
+    return {
+        **out,
+        # only states with at least one answered topic (all 51 would bury them)
+        "states": [
+            s
+            for s in states.values()
+            if any(i["state_code"] == s["state_code"] for b in out.values() for i in b)
+        ],
+        "next_step": "meeting_lookup_report(state_code) shows each question's meetings and the not-found ones.",
     }
 
 

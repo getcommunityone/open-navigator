@@ -26,7 +26,8 @@ The loop:
    `Q<n> | place | body | date | link`. It returns at once with an answer_id; matching to our catalog runs in the
    background, and several submits can run together.
 4. meeting_lookup_status shows when matching is done; meeting_lookup_report shows each question's found, matched and
-   read counts and the not-found meetings.
+   read counts and the not-found meetings. meeting_lookup_done lists the complete (state, topic) items with their
+   counts, those still matching or in error, and topics done per state.
 5. meeting_lookup_queue writes the matched, unread meetings for a state as a meetings file. It never starts a run:
    a paid read needs the owner's yes.
 
@@ -114,6 +115,17 @@ def build_server() -> MCPServer:
     ) -> dict[str, Any]:
         """Per question for a state: found, matched and read counts, and the not-found meetings for discovery."""
         return _with_conn(assistant.report, state_code)
+
+    @mcp.tool(annotations=READS, structured_output=True)
+    def meeting_lookup_done(
+        state: Annotated[
+            str | None,
+            Field(description="Only this state (2-letter code); default every state"),
+        ] = None,
+    ) -> dict[str, Any]:
+        """The complete (state, topic) items (answered, matching finished) with found, matched and read counts; those
+        still matching or in error; and topics done out of 7 per state."""
+        return _with_conn(assistant.completed, state)
 
     @mcp.tool(annotations=WRITES, structured_output=True)
     def meeting_lookup_queue(

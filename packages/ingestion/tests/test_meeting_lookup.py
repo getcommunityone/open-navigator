@@ -442,3 +442,48 @@ def test_summarise_groups_by_row_slug():
     ]
     q = assistant.summarise("AL", rows)["questions"]
     assert q["health.a"]["matched"] == 1 and q["health.b"]["found"] == 1
+
+
+def test_group_units_sorts_complete_in_progress_and_errors():
+    units = pairs.topic_units(SUBS, ["AL", "AK", "AZ"])
+
+    def a(i, st, slug, status, found=2, matched=1, read=0):
+        return {
+            "answer_id": i,
+            "state_code": st,
+            "proposition_slug": slug,
+            "status": status,
+            "pasted_at": None,
+            "found": found,
+            "matched": matched,
+            "read": read,
+        }
+
+    out = assistant.group_units(
+        units,
+        [
+            a(1, "AL", "topic:health", "done", 5, 3, 1),
+            a(2, "AL", "topic:jobs", "matching"),
+            a(3, "AK", "health.a", "done"),  # with 4, covers every health question
+            a(4, "AK", "health.b", "done"),
+            a(5, "AK", "topic:jobs", "error"),
+            a(6, "AZ", "health.a", "done"),  # one of two questions: not answered
+        ],
+    )
+    assert [(i["state_code"], i["topic"]) for i in out["complete"]] == [
+        ("AL", "health"),
+        ("AK", "health"),
+    ]
+    al = out["complete"][0]
+    assert (al["found"], al["matched"], al["read"], al["answer_ids"]) == (5, 3, 1, [1])
+    assert out["complete"][1]["answer_ids"] == [3, 4]
+    assert [(i["state_code"], i["topic"]) for i in out["in_progress"]] == [
+        ("AL", "jobs")
+    ]
+    assert [(i["state_code"], i["topic"]) for i in out["errors"]] == [("AK", "jobs")]
+    assert [
+        (s["state_code"], s["topics_done"], s["topics_total"]) for s in out["states"]
+    ] == [
+        ("AL", 1, 2),
+        ("AK", 1, 2),
+    ]
