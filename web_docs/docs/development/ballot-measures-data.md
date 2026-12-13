@@ -25,8 +25,17 @@ title: Statewide ballot measures data
 `StateName`, `Year`, `Election` (General/Primary), `Title`, `Summary`, `IRTypeDefinition`,
 `BallotTypeCombined`, `TOPICDESCRIPTION`, `PassFailCalculation` (Pass/Fail, blank when
 undecided), and `PercentageVote)` (the yes fraction, with a stray closing parenthesis in the
-header). `ID` is a ballot number, not a unique id. `PassFailCalculation)` is an unrelated
-counter.
+header). `ID` is the ballot label ("Proposition 319", "Amendment 4"), not a unique id; it is
+`ballot_label` (#3320). `BallotTypeCombined` is the kind of measure (Amendment, Statutory).
+`PassFailCalculation)` is an unrelated counter.
+
+**Parsing (#3320, 2026-12-13).** Each column of the Power BI response names its own value
+dictionary (`DN` in the row schema). The downloader used to guess `D<position>`, which is wrong
+after any numeric column (`PercentageVote)` has no dictionary), so the ballot label and kind came
+out of the wrong lists on most pages; pages also list columns in different orders, so rows are now
+merged by column name. Pass/fail and the vote share sat before the numeric column and were right.
+Both exports were re-parsed from their saved raw pages (`*_reparsed-3320.csv`) and loaded as new
+batches; nothing was deleted from bronze.
 
 ## The StateName bug
 
@@ -58,13 +67,20 @@ Distinct staging states equal distinct `StateName` values (31).
 happened and our copy has no result. The mart is a table, so the status is as of the last
 `dbt build`; the dbt test fails if any row is upcoming with a past `election_date`.
 
-## Caveat: stale snapshot (re-download still pending)
+## Refreshing the export (#3320)
 
-The snapshot predates the 2026-11-03 election, so 2026 measures show as `result_not_loaded`
-after election day until the export is re-downloaded. The re-download is not done yet (#2172):
-fetch the NCSL Ballot Measures Database export again (public download, per AGENTS.md scraping
-rules), reload it into `bronze.bronze_ballot_measures_powerbi` with `ingestion.powerbi.ballot_measures`,
-then `dbt build --select stg_powerbi__ballot_measure ballot_measure_result`.
+`python -m scrapers.powerbi_ballot_measures.download_powerbi_ballot_measures` opens the public
+NCSL dashboard in a headless browser that names `open-navigator` in its user agent (AGENTS.md,
+"Scraping", #3455) and saves every raw page under `data/cache/ncls/raw/`. Since late 2026 the
+dashboard opens on the current year only, so a refresh brings that year (212 measures for 2026 on
+2026-12-13, with the November 3 results). Load it with `python -m ingestion.ncls.ballot_measures
+--file <csv> --expected-count <rows>` (appends a batch), then `dbt build --select
+stg_powerbi__ballot_measure int_powerbi__measure_with_jurisdiction ballot_measure_result
+ballot_measure_topic_link legislative_item`.
+
+Bronze keeps every load. `stg_powerbi__ballot_measure` reads each election year from the newest
+load that holds it (the UTC stamp in the file name, then the load time), so a current-year refresh
+replaces that year and leaves earlier years on the full export.
 `source_scraped_at` and the API's `last_updated` move with that load.
 
 ## On the site: the "Voters decided" screen
@@ -90,5 +106,5 @@ the statewide measures that `ballot_measure_topic_link` ties to the topic, read 
 - **Empty scopes drop the screen.** Data centers, short-term rentals and Flock have no linked
   measure, so their stories have no Voters decided screen, and the story quality report says why.
   Measures are statewide, so a city story shows its state's measures.
-- **Not built yet:** the meeting-vs-ballot disagreement list (#2173) and the November 2026 results
-  (waiting on the re-download, #2172).
+- **Not built yet:** the meeting-vs-ballot disagreement list (#2173). The November 2026 results
+  are loaded (#3320).
