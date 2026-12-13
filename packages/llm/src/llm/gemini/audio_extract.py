@@ -1820,6 +1820,12 @@ def _batch_summary(done: Sequence[dict[str, Any]], free_requests: int) -> dict[s
         "list_usd": round(listed, 4),
         "free_requests": free_requests,
         "failures": _count([d for d in done if d.get("failure_class")], "failure_class"),
+        # set aside, not read: each needs Pass 2 split under the price tier before it can be read (#3443)
+        "over_price_tier": [
+            {"video_id": d.get("video_id"), "place": d.get("place"), "date": d.get("date")}
+            for d in done
+            if d.get("status") == "analyze_over_tier"
+        ],
     }
 
 
@@ -2392,12 +2398,12 @@ OVER_PRICE_TIER = 4
 """run_analyze's exit code when the Pass 2 prompt is over the 100,000-token price tier and nothing was sent (#3443)."""
 # A batch row in one of these is done: a rerun skips it. An over-tier meeting stays set aside until Pass 2 can split a
 # long transcript; it is never sent at the higher price.
-FINISHED_STATUSES = ("passed", "failed_checks", "over_price_tier")
+FINISHED_STATUSES = ("passed", "failed_checks", "analyze_over_tier")
 
 
 def analyze_status(code: int) -> str:
     """A batch row's status from run_analyze's exit code."""
-    return {0: "passed", 1: "failed_checks", OVER_PRICE_TIER: "over_price_tier"}.get(code, f"analyze_stopped_{code}")
+    return {0: "passed", 1: "failed_checks", OVER_PRICE_TIER: "analyze_over_tier"}.get(code, f"analyze_stopped_{code}")
 
 
 def run_analyze(ns: argparse.Namespace) -> int:

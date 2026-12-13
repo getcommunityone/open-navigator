@@ -391,7 +391,8 @@ and the `llm_calls` row (`error_type`):
 
 **A transcript over the Claude price tier is set aside, not a stop (#3443).** Before Pass 2 is sent, its prompt is
 counted. Over 100,000 tokens, nothing is sent (the higher tier is never paid), `run_analyze` exits 4, and the batch
-writes the row as `over_price_tier` and goes on to the next meeting. A rerun skips that row like a passed one, so the
+writes the row as `analyze_over_tier` and goes on to the next meeting; the summary lists those meetings under
+`over_price_tier`. A rerun skips that row like a passed one, so the
 meeting stays set aside until Pass 2 can split a long transcript. Before #3443 one such meeting stopped the whole batch
 (Huntsville 2026-04-23 and Birmingham 2026-06-09 in the Alabama lookup run, 2026-12-13).
 
