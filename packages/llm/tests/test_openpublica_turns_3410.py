@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 from types import SimpleNamespace
 
 from llm.gemini.audio_extract import parse_turns
@@ -180,3 +181,80 @@ def test_write_turns_and_pending_cost(tmp_path):
         and path.read_text() == "3 | op:S1 | public | Al B. | Hi.\n"
     )
     assert (tmp_path / "openpublica:1" / "roles-openpublica-S-pending.json").exists()
+
+
+def test_roll_call_and_address_by_title_make_officials():
+    turns = op.merge_segments(
+        [
+            seg(1, 0, 1, "Roll call. Commissioner Rumsey?"),
+            seg(2, 5, 3, "Here."),
+            seg(3, 9, 1, "Thank you. Madam Chair, I move to approve."),
+            seg(4, 14, 4, "Second."),
+            seg(5, 20, 1, "Mr. Chairman, one question."),
+            seg(6, 24, 5, "Go ahead."),
+        ]
+    )
+    roles, basis = op.apply_role_rules(turns, {}, set(), set())
+    assert roles[3] == "official" and basis[3] == "roll_call"
+    assert roles[4] == "official" and basis[4] == "addressed_by_title"
+    assert roles[5] == "official" and basis[5] == "addressed_by_title"
+
+
+def test_title_introduction_only_in_first_fifteen_minutes():
+    early = op.merge_segments([seg(1, 60, 2, "I'm Councilman Jones, district two.")])
+    late = op.merge_segments([seg(1, 5000, 2, "I'm Councilman Jones, district two.")])
+    assert op.apply_role_rules(early, {}, set(), set())[0] == {2: "official"}
+    assert op.apply_role_rules(late, {}, set(), set())[0] == {}
+
+
+def test_roster_surname_and_staff_rules():
+    turns = op.merge_segments(
+        [
+            seg(1, 0, 1, "Madam Clerk, the minutes?"),
+            seg(2, 4, 2, "They are in your packet."),
+            seg(3, 9, 3, "I'm Jim Woodson, the deputy city attorney."),
+            seg(4, 12, 1, "Thanks."),
+            seg(5, 15, 3, "Yes."),
+        ]
+    )
+    roles, basis = op.apply_role_rules(
+        turns, {1: "Ann Lee-Rumsey"}, {"bo rumsey"}, set()
+    )
+    assert roles[2] == "staff" and basis[2] == "addressed_as_staff"
+    assert roles[3] == "staff" and basis[3] == "staff_introduction"
+    roles, basis = op.apply_role_rules(
+        turns, {9: "Stephen Rumsey"}, {"bo rumsey"}, set()
+    )
+    assert roles[9] == "official" and basis[9] == "contact_official_surname"
+
+
+def test_long_stretch_by_one_speaker_is_split():
+    segs = [seg(i, i * 10, 1, "word " * 40) for i in range(30)]
+    turns = op.merge_segments(segs)
+    assert len(turns) > 3
+    assert all(len(t.text) <= op.MAX_TURN_CHARS for t in turns)
+    assert all(
+        b.start - a.start <= op.MAX_TURN_SECONDS + 10
+        for a, b in itertools.pairwise(turns)
+    )
+
+
+def test_roll_block_marks_the_members_who_answer_the_chairs_prompt():
+    turns = op.merge_segments(
+        [
+            seg(
+                1,
+                30,
+                1,
+                "Please ask the members to introduce themselves and state their occupation.",
+            ),
+            seg(2, 40, 2, "Stephen Rumsey, business owner."),
+            seg(3, 45, 3, "Portia Clark, manager."),
+            seg(
+                4, 50, 1, "Thank you. Now the first item is a long one " + "word " * 30
+            ),
+            seg(5, 90, 4, "I have a concern."),
+        ]
+    )
+    roles, basis = op.apply_role_rules(turns, {}, set(), set())
+    assert roles == {2: "official", 3: "official"} and basis[2] == "roll_block"

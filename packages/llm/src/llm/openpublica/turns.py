@@ -39,6 +39,8 @@ ROLE_MAX_OUTPUT_TOKENS = (
 ROLE_LINES_PER_LABEL = 6
 ROLE_CHARS_PER_LINE = 280
 SOURCE_NAME = "openpublica"
+MAX_TURN_SECONDS = 90
+MAX_TURN_CHARS = 1200
 
 
 @dataclass(frozen=True)
@@ -87,7 +89,8 @@ def _clean(text: Any) -> str:
 
 def merge_segments(segments: list[dict[str, Any]]) -> list[RawTurn]:
     """Merge consecutive segments of one speaker into turns, in time order. A segment with no speaker or no text is
-    dropped; the turn starts at its first segment's second."""
+    dropped; the turn starts at its first segment's second. A turn is capped at ``MAX_TURN_SECONDS`` and
+    ``MAX_TURN_CHARS`` so Pass 2 still sees item boundaries inside a long stretch by one speaker."""
     ordered = sorted(
         (s for s in segments if s.get("speaker") is not None and _clean(s.get("text"))),
         key=lambda s: (float(s.get("start") or 0), int(s.get("id") or 0)),
@@ -96,10 +99,17 @@ def merge_segments(segments: list[dict[str, Any]]) -> list[RawTurn]:
     for seg in ordered:
         speaker = int(seg["speaker"])
         text = _clean(seg["text"])
-        if turns and turns[-1].speaker == speaker:
-            turns[-1] = RawTurn(turns[-1].start, speaker, f"{turns[-1].text} {text}")
+        start = int(float(seg.get("start") or 0))
+        last = turns[-1] if turns else None
+        if (
+            last
+            and last.speaker == speaker
+            and len(last.text) + len(text) < MAX_TURN_CHARS
+            and start - last.start <= MAX_TURN_SECONDS
+        ):
+            turns[-1] = RawTurn(last.start, speaker, f"{last.text} {text}")
         else:
-            turns.append(RawTurn(int(float(seg.get("start") or 0)), speaker, text))
+            turns.append(RawTurn(start, speaker, text))
     return turns
 
 
@@ -177,6 +187,40 @@ _PUBLIC_CONTEXT = re.compile(
 )
 
 
+_MEMBER_TITLE = (
+    r"(?:commissioner|councilman|councilwoman|councilor|councillor|council\s?member|alderman|alderwoman|"
+    r"supervisor|trustee|selectman|mayor|chair(?:man|woman|person)?|vice[- ]chair|president)"
+)
+_TITLE_NAME = re.compile(rf"\b(?i:{_MEMBER_TITLE})\.?\s+[A-Z][a-z]+")
+_BARE_ADDRESS = re.compile(
+    r"\b(?:madam|mister|mr\.?|ms\.?|mrs\.?)\s+(?i:chair(?:man|woman|person)?|mayor|president)\b",
+    re.IGNORECASE,
+)
+_INTRO_TITLE = re.compile(
+    rf"\b(?:i'm|i am|this is|my name is)\b[^.?!]{{0,40}}?\b{_MEMBER_TITLE}\b",
+    re.IGNORECASE,
+)
+_ROLL_PROMPT = re.compile(
+    r"\b(?:introduce (?:themselves|yourselves)|roll call|call the roll|call the meeting to order|members,? (?:please )?"
+    r"(?:state|say) )",
+    re.IGNORECASE,
+)
+#: A member's one-line answer in a roll or a round of introductions.
+ROLL_ANSWER_WORDS = 14
+_ROLL_ANSWER = re.compile(r"^\W*(?:here|present)\W*$", re.IGNORECASE)
+_STAFF_WORD = r"(?:attorney|clerk|engineer|director|manager|administrator|chief)"
+_STAFF_INTRO = re.compile(
+    rf"\b(?:i'm|i am|this is|my name is)\b[^.?!]{{0,60}}?\b(?:city|town|county|deputy|assistant|our|the)?\s*{_STAFF_WORD}\b",
+    re.IGNORECASE,
+)
+_STAFF_ADDRESS = re.compile(
+    rf"\b(?:madam|mister|mr\.?|ms\.?|mrs\.?|city|town|county|deputy|our)\s+(?:\w+\s+)?{_STAFF_WORD}\b",
+    re.IGNORECASE,
+)
+#: Roll calls and introductions of members happen at the start; a member's self-introduction by title counts then.
+INTRO_WINDOW_SECONDS = 15 * 60
+
+
 def is_self_introduction_resident(text: str) -> bool:
     """A self-introduction with a residence: "My name is ... I live at ..." or a street address."""
     return bool(_RESIDENCE.search(text)) and bool(
@@ -191,7 +235,12 @@ def apply_role_rules(
     flagged_official_keys: set[str],
 ) -> tuple[dict[int, str], dict[int, str]]:
     """Roles by code: returns ({speaker: role}, {speaker: the rule that decided it}). Speakers no rule decides are
-    absent. An official is never reset to public by a later rule."""
+    absent. Official rules run first, then staff, then public; a decided speaker is never reset by a later rule.
+
+    Officials: a roster name or surname (``gold.contact_official``) or ``is_official``; an answer of "here" to a roll
+    call; a speaker addressed by title ("Commissioner Rumsey", "Madam Chair") at the end of the turn before theirs; a
+    self-introduction by title in the first 15 minutes. Staff: a self-introduction or an address as attorney, clerk,
+    engineer, director, manager, administrator or chief."""
     roles: dict[int, str] = {}
     basis: dict[int, str] = {}
     for sp, nm in names.items():
@@ -200,11 +249,55 @@ def apply_role_rules(
             roles[sp], basis[sp] = "official", "comment_speaker.is_official"
         elif key and key in official_keys:
             roles[sp], basis[sp] = "official", "contact_official"
-    # a resident introduces themself with a residence in their first few turns
-    first: dict[int, list[str]] = {}
+    surnames = {k.split()[-1] for k in official_keys | flagged_official_keys if k}
+    for sp, nm in names.items():
+        toks = _tokens(nm)
+        if sp not in roles and toks and toks[-1] in surnames:
+            roles[sp], basis[sp] = "official", "contact_official_surname"
     counts: dict[int, int] = {}
     for t in turns:
         counts[t.speaker] = counts.get(t.speaker, 0) + 1
+    for i, t in enumerate(turns):
+        if t.speaker in roles:
+            continue
+        before = turns[i - 1] if i else None
+        if t.start <= INTRO_WINDOW_SECONDS and _ROLL_ANSWER.match(t.text):
+            roles[t.speaker], basis[t.speaker] = "official", "roll_call"
+        elif t.start <= INTRO_WINDOW_SECONDS and _INTRO_TITLE.search(t.text[:200]):
+            roles[t.speaker], basis[t.speaker] = "official", "title_introduction"
+        elif before and before.speaker != t.speaker:
+            tail = before.text[-90:]
+            if _TITLE_NAME.search(tail) or _BARE_ADDRESS.search(tail):
+                roles[t.speaker], basis[t.speaker] = "official", "addressed_by_title"
+    # members answer a roll or introduce themselves one after another when the chair asks, in the first 15 minutes
+    for i, t in enumerate(turns):
+        if t.start > INTRO_WINDOW_SECONDS or not _ROLL_PROMPT.search(t.text[-200:]):
+            continue
+        seen: set[int] = set()
+        for nxt in turns[i + 1 : i + 12]:
+            if nxt.speaker == t.speaker and len(nxt.text.split()) > ROLL_ANSWER_WORDS:
+                break
+            if len(nxt.text.split()) > ROLL_ANSWER_WORDS or nxt.speaker in seen:
+                break
+            seen.add(nxt.speaker)
+            if nxt.speaker not in roles and nxt.speaker != t.speaker:
+                roles[nxt.speaker], basis[nxt.speaker] = "official", "roll_block"
+    for i, t in enumerate(turns):
+        if t.speaker in roles:
+            continue
+        before = turns[i - 1] if i else None
+        if _STAFF_INTRO.search(t.text[:160]) and counts[t.speaker] > 1:
+            roles[t.speaker], basis[t.speaker] = "staff", "staff_introduction"
+        elif (
+            before
+            and before.speaker != t.speaker
+            and len(before.text.split()) <= 40
+            and not _STAFF_INTRO.search(before.text)
+            and _STAFF_ADDRESS.search(before.text[-80:])
+        ):
+            roles[t.speaker], basis[t.speaker] = "staff", "addressed_as_staff"
+    # a resident introduces themself with a residence in their first few turns
+    first: dict[int, list[str]] = {}
     for t in turns:
         if len(first.setdefault(t.speaker, [])) < 3:
             first[t.speaker].append(t.text)
@@ -240,10 +333,13 @@ ROLE_SYSTEM = (
     "You label the speakers of a US local-government meeting transcript by what they did in the meeting. For each "
     "speaker label, answer one role: official (an elected or appointed member of the body, or its presiding officer), "
     "staff (an employee presenting or answering for the government: clerk, manager, attorney, department head), "
-    "public (a resident, business owner or other outsider speaking in public comment or as an invited guest) or "
-    "unknown (the lines don't show it). Judge from the lines given and how often the label speaks: a label that speaks all through the meeting, moves, seconds, votes or discusses agenda items is a member or staff, and a member introducing themselves by occupation at the start is still a member; public speakers speak a few times, usually after being called on. Never infer a person's health, religion, "
-    "race, ethnicity, immigration status, age, family or any other personal trait. Reply with one JSON object, "
-    "label to role, and nothing else."
+    "public (a member of the public) or unknown. Answer unknown rather than public unless the lines show the person "
+    "speaking as a member of the public: during public comment, giving a residence, or addressing the body as a "
+    "resident. An invited presenter, a guest or anyone you can't place is unknown. Judge from the lines given and how "
+    "often the label speaks: a label that speaks all through the meeting, moves, seconds, votes or discusses agenda "
+    "items is a member or staff, and a member introducing themselves by occupation at the start is still a member. "
+    "Never infer a person's health, religion, race, ethnicity, immigration status, age, family or any other personal "
+    "trait. Reply with one JSON object, label to role, and nothing else."
 )
 
 

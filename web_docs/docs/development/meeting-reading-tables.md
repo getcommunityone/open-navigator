@@ -350,16 +350,24 @@ python -m llm.gemini.audio_extract batch --meetings m.json --out progress.json -
   `<video_id>/turns-openpublica-<stamp>.txt` in the batch's `abs_sec | speaker | role | name | text` format.
   Consecutive segments of one speaker are one turn; labels are `op:S<n>` for the whole meeting; officials keep their
   name from `speaker_names`, everyone else is "First L.".
-- **Roles.** Code rules first: a name in `gold.contact_official` for the meeting's jurisdiction or flagged
-  `is_official` in `bronze_openpublica_comment_speaker` is an official; a self-introduction with a residence, or the
-  speaker a chair hands public comment to (a speaker with at most 12 turns), is public. The labels left unknown go to
-  one `claude-haiku-5-5` call per meeting (turn counts and sampled lines), whose cost counts against `--cap-usd`
-  (a `roles-openpublica-<stamp>-pending.json` holds it until the Pass 2 report is written).
+- **Roles.** Code rules first, then Haiku for what stays unknown.
+  - Official: a name or surname in the jurisdiction's `gold.contact_official`, or flagged `is_official` in
+    `bronze_openpublica_comment_speaker`; an answer of "here" to a roll call; the speaker who follows a turn ending
+    in an address by title ("Commissioner Rumsey", "Madam Chair"); a self-introduction by title in the first 15
+    minutes; the members who answer in turn when the chair asks them to introduce themselves or calls the roll.
+  - Staff: a self-introduction or an address as attorney, clerk, engineer, director, manager, administrator or chief.
+  - Public: a self-introduction with a residence, or the speaker a chair hands public comment to. A speaker with more
+    than 12 turns is never marked public by a rule.
+  - The labels left unknown go to one `claude-haiku-5-5` call per meeting (turn counts and sampled lines). It answers
+    `unknown` rather than `public` unless the lines show a member of the public speaking. Its cost counts against
+    `--cap-usd` (a `roles-openpublica-<stamp>-pending.json` holds it until the Pass 2 report is written).
+  - A turn is capped at 90 seconds or 1,200 characters, so Pass 2 still sees item boundaries.
 - **Recorded.** The progress row and the final summary carry `transcript_source`; the Pass 2 report's `prompt_version`
   is `pass2-v1+openpublica`, so a read from this transcript is its own row beside a Gemini read.
-- **Known limit.** A member who first appears as "business owner" in a roll of introductions can be labelled public by
-  the model from a few lines. The role mix of a read is therefore checked against a Gemini read before a large run
-  (known-answer test in #3410).
+- **Known limits.** OpenPublica's own transcript can be shorter than a Gemini one (Tuscaloosa 2026-10-20: 78% of the
+  characters, 6 items against 12), so a read from it can name fewer items. Members addressed only by "Mr." and a
+  surname are not caught by the rules. The known-answer test (#3410, PR #3411) is the reference for how close the
+  role mix lands to a Gemini read.
 
 ## Free gate before the paid read (#3099)
 
