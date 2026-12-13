@@ -166,6 +166,9 @@ This repo is public. Private operations records and the pages that run on them d
 
 - **Change admin pages there.** Build a new admin page, `/admin` route or feature of an existing admin page in
   agile-navigator, never here (owner, 2026-12-11, #3248).
+  **Exception (owner, 2026-12-13, #3473):** a pipeline admin page that works on the `open_navigator` warehouse or saves
+  into this machine's `data/cache` stays here, as Website lookup and Facebook meetings do, because agile-navigator
+  runs on its own database and can't reach either.
 - **Move a page before you change it.** If the page you need is still here, move it first under its own AN-7
   sub-issue, then change it there. This repo only removes it, in a matching pull request.
 - **Private records stay out.** Data requests, API access requests, tech grants, keys and balances, and donations go
