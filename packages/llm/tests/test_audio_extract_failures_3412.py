@@ -522,3 +522,34 @@ def test_batch_leaves_out_a_meeting_with_no_length(tmp_path, monkeypatch):
     assert ae.run_batch(ns) == 0
     rows = json.loads(out.read_text())
     assert [r["status"] for r in rows] == ["skipped_no_length", "passed", "passed"]
+
+def test_batch_sets_an_over_tier_meeting_aside_and_goes_on(tmp_path, monkeypatch, capsys):
+    """#3443: one transcript over the 100,000-token tier no longer stops the batch, and a rerun skips it."""
+    script = Scripted()
+    ns, out = _batch(tmp_path, monkeypatch, script, FREE8)
+    from llm.claude import meeting_pass2 as p2
+
+    calls = []
+
+    def fake_analyze(a_ns):
+        calls.append(a_ns.transcript)
+        if len(calls) == 2:
+            a_ns.result = {}
+            return ae.OVER_PRICE_TIER
+        a_ns.result = {"cost_usd": 0.05, "model_used": p2.DEFAULT_MODEL}
+        return 0
+
+    monkeypatch.setattr(ae, "run_analyze", fake_analyze)
+    assert ae.run_batch(ns) == 0
+    rows = json.loads(out.read_text())
+    assert [r["status"] for r in rows] == ["passed", "analyze_over_tier", "passed"]
+    assert [d["video_id"] for d in _summary(capsys.readouterr().out)["over_price_tier"]] == ["m1"]
+    calls.clear()
+    assert ae.run_batch(ns) == 0
+    assert calls == []  # nothing is read again, the over-tier meeting included
+
+
+def test_analyze_status_names_the_over_tier_code():
+    assert ae.analyze_status(ae.OVER_PRICE_TIER) == "analyze_over_tier"
+    assert ae.analyze_status(2) == "analyze_stopped_2"
+    assert ae.analyze_status(0) == "passed"

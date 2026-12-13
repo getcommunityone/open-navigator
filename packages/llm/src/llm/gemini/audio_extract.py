@@ -1781,7 +1781,7 @@ def _openpublica_item(m: dict[str, Any], ns: argparse.Namespace, ids: Sequence[s
     _tag_row(row, list_usd=total, billed_usd=total)  # Haiku only: no Gemini call, so list price is billed
     row["model_used"] = report.get("model_used")
     row["report"] = str(_cache_dir(m["video_id"])) if report else None
-    row["status"] = {0: "passed", 1: "failed_checks"}.get(code, f"analyze_stopped_{code}")
+    row["status"] = analyze_status(code)
     return row
 
 
@@ -1820,6 +1820,12 @@ def _batch_summary(done: Sequence[dict[str, Any]], free_requests: int) -> dict[s
         "list_usd": round(listed, 4),
         "free_requests": free_requests,
         "failures": _count([d for d in done if d.get("failure_class")], "failure_class"),
+        # set aside, not read: each needs Pass 2 split under the price tier before it can be read (#3443)
+        "over_price_tier": [
+            {"video_id": d.get("video_id"), "place": d.get("place"), "date": d.get("date")}
+            for d in done
+            if d.get("status") == "analyze_over_tier"
+        ],
     }
 
 
@@ -1881,7 +1887,7 @@ def run_batch(ns: argparse.Namespace) -> int:
         json.loads(out_path.read_text()) if out_path.exists() else []
     )
     # A meeting that didn't finish runs again; its saved slices are reused and counted again there, so drop its row
-    done = [d for d in done if d.get("status") in ("passed", "failed_checks")]
+    done = [d for d in done if d.get("status") in FINISHED_STATUSES]
     if duplicates:
         done += [d for d in duplicates if d["video_id"] not in {x["video_id"] for x in done}]
         out_path.write_text(json.dumps(done, indent=1))
@@ -2071,9 +2077,7 @@ def run_batch(ns: argparse.Namespace) -> int:
         _tag_row(row, list_usd=gem_list + claude, billed_usd=gem_billed + claude, key_name=row_key, tier=row_tier)
         row["model_used"] = report.get("model_used")
         row["report"] = str(_cache_dir(m["video_id"])) if report else None
-        row["status"] = {0: "passed", 1: "failed_checks"}.get(
-            code, f"analyze_stopped_{code}"
-        )
+        row["status"] = analyze_status(code)
         done.append(row)
         spent = spent_on_disk(ids)
         out_path.write_text(json.dumps(done, indent=1))
@@ -2088,6 +2092,9 @@ def run_batch(ns: argparse.Namespace) -> int:
             spent,
             ns.cap_usd,
         )
+        if code == OVER_PRICE_TIER:
+            logger.warning("{} {}: set aside, the transcript is over the price tier; going on", m["place"], m["date"])
+            continue
         if code not in (0, 1):
             logger.error("Stopping: analyze ended with code {}", code)
             return 1
@@ -2393,6 +2400,18 @@ def worst_case_usd(
     return round(total, 5)
 
 
+OVER_PRICE_TIER = 4
+"""run_analyze's exit code when the Pass 2 prompt is over the 100,000-token price tier and nothing was sent (#3443)."""
+# A batch row in one of these is done: a rerun skips it. An over-tier meeting stays set aside until Pass 2 can split a
+# long transcript; it is never sent at the higher price.
+FINISHED_STATUSES = ("passed", "failed_checks", "analyze_over_tier")
+
+
+def analyze_status(code: int) -> str:
+    """A batch row's status from run_analyze's exit code."""
+    return {0: "passed", 1: "failed_checks", OVER_PRICE_TIER: "analyze_over_tier"}.get(code, f"analyze_stopped_{code}")
+
+
 def run_analyze(ns: argparse.Namespace) -> int:
     """Pass 2: summary, items, votes and quoted sides from a stored Pass 1 transcript, on Claude (owner, 2026-12-10).
 
@@ -2401,7 +2420,8 @@ def run_analyze(ns: argparse.Namespace) -> int:
     this video, so standalone ``--cap-usd`` is the video's total, Gemini slices and earlier reports included.
 
     Exit codes: 0 passed the checks; 1 paid, but the final answer failed the checks; 2 nothing was sent (no turns,
-    over the cap, prompt too long, or the API refused before any call); 3 an API error stopped the run after it began
+    over the cap, or the API refused before any call); 3 an API error stopped the run after it began; 4 nothing was
+    sent because the prompt is over the 100,000-token price tier (a batch sets that meeting aside and goes on, #3443)
     (the report says which attempts were paid)."""
     import anthropic
 
@@ -2438,11 +2458,10 @@ def run_analyze(ns: argparse.Namespace) -> int:
             user_text=user_text,
             max_prompt_tokens=100_000,
         )
-    except (
-        ClaudePromptTooLongError,
-        ClaudeCountTokensError,
-        anthropic.APIError,
-    ) as err:
+    except ClaudePromptTooLongError as err:
+        logger.error("Not sent: {}", getattr(err, "message", err))
+        return OVER_PRICE_TIER
+    except (ClaudeCountTokensError, anthropic.APIError) as err:
         logger.error("Not sent: {}", getattr(err, "message", err))
         return 2
     tokens = tokens or 0

@@ -43,8 +43,24 @@ machine, and that session starts the server ([#3432](https://github.com/getcommu
 
 ## One question at a time (the default)
 
-The per-question prompt names the state's local bodies: "city council or borough assembly" in Alaska, "city council or
-parish council" in Louisiana, and "city council or county commission" elsewhere (#3440).
+The per-question prompt names the state's local bodies (`pairs.LOCAL_BODIES`, #3440, #3446), so Google is asked for the
+meetings that state holds:
+
+| States | Wording |
+|---|---|
+| AK | city council or borough assembly |
+| LA | city council or parish council |
+| AZ, CA, IA, MS, VA, WI | city council or county board of supervisors |
+| AR | city council or county quorum court |
+| KY | city council or county fiscal court |
+| TX | city council or county commissioners court |
+| NY | city council or county legislature |
+| IL | city council or county board |
+| SC, DE | city council or county council |
+| HI | county council (no city governments) |
+| CT, RI | city council or town council (no county government) |
+| MA, VT, NH, ME | city council or select board |
+| every other state | city council or county commission |
 
 Google AI Mode often refuses a whole-topic prompt ("no response available", or 0 results), so the MCP walks the owner
 through short per-question links, one at a time ([#3438](https://github.com/getcommunityone/open-navigator/issues/3438)):

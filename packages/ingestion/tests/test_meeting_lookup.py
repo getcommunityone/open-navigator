@@ -919,3 +919,17 @@ def test_fallback_prompt_names_the_state_local_bodies():
         "Ohio city council or county commission meetings"
         in pairs.build_fallback_prompt("OH", "x")
     )
+
+
+@pytest.mark.parametrize(
+    "state, wording",
+    [
+        ("AZ", "Arizona city council or county board of supervisors meetings"),
+        ("AR", "Arkansas city council or county quorum court meetings"),
+        ("TX", "Texas city council or county commissioners court meetings"),
+        ("CT", "Connecticut city council or town council meetings"),
+        ("HI", "Hawaii county council meetings"),
+    ],
+)
+def test_fallback_prompt_names_each_state_county_board(state, wording):
+    assert wording in pairs.build_fallback_prompt(state, "x")
