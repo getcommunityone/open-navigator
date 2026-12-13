@@ -256,6 +256,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/facebook-meetings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Facebook Meetings
+         * @description The state's lookup meetings we hold no recording of, newest first.
+         */
+        get: operations["facebook_meetings_api_admin_facebook_meetings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/facebook-meetings/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Facebook Download
+         * @description Start saving one video. The link is checked first, so a page, post or profile is refused at once.
+         */
+        post: operations["facebook_download_api_admin_facebook_meetings_download_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/facebook-meetings/download/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Facebook Download Status */
+        get: operations["facebook_download_status_api_admin_facebook_meetings_download__job_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/meeting-kind-overrides/{video_id}": {
         parameters: {
             query?: never;
@@ -8884,6 +8941,46 @@ export interface components {
             /** Webhook Token */
             webhook_token?: string | null;
         };
+        /** DownloadJob */
+        DownloadJob: {
+            /** Duration Seconds */
+            duration_seconds?: number | null;
+            /** File Path */
+            file_path?: string | null;
+            /** Job Id */
+            job_id: string;
+            /** Meeting Date */
+            meeting_date?: string | null;
+            /** Meeting Lookup Id */
+            meeting_lookup_id?: number | null;
+            /** Place */
+            place?: string | null;
+            /** Reason */
+            reason?: string | null;
+            /** Recording Id */
+            recording_id?: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "running" | "saved" | "stopped";
+            /** Url */
+            url: string;
+        };
+        /** DownloadRequest */
+        DownloadRequest: {
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /**
+             * Meeting Date
+             * Format: date
+             */
+            meeting_date: string;
+            /** Meeting Lookup Id */
+            meeting_lookup_id?: number | null;
+            /** Url */
+            url: string;
+        };
         /** EditIn */
         EditIn: {
             /**
@@ -17427,6 +17524,34 @@ export interface components {
             /** Subtypes */
             subtypes: components["schemas"]["SubtypeFacet"][];
         };
+        /** UnheldList */
+        UnheldList: {
+            /** Count */
+            count: number;
+            /** Meetings */
+            meetings: components["schemas"]["UnheldMeeting"][];
+            /** State Code */
+            state_code: string;
+        };
+        /** UnheldMeeting */
+        UnheldMeeting: {
+            /** Body Text */
+            body_text?: string | null;
+            /** Jurisdiction Id */
+            jurisdiction_id?: string | null;
+            /** Link */
+            link?: string | null;
+            /** Meeting Date */
+            meeting_date?: string | null;
+            /** Meeting Lookup Id */
+            meeting_lookup_id: number;
+            /** Place */
+            place?: string | null;
+            /** Place Text */
+            place_text?: string | null;
+            /** Proposition Slug */
+            proposition_slug?: string | null;
+        };
         /** UnmappedJurisdictionRow */
         UnmappedJurisdictionRow: {
             /** Acs Income Level */
@@ -18552,6 +18677,101 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminApplicationLink"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    facebook_meetings_api_admin_facebook_meetings_get: {
+        parameters: {
+            query?: {
+                state_code?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnheldList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    facebook_download_api_admin_facebook_meetings_download_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DownloadRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadJob"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    facebook_download_status_api_admin_facebook_meetings_download__job_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadJob"];
                 };
             };
             /** @description Validation Error */

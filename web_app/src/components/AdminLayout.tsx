@@ -9,6 +9,7 @@ import {
   ADMIN_NEWS_REFRESH,
   ADMIN_READ_REVIEW,
   ADMIN_WEBSITE_LOOKUP,
+  ADMIN_FACEBOOK_MEETINGS,
 } from '../utils/adminPaths'
 import { adminGuideHref } from '../utils/docsLinks'
 
@@ -152,6 +153,13 @@ export default function AdminLayout() {
               className={({ isActive }) => `${tabCls({ isActive })} shrink-0 whitespace-nowrap`}
             >
               Website lookup
+            </NavLink>
+            <NavLink
+              to={ADMIN_FACEBOOK_MEETINGS}
+              end
+              className={({ isActive }) => `${tabCls({ isActive })} shrink-0 whitespace-nowrap`}
+            >
+              Facebook meetings
             </NavLink>
             <NavLink
               to={ADMIN_NEWS_REFRESH}

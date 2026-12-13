@@ -596,6 +596,10 @@ app.include_router(read_review_routes.admin_router, prefix="/api")
 from api.routes import website_lookup as website_lookup_routes
 
 app.include_router(website_lookup_routes.admin_router, prefix="/api")
+# Save public Facebook meetings one video at a time (#3473).
+from api.routes import facebook_meetings as facebook_meetings_routes
+
+app.include_router(facebook_meetings_routes.admin_router, prefix="/api")
 # Pasted Google News results into news_story (#3199).
 from api.routes import news_paste as news_paste_routes
 
