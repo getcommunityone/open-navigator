@@ -161,7 +161,9 @@ We collect public information the way a careful person would, only faster:
 - **Public pages only.** We never log in, bypass a paywall or solve a CAPTCHA to reach content.
 - **Who we are.** Requests identify as `open-navigator`. We don't spoof a browser or rotate proxies to get past a
   block. Retrying outside our VPN (see [Scraping with the VPN on](./scrape-vpn-direct-egress.md)) sends the request
-  from our ordinary address, which is not disguise. A 403 that still fails outside the VPN is final.
+  from our ordinary address, which is not disguise. A 403 that still fails outside the VPN is final. A headless
+  browser is not disguise either (owner, 2026-12-13, #3455), as long as its user agent names `open-navigator`, it
+  fetches slowly one request at a time, and it stops at any bot check, CAPTCHA or login rather than passing it.
 - **Slow down when asked.** A 429 ("too many requests") means back off, honouring `Retry-After` when sent. It is not
   a reason to retry from elsewhere.
 - **Terms and robots.txt.** Where a site's terms forbid automated collection, we cite or link instead. Job boards are
