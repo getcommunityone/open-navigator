@@ -48,7 +48,7 @@ warehouse (`OPEN_NAVIGATOR_DATABASE_URL`). It is not part of the public MCP serv
 One link per topic. The prompt is short, because the owner pastes from a phone:
 
 > For each question below, the top 5 local government meetings in 2026 in Alabama where residents argued it. Answer
-> ONLY as lines: Q<n> | place | body | date (YYYY-MM-DD) | link. No other text. Q1: whether to ... Q2: whether to ...
+> ONLY as lines: `Q<n> | place | body | date (YYYY-MM-DD) | link`. No other text. Q1: whether to ... Q2: whether to ...
 
 The answer lines look like this (Q number, place, body, date, link):
 
