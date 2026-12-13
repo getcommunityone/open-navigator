@@ -1,7 +1,7 @@
 version: 2
 models:
 - name: survey_area_estimate
-  description: "One row per survey measure x area (#3112): the published figure for a state or county, matched to its jurisdictions row on FIPS. value_pct is the percent; ci_low and ci_high the publisher's 95% interval where it gives one (CDC PLACES); sample_size the state's respondent count where the publisher gives it (Household Pulse, all questions). Nothing is filled in: an area with no published estimate has no row."
+  description: "One row per survey measure x area (#3112; state opinion polls #3444, where value_pct is the share opposed and the poll columns carry its wording and source): the published figure for a state or county, matched to its jurisdictions row on FIPS. value_pct is the percent; ci_low and ci_high the publisher's 95% interval where it gives one (CDC PLACES); sample_size the state's respondent count where the publisher gives it (Household Pulse, all questions). Nothing is filled in: an area with no published estimate has no row."
   config:
     contract:
       enforced: true
@@ -72,3 +72,30 @@ models:
   - name: sample_size
     data_type: integer
     description: "Respondents in the area where the publisher gives it."
+  - name: pollster
+    data_type: text
+    description: "State polls only (#3444): who ran the poll. Null for other surveys."
+  - name: question_text
+    data_type: text
+    description: "State polls only: the question word for word, as the pollster published it. The wording differs by state, so it is shown with each state's figure."
+  - name: population
+    data_type: text
+    description: "State polls only: who was polled (registered voters, likely voters, adults; a split half where only half were asked)."
+  - name: field_start
+    data_type: date
+    description: "State polls only: first day of fieldwork."
+  - name: field_end
+    data_type: date
+    description: "State polls only: last day of fieldwork."
+  - name: favor_label
+    data_type: text
+    description: "State polls only: the pollster's word for the favouring answer (Support, Favor)."
+  - name: favor_pct
+    data_type: numeric(5,2)
+    description: "State polls only: share in favour, as published (strongly plus somewhat where the pollster splits them)."
+  - name: unsure_pct
+    data_type: numeric(5,2)
+    description: "State polls only: share unsure, don't know or refused, as published."
+  - name: poll_url
+    data_type: text
+    description: "State polls only: the pollster's own page or topline the figure was read from."

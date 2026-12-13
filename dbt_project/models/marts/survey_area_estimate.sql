@@ -16,7 +16,7 @@
 with places as (
     select 'cdc-places-2025-access2'::text as measure_id,
            'county'::text as area_level,
-           fips_code, value_pct, ci_low, ci_high, null::integer as sample_size
+           fips_code, value_pct, ci_low, ci_high, null::integer as sample_size, {{ survey_poll_nulls() }}
     from {{ ref('stg_cdc_places_county') }}
     where measure_id = 'ACCESS2' and data_value_type_id = 'CrdPrv' and value_pct is not null
 ),
@@ -53,17 +53,36 @@ respondents as (
 
 pulse as (
     select ps.measure_id, 'state'::text as area_level, st.fips_code, ps.value_pct,
-           null::numeric as ci_low, null::numeric as ci_high, r.n as sample_size
+           null::numeric as ci_low, null::numeric as ci_high, r.n as sample_size, {{ survey_poll_nulls() }}
     from pulse_share as ps
     join states as st on st.state_code = ps.area_label
     left join respondents as r on r.state_code = st.state_code
     where ps.value_pct is not null
 ),
 
+-- #3444: each state's latest poll for an opinion measure; value_pct is the share opposed, as the pollster published it.
+-- The poll's own wording, pollster, dates and population travel with the row, because the wording differs by state.
+latest_poll as (
+    select distinct on (measure_id, state_code) *
+    from {{ ref('state_opinion_poll') }}
+    order by measure_id, state_code, field_end desc, poll_id
+),
+
+polls as (
+    select lp.measure_id, 'state'::text as area_level, st.fips_code, lp.oppose_pct as value_pct,
+           null::numeric as ci_low, null::numeric as ci_high, lp.sample_size,
+           lp.pollster, lp.question_text, lp.population, lp.field_start, lp.field_end,
+           lp.favor_label, lp.favor_pct, lp.unsure_pct, lp.source_url as poll_url
+    from latest_poll as lp
+    join states as st on st.state_code = lp.state_code
+),
+
 estimates as (
     select * from places
     union all
     select * from pulse
+    union all
+    select * from polls
 )
 
 select
@@ -76,7 +95,16 @@ select
     round(e.value_pct, 2)::numeric(5, 2)     as value_pct,
     round(e.ci_low, 2)::numeric(5, 2)        as ci_low,
     round(e.ci_high, 2)::numeric(5, 2)       as ci_high,
-    e.sample_size::integer                   as sample_size
+    e.sample_size::integer                   as sample_size,
+    e.pollster::text                         as pollster,
+    e.question_text::text                    as question_text,
+    e.population::text                       as population,
+    e.field_start::date                      as field_start,
+    e.field_end::date                        as field_end,
+    e.favor_label::text                      as favor_label,
+    round(e.favor_pct, 2)::numeric(5, 2)     as favor_pct,
+    round(e.unsure_pct, 2)::numeric(5, 2)    as unsure_pct,
+    e.poll_url::text                         as poll_url
 from estimates as e
 join {{ ref('jurisdictions') }} as j
   on j.jurisdiction_type = e.area_level and j.fips_code = e.fips_code

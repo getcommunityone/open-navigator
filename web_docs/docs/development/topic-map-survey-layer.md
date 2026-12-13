@@ -14,6 +14,9 @@ The owner wants a **Survey** option drawn from free, professionally run surveys,
 representative sample of residents reports for the same topic and place. Survey covers **experience measures**
 (share of adults without health insurance, renters behind on rent), not only for-or-against opinion questions.
 
+State-level **opinion polls** (data centers first) are a separate kind of measure: each state is shaded from its own
+poll, with its own wording shown with it. See [state opinion polls](state-opinion-polls.md) (#3444).
+
 Rule: each topic gets one measure, mapped at the **finest level the source reports accurately**. No roll-up, no
 substitute state figure. A survey value is never mixed into the meeting share measures or the divergence reading.
 
