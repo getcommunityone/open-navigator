@@ -1587,6 +1587,42 @@ def meeting_body_exists(video_col: str, body_idx: int) -> str:
     )
 
 
+# One meeting, one result (#3271). public.meeting_source_map gives every copy of a meeting (a YouTube video, a
+# platform's captions, an Open Publica meeting 'openpublica:<id>') the meeting_key of its main copy (#3218). Only an
+# Open Publica copy is ever merged onto another copy, so these fragments look the key up for 'openpublica:%' rows
+# only: one primary-key probe per Open Publica row, never a scan of the map. Every other row is its own key.
+_OPENPUBLICA_COPY = "'openpublica:%'"
+
+
+def meeting_key_sql(video_col: str, keyed: bool = True) -> str:
+    """SQL expression: the meeting_key of the copy in ``video_col`` (the column itself when ``keyed`` is False)."""
+    if not keyed:
+        return video_col
+    return (
+        f"CASE WHEN {video_col} LIKE {_OPENPUBLICA_COPY} THEN COALESCE("
+        f"(SELECT k.meeting_key FROM meeting_source_map k WHERE k.source_id = {video_col}), {video_col}) "
+        f"ELSE {video_col} END"
+    )
+
+
+def not_copy_of_sql(video_col: str, main_table: str) -> str:
+    """Predicate: ``video_col`` is not an Open Publica copy of a meeting whose main copy is in ``main_table``.
+
+    ``main_table`` is ``event_meeting`` (the analysed meeting is listed instead) or ``event_documents`` (the main
+    copy's transcript is listed instead). Probes the map and the table's ``video_id`` index, Open Publica rows only.
+    """
+    return (
+        f"({video_col} NOT LIKE {_OPENPUBLICA_COPY} OR NOT EXISTS (SELECT 1 FROM meeting_source_map k "
+        f"JOIN {main_table} mk ON mk.video_id = k.meeting_key "
+        f"WHERE k.source_id = {video_col} AND k.meeting_key <> k.source_id))"
+    )
+
+
+def is_missing_meeting_source_map(err: BaseException) -> bool:
+    """True when a query failed only because ``meeting_source_map`` isn't published on this database."""
+    return isinstance(err, asyncpg.exceptions.UndefinedTableError) and "meeting_source_map" in str(err)
+
+
 async def attach_meeting_body_fields(conn: Any, video_ids: List[str]) -> Dict[str, Dict[str, Optional[str]]]:
     """{video_id: {body_type, body_type_label}} for one page of meeting results (primary-key lookup).
 
@@ -1986,7 +2022,15 @@ async def search_events_pg(
             else ""
         )
 
-        sql = f"""
+        def events_sql(keyed: bool) -> str:
+            # #3271: one row per meeting_key, not per copy. An Open Publica copy of an analysed meeting is left out
+            # (the analysed meeting is listed, as the video_id dedup above does); the rest collapse onto their key,
+            # the main copy first, so the Open Publica copy shows only when its main copy doesn't match.
+            ed_key = meeting_key_sql("ed.video_id", keyed)
+            ed_where_k = (
+                f"{ed_where_sql} AND {not_copy_of_sql('ed.video_id', 'event_meeting')}" if keyed else ed_where_sql
+            )
+            return f"""
             WITH merged AS (
                 SELECT
                     TRUE  AS is_analyzed,
@@ -2012,7 +2056,7 @@ async def search_events_pg(
                 UNION ALL
 
                 SELECT * FROM (
-                    SELECT DISTINCT ON (ed.video_id)
+                    SELECT DISTINCT ON (ed.meeting_key)
                         FALSE AS is_analyzed,
                         'ed'::text                    AS leg,
                         ed.event_document_id          AS row_id,
@@ -2038,13 +2082,15 @@ async def search_events_pg(
                         SELECT
                             ed.event_document_id, ed.event_title, ed.jurisdiction_name,
                             ed.jurisdiction_type, ed.state_code, ed.state, ed.city,
-                            ed.event_date, ed.video_id, ed.video_url
+                            ed.event_date, ed.video_id, ed.video_url,
+                            {ed_key} AS meeting_key
                         FROM event_documents ed
-                        WHERE {ed_where_sql}
+                        WHERE {ed_where_k}
                         ORDER BY ed.event_date DESC NULLS LAST, ed.event_document_id DESC
                         LIMIT {meeting_pool_size}
                     ) ed
-                    ORDER BY ed.video_id, ed.event_date DESC NULLS LAST, ed.event_document_id DESC
+                    ORDER BY ed.meeting_key, (ed.video_id = ed.meeting_key) DESC,
+                        ed.event_date DESC NULLS LAST, ed.event_document_id DESC
                 ) ed_distinct
                 {dm_leg_sql}
             )
@@ -2065,7 +2111,13 @@ async def search_events_pg(
         """
 
         async with pool.acquire() as conn:
-            rows = await conn.fetch(sql, *params)
+            try:
+                rows = await conn.fetch(events_sql(keyed=True), *params)
+            except Exception as map_err:  # only the missing map is retried, anything else re-raises
+                if not is_missing_meeting_source_map(map_err):
+                    raise
+                logger.warning("meeting_source_map not published; meetings listed per copy: {}", map_err)
+                rows = await conn.fetch(events_sql(keyed=False), *params)
             body_by_video = await attach_meeting_body_fields(conn, [r['video_id'] for r in rows])
 
             results = []
@@ -2327,7 +2379,7 @@ async def search_documents_pg(
                 WITH candidates AS (
                     SELECT {select_cols}, content
                     FROM event_documents
-                    WHERE {where_sql}
+                    WHERE __WHERE__
                     ORDER BY event_date {_tx_dir} NULLS LAST, event_document_id {_tx_dir}
                     LIMIT {pool_size}
                 )
@@ -2345,7 +2397,7 @@ async def search_documents_pg(
                 WITH top_docs AS (
                     SELECT {select_cols}
                     FROM event_documents
-                    WHERE {where_sql}
+                    WHERE __WHERE__
                     ORDER BY {order_by}, event_document_id DESC
                     LIMIT ${param_idx} OFFSET ${param_idx + 1}
                 )
@@ -2358,6 +2410,13 @@ async def search_documents_pg(
         params.append(capped_limit)
         params.append(safe_offset)
 
+        # #3271: one meeting, one result. An Open Publica copy whose meeting's main copy has a transcript here is
+        # left out (the main copy's transcript is listed). Without meeting_source_map, every copy is listed.
+        keyed_sql = sql.replace(
+            "__WHERE__", f"{where_sql} AND {not_copy_of_sql('event_documents.video_id', 'event_documents')}"
+        )
+        plain_sql = sql.replace("__WHERE__", where_sql)
+
         async with pool.acquire() as conn:
             # The planner under-costs the content detoast and prefers a seq
             # scan over the GIN index; for the bounded candidate pool the index
@@ -2365,28 +2424,42 @@ async def search_documents_pg(
             # (transaction-scoped via SET LOCAL — never leaks to the pooled
             # connection). Both the initial fetch AND the fuzzy retry run inside,
             # so the corrected-spelling pass stays fast too.
-            async with conn.transaction():
-                if query and query.strip():
-                    await conn.execute("SET LOCAL enable_seqscan = off")
-                rows = await conn.fetch(sql, *params)
+            async def fetch_page(page_sql: str):
+                async with conn.transaction():
+                    if query and query.strip():
+                        await conn.execute("SET LOCAL enable_seqscan = off")
+                    return await conn.fetch(page_sql, *params)
 
-                # Fuzzy fallback: a correctly-formed full-text query that matches
-                # nothing is almost always a misspelling ("flouride"). Map each
-                # term to its nearest real corpus spelling and retry once so the
-                # user gets the meetings they meant instead of an empty page.
-                # First page only, and only when there is a text query (q_idx set).
-                corrected_query: Optional[str] = None
-                if query and query.strip() and not rows and offset == 0:
+            sql = keyed_sql
+            try:
+                rows = await fetch_page(sql)
+            except Exception as map_err:  # only the missing map is retried
+                if not is_missing_meeting_source_map(map_err):
+                    raise
+                logger.warning("meeting_source_map not published; transcripts listed per copy: {}", map_err)
+                sql = plain_sql
+                rows = await fetch_page(sql)
+
+            # Fuzzy fallback: a correctly-formed full-text query that matches
+            # nothing is almost always a misspelling ("flouride"). Map each
+            # term to its nearest real corpus spelling and retry once so the
+            # user gets the meetings they meant instead of an empty page.
+            # First page only, and only when there is a text query (q_idx set).
+            # Runs under the same SET LOCAL enable_seqscan = off as the page.
+            corrected_query: Optional[str] = None
+            if query and query.strip() and not rows and offset == 0:
+                async with conn.transaction():
+                    await conn.execute("SET LOCAL enable_seqscan = off")
                     suggestion = await _suggest_corrected_query(conn, query)
-                    if suggestion and suggestion.lower() != query.strip().lower():
-                        params[q_idx - 1] = suggestion
-                        rows = await conn.fetch(sql, *params)
-                        if rows:
-                            corrected_query = suggestion
-                        logger.info(
-                            f"📄 documents fuzzy fallback: {query!r} -> "
-                            f"{suggestion!r} ({len(rows)} rows)"
-                        )
+                if suggestion and suggestion.lower() != query.strip().lower():
+                    params[q_idx - 1] = suggestion
+                    rows = await fetch_page(sql)
+                    if rows:
+                        corrected_query = suggestion
+                    logger.info(
+                        f"📄 documents fuzzy fallback: {query!r} -> "
+                        f"{suggestion!r} ({len(rows)} rows)"
+                    )
 
             results = []
             for row in rows:

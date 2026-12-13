@@ -72,6 +72,8 @@ moved shares two or three times. The dbt model `meeting_source_map` gives every 
 two sides count keys: `recorded_meeting_year` and `topic_meeting_year` keep one row per key (the main copy first) and
 date it by `meeting_source_map.meeting_date`.
 
+Search (`/api/search`, `meetings` and `documents`) lists and counts one result per key too (#3271, see [Unified search](../guides/unified-search.md)).
+
 **The rule: no match beats a wrong merge.** Only an Open Publica copy is ever merged, and only onto a YouTube or platform
 copy, on evidence:
 
