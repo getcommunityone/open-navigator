@@ -17,6 +17,7 @@ access-to-health-care,access-to-health-care.treatment-siting,"allow an addiction
 access-to-health-care,water-fluoridation.p1-fluoridate,fluoridate community drinking water,2,Fluoridate the water,Against fluoride
 access-to-health-care,access-to-health-care.crisis-response,"send mental health clinicians to crisis calls, instead of or alongside police",3,Send clinicians,Keep it with police
 access-to-health-care,access-to-health-care.harm-reduction,"allow or fund syringe services, naloxone distribution or other harm-reduction programs",4,Allow or fund it,Against it
+access-to-health-care,access-to-health-care.hospital-authority,"form or fund a public health care or hospital authority, or use public money, to keep local hospitals open",5,Wants it,Against it
 jobs-and-workforce,local-taxation.abatement,approve the named local tax abatement or tax incentive,1,Supports the tax break,Against the tax break
 jobs-and-workforce,jobs-and-workforce.labor-standards,"require prevailing wage, local hiring or a project labor agreement on public or subsidized projects",2,Require it,Against requiring it
 jobs-and-workforce,jobs-and-workforce.q-project-site,"allow a warehouse, plant or other large industrial project (not a data center) at the proposed location",3,Wants it here,Not here

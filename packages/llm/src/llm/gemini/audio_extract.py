@@ -256,6 +256,10 @@ PLANNED_SUBQUESTIONS: dict[str, list[tuple[str, str]]] = {
             "access-to-health-care.harm-reduction",
             "allow or fund syringe services, naloxone distribution or other harm-reduction programs",
         ),
+        (
+            "access-to-health-care.hospital-authority",
+            "form or fund a public health care or hospital authority, or use public money, to keep local hospitals open",
+        ),
     ],
     "jobs-and-workforce": [
         (
@@ -293,6 +297,7 @@ SIDE_LABELS: dict[str, tuple[str, str]] = {
     "water-fluoridation.p1-fluoridate": ("Fluoridate the water", "Against fluoride"),
     "access-to-health-care.crisis-response": ("Send clinicians", "Keep it with police"),
     "access-to-health-care.harm-reduction": ("Allow or fund it", "Against it"),
+    "access-to-health-care.hospital-authority": ("Wants it", "Against it"),
     "local-taxation.abatement": ("Supports the tax break", "Against the tax break"),
     "jobs-and-workforce.labor-standards": ("Require it", "Against requiring it"),
     "jobs-and-workforce.q-project-site": ("Wants it here", "Not here"),
