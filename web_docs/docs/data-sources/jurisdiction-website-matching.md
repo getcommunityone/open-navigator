@@ -199,6 +199,21 @@ from `OPEN_NAVIGATOR_CONTACT_EMAIL`. This follows the Wikimedia User-Agent polic
 - `WIKIDATA_USER_AGENT_POOL` is no longer read: nothing rotates user agents.
 - Keep the request rate low (`WIKIDATA_THROTTLE_RATE_PER_SEC=1.0`). A 429 means slow down, not change identity.
 
+## Discovery fetches (#3375)
+
+The website discovery helpers in `scrapers.discovery` (mayor and council pages, county commission and municipalities
+pages, the YouTube link search, social media discovery, the URL discovery agent, and `http_fetch.fetch_page_html` with
+its Playwright fallback) send the same honest User-Agent, `scrapers.discovery.http_fetch.USER_AGENT`
+(`core_lib.http.default_user_agent()`). They used to send a Chrome browser string (`BROWSER_USER_AGENT`, now removed).
+
+- A session the caller passes in has its `User-Agent` set to `USER_AGENT`, so a browser string set by the caller is
+  not sent either.
+- The legacy `scripts/datasources/jurisdiction_pilot/` runners import `USER_AGENT` instead.
+- `packages/scrapers/tests/test_discovery_user_agent_3375.py` fails if any of these requests, or any line in
+  `scrapers/discovery/`, carries `Mozilla/` without `open-navigator`.
+- Modules outside `scrapers.discovery` that still send a browser string (YouTube, Ballotpedia, homepage PDFs and
+  others) are tracked on #3375.
+
 ## Wikipedia infoboxes (#2758)
 
 Many townships' and small towns' sites are named only in their Wikipedia article's infobox (`| website = ...`), not
