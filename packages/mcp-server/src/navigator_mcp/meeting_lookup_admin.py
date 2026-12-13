@@ -98,6 +98,13 @@ def build_server() -> MCPServer:
             assistant.submit, state_code, proposition_slug, text, topic=topic
         )
 
+    @mcp.tool(annotations=WRITES, structured_output=True)
+    def meeting_lookup_rematch(
+        answer_id: Annotated[int, Field(ge=1, description="The answer to match again")],
+    ) -> dict[str, Any]:
+        """Reset the answer's meetings to pending (parsed text kept) and match them again, in the background."""
+        return _with_conn(assistant.rematch, answer_id)
+
     @mcp.tool(annotations=READS, structured_output=True)
     def meeting_lookup_status(
         answer_id: Annotated[
