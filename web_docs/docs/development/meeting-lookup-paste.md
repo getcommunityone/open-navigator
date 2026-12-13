@@ -35,6 +35,11 @@ warehouse (`OPEN_NAVIGATOR_DATABASE_URL`). It is not part of the public MCP serv
    runs on a thread pool (one connection per worker), so the call returns an `answer_id` straight away and several
    submits can run together. `proposition_slug=<question>` instead of `topic` still files an answer to one question
    (the older per-question form).
+   If Google returns nothing for a topic link, `meeting_lookup_empty(state_code, topic)` records that and returns one
+   shorter link per question (`items`: `q`, `slug`, `question`, `prompt`, `google_url`). Paste each answer with
+   `meeting_lookup_submit(state_code, text, proposition_slug=<slug>)`; when Google finds none for a question,
+   `meeting_lookup_empty(state_code, topic, proposition_slug=<slug>)` records it as empty. The report shows
+   "Google found none" for it, and the topic counts as answered once every question is answered or empty.
 3. `meeting_lookup_status(answer_id=None)` shows whether each answer is still matching, and its matched and read counts.
 4. `meeting_lookup_report(state_code)` gives each question's found, matched and read counts and the not-found meetings
    (place, body, date, link) for discovery.
@@ -60,6 +65,11 @@ Q2 | Autauga County | County Commission | 2026-03-09 | https://example.org/b
 Questions come from the active Tier 1 list (`llm.gemini.audio_extract.tier1_subquestions()`), grouped by topic in list
 order, which fixes each question's Q number. A topic counts as answered for a state when it has a topic answer, or when
 every one of its questions has a per-question answer; answered topics are skipped.
+
+The fallback prompt, one per question (looser than the topic prompt, up to 5):
+
+> Up to 5 Alabama city council or county commission meetings in 2026 that debated whether to ... One per line:
+> `Q<n> | place | body | date (YYYY-MM-DD) | link`
 
 ## Parsing (code rules, no AI)
 
@@ -94,7 +104,7 @@ not settled.
 
 - `bronze_meeting_lookup_answer`: one row per paste. Key `answer_id`. State, `proposition_slug` (the question slug, or
   `topic:<topic_id>` for a per-topic answer), `topic` (the topic id, null for per-question answers), `prompt`,
-  `pasted_text`, `pasted_at`, plus `status` (matching, done, error), `unparsed` and `error`.
+  `pasted_text`, `pasted_at`, plus `status` (matching, done, error, empty: Google returned nothing, no meeting rows; a topic-wide empty is stored with `proposition_slug` `empty:topic:<topic_id>`), `unparsed` and `error`.
 - `bronze_meeting_lookup_meeting`: one row per meeting result. Key `meeting_lookup_id`; `answer_id` references the
   answer. Place, body, date, link, `jurisdiction_id`, `video_id`, `match_basis`, `has_transcript`, `already_read`,
   its own `proposition_slug` (the question the line answered; null when unknown; the report, status and queue group by it), plus the date range end, the catalog title and date. `ensure_tables` creates both and adds the `topic` and `proposition_slug` columns to older tables.

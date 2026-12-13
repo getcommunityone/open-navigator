@@ -25,6 +25,9 @@ The loop:
 3. meeting_lookup_submit with that item's state_code, topic and the text exactly as pasted. Lines read
    `Q<n> | place | body | date | link`. It returns at once with an answer_id; matching to our catalog runs in the
    background, and several submits can run together.
+3b. If Google returns nothing for a topic link, call meeting_lookup_empty (state_code, topic): it returns one shorter
+   link per question. Paste each answer with meeting_lookup_submit (proposition_slug), or record a question Google also
+   finds nothing for with meeting_lookup_empty (state_code, topic, proposition_slug).
 4. meeting_lookup_status shows when matching is done; meeting_lookup_report shows each question's found, matched and
    read counts and the not-found meetings.
 5. meeting_lookup_queue writes the matched, unread meetings for a state as a meetings file. It never starts a run:
@@ -97,6 +100,22 @@ def build_server() -> MCPServer:
         return _with_conn(
             assistant.submit, state_code, proposition_slug, text, topic=topic
         )
+
+    @mcp.tool(annotations=WRITES, structured_output=True)
+    def meeting_lookup_empty(
+        state_code: Annotated[str, Field(min_length=2, max_length=2)],
+        topic: Annotated[
+            str | None,
+            Field(description="The topic whose link Google returned nothing for"),
+        ] = None,
+        proposition_slug: Annotated[
+            str | None,
+            Field(description="One question Google found no meetings for"),
+        ] = None,
+    ) -> dict[str, Any]:
+        """Google returned nothing. For a topic: records it and returns one shorter link per question. With
+        proposition_slug: records that question as empty (the report shows "Google found none")."""
+        return _with_conn(assistant.record_empty, state_code, topic, proposition_slug)
 
     @mcp.tool(annotations=WRITES, structured_output=True)
     def meeting_lookup_rematch(
