@@ -13,6 +13,7 @@ traffic-safety,traffic-safety.q-cameras,install or keep speed or red-light camer
 traffic-safety,traffic-safety.q-lanes,"take a driving lane or street parking for bike lanes, sidewalks or a road diet",2,Change the street,Keep the lanes and parking
 traffic-safety,traffic-safety.q-street-change,"close a street to through traffic, or add speed humps or stop signs on a particular street",3,Wants the change,Against the change
 traffic-safety,traffic-safety.p2-lower-speed-limit,lower a speed limit,4,Lower the limit,Keep the limit
+traffic-safety,traffic-safety.q-dangerous-road,"add a traffic signal, crosswalk, lower speed or other safety fix at a road or intersection where people have been hurt or killed",5,Wants the safety fix,Against it
 access-to-health-care,access-to-health-care.treatment-siting,"allow an addiction treatment, methadone or recovery facility at the proposed location",1,Wants it here,Not here
 access-to-health-care,water-fluoridation.p1-fluoridate,fluoridate community drinking water,2,Fluoridate the water,Against fluoride
 access-to-health-care,access-to-health-care.crisis-response,"send mental health clinicians to crisis calls, instead of or alongside police",3,Send clinicians,Keep it with police
