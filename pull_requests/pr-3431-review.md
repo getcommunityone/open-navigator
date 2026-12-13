@@ -5,7 +5,7 @@ title: "feat(mcp): meeting lookup falls back to one short link per question when
 author: jcbowyer
 reviewed_at: 2026-12-13
 reviewer: github-actions
-head_sha: 7c75dd1a4ebd47fdf2d6f677cdf23923eec44a37
+head_sha: 30e90ae54b835b854fe939bf85fdcafa8f68a665
 verdict: approve
 ---
 
@@ -22,11 +22,12 @@ Automated review (#648) for PR #3431 on `feat/3429-lookup-empty-fallback`. Heuri
 - `packages/ingestion/src/ingestion/meeting_lookup/pairs.py`
 - `packages/ingestion/tests/test_meeting_lookup.py`
 - `packages/mcp-server/src/navigator_mcp/meeting_lookup_admin.py`
+- `pull_requests/pr-3431-review.md`
 - `web_docs/docs/development/meeting-lookup-paste.md`
 
 ## CI Status
 
-See the PR checks on `7c75dd1a4ebd`.
+See the PR checks on `30e90ae54b83`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
