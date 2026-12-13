@@ -1,7 +1,8 @@
+{#- #3462: merge updates rows in place; delete+insert deleted rows meeting_passage_speaker still references (FK). -#}
 {{
     config(
         materialized='incremental',
-        incremental_strategy='delete+insert',
+        incremental_strategy='merge',
         unique_key='topic_transcript_link_id',
         post_hook=["{{ topic_link_sync() }}"],
         indexes=[
