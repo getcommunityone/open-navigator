@@ -74,6 +74,11 @@ export function SurveyMapFrame({ data, stateCode, feats, controls, labelledBy, o
       >
         <p className="m-0 mb-1 min-h-[1.25rem] text-xs text-stone-800" aria-live="polite" data-testid="survey-readout">
           {readout}
+          {shownArea?.poll_url && (
+            <a className="ml-2 underline" href={shownArea.poll_url} target="_blank" rel="noopener noreferrer" data-testid="survey-poll-link">
+              {shownArea.pollster ? `${shownArea.pollster}: the poll` : 'The poll'}
+            </a>
+          )}
           {pickCode && onPickState && (
             <button type="button" className="ml-2 underline" data-testid="survey-open-state" onClick={() => onPickState(pickCode)}>
               Open {STATE_CODE_TO_NAME[pickCode] ?? pickCode}

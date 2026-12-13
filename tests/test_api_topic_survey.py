@@ -122,3 +122,29 @@ def test_unknown_and_unpublished(monkeypatch) -> None:
     assert _get(monkeypatch, conn, "/api/topics/nope/survey-map").status_code == 404
     r = _get(monkeypatch, _Conn(missing=True), "/api/topics/x/survey-map")
     assert r.status_code == 200 and r.json()["available"] is False and r.json()["measure"] is None
+
+
+def test_state_poll_area_carries_its_own_wording(monkeypatch) -> None:
+    """#3444: a state opinion poll row carries its pollster, wording, dates and source, because wording differs by state."""
+    poll = {**_MEASURE, "measure_id": "p1", "kind": "opinion", "area_level": "state", "is_modelled": False}
+    area = _area(
+        fips_code="48", state_code="TX", state="Texas", county_name=None, value_pct=Decimal("56.00"), ci_low=None,
+        ci_high=None, sample_size=1200, pollster="Pollster", question_text="Question?", population="Voters",
+        field_start=date(2026, 6, 5), field_end=date(2026, 6, 12), favor_label="Support", favor_pct=Decimal("29.00"),
+        unsure_pct=Decimal("16.00"), poll_url="https://example.edu/poll",
+    )
+    conn = _Conn(measure=poll, areas=[area], topic={"topic_id": 1, "query_id": "data-centers"})
+    body = _get(monkeypatch, conn, "/api/topics/data-centers/survey-map").json()
+    a = body["areas"][0]
+    assert body["measure"]["kind"] == "opinion"
+    assert (a["value_pct"], a["favor_pct"], a["unsure_pct"]) == (56.0, 29.0, 16.0)
+    assert (a["field_start"], a["field_end"]) == ("2026-06-05", "2026-06-12")
+    assert (a["pollster"], a["question_text"], a["favor_label"], a["poll_url"]) == (
+        "Pollster", "Question?", "Support", "https://example.edu/poll",
+    )
+
+
+def test_other_surveys_have_no_poll_fields(monkeypatch) -> None:
+    conn = _Conn(measure=_MEASURE, areas=[_area()])
+    a = _get(monkeypatch, conn, "/api/topics/100144/survey-map").json()["areas"][0]
+    assert a["pollster"] is None and a["question_text"] is None and a["favor_pct"] is None

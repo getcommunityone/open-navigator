@@ -15074,16 +15074,46 @@ export interface components {
             ci_low?: number | null;
             /** County Name */
             county_name?: string | null;
+            /**
+             * Favor Label
+             * @description The pollster's word for the favouring answer (Support, Favor).
+             */
+            favor_label?: string | null;
+            /** Favor Pct */
+            favor_pct?: number | null;
+            /** Field End */
+            field_end?: string | null;
+            /** Field Start */
+            field_start?: string | null;
             /** Fips Code */
             fips_code: string;
             /** Jurisdiction Id */
             jurisdiction_id: string;
+            /**
+             * Poll Url
+             * @description The pollster's own page or topline the figure was read from.
+             */
+            poll_url?: string | null;
+            /** Pollster */
+            pollster?: string | null;
+            /**
+             * Population
+             * @description Who was polled (registered voters, likely voters, adults).
+             */
+            population?: string | null;
+            /**
+             * Question Text
+             * @description The poll's question, word for word as the pollster published it.
+             */
+            question_text?: string | null;
             /** Sample Size */
             sample_size?: number | null;
             /** State */
             state?: string | null;
             /** State Code */
             state_code: string;
+            /** Unsure Pct */
+            unsure_pct?: number | null;
             /** Value Pct */
             value_pct?: number | null;
         };

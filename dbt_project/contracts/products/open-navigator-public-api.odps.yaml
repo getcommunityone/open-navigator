@@ -824,7 +824,7 @@ outputPorts:
   version: 1.0.0
   contractId: open-navigator-public-survey_area_estimate
   type: table
-  description: 'One row per survey measure x area (#3112): the published figure for a state or county, matched to its jurisdictions row on FIPS.'
+  description: 'One row per survey measure x area (#3112; state opinion polls #3444, where value_pct is the share opposed and the poll columns carry its wording and source): the published figure for a state or county, matched to its jurisdictions row on FIPS.'
 - name: topic_heat_year
   version: 1.0.0
   contractId: open-navigator-public-topic_heat_year

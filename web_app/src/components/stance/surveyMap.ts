@@ -102,7 +102,14 @@ export function surveyScopeLabel(m: SurveyMeasure, stateName: string | null): st
 export function surveyTitle(m: SurveyMeasure, areas: readonly SurveyArea[], stateName: string | null): string {
   const r = surveyRange(areas)
   const what = m.measure_label.charAt(0).toLowerCase() + m.measure_label.slice(1)
-  if (!r) return `${m.measure_label}: no survey estimate for ${stateName ?? 'the country'}`
+  if (!r) return `${m.measure_label}: no ${m.kind === 'opinion' ? 'poll found' : 'survey estimate'} for ${stateName ?? 'the country'}`
+  if (m.kind === 'opinion') {
+    // #3444: each state's figure is its own poll with its own wording, so states are not ranked against each other;
+    // the title counts the states where most of those polled are opposed.
+    if (stateName) return `${fmtPct(r.top.value_pct!)} in ${stateName}: ${what}`
+    const most = areas.filter((a) => a.value_pct != null && a.value_pct > 50).length
+    return `${m.measure_label}: a majority in ${most} of the ${r.n} state${r.n === 1 ? '' : 's'} with a poll`
+  }
   if (m.area_level === 'state' && stateName) return `${fmtPct(r.top.value_pct!)} of ${what} in ${stateName}`
   if (r.n === 1) return `${m.measure_label}: ${fmtPct(r.top.value_pct!)} in ${areaName(r.top)}`
   // A county is named with its state on the national map ("Starr County, Texas"); inside a state the state is the scope.
@@ -123,7 +130,8 @@ export function surveyLegend(m: SurveyMeasure, range: { min: number; max: number
       color: SURVEY_RAMP[SURVEY_RAMP.length - 1],
     })
   }
-  if (anyMissing || !range) out.push({ key: 'survey-none', label: 'No survey estimate', color: SURVEY_NO_ESTIMATE, shape: 'square' })
+  if (anyMissing || !range)
+    out.push({ key: 'survey-none', label: m.kind === 'opinion' ? 'No state poll found' : 'No survey estimate', color: SURVEY_NO_ESTIMATE, shape: 'square' })
   return out
 }
 
@@ -134,6 +142,23 @@ export function areaReadout(a: SurveyArea | null, fallbackName: string, fips?: s
   if ((!a || a.value_pct == null) && fips && fips.length === 5 && isConnecticutPlanningRegionGap(fips, null))
     return `${name}: ${CT_PLANNING_REGION_UNAVAILABLE_TEXT}`
   if (!a || a.value_pct == null) return `${name}: no survey estimate`
+  if (a.question_text) return pollReadout(a, name)
   const ci = a.ci_low != null && a.ci_high != null ? ` (95% interval ${fmtPct(a.ci_low)} to ${fmtPct(a.ci_high)})` : ''
   return `${name}: ${fmtPct(a.value_pct)}${ci}`
+}
+
+/**
+ * A state poll's hover or tap line (#3444): the shares as the pollster published them, then who asked, when, whom, and
+ * the question word for word, because each state's poll asked it differently.
+ */
+export function pollReadout(a: SurveyArea, name: string): string {
+  const shares = [
+    `${fmtPct(a.value_pct!)} oppose`,
+    a.favor_pct != null ? `${fmtPct(a.favor_pct)} ${(a.favor_label || 'support').toLowerCase()}` : null,
+    a.unsure_pct != null ? `${fmtPct(a.unsure_pct)} unsure` : null,
+  ].filter(Boolean).join(', ')
+  const when = formatPeriod(a.field_start, a.field_end)
+  const who = [a.pollster, when, a.sample_size != null ? `${a.sample_size.toLocaleString('en-US')} ${a.population ?? 'polled'}` : a.population]
+    .filter(Boolean).join(', ')
+  return `${name}: ${shares}. ${who}. Asked: “${a.question_text}”`
 }
