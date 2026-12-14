@@ -349,3 +349,9 @@ Owner, 14 Dec: "Maps and kpis and video flyout make it look good".
   button, so the quote leads the card.
 - **The reading sentence agrees.** "The 5 states we read were divided …", and the sides' key labels read lower case and
   plural after a count ("7 meetings against the project, 2 want the project").
+
+## Decision (14 Dec 2026, #3521): on a phone the Question picker has its own row
+
+The Question and Compare pickers shared one row on every screen, so on a phone the question's select was squeezed to
+36 px and showed no words. Below the `md` breakpoint the question now takes a full row and Compare sits under it, both
+left-aligned; from `md` up the two share one row as before.
