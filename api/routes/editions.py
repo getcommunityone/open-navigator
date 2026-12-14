@@ -5,6 +5,10 @@
 record and links to it; nothing here writes text or fills a gap. A place with no editions answers 200 with an empty list
 and a ``reason``; an unknown week answers 404 (CLAUDE.md, No Fabricated Data). ``week_start`` is always an ISO date
 string. Projects 2 (the weekly email) and 3 (embeds) read these same routes.
+
+Both routes take a ``jurisdiction_id`` or the census ``geoid`` the Places list links with (``0177256`` for
+``tuscaloosa_0177256``, #3555) and answer the canonical ``jurisdiction_id``. The list names the place even when it has
+no editions, so the place paper never shows a raw id.
 """
 
 from __future__ import annotations
@@ -126,6 +130,18 @@ RESOLVE_SQL = (
 """A saved place (state and city name, as the header picker keeps it) to the one government with editions: a city
 first, then a town, a school district, a county; the most populous on a tie."""
 
+RESOLVE_ID_SQL = (
+    "SELECT j.jurisdiction_id, concat_ws(', ', coalesce(j.display_name, j.name), j.state_name) AS display_name "
+    "FROM jurisdictions j WHERE j.jurisdiction_id = $1 OR j.geoid = $1 "
+    "ORDER BY (j.jurisdiction_id = $1) DESC, "
+    "EXISTS (SELECT 1 FROM weekly_edition e WHERE e.jurisdiction_id = j.jurisdiction_id) DESC, "
+    "array_position(ARRAY['city', 'town', 'county', 'school_district'], j.jurisdiction_type::text) NULLS LAST, "
+    "j.population DESC NULLS LAST, j.jurisdiction_id LIMIT 1"
+)
+"""A path id to the one government it names (#3555): an exact jurisdiction_id first; else the census geoid the Places
+list links with. A place's geoid can also be a school district's NCES id (0404720 is Avondale and Maricopa Unified),
+so the government with editions wins, then a city, a town, a county, a school district; the most populous on a tie."""
+
 LIST_SQL = (
     "SELECT week_start, edition_kind, display_name, meeting_count, decision_count, pending_analysis_count, "
     "upcoming_count, topic_count, is_quiet, published_at FROM weekly_edition WHERE jurisdiction_id = $1 "
@@ -154,6 +170,14 @@ LINES_SQL = (
 )
 
 
+async def resolve_place(conn: Any, place_id: str) -> tuple[str, str | None]:
+    """The canonical jurisdiction_id and display name for a jurisdiction_id or geoid; the id itself when none matches."""
+    row = await conn.fetchrow(RESOLVE_ID_SQL, place_id)
+    if row is None:
+        return place_id, None
+    return row["jurisdiction_id"], row["display_name"]
+
+
 def sections_from_rows(rows: list[Any]) -> EditionSections:
     grouped: dict[str, list[EditionLine]] = {s: [] for s in SECTIONS}
     for r in rows:
@@ -167,7 +191,7 @@ def sections_from_rows(rows: list[Any]) -> EditionSections:
 
 @router.get("", response_model=EditionListResponse)
 async def list_editions(
-    jurisdiction_id: str | None = Query(None, description="The place's jurisdiction_id."),
+    jurisdiction_id: str | None = Query(None, description="The place's jurisdiction_id, or its census geoid."),
     state: str | None = Query(None, description="2-letter state code, with city, when jurisdiction_id is not known."),
     city: str | None = Query(None, description="Place name within the state (the header's saved place)."),
 ) -> EditionListResponse:
@@ -180,13 +204,16 @@ async def list_editions(
     jid = (jurisdiction_id or "").strip()
     st = (state or "").strip().upper()
     name = (city or "").strip()
+    place_name: str | None = None
     if not jid and not (len(st) == 2 and name):
         raise HTTPException(status_code=422, detail="Give jurisdiction_id, or state and city")
     with tracer.start_as_current_span("editions.list") as span:
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
-                if not jid:
+                if jid:
+                    jid, place_name = await resolve_place(conn, jid)
+                else:
                     jid = await conn.fetchval(RESOLVE_SQL, st, name) or ""
                     if not jid:
                         return EditionListResponse(editions=[], reason=NO_PLACE_REASON)
@@ -194,13 +221,17 @@ async def list_editions(
                 rows = await conn.fetch(LIST_SQL, jid)
         except (asyncpg.exceptions.UndefinedTableError, asyncpg.exceptions.UndefinedColumnError) as e:
             logger.warning("editions: weekly_edition isn't here yet ({})", e)
-            return EditionListResponse(jurisdiction_id=jid or None, editions=[], reason=NO_EDITIONS_REASON)
+            return EditionListResponse(
+                jurisdiction_id=jid or None, display_name=place_name, editions=[], reason=NO_EDITIONS_REASON
+            )
         except Exception as e:  # noqa: BLE001
             span.record_exception(e)
             logger.error("editions list error ({}): {}", jid, e)
             raise HTTPException(status_code=500, detail="Failed to load editions")
     if not rows:
-        return EditionListResponse(jurisdiction_id=jid, editions=[], reason=NO_EDITIONS_REASON)
+        return EditionListResponse(
+            jurisdiction_id=jid, display_name=place_name, editions=[], reason=NO_EDITIONS_REASON
+        )
     return EditionListResponse(
         jurisdiction_id=jid,
         display_name=rows[0]["display_name"],
@@ -211,7 +242,7 @@ async def list_editions(
 
 @router.get("/{jurisdiction_id}/{week_start}", response_model=EditionDetailResponse)
 async def get_edition(
-    jurisdiction_id: Annotated[str, Path(description="The place's jurisdiction_id.")],
+    jurisdiction_id: Annotated[str, Path(description="The place's jurisdiction_id, or its census geoid.")],
     week_start: Annotated[date, Path(description="Monday of the week, ISO date (yyyy-mm-dd).")],
 ) -> EditionDetailResponse:
     """
@@ -226,6 +257,8 @@ async def get_edition(
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
+                jurisdiction_id, _ = await resolve_place(conn, jurisdiction_id)
+                span.set_attribute("editions.jurisdiction_id", jurisdiction_id)
                 row = await conn.fetchrow(EDITION_SQL, jurisdiction_id, week_start)
                 lines = await conn.fetch(LINES_SQL, jurisdiction_id, week_start) if row else []
         except (asyncpg.exceptions.UndefinedTableError, asyncpg.exceptions.UndefinedColumnError) as e:
