@@ -26,8 +26,9 @@ class _Result:
 class _Db:
     """Answers the macro's catalog queries from flags; records every statement."""
 
-    def __init__(self, *, tables_exist=True, fk_present=False, parent_unique=True, orphans=0):
+    def __init__(self, *, tables_exist=True, fk_present=False, parent_unique=True, orphans=0, stale=()):
         self.tables_exist = tables_exist
+        self.stale = list(stale)
         self.fk_present = fk_present
         self.parent_unique = parent_unique
         self.orphans = orphans
@@ -38,6 +39,8 @@ class _Db:
         s = " ".join(sql.split())
         if "to_regclass" in s:
             return _Result([[self.tables_exist]])
+        if "s.contype = 'f'" in s:
+            return _Result([[n] for n in self.stale])
         if "c.contype = 'f'" in s:
             return _Result([[1]] if self.fk_present else [])
         if "ix.indisunique" in s:
@@ -122,7 +125,7 @@ def test_macro_skips_and_names_a_child_with_orphans():
 def test_macro_never_deletes_anything():
     db = _Db(orphans=5)
     _render(db)
-    assert not any(re.search(r"\b(delete|truncate|drop)\b", s, re.I) for s in db.statements)
+    assert not any(re.search(r"\b(delete|truncate|drop)\b", s, re.IGNORECASE) for s in db.statements)
 
 
 def test_macro_leaves_an_existing_key_alone_whatever_its_name():
@@ -156,6 +159,46 @@ def test_dry_run_reports_but_does_not_alter():
 def test_macro_is_wired_into_on_run_end():
     cfg = (ROOT / "dbt_project" / "dbt_project.yml").read_text(encoding="utf-8")
     assert "ensure_declared_foreign_keys()" in cfg
+
+
+def test_macro_repoints_a_key_left_on_a_dbt_old_copy_of_the_parent():
+    """#3385: a same-named key on a `<parent>__dbt_old_*` copy made the add fail with "already exists"."""
+    db = _Db(stale=["bills_jurisdiction_id_fkey"])
+    logs = _render(db)
+    assert len(db.alters) == 1
+    alter = db.alters[0]
+    # One statement: the stale key goes and the live one comes in, so the child never lacks its key.
+    assert (
+        'drop constraint if exists "bills_jurisdiction_id_fkey", add constraint "bills_jurisdiction_id_fkey"'
+        in alter
+    )
+    assert "references gold.jurisdictions (jurisdiction_id)" in alter
+    assert any("0 added, 1 repointed" in line for line in logs)
+    assert any("repointed gold.bills(jurisdiction_id)" in line for line in logs)
+    # Only a constraint is removed: never rows, never a table.
+    assert not any(re.search(r"\b(delete|truncate)\b|\bdrop\s+table\b", st, re.IGNORECASE) for st in db.statements)
+
+
+def test_macro_removes_every_stale_key_on_the_same_columns():
+    db = _Db(stale=["bills__dbt_tmp_jurisdiction_id_fkey", "bills_jurisdiction_id_fkey"])
+    _render(db)
+    assert db.alters[0].count("drop constraint if exists") == 2
+
+
+def test_stale_key_query_matches_the_name_and_dbt_copies_of_the_parent():
+    db = _Db(stale=["bills_jurisdiction_id_fkey"])
+    _render(db)
+    q = " ".join(next(st for st in db.statements if "s.contype = 'f'" in st).split())
+    assert "s.conname = 'bills_jurisdiction_id_fkey'" in q
+    assert r"like 'jurisdictions\_\_dbt\_%'" in q
+    assert "s.conrelid = 'gold.bills'::regclass" in q
+
+
+def test_dry_run_reports_a_repoint_but_does_not_alter():
+    db = _Db(stale=["bills_jurisdiction_id_fkey"])
+    logs = _render(db, dry_run=True)
+    assert db.alters == []
+    assert any("(dry run): 0 added, 1 repointed" in line for line in logs)
 
 
 def test_ballot_measures_primary_key_is_declared():
