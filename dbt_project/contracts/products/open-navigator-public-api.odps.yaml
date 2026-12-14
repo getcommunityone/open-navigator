@@ -870,3 +870,13 @@ outputPorts:
   contractId: open-navigator-public-news_story
   type: table
   description: The news stories the "In the news" block may show (#1834), one row per story and curated topic, de-duplicated on topic, publisher and normalised headline.
+- name: weekly_edition
+  version: 1.0.0
+  contractId: open-navigator-public-weekly_edition
+  type: table
+  description: '"This week in <place>": one edition per government per week, from the week of its first recorded meeting to the last full week, quiet weeks included.'
+- name: weekly_edition_item
+  version: 1.0.0
+  contractId: open-navigator-public-weekly_edition_item
+  type: table
+  description: One row per line of a weekly edition.

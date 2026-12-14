@@ -88,6 +88,25 @@ appears in the next edition under "Analysed since last week", so links and email
 
 ### Models
 
+**Decision, 2026-12-13 ([#3511](https://github.com/getcommunityone/open-navigator/issues/3511)): no Census
+relationship files.** The existing `jurisdiction_county_crosswalk` covers cities only (32,310 of 32,333 locally), one
+county each, and no towns or school districts, so it isn't enough on its own. The warehouse already holds what closes
+most of the gap: `stg_census_boundary` (Census 1:500k place, county subdivision and county polygons) and the county
+code inside each town's geoid. `place_county` is built in dbt from those:
+
+| Place | How its county is found | `relationship_source` | Local coverage |
+|---|---|---|---|
+| Town or township | first 5 digits of its 10-digit geoid | `cousub_code` | 36,421 of 36,421 |
+| City | place polygon over county polygons; every county with at least 1% of the area, and always the largest | `place_boundary_overlay` | 32,312 (1,167 in two or more counties) |
+| City with no polygon | `jurisdiction_county_crosswalk` | `county_fips_enrichment` | 21 |
+| School district | the county holding the district's point | `district_point` | 10,856 of 10,893 |
+
+`land_share` is the overlap share for cities, 1 for towns, and null where we have no area. What remains missing: a
+school district that crosses a county line shows in one county's roll-up only, because the warehouse has no school
+district boundaries. Closing that needs the NCES school district to county relationship file
+([#3513](https://github.com/getcommunityone/open-navigator/issues/3513)).
+
+
 **`place_county`**: one row per (jurisdiction_id, county_jurisdiction_id). PK on both columns; both are FKs to
 `jurisdictions`. Columns: `relationship_source` (`cousub_code` or `census_relationship_file`) and
 `land_share` (the share of the place's land in that county, where the file gives it).
@@ -130,11 +149,43 @@ A place gets editions from the week of its first recorded meeting onwards, every
 Before building, each source is checked for a usable date (for example, `meeting_browse.meeting_date` is stored as
 text).
 
+**As built (#3511, 2026-12-13).**
+
+- *Meetings* are the recorded meetings `recorded_meeting_year` counts (`int_recorded_meeting`, one per
+  `meeting_source_map.meeting_key`, dated by its `meeting_date`, a real date), not only the two serving tables above:
+  `meeting_browse` holds only analysed meetings that pass its publishable-analysis gate and
+  `recent_transcribed_meeting` only the last 180 days. Whether a meeting is analysed, its body and its decision count
+  come from `event_meeting` and `item_interestingness` (922 of 12,532 scored decisions belong to meetings
+  `meeting_browse` leaves out); `recent_transcribed_meeting` gives a title. `meeting_browse.meeting_date` (text) is not
+  used.
+  Meeting dates before 2 January 2006 are treated as wrong source dates (5 locally).
+- *Decisions* are dated by `item_interestingness.occurred_at` (a date). They carry no moment in the recording yet, so
+  `start_seconds` is null on decision lines.
+- *Topics* come from `topic_transcript_link` (per recording), one line per government, week and topic, with the
+  passage and moment of the link with the most keyword hits.
+- *Next week* comes from `topic_upcoming.item_date` (a date). `topic_upcoming` keeps only what is still ahead, so only
+  editions published from now on carry next-week lines; the backfilled weeks say "No agenda posted yet".
+- *Item columns added* so a published line keeps everything its section shows: `occurred_on`, `body_name`, `outcome`,
+  `votes_yes`, `votes_no` (decisions), `decision_count` (meetings; null while still being analysed) and
+  `meeting_count` (topics). A record with no link is counted in the edition but gets no line.
+- The model inputs are `int_weekly_edition__meeting`, `__meeting_copy`, `__source`, `__member` and `__spine`.
+
 ### Publishing
 
 Editions are stored, not recomputed. A GitHub Actions workflow, copied from `.github/workflows/contact-retention.yml`,
 runs every Monday at 6 a.m. Central. It builds the editions for the week that just ended and publishes them to the
 public serving tables. It has a dry-run input. Once published, an edition's rows are not rewritten.
+
+**As built (#3511, 2026-12-13).** `weekly_edition` and `weekly_edition_item` are dbt incremental models with
+`incremental_strategy='append'` and `full_refresh=false`: a run appends only the editions for weeks not yet stored, and
+even a full-refresh run leaves stored editions alone. A table rather than a snapshot, because a snapshot versions rows
+that change, and an edition never changes; there are only new weeks to add. Lines are written for the editions
+published since the newest edition that already has lines. A meeting or decision that reaches the warehouse after its
+week was published goes into the next new edition's `analysed_since` section (a meeting that no published line shows,
+or a decision whose meeting was shown as still being analysed), within 8 weeks (`edition_late_window_weeks`), so a newly
+loaded archive doesn't flood one edition. The first build publishes every past week from the data as it stands. The
+workflow is `.github/workflows/weekly-edition.yml`: by hand only (`workflow_dispatch`, dry run by default, which only
+previews with `dbt show`); the Monday schedule is added once the owner approves writing to production.
 
 ## API
 
