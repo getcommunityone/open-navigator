@@ -11,7 +11,7 @@ Owner issue: [#3346](https://github.com/getcommunityone/open-navigator/issues/33
 ## The rule
 
 - A topic question must be something people in our meetings take both sides on.
-- Each question names its two sides in plain words, for example "Wants it here" and "Not here". These replace For and
+- Each question names its two sides in plain words, for example "For building it here" and "Against building it here". These replace For and
   Against on the page.
 - Both names are data, not copy in the page. They live in `SIDE_LABELS` in `llm.gemini.audio_extract`, travel in the
   `pass2_question` seed as `for_label` and `against_label`, and are served by `topic_question`.
@@ -37,7 +37,7 @@ asking for something, with no one opposing, is still for. The sides pass is `pas
 The home topic map draws one question at a time, from the meetings read (#3346).
 
 - **Side names.** Where one question is shown, the speaker rows, the headline and the map key use that question's
-  `for_label` and `against_label` ("Wants it here", "Not here"). The colours stay as `propositionColor.ts` sets them
+  `for_label` and `against_label` ("For building it here", "Against building it here"). The colours stay as `propositionColor.ts` sets them
   (teal for the question's yes, red for its no; a restrict question swaps them). Where a label is missing, as under All
   questions or in an old response, the words stay For and Against.
 - **Divided.** An area where the public took both sides is drawn in a third colour, the plum of `BOX_COLORS.neutral`
@@ -47,7 +47,7 @@ The home topic map draws one question at a time, from the meetings read (#3346).
 - **The headline.** It takes the meetings in the scope where the public took a side. When the smaller side, counting a
   meeting where people spoke both ways on each side, is under 20% of those meetings, it says "Hardly anyone disagreed
   about the question in the meetings we read in Alabama." instead of "Most were for it: 15 of 15". At 20% or more it says
-  "Alabama was divided on the question: 5 meetings Not here, 3 both, 1 Wants it here." Below 5 such meetings it says the
+  "Alabama was divided on the question: 5 meetings against building it here, 3 both, 1 for building it here." Below 5 such meetings it says the
   count and that it is too few to say. With none it keeps the "took no side" line. The counts and the 20% line are behind
   the headline's ⓘ. The API opens on the question where the public split most (`default_reason` `most_divided`).
 - **The Question menu (#3400).** It lists only the questions where residents took a side (for, against or both) in the

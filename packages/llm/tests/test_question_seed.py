@@ -83,5 +83,5 @@ def test_prompts_carry_side_names_and_the_opposition_rule() -> None:
     )
     system = build_sides_system(tier1_subquestions())
     for text in (prompt, system):
-        assert "side names: Wants it here / Not here" in text
+        assert "side names: For building it here / Against building it here" in text
         assert "not in our neighborhood" in text
