@@ -33,6 +33,7 @@ from xml.etree import ElementTree
 from bs4 import BeautifulSoup
 from loguru import logger
 
+from scrapers.platforms.dates import find_date, url_date
 from scrapers.platforms.http import PlatformFetchError, PoliteClient, RobotsDisallowed
 from scrapers.platforms.model import CaptionCue, MeetingCaption, PlatformMeeting, PortalResult
 
@@ -59,24 +60,18 @@ def rss_url(host: str, view_id: int) -> str:
 
 
 def parse_date(text: Optional[str]) -> Optional[date]:
+    """A date that fills ``text`` (``Dec 2, 2025``, ``12/02/25``), else the first date written inside it (#3562)."""
     if not text:
         return None
     s = " ".join(text.replace("\xa0", " ").split())
-    s = re.sub(r"\s+\d{1,2}:\d{2}.*$", "", s)  # drop a trailing time
+    whole = re.sub(r"\s+\d{1,2}:\d{2}.*$", "", s)  # drop a trailing time
     for fmt in _DATE_FORMATS:
         try:
-            return datetime.strptime(s, fmt).date()
+            return datetime.strptime(whole, fmt).date()
         except ValueError:
             continue
-    m = re.search(r"([A-Z][a-z]{2,8}\.? \d{1,2},? \d{4})", s)
-    if m:
-        cand = m.group(1).replace(".", "").replace(",", "")
-        for fmt in ("%b %d %Y", "%B %d %Y"):
-            try:
-                return datetime.strptime(cand, fmt).date()
-            except ValueError:
-                continue
-    return None
+    # "12/02/2025 - 06:00 PM", "Council 12-02-2025", "2025-12-02T18:00", "Sept. 2, 2025", "02 Dec 2025"
+    return find_date(s)
 
 
 def _abs(url: str, base: str) -> str:
@@ -124,6 +119,15 @@ def parse_view_publisher(html: str, host: str, view_id: int) -> list[dict[str, A
             meeting_date = parse_date(cell.get_text(" "))
             if meeting_date:
                 break
+        # #3562: a date outside the cells (a <th>, a hidden sort span split across tags) or only in a document link
+        if meeting_date is None:
+            meeting_date = find_date(tr.get_text(" "))
+        if meeting_date is None:
+            meeting_date = next(
+                # the Granicus viewer pages (*.php?view_id=&clip_id=) carry only ids, never a date
+                (d for d in (url_date(u) for u in urls if ".php" not in u.lower()) if d),
+                None,
+            )
         rows.append(
             {
                 "name": name,
@@ -149,11 +153,16 @@ def parse_rss(xml_text: str) -> list[dict[str, Any]]:
     for item in root.iter("item"):
         link = (item.findtext("link") or "").strip()
         pub = (item.findtext("pubDate") or "").strip()
+        title = (item.findtext("title") or "").strip()
+        # #3562: an ISO pubDate ("2025-12-02T18:00:00") now parses, and an item without a usable pubDate takes the
+        # date its title names ("City Council - Dec 02, 2025").
+        when = (parse_date(pub[:16]) or parse_date(pub)) if pub else None
+        when = when or find_date(title)
         items.append(
             {
-                "name": (item.findtext("title") or "").strip() or None,
+                "name": title or None,
                 "link": _abs(link, "https://granicus.com/") if link else None,
-                "meeting_date": parse_date(pub[:16]) if pub else None,
+                "meeting_date": when,
                 "clip_id": _query_id(link, "clip_id"),
                 "event_id": _query_id(link, "event_id"),
             }

@@ -17,6 +17,8 @@ meeting in bronze.
 python -m scrapers.platforms.run --data-center --pattern-target 20
 # write to the local warehouse
 python -m scrapers.platforms.run --data-center --pattern-target 20 --apply
+# every known portal, 16 hosts at once (the default; --concurrency 1 reads one portal at a time)
+python -m scrapers.platforms.run --known-sources --since 2026-11-01 --concurrency 16 --apply
 # one portal
 python -m scrapers.platforms.run --legistar-client dakota --jurisdiction-id dakota_27037 --apply
 # the Colab Whisper queue (#489) as TSV
@@ -31,6 +33,52 @@ python -m scrapers.platforms.run --export-whisper-queue data/cache/platform_meet
 | `scrapers.platforms.public_video` | a government's Vimeo user, showcase, channel, or video, from Vimeo's public JSON list |
 | `scrapers.platforms.discover` | portals from `bronze_jurisdiction_meeting_source` (#460), then Legistar client slugs by URL pattern |
 | `scrapers.platforms.store` | idempotent upserts into the bronze tables below |
+
+## Many portals at once, one request per host (#3562)
+
+`--concurrency N` (default 16) reads up to N portals at the same time, each on a different host.
+The rules in `AGENTS.md` (Scraping) still hold for every host:
+
+- **One request at a time per host.** Portals are grouped by the host their reads go to
+  (`scrapers.platforms.run.target_host`), and each group is read one portal after another by one
+  worker. The client's per-host lock (`PoliteClient._raw_get`) also covers any other request to
+  that host, such as a robots.txt or a caption file.
+- **A shared vendor host counts as one host.** Every Legistar client is read from
+  `webapi.legistar.com`, so all Legistar portals form one group. Every Vimeo portal reads
+  `vimeo.com`, and `player.vimeo.com` and `api.vimeo.com` share its lock and pace
+  (`scrapers.platforms.http.pace_key`). Any other vendor that serves many governments from
+  one hostname (for example `go.boarddocs.com`, once it has a reader, #3181) groups the same way,
+  because grouping is by hostname.
+- **A 403, a 429 or a bot-check page stops that host for the rest of the run.** Every later
+  request to it fails at once as `blocked`, and nothing is sent. Other hosts carry on. The one
+  home-line retry for a 403 over the VPN (#3394) still comes first. A Legistar client's own JSON
+  error (token required, not configured) is per client and doesn't stop the host.
+- Results, the report JSON and the history outcomes keep the order of the targets. The report
+  adds `concurrency` and `hosts_stopped` (host and reason).
+
+At one portal at a time, the 3,131 portals the survey found but never read took about 17 hours
+(launch discovery audit, 2026-12-14). The Legistar group is still read one client at a time,
+so a run lasts at least as long as that group.
+
+## Meeting dates (#3562)
+
+The audit found meetings saved with no date (Granicus 3,961, Municode Meetings 1,137, IQM2 90,
+CivicWeb 64, eScribe 52). A meeting with no date never reaches "Coming up", and `--since` can't
+drop it. The readers now look for the date in the page fields they already have, through
+`scrapers.platforms.dates` (`find_date`, `url_date`):
+
+| Reader | Where the date comes from, in order |
+|---|---|
+| Granicus `ViewPublisher.php` | the date cell, any cell, the whole row (a `<th>` included), then a date in a linked file name (never the `*.php?clip_id=` viewer links) |
+| Granicus RSS | `pubDate` (an ISO timestamp now parses too), then the item title |
+| Municode Meetings, IQM2, CivicWeb, NovusAGENDA, PrimeGov, Cablecast (`meetings_from_listing`) and eScribe | the link's text, `title` or `aria-label`, then a date in its URL, then the nearest enclosing row that names exactly one date |
+
+The forms read include `12/02/2025 - 06:00 PM`, `Council 12-02-2025`, `2025-12-02T18:00:00`,
+`Sept. 9, 2025`, `October 7th, 2025`, `02 Dec 2025` and `Minutes_07152025.pdf`. A year before
+1990 or more than two years ahead is refused. A row climb stops at a list container (`table`,
+`ul`, ...) or at the first ancestor naming two different dates, so one meeting's date never lands
+on another's link. A meeting whose page names no date still gets none. Re-running a portal
+updates `meeting_date` in place.
 
 ## Bronze
 

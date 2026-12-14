@@ -17,6 +17,11 @@ Every request the Granicus and Legistar readers make goes through :class:`Polite
   host, or the host's ``Crawl-delay`` when it asks for more.
 - **Bot protection is respected, never worked around** (#443). A 403/429 or a
   challenge page raises :class:`Blocked`; nothing retries it with another identity.
+  The host is then stopped for the rest of the run (#3562): every later :meth:`PoliteClient.get`
+  to it raises :class:`Blocked` without sending a request.
+- **One request at a time per host**, also when many portals are read at once
+  (``scrapers.platforms.run --concurrency``, #3562). Subdomains of one shared vendor service
+  (Vimeo) count as one host (:func:`pace_key`).
 - The only retries are over the home line, never with another identity. A connection
   failure gets the city-site direct-egress retry in
   :func:`scrapers.discovery.scrape_http.async_get_with_vpn_bypass`. A 403 or a bot-check
@@ -104,6 +109,28 @@ class Blocked(PlatformFetchError):
     """The host answered with bot protection (403/429 or a challenge page)."""
 
     status = "blocked"
+
+
+# #3562: vendors that serve every government from one service. Their subdomains are paced, locked and stopped as one
+# host, so reading many portals at once never sends two requests to that service side by side.
+_SHARED_HOSTS = {
+    "vimeo.com": "vimeo.com",  # vimeo.com/api/v2, player.vimeo.com, api.vimeo.com
+    "vimeocdn.com": "vimeo.com",
+}
+
+
+def pace_key(host_or_url: str) -> str:
+    """The host a request is paced, locked and stopped on (#3562).
+
+    Usually the hostname itself (``loudoun.granicus.com``, ``webapi.legistar.com``, ``go.boarddocs.com``). A vendor
+    whose subdomains are one shared service (Vimeo) maps them all to one key.
+    """
+    s = (host_or_url or "").strip().lower()
+    host = (urlsplit(s if "//" in s else "https://" + s).hostname or "").lower()
+    for suffix, key in _SHARED_HOSTS.items():
+        if host == suffix or host.endswith("." + suffix):
+            return key
+    return host
 
 
 def _origin(url: str) -> str:
@@ -207,6 +234,8 @@ class PoliteClient:
         self._robots_locks: dict[str, asyncio.Lock] = {}
         self._host_locks: dict[str, asyncio.Lock] = {}
         self._last_request: dict[str, float] = {}
+        # #3562: hosts (by pace_key) that answered 403/429 or a bot check this run. Nothing more is sent to them.
+        self.stopped_hosts: dict[str, str] = {}
         self.requests = 0
 
     async def __aenter__(self) -> "PoliteClient":
@@ -224,10 +253,13 @@ class PoliteClient:
     async def _raw_get(self, url: str) -> httpx.Response:
         """One paced GET (no robots check); the direct-egress retry applies to city hosts."""
         host = (urlsplit(url).hostname or "").lower()
-        lock = self._host_locks.setdefault(host, asyncio.Lock())
+        # One request at a time per host: the lock is held across the pause and the request (#3562: also when many
+        # portals are read at once; vendor subdomains of one service share a key).
+        key = pace_key(host)
+        lock = self._host_locks.setdefault(key, asyncio.Lock())
         async with lock:
             wait = self._interval(host) - (
-                time.monotonic() - self._last_request.get(host, 0.0)
+                time.monotonic() - self._last_request.get(key, 0.0)
             )
             if wait > 0:
                 await asyncio.sleep(wait)
@@ -237,7 +269,7 @@ class PoliteClient:
                 else:
                     resp = await self._client.get(url)
             finally:
-                self._last_request[host] = time.monotonic()
+                self._last_request[key] = time.monotonic()
                 self.requests += 1
             if self._should_try_home_line(host, url, resp):
                 resp = await self._home_line_once(host, url, resp)
@@ -263,8 +295,9 @@ class PoliteClient:
     ) -> httpx.Response:
         """One retry from the home line, paced like any request; the block stands if it fails too."""
         self._home_line_tried.add(host)
+        key = pace_key(host)
         wait = self._interval(host) - (
-            time.monotonic() - self._last_request.get(host, 0.0)
+            time.monotonic() - self._last_request.get(key, 0.0)
         )
         if wait > 0:
             await asyncio.sleep(wait)
@@ -280,7 +313,7 @@ class PoliteClient:
             )
             return blocked
         finally:
-            self._last_request[host] = time.monotonic()
+            self._last_request[key] = time.monotonic()
             self.requests += 1
         body = retry.text if "html" in retry.headers.get("content-type", "") else ""
         if retry.status_code < 400 and not challenge_reason(body, retry.status_code):
@@ -351,6 +384,9 @@ class PoliteClient:
         ``allow_status`` lists non-2xx codes the caller wants back instead of an error
         (Legistar answers an unconfigured client with a 500 and a JSON message).
         """
+        key = pace_key(url)
+        if key in self.stopped_hosts:  # #3562: a 403/429 or bot check earlier this run stops the host, not one page
+            raise Blocked(f"{url}: not sent; {key} stopped earlier in this run ({self.stopped_hosts[key]})")
         if not await self.allowed(url):
             raise RobotsDisallowed(f"robots.txt disallows {url}")
         try:
@@ -363,6 +399,8 @@ class PoliteClient:
         body = resp.text if "html" in ctype else ""
         reason = challenge_reason(body, resp.status_code)
         if reason:
+            self.stopped_hosts.setdefault(key, reason)
+            logger.warning("{}: {}; no more requests to this host this run", key, reason)
             raise Blocked(f"{url}: {reason}")
         if resp.status_code >= 400:
             raise PlatformFetchError(f"{url}: HTTP {resp.status_code}")
