@@ -114,11 +114,13 @@ and Neon's Free plan suspends the database once a month's network transfer is us
 for a few minutes ([#2383](https://github.com/getcommunityone/open-navigator/issues/2383),
 `core_lib.http.response_cache`):
 
-- **What is cached:** a `GET` on a public data route (`/api/topics`, `/api/browse`, `/api/data-centers`, `/api/stance`,
-  trending, rankings, news, lenses, money flow, short-term rentals) with no `Authorization` header, answered `200` with
-  JSON, no `Set-Cookie`, and a body of 4 MB or less. The key is the path and the query string, with its parameters sorted.
+- **What is cached:** a `GET` on a public data route (`/api/topics`, `/api/browse`, `/api/data-centers`, trending,
+  rankings, news, lenses, money flow, short-term rentals) with no `Authorization` header, answered `200` with JSON, no
+  `Set-Cookie`, and a body of 4 MB or less. The key is the path and the query string, with its parameters sorted.
 - **Never cached:** sign-in, addresses, geocode, search, chat, contact, batch jobs, admin, and anything sent with a token.
-  A looked-up address is never stored ([privacy rules](privacy-and-data-ethics.md)).
+  A looked-up address is never stored ([privacy rules](privacy-and-data-ethics.md)). The stance game (`/api/stance`) is
+  not cached either (#3538): its results carry the reader's own answer (`player_id`) and tallies that change with each
+  answer, and its packs come from memory, so caching saves no database read.
 - **One reader per answer:** when many requests miss the same answer at once, one goes to Neon and the rest wait for
   it, so a burst on a cold page doesn't stampede the database.
 - **Bounded:** at most `API_RESPONSE_CACHE_MAX_MB` of bodies; the least recently used go first.
@@ -127,13 +129,31 @@ for a few minutes ([#2383](https://github.com/getcommunityone/open-navigator/iss
 - **Where it sits:** innermost, inside the rate limiter, so cached answers still count against a client's limit, and CORS
   and gzip are worked out per request. Each worker process keeps its own copy.
 
-- **Kept until the data changes (#3532):** each worker asks the served data's version at most once a minute
-  (`api.data_version`: a hash of each served table's id and write count, from Postgres's `pg_stat_user_tables`, about
-  20 ms; a dbt rebuild makes a new table with a new id, so even a rebuild with the same row count changes it). While it answers, an answer is kept for `API_RESPONSE_CACHE_VERSIONED_TTL_S` (6 hours), and every answer
-  is dropped the moment the version changes. If the version can't be read, answers keep the plain five minutes.
-  Browsers and CDNs can't see the version, so their header keeps `s-maxage=300`.
+- **Kept until the data changes (#3532):** a worker asks the served data's version (`api.data_version`: a hash of each
+  served table's id and write count, from Postgres's `pg_stat_user_tables`, about 20 ms; a dbt rebuild makes a new table
+  with a new id, so even a rebuild with the same row count changes it). While it answers, an answer is kept for
+  `API_RESPONSE_CACHE_VERSIONED_TTL_S` (6 hours), and every answer is dropped when the version has changed. If the
+  version can't be read, answers keep the plain five minutes. Browsers and CDNs can't see the version, so their header
+  keeps `s-maxage=300`.
+- **When the version is asked (#3538):** only on a miss, just before that request goes to the database anyway, and at
+  most once a minute per worker. A hit never asks it. Lakebase bills for every hour it is awake and sleeps after five
+  minutes with no query; when the hits asked the version, one cached page a minute kept it awake, and a hit on a
+  sleeping database waited through its cold start. Now a site whose answers are all cached makes no database call.
+- **What the version counts (#3538):** the served tables. It leaves out the tables the API writes while it runs that
+  no cached route reads (`api.data_version.RUNTIME_WRITTEN_TABLES`: `user`, whose `last_login` changes on every
+  signed-in request, stance answers, donations, contact forms, follows, claims, alerts and saved feed settings).
+  Counting them dropped the whole cache on every sign-in, so each answer was read from the database again. Two tables
+  the API writes are read by cached routes, so they stay in the hash (`RUNTIME_WRITTEN_SERVED_TABLES`): the
+  meeting-document gap cache, which the Raised Eyebrows lens on `/api/lenses` shows, and the job application links on
+  `/api/data-centers/application-links`, which admins edit. Both change rarely. A left-out table must feed no cached
+  answer, because a hit never checks the version and would serve the old answer for the 6 hours.
+  `tests/test_data_version_3538.py` fails when an ORM model or an `INSERT INTO public.<table>` under `api/` is on
+  neither list, when a cached `GET` route's module reads a left-out table, and when a stance results answer is stored.
 
-A dbt rebuild or a publish shows on the site within a minute; between them, a worker answers from memory. Measured on
+A dbt rebuild or a publish shows on a worker at its next miss after the change (a page, state or query string it hasn't
+answered yet), at most a minute after its last check; an answer that is only ever hit can stay up to the 6 hours, or
+until a miss on any key drops the cache. `python -m hosting.warm_api` after a rebuild mostly makes hits, so it doesn't
+by itself clear old answers; restart the API after a publish when a change must show at once. Measured on
 14 Dec 2026 with 4 workers after `python -m hosting.warm_api`: 30 of 32 repeat calls to outcomes, `yoy` and timeline were
 hits in about 0.005 s, where a miss took 1.5 to 4.6 s.
 

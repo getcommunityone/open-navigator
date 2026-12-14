@@ -96,8 +96,10 @@ The API marks cacheable public answers with `Cache-Control: public, max-age=60, 
 ([#2383](https://github.com/getcommunityone/open-navigator/issues/2383)). By default Cloudflare doesn't cache JSON, so
 add a rule. Caching → Cache Rules → Create rule:
 
-- **When:** Hostname equals `www.communityone.com` **and** URI Path starts with `/api/topics`. Add `/api/browse`,
-  `/api/data-centers` and `/api/stance` as more "Or" conditions on the path.
+- **When:** Hostname equals `www.communityone.com` **and** URI Path starts with `/api/topics`. Add `/api/browse` and
+  `/api/data-centers` as more "Or" conditions on the path. Leave out `/api/stance`: its results carry the reader's own
+  answer, so the API doesn't cache them or send `Cache-Control` (#3538), and an older rule that still lists it bypasses
+  them anyway.
 - **Then:** Eligible for cache. Edge TTL: **Use cache-control header if present, bypass cache if not.** Browser TTL:
   respect origin.
 

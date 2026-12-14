@@ -36,3 +36,12 @@ first pass reads the cold tables; the rest take a second or a few each and fill 
 until the data changes ([response cache](rate-limits.md#the-response-cache)). On 14 Dec 2026 the eight passes took
 about 4.5 minutes in all, nearly all of it the first; `/api/topics/access-to-health-care/outcomes` still took over 120 s
 cold, which #3533 fixes by precomputing the counts.
+
+## Warming makes hits, and hits don't check the data (#3538)
+
+A cached answer never asks the database whether the data changed: a worker checks the data version only on a miss, at
+most once a minute ([when the version is asked](rate-limits.md#the-response-cache)). So an idle site with every answer
+cached lets Lakebase sleep. The other side: after a rebuild, `warm_api` calls on a worker that already holds those
+answers are hits and serve the old ones until that worker misses some other key. Restart the API after a rebuild (a
+restart empties every worker's cache) and then run `warm_api`, so the warm reads are of the new tables.
+

@@ -27,10 +27,13 @@ Configuration from environment variables with a prefix (API_ for the web API):
   {P}_RESPONSE_CACHE_VERSIONED_TTL_S  seconds an answer is kept while a data version is known (default 21600)
 
 Data version (#3532). The app may pass `version`, an async callable returning a value that changes when the data does
-(for the web API, Postgres's write counters on the served tables). Each process asks it at most once a minute. While it
-answers, an answer is kept for the longer `versioned_ttl_s`, and the whole cache is dropped the moment the value changes,
-so a rebuild shows at once and nothing is re-read in between. While it fails or answers None, the plain `ttl_s` applies.
-The `Cache-Control` sent to browsers and CDNs keeps the plain `ttl_s`, since they can't see the version.
+(for the web API, Postgres's write counters on the served tables). It is asked only on a miss, just before the request
+goes to the database anyway, and at most once a minute per process (#3538): a HIT never asks it, so cached answers make
+no database call and let a sleeping database (Lakebase) stay asleep. While it answers, an answer is kept for the longer
+`versioned_ttl_s`, and the whole cache is dropped when a miss finds the value changed. A key that is only ever hit keeps
+its answer until a miss on any key sees the change, or until `versioned_ttl_s` runs out. While the version fails or
+answers None, the plain `ttl_s` applies. The `Cache-Control` sent to browsers and CDNs keeps the plain `ttl_s`, since
+they can't see the version.
 """
 
 from __future__ import annotations
@@ -96,7 +99,9 @@ class ResponseCacheConfig:
             vttl = float(env("VERSIONED_TTL_S", str(versioned_ttl_s)))
         except ValueError:
             logger.warning(
-                "response cache: bad {}_RESPONSE_CACHE_VERSIONED_TTL_S; using {}", prefix, versioned_ttl_s
+                "response cache: bad {}_RESPONSE_CACHE_VERSIONED_TTL_S; using {}",
+                prefix,
+                versioned_ttl_s,
             )
             vttl = versioned_ttl_s
         raw = os.getenv(f"{prefix}_RESPONSE_CACHE_PREFIXES")
@@ -213,24 +218,38 @@ class ResponseCacheMiddleware:
         self._version_checked: float | None = None
 
     async def _check_version(self) -> None:
-        """#3532: ask the data version at most once per `version_check_s`; drop every answer when it changed."""
+        """#3532: ask the data version at most once per `version_check_s`; drop every answer when it changed.
+
+        Called only on a miss (#3538), never before replaying a HIT.
+        """
         if self.version is None:
             return
         now = self.clock()
-        if self._version_checked is not None and now - self._version_checked < self.config.version_check_s:
+        if (
+            self._version_checked is not None
+            and now - self._version_checked < self.config.version_check_s
+        ):
             return
-        self._version_checked = now  # set before the await, so concurrent requests ask only once
+        self._version_checked = (
+            now  # set before the await, so concurrent requests ask only once
+        )
         try:
             v = await self.version()
         except Exception as exc:  # noqa: BLE001 - a failed check must never fail a request
-            logger.warning("response cache: data version unavailable ({}); keeping answers {}s", exc, self.config.ttl_s)
+            logger.warning(
+                "response cache: data version unavailable ({}); keeping answers {}s",
+                exc,
+                self.config.ttl_s,
+            )
             v = None
         if v is None:
             # Entries already stored keep their expiry: on a failing database a stale answer beats a stampede.
             self._version_known = False
             return
         if self._version_known and v != self._version:
-            logger.info("response cache: data changed; dropped {} answers", self.cache.clear())
+            logger.info(
+                "response cache: data changed; dropped {} answers", self.cache.clear()
+            )
         self._version, self._version_known = v, True
 
     def _ttl(self) -> float:
@@ -252,8 +271,9 @@ class ResponseCacheMiddleware:
         if not self._cacheable_request(scope):
             await self.app(scope, receive, send)
             return
-        await self._check_version()
         key = cache_key(scope)
+        # #3538: a HIT never asks the data version, so cached answers make no database call and a sleeping database
+        # (Lakebase bills per awake hour) stays asleep. The version is checked only on a miss, below.
         hit = self.cache.get(key)
         if hit is not None:
             await self._replay(hit, send, b"HIT")
@@ -268,8 +288,13 @@ class ResponseCacheMiddleware:
             await self.app(scope, receive, send)
             return
         fut: asyncio.Future[_Entry | None] = asyncio.get_running_loop().create_future()
-        self._inflight[key] = fut
+        self._inflight[key] = (
+            fut  # registered before the version check, so concurrent misses on this key wait for it
+        )
         try:
+            # A miss reads the database anyway: ask the version now (at most once per `version_check_s`), so a change
+            # drops the stale answers before this one is stored.
+            await self._check_version()
             entry = await self._fetch(scope, receive, send)
             if entry is not None:
                 self.cache.put(key, entry)

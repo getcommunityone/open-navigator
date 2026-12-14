@@ -129,6 +129,8 @@ from core_lib.http.ratelimit import RateLimitConfig, RateLimitMiddleware, mask_i
 # Free plan suspends the database once the month's network transfer is used up, #2371). Added before the rate limiter,
 # so it is the innermost layer: limits still apply to cached answers, and CORS and gzip are worked out per request.
 # Only public data routes; never auth, addresses, geocode, search, chat, contact, batch jobs or admin. API_RESPONSE_CACHE_*.
+# Not /api/stance (#3538): its results carry the reader's own answer (player_id) and tallies that change with every
+# answer, and its packs come from memory, so caching saves no database read.
 from core_lib.http.response_cache import ResponseCacheConfig, ResponseCacheMiddleware
 
 response_cache_config = ResponseCacheConfig.from_env(
@@ -137,7 +139,6 @@ response_cache_config = ResponseCacheConfig.from_env(
         "/api/topics",
         "/api/browse",
         "/api/data-centers",
-        "/api/stance",
         "/api/trending",
         "/api/trends",
         "/api/rankings",

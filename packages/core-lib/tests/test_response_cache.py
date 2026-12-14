@@ -261,21 +261,75 @@ def test_a_changed_version_drops_every_answer():
     call(m, scope("/api/topics/x"))
     ver.value = 2
     clock.t += 61
+    # #3538: a HIT doesn't ask the version, so the stored answer is still served...
     _, h, _ = call(m, scope())
+    assert h["x-cache"] == "HIT" and app.calls == 2
+    # ...until a miss asks it, sees the change and drops every answer.
+    _, h, _ = call(m, scope("/api/topics/y"))
     assert h["x-cache"] == "MISS" and app.calls == 3
-    _, h, _ = call(m, scope("/api/topics/x"))
+    _, h, _ = call(m, scope())
     assert h["x-cache"] == "MISS" and app.calls == 4
+    _, h, _ = call(m, scope("/api/topics/x"))
+    assert h["x-cache"] == "MISS" and app.calls == 5
 
 
-def test_version_is_asked_at_most_once_a_minute():
+def test_hits_never_ask_the_version():
+    """#3538: N hits after a fill make 0 version calls, even long after `version_check_s`."""
     app, clock, ver = App(), Clock(), Version()
     m = mw(app, clock=clock, version=ver)
-    for _ in range(5):
-        call(m, scope())
-    assert ver.calls == 1
-    clock.t += 61
     call(m, scope())
+    assert ver.calls == 1
+    for _ in range(20):
+        clock.t += 61
+        _, h, _ = call(m, scope())
+        assert h["x-cache"] == "HIT"
+    assert ver.calls == 1 and app.calls == 1
+
+
+def test_a_hit_on_a_failing_version_still_answers_without_asking():
+    app, clock, ver = App(), Clock(), Version()
+    m = mw(app, clock=clock, version=ver)
+    call(m, scope())
+    ver.fail = True
+    clock.t += 61
+    s, h, _ = call(m, scope())
+    assert s == 200 and h["x-cache"] == "HIT" and ver.calls == 1
+
+
+def test_version_is_asked_only_on_a_miss_at_most_once_a_minute():
+    app, clock, ver = App(), Clock(), Version()
+    m = mw(app, clock=clock, version=ver)
+    for i in range(5):
+        call(
+            m, scope(f"/api/topics/{i}")
+        )  # five misses within the minute: one version call
+    assert ver.calls == 1 and app.calls == 5
+    clock.t += 61
+    call(m, scope("/api/topics/0"))  # a hit after the minute: still no call
+    assert ver.calls == 1
+    call(m, scope("/api/topics/new"))  # a miss after the minute: exactly one call
     assert ver.calls == 2
+    call(m, scope("/api/topics/newer"))
+    assert ver.calls == 2
+
+
+def test_a_request_the_cache_skips_never_asks_the_version():
+    app, clock, ver = App(), Clock(), Version()
+    m = mw(app, clock=clock, version=ver)
+    call(m, scope("/api/auth/me"))
+    call(m, scope(headers=[(b"authorization", b"Bearer x")]))
+    assert ver.calls == 0 and app.calls == 2
+
+
+def test_concurrent_misses_ask_the_version_once():
+    app, clock, ver = App(delay=0.01), Clock(), Version()
+    m = mw(app, clock=clock, version=ver)
+
+    async def go():
+        return await asyncio.gather(*(_run(m, scope()) for _ in range(5)))
+
+    asyncio.run(go())
+    assert ver.calls == 1 and app.calls == 1
 
 
 def test_failing_version_falls_back_to_the_plain_ttl_and_never_fails_a_request():
@@ -293,4 +347,6 @@ def test_versioned_ttl_from_env(monkeypatch):
     monkeypatch.setenv("T_RESPONSE_CACHE_VERSIONED_TTL_S", "7200")
     assert ResponseCacheConfig.from_env("T", prefixes=("/a",)).versioned_ttl_s == 7200.0
     monkeypatch.setenv("T_RESPONSE_CACHE_VERSIONED_TTL_S", "nope")
-    assert ResponseCacheConfig.from_env("T", prefixes=("/a",)).versioned_ttl_s == 21600.0
+    assert (
+        ResponseCacheConfig.from_env("T", prefixes=("/a",)).versioned_ttl_s == 21600.0
+    )
