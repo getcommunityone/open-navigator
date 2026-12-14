@@ -12,12 +12,18 @@ writes that queue as a TSV (``platform, meeting_uid, meeting_date, video_url``).
 Usage::
 
     python -m scrapers.platforms.run --known-sources --since 2026-11-27 --apply     # every known portal (#3180)
+    python -m scrapers.platforms.run --known-sources --concurrency 16 --apply      # 16 hosts at once (#3562)
     python -m scrapers.platforms.run --data-center --pattern-target 20            # dry run
     python -m scrapers.platforms.run --data-center --pattern-target 20 --apply
     python -m scrapers.platforms.run --data-center --state-code FL --apply   # only the FL survey portals (#1425)
     python -m scrapers.platforms.run --legistar-client dakota --apply
     python -m scrapers.platforms.run --jurisdiction-id tuscaloosa_0177256 --apply   # current sources from the dated history (#1824)
     python -m scrapers.platforms.run --export-whisper-queue data/cache/platform_meetings/whisper_queue.tsv
+
+Up to ``--concurrency`` portals (default 16) are read at once, each on a different host, and
+every host still gets one request at a time (#3562). Portals that share one vendor host (every
+Legistar client is read from ``webapi.legistar.com``, every Vimeo portal from ``vimeo.com``) are
+read one after another. A 403, 429 or bot check stops that host for the rest of the run.
 
 Free: public pages and the public Legistar Web API only. Local warehouse only.
 """
@@ -45,7 +51,7 @@ from scrapers.platforms.discover import (
     registered_targets,
     survey_targets,
 )
-from scrapers.platforms.http import PoliteClient
+from scrapers.platforms.http import PoliteClient, pace_key
 from scrapers.discovery.meeting_source_history import classify_portal_result
 from scrapers.platforms.model import PortalResult
 
@@ -104,6 +110,80 @@ async def read_target(
         found_via=t.found_via,
         data_center=t.data_center,
     )
+
+
+DEFAULT_CONCURRENCY = 16
+
+
+def target_host(t: PortalTarget) -> str:
+    """The host a portal's reads go to, by :func:`pace_key` (#3562).
+
+    Legistar clients all read ``webapi.legistar.com``; Vimeo portals read ``vimeo.com``; a CivicClerk
+    tenant reads its own API host; CivicWeb, Granicus and the rest read the portal's own host.
+    """
+    if t.platform == "legistar":
+        return pace_key(legistar.API_BASE)
+    if t.platform in public_video.READABLE:
+        return pace_key("vimeo.com")
+    if t.platform == "civicclerk":
+        tenant = public_portals.civicclerk_tenant(t.url or t.portal)
+        if tenant:
+            return pace_key(f"{tenant}.api.civicclerk.com")
+    if t.platform == "granicus":
+        return pace_key(granicus.portal_host(t.portal))
+    return pace_key(t.url or t.portal)
+
+
+def group_by_host(targets: Sequence[PortalTarget]) -> list[list[PortalTarget]]:
+    """Targets grouped by :func:`target_host`, in first-seen order; each group is read one portal at a time."""
+    groups: dict[str, list[PortalTarget]] = {}
+    for t in targets:
+        groups.setdefault(target_host(t), []).append(t)
+    return list(groups.values())
+
+
+async def read_targets(
+    http: PoliteClient,
+    targets: Sequence[PortalTarget],
+    args: argparse.Namespace,
+    store: Any,
+    *,
+    concurrency: int = DEFAULT_CONCURRENCY,
+) -> list[PortalResult]:
+    """Read every target, up to ``concurrency`` hosts at once; results come back in target order (#3562).
+
+    Each host's portals are read one after another by one worker, so two portals on one host
+    (``webapi.legistar.com``) never run side by side; the client's per-host lock keeps any other
+    request to that host (a shared caption or robots host) one at a time as well. A host that
+    answered 403, 429 or a bot check is stopped in the client, so its remaining portals come
+    back ``blocked`` without a request.
+    """
+    index = {id(t): i for i, t in enumerate(targets)}
+    groups = group_by_host(targets)
+    results: dict[int, PortalResult] = {}
+    queue: asyncio.Queue[list[PortalTarget]] = asyncio.Queue()
+    for g in groups:
+        queue.put_nowait(g)
+    total = len(targets)
+
+    async def worker() -> None:
+        while True:
+            try:
+                group = queue.get_nowait()
+            except asyncio.QueueEmpty:
+                return
+            for t in group:
+                res = await read_target(http, t, args, store)
+                results[index[id(t)]] = res
+                if store is not None and args.apply:
+                    store.write_portal(res)  # synchronous: no other task runs mid-write
+                if total > 1:
+                    logger.info("[{}/{}] {} {}: {} ({} meetings)", len(results), total, t.platform, t.portal,
+                                res.status, len(res.meetings))
+
+    workers = max(1, min(int(concurrency or 1), len(groups) or 1))
+    await asyncio.gather(*(worker() for _ in range(workers)))
+    return [results[i] for i in range(total)]
 
 
 def summarize(results: Sequence[PortalResult]) -> dict[str, Any]:
@@ -305,12 +385,11 @@ async def run(args: argparse.Namespace, store: Any) -> dict[str, Any]:
     results: list[PortalResult] = []
     outcomes: list[tuple[dict[str, Any], str, Optional[str]]] = []
     probed = 0
+    concurrency = getattr(args, "concurrency", DEFAULT_CONCURRENCY)
     async with PoliteClient(min_interval_s=args.min_interval) as http:
-        for t in targets:
-            res = await read_target(http, t, args, store)
+        read = await read_targets(http, targets, args, store, concurrency=concurrency)
+        for t, res in zip(targets, read):
             results.append(res)
-            if store is not None and args.apply:
-                store.write_portal(res)
             row = history_rows.get((t.platform, t.portal))
             if row is not None:
                 outcomes.append((row, classify_portal_result(res.status, res.detail), res.detail))
@@ -331,13 +410,14 @@ async def run(args: argparse.Namespace, store: Any) -> dict[str, Any]:
                 if store is not None and args.apply:
                     store.write_portal(res)
         requests = http.requests
+        stopped = dict(http.stopped_hosts)
 
     summary = summarize(results)
     resurvey = record_outcomes(store, outcomes, apply=bool(args.apply))
     summary["resurvey"] = resurvey
     summary["source_outcomes"] = [{"platform": r["platform"], "url": r["url"], "status": st} for r, st, _ in outcomes]
     summary.update({"governments_probed_by_pattern": probed, "http_requests": requests, "since": args.since.isoformat(),
-                    "applied": bool(args.apply)})
+                    "applied": bool(args.apply), "concurrency": concurrency, "hosts_stopped": stopped})
     out = args.report_dir or report_dir()
     out.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
@@ -364,6 +444,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--since", type=date.fromisoformat, default=date(2025, 1, 1))
     p.add_argument("--max-events", type=int, default=400, help="most recent meetings per Legistar client")
     p.add_argument("--min-interval", type=float, default=0.75, help="seconds between requests to one host")
+    p.add_argument("--concurrency", type=int, default=DEFAULT_CONCURRENCY,
+                   help="most hosts read at once (one request at a time per host; 1 = one portal at a time)")
     p.add_argument("--full", action="store_true", help="re-read meetings already landed and unchanged")
     p.add_argument("--apply", action="store_true", help="write to the local warehouse bronze tables")
     p.add_argument("--report-dir", type=Path)
