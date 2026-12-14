@@ -344,6 +344,13 @@ cd dbt_project && .venv_dbt/bin/dbt source freshness; .venv_dbt/bin/dbt test --s
 A stale table doesn't block publishing: report each stale source or warning by name, with how old it is. If the same
 table was stale last night too, open an `action-item` issue for it.
 
+Last, warm the local API so the first home page load after the rebuild is fast (#3527). It calls the home page's paths
+once, one at a time, and lists the slowest; a 404 or a slow path is reported, not a failure:
+
+```bash
+python -m hosting.warm_api
+```
+
 ## 5. Publish to Neon (production stays on Neon; the free tier caps the project at 512 MB)
 
 1. `.venv/bin/python -m hosting.neon.sync_event_documents_to_neon --dry-run`. Run the real incremental load (no
