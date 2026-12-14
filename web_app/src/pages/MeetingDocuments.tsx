@@ -234,6 +234,14 @@ function MeetingDocumentsInner({ jurisdictionId }: { jurisdictionId: string }) {
           <p className="mt-1 text-gray-600">
             {data?.jurisdiction_name || jurisdictionId}
           </p>
+          {/* The place's weekly edition (#3514). */}
+          <Link
+            to={`/this-week/${encodeURIComponent(jurisdictionId)}`}
+            className="mt-2 inline-block text-sm font-semibold text-[#1d6b5f] hover:underline"
+            data-testid="this-week-link"
+          >
+            This week in {data?.jurisdiction_name || 'this place'}
+          </Link>
           {data && (
             <p className="mt-2 text-sm font-medium text-gray-500">
               {data.meeting_count.toLocaleString()} meeting

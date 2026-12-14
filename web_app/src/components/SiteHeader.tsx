@@ -10,7 +10,7 @@ import { usePlacePick } from '../hooks/usePlacePick'
 import { DATABRICKS_APP_URL, DATABRICKS_WORKSPACE_URL } from '../utils/adminPaths'
 import { DATA_EXPLORER_MAP_BASE } from '../utils/dataExplorerPaths'
 import { DOCS_INTRO } from '../utils/docsLinks'
-import { carriedPlace, headerPlaceLabel, headerPlaceState } from '../utils/headerPlace'
+import { carriedPlace, headerPlaceLabel, headerPlaceState, thisWeekHref } from '../utils/headerPlace'
 import { askedStory, DEFAULT_STORY, scrollToTopForTopic, withStory } from '../utils/homeTopic'
 import { allTopicPills, headerRowPills, storyRow } from '../utils/hotTopics'
 import { useTopicStories } from '../hooks/useTopicStories'
@@ -660,7 +660,13 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
         </div>
       )}
 
-      <LocationPickerDialog open={pickerOpen} onClose={closePicker} current={placeLabel} onPicked={pickPlace} />
+      <LocationPickerDialog
+        open={pickerOpen}
+        onClose={closePicker}
+        current={placeLabel}
+        onPicked={pickPlace}
+        thisWeekHref={thisWeekHref(placeState)}
+      />
     </header>
   )
 }

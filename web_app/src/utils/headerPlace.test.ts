@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { headerPlace, headerPlaceLabel, headerPlaceState, isScopeAwarePath, placePickRemounts, searchAfterPick, searchForNational, searchForScope } from './headerPlace'
+import { headerPlace, headerPlaceLabel, headerPlaceState, isScopeAwarePath, placePickRemounts, searchAfterPick, searchForNational, searchForScope, thisWeekHref } from './headerPlace'
 
 const sp = (s: string) => new URLSearchParams(s)
 
@@ -97,5 +97,17 @@ describe('a place change on a story starts it over (#1463)', () => {
   })
   it('keeps ?screen= elsewhere', () => {
     expect(searchForNational('/search', sp('state=AL&screen=x'), true)?.toString()).toBe('screen=x')
+  })
+})
+
+describe('thisWeekHref (#3514)', () => {
+  it('links the named town to its weekly edition', () => {
+    expect(thisWeekHref({ kind: 'scoped', place: { stateCode: 'AL', city: 'Tuscaloosa' } })).toBe('/this-week?state=AL&city=Tuscaloosa')
+    expect(thisWeekHref({ kind: 'national-saved', saved: { stateCode: 'MA', city: 'Sherborn' } })).toBe('/this-week?state=MA&city=Sherborn')
+  })
+  it('has no link without a town', () => {
+    expect(thisWeekHref({ kind: 'national' })).toBeNull()
+    expect(thisWeekHref({ kind: 'town', place: null })).toBeNull()
+    expect(thisWeekHref({ kind: 'scoped', place: { stateCode: 'AL', city: null } })).toBeNull()
   })
 })

@@ -197,11 +197,23 @@ previews with `dbt show`); the Monday schedule is added once the owner approves 
 
 Projects 2 and 3 read these same routes.
 
+As built (#3514, 2026-12-13): the routes are in `api/routes/editions.py`, tested by `tests/test_api_editions.py`. The
+list also takes `?state=&city=` (the header picker's saved place) and resolves it to the one government with editions,
+preferring city, then town, then school district, then county; no match answers `200` with an empty list and the
+reason "no place matches this state and city". A quiet week's edition also names `last_meeting_week_start`, the most
+recent earlier week with a meeting.
+
 ## Pages
 
 - `/this-week/<jurisdiction_id>` shows the latest edition.
 - `/this-week/<jurisdiction_id>/<week_start>` shows a given week, with previous and next links and the archive.
 - The place page and the header's place picker link to "This week".
+
+As built (#3514, 2026-12-13): `web_app/src/pages/ThisWeek.tsx` (tests in `ThisWeek.test.tsx`), data calls in
+`web_app/src/api/editions.ts`. `/this-week?state=&city=` resolves the header's place and redirects to
+`/this-week/<jurisdiction_id>`. The place page is the jurisdiction meetings page (`MeetingDocuments.tsx`); the picker
+link is built by `thisWeekHref` in `web_app/src/utils/headerPlace.ts`. A county roll-up groups its lines under each
+government's name.
 
 ## Tests
 

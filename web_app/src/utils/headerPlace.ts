@@ -225,3 +225,13 @@ export function searchForScope(pathname: string, search: URLSearchParams, target
   }
   return next
 }
+
+/**
+ * The weekly edition link for the header's place (#3514): "/this-week?state=AL&city=Tuscaloosa", which the
+ * This week page resolves to the place's jurisdiction. Null when no town is named (National, or a state alone).
+ */
+export function thisWeekHref(state: HeaderPlaceState): string | null {
+  const place = state.kind === 'scoped' || state.kind === 'town' ? state.place : state.kind === 'national-saved' ? state.saved : null
+  if (!place?.city) return null
+  return `/this-week?${new URLSearchParams({ state: place.stateCode, city: place.city }).toString()}`
+}
