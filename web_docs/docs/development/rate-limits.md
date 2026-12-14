@@ -114,11 +114,13 @@ and Neon's Free plan suspends the database once a month's network transfer is us
 for a few minutes ([#2383](https://github.com/getcommunityone/open-navigator/issues/2383),
 `core_lib.http.response_cache`):
 
-- **What is cached:** a `GET` on a public data route (`/api/topics`, `/api/browse`, `/api/data-centers`, `/api/stance`,
-  trending, rankings, news, lenses, money flow, short-term rentals) with no `Authorization` header, answered `200` with
-  JSON, no `Set-Cookie`, and a body of 4 MB or less. The key is the path and the query string, with its parameters sorted.
+- **What is cached:** a `GET` on a public data route (`/api/topics`, `/api/browse`, `/api/data-centers`, trending,
+  rankings, news, lenses, money flow, short-term rentals) with no `Authorization` header, answered `200` with JSON, no
+  `Set-Cookie`, and a body of 4 MB or less. The key is the path and the query string, with its parameters sorted.
 - **Never cached:** sign-in, addresses, geocode, search, chat, contact, batch jobs, admin, and anything sent with a token.
-  A looked-up address is never stored ([privacy rules](privacy-and-data-ethics.md)).
+  A looked-up address is never stored ([privacy rules](privacy-and-data-ethics.md)). The stance game (`/api/stance`) is
+  not cached either (#3538): its results carry the reader's own answer (`player_id`) and tallies that change with each
+  answer, and its packs come from memory, so caching saves no database read.
 - **One reader per answer:** when many requests miss the same answer at once, one goes to Neon and the rest wait for
   it, so a burst on a cold page doesn't stampede the database.
 - **Bounded:** at most `API_RESPONSE_CACHE_MAX_MB` of bodies; the least recently used go first.
@@ -137,12 +139,16 @@ for a few minutes ([#2383](https://github.com/getcommunityone/open-navigator/iss
   most once a minute per worker. A hit never asks it. Lakebase bills for every hour it is awake and sleeps after five
   minutes with no query; when the hits asked the version, one cached page a minute kept it awake, and a hit on a
   sleeping database waited through its cold start. Now a site whose answers are all cached makes no database call.
-- **What the version counts (#3538):** only the served tables. It leaves out the tables the API writes while it runs
-  (`api.data_version.RUNTIME_WRITTEN_TABLES`: `user`, whose `last_login` changes on every signed-in request, stance
-  answers, donations, contact forms, follows, claims, alerts, saved feed settings and the meeting-document gap cache).
-  None of them feeds a cached answer, and counting them dropped the whole cache on every sign-in, so each answer was
-  read from the database again. `tests/test_data_version_3538.py` fails when an ORM model or an
-  `INSERT INTO public.<table>` under `api/` isn't on the list.
+- **What the version counts (#3538):** the served tables. It leaves out the tables the API writes while it runs that
+  no cached route reads (`api.data_version.RUNTIME_WRITTEN_TABLES`: `user`, whose `last_login` changes on every
+  signed-in request, stance answers, donations, contact forms, follows, claims, alerts and saved feed settings).
+  Counting them dropped the whole cache on every sign-in, so each answer was read from the database again. Two tables
+  the API writes are read by cached routes, so they stay in the hash (`RUNTIME_WRITTEN_SERVED_TABLES`): the
+  meeting-document gap cache, which the Raised Eyebrows lens on `/api/lenses` shows, and the job application links on
+  `/api/data-centers/application-links`, which admins edit. Both change rarely. A left-out table must feed no cached
+  answer, because a hit never checks the version and would serve the old answer for the 6 hours.
+  `tests/test_data_version_3538.py` fails when an ORM model or an `INSERT INTO public.<table>` under `api/` is on
+  neither list, when a cached `GET` route's module reads a left-out table, and when a stance results answer is stored.
 
 A dbt rebuild or a publish shows on a worker at its next miss after the change (a page, state or query string it hasn't
 answered yet), at most a minute after its last check; an answer that is only ever hit can stay up to the 6 hours, or

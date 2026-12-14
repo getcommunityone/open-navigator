@@ -7,10 +7,16 @@ only on a miss, at most once a minute per worker, never on a HIT (#3538): while 
 and dropped when a miss finds the data changed. One query over the catalogue statistics, about 20 ms on the local
 warehouse (14 Dec 2026). Any failure returns None and the cache falls back to its plain five minutes.
 
-The hash leaves out `RUNTIME_WRITTEN_TABLES`, the tables the API itself writes while it runs (#3538): sign-ins, stance
-answers, donations, contact forms, follows, claims, alerts and the meeting-document gap cache. None of them feeds a
-cached answer, and counting them dropped the whole cache on every signed-in request (`user.last_login`), so each key
-was read from the database again.
+The hash leaves out `RUNTIME_WRITTEN_TABLES`, the tables the API itself writes while it runs that no cached route reads
+(#3538): sign-ins, stance answers, donations, contact forms, follows, claims and alerts. Counting them dropped the whole
+cache on every signed-in request (`user.last_login`), so each key was read from the database again. The stance answers
+feed the stance results, so `/api/stance` is not a cached prefix (api/main.py): a results answer carries the reader's
+own answer and live tallies.
+
+`RUNTIME_WRITTEN_SERVED_TABLES` are written at runtime but read by a cached route, so they stay in the hash: the
+meeting-document gap cache (the Raised Eyebrows lens on `/api/lenses`) and the job application links
+(`/api/data-centers/application-links`). Both change rarely (a reader's billed gap check, an admin's edit), so they
+don't churn the cache. `tests/test_data_version_3538.py` fails when a cached route reads a table that is left out.
 """
 
 from __future__ import annotations
@@ -20,8 +26,9 @@ from loguru import logger
 from api.database import DB_SCHEMA
 
 #: Tables in `public` (or the data schema) the API writes at runtime (#3538). Found by reading every INSERT, UPDATE,
-#: DELETE and ORM commit under api/ (14 Dec 2026). A new runtime-written table belongs here; the test
-#: `tests/test_data_version_3538.py` fails when an ORM model or an `INSERT INTO public.<t>` isn't listed.
+#: DELETE and ORM commit under api/ (14 Dec 2026). A new runtime-written table belongs here, or in
+#: `RUNTIME_WRITTEN_SERVED_TABLES` when a cached route reads it; the test `tests/test_data_version_3538.py` fails when an
+#: ORM model or an `INSERT INTO public.<t>` is on neither list, or when a cached route reads a table on this one.
 #: Tables the API writes in `bronze` (read-review labels, meeting-kind overrides, batch-job runs, transcript fetch
 #: attempts, website and meeting lookup, manual recordings) are already outside the hashed schemas.
 RUNTIME_WRITTEN_TABLES: tuple[str, ...] = (
@@ -34,14 +41,19 @@ RUNTIME_WRITTEN_TABLES: tuple[str, ...] = (
     "user_lens_prefs",
     "user_signal_prefs",
     "proximity_alerts",
-    "job_application_link",
     "person_claim",
     "person_profile_edit",
     # raw SQL writes
-    "stance_response",  # api/routes/stance.py
-    "stance_choice_response",  # api/routes/stance.py
+    "stance_response",  # api/routes/stance.py; /api/stance is not cached
+    "stance_choice_response",  # api/routes/stance.py; /api/stance is not cached
     "donation_action",  # api/routes/donations.py
-    "meeting_document_gap_cache",  # api/routes/meeting_comparison.py
+)
+
+#: Tables the API writes at runtime that a cached route reads, so they stay in the hash and a write to them drops the
+#: cache at the next miss (#3538 review). Each is written rarely.
+RUNTIME_WRITTEN_SERVED_TABLES: tuple[str, ...] = (
+    "meeting_document_gap_cache",  # written by POST /api/meeting/{id}/document-gaps; read by GET /api/lenses
+    "job_application_link",  # written by the admin application-link routes; read by GET /api/data-centers/application-links
 )
 
 DATA_VERSION_SQL = """
