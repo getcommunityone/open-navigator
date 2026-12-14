@@ -1,4 +1,4 @@
-import { NO_SIDE_LINE, spokeList, spokeQuotes, type SidesKpi, type SpokeSide } from './questionReads'
+import { NO_SIDE_LINE, peopleSideLabel, spokeList, spokeQuotes, type SidesKpi, type SpokeSide } from './questionReads'
 import HowCalculated from '../stance/HowCalculated'
 
 const fmt = (n: number | null) => (n == null ? '—' : n.toLocaleString('en-US'))
@@ -82,24 +82,12 @@ export default function SidesKpiRow({ sides, spoke: spokeProp, onSpoke: onSpokeP
         ) : (
           <>
             {/* #3286: people who spoke (the API's public_speakers_*), not meetings; the meeting counts are behind the ⓘ. */}
-            {cell('for', sides.speakersFor ?? null, sides.forLabel ?? 'for', sides.read ? sides.forColor : null)}
-            {cell('against', sides.speakersAgainst ?? null, sides.againstLabel ?? 'against', sides.read ? sides.againstColor : null)}
+            {cell('for', sides.speakersFor ?? null, peopleSideLabel(sides.forLabel ?? 'for'), sides.read ? sides.forColor : null)}
+            {cell('against', sides.speakersAgainst ?? null, peopleSideLabel(sides.againstLabel ?? 'against'), sides.read ? sides.againstColor : null)}
           </>
         )}
       </div>
-      {sides.cells ? null : (
-        <div data-meetings-kpi="">
-          <p className="m-0 mt-1.5 text-sm leading-snug text-stone-700" aria-hidden="true">Meetings</p>
-          <div className="mt-1 grid grid-cols-3 gap-x-3" aria-hidden="true">
-            {([['for', sides.for], ['against', sides.against], ['both', sides.both]] as const).map(([key, value]) => (
-              <span key={key} className="flex min-w-0 items-baseline gap-1.5" data-meeting-side={key}>
-                <span className="text-lg font-bold leading-none text-stone-900" data-meeting-value="">{fmt(value)}</span>
-                <span className="text-sm leading-tight text-stone-700">{key}</span>
-              </span>
-            ))}
-          </div>
-        </div>
-      )}
+      {/* #3481: the meetings for / against / both are in the ⓘ's words (sides.basis), not a second row of numbers. */}
       {sides.basis ? (
         <p className="m-0 mt-1 text-xs text-stone-600" data-sides-info="">
           How this is counted <HowCalculated caption={{ basis: sides.basis }} />

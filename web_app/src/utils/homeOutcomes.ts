@@ -19,6 +19,42 @@ export interface OutcomeCard {
   group: 'next' | 'past'
   /** #3316: the row's reading when it is two numbers ("3 · 2"), in place of `value`; `value` still decides the link. */
   display?: string
+  /** #3481: the past rows' split, so the compact row can say "3 state bills passed, 2 failed". */
+  passed?: number | null
+  failed?: number | null
+}
+
+const plural = (n: number | null | undefined, one: string, many: string) => (n === 1 ? one : many)
+
+/**
+ * #3481: the compact row's number and the phrase after it, so the two read together: "36 votes", "1 state bill pending",
+ * "3 state bills passed, 2 failed". A row still loading or unavailable keeps "—" and the plural words.
+ */
+export function kpiRowReading(c: OutcomeCard): { num: string; label: string } {
+  const n = c.value
+  const num = n == null ? '\u2014' : n.toLocaleString('en-US')
+  switch (c.key) {
+    case 'upcoming':
+      return { num, label: plural(n, 'meeting coming up', 'meetings coming up') }
+    case 'votes':
+      return { num, label: plural(n, 'vote', 'votes') }
+    case 'bills':
+      return { num, label: plural(n, 'state bill pending', 'state bills pending') }
+    case 'bills-past': {
+      if (n == null || c.passed == null) return { num, label: 'state bills passed or failed' }
+      return { num: c.passed.toLocaleString('en-US'), label: `${plural(c.passed, 'state bill', 'state bills')} passed, ${(c.failed ?? 0).toLocaleString('en-US')} failed` }
+    }
+    case 'ballot':
+      return { num, label: plural(n, 'ballot measure ahead', 'ballot measures ahead') }
+    case 'ballot-past':
+      return { num, label: plural(n, 'past ballot measure', 'past ballot measures') }
+    case 'news':
+      return { num, label: plural(n, 'news story', 'news stories') }
+    case 'locations':
+      return c.eyebrow === 'Cameras' ? { num, label: plural(n, 'camera', 'cameras') } : { num, label: plural(n, 'data center site', 'data center sites') }
+    default:
+      return { num: n == null ? '\u2014' : (c.display ?? n.toLocaleString('en-US')), label: c.eyebrow }
+  }
 }
 
 export interface PastSplit {

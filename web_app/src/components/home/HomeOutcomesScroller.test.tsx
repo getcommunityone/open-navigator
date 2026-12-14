@@ -282,7 +282,8 @@ describe('one place card (#3068)', () => {
     )
     const heading = /data-kpi-whose="">\s*What happens next · ([^<]*)</.exec(html)?.[1] ?? ''
     const out: Record<string, string> = {}
-    for (const m of html.matchAll(/<span class="home-kpi-num"[^>]*>([^<]*)<\/span><span class="home-kpi-text"><span class="home-kpi-eyebrow">([^<]*)<\/span>/g)) out[m[2]] = m[1]
+    // #3481: rows are keyed by their name (data-kpi-eyebrow); the visible label is the phrase after the number.
+    for (const m of html.matchAll(/data-kpi-eyebrow="([^"]*)"[^>]*>.*?<span class="home-kpi-num"[^>]*>([^<]*)<\/span>/g)) out[m[1].replace(/&#x27;/g, "'")] = m[2]
     return { heading, out, html }
   }
 

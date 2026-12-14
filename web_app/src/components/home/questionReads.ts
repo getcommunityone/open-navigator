@@ -55,6 +55,18 @@ export function readsMeasure(r: AreaReading): AreaMeasure {
 }
 
 /** The two sides of the question shown in plain words (#3346), or null where the reading has none (All questions, an old response). */
+/**
+ * #3481: a side's words after a count of people, as a phrase: "5 want the project", "13 against the project" (the seed's
+ * labels are written for a key: "Wants the project"). Lower-cases the first letter and makes a leading "Wants" or
+ * "Supports" agree with a plural; other words ("Approve the permit", "Keep the limit") already read as a plural.
+ */
+export function peopleSideLabel(label: string): string {
+  const t = label.trim()
+  if (!t) return t
+  const lower = t.charAt(0).toLowerCase() + t.slice(1)
+  return lower.replace(/^(want|support|oppose|favor)s\b/, '$1')
+}
+
 export function sideWordsOf(d: TopicQuestionReadings | null | undefined, question: string | null | undefined): SideWords | null {
   if (!d?.sides_comparable || !question) return null
   const q = (d.questions ?? []).find((x) => x.slug === question)
