@@ -1744,6 +1744,7 @@ export default function BatchJobStatusPage() {
               'discover',
               'videos',
               'transcripts',
+              'transcripts_diarized',
               'analyses_light',
               'reports_light',
               'analyses_full',
@@ -1753,6 +1754,7 @@ export default function BatchJobStatusPage() {
               discover: 'Discover',
               videos: 'Videos',
               transcripts: 'Transcripts',
+              transcripts_diarized: 'Speaker-labelled transcripts (Gemini)',
               analyses_light: 'Analysis light',
               reports_light: 'Reports light',
               analyses_full: 'Analysis full',
@@ -1856,6 +1858,18 @@ export default function BatchJobStatusPage() {
                 drill: openReasons('transcripts'),
                 failTitle: 'Videos with no usable transcript — tap to see why',
                 inRunAll: true,
+              },
+              {
+                // #3493: counted, not launched here. The Gemini audio pass is a paid run
+                // that starts only on the owner's yes, so this row has no Run button.
+                n: 2,
+                stage: 'transcripts_diarized',
+                unit: 'videos',
+                sub: 'transcripts with speaker turns (who spoke, and in what role) from the Gemini audio pass ÷ transcripts in this Filter',
+                pill: false,
+                drill: null,
+                failTitle: '',
+                inRunAll: false,
               },
               {
                 n: 3,
@@ -2399,7 +2413,7 @@ export default function BatchJobStatusPage() {
                             {stopping ? 'Stopping…' : '■ Stop'}
                           </button>
                         ) : null}
-                        {ls?.enabled && !stopStep ? (
+                        {ls?.enabled && !stopStep && stageStep[st.stage] ? (
                           <button
                             type="button"
                             disabled={
