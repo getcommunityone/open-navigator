@@ -21,7 +21,7 @@ that meeting. The 403 / second-429 stop rule and the batch's quota and missing-k
 mocked httpx transports and cover each behaviour. Verdict: approve-with-nits.
 
 ## Scope of Change
-- Files changed: 4 (+494 / -41), plus this review file
+- Files changed: 5, plus this review file
 - Areas touched: packages (llm), web_docs
 - Commits: 8b16c0045 fix(llm): retry archive.org 5xx, download video files before extracting audio, and keep the batch going; 9b832ef72 docs(pr-3554): auto-write rubric review (CI bot); this review commit
 - Range reviewed: `8b688c2de..HEAD`
@@ -68,6 +68,8 @@ None.
 - The disk guard now also applies to the small MP3 derivatives. With less than 20 GB free, even a 70 MB MP3 is
   refused. That is the intended margin, but an operator reading `DiskSpaceLow` on an MP3 may be surprised. The message
   names the free space and the margin.
+- Fixed after the first CI run: Backend Tests failed on `llm/gemini/tests/test_openpublica_audio.py::test_ffmpeg_reconnects_and_its_short_output_is_refused`, an in-source test written for the old stream-the-original behaviour. It is now split in two: a listed original is downloaded and extracted (short output still refused), and ffmpeg reconnects when it reads an `.m3u8` stream. That file's persistent-503 test now patches `time.sleep` (it had waited the real 300 s), and its fixture patches `free_bytes` so a small CI disk can't fail the downloads.
+- Follow-up #3571 (`action-item`): five tests in that file also fail locally on `main` because they read the machine's real Gemini key state. CI passes them, and the cause is unrelated to this PR.
 - Fixed during review: CodeQL flagged `host.endswith("googleapis.com")` in `_exc_class` as incomplete URL substring sanitization (a host such as `evilgoogleapis.com` would match). The check now compares the exact host of `INTERACTIONS_URL`. It only chooses a failure class, so it was never a security hole, but the exact match is correct.
 - Fixed during review: a module docstring line over 120 characters was reflowed, and a redundant `OSError` check in
   `run_batch` was removed (`_exc_class` already classes `OSError` as `media`).
@@ -100,7 +102,7 @@ New tests, with mocked `httpx.MockTransport` and no network:
 - a three-meeting batch (persistent 502, `OSError`, `DiskSpaceLow`) records all three as failed with class `media`
   and exits 0.
 
-Run locally: `pytest packages/llm/tests` passed 868 tests; `ruff check` and `ruff format --check` on the changed files
+Run locally: `pytest packages/llm/tests` passed 868 tests; in `packages/llm/src/llm/gemini/tests/test_openpublica_audio.py`, 28 passed and 5 failed, the same 5 that fail on `main` here (#3571); `ruff check` and `ruff format --check` on the changed files
 are clean.
 
 ## Verdict
