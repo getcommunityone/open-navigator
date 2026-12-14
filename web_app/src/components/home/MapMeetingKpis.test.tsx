@@ -23,7 +23,7 @@ describe('the national map title (#2716)', () => {
   it('with nothing hovered, the second number is "—" and says to point at a state', () => {
     const h = nat(2493, null, null)
     expect(values(h)).toEqual(['2,493', '—'])
-    expect(h).toContain('point at a state')
+    expect(h).toContain('Point at a state')
   })
   it('while the counts load, both are "—"', () => {
     expect(values(nat(null, null, null))).toEqual(['—', '—'])
@@ -49,10 +49,10 @@ describe('the drilled map title (#2665)', () => {
     expect(values(html(drilledKpis({ stateName: 'Alabama', stateCount: 89, countyName: 'Tuscaloosa County', countyCount: null })))).toEqual(['89', '—'])
     expect(values(html(drilledKpis({ stateName: 'Alabama', stateCount: 89, countyName: 'Perry County', countyCount: 0 })))).toEqual(['89', '0'])
   })
-  it('with no county hovered and no own county, the second number is "—" and says to point at one', () => {
+  it('with no county hovered and no own county, the second number is "—" and says to point at a county', () => {
     const h = html(drilledKpis({ stateName: 'Alabama', stateCount: 89, countyName: null, countyCount: countyKpiCount(true, null, byCounty) }))
     expect(values(h)).toEqual(['89', '—'])
-    expect(h).toContain('point at one')
+    expect(h).toContain('Point at a county')
   })
   it('never wraps to a second row: the two numbers stay side by side, a long county label shortens (#2706)', () => {
     const h = html(drilledKpis({ stateName: 'Alabama', stateCount: 89, countyName: 'St. John the Baptist Parish County', countyCount: 4 }))
@@ -75,31 +75,31 @@ describe('the county name (#2917)', () => {
 })
 
 describe('the first number names the topic (#2961)', () => {
-  it('says "health care meetings in Virginia", not just "meetings in Virginia"', () => {
+  it('says "meetings on health care in Virginia", not just "meetings in Virginia" (#2961, #3481)', () => {
     const h = renderToStaticMarkup(<MapMeetingKpis subject="health care" kpis={drilledKpis({ stateName: 'Virginia', stateCount: 50, countyName: null, countyCount: null })} />)
-    expect(h).toContain('health care meetings in Virginia')
-    expect(renderToStaticMarkup(<MapMeetingKpis subject="health care" kpis={nationalKpis(900, null, null)} />)).toContain('health care meetings nationwide')
+    expect(h).toContain('meetings on health care in Virginia')
+    expect(renderToStaticMarkup(<MapMeetingKpis subject="health care" kpis={nationalKpis(900, null, null)} />)).toContain('meetings on health care nationwide')
   })
 })
 
 describe('the counts at the top of the left panel (#3107)', () => {
   const col = (k: ReturnType<typeof drilledKpis>) => renderToStaticMarkup(<MapMeetingKpis subject="data centers" kpis={k} variant="column" />)
-  it('the drilled pair sits in a three-column grid, the same numbers as the strip', () => {
+  it('the drilled pair sits in a two-column grid, like the rows under it, the same numbers as the strip (#3481)', () => {
     const k = drilledKpis({ stateName: 'Alabama', stateCount: 107, countyName: 'Lauderdale County', countyCount: 0 })
     const h = col(k)
     expect(h).toContain('data-map-kpis="column"')
-    expect(h).toContain('grid-cols-3')
+    expect(h).toContain('grid-cols-2')
     expect(values(h)).toEqual(['107', '0'])
     expect(values(h)).toEqual(values(html(k)))
-    expect(h).toContain('data centers meetings in Alabama')
+    expect(h).toContain('meetings on data centers in Alabama')
   })
   it('each label holds two lines, so a hover never changes the height and nothing under it moves', () => {
     const h = col(drilledKpis({ stateName: 'Alabama', stateCount: 107, countyName: 'A Very Long Named County Somewhere', countyCount: 3 }))
     expect((h.match(/line-clamp-2 min-h-\[2\.5em\]/g) ?? []).length).toBe(2)
   })
-  it('national: the nation and the pointed-at state, with the third column kept empty so the grid lines up with the rows', () => {
+  it('national: the nation, and a hint to point at a state until one is pointed at', () => {
     const h = renderToStaticMarkup(<MapMeetingKpis subject="data centers" kpis={nationalKpis(7978, null, null)} variant="column" />)
     expect(values(h)).toEqual(['7,978', '—'])
-    expect(h).toContain('point at a state')
+    expect(h).toContain('Point at a state')
   })
 })
