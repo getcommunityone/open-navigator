@@ -31,6 +31,7 @@ from pathlib import Path
 from typing import Any, List, Dict, Optional, Tuple
 from datetime import datetime, timedelta
 import re
+import shutil
 import time
 
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
@@ -108,6 +109,21 @@ def dedupe_videos_by_id(videos: List[Dict], max_results: int) -> List[Dict]:
         reverse=True,
     )
     return deduped[:max_results]
+
+
+def _ytdlp_ejs_opts() -> Dict[str, Any]:
+    """yt-dlp's EJS challenge solver when node or deno is installed (off with YTDLP_NO_EJS=1).
+
+    Same policy as ``download_audio_to_drive._yt_dlp_youtube_ejs_opts`` (#3485).
+    """
+    if os.environ.get("YTDLP_NO_EJS", "").strip().lower() in ("1", "true", "yes", "on"):
+        return {}
+    runtimes: Dict[str, Dict[str, Any]] = {
+        name: {} for name in ("node", "deno") if shutil.which(name)
+    }
+    if not runtimes:
+        return {}
+    return {"js_runtimes": runtimes, "remote_components": {"ejs:github"}}
 
 
 class MunicipalYouTubeScraper:
@@ -479,7 +495,11 @@ class MunicipalYouTubeScraper:
             'playlistend': max_results,
             'ignoreerrors': True,
             'nocheckcertificate': True,
+            # Metadata only: a video whose formats need YouTube's JS challenge still has a
+            # title, length and date, so a missing format must not drop it (#3485).
+            'ignore_no_formats_error': True,
         }
+        opts.update(_ytdlp_ejs_opts())
         if self.cookies_file:
             cookie_path = Path(self.cookies_file)
             if cookie_path.is_file():
