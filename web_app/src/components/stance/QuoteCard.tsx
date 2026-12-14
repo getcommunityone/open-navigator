@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { highlightSnippet } from '../../lib/highlight'
 import { clockTime, youtubeEmbedUrl, youtubeHoverEmbedUrl } from '../../lib/youtubeEmbed'
+import { isYoutubePlaceholder } from '../../lib/youtubeThumbnail'
 import type { Stance } from '../../utils/boxSplit'
 import { speakerRole, type SpeakerRoleKind } from '../../utils/speakerRole'
 import { aiSummary, dateBesideTitle, playLabel, POSITION_CHIP_LABEL, positionChipColors, quoteDate } from './quoteCardUtils'
@@ -63,6 +64,13 @@ export interface QuoteCardProps {
   url?: string | null
   /** Play in place (the caller's video popup) instead of opening `url`. */
   onPlay?: () => void
+  /** #3494: a still image instead of a player (the map's meeting popup). Set → the image is this picture (YouTube's own
+   *  thumbnail, or a frame captured from the recording), with no player loaded; null → no image box. Unset → the YouTube
+   *  thumbnail from `videoId`, as before. */
+  thumbnailUrl?: string | null
+  /** #3494, with `thumbnailUrl`: where the image opens the recording at the quote's moment (Watch video's page). The play
+   *  badge shows only when it is set; null → a plain image, no badge, nothing to click. */
+  playHref?: string | null
   /** The meeting's AI summary from the record (#1124), clamped to about 3 lines and labelled; none → nothing shown. */
   summary?: string | null
   /** The meeting page in the app, with the scope already in its query (#1124); none → no link. The compact map card and the
@@ -162,6 +170,8 @@ export default function QuoteCard({
   startSeconds,
   url,
   onPlay,
+  thumbnailUrl,
+  playHref = null,
   summary,
   analysisUrl,
   relatedBills,
@@ -199,7 +209,12 @@ export default function QuoteCard({
   // quote; the place and date used to follow the quote.
   const headFirst = compact && speakerFirst && Boolean(quote.trim())
   const headLine = [place, meeting, whenByTitle, from].filter(Boolean).join(' · ')
-  const showImage = variant === 'card' && Boolean(videoId)
+  // #3494: a still (the meeting popup) never loads a player, so YouTube's bot check can't show inside it.
+  const still = thumbnailUrl !== undefined
+  const imageSrc = still ? thumbnailUrl : videoId ? `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg` : null
+  // #3494: a still that fails to load, or is YouTube's grey "video unavailable" placeholder, leaves no image box.
+  const [stillGone, setStillGone] = useState<string | null>(null)
+  const showImage = variant === 'card' && Boolean(imageSrc) && !(still && stillGone === imageSrc)
   const label = playLabel(startSeconds)
   const summaryShown = compact ? null : aiSummary(summary)
   // #3161: the map card's link to our meeting page says where in the meeting it opens.
@@ -220,7 +235,7 @@ export default function QuoteCard({
     frame.current?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func: sound ? 'unMute' : 'mute', args: [] }), '*')
   }, [sound])
   const embed =
-    showImage && videoId
+    showImage && videoId && !still
       ? inlineVideo === 'autoplay'
         ? youtubeHoverEmbedUrl(videoId, startSeconds, { sound: startSound.current.sound })
         : inlineVideo === 'click' && playing === videoKey
@@ -251,18 +266,36 @@ export default function QuoteCard({
   }
   const media = showImage ? (
     <>
-      <img src={`https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`} alt={`Recording of the ${place} meeting`} loading="lazy" />
-      <span className="qcard-play">
-        <span className="qcard-play-btn">
-          <PlayGlyph />
+      <img
+        src={imageSrc ?? undefined}
+        alt={`Recording of the ${place} meeting`}
+        loading="lazy"
+        onError={still ? () => setStillGone(imageSrc) : undefined}
+        onLoad={still ? (e) => isYoutubePlaceholder(e.currentTarget) && setStillGone(imageSrc) : undefined}
+      />
+      {!still || playHref ? (
+        <span className="qcard-play" data-play-badge="">
+          <span className="qcard-play-btn">
+            <PlayGlyph />
+          </span>
+          <span className="qcard-play-label">{label}</span>
         </span>
-        <span className="qcard-play-label">{label}</span>
-      </span>
+      ) : null}
     </>
   ) : null
 
   const mediaNode = showImage ? (
-          (embed ? (
+          still ? (
+            playHref ? (
+              <a className="qcard-media" href={playHref} aria-label={`${label}: watch the ${place} meeting at the quote`} data-still-media="">
+                {media}
+              </a>
+            ) : (
+              <div className="qcard-media qcard-media--still" data-still-media="">
+                {media}
+              </div>
+            )
+          ) : (embed ? (
             // One player per card; a new src (another state's passage) is a new iframe, and unmounting the card stops it.
             <div className="qcard-media qcard-media--embed">
               <iframe

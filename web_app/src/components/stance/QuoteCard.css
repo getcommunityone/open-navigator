@@ -728,7 +728,9 @@ div.qcard-media {
    Summary, Transcript and Watch video as labelled buttons. */
 .map-quote-controls--meeting {
   position: fixed;
-  width: 340px;
+  /* #3494: wide enough for the card's row layout (its container query at 380px): the still on the left, the place,
+     speaker and quote on the right. A narrow screen caps the width, and the card stacks. */
+  width: 540px;
   max-width: calc(100vw - 16px);
   max-height: calc(100vh - 16px);
   overflow-y: auto;
@@ -745,6 +747,10 @@ div.qcard-media {
   box-shadow: none;
   border: 0;
   padding: 0;
+}
+/* #3494: a still with no recording to open has no badge and nothing to click. */
+.qcard-media--still::after {
+  content: none;
 }
 .map-meeting-buttons {
   display: flex;

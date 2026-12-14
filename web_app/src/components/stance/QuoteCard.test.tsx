@@ -412,3 +412,32 @@ describe('QuoteCard meeting link on the home map card (#3161)', () => {
     expect(html).toContain('Open the meeting →')
   })
 })
+
+// #3494: the map's meeting popup shows a still, never a player, and the badge only when the recording opens.
+describe('QuoteCard still image (#3494)', () => {
+  const base = { place: 'Testville, MO', date: '2026-05-07', quote: 'a passage', videoId: '7VghnjHd_1w', startSeconds: 247, compact: true }
+  it('links the still to the quote moment, with the play badge, and loads no player', () => {
+    const html = renderToStaticMarkup(
+      <QuoteCard {...base} inlineVideo="autoplay" thumbnailUrl="https://i.ytimg.com/vi/7VghnjHd_1w/hqdefault.jpg" playHref="/meetings/m1?t=247" />,
+    )
+    expect(html).toContain('src="https://i.ytimg.com/vi/7VghnjHd_1w/hqdefault.jpg"')
+    expect(html).toMatch(/<a class="qcard-media" href="\/meetings\/m1\?t=247"[^>]*data-still-media=""/)
+    expect(html).toContain('data-play-badge=""')
+    expect(html).not.toContain('<iframe')
+    expect(html).not.toContain('target="_blank"')
+  })
+  it('shows no play badge and nothing to click when the recording has nowhere to open', () => {
+    const html = renderToStaticMarkup(<QuoteCard {...base} thumbnailUrl="https://example.test/frame.jpg" playHref={null} />)
+    expect(html).toContain('src="https://example.test/frame.jpg"')
+    expect(html).toContain('qcard-media--still')
+    expect(html).not.toContain('data-play-badge')
+    expect(html).not.toMatch(/<a class="qcard-media"/)
+  })
+  it('has no image box without a thumbnail, even with a video id', () => {
+    const html = renderToStaticMarkup(<QuoteCard {...base} thumbnailUrl={null} playHref="/meetings/m1?t=247" />)
+    expect(html).not.toContain('<img')
+    expect(html).not.toContain('data-still-media')
+    expect(html).not.toContain('data-play-badge')
+  })
+})
+
