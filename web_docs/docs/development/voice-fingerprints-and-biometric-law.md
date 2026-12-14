@@ -310,7 +310,9 @@ confirmed.
    [#3560](https://github.com/getcommunityone/open-navigator/issues/3560).
 2. **Officials only.** The speaker registry holds only public officials, elected and appointed. It never holds
    residents, public speakers, staff who are not officials, or minors. A voice that doesn't match a known official
-   stays unnamed, and no template is kept for it.
+   stays unnamed, and no template is kept for it. Matching a voice against the registry means measuring that voice
+   first, even if the measurement is thrown away. Whether that brief measurement of a resident's voice counts as
+   collecting a voiceprint is not confirmed: ask counsel before any speaker-ID run touches meetings with public comment.
 3. **Notice and consent where required.** Illinois needs written notice and a written or electronic release from each
    official. Texas, Colorado, Washington (MHMDA), and the comprehensive laws that cover us need notice and consent. Keep
    each official's consent record.
