@@ -1,0 +1,70 @@
+version: 2
+
+# #3472: meetings whose decisions have no resolved government, or whose meeting record and
+# video name different governments. Built into gold; not published to public (a working list).
+
+models:
+  - name: decision_place_review
+    description: >
+      One row per meeting (event_meeting_id) with decisions whose government needs a person:
+      no source resolved it (unmatched, ambiguous_name), a meeting label names another state
+      than the meeting's (state_conflict), or event_meeting.jurisdiction and the video's
+      government (meeting_video_jurisdiction) disagree and are not a county and a place in it
+      (meeting_video_disagree; item_interestingness keeps the video's). Read from
+      int_civic__decision_place.
+    config:
+      materialized: table
+      contract:
+        enforced: true
+      tags: ['marts', 'civic', 'interestingness', 'review']
+    constraints:
+      - type: primary_key
+        columns: [event_meeting_id]
+      - type: foreign_key
+        columns: [event_meeting_id]
+        to: ref('event_meeting')
+        to_columns: [event_meeting_id]
+    columns:
+      - name: event_meeting_id
+        description: "The meeting. Primary key; FK -> event_meeting.event_meeting_id."
+        data_type: integer
+        constraints:
+          - type: not_null
+        tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('event_meeting')
+                field: event_meeting_id
+      - name: video_id
+        description: "event_meeting.video_id."
+        data_type: text
+      - name: meeting_jurisdiction
+        description: "event_meeting.jurisdiction as stored (an id or free text such as 'Sherborn, MA')."
+        data_type: text
+      - name: video_jurisdiction_id
+        description: "The video's government (meeting_video_jurisdiction); NULL when the video has none."
+        data_type: text
+      - name: state_code
+        description: "event_meeting.state_code (the state the meeting is filed under)."
+        data_type: text
+      - name: reason
+        description: "state_conflict, meeting_video_disagree, ambiguous_name or unmatched (first that applies)."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['state_conflict', 'meeting_video_disagree', 'ambiguous_name', 'unmatched']
+      - name: resolved_jurisdiction_id
+        description: "The government item_interestingness uses for this meeting's listed decisions; NULL when none."
+        data_type: text
+      - name: decision_count
+        description: "Decisions of this meeting on the list."
+        data_type: integer
+      - name: unresolved_decision_count
+        description: "Of those, decisions with no jurisdiction_id."
+        data_type: integer

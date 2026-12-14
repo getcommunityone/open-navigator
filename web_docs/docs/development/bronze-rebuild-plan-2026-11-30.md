@@ -637,3 +637,5 @@ It runs inside the build's transaction and raises if the new table has fewer tha
 input is short.
 
 **2026-12-05 (#1925):** `meeting_video_jurisdiction` (one row per `video_id`, with `jurisdiction_id` and `state_code`, built from `event_youtube_with_jurisdiction`) is a new, small projection and is **not** on the protected list: it is safe to rebuild at any time, and nothing else is built from it. `topic_transcript_link` is left as it was, so no protected table is rebuilt for this change.
+
+**2026-12-13 (#3472):** `meeting_video_jurisdiction` is no longer a leaf: `int_civic__decision_place` reads it, because a decision now takes its government from its meeting's video first. It is still safe to rebuild; rebuild `int_civic__item_signals+` after it so `item_interestingness.jurisdiction_id` follows.
