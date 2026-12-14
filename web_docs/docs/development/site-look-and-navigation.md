@@ -275,6 +275,10 @@ capture a thumbnail from each video and intelligently indicate if there is a pla
   placeholder (`isYoutubePlaceholder`) leaves no image box.
 - **Other recordings.** A frame captured once from a non-YouTube recording (Granicus, Swagit, Open Publica) goes in the
   same slot through `thumbnailUrl`; capturing and serving those frames is its own issue (#3500).
+- **The close button stays (#3508).** The ✕ is pinned in the popup's top-right corner while the popup scrolls
+  (`position: sticky`), white with a border so it reads on any background. The first row beside it (the "Click to
+  drill down" bar or the reading) keeps 36 px clear on the right; a meeting card as the first row starts below it
+  instead. Owner, 2026-12-13: "the close button in top right needs to always be there".
 - **Code.** `QuoteCard.tsx` (`thumbnailUrl`, `playHref`), `StoryStatesMap.tsx`, `QuoteCard.css`; tests in
   `QuoteCard.test.tsx`.
 
