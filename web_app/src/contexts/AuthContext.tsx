@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { tracedFetch } from '../lib/api';
+import { clearCachedAuthUser, readCachedAuthUser, writeCachedAuthUser } from '../lib/authUserCache';
 import { authEventFromSearch, track } from '../lib/analytics';
 
 interface User {
@@ -73,6 +74,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       const authEvent = authEventFromSearch(window.location.search);
       if (authEvent) track(authEvent.name, { method: authEvent.method });
       localStorage.setItem('auth_token', urlToken);
+      clearCachedAuthUser(); // a new sign-in: never reuse the last user's entry
       setToken(urlToken);
       fetchUser(urlToken);
       
@@ -86,7 +88,14 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     
     if (storedToken) {
       setToken(storedToken);
-      fetchUser(storedToken);
+      // #3542: a user fetched with this token in the last hour, in this tab, is used as is.
+      const cached = readCachedAuthUser<User>(storedToken);
+      if (cached) {
+        setUser(cached);
+        setIsLoading(false);
+      } else {
+        fetchUser(storedToken);
+      }
     } else {
       setIsLoading(false);
     }
@@ -109,15 +118,18 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           avatar_url: userData.avatar_url ? `${userData.avatar_url.substring(0, 50)}...` : 'null',
         });
         setUser(userData);
+        writeCachedAuthUser(authToken, userData);
       } else {
         // Token is invalid
         console.error('❌ Auth token invalid, status:', response.status);
         localStorage.removeItem('auth_token');
+        clearCachedAuthUser();
         setToken(null);
       }
     } catch (error) {
       console.error('Error fetching user:', error);
       localStorage.removeItem('auth_token');
+      clearCachedAuthUser();
       setToken(null);
     } finally {
       setIsLoading(false);
@@ -125,6 +137,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   };
 
   const login = (provider: string, returnTo?: string) => {
+    clearCachedAuthUser();
     // Redirect to OAuth endpoint. The API only accepts a redirect on this site's origin, so returnTo can't leave it.
     const back = returnTo && returnTo.startsWith(window.location.origin) ? returnTo : window.location.origin;
     const redirectUri = encodeURIComponent(back);
@@ -143,6 +156,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   const logout = () => {
     localStorage.removeItem('auth_token');
+    clearCachedAuthUser();
     setToken(null);
     setUser(null);
   };

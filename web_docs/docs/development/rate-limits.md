@@ -142,6 +142,31 @@ first in the route list. When a built frontend is present (`api/static/index.htm
 catch-all, which answers any unmatched `/api/*` path with 404, so a probe added after it would never be reached
 ([#2883](https://github.com/getcommunityone/open-navigator/issues/2883)).
 
+### Which browser calls carry the sign-in token
+
+The cache skips any request with an `Authorization` header, so the web app sends the token only to routes that read the
+user ([#3542](https://github.com/getcommunityone/open-navigator/issues/3542)). A signed-in reader's other calls are the
+same as a guest's and share the cached answers.
+
+- **The rule:** `needsAuth(path)` in `web_app/src/lib/api.ts`. The shared `api` client adds `Authorization: Bearer`
+  only when it says yes, and never to another host. The list, `AUTH_PATH_PREFIXES`, matches whole path segments under
+  `/api`: `/auth`, `/feed`, `/social`, `/alerts`, `/people/claim`, `/admin`, `/chat`, `/batch-jobs`, `/deployments`,
+  `/data-requests`, `/donations` and `/contact`. They cover every route in `api/` with a `get_current_user`,
+  `require_auth` or `require_admin` dependency, and the meeting chat, which reads the token itself. `/donations` and
+  `/contact` read no user today; they stay on the list from the issue and are never cached anyway.
+- **A new route that reads the user** adds its prefix to that list in the same pull request. Without it the route gets
+  no token and answers as a guest, or with `401`. `web_app/src/lib/needsAuth.test.ts` holds the list.
+- **Direct `fetch` calls** that set the header themselves (`authHeaders()` for batch jobs and deployments, the profile
+  save, the meeting chat) go only to routes on the list.
+- **A `401`** signs the reader out only when the call carried the token.
+- **The signed-in user:** `/api/auth/me` is kept in `sessionStorage` for up to an hour, tied to the token
+  (`web_app/src/lib/authUserCache.ts`), and dropped on sign-in, sign-out and a `401`. A page that changes the profile
+  calls `refreshUser()`, which always asks the API.
+- **React Query defaults** (`web_app/src/main.tsx`): an answer stays fresh for 60 minutes and is kept for 120, with no
+  refetch on window focus or reconnect. Public data changes only when a rebuild is published.
+- **Admin polls** (deployments, data sources, website lookup, Facebook meetings) run only while a job is live and never
+  in a background tab.
+
 ## Settings
 
 All are environment variables. `API_` is the web API; the MCP server reads the same names with `MCP_`.

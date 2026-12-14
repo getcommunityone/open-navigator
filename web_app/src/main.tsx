@@ -21,9 +21,14 @@ installStaleDeployReload()
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
+      // #3542: public data changes only when a rebuild is published, so a fetched answer stays fresh for an hour
+      // and is kept for two (gcTime must outlast staleTime, or an unmounted query is dropped and fetched again).
+      // Admin and live views set their own staleTime or poll while a job runs.
       refetchOnWindowFocus: false,
+      refetchOnReconnect: false,
       retry: 1,
-      staleTime: 5 * 60 * 1000, // 5 minutes
+      staleTime: 60 * 60 * 1000,
+      gcTime: 2 * 60 * 60 * 1000,
     },
   },
 })
