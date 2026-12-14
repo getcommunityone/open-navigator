@@ -158,11 +158,12 @@ async def read_targets(
     answered 403, 429 or a bot check is stopped in the client, so its remaining portals come
     back ``blocked`` without a request.
     """
-    index = {id(t): i for i, t in enumerate(targets)}
-    groups = group_by_host(targets)
+    by_host: dict[str, list[int]] = {}
+    for i, t in enumerate(targets):
+        by_host.setdefault(target_host(t), []).append(i)
     results: dict[int, PortalResult] = {}
-    queue: asyncio.Queue[list[PortalTarget]] = asyncio.Queue()
-    for g in groups:
+    queue: asyncio.Queue[list[int]] = asyncio.Queue()
+    for g in by_host.values():
         queue.put_nowait(g)
     total = len(targets)
 
@@ -172,16 +173,17 @@ async def read_targets(
                 group = queue.get_nowait()
             except asyncio.QueueEmpty:
                 return
-            for t in group:
+            for i in group:
+                t = targets[i]
                 res = await read_target(http, t, args, store)
-                results[index[id(t)]] = res
+                results[i] = res
                 if store is not None and args.apply:
                     store.write_portal(res)  # synchronous: no other task runs mid-write
                 if total > 1:
                     logger.info("[{}/{}] {} {}: {} ({} meetings)", len(results), total, t.platform, t.portal,
                                 res.status, len(res.meetings))
 
-    workers = max(1, min(int(concurrency or 1), len(groups) or 1))
+    workers = max(1, min(int(concurrency or 1), len(by_host) or 1))
     await asyncio.gather(*(worker() for _ in range(workers)))
     return [results[i] for i in range(total)]
 

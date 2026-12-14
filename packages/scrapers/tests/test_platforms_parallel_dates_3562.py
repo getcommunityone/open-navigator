@@ -51,8 +51,17 @@ def test_find_date_reads_the_forms_portals_write(text: str, expected: date) -> N
 
 @pytest.mark.parametrize(
     "text",
-    ["Special Session", "01h 12m", "Item 13/45/2025", "Phone 205-555-1234", "Mayor 3, 2025", "Ordinance 1885-01-01",
-     "clip 5101", "", None],
+    [
+        "Special Session",
+        "01h 12m",
+        "Item 13/45/2025",
+        "Phone 205-555-1234",
+        "Mayor 3, 2025",
+        "Ordinance 1885-01-01",
+        "clip 5101",
+        "",
+        None,
+    ],
 )
 def test_find_date_refuses_non_dates(text) -> None:
     assert find_date(text) is None
@@ -70,7 +79,10 @@ def test_all_dates_counts_each_meeting_once() -> None:
         ("https://x.example/files/Agenda_20251202.pdf", date(2025, 12, 2)),
         ("/bc-planning/page/planning-board-agenda-2025-11-03", date(2025, 11, 3)),
         ("https://x.example/meeting?date=12%2F02%2F2025", date(2025, 12, 2)),
-        ("https://cityx.granicus.com/MediaPlayer.php?view_id=2&clip_id=20251202", None),  # an id in a query never counts
+        (
+            "https://cityx.granicus.com/MediaPlayer.php?view_id=2&clip_id=20251202",
+            None,
+        ),  # an id in a query never counts
         ("https://x.iqm2.com/Citizens/Detail_Meeting.aspx?ID=2301", None),
         (None, None),
     ],
@@ -118,7 +130,9 @@ def _dates(meetings) -> dict[str, date | None]:
 
 def test_civicweb_day_first_titles() -> None:
     ms = public_portals.meetings_from_listing(
-        fx("civicweb_meeting_schedule.html"), "https://cityx.civicweb.net/Portal/MeetingSchedule.aspx", platform="civicweb"
+        fx("civicweb_meeting_schedule.html"),
+        "https://cityx.civicweb.net/Portal/MeetingSchedule.aspx",
+        platform="civicweb",
     )
     assert sorted(m.meeting_date for m in ms) == [date(2025, 11, 18), date(2025, 12, 2)]
 
@@ -137,7 +151,9 @@ def test_municode_meetings_date_from_row_and_url_not_from_nav() -> None:
 
 def test_municode_since_filter_now_drops_old_rows() -> None:
     ms = public_portals.meetings_from_listing(
-        fx("municode_meetings_listing.html"), "https://cityx-fl.municodemeetings.com/", platform="municode_meetings",
+        fx("municode_meetings_listing.html"),
+        "https://cityx-fl.municodemeetings.com/",
+        platform="municode_meetings",
         since=date(2025, 12, 1),
     )
     assert {m.meeting_date for m in ms} == {date(2025, 12, 9), None}
@@ -179,12 +195,28 @@ def test_pace_key_and_target_host_treat_shared_vendor_hosts_as_one() -> None:
     assert pace_key("Loudoun.Granicus.com") == "loudoun.granicus.com"
     assert target_host(PortalTarget("legistar", "dakota", None, None)) == "webapi.legistar.com"
     assert target_host(PortalTarget("legistar", "seattle", None, None)) == "webapi.legistar.com"
-    assert target_host(PortalTarget("vimeo", "vimeo.com/cityx", None, None, url="https://vimeo.com/cityx")) == "vimeo.com"
+    assert (
+        target_host(PortalTarget("vimeo", "vimeo.com/cityx", None, None, url="https://vimeo.com/cityx")) == "vimeo.com"
+    )
     assert target_host(PortalTarget("granicus", "loudoun.granicus.com", None, None)) == "loudoun.granicus.com"
-    assert target_host(PortalTarget("civicclerk", "tuscaloosaal.portal.civicclerk.com", None, None,
-                                    url="https://tuscaloosaal.portal.civicclerk.com/")) == "tuscaloosaal.api.civicclerk.com"
-    assert target_host(PortalTarget("iqm2", "cityx.iqm2.com", None, None,
-                                    url="https://cityx.iqm2.com/Citizens/Default.aspx")) == "cityx.iqm2.com"
+    assert (
+        target_host(
+            PortalTarget(
+                "civicclerk",
+                "tuscaloosaal.portal.civicclerk.com",
+                None,
+                None,
+                url="https://tuscaloosaal.portal.civicclerk.com/",
+            )
+        )
+        == "tuscaloosaal.api.civicclerk.com"
+    )
+    assert (
+        target_host(
+            PortalTarget("iqm2", "cityx.iqm2.com", None, None, url="https://cityx.iqm2.com/Citizens/Default.aspx")
+        )
+        == "cityx.iqm2.com"
+    )
 
 
 def test_group_by_host_keeps_first_seen_order() -> None:
@@ -232,16 +264,21 @@ class Recorder:
                 return httpx.Response(404, text="")
             if "legistar" in request.url.host:
                 return httpx.Response(200, json=[])
-            return httpx.Response(200, text='<html><body><div><a href="/Detail_Meeting.aspx?ID=1">Council</a>'
-                                            ' Dec 2, 2025</div></body></html>', headers={"content-type": "text/html"})
+            return httpx.Response(
+                200,
+                text='<html><body><div><a href="/Detail_Meeting.aspx?ID=1">Council</a> Dec 2, 2025</div></body></html>',
+                headers={"content-type": "text/html"},
+            )
         finally:
             self.in_flight[host] -= 1
             self.total -= 1
 
 
 def _targets(n_hosts: int, n_legistar: int) -> list[PortalTarget]:
-    ts = [PortalTarget("iqm2", f"city{i}.iqm2.com", f"j{i}", "AL", url=f"https://city{i}.iqm2.com/Citizens/Default.aspx")
-          for i in range(n_hosts)]
+    ts = [
+        PortalTarget("iqm2", f"city{i}.iqm2.com", f"j{i}", "AL", url=f"https://city{i}.iqm2.com/Citizens/Default.aspx")
+        for i in range(n_hosts)
+    ]
     for k in range(n_legistar):
         ts.insert(k * 3, PortalTarget("legistar", f"client{k}", f"l{k}", "AL"))
     return ts
@@ -249,8 +286,9 @@ def _targets(n_hosts: int, n_legistar: int) -> list[PortalTarget]:
 
 def _read(recorder: Recorder, targets, concurrency: int):
     async def go():
-        http = PoliteClient(httpx.AsyncClient(transport=httpx.MockTransport(recorder)), min_interval_s=0,
-                            use_vpn_bypass=False)
+        http = PoliteClient(
+            httpx.AsyncClient(transport=httpx.MockTransport(recorder)), min_interval_s=0, use_vpn_bypass=False
+        )
         async with http:
             return await read_targets(http, targets, _args(), None, concurrency=concurrency), http
 
@@ -301,8 +339,9 @@ def test_a_403_page_stops_that_host_only() -> None:
     rec = Recorder(status_for=lambda url: 403 if "city1.iqm2.com/Citizens" in url else None)
 
     async def go():
-        http = PoliteClient(httpx.AsyncClient(transport=httpx.MockTransport(rec)), min_interval_s=0,
-                            use_vpn_bypass=False)
+        http = PoliteClient(
+            httpx.AsyncClient(transport=httpx.MockTransport(rec)), min_interval_s=0, use_vpn_bypass=False
+        )
         async with http:
             with pytest.raises(Blocked):
                 await http.get("https://city1.iqm2.com/Citizens/Default.aspx")
@@ -321,13 +360,36 @@ def test_vimeo_subdomains_share_one_lock() -> None:
     per_host: defaultdict[str, int] = defaultdict(int)
 
     async def go():
-        http = PoliteClient(httpx.AsyncClient(transport=httpx.MockTransport(rec)), min_interval_s=0,
-                            use_vpn_bypass=False)
+        http = PoliteClient(
+            httpx.AsyncClient(transport=httpx.MockTransport(rec)), min_interval_s=0, use_vpn_bypass=False
+        )
         async with http:
-            await asyncio.gather(*(http.get(u) for u in (
-                "https://vimeo.com/api/v2/cityx/videos.json", "https://player.vimeo.com/video/1",
-                "https://api.vimeo.com/videos/2", "https://vimeo.com/api/v2/cityy/videos.json")))
+            await asyncio.gather(
+                *(
+                    http.get(u)
+                    for u in (
+                        "https://vimeo.com/api/v2/cityx/videos.json",
+                        "https://player.vimeo.com/video/1",
+                        "https://api.vimeo.com/videos/2",
+                        "https://vimeo.com/api/v2/cityy/videos.json",
+                    )
+                )
+            )
         per_host["vimeo.com"] = rec.max_per_host["vimeo.com"]
 
     asyncio.run(go())
     assert per_host["vimeo.com"] == 1
+
+
+def test_the_same_target_twice_gets_a_result_each_time() -> None:
+    rec = Recorder()
+    t = PortalTarget("iqm2", "city0.iqm2.com", "j0", "AL", url="https://city0.iqm2.com/Citizens/Default.aspx")
+    results, _ = _read(rec, [t, t], concurrency=16)
+    assert [r.portal for r in results] == ["city0.iqm2.com", "city0.iqm2.com"]
+
+
+def test_a_long_block_is_not_a_row() -> None:
+    filler = "Public notice text. " * 100
+    html = f'<html><body><div><a href="/meeting/agenda-9">Agenda</a> {filler} Dec 2, 2025</div></body></html>'
+    ms = public_portals.meetings_from_listing(html, "https://cityx.primegov.com/", platform="primegov")
+    assert [m.meeting_date for m in ms] == [None]

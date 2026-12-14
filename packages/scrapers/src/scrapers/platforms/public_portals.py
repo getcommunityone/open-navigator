@@ -59,6 +59,7 @@ _CIVICCLERK_MAX_PAGES = 60
 # Containers that hold many meetings: a link's own row stops below these (#3562).
 _LIST_TAGS = frozenset({"table", "tbody", "thead", "ul", "ol", "body", "html", "[document]", "main", "form"})
 _ROW_DEPTH = 5
+_ROW_MAX_CHARS = 1500  # a meeting's row is short; a longer block is a list of meetings or a page section
 
 
 def link_date(tag: Any, url: Optional[str] = None) -> Optional[date]:
@@ -66,8 +67,8 @@ def link_date(tag: Any, url: Optional[str] = None) -> Optional[date]:
 
     In order: the link's text or its ``title``/``aria-label``; a date written in its URL
     (``.../Agenda_12022025.pdf``); then the nearest enclosing row that names exactly one date.
-    Climbing stops at a list container or at the first ancestor naming two or more dates,
-    so one meeting's date never bleeds onto another's link.
+    Climbing stops at a list container, a block longer than a row, or the first ancestor naming
+    two or more dates, so one meeting's date never bleeds onto another's link.
     """
     for text in (tag.get_text(" "), tag.get("title"), tag.get("aria-label")):
         if text:
@@ -82,7 +83,10 @@ def link_date(tag: Any, url: Optional[str] = None) -> Optional[date]:
         node = node.parent
         if node is None or node.name in _LIST_TAGS:
             return None
-        dates = all_dates(node.get_text(" "))
+        text = node.get_text(" ")
+        if len(text) > _ROW_MAX_CHARS:
+            return None
+        dates = all_dates(text)
         if len(dates) == 1:
             return dates.pop()
         if dates:
