@@ -2012,7 +2012,7 @@ def run_batch(ns: argparse.Namespace) -> int:
                 return 1
         except (httpx.HTTPError, ValueError, OSError) as err:
             # one meeting's failed download (an HTTP error, a disk error) fails that meeting; the batch goes on (#3552)
-            err_class = fail.MEDIA if isinstance(err, OSError) else _exc_class(err)
+            err_class = _exc_class(err)
             logger.error("{}: transcribe stopped ({}): {}", m["video_id"], err_class, err)
             code = 9
         free_used = getattr(t_ns, "free_requests", free_used)

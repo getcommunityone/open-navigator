@@ -16,8 +16,8 @@ archive.org (``bronze.bronze_openpublica_meeting.video_url``). For such a meetin
 
 Requests identify as ``open-navigator``, go one at a time, and a 403 or a second 429 stops the download (AGENTS.md
 "Scraping"). A 5xx (a gateway or server blip) is tried again a few times with growing waits, and a download never takes
-the disk below :data:`MIN_FREE_BYTES` (#3552). Nothing here is paid: uploads are free, and the paid request, its cap and its accounting stay in
-``audio_extract.run_transcribe``.
+the disk below :data:`MIN_FREE_BYTES` (#3552). Nothing here is paid: uploads are free, and the paid request, its cap
+and its accounting stay in ``audio_extract.run_transcribe``.
 
 It also holds the batch's duplicate rule: an OpenPublica meeting with a YouTube copy on the same place and date, read
 already or in the same list, is skipped, so a meeting is read once and from YouTube first.
