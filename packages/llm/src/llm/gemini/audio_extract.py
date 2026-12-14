@@ -284,13 +284,13 @@ PLANNED_SUBQUESTIONS: dict[str, list[tuple[str, str]]] = {
 #: slug -> (for_label, against_label): the two plain side names the page shows in place of For and Against (#3346).
 SIDE_LABELS: dict[str, tuple[str, str]] = {
     "data-centers.p1-approve-project": ("Wants the project", "Against the project"),
-    "data-centers.p2-siting": ("Wants it here", "Not here"),
+    "data-centers.p2-siting": ("For building it here", "Against building it here"),
     "data-centers.q-incentive": ("Supports the tax break", "Against the tax break"),
     "license-plate-readers.q-cameras": ("Wants the cameras", "Against the cameras"),
     "license-plate-readers.p2-limits": ("Wants limits on the data", "Against limits"),
     "short-term-rentals.p1-permit": ("Approve the permit", "Deny the permit"),
     "short-term-rentals.q-restrict": ("Restrict them", "Against restrictions"),
-    "homelessness-and-shelters.p5-site": ("Wants it here", "Not here"),
+    "homelessness-and-shelters.p5-site": ("For building it here", "Against building it here"),
     "homelessness-and-shelters.q-enforcement": ("Clear the camps", "Against clearing them"),
     "homelessness-and-shelters.q-spending": ("Spend more", "Against spending more"),
     "traffic-safety.q-cameras": ("Wants the cameras", "Against the cameras"),
@@ -298,14 +298,14 @@ SIDE_LABELS: dict[str, tuple[str, str]] = {
     "traffic-safety.q-street-change": ("Wants the change", "Against the change"),
     "traffic-safety.p2-lower-speed-limit": ("Lower the limit", "Keep the limit"),
     "traffic-safety.q-dangerous-road": ("Wants the safety fix", "Against it"),
-    "access-to-health-care.treatment-siting": ("Wants it here", "Not here"),
+    "access-to-health-care.treatment-siting": ("For building it here", "Against building it here"),
     "water-fluoridation.p1-fluoridate": ("Fluoridate the water", "Against fluoride"),
     "access-to-health-care.crisis-response": ("Send clinicians", "Keep it with police"),
     "access-to-health-care.harm-reduction": ("Allow or fund it", "Against it"),
     "access-to-health-care.hospital-authority": ("Wants it", "Against it"),
     "local-taxation.abatement": ("Supports the tax break", "Against the tax break"),
     "jobs-and-workforce.labor-standards": ("Require it", "Against requiring it"),
-    "jobs-and-workforce.q-project-site": ("Wants it here", "Not here"),
+    "jobs-and-workforce.q-project-site": ("For building it here", "Against building it here"),
 }
 
 #: The sides rule both reading passes carry (#3346). One wording, so the two prompts cannot drift.
