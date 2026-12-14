@@ -127,13 +127,27 @@ for a few minutes ([#2383](https://github.com/getcommunityone/open-navigator/iss
 - **Where it sits:** innermost, inside the rate limiter, so cached answers still count against a client's limit, and CORS
   and gzip are worked out per request. Each worker process keeps its own copy.
 
-- **Kept until the data changes (#3532):** each worker asks the served data's version at most once a minute
-  (`api.data_version`: a hash of each served table's id and write count, from Postgres's `pg_stat_user_tables`, about
-  20 ms; a dbt rebuild makes a new table with a new id, so even a rebuild with the same row count changes it). While it answers, an answer is kept for `API_RESPONSE_CACHE_VERSIONED_TTL_S` (6 hours), and every answer
-  is dropped the moment the version changes. If the version can't be read, answers keep the plain five minutes.
-  Browsers and CDNs can't see the version, so their header keeps `s-maxage=300`.
+- **Kept until the data changes (#3532):** a worker asks the served data's version (`api.data_version`: a hash of each
+  served table's id and write count, from Postgres's `pg_stat_user_tables`, about 20 ms; a dbt rebuild makes a new table
+  with a new id, so even a rebuild with the same row count changes it). While it answers, an answer is kept for
+  `API_RESPONSE_CACHE_VERSIONED_TTL_S` (6 hours), and every answer is dropped when the version has changed. If the
+  version can't be read, answers keep the plain five minutes. Browsers and CDNs can't see the version, so their header
+  keeps `s-maxage=300`.
+- **When the version is asked (#3538):** only on a miss, just before that request goes to the database anyway, and at
+  most once a minute per worker. A hit never asks it. Lakebase bills for every hour it is awake and sleeps after five
+  minutes with no query; when the hits asked the version, one cached page a minute kept it awake, and a hit on a
+  sleeping database waited through its cold start. Now a site whose answers are all cached makes no database call.
+- **What the version counts (#3538):** only the served tables. It leaves out the tables the API writes while it runs
+  (`api.data_version.RUNTIME_WRITTEN_TABLES`: `user`, whose `last_login` changes on every signed-in request, stance
+  answers, donations, contact forms, follows, claims, alerts, saved feed settings and the meeting-document gap cache).
+  None of them feeds a cached answer, and counting them dropped the whole cache on every sign-in, so each answer was
+  read from the database again. `tests/test_data_version_3538.py` fails when an ORM model or an
+  `INSERT INTO public.<table>` under `api/` isn't on the list.
 
-A dbt rebuild or a publish shows on the site within a minute; between them, a worker answers from memory. Measured on
+A dbt rebuild or a publish shows on a worker at its next miss after the change (a page, state or query string it hasn't
+answered yet), at most a minute after its last check; an answer that is only ever hit can stay up to the 6 hours, or
+until a miss on any key drops the cache. `python -m hosting.warm_api` after a rebuild mostly makes hits, so it doesn't
+by itself clear old answers; restart the API after a publish when a change must show at once. Measured on
 14 Dec 2026 with 4 workers after `python -m hosting.warm_api`: 30 of 32 repeat calls to outcomes, `yoy` and timeline were
 hits in about 0.005 s, where a miss took 1.5 to 4.6 s.
 
