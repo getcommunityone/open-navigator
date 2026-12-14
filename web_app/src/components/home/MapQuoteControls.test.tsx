@@ -160,6 +160,13 @@ describe('close button (#3269)', () => {
     expect(rule('.map-quote-controls--meeting .map-quote-close + .map-meeting-card')).toMatch(/margin-top: 32px/)
   })
 
+  it('leaves no blank band under the drill bar (#3523)', () => {
+    const css = readFileSync(new URL('../stance/QuoteCard.css', import.meta.url), 'utf8')
+    const i = css.indexOf('.map-quote-controls--meeting .map-meeting-card {')
+    expect(i).toBeGreaterThan(-1)
+    expect(css.slice(i, css.indexOf('}', i))).toMatch(/margin-top: 0;/)
+  })
+
   it('keys a close on the place and its resting point, so another place shows the card again', () => {
     expect(cardKey('Texas', { x: 10, y: 10 })).toBe(cardKey('Texas', { x: 10, y: 10 }))
     expect(cardKey('Texas', { x: 10, y: 10 })).not.toBe(cardKey('Oklahoma', { x: 40, y: 12 }))

@@ -355,3 +355,9 @@ Owner, 14 Dec: "Maps and kpis and video flyout make it look good".
 The Question and Compare pickers shared one row on every screen, so on a phone the question's select was squeezed to
 36 px and showed no words. Below the `md` breakpoint the question now takes a full row and Compare sits under it, both
 left-aligned; from `md` up the two share one row as before.
+
+## Decision (14 Dec 2026, #3523): no blank band under the popup's drill bar
+
+The meeting card under the drill bar kept a 14 px top margin from before the bar and the pinned close button (#3508),
+which with the popup's gap and the card's padding left a blank band about 32 px tall. The margin is now 0; a card that
+sits right under the close button still clears it (#3508's rule).
