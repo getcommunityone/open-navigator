@@ -364,6 +364,7 @@ PIPELINE_STAGES = (
     "discover",
     "videos",
     "transcripts",
+    "transcripts_diarized",  # #3493: speaker-labelled transcripts (Gemini audio pass)
     "analyses_light",
     "reports_light",
     "analyses_full",
@@ -775,6 +776,41 @@ def _readings_by_state(
     return out
 
 
+def _diarized_by_state(
+    conn: Any, jid_filter: list[str] | None, state_filter: list[str] | None
+) -> dict[str, dict[str, Any]]:
+    """Meetings with a speaker-labelled transcript per state (#3493): the Gemini audio pass (or Open Publica's own
+    speaker labels) loaded as turns, who spoke and in what role. A meeting's place is its reading's
+    (`public.meeting_reading`, which places YouTube, Open Publica and Facebook meetings alike). Empty without the tables."""
+    out: dict[str, dict[str, Any]] = {}
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                -- transcripts_diarized (#3493)
+                WITH t AS (
+                    SELECT video_id, MAX(loaded_at) AS at FROM bronze.bronze_meeting_pass2_turn GROUP BY video_id
+                ),
+                p AS (
+                    SELECT DISTINCT ON (video_id) video_id, state_code, jurisdiction_id
+                      FROM public.meeting_reading ORDER BY video_id
+                )
+                SELECT COALESCE(NULLIF(p.state_code, ''), '??') AS st, COUNT(*)::int, MAX(t.at)
+                FROM t LEFT JOIN p ON p.video_id = t.video_id
+                WHERE (%s::text[] IS NULL OR p.jurisdiction_id = ANY(%s))
+                  AND (%s::text[] IS NULL OR p.state_code = ANY(%s))
+                GROUP BY 1
+                """,
+                (jid_filter, jid_filter, state_filter, state_filter),
+            )
+            for st, done, last_at in cur.fetchall():
+                out[str(st)] = {"done": int(done or 0), "last_at": _iso_ts(last_at, _session_tz(conn))}
+    except Exception as exc:
+        conn.rollback()
+        logger.debug("speaker-labelled transcripts unavailable: %s", exc)
+    return out
+
+
 @_cached_counts
 def _openpublica_places_by_state(
     conn: Any, jid_filter: list[str] | None, state_filter: list[str] | None
@@ -1125,6 +1161,7 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
     # it out rather than inflating the cohort (#683).
     held_by_state = _held_transcripts_by_state(conn, jid_filter, state_filter)
     readings_by_state = _readings_by_state(conn, jid_filter, state_filter)
+    diarized_by_state = _diarized_by_state(conn, jid_filter, state_filter)
     op_places_by_state = _openpublica_places_by_state(conn, jid_filter, state_filter)
     # Every meeting video we hold, by platform (#3475): YouTube, and Open Publica's Granicus, CivicClerk, ...
     videos_by_state = _held_videos_by_state(conn, jid_filter, state_filter)
@@ -1159,6 +1196,7 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
         held: dict[str, Any] | None = None,
         reads: dict[str, Any] | None = None,
         vids: dict[str, int] | None = None,
+        diar: dict[str, Any] | None = None,
     ) -> List[Dict[str, Any]]:
         ok = int(rec["vids_ok"])
         fail = int(rec["vids_fail"])
@@ -1217,6 +1255,10 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
             {"scope": scope, "stage": "transcripts", "done": tx_done, "total": tx_total,
              "failed": fail, "last_at": tx_last or lv,
              **({"breakdown": tx_breakdown} if tx_breakdown else {})},
+            # #3493: transcripts with speaker turns (the Gemini audio pass), over the transcripts held.
+            {"scope": scope, "stage": "transcripts_diarized", "done": int((diar or {}).get("done", 0)),
+             "total": max(tx_done, int((diar or {}).get("done", 0))), "failed": 0,
+             "last_at": (diar or {}).get("last_at") or ""},
             {"scope": scope, "stage": "analyses_light", "done": analyses_light,
              "total": max(tx_done, analyses_light),
              "failed": int(rec["analysis_light_err"]), "last_at": la_l,
@@ -1310,6 +1352,10 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
         reads_all["done"] += int(r.get("done", 0))
         reads_all["jev"] += int(r.get("jev", 0))
         reads_all["last_at"] = _max_iso(reads_all["last_at"], r.get("last_at") or "")
+    diar_all: dict[str, Any] = {"done": 0, "last_at": ""}
+    for d in diarized_by_state.values():
+        diar_all["done"] += int(d.get("done", 0))
+        diar_all["last_at"] = _max_iso(diar_all["last_at"], d.get("last_at") or "")
     vids_all: dict[str, int] = {}
     for v in videos_by_state.values():
         for k, n in v.items():
@@ -1329,7 +1375,7 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
         rows.extend(
             _stage_rows(
                 st, rec, discover_by_state.get(st), tx, held_by_state.get(st), readings_by_state.get(st),
-                videos_by_state.get(st),
+                videos_by_state.get(st), diarized_by_state.get(st),
             )
         )
 
@@ -1356,6 +1402,7 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
         held_all if any(held_all[k] for k in HELD_SOURCES) else None,
         reads_all if reads_all["done"] else None,
         vids_all,
+        diar_all,
     ) + rows
     out["states"] = sorted(states)
     out["rows"] = rows

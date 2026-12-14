@@ -81,6 +81,8 @@ export type PipelineStage =
   | 'discover'
   | 'videos'
   | 'transcripts'
+  // Transcripts with speaker turns from the Gemini audio pass (#3493). Count only, no step.
+  | 'transcripts_diarized'
   | 'analyses_light'
   | 'reports_light'
   | 'analyses_full'

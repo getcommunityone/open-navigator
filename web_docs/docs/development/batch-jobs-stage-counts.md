@@ -1,7 +1,7 @@
 ---
 sidebar_position: 48
 title: What each Batch Job Status row counts
-description: Where the Discover, Videos, Transcripts, Analysis and Reports counts on /admin/batch-jobs come from, including videos by platform (#3475), LocalView and Open Publica transcripts and Jev readings (#3005).
+description: Where the Discover, Videos, Transcripts, Speaker-labelled transcripts (#3493), Analysis and Reports counts on /admin/batch-jobs come from, including videos by platform (#3475), LocalView and Open Publica transcripts and Jev readings (#3005).
 ---
 
 # What each Batch Job Status row counts
@@ -15,9 +15,20 @@ description: Where the Discover, Videos, Transcripts, Analysis and Reports count
 | **1 · Discover** | Places with a YouTube channel out of all scraped places. The rest show as "no channel yet" in grey: that's not a failure. A line shows the Open Publica places, whose meetings need no channel. They aren't added to the headline. | A channel found, or a Discover run trying a place |
 | **2 · Videos** | Every meeting video held in the Filter, each once, with a line per platform: YouTube, Granicus, CivicClerk / CivicPlus, Cablecast, Swagit, Facebook, Vimeo, a city's own site, and Open Publica meetings whose source isn't given ([#3475](https://github.com/getcommunityone/open-navigator/issues/3475)). See [Videos by platform](#videos-by-platform). | A catalog or caption stamp |
 | **3 · Transcripts** | Every transcript held for meetings in the Filter, with a line per source: YouTube captions we fetched, LocalView, Open Publica. An Open Publica meeting that also has a YouTube transcript counts once. The total adds attempted YouTube videos that still have no transcript. | The newest transcript of any source |
-| **4 · Analysis light** | Meetings with a Jev reading (screen, topic lean or proposition) or a lite Part 1 stamp, each meeting once. A line shows each kind. | The newest reading of either kind |
-| **5 · Reports light** | Lite Part 2 stamps out of lite Part 1 stamps | A Part 2 stamp |
-| **6, 7 · Full** | Deep Part 1 and Part 2 stamps | A full stamp |
+| **4 · Speaker-labelled transcripts (Gemini)** | Transcripts that the Gemini audio pass split into speaker turns (who spoke, and in what role), each meeting once, out of the Transcripts row's total ([#3493](https://github.com/getcommunityone/open-navigator/issues/3493)). See [Speaker-labelled transcripts](#speaker-labelled-transcripts). The row has no Run button: the audio pass is a paid run that starts only on the owner's yes. | The newest turn loaded |
+| **5 · Analysis light** | Meetings with a Jev reading (screen, topic lean or proposition) or a lite Part 1 stamp, each meeting once. A line shows each kind. | The newest reading of either kind |
+| **6 · Reports light** | Lite Part 2 stamps out of lite Part 1 stamps | A Part 2 stamp |
+| **7, 8 · Full** | Deep Part 1 and Part 2 stamps | A full stamp |
+
+## Speaker-labelled transcripts
+
+Captions and LocalView transcripts don't say who is talking, so a resident can't be told from an official. The
+Gemini audio pass writes one row per speaker turn to `bronze.bronze_meeting_pass2_turn` (speaker label, role, start
+time, text). Row 4 counts the distinct `video_id`s there (`_diarized_by_state`), placed in a state and place through
+`public.meeting_reading`; a meeting it can't place counts in the national (ALL) row only. Its total is the
+Transcripts row's count, so the bar shows how much of what we hold has speakers.
+
+Local warehouse, 2026-12-13: 501 meetings with speaker turns, 499 of them placed in a state.
 
 ## Videos by platform
 
