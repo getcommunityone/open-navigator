@@ -6,7 +6,8 @@
     key holds. The per-place meetings list (/api/topics/{id}/meetings-by-place) joins topic_transcript_link.video_id to
     it, so a place's meeting total equals the map's.
 
-    A new small projection: safe to rebuild (nothing else is built from it, no bronze input is replaced).
+    A small projection: safe to rebuild (no bronze input is replaced). Since #3472 int_civic__decision_place reads it:
+    a decision takes its government from its meeting's video first, so rebuild item_interestingness after it.
 
     PK : video_id
     FK : jurisdiction_id -> jurisdictions

@@ -13,6 +13,14 @@ models:
         tests:
           - unique
           - not_null
+      - name: jurisdiction_id
+        description: "The decision's government, from int_civic__decision_place (meeting first, name match last; #3472)."
+      - name: jurisdiction_source
+        description: "Where jurisdiction_id came from: meeting_video, meeting, name_match, or NULL when unresolved."
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['meeting_video', 'meeting', 'name_match']
       - name: occurred_at
         description: "Meeting date (from event_meeting.meeting_date), falling back to event_date then extracted_at."
         tests:
@@ -31,6 +39,61 @@ models:
         description: "ln(1 + coalesce(net_dollar_impact, 0)), log-compressed value percentile-ranked downstream."
         tests:
           - not_null
+
+  - name: int_civic__decision_place
+    description: >
+      The government each decision belongs to (#3472), one row per event_decision_id (latest
+      extraction). Taken from the decision's meeting first: (1) meeting_video_jurisdiction for the
+      meeting's video, (2) event_meeting.jurisdiction when it is a valid jurisdictions id, and only
+      then (3) a name match on the meeting's and decision's free-text labels (geoid suffix, "City of
+      X, State", "X, ST", "x_state", regional school district names). The most specific government
+      wins: a county never replaces a city, town or school district in it, a census place a town
+      governs becomes that town, and a name match never lands on a county unless the label says
+      county. Disagreements, state conflicts and failures carry a review_reason, read by
+      decision_place_review.
+    columns:
+      - name: event_decision_id
+        description: "Grain key -> event_decision.event_decision_id (latest extraction)."
+        tests:
+          - unique
+          - not_null
+      - name: meeting_id
+        description: "The decision's meeting (event_decision.analysis_id -> event_meeting.event_meeting_id)."
+        tests:
+          - not_null
+      - name: jurisdiction_id
+        description: "Resolved government; NULL when no source resolves (never a fallback county)."
+        tests:
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: jurisdiction_source
+        description: "meeting_video, meeting, name_match, or NULL when unresolved."
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['meeting_video', 'meeting', 'name_match']
+      - name: jurisdiction_type
+        description: "jurisdictions.jurisdiction_type of the resolved government."
+      - name: state_code
+        description: "The resolved government's state; else the decision's own state_code, then the meeting's."
+      - name: video_id
+        description: "event_meeting.video_id."
+      - name: meeting_jurisdiction
+        description: "event_meeting.jurisdiction as stored (an id or free text)."
+      - name: video_jurisdiction_id
+        description: "meeting_video_jurisdiction.jurisdiction_id for the meeting's video."
+      - name: meeting_state_code
+        description: "event_meeting.state_code."
+      - name: review_reason
+        description: >
+          Meeting-level reason the meeting goes on decision_place_review: state_conflict,
+          meeting_video_disagree, ambiguous_name or unmatched; NULL when nothing to review.
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['state_conflict', 'meeting_video_disagree', 'ambiguous_name', 'unmatched']
 
   - name: int_civic__item_signal_norms
     description: >

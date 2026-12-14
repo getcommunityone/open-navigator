@@ -64,17 +64,16 @@ meetings as (
     from {{ ref('event_meeting') }}
 ),
 
--- resolve jurisdiction_id + population for the size tier (name + state match)
+-- the decision's government, taken from its meeting first (#3472; see
+-- int_civic__decision_place for the precedence), and its population for the size tier
+decision_place as (
+    select event_decision_id, jurisdiction_id, jurisdiction_source, state_code
+    from {{ ref('int_civic__decision_place') }}
+),
+
 jurisdictions as (
-    select
-        state_code,
-        {{ normalize_jurisdiction_label_for_match('name') }} as juris_key,
-        max(jurisdiction_id) as jurisdiction_id,
-        max(population)      as population,
-        max(latitude)        as juris_latitude,
-        max(longitude)       as juris_longitude
+    select jurisdiction_id, population
     from {{ ref('jurisdictions') }}
-    group by 1, 2
 ),
 
 theme_cofog as (
@@ -262,10 +261,12 @@ assembled as (
         d.event_decision_id,
         d.decision_id,
         d.analysis_id                                   as meeting_id,
-        j.jurisdiction_id,
+        dpl.jurisdiction_id,
+        dpl.jurisdiction_source,
         d.jurisdiction_name,
-        d.state_code,
-        {{ state_code_to_name('d.state_code') }}        as state,
+        -- the resolved government's state; the decision's own, then the meeting's, when none
+        dpl.state_code,
+        {{ state_code_to_name('dpl.state_code') }}      as state,
         d.city,
         j.population,
 
@@ -324,8 +325,8 @@ assembled as (
         d.extracted_at
     from decisions d
     left join meetings       m  on m.event_meeting_id = d.analysis_id
-    left join jurisdictions  j  on j.state_code = d.state_code
-                               and j.juris_key  = {{ normalize_jurisdiction_label_for_match('d.jurisdiction_name') }}
+    left join decision_place dpl on dpl.event_decision_id = d.event_decision_id
+    left join jurisdictions  j  on j.jurisdiction_id = dpl.jurisdiction_id
     left join theme_cofog    tc on tc.primary_theme = d.primary_theme
     left join public_comment pc on pc.analysis_id = d.analysis_id
     left join decision_money dm on dm.event_decision_id = d.event_decision_id
@@ -352,6 +353,7 @@ select
     decision_id,
     meeting_id,
     jurisdiction_id,
+    jurisdiction_source,
     jurisdiction_name,
     state_code,
     state,
