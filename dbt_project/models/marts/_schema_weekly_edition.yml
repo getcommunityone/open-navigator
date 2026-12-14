@@ -1,0 +1,327 @@
+version: 2
+
+# Weekly edition for every place (#3511). Design: web_docs/docs/development/weekly-edition-design.md.
+# place_county is gold-only (it feeds the county roll-ups); weekly_edition and weekly_edition_item are served
+# through publish_public_serving. Both edition models are append-only (full_refresh=false): a published edition
+# never changes.
+
+models:
+  - name: place_county
+    description: >
+      Which counties each city, town or township and school district sits in, for the weekly edition's county
+      roll-ups. One row per (jurisdiction_id, county_jurisdiction_id); a place in two counties has two rows.
+      Towns from the county code inside their 10-digit geoid; cities by overlaying the Census place and county
+      boundaries in stg_census_boundary (every county with at least 1% of the place's area, and always the
+      largest); the cities with no boundary from jurisdiction_county_crosswalk; school districts from the county
+      holding the district's point. Built only from warehouse data, no Census relationship file.
+    config:
+      contract:
+        enforced: true
+    constraints:
+      - type: primary_key
+        columns: [jurisdiction_id, county_jurisdiction_id]
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+      - type: foreign_key
+        columns: [county_jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [jurisdiction_id, county_jurisdiction_id]
+    columns:
+      - name: jurisdiction_id
+        description: "PK part. The city, town or township, or school district. FK -> jurisdictions."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: county_jurisdiction_id
+        description: "PK part. A county the place sits in. FK -> jurisdictions (a county row)."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: relationship_source
+        description: >
+          How the link was found: cousub_code (the county code inside a town's geoid), place_boundary_overlay
+          (Census place and county polygons), county_fips_enrichment (jurisdiction_county_crosswalk, for a city
+          with no polygon) or district_point (the county holding a school district's point).
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: check
+            expression: "relationship_source in ('cousub_code', 'place_boundary_overlay', 'county_fips_enrichment', 'district_point')"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['cousub_code', 'place_boundary_overlay', 'county_fips_enrichment', 'district_point']
+      - name: land_share
+        description: >
+          Share of the place's area in this county, 0 to 1: 1 for a town (county subdivisions sit in one county),
+          the polygon overlap for a city; null for crosswalk cities and school districts, where we have no area.
+        data_type: numeric(6,4)
+        constraints:
+          - type: check
+            expression: "land_share is null or (land_share >= 0 and land_share <= 1)"
+
+  - name: weekly_edition
+    description: >
+      "This week in <place>": one edition per government per week, from the week of its first recorded meeting
+      to the last full week, quiet weeks included. A city, town or township, or school district gets a place
+      edition; a county gets one county_rollup edition holding its own lines and its places' lines. Counts come
+      from int_weekly_edition__source. Append-only: a published edition is never rewritten (full_refresh=false).
+      Served at GET /api/editions.
+    config:
+      contract:
+        enforced: true
+    constraints:
+      - type: primary_key
+        columns: [jurisdiction_id, week_start]
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+      - type: check
+        expression: "extract(isodow from week_start) = 1"
+      - type: check
+        expression: "is_quiet = (meeting_count = 0)"
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [jurisdiction_id, week_start]
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "extract(isodow from week_start) = 1"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "pending_analysis_count <= meeting_count"
+    columns:
+      - name: jurisdiction_id
+        description: "PK part. The government. FK -> jurisdictions."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: week_start
+        description: "PK part. The Monday of the week; the week runs Monday to Sunday. Serialized as an ISO date."
+        data_type: date
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+      - name: edition_kind
+        description: "place (city, town or township, school district) or county_rollup (a county and its places)."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: check
+            expression: "edition_kind in ('place', 'county_rollup')"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['place', 'county_rollup']
+      - name: display_name
+        description: "The place and its state, e.g. \"Sherborn, Massachusetts\", from jurisdictions."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+      - name: meeting_count
+        description: "Recorded meetings that week (int_recorded_meeting, one per meeting_key)."
+        data_type: integer
+        constraints:
+          - type: not_null
+          - type: check
+            expression: "meeting_count >= 0"
+      - name: decision_count
+        description: "Scored decisions (item_interestingness) found that week, all of them."
+        data_type: integer
+        constraints:
+          - type: not_null
+          - type: check
+            expression: "decision_count >= 0"
+      - name: pending_analysis_count
+        description: "Recorded meetings that week that have no analysis yet."
+        data_type: integer
+        constraints:
+          - type: not_null
+          - type: check
+            expression: "pending_analysis_count >= 0"
+      - name: upcoming_count
+        description: >
+          Items in "Coming up next week" (topic_upcoming, as held when the edition was published). Older weeks
+          have 0, because topic_upcoming keeps only what is still ahead.
+        data_type: integer
+        constraints:
+          - type: not_null
+          - type: check
+            expression: "upcoming_count >= 0"
+      - name: is_quiet
+        description: "True when no meeting was recorded that week."
+        data_type: boolean
+        constraints:
+          - type: not_null
+      - name: published_at
+        description: "When the run that appended this edition started."
+        data_type: timestamptz
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+
+  - name: weekly_edition_item
+    description: >
+      One row per line of a weekly edition. Titles and summaries are copied from the source record and every line
+      links to it (source_url). In a county roll-up each line names the government it came from
+      (from_jurisdiction_id). Append-only like weekly_edition; a meeting or decision that arrives after its week
+      was published goes to the next edition's analysed_since section.
+    config:
+      contract:
+        enforced: true
+    constraints:
+      - type: foreign_key
+        columns: [jurisdiction_id, week_start]
+        to: ref('weekly_edition')
+        to_columns: [jurisdiction_id, week_start]
+      - type: foreign_key
+        columns: [from_jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [jurisdiction_id, week_start, section, source_id]
+    columns:
+      - name: weekly_edition_item_id
+        description: "Primary key: md5 of jurisdiction_id, week_start, section and source_id."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: primary_key
+        data_tests:
+          - unique
+          - not_null
+      - name: jurisdiction_id
+        description: "The edition's government. With week_start, FK -> weekly_edition."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+      - name: week_start
+        description: "The edition's Monday. With jurisdiction_id, FK -> weekly_edition."
+        data_type: date
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+      - name: section
+        description: "decisions, meetings, topics, next_week or analysed_since."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: check
+            expression: "section in ('decisions', 'meetings', 'topics', 'next_week', 'analysed_since')"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['decisions', 'meetings', 'topics', 'next_week', 'analysed_since']
+      - name: rank_in_section
+        description: "Display order within the section: the edition's own government first, then each place by name."
+        data_type: integer
+        constraints:
+          - type: not_null
+          - type: check
+            expression: "rank_in_section >= 1"
+      - name: from_jurisdiction_id
+        description: "The government the line is about (differs from jurisdiction_id in a county roll-up). FK -> jurisdictions."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: title
+        description: "Copied from the source record: decision title, meeting body or title, topic name, agenda item title."
+        data_type: text
+      - name: summary
+        description: "Copied from the source record (decision summary, topic passage, agenda passage); null when it has none."
+        data_type: text
+      - name: source_kind
+        description: "decision, meeting, topic or upcoming."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: check
+            expression: "source_kind in ('decision', 'meeting', 'topic', 'upcoming')"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['decision', 'meeting', 'topic', 'upcoming']
+      - name: source_id
+        description: "The source record's key: event_decision_id, meeting_key, topic_transcript_link_id or the agenda item_key."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+      - name: source_url
+        description: "The meeting recording or agenda link. Required: a record with no link gets no line."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: check
+            expression: "length(trim(source_url)) > 0"
+        data_tests:
+          - not_null
+      - name: start_seconds
+        description: "Moment in the recording, when known (topic lines); null for decisions, which carry no moment yet."
+        data_type: integer
+      - name: occurred_on
+        description: "The meeting date, or the agenda item's date for next_week lines."
+        data_type: date
+      - name: body_name
+        description: "The body that met or decided (the analysed meeting's body, or the agenda item's body), when known."
+        data_type: text
+      - name: outcome
+        description: "Decision lines: the outcome from the analysis, when it has one."
+        data_type: text
+      - name: votes_yes
+        description: "Decision lines: yes votes, when the analysis has a tally."
+        data_type: integer
+      - name: votes_no
+        description: "Decision lines: no votes, when the analysis has a tally."
+        data_type: integer
+      - name: decision_count
+        description: "Meeting lines: scored decisions found in the meeting; null while it is still being analysed."
+        data_type: integer
+      - name: meeting_count
+        description: "Topic lines: the meetings that week it came up in (a plain count, not a trend)."
+        data_type: integer

@@ -1,0 +1,93 @@
+# Publishes last week's "This week in <place>" editions (#3511). Design: web_docs/docs/development/weekly-edition-design.md.
+# Copied from contact-retention.yml. It runs dbt against the warehouse named by the secret EDITIONS_DATABASE_URL (the
+# PostgreSQL database that holds the gold schema the editions are built from); without the secret the job says so and
+# stops. It appends the editions for weeks not yet stored (weekly_edition, weekly_edition_item are append-only and never
+# full-refreshed), then republishes the public views.
+#
+# No schedule yet. The design runs it every Monday at 6 a.m. Central; that cron is added once the owner approves
+# writing to production:
+#   schedule:
+#     - cron: '0 12 * * 1'   # Mondays 12:00 UTC = 6 a.m. Central standard time (7 a.m. during daylight time)
+# Until then it runs only by hand, and a dry run (the default) previews the new editions and writes nothing.
+name: Weekly edition
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Preview the editions that would be published and change nothing
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  publish-editions:
+    name: Publish last week's editions
+    if: github.repository == 'getcommunityone/open-navigator'
+    runs-on: ubuntu-latest
+    env:
+      EDITIONS_DATABASE_URL: ${{ secrets.EDITIONS_DATABASE_URL }}
+    steps:
+      - name: Check the database secret is set
+        id: gate
+        run: |
+          if [ -z "$EDITIONS_DATABASE_URL" ]; then
+            echo "::warning title=Editions not built::The EDITIONS_DATABASE_URL secret is not set, so no edition was built (#3511)."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.run == 'true'
+      - uses: actions/setup-python@v5
+        if: steps.gate.outputs.run == 'true'
+        with:
+          python-version: '3.11'
+      - name: Install dbt
+        if: steps.gate.outputs.run == 'true'
+        run: pip install -r requirements-dbt.txt
+      - name: Write a dbt profile from the secret
+        if: steps.gate.outputs.run == 'true'
+        # The URL is parsed here and written to a profile in the runner's temp folder; it is never echoed.
+        run: |
+          mkdir -p "$RUNNER_TEMP/dbt"
+          python - <<'PY'
+          import os
+          from urllib.parse import urlparse, unquote
+          u = urlparse(os.environ["EDITIONS_DATABASE_URL"])
+          lines = [
+              "open_navigator:",
+              "  target: editions",
+              "  outputs:",
+              "    editions:",
+              "      type: postgres",
+              f"      host: '{u.hostname}'",
+              f"      port: {u.port or 5432}",
+              f"      user: '{unquote(u.username or '')}'",
+              f"      password: '{unquote(u.password or '')}'",
+              f"      dbname: '{u.path.lstrip('/') or 'open_navigator'}'",
+              "      schema: public",
+              "      threads: 4",
+              "      sslmode: prefer",
+          ]
+          with open(os.path.join(os.environ["RUNNER_TEMP"], "dbt", "profiles.yml"), "w") as f:
+              f.write("\n".join(lines) + "\n")
+          PY
+      - name: Install dbt packages
+        if: steps.gate.outputs.run == 'true'
+        working-directory: dbt_project
+        run: dbt deps --profiles-dir "$RUNNER_TEMP/dbt"
+      - name: Preview the new editions (dry run)
+        if: steps.gate.outputs.run == 'true' && github.event_name == 'workflow_dispatch' && inputs.dry_run
+        working-directory: dbt_project
+        # dbt show runs the model's select and prints the editions it would append; it writes no table.
+        run: dbt show --profiles-dir "$RUNNER_TEMP/dbt" --select weekly_edition --limit 50
+      - name: Publish the editions
+        if: steps.gate.outputs.run == 'true' && !(github.event_name == 'workflow_dispatch' && inputs.dry_run)
+        working-directory: dbt_project
+        run: |
+          dbt build --profiles-dir "$RUNNER_TEMP/dbt" \
+            --select place_county int_weekly_edition__member int_weekly_edition__source int_weekly_edition__spine weekly_edition weekly_edition_item
+          dbt run-operation publish_public_serving --profiles-dir "$RUNNER_TEMP/dbt"

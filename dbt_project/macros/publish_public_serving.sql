@@ -255,6 +255,10 @@
         "_s.event_decision_id in (select event_decision_id from gold.event_decision "
         "where state_code in {{states}})",
     'recent_transcribed_meeting':          "_s.state_code in {{states}}",
+    'weekly_edition':
+        "_s.jurisdiction_id in (select jurisdiction_id from gold.jurisdictions where state_code in {{states}})",
+    'weekly_edition_item':
+        "_s.jurisdiction_id in (select jurisdiction_id from gold.jurisdictions where state_code in {{states}})",
     'meeting_vote':                        "_s.state_code in {{states}}",
     'meeting_headline':
         "_s.video_id in (select video_id from gold.event_youtube_with_jurisdiction where state_code in {{states}})",
@@ -376,7 +380,8 @@
     'topic_heat_year', 'topic_top_concern',
     'governing_body', 'meeting_body', 'body_membership', 'body_recent_speaker',
     'trending_term', 'trending_term_evidence',
-    'news_story'
+    'news_story',
+    'weekly_edition', 'weekly_edition_item'
 ] -%}
 
 {#- Per-relation column projections. Anything not listed here is published as a
