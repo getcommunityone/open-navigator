@@ -97,6 +97,10 @@ finances and precise home location are never tied to an identifiable private per
   links a person to a condition. Counts with no one identifiable, such as "12 speakers raised water quality", are fine.
 - **Religion, schools, family.** A church or school may appear as an organization. We never record that a private
   person attends one.
+- **Voice fingerprints (owner, 2026-12-14, [#3559](https://github.com/getcommunityone/open-navigator/issues/3559)).**
+  A voiceprint is biometric data. We make voiceprints only of public officials, never of residents, public speakers,
+  other staff or minors, and only in a state whose law is confirmed. Storing meeting audio is not a voiceprint. The
+  laws and the per-state table: [Voice fingerprints and biometric law](voice-fingerprints-and-biometric-law.md).
 - **Quotes on sensitive topics (#1135).** On Drugs and overdoses, Domestic violence, Homelessness and shelters,
   Immigration and sanctuary, and Homeless encampments, a topic tile's evidence quote is dropped when a speaker talks
   about their own status in the first person: "I am homeless", "I'm undocumented", "I'm in recovery", "my husband beat
