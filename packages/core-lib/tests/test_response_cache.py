@@ -64,9 +64,9 @@ def scope(path="/api/topics", qs=b"", method="GET", headers=()):
     }
 
 
-def mw(app, clock=None, **cfg):
+def mw(app, clock=None, version=None, **cfg):
     config = ResponseCacheConfig(prefixes=cfg.pop("prefixes", ("/api/topics",)), **cfg)
-    return ResponseCacheMiddleware(app, config, clock=clock or Clock())
+    return ResponseCacheMiddleware(app, config, clock=clock or Clock(), version=version)
 
 
 async def _run(m, sc):
@@ -228,3 +228,69 @@ def test_from_env(monkeypatch):
     )
     monkeypatch.setenv("T_RESPONSE_CACHE_ENABLED", "false")
     assert ResponseCacheConfig.from_env("T", prefixes=("/x",)).enabled is False
+
+
+class Version:
+    """#3532: a data version the test sets; counts how often it is asked; raises when told to."""
+
+    def __init__(self, value=1):
+        self.value, self.calls, self.fail = value, 0, False
+
+    async def __call__(self):
+        self.calls += 1
+        if self.fail:
+            raise RuntimeError("database away")
+        return self.value
+
+
+def test_known_version_keeps_answers_past_the_plain_ttl():
+    app, clock, ver = App(), Clock(), Version()
+    m = mw(app, clock=clock, version=ver, ttl_s=300, versioned_ttl_s=21600)
+    call(m, scope())
+    clock.t += 3600
+    _, h, _ = call(m, scope())
+    assert app.calls == 1 and h["x-cache"] == "HIT"
+    # Browsers and CDNs can't see the version: their header keeps the plain ttl.
+    assert h["cache-control"] == "public, max-age=60, s-maxage=300"
+
+
+def test_a_changed_version_drops_every_answer():
+    app, clock, ver = App(), Clock(), Version()
+    m = mw(app, clock=clock, version=ver)
+    call(m, scope())
+    call(m, scope("/api/topics/x"))
+    ver.value = 2
+    clock.t += 61
+    _, h, _ = call(m, scope())
+    assert h["x-cache"] == "MISS" and app.calls == 3
+    _, h, _ = call(m, scope("/api/topics/x"))
+    assert h["x-cache"] == "MISS" and app.calls == 4
+
+
+def test_version_is_asked_at_most_once_a_minute():
+    app, clock, ver = App(), Clock(), Version()
+    m = mw(app, clock=clock, version=ver)
+    for _ in range(5):
+        call(m, scope())
+    assert ver.calls == 1
+    clock.t += 61
+    call(m, scope())
+    assert ver.calls == 2
+
+
+def test_failing_version_falls_back_to_the_plain_ttl_and_never_fails_a_request():
+    app, clock, ver = App(), Clock(), Version()
+    ver.fail = True
+    m = mw(app, clock=clock, version=ver, ttl_s=300, versioned_ttl_s=21600)
+    s, h, _ = call(m, scope())
+    assert s == 200 and h["x-cache"] == "MISS"
+    clock.t += 301
+    _, h, _ = call(m, scope())
+    assert h["x-cache"] == "MISS" and app.calls == 2
+
+
+def test_versioned_ttl_from_env(monkeypatch):
+    monkeypatch.setenv("T_RESPONSE_CACHE_VERSIONED_TTL_S", "7200")
+    assert ResponseCacheConfig.from_env("T", prefixes=("/a",)).versioned_ttl_s == 7200.0
+    monkeypatch.setenv("T_RESPONSE_CACHE_VERSIONED_TTL_S", "nope")
+    assert ResponseCacheConfig.from_env("T", prefixes=("/a",)).versioned_ttl_s == 21600.0

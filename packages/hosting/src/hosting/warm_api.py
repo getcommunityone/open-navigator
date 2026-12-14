@@ -8,6 +8,10 @@ seconds. A 404 or a slow path is reported, never an error; it exits 1 only when 
 Run after a rebuild:
   ``python -m hosting.warm_api``                       (the local API, http://localhost:8001)
   ``python -m hosting.warm_api --base-url http://localhost:8001 --timeout 120``
+
+#3532: the API runs several worker processes and each keeps its own response cache, so one call warms one worker. The
+paths are called ``--passes`` times (default 8, twice the local API's 4 workers, as requests don't spread evenly); the first pass reads the cold tables, the
+later ones are fast and fill the other workers' caches.
 """
 
 from __future__ import annotations
@@ -127,12 +131,18 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--timeout", type=float, default=120.0, help="seconds to wait for one path"
     )
+    ap.add_argument(
+        "--passes", type=int, default=8, help="times to call every path (twice the API workers, #3532)"
+    )
     ns = ap.parse_args(argv)
     rows = warm(ns.base_url, warm_paths(), timeout=ns.timeout)
     answered = [r for r in rows if r["status"] is not None]
     if not answered:
         logger.error("The API at {} didn't answer; nothing warmed", ns.base_url)
         return 1
+    for n in range(2, max(1, ns.passes) + 1):
+        again = warm(ns.base_url, warm_paths(), timeout=ns.timeout)
+        logger.info("Pass {}: {} paths in {:.1f}s", n, len(again), sum(r["seconds"] for r in again))
     slow = sorted(rows, key=lambda r: -r["seconds"])[:5]
     logger.success(
         "Warmed {} paths in {:.1f}s ({} ok, {} not ok); slowest: {}",

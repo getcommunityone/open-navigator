@@ -50,3 +50,20 @@ def test_main_exits_1_only_when_nothing_answers(monkeypatch):
         lambda *a, **k: [{"path": "/a", "status": 404, "seconds": 0.1}],
     )
     assert warm_api.main([]) == 0
+
+
+def test_main_repeats_the_paths_once_per_pass_only_when_the_api_answers(monkeypatch):
+    """#3532: one pass per API worker, so every worker's response cache fills; none after an unreachable API."""
+    calls = []
+
+    def fake(*a, **k):
+        calls.append(1)
+        return [{"path": "/a", "status": 200, "seconds": 0.1}]
+
+    monkeypatch.setattr(warm_api, "warm", fake)
+    assert warm_api.main(["--passes", "3"]) == 0
+    assert len(calls) == 3
+    calls.clear()
+    monkeypatch.setattr(warm_api, "warm", lambda *a, **k: calls.append(1) or [{"path": "/a", "status": None, "seconds": 0.0}])
+    assert warm_api.main(["--passes", "3"]) == 1
+    assert len(calls) == 1

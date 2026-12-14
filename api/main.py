@@ -147,7 +147,10 @@ response_cache_config = ResponseCacheConfig.from_env(
         "/api/short-term-rentals",
     ),
 )
-app.add_middleware(ResponseCacheMiddleware, config=response_cache_config)
+# #3532: answers are kept for hours while the served data's version is known, and dropped the moment it changes.
+from api.data_version import served_data_version
+
+app.add_middleware(ResponseCacheMiddleware, config=response_cache_config, version=served_data_version)
 
 rate_limit_config = RateLimitConfig.from_env(
     "API",

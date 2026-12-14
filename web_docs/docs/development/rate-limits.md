@@ -127,7 +127,15 @@ for a few minutes ([#2383](https://github.com/getcommunityone/open-navigator/iss
 - **Where it sits:** innermost, inside the rate limiter, so cached answers still count against a client's limit, and CORS
   and gzip are worked out per request. Each worker process keeps its own copy.
 
-Data is at most five minutes behind the database, which only changes at the nightly publish.
+- **Kept until the data changes (#3532):** each worker asks the served data's version at most once a minute
+  (`api.data_version`: the sum of rows written to the served schemas' tables, from Postgres's `pg_stat_user_tables`,
+  about 17 ms). While it answers, an answer is kept for `API_RESPONSE_CACHE_VERSIONED_TTL_S` (6 hours), and every answer
+  is dropped the moment the version changes. If the version can't be read, answers keep the plain five minutes.
+  Browsers and CDNs can't see the version, so their header keeps `s-maxage=300`.
+
+A dbt rebuild or a publish shows on the site within a minute; between them, a worker answers from memory. Measured on
+14 Dec 2026 with 4 workers after `python -m hosting.warm_api`: 30 of 32 repeat calls to outcomes, `yoy` and timeline were
+hits in about 0.005 s, where a miss took 1.5 to 4.6 s.
 
 The test, `tests/test_api_response_cache_2383.py`, adds a probe route under `/api/topics` to the real app and puts it
 first in the route list. When a built frontend is present (`api/static/index.html`), the app's last route is the SPA
@@ -149,7 +157,8 @@ All are environment variables. `API_` is the web API; the MCP server reads the s
 | `API_IP_ALLOWLIST` | loopback | IPs/CIDRs never limited |
 | `API_TRUSTED_PROXIES` | loopback | peers whose `X-Forwarded-For` is believed |
 | `API_RESPONSE_CACHE_ENABLED` | `true` | turns the response cache off with `false` |
-| `API_RESPONSE_CACHE_TTL_S` | `300` | seconds a cached answer is kept |
+| `API_RESPONSE_CACHE_TTL_S` | `300` | seconds a cached answer is kept while the data version is unknown |
+| `API_RESPONSE_CACHE_VERSIONED_TTL_S` | `21600` | seconds a cached answer is kept while the data version is known (#3532) |
 | `API_RESPONSE_CACHE_MAX_MB` | `128` | memory for cached bodies, per worker |
 | `API_RESPONSE_CACHE_PREFIXES` | public data routes | comma separated path prefixes; replaces the built-in list |
 | `API_LOG_CLIENT_IP` | `masked` | `masked`, `full` or `off` |

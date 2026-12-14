@@ -24,6 +24,13 @@ Configuration from environment variables with a prefix (API_ for the web API):
   {P}_RESPONSE_CACHE_TTL_S      seconds an answer is kept (default 300)
   {P}_RESPONSE_CACHE_MAX_MB     total memory for stored bodies (default 128)
   {P}_RESPONSE_CACHE_PREFIXES   comma separated path prefixes (replaces the built-in list when set)
+  {P}_RESPONSE_CACHE_VERSIONED_TTL_S  seconds an answer is kept while a data version is known (default 21600)
+
+Data version (#3532). The app may pass `version`, an async callable returning a value that changes when the data does
+(for the web API, Postgres's write counters on the served tables). Each process asks it at most once a minute. While it
+answers, an answer is kept for the longer `versioned_ttl_s`, and the whole cache is dropped the moment the value changes,
+so a rebuild shows at once and nothing is re-read in between. While it fails or answers None, the plain `ttl_s` applies.
+The `Cache-Control` sent to browsers and CDNs keeps the plain `ttl_s`, since they can't see the version.
 """
 
 from __future__ import annotations
@@ -32,7 +39,7 @@ import asyncio
 import os
 import time
 from collections import OrderedDict
-from collections.abc import Awaitable, Callable, Iterable, MutableMapping
+from collections.abc import Awaitable, Callable, Hashable, Iterable, MutableMapping
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import parse_qsl, urlencode
@@ -56,6 +63,8 @@ class ResponseCacheConfig:
     max_bytes: int = 128 * 1024 * 1024
     enabled: bool = True
     max_entry_bytes: int = MAX_ENTRY_BYTES
+    versioned_ttl_s: float = 21600.0
+    version_check_s: float = 60.0
 
     @classmethod
     def from_env(
@@ -65,6 +74,7 @@ class ResponseCacheConfig:
         prefixes: Iterable[str],
         ttl_s: float = 300.0,
         max_mb: float = 128.0,
+        versioned_ttl_s: float = 21600.0,
     ) -> ResponseCacheConfig:
         env = lambda name, dflt: os.getenv(f"{prefix}_RESPONSE_CACHE_{name}", dflt)
         enabled = str(env("ENABLED", "true")).strip().lower() in _TRUE
@@ -82,6 +92,13 @@ class ResponseCacheConfig:
                 "response cache: bad {}_RESPONSE_CACHE_MAX_MB; using {}", prefix, max_mb
             )
             mb = max_mb
+        try:
+            vttl = float(env("VERSIONED_TTL_S", str(versioned_ttl_s)))
+        except ValueError:
+            logger.warning(
+                "response cache: bad {}_RESPONSE_CACHE_VERSIONED_TTL_S; using {}", prefix, versioned_ttl_s
+            )
+            vttl = versioned_ttl_s
         raw = os.getenv(f"{prefix}_RESPONSE_CACHE_PREFIXES")
         chosen = (
             tuple(p.strip() for p in raw.split(",") if p.strip())
@@ -93,6 +110,7 @@ class ResponseCacheConfig:
             ttl_s=max(0.0, ttl),
             max_bytes=max(0, int(mb * 1024 * 1024)),
             enabled=enabled and ttl > 0,
+            versioned_ttl_s=max(0.0, vttl),
         )
 
 
@@ -154,6 +172,13 @@ class ResponseCache:
         while self._bytes > self.max_bytes and self._data:
             self._drop(next(iter(self._data)))
 
+    def clear(self) -> int:
+        """Drop every answer; returns how many there were."""
+        n = len(self._data)
+        self._data.clear()
+        self._bytes = 0
+        return n
+
     def _drop(self, key: str) -> None:
         e = self._data.pop(key, None)
         if e is not None:
@@ -175,12 +200,41 @@ class ResponseCacheMiddleware:
         app: ASGIApp,
         config: ResponseCacheConfig,
         clock: Callable[[], float] = time.monotonic,
+        version: Callable[[], Awaitable[Hashable | None]] | None = None,
     ) -> None:
         self.app = app
         self.config = config
         self.cache = ResponseCache(config.max_bytes, clock)
         self.clock = clock
+        self.version = version
         self._inflight: dict[str, asyncio.Future[_Entry | None]] = {}
+        self._version: Hashable | None = None
+        self._version_known = False
+        self._version_checked: float | None = None
+
+    async def _check_version(self) -> None:
+        """#3532: ask the data version at most once per `version_check_s`; drop every answer when it changed."""
+        if self.version is None:
+            return
+        now = self.clock()
+        if self._version_checked is not None and now - self._version_checked < self.config.version_check_s:
+            return
+        self._version_checked = now  # set before the await, so concurrent requests ask only once
+        try:
+            v = await self.version()
+        except Exception as exc:  # noqa: BLE001 - a failed check must never fail a request
+            logger.warning("response cache: data version unavailable ({}); keeping answers {}s", exc, self.config.ttl_s)
+            v = None
+        if v is None:
+            # Entries already stored keep their expiry: on a failing database a stale answer beats a stampede.
+            self._version_known = False
+            return
+        if self._version_known and v != self._version:
+            logger.info("response cache: data changed; dropped {} answers", self.cache.clear())
+        self._version, self._version_known = v, True
+
+    def _ttl(self) -> float:
+        return self.config.versioned_ttl_s if self._version_known else self.config.ttl_s
 
     def _cacheable_request(self, scope: Scope) -> bool:
         if (
@@ -198,6 +252,7 @@ class ResponseCacheMiddleware:
         if not self._cacheable_request(scope):
             await self.app(scope, receive, send)
             return
+        await self._check_version()
         key = cache_key(scope)
         hit = self.cache.get(key)
         if hit is not None:
@@ -274,7 +329,7 @@ class ResponseCacheMiddleware:
             status=start["status"],
             headers=start["headers"],
             body=b"".join(chunks),
-            expires=self.clock() + self.config.ttl_s,
+            expires=self.clock() + self._ttl(),
         )
 
     async def _replay(self, entry: _Entry, send: Send, state: bytes) -> None:
