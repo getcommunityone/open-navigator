@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import SidesKpiRow from './SidesKpiRow'
 import MapMeetingKpis, { nationalKpis } from './MapMeetingKpis'
-import { sidesKpi } from './questionReads'
+import { sidesKpi, withQuestion } from './questionReads'
 import { readingColor } from './readingKey'
 
 // Test stand-ins, not warehouse figures.
@@ -99,5 +99,51 @@ describe('peopleSideLabel (#3481)', () => {
     expect(peopleSideLabel('Against the project')).toBe('against the project')
     expect(peopleSideLabel('Approve the permit')).toBe('approve the permit')
     expect(peopleSideLabel('for')).toBe('for')
+  })
+})
+
+describe('SidesKpiRow: the question and the bar (#3497)', () => {
+  const Q = 'Approve the proposed location for a homeless shelter?'
+  it('names the question on top and draws the two counts as a bar in the swatches\' colours', () => {
+    const html = renderToStaticMarkup(<SidesKpiRow sides={withQuestion(k({ sf: 5, sa: 1 }), Q)} />)
+    expect(html).toContain(`data-sides-question="" title="${Q}">${Q}<`)
+    expect(html.indexOf('data-sides-question')).toBeLessThan(html.indexOf('Residents who took a side in Testland'))
+    expect(html).toContain('data-sides-bar')
+    expect(html).toMatch(new RegExp(`width:83\\.3%;background:${readingColor('for', false, false)}`))
+    expect(html).toMatch(new RegExp(`width:16\\.7%;background:${readingColor('against', false, false)}`))
+    // the bar sits after the counts, so the swatches above it are its key
+    expect(html.indexOf('data-side="against"')).toBeLessThan(html.indexOf('data-sides-bar'))
+  })
+  it('no bar when no resident took a side, a count is missing, or nothing was read (no colour without data)', () => {
+    expect(renderToStaticMarkup(<SidesKpiRow sides={k({ sf: 0, sa: 0, f: 1, a: 0, b: 0 })} />)).not.toContain('data-sides-bar')
+    expect(renderToStaticMarkup(<SidesKpiRow sides={sidesKpi({ place: 'T', counts: { meetings_read: 9, public_for: 1 }, comparable: true, restrict: false })} />)).not.toContain('data-sides-bar')
+    expect(renderToStaticMarkup(<SidesKpiRow sides={k({ read: 0 })} />)).not.toContain('data-sides-bar')
+  })
+  it('one side only fills the bar with that side', () => {
+    const html = renderToStaticMarkup(<SidesKpiRow sides={k({ sf: 0, sa: 4 })} />)
+    expect(html).not.toContain('data-bar="for"')
+    expect(html).toMatch(/width:100\.0%/)
+  })
+  it('the no-side line keeps the question (#3400)', () => {
+    const html = renderToStaticMarkup(<SidesKpiRow sides={withQuestion(k({ sf: 0, sa: 0, f: 0, a: 0, b: 0 }), Q)} />)
+    expect(html).toContain('data-no-side=""')
+    expect(html).toContain('data-sides-question')
+    expect(html).not.toContain('data-sides-bar')
+  })
+  it('the votes and divergence rows keep their own heading: no question, no bar', () => {
+    const cells = { ...k()!, heading: 'Official votes in Testland', cells: [{ key: 'passed', value: 3, label: 'passed', color: '#000' }] }
+    expect(withQuestion(cells, Q)).toBe(cells)
+    const html = renderToStaticMarkup(<SidesKpiRow sides={{ ...cells, question: Q }} />)
+    expect(html).not.toContain('data-sides-question')
+    expect(html).not.toContain('data-sides-bar')
+  })
+  it('reads the lower-case label as a question', () => {
+    expect(withQuestion(k(), 'approve the proposed location for a homeless shelter')?.question).toBe('Approve the proposed location for a homeless shelter?')
+    expect(withQuestion(k(), Q)?.question).toBe(Q)
+  })
+  it('no question label leaves the row as it was', () => {
+    const row = k()
+    expect(withQuestion(row, null)).toBe(row)
+    expect(withQuestion(row, '  ')).toBe(row)
   })
 })

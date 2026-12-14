@@ -284,3 +284,29 @@ though the state and county shapes were in the browser a second or two before.
   (`api/ttl_cache.py`; concurrent callers share one run; errors are never kept; fields unchanged).
 - **Not done here.** On a drilled state the readings still wait for the national read, which only feeds the state's
   fallback colour; splitting that wait needs the drilled map to colour from the state's own read alone.
+
+## Decision (13 Dec 2026, #3497): the left column takes the best of two layouts
+
+Owner, 13 Dec 2026, with two layouts of the home page's left column side by side (a compact one, and one built of
+cards): "combine the best features of these sidebars at national and state level". The same components draw the national
+map's column and a drilled state's, so each change holds at both levels. Every row of the numbers card stays (#2630).
+
+- **The question on top.** The sides row (`SidesKpiRow`) starts with the question it counts, in plain words (the reads'
+  `question_label`, through `withQuestion` in `questionReads.ts`). "5 want it here" then says what "it" is. The Question
+  menu over the map still picks the question; this line only names it beside the counts.
+- **A bar of the two counts.** Under the two counts of residents (still the #3307 filter buttons), a thin bar shows them
+  as shares, in the map's own colours. The swatches on the counts are its key. It's drawn only when at least one resident
+  took a side and both counts are known, so there's no colour without data.
+  The bar is part of the counts row, not a chart of its own: it repeats the two numbers printed above it, it's hidden
+  from screen readers (the row's sentence says it), and the question line and the ⓘ say what it measures. So it doesn't
+  get a `ChartFrame` of its own.
+- **Kept behind the ⓘ.** The meetings for, against and both stay in "How this is counted" (owner, #3481). The card layout's
+  second "Meetings" bar repeated the sides in another unit, so it isn't added.
+- **So far beside What happens next.** In the left column (`HomeKpiRows` with `layout="grid"`), the two groups sit side
+  by side, So far on the left, each under its own heading with the scope ("So far · National"), split by a thin rule.
+  On the drilled map's card and on a phone they stack as before.
+- **Not tracked, in words.** A row whose source isn't built for the topic reads "No votes tracked yet" (and so on) with no
+  number (`kpiRowReading`). A row that's still loading, or a count the API doesn't serve, keeps "—".
+- **Left out.** The card layout's "Divided" badge (the map's key already names Divided), a separate "See the calendar"
+  link (the Coming up row already opens the calendar), and a passed/failed bar under State bills (the row already says
+  "662 state bills passed, 3,197 failed").

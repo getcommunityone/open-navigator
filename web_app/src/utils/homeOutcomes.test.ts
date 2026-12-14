@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { kpiRowReading, outcomeCardHref, rowIsLink, type OutcomeCard } from './homeOutcomes'
+import { kpiRowReading, NOT_TRACKED, outcomeCardHref, rowIsLink, type OutcomeCard } from './homeOutcomes'
 
 const AL = { stateCode: 'AL', city: null }
 
@@ -72,6 +72,13 @@ describe('kpiRowReading (#3481)', () => {
     expect(kpiRowReading(card({ key: 'news', eyebrow: 'News', value: 7 })).label).toBe('news stories')
     expect(kpiRowReading(card({ key: 'locations', eyebrow: 'Data center sites', value: 28 })).label).toBe('data center sites')
     expect(kpiRowReading(card({ key: 'ballot', eyebrow: 'Ballot measures ahead', value: 0 })).label).toBe('ballot measures ahead')
+  })
+  it('a row the topic has no source for says so in words, with no number; a row still loading keeps "—" (#3497)', () => {
+    expect(kpiRowReading(card({ value: null, line: NOT_TRACKED }))).toEqual({ num: '', label: 'No votes tracked yet' })
+    expect(kpiRowReading(card({ key: 'ballot-past', eyebrow: 'Past ballot measures', value: null, line: NOT_TRACKED }))).toEqual({ num: '', label: 'No past ballot measures tracked yet' })
+    expect(kpiRowReading(card({ value: null, line: 'Loading…' }))).toEqual({ num: '\u2014', label: 'votes' })
+    // a real 0 stays a number even if the words say not tracked
+    expect(kpiRowReading(card({ value: 0, line: NOT_TRACKED })).num).toBe('0')
   })
   it('past bills say how many passed and failed in one phrase', () => {
     expect(kpiRowReading(card({ key: 'bills-past', eyebrow: 'State bills passed \u00b7 failed', value: 5, passed: 3, failed: 2 }))).toEqual({ num: '3', label: 'state bills passed, 2 failed' })

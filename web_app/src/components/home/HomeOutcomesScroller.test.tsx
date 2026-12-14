@@ -181,6 +181,15 @@ describe('HomeKpiRows (the drilled map card)', () => {
     expect(grid).toContain('class="home-kpi-rows is-grid"')
     for (const e of ['Coming up', 'Votes', 'State bills', 'Ballot measures', 'News', 'Data center sites']) expect(grid).toContain(e)
     expect(draw()).toContain('class="home-kpi-rows"')
+    // #3497: So far and What happens next are two columns, each under its own heading with the scope.
+    const past = grid.indexOf('data-kpi-group-col="past"')
+    const next = grid.indexOf('data-kpi-group-col="next"')
+    expect(past).toBeGreaterThan(-1)
+    expect(next).toBeGreaterThan(past)
+    expect(grid.slice(past, next)).toContain('So far · Alabama')
+    expect(grid.slice(next)).toContain('What happens next · Alabama')
+    expect(grid.slice(next)).toContain('data-kpi-eyebrow="Coming up"')
+    expect(grid.slice(past, next)).not.toContain('data-kpi-eyebrow="Coming up"')
   })
 })
 

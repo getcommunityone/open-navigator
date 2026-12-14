@@ -26,11 +26,27 @@ export interface OutcomeCard {
 
 const plural = (n: number | null | undefined, one: string, many: string) => (n === 1 ? one : many)
 
+/** #2633: a card whose source was never built for the topic says so; it never prints 0, which would read as a fact. */
+export const NOT_TRACKED = 'Not tracked for this topic yet.'
+
+/** #3497: the words a row reads when the topic has no source for it ("No votes tracked yet"), never a bare "—". */
+const NOT_TRACKED_ROW: Record<string, string> = {
+  upcoming: 'No upcoming meetings tracked yet',
+  votes: 'No votes tracked yet',
+  bills: 'No pending state bills tracked yet',
+  'bills-past': 'No state bill results tracked yet',
+  ballot: 'No ballot measures ahead tracked yet',
+  'ballot-past': 'No past ballot measures tracked yet',
+  news: 'No news stories tracked yet',
+}
+
 /**
  * #3481: the compact row's number and the phrase after it, so the two read together: "36 votes", "1 state bill pending",
  * "3 state bills passed, 2 failed". A row still loading or unavailable keeps "—" and the plural words.
  */
 export function kpiRowReading(c: OutcomeCard): { num: string; label: string } {
+  // #3497: a row the topic has no source for says so in words, with no number ("No votes tracked yet").
+  if (c.line === NOT_TRACKED && c.value == null) return { num: '', label: NOT_TRACKED_ROW[c.key] ?? `No ${c.eyebrow.toLowerCase()} tracked yet` }
   const n = c.value
   const num = n == null ? '\u2014' : n.toLocaleString('en-US')
   switch (c.key) {
