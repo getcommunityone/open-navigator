@@ -21,7 +21,7 @@ that meeting. The 403 / second-429 stop rule and the batch's quota and missing-k
 mocked httpx transports and cover each behaviour. Verdict: approve-with-nits.
 
 ## Scope of Change
-- Files changed: 4 (+~540 / -41), plus this review file
+- Files changed: 4 (+494 / -41), plus this review file
 - Areas touched: packages (llm), web_docs
 - Commits: 8b16c0045 fix(llm): retry archive.org 5xx, download video files before extracting audio, and keep the batch going; 9b832ef72 docs(pr-3554): auto-write rubric review (CI bot); this review commit
 - Range reviewed: `8b688c2de..HEAD`
