@@ -19,6 +19,7 @@ import {
   spokePassages,
   spokeQuotes,
   spokeStateQuotes,
+  spokeWithin,
   sidesFirstQuotes,
   withSpokeControl,
   writeSpoke,
@@ -237,5 +238,30 @@ describe('sidesFirstQuotes (#3524)', () => {
     expect(sidesFirstQuotes(null, base)).toBe(base)
     expect(sidesFirstQuotes({ ...states, sides_comparable: false }, base)).toBe(base)
     expect(sidesFirstQuotes({ ...states, area_level: 'county' }, base)).toBe(base)
+  })
+})
+
+// #3530: a side nobody here spoke on (carried in the URL from another topic) is not applied, so the map is never blank.
+describe('spokeWithin', () => {
+  const healthLike = resp({ area_level: 'state', areas: [area('MA', { public_for: 1, public_speakers_for: 2 }), area('AL', { meetings_read: 21 })] })
+  it('drops a side nobody spoke on, keeps one somebody did', () => {
+    expect(spokeWithin('against', healthLike)).toBeNull()
+    expect(spokeWithin('for', healthLike)).toBe('for')
+  })
+  it('keeps the side as asked while the reads are loading, and stays off when none was asked', () => {
+    expect(spokeWithin('against', null)).toBe('against')
+    expect(spokeWithin(null, healthLike)).toBeNull()
+  })
+  it('says so on the summary line with a clear button, and draws no filter chip', () => {
+    const html = renderToStaticMarkup(<ReadsSummary text="t" basis="b" spoke={null} unmatched="against" onSpoke={() => {}} />)
+    expect(html).toContain('data-spoke-unmatched="against"')
+    expect(html).toContain('No one here spoke against it, so the map shows everyone')
+    expect(html).toContain('aria-label="Clear the filter"')
+    expect(html).not.toContain('data-spoke-filter')
+  })
+  it('shows no note where the filter matched', () => {
+    const html = renderToStaticMarkup(<ReadsSummary text="t" basis="b" spoke="against" unmatched={null} onSpoke={() => {}} />)
+    expect(html).not.toContain('data-spoke-unmatched')
+    expect(html).toContain('data-spoke-filter="against"')
   })
 })
