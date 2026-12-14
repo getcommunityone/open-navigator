@@ -5,7 +5,7 @@ title: "perf(api): cache every public route that is safe until the next publish"
 author: jcbowyer
 reviewed_at: 2026-12-14
 reviewer: github-actions
-head_sha: df908bc448ed4f16c839ca5c1ee1046ad227e8c7
+head_sha: 464afca6cc8be4fed31083e1f0e809a831dc5b2c
 verdict: approve
 ---
 
@@ -21,12 +21,13 @@ Automated review (#648) for PR #3548 on `perf/3540-cache-allowlist`. Heuristic r
 - `api/main.py`
 - `packages/core-lib/src/core_lib/http/response_cache.py`
 - `packages/core-lib/tests/test_response_cache.py`
+- `pull_requests/pr-3548-review.md`
 - `tests/test_response_cache_allowlist_3540.py`
 - `web_docs/docs/development/rate-limits.md`
 
 ## CI Status
 
-See the PR checks on `df908bc448ed`.
+See the PR checks on `464afca6cc8b`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
