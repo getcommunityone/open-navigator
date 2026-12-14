@@ -561,19 +561,39 @@ def parse_original_uri(uri: str) -> tuple[str, dict[str, list[str]]]:
     return path or "/", parse_qs(qs)
 
 
-async def render_spa_page(index_file: Path, path: str, query: Mapping[str, Any]) -> str:
+@dataclass(frozen=True)
+class RenderedPage:
+    html: str
+    # True when the page's own meta couldn't be read (the warehouse didn't answer in time) and the shell carries the
+    # default meta instead. A proxy must not keep such a shell long (#3541).
+    degraded: bool = False
+
+
+async def render_spa(
+    index_file: Path, path: str, query: Mapping[str, Any]
+) -> RenderedPage:
     """The built ``index.html`` for ``path``, with its own meta. Story pages read the live-story catalog; a meeting,
     committee, decision or bill page reads its own record (``api.seo_detail``, #2206)."""
     from api import seo_detail  # imports this module
 
-    stories = await load_stories() if _norm_path(path).startswith("/stories/") else None
+    norm = _norm_path(path)
+    is_story = norm.startswith("/stories/")
+    stories = await load_stories() if is_story else None
     meta = route_meta(path, query, stories)
-    detail = await seo_detail.detail_meta(_norm_path(path))
+    detail = await seo_detail.detail_meta(norm)
     if detail is not None:
         meta = detail
+    degraded = (is_story and stories is None) or (
+        detail is None and seo_detail.is_detail_path(norm)
+    )
     qs = urlencode(query, doseq=True)
     meta.rendered_for = path + (f"?{qs}" if qs else "")
-    return render_index(read_index(index_file), meta)
+    return RenderedPage(render_index(read_index(index_file), meta), degraded)
+
+
+async def render_spa_page(index_file: Path, path: str, query: Mapping[str, Any]) -> str:
+    """``render_spa``'s HTML only."""
+    return (await render_spa(index_file, path, query)).html
 
 
 # ---------------------------------------------------------------------------
@@ -649,7 +669,9 @@ def build_urlset(urls: list[SitemapUrl]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def build_sitemap_index(app_lastmod: date | None, detail_paths: Iterable[str] = ()) -> str:
+def build_sitemap_index(
+    app_lastmod: date | None, detail_paths: Iterable[str] = ()
+) -> str:
     """The sitemap index: the app's sitemap, the detail sitemaps (``/sitemap-meetings-1.xml`` …, #2206) and the docs'."""
     base = site_url()
     entries = [
