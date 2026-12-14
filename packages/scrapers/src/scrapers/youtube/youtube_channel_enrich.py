@@ -25,10 +25,11 @@ from typing import Any, Sequence
 from urllib.parse import urlparse
 
 import requests
+from core_lib.http import USER_AGENT as SHARED_USER_AGENT
 
 logger = logging.getLogger(__name__)
 
-_USER_AGENT = "OpenNavigatorJurisdictionPilot/1.0"
+_USER_AGENT = SHARED_USER_AGENT  # the one open-navigator identity (#3561)
 _TIMEOUT_S = 15
 
 # Title-match keywords. Tuned for municipal government channels — official channels

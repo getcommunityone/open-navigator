@@ -18,6 +18,7 @@ from urllib.parse import unquote
 import requests
 
 from scrapers.youtube.vpn_guard import require_vpn_for_url
+from core_lib.http import USER_AGENT as SHARED_USER_AGENT
 
 _CHANNEL_ID_RE = re.compile(r"/channel/((?:UC)[A-Za-z0-9_-]{20,})", re.I)
 _HANDLE_RE = re.compile(r"youtube\.com/@([^/?#]+)", re.I)
@@ -167,7 +168,7 @@ def fetch_youtube_channel_videos_page(
     sess = session or requests.Session()
     sess.headers.setdefault(
         "User-Agent",
-        "Mozilla/5.0 (compatible; OpenNavigatorJurisdictionPilot/1.0)",
+        SHARED_USER_AGENT,
     )
     sess.headers.setdefault("Accept-Language", "en-US,en;q=0.9")
     cookie_header = _cookie_header(cookies_file)
@@ -201,7 +202,7 @@ def fetch_latest_upload_date_from_rss(
     sess = session or requests.Session()
     sess.headers.setdefault(
         "User-Agent",
-        "Mozilla/5.0 (compatible; OpenNavigatorJurisdictionPilot/1.0)",
+        SHARED_USER_AGENT,
     )
     url = f"https://www.youtube.com/feeds/videos.xml?channel_id={cid}"
     require_vpn_for_url(url)  # YouTube only through the VPN (#488)
@@ -253,7 +254,7 @@ def fetch_youtube_channel_page(
     sess = session or requests.Session()
     sess.headers.setdefault(
         "User-Agent",
-        "Mozilla/5.0 (compatible; OpenNavigatorJurisdictionPilot/1.0)",
+        SHARED_USER_AGENT,
     )
     sess.headers.setdefault("Accept-Language", "en-US,en;q=0.9")
     cookie_header = _cookie_header(cookies_file)

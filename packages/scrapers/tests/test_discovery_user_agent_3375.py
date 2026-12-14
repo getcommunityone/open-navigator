@@ -49,9 +49,11 @@ def _browser_session() -> requests.Session:
 
 
 def test_exported_constant_identifies_as_open_navigator() -> None:
+    from core_lib.http import USER_AGENT
+
     ua = http_fetch.USER_AGENT
-    assert "open-navigator" in ua
-    assert "github.com/getcommunityone/open-navigator" in ua  # a contact URL, like scrapers.suiteone.portal
+    assert ua == USER_AGENT  # the shared short form with the About page as contact (#3561)
+    assert "open-navigator" in ua and "communityone.com/about" in ua
     assert "Mozilla" not in ua and "Chrome" not in ua
     assert not hasattr(http_fetch, "BROWSER_USER_AGENT")
 

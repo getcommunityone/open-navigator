@@ -26,12 +26,12 @@ from typing import Any, Self
 from urllib.parse import parse_qs, urlparse
 
 import httpx
+from core_lib.http import USER_AGENT  # the one open-navigator identity (#3561)
 from loguru import logger
 
 API_BASE = "https://api.openpublica.com/v1"
 SITE_BASE = "https://www.openpublica.com"
 DATA_SOURCE = "Open Publica"
-USER_AGENT = "open-navigator (civic research; https://github.com/getcommunityone/open-navigator)"
 
 GOVERNMENT_PAGE_SIZE = 50  # API max for /v1/governments
 MEETING_PAGE_SIZE = 100  # API max for offset pages of /v1/meetings

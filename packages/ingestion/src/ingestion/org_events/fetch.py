@@ -15,13 +15,11 @@ from typing import Callable, Optional
 from urllib.parse import urljoin, urlsplit
 
 import httpx
+from core_lib.http import USER_AGENT  # the one open-navigator identity (#3561)
 from loguru import logger
 
 ROBOT_NAME = "open-navigator"
-USER_AGENT = (
-    "open-navigator/0.1 (nonprofit public events reader; "
-    "+https://github.com/getcommunityone/open-navigator)"
-)
+
 _CHALLENGE_RE = re.compile(
     r"(cf-browser-verification|challenge-platform|Just a moment\.\.\.|captcha|Attention Required!)", re.I
 )

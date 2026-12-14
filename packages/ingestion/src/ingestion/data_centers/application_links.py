@@ -27,10 +27,10 @@ from typing import Literal
 from urllib.parse import urljoin, urlparse
 
 import httpx
+from core_lib.http import USER_AGENT  # the one open-navigator identity (#3561)
 
 STALE_AFTER_DAYS = 30
 TIMEOUT_SECONDS = 10.0
-USER_AGENT = "OpenNavigatorLinkCheck/1.0 (+https://www.communityone.com)"
 
 LinkStatus = Literal["live", "dead", "error"]
 

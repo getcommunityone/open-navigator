@@ -22,6 +22,7 @@ import urllib.request
 import uuid
 from dataclasses import dataclass
 
+from core_lib.http import USER_AGENT  # the one open-navigator identity (#3561)
 from loguru import logger
 
 CENSUS_BATCH_URL = (
@@ -31,7 +32,6 @@ BENCHMARK = "Public_AR_Current"
 RETURNTYPE = "locations"
 # Census documents a 10,000-record-per-request ceiling.
 MAX_BATCH = 10_000
-USER_AGENT = "OpenNavigator-PolicyAnalysis/1.0 (civic-meeting-research)"
 
 
 @dataclass(frozen=True)

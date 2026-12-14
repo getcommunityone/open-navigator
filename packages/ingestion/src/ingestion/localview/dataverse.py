@@ -44,10 +44,11 @@ from sqlalchemy.engine import Engine
 from ingestion.localview.events import infer_jurisdiction_type
 from ingestion.openpublica.load import c_drive_free_gb
 from ingestion.pgutil import get_engine
+from core_lib.http import USER_AGENT  # the one open-navigator identity (#3561)
 
 DOI = "doi:10.7910/DVN/NJTBEM"
 API = "https://dataverse.harvard.edu/api"
-USER_AGENT = "open-navigator (civic meeting research; https://www.communityone.com)"
+
 CACHE_DIR = Path(__file__).resolve().parents[5] / "data" / "cache" / "localview" / "dataverse_v27"
 NO_TRANSCRIPT = "<No transcript available>"
 MIN_CHARS = 100

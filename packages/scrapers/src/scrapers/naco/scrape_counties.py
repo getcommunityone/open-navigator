@@ -38,6 +38,7 @@ import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
+from core_lib.http import USER_AGENT as SHARED_USER_AGENT
 
 _ROOT = Path(__file__).resolve().parent.parent.parent.parent
 _VENV_REEXEC = "_OPEN_NAVIGATOR_NACO_VENV_REEXEC"
@@ -106,7 +107,7 @@ ALL_STATES = [
 DEFAULT_STATES = ["AL", "GA", "IN", "MA", "MT", "WA", "WI"]
 
 NACO_HEADERS = {
-    "User-Agent": "OpenNavigator/1.0 (Civic Research; https://github.com/getcommunityone/open-navigator)",
+    "User-Agent": SHARED_USER_AGENT,
     "Accept": "application/json, text/html, */*",
     "Referer": "https://ce.naco.org/",
 }

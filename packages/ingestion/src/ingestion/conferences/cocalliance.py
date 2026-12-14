@@ -23,11 +23,12 @@ import uuid
 from typing import Any
 
 import httpx
+from core_lib.http import USER_AGENT  # the one open-navigator identity (#3561)
 from loguru import logger
 from sqlalchemy import text
 
 SOURCE_URL = "https://cocalliance.org/conferences/"
-USER_AGENT = "open-navigator (civic data; +https://www.communityone.com)"
+
 TABLE = "bronze.bronze_conference_cocalliance"
 
 DDL = f"""

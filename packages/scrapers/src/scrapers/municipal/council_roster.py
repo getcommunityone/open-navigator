@@ -39,9 +39,10 @@ from html.parser import HTMLParser
 from typing import Optional
 from urllib.parse import urljoin
 
+from core_lib.http import USER_AGENT as SHARED_USER_AGENT
 from loguru import logger
 
-DEFAULT_USER_AGENT = "OpenNavigator-MunicipalScraper/1.0 (civic-research)"
+DEFAULT_USER_AGENT = SHARED_USER_AGENT  # the one open-navigator identity (#3561)
 
 
 # ---------------------------------------------------------------------------

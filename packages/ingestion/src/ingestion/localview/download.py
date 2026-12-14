@@ -17,10 +17,11 @@ import httpx
 from loguru import logger
 
 from core_lib.paths import repo_root
+from core_lib.http import USER_AGENT as SHARED_USER_AGENT
 
 DOI = "doi:10.7910/DVN/NJTBEM"
 BASE = "https://dataverse.harvard.edu"
-UA = "open-navigator (+https://www.communityone.com)"
+UA = SHARED_USER_AGENT  # the one open-navigator identity (#3561)
 
 
 def list_files(client: httpx.Client) -> list[dict]:

@@ -32,15 +32,14 @@ import os
 from datetime import UTC, datetime
 from pathlib import Path
 
+from core_lib.http import USER_AGENT  # the one open-navigator identity (#3561)
 from loguru import logger
 
 FEED_URL = "https://data.dontgetflocked.com/cameras.geojson.gz"
 CACHE_DIR = Path("data/cache/deflock")
 CACHE_FILE = "cameras.geojson"
 TABLE = "bronze.bronze_deflock_alpr_camera"
-USER_AGENT = (
-    "open-navigator (civic data; https://github.com/getcommunityone/open-navigator)"
-)
+
 OSM_TYPES = ("node", "way", "relation")
 
 

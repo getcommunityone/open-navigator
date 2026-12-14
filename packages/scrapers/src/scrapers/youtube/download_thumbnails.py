@@ -56,6 +56,7 @@ from loguru import logger
 from psycopg2.extras import execute_values
 
 from scrapers.youtube.vpn_guard import exit_if_vpn_off, require_vpn, require_vpn_for_url
+from core_lib.http import USER_AGENT as SHARED_USER_AGENT
 
 # Cross-package helpers live under the repo root (core_lib / llm / scripts).
 _REPO_ROOT = Path(__file__).resolve().parents[5]
@@ -287,7 +288,7 @@ async def _run(
         timeout=httpx.Timeout(20.0),
         limits=limits,
         follow_redirects=True,
-        headers={"User-Agent": "open-navigator-thumbnail-fetch/1.0"},
+        headers={"User-Agent": SHARED_USER_AGENT},
     ) as client:
         tasks = [
             _download_one(client, sem, v, quality, fallback, stats, misslog)

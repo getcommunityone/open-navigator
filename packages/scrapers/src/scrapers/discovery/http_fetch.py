@@ -6,12 +6,12 @@ import asyncio
 from typing import Optional
 
 import requests
-from core_lib.http import default_user_agent
+from core_lib.http import USER_AGENT
 
 from scrapers.discovery.browser_block import BLOCKED_PREFIX, blocked_reason
 
-# AGENTS.md, "Scraping": discovery identifies as open-navigator with a contact URL, never as a browser (#3375).
-USER_AGENT = default_user_agent()
+# AGENTS.md, "Scraping": discovery identifies as open-navigator, never as a browser (#3375). The shared short form
+# (#3561): a web address in the User-Agent gets it refused by some government firewalls.
 
 
 def bot_wall_reason(html: str, status_code: int) -> Optional[str]:

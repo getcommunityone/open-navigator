@@ -34,6 +34,7 @@ import time
 from datetime import UTC, datetime
 from pathlib import Path
 
+from core_lib.http import USER_AGENT  # the one open-navigator identity (#3561)
 from loguru import logger
 
 SITE = "https://www.homelessshelterdirectory.org"
@@ -41,9 +42,7 @@ LISTINGS_URL = f"{SITE}/get_listings_data.php"
 CACHE_DIR = Path("data/cache/shelters")
 PROGRESS_FILE = "directory_progress.json"
 TABLE = "bronze.bronze_shelter_directory_listing"
-USER_AGENT = (
-    "open-navigator (civic data; https://github.com/getcommunityone/open-navigator)"
-)
+
 CHUNK = 10
 DEFAULT_END = 25_000
 # Stop once this many ids in a row come back empty, past the highest id seen.

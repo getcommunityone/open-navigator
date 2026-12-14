@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+from core_lib.http import USER_AGENT  # the one open-navigator identity (#3561)
 from loguru import logger
 from sqlalchemy import text
 
@@ -34,7 +35,7 @@ from ..pgutil import get_engine
 
 DATASET_ID = "swc5-untb"
 RELEASE = "places-2025"
-USER_AGENT = "open-navigator (civic data research; https://github.com/getcommunityone/open-navigator)"
+
 CACHE_DIR = Path("data/cache/surveys/cdc/places_county_2025")
 TABLE = "bronze.bronze_cdc_places_county"
 DEFAULT_MEASURE = "ACCESS2"

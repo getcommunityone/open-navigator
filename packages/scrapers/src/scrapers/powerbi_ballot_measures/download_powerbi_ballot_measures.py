@@ -40,6 +40,7 @@ from typing import Any
 from loguru import logger
 
 from core_lib.paths import repo_root
+from core_lib.http import USER_AGENT  # the one open-navigator identity (#3561)
 
 try:
     from playwright.async_api import async_playwright
@@ -52,8 +53,6 @@ DEFAULT_URL = (
     "https://app.powerbi.com/view?r="
     "eyJrIjoiYjEwNDI2NTctZDFkMy00ZGM4LWFkMTItNTcwYTdkZmMxMGIxIiwidCI6IjM4MmZiOGIwLTRkYzMtNDEwNy04MGJkLTM1OTViMjQzMmZhZSIsImMiOjZ9"
 )
-# AGENTS.md "Scraping" (#3455): a headless browser is allowed when its user agent names open-navigator.
-USER_AGENT = "OpenNavigatorBallotReader/1.0 (open-navigator)"
 _ROOT = repo_root(__file__)
 CACHE_DIR = _ROOT / "data" / "cache" / "ncls"
 RAW_DIR = CACHE_DIR / "raw"

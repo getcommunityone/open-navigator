@@ -20,6 +20,13 @@ from scrapers.discovery.meeting_source_fingerprints import (
     merge_sources,
 )
 
+
+@pytest.fixture(autouse=True)
+def _no_home_line(monkeypatch):
+    """No test here reaches the real home line; the retry itself is tested in test_survey_home_line_retry_3561.py."""
+    monkeypatch.setattr(sms, "home_line_available", lambda: False)
+
+
 HOMEPAGE = """
 <html><head>
 <script src="https://www.youtube.com/iframe_api"></script>
@@ -793,9 +800,14 @@ def test_progress_line_reports_rate_and_eta():
 
 
 def test_user_agent_says_who_we_are_not_a_browser():
-    """AGENTS.md, Scraping: identify as open-navigator, never a spoofed browser identity (#3048)."""
+    """AGENTS.md, Scraping: identify as open-navigator, never a spoofed browser identity (#3048), in the shared short
+    form with no web address scheme (#3561)."""
+    from core_lib.http import USER_AGENT
+
+    assert sms.USER_AGENT == USER_AGENT
     assert sms.USER_AGENT.startswith("open-navigator")
     assert "Mozilla" not in sms.USER_AGENT and "Chrome" not in sms.USER_AGENT
+    assert "http" not in sms.USER_AGENT and "+" not in sms.USER_AGENT
 
 
 def test_vendor_probe_fails_fast_with_no_direct_retry(monkeypatch):

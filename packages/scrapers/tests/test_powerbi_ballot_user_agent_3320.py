@@ -11,15 +11,16 @@ def _tree() -> ast.Module:
 
 
 def test_user_agent_names_open_navigator():
-    consts = {
-        t.id: n.value.value
-        for n in _tree().body
-        if isinstance(n, ast.Assign) and isinstance(n.value, ast.Constant)
-        for t in n.targets
-        if isinstance(t, ast.Name)
-    }
-    assert "open-navigator" in consts["USER_AGENT"]
-    assert "Mozilla" not in consts["USER_AGENT"]
+    """The module sends the shared open-navigator identity (#3561)."""
+    imports = [
+        n for n in _tree().body
+        if isinstance(n, ast.ImportFrom) and n.module == "core_lib.http"
+        and any(a.name == "USER_AGENT" and a.asname is None for a in n.names)
+    ]
+    assert imports, "USER_AGENT must come from core_lib.http"
+    from core_lib.http import USER_AGENT
+
+    assert "open-navigator" in USER_AGENT and "Mozilla" not in USER_AGENT
 
 
 def test_browser_context_uses_the_user_agent():

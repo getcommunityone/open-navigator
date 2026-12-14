@@ -25,6 +25,7 @@ from bs4 import BeautifulSoup
 from loguru import logger
 
 from scrapers.net.direct import get_with_direct_fallback
+from core_lib.http import USER_AGENT as SHARED_USER_AGENT
 
 # Leading "2:30 p.m. " / "10 a.m. " style time prefix on a meeting title; stripped
 # to recover a clean body name ("Finance Committee") while the full title is kept.
@@ -187,12 +188,7 @@ def fetch_listing(portal_url: str, *, timeout: float = 30.0) -> str:
     Raises :class:`PortalMovedError` when the portal redirects off its host.
     """
     logger.info("Fetching SuiteOne listing: {}", portal_url)
-    headers = {
-        "User-Agent": (
-            "Mozilla/5.0 (compatible; open-navigator/1.0; civic-data; "
-            "+https://github.com/open-navigator)"
-        )
-    }
+    headers = {"User-Agent": SHARED_USER_AGENT}
     with httpx.Client(follow_redirects=True, timeout=timeout, headers=headers) as client:
         resp = get_with_direct_fallback(client, portal_url)
         ensure_same_host(resp, portal_url)
@@ -288,12 +284,7 @@ def scrape_portal_history(
     and de-dupes by document URL. ``since_year`` keeps only documents whose real
     meeting date falls in that year or later (undated rows are dropped when set).
     """
-    headers = {
-        "User-Agent": (
-            "Mozilla/5.0 (compatible; open-navigator/1.0; civic-data; "
-            "+https://github.com/open-navigator)"
-        )
-    }
+    headers = {"User-Agent": SHARED_USER_AGENT}
     by_url: dict[str, MeetingDoc] = {}
     with httpx.Client(
         follow_redirects=True, timeout=timeout, headers=headers

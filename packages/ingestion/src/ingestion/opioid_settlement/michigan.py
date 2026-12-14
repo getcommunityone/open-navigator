@@ -26,6 +26,7 @@ import zipfile
 from typing import Any
 
 import httpx
+from core_lib.http import USER_AGENT  # the one open-navigator identity (#3561)
 from loguru import logger
 from sqlalchemy import text
 
@@ -37,7 +38,7 @@ FILE_URL = (
     "Opioid-Dashboard-FY22-FY23-and-FY24-63024.xlsx"
 )
 REPORTED_AS_OF = "2024-06-30"
-USER_AGENT = "open-navigator"
+
 DATA_SOURCE = "Michigan DHHS Opioid Settlement dashboard workbook (FY22-FY24)"
 TABLE = "bronze.bronze_opioid_settlement_spending"
 NS = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}

@@ -18,6 +18,8 @@ from tenacity import (
     wait_random,
 )
 
+from .user_agent import USER_AGENT
+
 
 @dataclass
 class HttpClientConfig:
@@ -71,10 +73,13 @@ class BaseAsyncClient:
             self._limiter = None
 
     async def __aenter__(self) -> "BaseAsyncClient":
+        # The shared open-navigator identity unless the source sets its own (#3561); never httpx's default.
+        headers = httpx.Headers({"User-Agent": USER_AGENT})
+        headers.update(dict(self._cfg.default_headers))
         self._client = httpx.AsyncClient(
             base_url=self._cfg.base_url,
             timeout=self._cfg.timeout_s,
-            headers=dict(self._cfg.default_headers),
+            headers=headers,
             follow_redirects=True,
             http2=True,
         )

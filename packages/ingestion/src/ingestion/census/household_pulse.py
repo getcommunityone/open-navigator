@@ -43,8 +43,8 @@ from sqlalchemy import text
 from ..pgutil import get_engine
 from .government_units import _M, _shared_strings, sheet_paths
 import xml.etree.ElementTree as ET
+from core_lib.http import USER_AGENT  # the one open-navigator identity (#3561)
 
-USER_AGENT = "open-navigator (civic data research; https://github.com/getcommunityone/open-navigator)"
 CACHE_DIR = Path("data/cache/surveys/census/hps_phase42_cycle09")
 TABLE = "bronze.bronze_census_pulse_state"
 BASE = "https://www2.census.gov/programs-surveys/demo/tables/hhp/2024/cycle09"
