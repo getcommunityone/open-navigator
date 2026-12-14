@@ -46,9 +46,10 @@ owner's exception for this scope. It does not widen the rule anywhere else.
 - **Back off, then stop:** a 403, a 429 or a YouTube bot check doubles the pause; three in a row stop the
   run (exit code 3). Never retry harder.
 - **No rotating proxies, no Webshare,** no identity spoofing beyond what yt-dlp needs to work (its
-  default client headers, the existing `youtube_cookies.txt` if it already exists, the EJS solver). No
-  new accounts or new cookies. The cookies file is a signed-in YouTube session, so using it is part of
-  the exception the owner accepted ("use the repo's existing cookies file only if it already exists").
+  default client headers, `youtube_cookies.txt`, the EJS solver). The cookies file is a signed-in
+  YouTube session. Since 2026-12-13 a person may refresh it when it goes stale, under the rule in
+  AGENTS.md ("YouTube sign-in cookies", [#3483](https://github.com/getcommunityone/open-navigator/issues/3483));
+  this replaces the earlier limit of "the existing cookies file only, no new cookies".
   yt-dlp sends its default browser-style headers; the EJS solver is fetched from GitHub at run time. YouTube is reached only through the VPN guard
   ([#488](https://github.com/getcommunityone/open-navigator/issues/488)).
 - **Audio only,** re-encoded to 64 kbps Opus (about 28 MB per hour).
