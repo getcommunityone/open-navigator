@@ -74,9 +74,11 @@ class Pair:
 
 
 # #3463: a meeting Google can point to a recording of is one we can read. The link is the recording, not a news story.
+# #3510 (owner, 2026-12-13): a video on the government's own Facebook page is an official recording too.
 RECORDING_RULE = (
     "Only meetings with a public video recording; the link is the recording (YouTube, Granicus, CivicClerk, Legistar, "
-    "Swagit or the government's own video page), not news or social media."
+    "Swagit, the government's own video page, or a video on the government's own Facebook page), not news or a "
+    "resident's, campaign or advocacy post."
 )
 
 

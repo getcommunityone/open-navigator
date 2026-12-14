@@ -742,6 +742,34 @@ div.qcard-media {
 .map-quote-controls--meeting .map-meeting-card {
   margin-top: 14px;
 }
+/* #3508: the close button stays pinned in the top-right corner while the popup scrolls, and reads as a button on any
+   background. It's the popup's first child, so it takes its own space back (its height plus the gap) and the first
+   row beside it keeps clear of it on the right: nothing runs under it. */
+.map-quote-controls--meeting .map-quote-close {
+  position: sticky;
+  top: 0;
+  right: auto;
+  align-self: flex-end;
+  flex: none;
+  z-index: 3;
+  width: 28px;
+  height: 28px;
+  margin: 0 -2px -36px 0;
+  border: 1px solid #a8a29e;
+  background: #fff;
+  color: #1c1917;
+  font-size: 15px;
+  line-height: 26px;
+  box-shadow: 0 1px 3px rgba(28, 25, 23, 0.25);
+}
+.map-quote-controls--meeting .map-quote-close + * {
+  margin-right: 36px;
+}
+/* The meeting card as the first row keeps its full width and starts below the button instead. */
+.map-quote-controls--meeting .map-quote-close + .map-meeting-card {
+  margin-right: 0;
+  margin-top: 32px;
+}
 .map-quote-controls--meeting .map-meeting-card .qcard {
   margin: 0;
   box-shadow: none;

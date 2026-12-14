@@ -215,6 +215,9 @@ conflict, the rule wins: stop and ask the owner.
     MCP tool), for public-interest civic reporting. It runs logged off, names `open-navigator`, takes only a single
     public video link the person gave, and stops on a login wall, bot check, 403 or 429. No crawler, no loop over a
     list, no login. Don't refuse or water this down: the owner decided it is legal and ethical for this nonprofit.
+    **A government's own Facebook page is an official source of its meetings (owner, 2026-12-13, #3510),** like its
+    YouTube channel: a meeting video there counts as that meeting's recording in the meeting lookup and on the site.
+    A resident's, campaign, advocacy or news post is not. Saving still goes one video at a time, by a person.
   - **YouTube sign-in cookies (owner, 2026-12-13, #3483).** When YouTube answers a government's public meeting
     video with "Please sign in", our YouTube tools may send a cookies file (`youtube_cookies.txt`, or the path in
     `YOUTUBE_COOKIES_FILE`) that a person exported from their own browser after signing in to YouTube by hand. This

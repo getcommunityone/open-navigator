@@ -13,6 +13,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
 
+from ingestion.manual_recording.facebook import NotOneVideo, check_video_url
 from ingestion.meeting_lookup.parser import Mention
 
 DAY_WINDOW = 3
@@ -182,8 +183,32 @@ _RECORDING_HOSTS = re.compile(
 )
 
 
+# #3510: the numeric id in a Facebook video link (/videos/<id>, /<page>/videos/<slug>/<id>, /reel/<id>, ?v=<id>).
+_FACEBOOK_ID = re.compile(r"/(?:videos/(?:[^/?#]+/)?|reel/)(\d+)|[?&]v=(\d+)")
+
+
+def is_facebook_video(link: str | None) -> bool:
+    """#3510: one video on Facebook (a government's own page is an official source); a page, post or group isn't."""
+    if not link:
+        return False
+    try:
+        check_video_url(link)
+    except NotOneVideo:
+        return False
+    return True
+
+
+def facebook_video_key(link: str | None) -> str | None:
+    """#3510: ``facebook:<id>``, the recording_id a saved copy of this video has; None when the link carries no id
+    (an fb.watch or share link) or isn't one Facebook video."""
+    if not is_facebook_video(link):
+        return None
+    m = _FACEBOOK_ID.search(link or "")
+    return f"facebook:{m.group(1) or m.group(2)}" if m else None
+
+
 def _is_recording_link(link: str) -> bool:
-    return bool(_RECORDING_HOSTS.search(link))
+    return bool(_RECORDING_HOSTS.search(link)) or is_facebook_video(link)
 
 
 def window(m: Mention) -> tuple[date, date] | None:
@@ -209,7 +234,8 @@ def match_mention(
     match, and is marked ``recording_not_in_catalog`` (the link stays on the row) when that finds nothing.
     """
     place, basis = resolve_place(m.place_text, m.body_text, places)
-    vid = youtube_video_id(m.link)
+    # #3510: a Facebook video we've saved is looked up the same way, by its recording_id.
+    vid = youtube_video_id(m.link) or facebook_video_key(m.link)
     if vid and by_video is not None:
         cand = by_video(vid)
         if cand is not None and (place is None or cand.jurisdiction_id in ("", place.jurisdiction_id)):

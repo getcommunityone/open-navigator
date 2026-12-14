@@ -20,6 +20,22 @@ public-interest civic reporting. This page is the tool for that.
 - **Keep the source.** Each save is a row in `bronze.bronze_manual_recording` with the Facebook link and the time
   saved. Only the audio is kept.
 
+## An official source (#3510)
+
+Owner, 2026-12-13: "We need the facebook meetings to be official sources." A government's own Facebook page is an
+official source of its meetings, like its YouTube channel.
+
+- **The lookup prompt** (`pairs.RECORDING_RULE`) accepts a video on the government's own Facebook page as the
+  meeting's recording, and still rules out news and residents', campaign or advocacy posts.
+- **The matcher** counts a Facebook video link (`/videos/`, `/watch?v=`, `/reel/`, `/share/v/`, `fb.watch`) as a
+  recording link (`matcher.is_facebook_video`, the downloader's own check); a page or post link isn't one. A link to
+  a video we have saved matches that recording (`video_link`, `video_id = facebook:<id>`, from
+  `matcher.facebook_video_key` and `store.fetch_by_video`), and counts as read once it has been read.
+- **The admin page** fills step 3 with Google's link when it is already a Facebook video. The person opens it, checks
+  it's on the government's own page, and clicks Download.
+
+Saving still goes one video at a time, by a person (the rule below).
+
 ## The admin page
 
 The easiest way is the admin page **Facebook meetings** (`/admin/facebook-meetings?state=AL`, #3473), next to Website

@@ -1039,3 +1039,82 @@ def test_answered_pairs_counts_only_the_current_round_3467():
     store.answered_pairs(conn)
     (sql, params), *_ = conn.log
     assert "recording link" in sql and params == ("%top 10 %", "%up to 10 %")
+
+
+# #3510 (owner, 2026-12-13): a government's own Facebook page is an official source of its meetings.
+def test_the_prompt_accepts_a_video_on_the_governments_facebook_page():
+    assert "the government's own Facebook page" in pairs.RECORDING_RULE
+    assert "resident's, campaign or advocacy post" in pairs.RECORDING_RULE
+
+
+def test_a_facebook_video_is_a_recording_link_and_a_page_or_post_is_not():
+    for link in (
+        "https://www.facebook.com/MontgomeryAL/videos/1234567890/",
+        "https://www.facebook.com/watch?v=1234567890",
+        "https://www.facebook.com/reel/1234567890",
+        "https://fb.watch/abcDEF12/",
+    ):
+        assert matcher.is_facebook_video(link), link
+    for link in ("https://www.facebook.com/MontgomeryAL", "https://www.facebook.com/MontgomeryAL/posts/987"):
+        assert not matcher.is_facebook_video(link), link
+    rec = parse_answer(
+        "Montgomery | City Council | 2026-08-01 | https://www.facebook.com/MontgomeryAL/videos/1234567890/"
+    ).mentions[0]
+    assert matcher.match_mention(rec, PLACES, _fetch, _by_video)[0].basis == "recording_not_in_catalog"
+    post = parse_answer(
+        "Montgomery | City Council | 2026-08-01 | https://www.facebook.com/MontgomeryAL/posts/987"
+    ).mentions[0]
+    assert matcher.match_mention(post, PLACES, _fetch, _by_video)[0].basis == "no_meeting_in_window"
+
+
+def test_facebook_video_key_is_the_saved_recording_id():
+    assert matcher.facebook_video_key("https://www.facebook.com/MontgomeryAL/videos/council-meeting/1234567890/") == "facebook:1234567890"
+    assert matcher.facebook_video_key("https://www.facebook.com/watch/?v=1234567890") == "facebook:1234567890"
+    assert matcher.facebook_video_key("https://fb.watch/abcDEF12/") is None
+    assert matcher.facebook_video_key("https://www.facebook.com/MontgomeryAL") is None
+
+
+def test_a_saved_facebook_video_matches_its_lookup_meeting():
+    saved = Candidate("facebook:1234567890", date(2026, 8, 1), "City Council", "montgomery_0151000", 120, True, True)
+
+    def by_video(vid):
+        return saved if vid == "facebook:1234567890" else _by_video(vid)
+
+    m = parse_answer(
+        "Montgomery | City Council | 2026-08-01 | https://www.facebook.com/MontgomeryAL/videos/1234567890/"
+    ).mentions[0]
+    (hit,) = matcher.match_mention(m, PLACES, _fetch, by_video)
+    assert (hit.video_id, hit.basis) == ("facebook:1234567890", "video_link")
+
+
+class _FbCur:
+    def __init__(self, row):
+        self.row, self.sql = row, []
+
+    def execute(self, sql, params):
+        self.sql.append((sql, params))
+
+    def fetchone(self):
+        return self.row
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+class _FbConn:
+    def __init__(self, row):
+        self.cur = _FbCur(row)
+
+    def cursor(self):
+        return self.cur
+
+
+def test_fetch_by_video_reads_a_saved_facebook_recording():
+    conn = _FbConn(("facebook:1234567890", date(2026, 8, 1), "Council", "montgomery_0151000", 120, True))
+    c = store.fetch_by_video(conn, "facebook:1234567890")
+    assert c is not None and c.video_id == "facebook:1234567890" and c.already_read and c.has_transcript
+    assert "bronze_manual_recording" in conn.cur.sql[0][0]
+    assert store.fetch_by_video(_FbConn(None), "facebook:999") is None
