@@ -1787,6 +1787,18 @@ more than 8,000 community reports by later in the year.
 }
 ```
 
+### OpenStreetMap Nominatim (reverse lookup)
+
+**Organization:** OpenStreetMap Foundation
+**What they do:** Nominatim turns a point into the nearest address in OpenStreetMap.
+
+- **Service:** https://nominatim.openstreetmap.org/ (usage policy: https://operations.osmfoundation.org/policies/nominatim/)
+- **How we use it:** once per data center site that has a point and no address
+  (`python -m ingestion.data_centers.site_address`, [#3482](https://github.com/getcommunityone/open-navigator/issues/3482)):
+  one request at a time, at most one a second, identified as open-navigator. Only the street and the town are kept,
+  shown as "Near ...".
+- **License / use:** ODbL. Credit as: "© OpenStreetMap contributors".
+
 ### USA Structures (FEMA and Oak Ridge National Laboratory)
 
 **Organization:** Oak Ridge National Laboratory (ORNL) and FEMA's Geospatial Response Office, published by Esri's

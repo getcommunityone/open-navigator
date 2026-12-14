@@ -1988,6 +1988,23 @@ sources:
             description: "Occupancy class as published (Residential, Commercial, Industrial, Government, ...)."
           - name: geom
             description: "The building outline, MultiPolygon, SRID 4326."
+      - name: bronze_data_center_site_address
+        config:
+          loaded_at_field: fetched_at
+          freshness:
+            warn_after: {count: 120, period: day}
+        description: >
+          The nearest street address of each data center site with a point and no address of its own, looked up once
+          (#3482) by `python -m ingestion.data_centers.site_address`: the matched USA Structures building's own address
+          (usa_structures_building), else OpenStreetMap Nominatim's reverse lookup (nominatim_reverse, street and town
+          only, © OpenStreetMap contributors, ODbL). One row per site, also when nothing was found (address null).
+        columns:
+          - name: data_center_site_id
+            description: "public.data_center_site key; primary key."
+          - name: address
+            description: "The approximate address, or null when none was found."
+          - name: address_source
+            description: "usa_structures_building or nominatim_reverse."
       - name: bronze_data_center_structure_candidate
         description: >
           Every (data center site, nearby building) pair the USA Structures loader found (#2557): the buildings within

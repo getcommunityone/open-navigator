@@ -67,7 +67,7 @@ schema:
     name: address
     logicalType: string
     physicalType: text
-    description: Street address from public records, as Epoch AI gives it.
+    description: 'Street address: Epoch AI''s own, else (#3482) the nearest street address looked up once from the site''s point (address_approximate = true).'
   - id: country
     name: country
     logicalType: string
@@ -233,3 +233,24 @@ schema:
     logicalType: string
     physicalType: text
     description: How exact the point is, in the registry's word (for example 'approximate'); null for Epoch rows and when not given.
+  - id: address_approximate
+    name: address_approximate
+    logicalType: boolean
+    physicalType: boolean
+    description: '#3482: false for a source''s own address; true for the nearest street address looked up once from the site''s point (shown as "Near ..."); null with no address.'
+  - id: address_source
+    name: address_source
+    logicalType: string
+    physicalType: text
+    description: '#3482: where the address came from: source (the dataset''s own), usa_structures_building (the matched building''s own address, USA Structures, CC BY 4.0) or nominatim_reverse (street and town only, © OpenStreetMap contributors, ODbL); null with no address.'
+    quality:
+    - type: library
+      metric: invalidValues
+      arguments:
+        validValues:
+        - source
+        - usa_structures_building
+        - nominatim_reverse
+      mustBe: 0
+      dimension: conformity
+      severity: error

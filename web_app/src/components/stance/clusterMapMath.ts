@@ -1,4 +1,5 @@
 import { escapeHtml } from '../../lib/mapPopup'
+import { addressCreditLine, siteAddressLine } from './siteDetails'
 
 /** Plain logic for the story maps' Leaflet point layers (#2279), kept free of Leaflet so it is unit-tested without a DOM. */
 
@@ -58,11 +59,17 @@ export interface SitePopupFields {
   stateCode: string | null
   sourceName: string | null
   sourceUrl: string | null
+  /** #3482: a looked-up address reads "Near ..." and carries its credit. */
+  addressApproximate?: boolean | null
+  addressSource?: string | null
 }
 
 /** A data center site's popup (#2279): name, operator, status, where it is, and the inventory it came from. */
 export function sitePopupHtml(s: SitePopupFields): string {
-  const place = [s.address, s.city, s.stateCode].filter((x): x is string => Boolean(x && x.trim())).join(', ')
+  // #3482: a looked-up address already names its town ("Near Industrial Avenue, Janesville"), so the city isn't repeated.
+  const near = s.addressApproximate ? siteAddressLine(s.address, true) : null
+  const place = (near ? [near, s.stateCode] : [s.address, s.city, s.stateCode]).filter((x): x is string => Boolean(x && x.trim())).join(', ')
+  const credit = near ? addressCreditLine(s.addressSource) : null
   const line = (text: string) => `<div style="color:#4b5563;font-size:12px;margin-top:2px">${text}</div>`
   const source = s.sourceName ? escapeHtml(s.sourceName) : 'source'
   const safeUrl = s.sourceUrl && /^https?:\/\//i.test(s.sourceUrl) ? s.sourceUrl : null
@@ -72,6 +79,7 @@ export function sitePopupHtml(s: SitePopupFields): string {
     (s.operator ? line(`Operator: ${escapeHtml(s.operator)}`) : '') +
     (s.status ? line(escapeHtml(STATUS_WORDS[s.status] ?? s.status)) : '') +
     (place ? line(escapeHtml(place)) : '') +
+    (credit ? `<div style="color:#6b7280;font-size:11px;margin-top:2px">${escapeHtml(credit)}</div>` : '') +
     (safeUrl
       ? `<div style="font-size:12px;margin-top:6px"><a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer">Source: ${source} →</a></div>`
       : s.sourceName

@@ -14469,6 +14469,10 @@ export interface components {
         SitePoint: {
             /** Address */
             address?: string | null;
+            /** Address Approximate */
+            address_approximate?: boolean | null;
+            /** Address Source */
+            address_source?: string | null;
             /** Capacity Mw Operational */
             capacity_mw_operational?: number | null;
             /** Capacity Mw Planned */

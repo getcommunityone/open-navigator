@@ -80,6 +80,7 @@ def _row(**kw) -> dict[str, Any]:
         "source_url": "https://suedatacenters.org/data-centers/x",
         "county": "Tuscaloosa County", "status_as_of": date(2026, 10, 30), "capacity_mw_planned": 120.0,
         "capacity_mw_operational": None, "source_count": 2, "coordinate_precision": "approximate", "has_structure": True,
+        "address_approximate": None, "address_source": None,
     }
     base.update(kw)
     return base
@@ -99,6 +100,8 @@ def test_national_points_lean_and_sourced(monkeypatch) -> None:
         # The site card (#2663): what the record knows, null where it doesn't say.
         "county": "Tuscaloosa County", "status_as_of": "2026-10-30", "capacity_mw_planned": 120.0,
         "capacity_mw_operational": None, "source_count": 2, "coordinate_precision": "approximate", "has_structure": True,
+        # #3482: whether the address was looked up from the point, and where from; null with no address.
+        "address_approximate": None, "address_source": None,
     }
     sql, params = conn.calls[0]
     assert params == (None,)
@@ -166,3 +169,11 @@ def test_structure_returns_outline(monkeypatch) -> None:
 def test_structure_404_without_a_match_or_table(monkeypatch) -> None:
     assert _structure(monkeypatch, _Conn(rows=[])).status_code == 404
     assert _structure(monkeypatch, _Conn(missing=True)).status_code == 404
+
+
+def test_a_looked_up_address_is_marked_approximate_with_its_source(monkeypatch) -> None:
+    """#3482: the street map popup and the site card say "Near ..." and credit OpenStreetMap from these."""
+    row = _row(address="Industrial Avenue, Janesville", address_approximate=True, address_source="nominatim_reverse")
+    item = _get(monkeypatch, _Conn(cols=sp._NEW_COLUMNS, rows=[row])).json()["items"][0]
+    assert item["address"] == "Industrial Avenue, Janesville"
+    assert item["address_approximate"] is True and item["address_source"] == "nominatim_reverse"

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { capacityLines, countyLine, formatSiteDate, isApproximate, outlineLine, sourcesLine, statusLine } from './siteDetails'
+import { addressCreditLine, capacityLines, countyLine, formatSiteDate, isApproximate, outlineLine, siteAddressLine, sourcesLine, statusLine } from './siteDetails'
+import { sitePopupHtml } from './clusterMapMath'
 
 describe('site details', () => {
   it('shows nothing for unknown fields', () => {
@@ -31,5 +32,33 @@ describe('site details', () => {
       expect(outlineLine(st, 'contains_point', 0)).toBe('The building on this spot today')
       expect(outlineLine(st, 'nearest_large', 39.6)).toBe('Nearest large building today, 40 m away')
     }
+  })
+})
+
+// #3482: an address looked up from a site's point reads "Near ..."; a source's own address shows as is.
+describe('site address line (#3482)', () => {
+  it('says "Near" for a looked-up address and nothing extra for a source\'s own', () => {
+    expect(siteAddressLine('Industrial Avenue, Janesville', true)).toBe('Near Industrial Avenue, Janesville')
+    expect(siteAddressLine('2400 Data Way, Hoover, AL', false)).toBe('2400 Data Way, Hoover, AL')
+    expect(siteAddressLine('2400 Data Way, Hoover, AL', null)).toBe('2400 Data Way, Hoover, AL')
+    expect(siteAddressLine('  ', true)).toBeNull()
+    expect(siteAddressLine(null, true)).toBeNull()
+  })
+  it('credits OpenStreetMap or USA Structures for a looked-up address, nothing for a source\'s own', () => {
+    expect(addressCreditLine('nominatim_reverse')).toContain('© OpenStreetMap contributors')
+    expect(addressCreditLine('usa_structures_building')).toContain('USA Structures')
+    expect(addressCreditLine('source')).toBeNull()
+    expect(addressCreditLine(null)).toBeNull()
+  })
+  it('the map popup says "Near" without repeating the city, and keeps a source\'s own address with its city', () => {
+    const base = { name: 'Site', operator: null, status: null, city: 'Janesville', stateCode: 'WI', sourceName: null, sourceUrl: null }
+    const near = sitePopupHtml({ ...base, address: 'Industrial Avenue, Janesville', addressApproximate: true, addressSource: 'nominatim_reverse' })
+    expect(near).toContain('Near Industrial Avenue, Janesville, WI')
+    expect(near).not.toContain('Janesville, Janesville')
+    expect(near).toContain('© OpenStreetMap contributors')
+    const own = sitePopupHtml({ ...base, address: '1 Data Way', addressApproximate: false, addressSource: 'source' })
+    expect(own).toContain('1 Data Way, Janesville, WI')
+    expect(own).not.toContain('Near')
+    expect(own).not.toContain('OpenStreetMap')
   })
 })

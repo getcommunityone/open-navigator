@@ -110,6 +110,30 @@ Laboratory's [USA Structures](https://www.arcgis.com/home/item.html?id=0ec8512ad
   The home map's street drill (#2563) also draws it, for operating sites only, at zoom 15 and closer, fetched per site
   for the sites in view (at most 40 new per view). See [Data stories](../guides/data-stories.md).
 
+## Street addresses (#3482)
+
+The US Data Center Registry, the source of most sites on the map, gives a point and a city, never a street address
+(owner, 2026-12-13: "why do these still not have addresses"). Each listed site with a point and no address of its own
+gets the nearest street address, looked up once by `python -m ingestion.data_centers.site_address [--state AL]
+[--limit N]`:
+
+1. **The matched building's own address** (`usa_structures_building`): USA Structures' `PROP_ADDR` and `PROP_CITY`
+   for the building `data_center_site_structure` picked, unless it's residential. Nothing is fetched.
+2. **Otherwise, OpenStreetMap Nominatim's reverse lookup** (`nominatim_reverse`), following its usage policy:
+   identified as open-navigator, one request at a time, at most one a second, a 403 or 429 stops the run. Only the
+   street and the town are kept, never a house number: the nearest address to a site's point can be a neighbour's
+   home.
+
+Each site lands once in `bronze.bronze_data_center_site_address` (primary key `data_center_site_id`, with
+`address_source`, the point and `fetched_at`), also when nothing was found, so a re-run looks up only sites it hasn't
+tried. `public.data_center_site` takes the source's own address first, then the looked-up one, with
+`address_approximate` (true for a looked-up address) and `address_source`. `GET /api/data-centers/site-points` serves
+both, and selects NULL for them until `data_center_site` is rebuilt with those columns.
+
+The building panel, the site card and the map popup show the address under the site's name. A looked-up address reads
+"Near Industrial Avenue, Janesville", with its credit ("Address: © OpenStreetMap contributors (ODbL)", or USA
+Structures); a source's own address shows as is.
+
 ## The site card and the building outline (#2663)
 
 `GET /api/data-centers/site-points` returns, per site, what the record knows: `county`, `status_as_of`,

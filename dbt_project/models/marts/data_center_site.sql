@@ -32,6 +32,10 @@
 
     No FK: Epoch gives a street address, not a jurisdiction. state_code comes from the
     address when it ends in a US state code (the registry gives state, city and county).
+    Address (#3482): a source's own address stands (address_approximate = false, address_source = 'source').
+    A registry site has none, so it takes the nearest street address looked up once from its point
+    (stg_data_center_site_address: the matched building's own address, else OpenStreetMap Nominatim, street and
+    town only), with address_approximate = true; the site shows it as "Near ...". No address: all three null.
     Models that match sites by name (projects, agenda items, meeting mentions, the governments
     near a site) read source = 'epoch' only, until they are widened deliberately.
 */
@@ -125,8 +129,14 @@ select
     null::double precision                              as capacity_mw_planned,
     null::double precision                              as capacity_mw_operational,
     null::integer                                       as source_count,
-    null::text                                          as coordinate_precision
+    null::text                                          as coordinate_precision,
+    (case when nullif(trim(address), '') is not null then false end)::boolean as address_approximate,
+    (case when nullif(trim(address), '') is not null then 'source' end)::text as address_source
 from classified
+),
+
+looked_up as (
+    select * from {{ ref('stg_data_center_site_address') }}
 ),
 
 registry_rows as (
@@ -136,7 +146,7 @@ select
     null::text                                          as owner,
     null::text                                          as users,
     null::text                                          as project,
-    null::text                                          as address,
+    a.address::text                                     as address,
     'United States'::text                               as country,
     state_code::text                                    as state_code,
     {{ state_code_to_name('state_code') }}::text        as state,
@@ -163,8 +173,11 @@ select
     capacity_mw_planned::double precision               as capacity_mw_planned,
     capacity_mw_operational::double precision           as capacity_mw_operational,
     source_count::integer                               as source_count,
-    coordinate_precision::text                          as coordinate_precision
+    coordinate_precision::text                          as coordinate_precision,
+    (case when a.address is not null then true end)::boolean as address_approximate,
+    a.address_source::text                              as address_source
 from registry
+left join looked_up as a on a.data_center_site_id = md5('us_data_center_registry|' || registry.registry_id)
 )
 
 select * from epoch_rows
