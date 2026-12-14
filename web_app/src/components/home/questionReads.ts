@@ -155,6 +155,8 @@ export interface SidesKpi {
   cells?: { key: string; value: number | null; label: string; color: string | null }[]
   /** #3307: the toggle on the two speaker counts and the quotes behind the filter (absent: no toggle). */
   spokeControl?: SpokeControl
+  /** #3497: the question shown, in plain words (the reads' `question_label`), so "5 want it here" says what "it" is. */
+  question?: string
 }
 
 /** #3307: what the sides row needs to make "spoke for" / "spoke against" buttons and list the quotes of the one pressed. */
@@ -163,6 +165,17 @@ export interface SpokeControl {
   onSpoke: (next: SpokeSide | null) => void
   /** The checked public quotes of both sides in the row's scope (the list keeps the pressed side's). */
   quotes: ReadQuote[]
+}
+
+/**
+ * #3497: the row with the question it counts, read as a question ("Approve the proposed location …?"; the reads' label is
+ * a lower-case phrase); none on the votes or divergence rows, which have their own heading.
+ */
+export function withQuestion(kpi: SidesKpi | null, label: string | null | undefined): SidesKpi | null {
+  const t = label?.trim()
+  if (!kpi || !t || kpi.cells) return kpi
+  const q = `${t.charAt(0).toUpperCase()}${t.slice(1)}${/[?.!]$/.test(t) ? '' : '?'}`
+  return { ...kpi, question: q }
 }
 
 /** The row with its spoke toggle; none where the row isn't the people-who-spoke row (votes, divergence, All questions). */

@@ -6,7 +6,7 @@ import { fetchTopicSurveyMap, type TopicSurveyMap } from '../api/topics'
 import QuestionMenu from '../components/stance/QuestionMenu'
 import ReadsLayerMenu from '../components/stance/ReadsLayerMenu'
 import ReadsSummary from '../components/home/ReadsSummary'
-import { sidedQuestions, activeSpoke, writeSpoke, nationalSidesKpi, parseSpoke, readsBasis, readsHeadline, readsNationalPlace, sideWordsOf, readsStance, spokeQuotes, spokeStateQuotes, withSpokeControl, type SidesKpi, type SpokeSide } from '../components/home/questionReads'
+import { sidedQuestions, activeSpoke, writeSpoke, nationalSidesKpi, withQuestion, parseSpoke, readsBasis, readsHeadline, readsNationalPlace, sideWordsOf, readsStance, spokeQuotes, spokeStateQuotes, withSpokeControl, type SidesKpi, type SpokeSide } from '../components/home/questionReads'
 import { layerOptions, layerPaint, layerStance, parseReadsLayer, spokePaint, resolveReadsLayer, writeReadsLayer, type LayerPaint, type ReadsLayer } from '../components/home/compareLayers'
 import type { SideWords } from '../components/home/readingKey'
 import { BOX_COLORS } from '../components/home/storyColors'
@@ -203,7 +203,10 @@ export function useQuestionReads({ topic, subject, mapState, sp, setSp }: { topi
         // #3307: the speaker counts are buttons here (Comments layer, one question); the list follows the row's scope.
         const scope = code ? (nationalData?.areas ?? []).filter((a) => a.area_id === code) : (nationalData?.areas ?? [])
         const quotes = [...spokeQuotes(scope, 'against'), ...spokeQuotes(scope, 'for')]
-        return withSpokeControl(nationalSidesKpi(nationalData, code, name, restrict, sideWords), layer === 'public' && comparable ? { spoke, onSpoke, quotes } : null)
+        return withQuestion(
+          withSpokeControl(nationalSidesKpi(nationalData, code, name, restrict, sideWords), layer === 'public' && comparable ? { spoke, onSpoke, quotes } : null),
+          label,
+        )
       }
       if (!nationalData?.available) return null
       // #3195: the row follows the layer: votes passed and failed, or the meetings where officials went against the public.
@@ -211,7 +214,7 @@ export function useQuestionReads({ topic, subject, mapState, sp, setSp }: { topi
       const area = (nationalData.areas ?? []).find((a) => a.area_id === code)
       return paint.kpi(area?.name ?? name ?? code, area ?? null)
     },
-    [nationalData, restrict, paint, nationalPlace, layer, comparable, spoke, onSpoke, sideWords],
+    [nationalData, restrict, paint, nationalPlace, layer, comparable, spoke, onSpoke, sideWords, label],
   )
   const spokeCards = useSpokeQuotes(nationalData, spoke)
   return {

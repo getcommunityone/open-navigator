@@ -103,7 +103,7 @@ import type { PlaceCount } from '../stance/StoryCountyMap'
 import type { ShapeReads } from '../../hooks/useQuestionReads'
 import ReadsSummary from './ReadsSummary'
 import HowCalculated from '../stance/HowCalculated'
-import { readsAreaLine, readsBasis, readsCountyReadings, readsMeasure, readsDrawnKey, readsHeadline, readsPassages, sidesKpi, spokePassages, spokeQuotes, withSpokeControl } from './questionReads'
+import { readsAreaLine, readsBasis, readsCountyReadings, readsMeasure, readsDrawnKey, readsHeadline, readsPassages, sidesKpi, spokePassages, spokeQuotes, withQuestion, withSpokeControl } from './questionReads'
 import { LAYER_BASE, layerPaint, spokePaint, voteEvidence, type VoteEvidence } from './compareLayers'
 import VoteCard from './VoteCard'
 import { meetingPopupLinks } from './meetingPopupLinks'
@@ -840,9 +840,13 @@ export default function HomeShapeMap(p: Props) {
       ? paint && paint.layer !== 'spoke'
         ? paint.kpi(readCountyId ? countyLabel(readCountyId) : stateName(mapState), readCountyCounts ?? readsData.totals)
         : // #3307: the speaker counts are buttons (Comments layer, one question); the list follows the row's scope.
-          withSpokeControl(
-            sidesKpi({ place: readCountyId ? countyLabel(readCountyId) : stateName(mapState), counts: readCountyCounts ?? readsData.totals, comparable: readsComparable, restrict, sideWords: p.reads.sideWords }),
-            readsComparable && readsLayer === 'public' ? { spoke, onSpoke: p.reads.onSpoke, quotes: [...spokeQuotes(sidesScope, 'against'), ...spokeQuotes(sidesScope, 'for')] } : null,
+          // #3497: the row names the question it counts.
+          withQuestion(
+            withSpokeControl(
+              sidesKpi({ place: readCountyId ? countyLabel(readCountyId) : stateName(mapState), counts: readCountyCounts ?? readsData.totals, comparable: readsComparable, restrict, sideWords: p.reads.sideWords }),
+              readsComparable && readsLayer === 'public' ? { spoke, onSpoke: p.reads.onSpoke, quotes: [...spokeQuotes(sidesScope, 'against'), ...spokeQuotes(sidesScope, 'for')] } : null,
+            ),
+            readsComparable ? readsData.question_label : null,
           )
       : null
   // #3107 (owner): on a wide screen with the left panel's slot, the counts sit at the top of the panel (as on the national

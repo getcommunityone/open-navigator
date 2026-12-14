@@ -9,7 +9,7 @@ import { ballotCardLine, newsCardLine, locationKind, locationCardLine } from '..
 import { useTopicUpcoming } from '../../hooks/useTopicUpcoming'
 import { useTopicOutcomes } from '../../hooks/useTopicOutcomes'
 import { upcomingCardLine } from '../../utils/topicUpcoming'
-import { outcomeCardHref, rowIsLink, pastBills, pastMeasures, upcomingMeasures, kpiRowReading, type OutcomeCard } from '../../utils/homeOutcomes'
+import { outcomeCardHref, rowIsLink, pastBills, pastMeasures, upcomingMeasures, kpiRowReading, NOT_TRACKED, type OutcomeCard } from '../../utils/homeOutcomes'
 import { CalendarClock, Cctv, Building2, Gavel, Newspaper, ScrollText, Vote, type LucideIcon } from 'lucide-react'
 import { HOME_CARD_QUERY } from '../../utils/homeWindow'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
@@ -50,8 +50,8 @@ function useShowLocations() {
     )
 }
 
-/** #2633: a card whose source was never built for the topic says so; it never prints 0, which would read as a fact. */
-export const NOT_TRACKED = 'Not tracked for this topic yet.'
+// #2633: a card whose source was never built for the topic says so (the words live with the row readings, #3497).
+export { NOT_TRACKED }
 
 /**
  * The home page's strip from the story to what happens next (#1302): Coming up first (where a reader can still act), then
@@ -387,16 +387,21 @@ export function HomeKpiRows(props: Props) {
   }
   return (
     <div className={`home-kpi-rows${props.layout === 'grid' ? ' is-grid' : ''}`} data-home-kpis="" aria-label={`So far and what happens next, ${label}`}>
-      {/* #3316: what already happened first (directly under the meeting counts), then only what is still ahead. */}
-      <p className="home-kpi-whose" data-kpi-group="past" data-kpi-whose="">
-        So far · {label}
-      </p>
-      {past.map(renderRow)}
+      {/* #3316: what already happened first (directly under the meeting counts), then only what is still ahead. #3497: in the
+          left column (grid) the two groups sit side by side, So far on the left, each under its own heading. */}
+      <div className="home-kpi-group" data-kpi-group-col="past">
+        <p className="home-kpi-whose" data-kpi-group="past" data-kpi-whose="">
+          So far · {label}
+        </p>
+        {past.map(renderRow)}
+      </div>
       {/* #3068: the rows are the place the heading names: the state (or nation) at rest, the pointed-at county or state otherwise. */}
-      <p className="home-kpi-whose" data-kpi-group="next" data-kpi-whose="">
-        What happens next · {label}
-      </p>
-      {next.map(renderRow)}
+      <div className="home-kpi-group" data-kpi-group-col="next">
+        <p className="home-kpi-whose" data-kpi-group="next" data-kpi-whose="">
+          What happens next · {label}
+        </p>
+        {next.map(renderRow)}
+      </div>
       {failed && (
         <button type="button" className="home-kpi-retry" onClick={retryFailed}>
           Some could not be loaded. Try again
