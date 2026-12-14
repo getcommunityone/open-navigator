@@ -292,3 +292,38 @@ def test_videos_row_falls_back_to_caption_stamps_without_the_count():
         report = pipeline_stage_report(conn, cohort=None)
     vids = _all_row(report, "videos")
     assert "breakdown" not in vids and vids["total"] >= vids["done"]
+
+
+# --- #3493: speaker-labelled transcripts (the Gemini audio pass) ------------------------------------------------------
+
+
+class _DiarizedCursor(_SourcesCursor):
+    def fetchall(self) -> list:
+        sql, _ = self.calls[-1]
+        if "-- transcripts_diarized" in sql:
+            ts = datetime(2026, 12, 13, 15, 0)
+            return [("AL", 40, ts), ("??", 2, ts)]
+        return super().fetchall()
+
+
+def test_speaker_labelled_step_follows_transcripts():
+    """Owner, 2026-12-13 (#3493): "we need to add a step that includes diarization of the transcript / gemini"."""
+    cur = _DiarizedCursor(filtered_yt_ok=0, national_yt_ok=10)
+    with _mock_conn(cur) as conn:
+        report = pipeline_stage_report(conn, cohort=None)
+    stages = [r["stage"] for r in report["rows"] if r["scope"] == "ALL"]
+    assert stages.index("transcripts_diarized") == stages.index("transcripts") + 1
+    d = _all_row(report, "transcripts_diarized")
+    assert d["done"] == 42  # AL 40 + 2 with no place yet
+    assert d["total"] == _all_row(report, "transcripts")["done"]  # out of the transcripts held
+    al = next(r for r in report["rows"] if r["scope"] == "AL" and r["stage"] == "transcripts_diarized")
+    assert al["done"] == 40
+
+
+def test_speaker_labelled_step_honours_the_filter(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr("api.batch_jobs.cohorts.data_center_jurisdiction_ids", lambda _conn: {"county_01001"})
+    cur = _DiarizedCursor(filtered_yt_ok=3, national_yt_ok=10)
+    with _mock_conn(cur) as conn:
+        pipeline_stage_report(conn, cohort="data_centers")
+    sql, params = next(c for c in cur.calls if "-- transcripts_diarized" in c[0])
+    assert params[0] == ["county_01001"] or set(params[0]) == {"county_01001"}, sql
