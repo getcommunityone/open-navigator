@@ -16,7 +16,10 @@ developer". The direction is decided by what the action means for the people the
 "adding evacuations" or "adopting camping rules" is red.
 
 **Data centers are the exception the owner set:** against a data center is red (December 6, 2026, #2167), the same as on
-the speaker maps, so approving a project or its site is teal.
+the speaker maps, so approving a project or its site is teal. **Flock and license plate readers follow the same
+exception** (owner, December 14, 2026, #3534: "Against flock or license plate readers should be red"): against the
+cameras is red, so wanting them (`q-cameras`, `p1-procure`) is teal, and limits on the data or removing the readers
+(`p2-limits`, `p3-remove`), the side against them, are red. Under All questions red is "Opposed them or asked for limits".
 
 - A proposition whose action is **support** draws "for" teal and "against" red.
 - A proposition whose action is a **restriction** draws "for" red and "against" teal. The key keeps its words
@@ -41,9 +44,10 @@ learns the proposition from the `proposition` slug the positions and places APIs
 | `data-centers.p1-approve-project` | teal (support) | against a data center is red (owner), so approving the project draws teal | set (owner, 2026-12-06, #2167) |
 | `data-centers.p2-siting` | teal (support) | against a data center is red (owner), so approving the proposed site draws teal | set (owner, 2026-12-06, #2167) |
 | `data-centers.p3-mitigation` | red (restrict) | water, power or utility-rate requirements are conditions on the data center | set (owner, 2026-12-06, #2167) |
-| `license-plate-readers.p1-procure` | red (restrict) | buying, renewing or expanding readers adds surveillance of residents | set (owner's rule, 2026-12-06) |
-| `license-plate-readers.p2-limits` | teal (support) | retention and sharing limits protect residents' data | set (owner's rule, 2026-12-06) |
-| `license-plate-readers.p3-remove` | teal (support) | removing readers ends the surveillance | set (owner's rule, 2026-12-06) |
+| `license-plate-readers.q-cameras` | teal (support) | against the cameras is red (owner), so wanting them draws teal | set (owner, 2026-12-14, #3534) |
+| `license-plate-readers.p1-procure` | teal (support) | against the cameras is red (owner), so buying, renewing or expanding readers draws teal | set (owner, 2026-12-14, #3534) |
+| `license-plate-readers.p2-limits` | red (restrict) | limits on the data are the side against the cameras, which is red (owner) | set (owner, 2026-12-14, #3534) |
+| `license-plate-readers.p3-remove` | red (restrict) | removing readers is the side against the cameras, which is red (owner) | set (owner, 2026-12-14, #3534) |
 | `short-term-rentals.p1-permit` | red (restrict) | a permit sides with the rental operator over neighbours and long-term housing | set (owner's rule, 2026-12-06) |
 | `short-term-rentals.p2-operating-rules` | teal (support) | operating rules protect neighbours | set (owner's rule, 2026-12-06) |
 | `short-term-rentals.p3-moratorium-cap` | teal (support) | a moratorium or cap protects neighbourhoods and long-term housing | set (owner's rule, 2026-12-06) |
@@ -72,7 +76,7 @@ of their own and stay grey, even where the public took a side on another questio
   counts split. Silent and thin readings follow the usual rules. Example: a data center meeting for the project (p1,
   support: teal) and for water conditions on it (p3, restrict: red) is split, not two meetings and not a cancel-out.
 - **The card and hover words follow the legend (#2944, 2026-12-09).** Under All questions the counts are colour sides, and
-  teal can mean against the topic (on plate readers teal is "Backed limits on readers or removing them"). So the card's
+  teal can mean against the topic (on short-term rentals teal is "Backed rules, caps or pauses on rentals"). So the card's
   Public and Officials rows and the county hover line name each count in the legend's short words (`tealShort`,
   `redShort` in `web_app/src/utils/allQuestionsWords.ts`): "6 backed limits · 0 backed buying", never "6 for". With one
   question picked they keep "for" and "against" that question.

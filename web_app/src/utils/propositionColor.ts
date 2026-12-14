@@ -38,10 +38,11 @@ export const PROPOSITION_DIRECTION: Readonly<Record<string, Entry>> = {
   'data-centers.p1-approve-project': support('against a data center is red (owner), so approving the project draws teal'),
   'data-centers.p2-siting': support('against a data center is red (owner), so approving the proposed site draws teal'),
   'data-centers.p3-mitigation': restrict('water, power or utility-rate requirements are conditions on the data center'),
-  // Flock and license plate readers: more surveillance of residents is red; limits and removal are green.
-  'license-plate-readers.p1-procure': restrict('buying, renewing or expanding readers adds surveillance of residents'),
-  'license-plate-readers.p2-limits': support('retention and sharing limits protect residents\' data'),
-  'license-plate-readers.p3-remove': support('removing readers ends the surveillance'),
+  // Flock and license plate readers (owner, 2026-12-14, #3534): against the cameras is red, as against a data center is;
+  // so wanting the cameras draws teal, and limits on the data or removing the readers (the side against them) draw red.
+  'license-plate-readers.p1-procure': support('against the cameras is red (owner), so buying, renewing or expanding readers draws teal'),
+  'license-plate-readers.p2-limits': restrict('limits on the data are the side against the cameras, which is red (owner)'),
+  'license-plate-readers.p3-remove': restrict('removing readers is the side against the cameras, which is red (owner)'),
   // Short-term rentals: permitting operators is red; rules, caps and moratoriums that protect neighbours and housing are green.
   'short-term-rentals.p1-permit': restrict('a permit sides with the rental operator over neighbours and long-term housing'),
   'short-term-rentals.p2-operating-rules': support('operating rules protect neighbours'),
@@ -54,7 +55,7 @@ export const PROPOSITION_DIRECTION: Readonly<Record<string, Entry>> = {
   // #3346 (2026-12-12): the questions that replace the one-sided ones. Directions follow the rules above; the traffic and
   // data center incentive ones are proposed for the owner to confirm.
   'data-centers.q-incentive': support('a tax break is for the data center; against a data center is red (owner), so for draws teal', true),
-  'license-plate-readers.q-cameras': restrict('buying, renewing, expanding or keeping readers adds surveillance of residents'),
+  'license-plate-readers.q-cameras': support('against the cameras is red (owner, #3534), so wanting them draws teal'),
   'short-term-rentals.q-restrict': support('caps, moratoriums and operating rules protect neighbours and long-term housing'),
   'homelessness-and-shelters.q-enforcement': restrict('clearing camps or banning camping is enforcement against people experiencing homelessness'),
   'homelessness-and-shelters.q-spending': support('more shelter, housing and services helps people experiencing homelessness'),
