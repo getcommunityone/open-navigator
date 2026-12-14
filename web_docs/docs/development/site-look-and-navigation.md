@@ -259,6 +259,25 @@ numbers card rules (#2630) stand.
 - **Code.** `MapQuoteControls.tsx` (`meeting`, `sheet`, `MeetingButtons`, `visibleRoom`), `meetingPopupLinks.ts`,
   `StoryStatesMap.tsx`, `HomeShapeMap.tsx`, `MeetingDetail.tsx`, `MeetingByVideo.tsx`; tests in `meetingPopup.test.tsx`.
 
+## Decision (13 Dec 2026, #3494): the popup shows a still of the recording, never a player
+
+The owner saw YouTube's "Sign in to confirm you're not a bot" card fill the top half of the popup: an embedded player loads
+YouTube's page, and logged-off readers often get the bot check in its place. Owner: "show the video to the left and ...
+capture a thumbnail from each video and intelligently indicate if there is a play button".
+
+- **A still, on the left.** The popup is 540 px wide, so the quote card's row layout puts the image on the left and the
+  place, speaker and quote on the right; a narrow screen caps the width and the card stacks. The image is YouTube's own
+  thumbnail (`i.ytimg.com/.../hqdefault.jpg`, loaded by the reader's browser; our server never fetches it). No player
+  loads in the popup, so it has no sound button.
+- **A play badge only when it plays.** The badge, and a click on the image, open Watch video's page at the quote's moment
+  (`meetingPopupLinks(...).watch`, same tab). With no page to open there is no badge and nothing to click.
+- **No image box when there is no picture.** No thumbnail, one that fails to load, or YouTube's grey "video unavailable"
+  placeholder (`isYoutubePlaceholder`) leaves no image box.
+- **Other recordings.** A frame captured once from a non-YouTube recording (Granicus, Swagit, Open Publica) goes in the
+  same slot through `thumbnailUrl`; capturing and serving those frames is its own issue (#3500).
+- **Code.** `QuoteCard.tsx` (`thumbnailUrl`, `playHref`), `StoryStatesMap.tsx`, `QuoteCard.css`; tests in
+  `QuoteCard.test.tsx`.
+
 ## Decision (11 Dec 2026, #3275): the line over the map keeps its height
 
 The plain-words line over a topic map (`ReadsSummary`) changes with the place under the pointer. When its height changed
