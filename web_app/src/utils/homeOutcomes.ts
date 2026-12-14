@@ -31,7 +31,7 @@ export const NOT_TRACKED = 'Not tracked for this topic yet.'
 
 /** #3497: the words a row reads when the topic has no source for it ("No votes tracked yet"), never a bare "—". */
 const NOT_TRACKED_ROW: Record<string, string> = {
-  upcoming: 'No meetings coming up tracked yet',
+  upcoming: 'No upcoming meetings tracked yet',
   votes: 'No votes tracked yet',
   bills: 'No pending state bills tracked yet',
   'bills-past': 'No state bill results tracked yet',

@@ -297,6 +297,9 @@ map's column and a drilled state's, so each change holds at both levels. Every r
 - **A bar of the two counts.** Under the two counts of residents (still the #3307 filter buttons), a thin bar shows them
   as shares, in the map's own colours. The swatches on the counts are its key. It's drawn only when at least one resident
   took a side and both counts are known, so there's no colour without data.
+  The bar is part of the counts row, not a chart of its own: it repeats the two numbers printed above it, it's hidden
+  from screen readers (the row's sentence says it), and the question line and the ⓘ say what it measures. So it doesn't
+  get a `ChartFrame` of its own.
 - **Kept behind the ⓘ.** The meetings for, against and both stay in "How this is counted" (owner, #3481). The card layout's
   second "Meetings" bar repeated the sides in another unit, so it isn't added.
 - **So far beside What happens next.** In the left column (`HomeKpiRows` with `layout="grid"`), the two groups sit side
