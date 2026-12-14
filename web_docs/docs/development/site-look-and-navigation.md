@@ -333,3 +333,19 @@ map's column and a drilled state's, so each change holds at both levels. Every r
 - **Left out.** The card layout's "Divided" badge (the map's key already names Divided), a separate "See the calendar"
   link (the Coming up row already opens the calendar), and a passed/failed bar under State bills (the row already says
   "662 state bills passed, 3,197 failed").
+
+## Decision (14 Dec 2026, #3519): the sides lead the topic map, and the popup stays off the numbers card
+
+Owner, 14 Dec: "Maps and kpis and video flyout make it look good".
+
+- **Pale blue for meetings with no clear side.** `NO_SIDE_RAMP` (#2952) ran to a dark navy, so nearly every state read
+  mid-to-dark blue and the few states where residents took a side barely showed. It is now a pale ramp
+  (`#EEF3FA` to `#9AB6DA`), still blue so it never reads as teal ("for") or red ("against"), with its darkest step lighter
+  than the side colours. The key row is unchanged.
+- **The popup stays in the map's column.** On a wide screen the hover popup's left bound is the map's left edge
+  (`popupMinX`), so it never covers the numbers card; where the map column is narrower than the popup it falls back to
+  the screen edge.
+- **One solid button.** The drill bar and the Summary and Transcript buttons are outlined; Watch video is the one solid
+  button, so the quote leads the card.
+- **The reading sentence agrees.** "The 5 states we read were divided …", and the sides' key labels read lower case and
+  plural after a count ("7 meetings against the project, 2 want the project").

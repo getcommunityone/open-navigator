@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { createRef } from 'react'
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import MapQuoteControls, { CARD_GAP, cardKey, cardPosition, cardSide, cardSideLabel, pointerCardReading, pointInWrap, quoteCardSide, type CardSide } from './MapQuoteControls'
+import MapQuoteControls, { CARD_GAP, cardKey, cardPosition, cardSide, cardSideLabel, pointerCardReading, pointInWrap, popupMinX, quoteCardSide, type CardSide } from './MapQuoteControls'
 
 // #3197, #3221: the quote card's Previous / Next / sound controls and the drill line are one hover card beside the pointer.
 describe('cardPosition', () => {
@@ -260,5 +260,14 @@ describe('pointer card for a county with no quotes', () => {
     const a = { x: 10, y: 10 }
     expect(cardKey('Chilton County', a)).not.toBe(cardKey('Calhoun County', a))
     expect(cardKey('Chilton County', a)).not.toBe(cardKey('Chilton County', { x: 80, y: 40 }))
+  })
+})
+
+describe('popupMinX (#3519)', () => {
+  it('keeps the popup in the map column when it fits there', () => {
+    expect(popupMinX({ minX: 8, maxX: 1432 }, 660, 540)).toBe(660)
+  })
+  it('falls back to the screen edge when the map column is too narrow', () => {
+    expect(popupMinX({ minX: 8, maxX: 1000 }, 660, 540)).toBe(8)
   })
 })
