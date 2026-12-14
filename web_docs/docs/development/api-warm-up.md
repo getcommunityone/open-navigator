@@ -27,3 +27,12 @@ python -m hosting.warm_api --base-url http://localhost:8001 --timeout 120
 - **When it runs.** At the end of the nightly crawl's Rebuild step (`.claude/commands/nightly-crawl.md`), and after any
   rebuild of served marts. The first run on 14 December took 161 s; one path (`/api/topics/access-to-health-care/outcomes`)
   is slow even when warm, tracked as its own issue.
+
+## Every worker (#3532)
+
+The API runs several worker processes (4 locally), and each keeps its own response cache, so one call warms one worker.
+`warm_api` calls every path `--passes` times (default 8, twice the workers, since requests don't spread evenly). The
+first pass reads the cold tables; the rest take a second or a few each and fill the other workers. Answers then stay
+until the data changes ([response cache](rate-limits.md#the-response-cache)). On 14 Dec 2026 the eight passes took
+about 4.5 minutes in all, nearly all of it the first; `/api/topics/access-to-health-care/outcomes` still took over 120 s
+cold, which #3533 fixes by precomputing the counts.
