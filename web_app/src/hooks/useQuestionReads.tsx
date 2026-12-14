@@ -151,8 +151,9 @@ export function useQuestionReads({ topic, subject, mapState, sp, setSp }: { topi
   // its width, so the two menus don't push the map down a line.
   const menu: ReactNode =
     questionMenu || layerMenu ? (
-      <div className={`flex min-w-0 flex-wrap items-center justify-end gap-x-4 gap-y-1 md:flex-nowrap${questionMenu ? ' w-full' : ''}`} data-testid="reads-menus">
-        {questionMenu ? <div className="flex min-w-0 flex-1 justify-start">{questionMenu}</div> : null}
+      <div className={`flex min-w-0 flex-wrap items-center justify-start gap-x-4 gap-y-1 md:flex-nowrap md:justify-end${questionMenu ? ' w-full' : ''}`} data-testid="reads-menus">
+        {/* #3521: on a phone the question takes its own row (sharing one squeezed it to nothing); one row from md up. */}
+        {questionMenu ? <div className="flex min-w-0 flex-1 basis-full justify-start md:basis-auto" data-reads-question="">{questionMenu}</div> : null}
         {layerMenu ? <div className="shrink-0">{layerMenu}</div> : null}
       </div>
     ) : null
