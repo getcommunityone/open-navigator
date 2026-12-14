@@ -518,9 +518,10 @@ export function noSideCountyFill(n: number | null | undefined, max: number): str
 
 /**
  * #2952: the "meetings, no clear side" ramp beside the for and against colours. Blue, from the house light blue
- * (#7FA6D6), so it never reads as the stance teal ("for") or red ("against").
+ * (#7FA6D6), so it never reads as the stance teal ("for") or red ("against"). #3519: pale, its darkest step lighter than
+ * the side colours, so the states where residents took a side lead the map and the rest stay background.
  */
-export const NO_SIDE_RAMP: readonly string[] = ['#DCE7F5', '#B8CDEA', '#7FA6D6', '#4F7DB8', '#2C4F8C']
+export const NO_SIDE_RAMP: readonly string[] = ['#EEF3FA', '#DFE8F4', '#CCDBEE', '#B5CAE5', '#9AB6DA']
 
 /** #2952: a county fill that is neither for nor against (no reading, or a reading where no side leads). */
 export const isSideless = (fill: { own: boolean; colour: string } | undefined): boolean => !fill || !fill.own || fill.colour === NEITHER_COLOR

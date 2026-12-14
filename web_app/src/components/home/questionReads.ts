@@ -294,8 +294,9 @@ export function sideCountsWords(c: Partial<Pick<ReadCounts, 'public_for' | 'publ
   const a = Math.max(0, c.public_against ?? 0)
   const b = Math.max(0, c.public_both ?? 0)
   const parts = [
-    { n: a, text: w?.against ?? 'against it' },
-    { n: f, text: w?.for ?? 'for it' },
+    // #3519: the seed's key labels ("Against the project") read lower case and plural after a count.
+    { n: a, text: w?.against ? peopleSideLabel(w.against) : 'against it' },
+    { n: f, text: w?.for ? peopleSideLabel(w.for) : 'for it' },
     { n: b, text: 'both' },
   ]
     .filter((p) => p.n > 0)
@@ -333,7 +334,9 @@ function headlineText(o: { place: string; subject: string; counts: ReadCounts | 
   const q = o.questionLabel?.trim() ? `whether to ${lowerFirst(o.questionLabel.trim())}` : 'this question'
   const minority = minoritySide(c)
   if (minority && minority.share < DISAGREEMENT_FLOOR) return `hardly anyone disagreed about ${q} ${inRead}.`
-  return `${o.place} was divided on ${q}: ${sideCountsWords(c, o.sideWords)}.`
+  // #3519: "the 5 states we read were divided", "Alabama was divided".
+  const verb = /^the \d/.test(o.place) ? 'were' : 'was'
+  return `${o.place} ${verb} divided on ${q}: ${sideCountsWords(c, o.sideWords)}.`
 }
 
 /**

@@ -247,6 +247,14 @@ export function MeetingButtons({ links }: { links: MeetingLinks }) {
   )
 }
 
+/**
+ * #3519: the popup's left bound. The map's own left edge when the popup fits between it and the screen's right edge
+ * (so it never covers the numbers card in the column beside the map), else the screen's.
+ */
+export function popupMinX(room: { minX: number; maxX: number }, mapLeft: number, cardWidth: number): number {
+  return room.maxX - mapLeft >= cardWidth ? Math.max(room.minX, mapLeft) : room.minX
+}
+
 const NO_PAGE = 'we hold no recording or meeting page for this quote.'
 
 const subscribeNothing = () => () => {}
@@ -270,7 +278,9 @@ export default function MapQuoteControls({ wrapRef, anchor, step, total, onStep,
         // #3399: the popup stays inside what is on screen (the map can run below the fold), flipping beside or above the pointer.
         const r = wrap.getBoundingClientRect()
         const room = visibleRoom({ width: document.documentElement.clientWidth, height: window.innerHeight })
-        const p = cardPosition({ x: r.left + ax, y: r.top + ay }, { width: room.maxX, height: room.maxY }, { width: card.offsetWidth, height: card.offsetHeight }, { gap: POPUP_GAP, minX: room.minX, minY: room.minY })
+        // #3519: on a wide screen it stays in the map's own column, so it never covers the numbers card beside the map.
+        const minX = popupMinX(room, r.left, card.offsetWidth)
+        const p = cardPosition({ x: r.left + ax, y: r.top + ay }, { width: room.maxX, height: room.maxY }, { width: card.offsetWidth, height: card.offsetHeight }, { gap: POPUP_GAP, minX, minY: room.minY })
         setPos({ left: p.left, top: p.top })
         return
       }
