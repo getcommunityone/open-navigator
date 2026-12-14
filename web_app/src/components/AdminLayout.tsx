@@ -1,16 +1,22 @@
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
-import {
-  ADMIN_APPLICATION_LINKS,
-  ADMIN_BATCH_JOBS,
-  ADMIN_DATA_REQUESTS,
-  ADMIN_LIGHTHOUSE_REPORT,
-  ADMIN_MEETING_KINDS,
-  ADMIN_NEWS_REFRESH,
-  ADMIN_READ_REVIEW,
-  ADMIN_WEBSITE_LOOKUP,
-  ADMIN_FACEBOOK_MEETINGS,
-} from '../utils/adminPaths'
+import { Activity, CheckCircle2, Database, Gauge, Globe, Inbox, Info, Link2, Newspaper, Search, Tags, Video, type LucideIcon } from 'lucide-react'
+import { ADMIN_GROUPS, adminPlace } from '../utils/adminPaths'
+
+/** #3487: the icon names ADMIN_GROUPS uses. */
+const ICONS: Record<string, LucideIcon> = {
+  activity: Activity,
+  check: CheckCircle2,
+  tags: Tags,
+  search: Search,
+  globe: Globe,
+  video: Video,
+  newspaper: Newspaper,
+  database: Database,
+  link: Link2,
+  gauge: Gauge,
+  inbox: Inbox,
+}
 import { adminGuideHref } from '../utils/docsLinks'
 
 function tabCls({ isActive }: { isActive: boolean }) {
@@ -76,12 +82,7 @@ export default function AdminLayout() {
       </div>
     )
   }
-  const onLighthouseReport =
-    pathname === ADMIN_LIGHTHOUSE_REPORT || pathname.startsWith(`${ADMIN_LIGHTHOUSE_REPORT}/`)
-  const onBatchJobs = pathname === ADMIN_BATCH_JOBS || pathname.startsWith(`${ADMIN_BATCH_JOBS}/`)
-  const onApplicationLinks = pathname === ADMIN_APPLICATION_LINKS
-  const onMeetingKinds =
-    pathname === ADMIN_MEETING_KINDS || pathname.startsWith(`${ADMIN_MEETING_KINDS}/`)
+  const place = adminPlace(pathname)
   const guideHref = adminGuideHref(pathname)
 
   return (
@@ -103,98 +104,57 @@ export default function AdminLayout() {
               </a>
             ) : null}
           </div>
-          <p className="mt-0.5 max-w-[52rem] text-[11px] leading-snug text-slate-600 sm:text-xs">
-            Operational tooling — live batch-job progress for the caption / analyze pipelines, meeting-kind
-            review, application links, and data-quality Lighthouse scores.
-          </p>
-          <nav
-            className="mt-1.5 -mx-1 flex gap-1 overflow-x-auto px-1 pb-0.5 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
-            aria-label="Admin views"
-            style={{ WebkitOverflowScrolling: 'touch' }}
-          >
-            <NavLink
-              to={ADMIN_BATCH_JOBS}
-              end
-              className={({ isActive }) => `${tabCls({ isActive })} shrink-0 whitespace-nowrap`}
-            >
-              Batch jobs
-            </NavLink>
-            <NavLink
-              to={ADMIN_MEETING_KINDS}
-              end
-              className={({ isActive }) => `${tabCls({ isActive })} shrink-0 whitespace-nowrap`}
-            >
-              Meeting kinds
-            </NavLink>
-            <NavLink
-              to={ADMIN_READ_REVIEW}
-              end
-              className={({ isActive }) => `${tabCls({ isActive })} shrink-0 whitespace-nowrap`}
-            >
-              Read review
-            </NavLink>
-            <NavLink
-              to={ADMIN_APPLICATION_LINKS}
-              end
-              className={({ isActive }) => `${tabCls({ isActive })} shrink-0 whitespace-nowrap`}
-            >
-              Application links
-            </NavLink>
-            <NavLink
-              to={ADMIN_DATA_REQUESTS}
-              end
-              className={({ isActive }) => `${tabCls({ isActive })} shrink-0 whitespace-nowrap`}
-            >
-              Data requests
-            </NavLink>
-            <NavLink
-              to={ADMIN_WEBSITE_LOOKUP}
-              end
-              className={({ isActive }) => `${tabCls({ isActive })} shrink-0 whitespace-nowrap`}
-            >
-              Website lookup
-            </NavLink>
-            <NavLink
-              to={ADMIN_FACEBOOK_MEETINGS}
-              end
-              className={({ isActive }) => `${tabCls({ isActive })} shrink-0 whitespace-nowrap`}
-            >
-              Facebook meetings
-            </NavLink>
-            <NavLink
-              to={ADMIN_NEWS_REFRESH}
-              end
-              className={({ isActive }) => `${tabCls({ isActive })} shrink-0 whitespace-nowrap`}
-            >
-              News refresh
-            </NavLink>
-            <NavLink
-              to={ADMIN_LIGHTHOUSE_REPORT}
-              end
-              className={({ isActive }) => `${tabCls({ isActive })} shrink-0 whitespace-nowrap`}
-            >
-              Lighthouse report
-            </NavLink>
+          {/* #3487: four groups as tabs with icons; the active group's pages as sub-tabs; one plain line per page. */}
+          <nav className="mt-1.5 -mx-1 flex gap-1 overflow-x-auto px-1 pb-0.5 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0" aria-label="Admin sections" data-admin-groups="">
+            {ADMIN_GROUPS.map((g) => {
+              const Icon = ICONS[g.icon]
+              const active = place?.group.key === g.key
+              return (
+                <Link
+                  key={g.key}
+                  to={g.pages[0].path}
+                  aria-current={active ? 'page' : undefined}
+                  data-admin-group={g.key}
+                  className={`${tabCls({ isActive: active })} shrink-0 whitespace-nowrap`}
+                >
+                  <Icon aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
+                  {g.label}
+                </Link>
+              )
+            })}
           </nav>
-          {onApplicationLinks && (
-            <p className="mt-0.5 text-[10px] leading-snug text-slate-600 sm:text-[11px]" aria-live="polite">
-              Job-application links for data center projects (`public.job_application_link`). Links not
-              verified in 30 days are flagged Stale on the public page.
+          {place && place.group.pages.length > 1 ? (
+            <nav className="mt-1 flex gap-1 overflow-x-auto rounded-md bg-slate-50 p-1 sm:flex-wrap" aria-label={`${place.group.label} pages`} data-admin-pages="">
+              {place.group.pages.map((pg) => {
+                const Icon = ICONS[pg.icon]
+                return (
+                  <NavLink
+                    key={pg.path}
+                    to={pg.path}
+                    data-admin-page={pg.path}
+                    className={({ isActive }) =>
+                      `inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded px-2.5 py-1 text-sm ${
+                        isActive || place.page.path === pg.path ? 'bg-white font-medium text-teal-800 shadow-sm' : 'text-slate-600 hover:bg-white hover:text-slate-900'
+                      }`
+                    }
+                  >
+                    <Icon aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    {pg.label}
+                  </NavLink>
+                )
+              })}
+            </nav>
+          ) : null}
+          {place ? (
+            <p className="mt-1.5 flex items-start gap-1.5 text-xs leading-snug text-slate-700 sm:text-sm" data-admin-blurb="">
+              <span>{place.page.blurb}</span>
+              {place.page.source ? (
+                <span className="inline-flex shrink-0 cursor-help text-slate-400" title={place.page.source} aria-label={`Source: ${place.page.source}`} role="img">
+                  <Info aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
+                </span>
+              ) : null}
             </p>
-          )}
-          {onMeetingKinds && (
-            <p className="mt-0.5 text-[10px] leading-snug text-slate-600 sm:text-[11px]" aria-live="polite">
-              Troubleshoot Jev not_government screens: sort by probability and override false labels
-              (`bronze.bronze_video_meeting_kind_override`).
-            </p>
-          )}
-          {(onLighthouseReport || onBatchJobs) && (
-            <p className="mt-0.5 text-[10px] leading-snug text-slate-600 sm:text-[11px]" aria-live="polite">
-              {onLighthouseReport
-                ? 'Scores and warnings are read from the latest `bronze.bronze_jurisdiction_website_lighthouse` row for the URL you enter (after accessibility lighthouse ingest).'
-                : 'Live caption/analyze batch progress from Postgres (`bronze.youtube_batch_job_runs`) via SSE. Click a jurisdiction for per-video outcomes.'}
-            </p>
-          )}
+          ) : null}
         </header>
 
         {/* Workspace: mid-slate so white cards read clearly. */}
