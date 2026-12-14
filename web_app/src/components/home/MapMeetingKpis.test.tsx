@@ -4,7 +4,9 @@ import MapMeetingKpis, { countyKpiCount, drilledKpis, kpiPlaceName, nationalKpis
 import { countySumNote } from './HomeShapeMap'
 
 const html = (k: ReturnType<typeof drilledKpis>) => renderToStaticMarkup(<MapMeetingKpis subject="data centers" kpis={k} />)
-const values = (h: string) => [...h.matchAll(/data-kpi-value="">([^<]*)</g)].map((m) => m[1])
+const values = (h: string) => [...h.matchAll(/data-kpi-value=""[^>]*>([^<]*)</g)].map((m) => m[1])
+/** #3495: the numbers a reader sees; a hint cell keeps its number's line invisible, so it isn't one. */
+const shown = (h: string) => [...h.matchAll(/class="([^"]*)" data-kpi-value=""[^>]*>([^<]*)</g)].filter((m) => !/\binvisible\b/.test(m[1])).map((m) => m[2])
 const byCounty = new Map([['01125', 12], ['01001', 3]])
 
 describe('the national map title (#2716)', () => {
@@ -13,20 +15,29 @@ describe('the national map title (#2716)', () => {
     const h = nat(2493, 'North Carolina', 128)
     expect(values(h)).toEqual(['2,493', '128'])
     expect(h).toContain('meetings nationwide')
-    expect(h).toContain('in North Carolina')
+    expect(h).toContain('>meetings in North Carolina<')
     expect(h).toMatch(/class="[^"]*flex-nowrap[^"]*" data-map-kpis=""/)
   })
   it('the hover changes the state, never the nation', () => {
     expect(values(nat(2493, 'Texas', 152))).toEqual(['2,493', '152'])
     expect(values(nat(2493, 'Ohio', 0))).toEqual(['2,493', '0'])
   })
-  it('with nothing hovered, the second number is "—" and says to point at a state', () => {
+  it('with nothing hovered, the second cell is only a hint: no number, no dash (#3495)', () => {
     const h = nat(2493, null, null)
-    expect(values(h)).toEqual(['2,493', '—'])
-    expect(h).toContain('Point at a state')
+    expect(shown(h)).toEqual(['2,493'])
+    expect(h).toContain('Point at a state to see its meetings')
+    expect(h).toContain('text-stone-500')
+    expect(nationalKpis(2493, null, null).words).toBe('2,493 meetings nationwide')
   })
-  it('while the counts load, both are "—"', () => {
-    expect(values(nat(null, null, null))).toEqual(['—', '—'])
+  it('the second label says what it counts: "278 meetings in Iowa", not "278 in Iowa" (#3495)', () => {
+    const k = nationalKpis(55679, 'Iowa', 278)
+    expect(k.second.label).toBe('meetings in Iowa')
+    expect(k.words).toBe('55,679 meetings nationwide, 278 meetings in Iowa')
+    expect(shown(nat(55679, 'Iowa', 278))).toEqual(['55,679', '278'])
+  })
+  it('while the nation loads it is "—"; a pointed-at state still loading is "—", never a guess', () => {
+    expect(shown(nat(null, null, null))).toEqual(['—'])
+    expect(shown(nat(2493, 'Iowa', null))).toEqual(['2,493', '—'])
   })
 })
 
@@ -35,7 +46,7 @@ describe('the drilled map title (#2665)', () => {
     const h = html(drilledKpis({ stateName: 'Alabama', stateCount: 89, countyName: 'Tuscaloosa County', countyCount: 12 }))
     expect(values(h)).toEqual(['89', '12'])
     expect(h).toContain('meetings in Alabama')
-    expect(h).toContain('in Tuscaloosa County')
+    expect(h).toContain('>meetings in Tuscaloosa County<')
   })
   it('the hover changes the county, never the state', () => {
     const own = countyKpiCount(true, '01125', byCounty)
@@ -49,16 +60,16 @@ describe('the drilled map title (#2665)', () => {
     expect(values(html(drilledKpis({ stateName: 'Alabama', stateCount: 89, countyName: 'Tuscaloosa County', countyCount: null })))).toEqual(['89', '—'])
     expect(values(html(drilledKpis({ stateName: 'Alabama', stateCount: 89, countyName: 'Perry County', countyCount: 0 })))).toEqual(['89', '0'])
   })
-  it('with no county hovered and no own county, the second number is "—" and says to point at a county', () => {
+  it('with no county hovered and no own county, the second cell is only a hint (#3495)', () => {
     const h = html(drilledKpis({ stateName: 'Alabama', stateCount: 89, countyName: null, countyCount: countyKpiCount(true, null, byCounty) }))
-    expect(values(h)).toEqual(['89', '—'])
-    expect(h).toContain('Point at a county')
+    expect(shown(h)).toEqual(['89'])
+    expect(h).toContain('Point at a county to see its meetings')
   })
   it('never wraps to a second row: the two numbers stay side by side, a long county label shortens (#2706)', () => {
     const h = html(drilledKpis({ stateName: 'Alabama', stateCount: 89, countyName: 'St. John the Baptist Parish County', countyCount: 4 }))
     expect(h).toMatch(/class="[^"]*flex-nowrap[^"]*" data-map-kpis=""/)
     expect(h).not.toContain('flex-wrap ')
-    expect(h).toMatch(/class="[^"]*truncate[^"]*" data-kpi-label="">in St. John the Baptist Parish County<\/span>/)
+    expect(h).toMatch(/class="[^"]*truncate[^"]*" data-kpi-label="">meetings in St. John the Baptist Parish County<\/span>/)
   })
   it('says whether the counties add up to the state, or what the gap is', () => {
     expect(countySumNote('Alabama', 89, 89)).toContain('add up to Alabama')
@@ -99,7 +110,9 @@ describe('the counts at the top of the left panel (#3107)', () => {
   })
   it('national: the nation, and a hint to point at a state until one is pointed at', () => {
     const h = renderToStaticMarkup(<MapMeetingKpis subject="data centers" kpis={nationalKpis(7978, null, null)} variant="column" />)
+    expect(shown(h)).toEqual(['7,978'])
+    expect(h).toContain('Point at a state to see its meetings')
+    // #3107: the hint keeps the number's line, so the panel's height holds when a state is pointed at.
     expect(values(h)).toEqual(['7,978', '—'])
-    expect(h).toContain('Point at a state')
   })
 })
