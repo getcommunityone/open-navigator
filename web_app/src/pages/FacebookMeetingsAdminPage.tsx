@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { fetchDownload, fetchUnheldMeetings, startDownload, type DownloadJob, type UnheldMeeting } from '../api/facebookMeetings'
+import { fetchDownload, fetchUnheldMeetings, isFacebookVideoLink, startDownload, type DownloadJob, type UnheldMeeting } from '../api/facebookMeetings'
 import { docsUrl } from '../utils/docsLinks'
 
 const GUIDE_URL = docsUrl('/development/facebook-meeting-downloader')
@@ -52,6 +52,12 @@ export default function FacebookMeetingsAdminPage() {
   const list = useQuery({ queryKey: listKey, queryFn: () => fetchUnheldMeetings(stateCode) })
   const meetings = useMemo(() => list.data?.meetings ?? [], [list.data])
   const current: UnheldMeeting | undefined = meetings[Math.min(index, Math.max(meetings.length - 1, 0))]
+  // #3510: when Google's link is already a Facebook video (the government's own page is an official source), step 3
+  // starts filled with it; the person checks it is the government's page and clicks Download.
+  const googleVideo = current && isFacebookVideoLink(current.link) ? current.link : null
+  useEffect(() => {
+    setUrl(googleVideo ?? '')
+  }, [current?.meeting_lookup_id, googleVideo])
 
   useEffect(() => {
     setIndex(0)
@@ -210,6 +216,11 @@ export default function FacebookMeetingsAdminPage() {
               className="w-full rounded border border-slate-300 px-2 py-1.5 text-sm"
               disabled={running}
             />
+            {googleVideo && url.trim() === googleVideo && (
+              <p className="text-xs text-slate-600" data-filled-from-google="">
+                Filled in from the video Google found. Open it first and check it&apos;s on the government&apos;s own page.
+              </p>
+            )}
             <button
               type="submit"
               disabled={running || !url.trim() || !current.jurisdiction_id || !current.meeting_date}

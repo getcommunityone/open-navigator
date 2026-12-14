@@ -92,6 +92,16 @@ WHERE e.video_id = %s AND e.event_date IS NOT NULL
 LIMIT 1
 """
 
+# #3510: a government's Facebook video a person saved (bronze_manual_recording), by its recording_id 'facebook:<id>'.
+MANUAL_VIDEO_SQL = """
+SELECT r.recording_id, r.meeting_date, coalesce(r.title, ''), r.jurisdiction_id,
+       (r.duration_seconds / 60)::int,
+       EXISTS (SELECT 1 FROM gold.meeting_reading g WHERE g.video_id = r.recording_id) AS already_read
+FROM bronze.bronze_manual_recording r
+WHERE r.recording_id = %s AND r.meeting_date IS NOT NULL
+LIMIT 1
+"""
+
 DOCUMENT_VIDEO_SQL = """
 SELECT d.video_id, d.event_date, d.event_title,
        EXISTS (SELECT 1 FROM gold.meeting_reading r WHERE r.video_id = d.video_id) AS already_read
@@ -168,8 +178,15 @@ def fetch_candidates(
 
 def fetch_by_video(conn, video_id: str) -> Candidate | None:
     """The meeting a YouTube recording link points to, if we hold it (#3463). A transcript-only meeting has no
-    jurisdiction of its own here (""), so it is taken for the place Google named."""
+    jurisdiction of its own here (""), so it is taken for the place Google named. #3510: a ``facebook:<id>`` key is a
+    government's Facebook video a person saved; it counts as transcribed once it has been read."""
     with conn.cursor() as cur:
+        if video_id.startswith("facebook:"):
+            cur.execute(MANUAL_VIDEO_SQL, (video_id,))
+            r = cur.fetchone()
+            if not r:
+                return None
+            return Candidate(r[0], r[1], r[2] or "", r[3] or "", r[4], bool(r[5]), bool(r[5]))
         cur.execute(VIDEO_SQL, (video_id,))
         r = cur.fetchone()
         if r:
