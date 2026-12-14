@@ -1,0 +1,228 @@
+"""#3540: the response cache allowlist never catches a route that must not be cached.
+
+The never and short lists come from a code audit of every route on 2026-12-14 (each verdict checked by a second
+reader). A route is "never" when its answer depends on the visitor (free text, a looked-up place, a token, live votes)
+or is private (admin, batch jobs, sign-in). It is "short" when it is public but changes before the next publish
+(today's date, admin edits, tables written at runtime, errors answered as 200). The #2383 prefixes already cover some
+short routes on a five-minute basis; the entries #3540 adds must cover none.
+
+When you add a route, classify it here too: put it in NEVER_GET or SHORT_GET if it must stay out of the cache.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+# GET routes whose answer must never be stored (2026-12-14 audit, final_verdict == "never").
+NEVER_GET = (
+    "/api/addresses",
+    "/api/addresses/by-parcel/lookup",
+    "/api/addresses/by-source/lookup",
+    "/api/addresses/search",
+    "/api/addresses/{address_id}",
+    "/api/admin/application-links",
+    "/api/admin/facebook-meetings",
+    "/api/admin/facebook-meetings/download/{job_id}",
+    "/api/admin/meeting-kind-reviews",
+    "/api/admin/news-paste/topics",
+    "/api/admin/read-review/next",
+    "/api/admin/read-review/progress",
+    "/api/admin/read-review/sets",
+    "/api/admin/website-lookup/batches/{n}",
+    "/api/admin/website-lookup/summary",
+    "/api/auth/callback/{provider}",
+    "/api/auth/login/{provider}",
+    "/api/auth/me",
+    "/api/batch-jobs",
+    "/api/batch-jobs/",
+    "/api/batch-jobs/cohorts",
+    "/api/batch-jobs/discover-misses",
+    "/api/batch-jobs/failed-videos",
+    "/api/batch-jobs/failure-grid",
+    "/api/batch-jobs/failure-reasons",
+    "/api/batch-jobs/failures",
+    "/api/batch-jobs/launch",
+    "/api/batch-jobs/launch-preview",
+    "/api/batch-jobs/launch/log",
+    "/api/batch-jobs/sources",
+    "/api/batch-jobs/spend",
+    "/api/batch-jobs/stream",
+    "/api/batch-jobs/{batch_id}",
+    "/api/batch-jobs/{batch_id}/jurisdictions",
+    "/api/chat/status",
+    "/api/data-deletion/status",
+    "/api/data-requests",
+    "/api/deployments/",
+    "/api/deployments/{job_id}",
+    "/api/deployments/{job_id}/log",
+    "/api/deployments/{job_id}/result",
+    "/api/feed/config",
+    "/api/feed/places",
+    "/api/geocode/reverse",
+    "/api/geocode/search",
+    "/api/homeless-resources",
+    "/api/people/claim",
+    "/api/search",
+    "/api/search/",
+    "/api/search/suggest",
+    "/api/social/following/organizations",
+    "/api/social/following/status",
+    "/api/social/following/tags",
+    "/api/social/stats",
+    "/api/spa-shell",
+    "/api/stance/packs/{pack_id}/choice-results",
+    "/api/stance/packs/{pack_id}/results",
+    "/api/stats/search",
+)
+
+# GET routes that are public but change before the next publish (final_verdict "cache_short" or "unverified").
+SHORT_GET = (
+    "/api/alpr-cameras/clusters",
+    "/api/bodies/{governing_body_id}",
+    "/api/browse/place-map",
+    "/api/browse/summary",
+    "/api/browse/top-items",
+    "/api/data-centers/agenda-items",
+    "/api/data-centers/application-links",
+    "/api/data-centers/hearings",
+    "/api/document/proxy",
+    "/api/efile990/{object_id}",
+    "/api/efile990/{object_id}/raw",
+    "/api/grandkid-outlook",
+    "/api/jurisdiction-mapping/youtube-channel-coverage",
+    "/api/jurisdiction-mapping/youtube-channel-diagnostics",
+    "/api/jurisdiction-mapping/youtube-state-rollup",
+    "/api/jurisdictions/{jurisdiction_id}/bodies",
+    "/api/lenses",
+    "/api/lighthouse/report",
+    "/api/locations",
+    "/api/meeting/{event_meeting_id}/comparison",
+    "/api/meetings",
+    "/api/money-and-talk",
+    "/api/money-flow",
+    "/api/openpublica/meetings",
+    "/api/openpublica/meetings/{meeting_id}/transcript",
+    "/api/policy-question/{question_id}",
+    "/api/policy-question/{question_id}/instances",
+    "/api/policy-question/{question_id}/meetings",
+    "/api/public-services",
+    "/api/topics/yoy",
+    "/api/topics/{topic_id}/decisions",
+    "/api/topics/{topic_id}/default-proposition",
+    "/api/topics/{topic_id}/divergence",
+    "/api/topics/{topic_id}/meetings",
+    "/api/topics/{topic_id}/places",
+    "/api/topics/{topic_id}/state-map",
+    "/api/topics/{topic_id}/states",
+    "/api/topics/{topic}/ballot-measures",
+    "/api/topics/{topic}/conferences",
+    "/api/topics/{topic}/meetings-by-place",
+    "/api/topics/{topic}/moving",
+    "/api/topics/{topic}/outcomes",
+    "/api/topics/{topic}/period-compare",
+    "/api/topics/{topic}/timeline",
+    "/api/topics/{topic}/upcoming",
+    "/api/trending",
+    "/api/trending/stats",
+    "/api/trending/topics",
+    "/sitemap-app.xml",
+    "/sitemap.xml",
+)
+
+# What #3540 added to api/main.py: audit plan section 3a (prefixes) and 3b (exact paths).
+ADDED_PREFIXES = (
+    "/api/legislation",
+    "/api/benchmark/",
+    "/api/editions",
+    "/api/officials/",
+    "/api/local-finance",
+    "/api/organizations/",
+    "/api/coverage/",
+    "/api/cpi/",
+    "/api/funding/",
+    "/api/bills",
+    "/api/decision/",
+    "/api/grants/",
+    "/api/event-bill/",
+    "/api/job-resources/",
+    "/api/jurisdiction/",
+    "/api/meeting/by-video/",
+    "/api/meetings/bodies",
+    "/api/alpr-cameras/states",
+    "/api/alpr-cameras/counties",
+    "/api/health/center-",
+    "/api/openpublica/meetings/by-video/",
+    "/api/jurisdiction-mapping/unmapped",
+    "/api/jurisdiction-mapping/missing-youtube-channel",
+)
+ADDED_EXACT = (
+    "/api/policy-question/",
+    "/api/stats",
+    "/api/homeless-resources/shelter-points",
+    "/api/search/special-district-functions",
+)
+LIVE_VOTES = (
+    "/api/stance/packs/{pack_id}/results",
+    "/api/stance/packs/{pack_id}/choice-results",
+)
+
+
+@pytest.fixture(scope="module")
+def app_and_config():
+    import api.main as m
+
+    return m.app, m.response_cache_config
+
+
+def _get_paths(app) -> list[str]:
+    return sorted(
+        {r.path for r in app.routes if "GET" in (getattr(r, "methods", None) or ())}
+    )
+
+
+def test_the_added_entries_are_configured(app_and_config) -> None:
+    _, config = app_and_config
+    assert set(ADDED_PREFIXES) <= set(config.prefixes)
+    assert set(ADDED_EXACT) <= set(config.exact)
+
+
+def test_no_get_route_on_the_allowlist_is_a_never_route(app_and_config) -> None:
+    app, config = app_and_config
+    caught = [p for p in _get_paths(app) if config.matches(p) and p in NEVER_GET]
+    assert caught == []
+    # Also routes the audit saw that this build may not mount.
+    assert [p for p in NEVER_GET if config.matches(p)] == []
+
+
+def test_live_votes_are_never_cached(app_and_config) -> None:
+    """#3538 dropped /api/stance from the prefixes; the #3540 exclude stays as a guard if it is ever added back."""
+    app, config = app_and_config
+    paths = _get_paths(app)
+    for p in LIVE_VOTES:
+        assert p in paths, p
+        assert not config.matches(p), p
+        assert not config.matches(p.replace("{pack_id}", "civic-basics")), p
+    guarded = type(config)(prefixes=(*config.prefixes, "/api/stance"), exact=config.exact, exclude=config.exclude)
+    for p in LIVE_VOTES:
+        assert not guarded.matches(p.replace("{pack_id}", "civic-basics")), p
+    assert guarded.matches("/api/stance/packs/civic-basics")
+
+
+def _added_match(path: str) -> bool:
+    return path in ADDED_EXACT or any(path.startswith(p) for p in ADDED_PREFIXES)
+
+
+def test_no_added_entry_catches_a_short_lived_route(app_and_config) -> None:
+    app, _ = app_and_config
+    assert [p for p in SHORT_GET if _added_match(p)] == []
+    assert [p for p in _get_paths(app) if _added_match(p) and p in SHORT_GET] == []
+
+
+@pytest.mark.parametrize("entry", ADDED_PREFIXES + ADDED_EXACT)
+def test_every_added_entry_matches_a_real_route(app_and_config, entry: str) -> None:
+    app, _ = app_and_config
+    paths = _get_paths(app)
+    if entry in ADDED_EXACT:
+        assert entry in paths, entry
+    else:
+        assert any(p.startswith(entry) for p in paths), entry

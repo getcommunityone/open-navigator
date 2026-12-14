@@ -7,9 +7,18 @@ from contextlib import asynccontextmanager
 from datetime import UTC, date, datetime
 
 import httpx
+import pytest
 
 import api.routes.editions as ed
 from api.main import app
+
+
+@pytest.fixture(autouse=True)
+def _no_response_cache(monkeypatch):
+    """#3540 caches /api/editions; these tests ask the same paths with different fake data, so the cache is off here."""
+    from core_lib.http.response_cache import ResponseCacheMiddleware
+
+    monkeypatch.setattr(ResponseCacheMiddleware, "_cacheable_request", lambda self, scope: False)
 
 PUBLISHED = datetime(2026, 12, 7, 12, 0, tzinfo=UTC)
 
