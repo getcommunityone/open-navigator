@@ -15,11 +15,11 @@ PUBLISHED = datetime(2026, 12, 7, 12, 0, tzinfo=UTC)
 
 
 def _edition(week: date, *, kind="place", name="Sherborn, Massachusetts", meetings=2, decisions=3, pending=1,
-             upcoming=1, prev=None, nxt=None, last_meeting=None) -> dict:
+             upcoming=1, topics=4, prev=None, nxt=None, last_meeting=None) -> dict:
     return {
         "week_start": week, "edition_kind": kind, "display_name": name, "meeting_count": meetings,
         "decision_count": decisions, "pending_analysis_count": pending, "upcoming_count": upcoming,
-        "is_quiet": meetings == 0, "published_at": PUBLISHED, "previous_week_start": prev, "next_week_start": nxt,
+        "topic_count": topics, "is_quiet": meetings == 0, "published_at": PUBLISHED, "previous_week_start": prev, "next_week_start": nxt,
         "last_meeting_week_start": last_meeting,
     }
 
@@ -89,6 +89,7 @@ def test_list_newest_first_with_iso_weeks(monkeypatch) -> None:
     assert [e["week_start"] for e in body["editions"]] == ["2026-11-30", "2026-11-23"]
     assert body["editions"][0]["week_end"] == "2026-12-06"
     assert body["editions"][1]["is_quiet"] is True
+    assert body["editions"][0]["topic_count"] == 4
     assert "ORDER BY week_start DESC" in conn.calls[0][0] and conn.calls[0][1] == ("sherborn_2501761380",)
 
 
@@ -162,6 +163,25 @@ def test_county_rollup_lines_name_their_government(monkeypatch) -> None:
     assert [l["from_name"] for l in body["sections"]["meetings"]] == [
         "Middlesex County, Massachusetts", "North Reading, Massachusetts",
     ]
+
+
+def test_previous_and_next_skip_weeks_with_no_edition(monkeypatch) -> None:
+    # #3518: before the launch week only weeks with a recorded meeting have an edition, so the edition before the
+    # launch week can be months back. The route passes on what the query found; it never computes week - 7.
+    edition = _edition(date(2026, 12, 7), meetings=0, decisions=0, pending=0, prev=date(2026, 9, 14),
+                       nxt=None, last_meeting=date(2026, 9, 14))
+    conn = FakeConn(edition=edition, lines=[])
+    body = _get(monkeypatch, conn, "/api/editions/sherborn_2501761380/2026-12-07").json()
+    assert body["previous_week_start"] == "2026-09-14" and body["next_week_start"] is None
+    sql = conn.calls[0][0]
+    assert "max(p.week_start) FROM weekly_edition p" in sql and "min(n.week_start) FROM weekly_edition n" in sql
+
+
+def test_edition_reports_the_full_topic_count(monkeypatch) -> None:
+    lines = [_line("topics", "topic", i, f"t{i}", meeting_count=1) for i in range(1, 11)]
+    conn = FakeConn(edition=_edition(date(2026, 11, 30), topics=23), lines=lines)
+    body = _get(monkeypatch, conn, "/api/editions/sherborn_2501761380/2026-11-30").json()
+    assert body["topic_count"] == 23 and len(body["sections"]["topics"]) == 10
 
 
 def test_unknown_week_is_404(monkeypatch) -> None:

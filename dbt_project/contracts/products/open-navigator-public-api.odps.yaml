@@ -874,7 +874,7 @@ outputPorts:
   version: 1.0.0
   contractId: open-navigator-public-weekly_edition
   type: table
-  description: '"This week in <place>": one edition per government per week, from the week of its first recorded meeting to the last full week, quiet weeks included.'
+  description: '"This week in <place>": one edition per government per week.'
 - name: weekly_edition_item
   version: 1.0.0
   contractId: open-navigator-public-weekly_edition_item

@@ -68,7 +68,10 @@ export default function FacebookMeetingsAdminPage() {
     queryKey: ['admin', 'facebook-meetings', 'job', jobId],
     queryFn: () => fetchDownload(jobId as string),
     enabled: jobId != null,
-    refetchInterval: (q) => (q.state.data?.state === 'running' || !q.state.data ? 3000 : false),
+    // #3542: poll while the download runs; stop once it ends or the status call fails, and never in a background tab.
+    refetchInterval: (q) =>
+      q.state.status !== 'error' && (q.state.data?.state === 'running' || !q.state.data) ? 3000 : false,
+    refetchIntervalInBackground: false,
   })
 
   // A finished save drops the meeting from the list: refresh it once the job ends.

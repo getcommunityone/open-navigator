@@ -35,6 +35,9 @@ class EditionSummary(BaseModel):
     decision_count: int = Field(..., description="Scored decisions found that week (all of them).")
     pending_analysis_count: int = Field(..., description="Recorded meetings that week with no analysis yet.")
     upcoming_count: int = Field(..., description="Items in 'Coming up next week'.")
+    topic_count: int = Field(
+        ..., description="Topics that came up that week, all of them; the edition lists only the 10 most-discussed (#3518)."
+    )
     is_quiet: bool = Field(..., description="True when no meeting was recorded that week.")
     published_at: str = Field(..., description="When the edition was published, ISO timestamp.")
 
@@ -79,8 +82,14 @@ class EditionDetailResponse(EditionSummary):
     jurisdiction_id: str
     display_name: str
     edition_kind: Literal["place", "county_rollup"]
-    previous_week_start: str | None = Field(None, description="The edition before this one, ISO date; null for the first.")
-    next_week_start: str | None = Field(None, description="The edition after this one, ISO date; null for the latest.")
+    previous_week_start: str | None = Field(
+        None,
+        description="The edition before this one, ISO date; null for the first. Not always the week before: before the "
+        "launch week only weeks with a recorded meeting have an edition (#3518).",
+    )
+    next_week_start: str | None = Field(
+        None, description="The edition after this one, ISO date; null for the latest. May skip weeks with no edition."
+    )
     last_meeting_week_start: str | None = Field(
         None, description="Quiet weeks: the latest earlier edition with recorded meetings, ISO date; null when none."
     )
@@ -100,6 +109,7 @@ def summary_from_row(row: Any) -> EditionSummary:
         decision_count=row["decision_count"],
         pending_analysis_count=row["pending_analysis_count"],
         upcoming_count=row["upcoming_count"],
+        topic_count=row["topic_count"],
         is_quiet=row["is_quiet"],
         published_at=row["published_at"].isoformat(),
     )
@@ -118,12 +128,13 @@ first, then a town, a school district, a county; the most populous on a tie."""
 
 LIST_SQL = (
     "SELECT week_start, edition_kind, display_name, meeting_count, decision_count, pending_analysis_count, "
-    "upcoming_count, is_quiet, published_at FROM weekly_edition WHERE jurisdiction_id = $1 ORDER BY week_start DESC"
+    "upcoming_count, topic_count, is_quiet, published_at FROM weekly_edition WHERE jurisdiction_id = $1 "
+    "ORDER BY week_start DESC"
 )
 
 EDITION_SQL = (
     "SELECT e.week_start, e.edition_kind, e.display_name, e.meeting_count, e.decision_count, e.pending_analysis_count, "
-    "e.upcoming_count, e.is_quiet, e.published_at, "
+    "e.upcoming_count, e.topic_count, e.is_quiet, e.published_at, "
     "(SELECT max(p.week_start) FROM weekly_edition p WHERE p.jurisdiction_id = e.jurisdiction_id "
     " AND p.week_start < e.week_start) AS previous_week_start, "
     "(SELECT min(n.week_start) FROM weekly_edition n WHERE n.jurisdiction_id = e.jurisdiction_id "

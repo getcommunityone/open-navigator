@@ -499,6 +499,11 @@ def parse_detail(path: str) -> tuple[str, str] | None:
     return (kind, rid) if _DETAIL_ROUTES[kind].fullmatch(rid) else None
 
 
+def is_detail_path(path: str) -> bool:
+    """True for a page ``detail_meta`` reads its own record for (a meeting, committee, decision, bill or person)."""
+    return parse_detail(path) is not None or parse_person(path) is not None
+
+
 async def _fetch_detail(kind: str, rid: str, path: str) -> RouteMeta:
     from api.routes.search_postgres import get_db_pool
 
@@ -621,6 +626,8 @@ def chunk_sql(k: SitemapKind, last: bool) -> str:
 
 
 _sitemap_cache: dict[Any, tuple[float, Any]] = {}
+# One lock per key, so requests that miss at the same moment run the query once and the rest wait for it (#3541).
+_sitemap_locks: dict[Any, asyncio.Lock] = {}
 
 
 def sitemap_file_path(kind: str, n: int) -> str:
@@ -637,13 +644,22 @@ def chunk_urls(kind: str, rows: Sequence[Mapping[str, Any]]) -> list[SitemapUrl]
     ]
 
 
-async def _cached(key: Any, make: Any) -> Any:
+def _fresh(key: Any) -> tuple[float, Any] | None:
     hit = _sitemap_cache.get(key)
-    if hit and time.monotonic() - hit[0] < SITEMAP_TTL_S:
+    return hit if hit and time.monotonic() - hit[0] < SITEMAP_TTL_S else None
+
+
+async def _cached(key: Any, make: Any) -> Any:
+    """``make()``'s value for ``key``, kept for ``SITEMAP_TTL_S``. A miss refills under the key's lock, so concurrent
+    misses run ``make()`` once; a failed refill stores nothing and the next waiter tries again."""
+    if hit := _fresh(key):
         return hit[1]
-    value = await asyncio.wait_for(make(), timeout=SITEMAP_TIMEOUT_S)
-    _sitemap_cache[key] = (time.monotonic(), value)
-    return value
+    async with _sitemap_locks.setdefault(key, asyncio.Lock()):
+        if hit := _fresh(key):  # another request filled it while this one waited
+            return hit[1]
+        value = await asyncio.wait_for(make(), timeout=SITEMAP_TIMEOUT_S)
+        _sitemap_cache[key] = (time.monotonic(), value)
+        return value
 
 
 async def _chunk_starts() -> dict[str, list[Any]]:
@@ -666,20 +682,22 @@ async def _chunk_starts() -> dict[str, list[Any]]:
     return await _cached("starts", load)
 
 
-async def sitemap_sections() -> list[str]:
-    """The detail sitemap paths for the index (``/sitemap-meetings-1.xml`` …). A table that can't be read right now is
-    left out of the index rather than guessed at."""
+async def sitemap_sections() -> tuple[list[str], bool]:
+    """The detail sitemap paths for the index (``/sitemap-meetings-1.xml`` …), and whether every kind was read. A table
+    that can't be read right now is left out of the index rather than guessed at, and the answer is marked incomplete
+    so the caller doesn't let a proxy keep it long (#3541)."""
     try:
         starts = await _chunk_starts()
     except Exception as exc:  # noqa: BLE001
         logger.warning("SEO: detail sitemaps unavailable ({})", exc)
-        return []
-    return [
+        return [], False
+    sections = [
         sitemap_file_path(k, n)
         for k in SITEMAP_KINDS
         if k in starts
         for n in range(1, len(starts[k]) + 1)
     ]
+    return sections, all(k in starts for k in SITEMAP_KINDS)
 
 
 async def sitemap_chunk(kind: str, n: int) -> list[SitemapUrl] | None:

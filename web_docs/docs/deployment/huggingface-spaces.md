@@ -284,6 +284,70 @@ for other static files; nginx tries a location's nested rules first, so placed a
 The swap takes two visits: the first loads the old cached page and downloads the new version in the background, and
 the next load shows it. So after a deploy, open the site, close the tab, and open it again. If a device is still on
 an old version, clear the site's data in the browser's settings.
+
+## The nginx response cache
+
+Crawlers and repeat visitors would otherwise wake the database (Lakebase) on every page, so the Space's nginx keeps
+public answers on disk (#3541). The cache zone is `api`, at `/tmp/nginx_cache` (1 GB at most; an entry nobody asks for
+in 7 days is dropped). It is set up in `.huggingface/nginx.conf`.
+
+| What | Kept for | Key |
+|------|----------|-----|
+| Page shells (`@spa`, the HTML with each page's title and meta from `/api/spa-shell`) | 24 h (a 404, 10 min); only a bare path or `?state=XX` | the page's own path and query (`$request_uri`) |
+| Sitemaps (`/sitemap*.xml`) | 24 h (a 404, 10 min) | path and query |
+| `/api/` answers | as long as the API's `s-maxage` says | path and query |
+
+- **Only public answers.** nginx never stores a request that sends `Authorization` (it goes straight to the API), a
+  response that sets a cookie, or an `/api/` answer without a `Cache-Control` max-age or `s-maxage`. Under `/api/`, only
+  the routes in the API's response-cache allowlist (`ResponseCacheMiddleware` in `api/main.py`) send `s-maxage`, so
+  nothing else is stored. A stance pack's `/results` and `/choice-results` are never stored, though the allowlist covers
+  them: they carry the reader's own answers.
+- **No page with a query string, except `?state=XX`.** A page shell is written to disk only for a bare path or the
+  sitemap's story-state pages (`/stories/<slug>?state=XX`); any other query is passed straight to the API (`BYPASS`).
+  The sign-in redirect lands on `/<page>?token=<JWT>&auth=login`, a search page carries what the visitor typed
+  (`?q=`), and the shell repeats its query in the `seo-rendered` meta, so neither may sit in `/tmp/nginx_cache`. The
+  rule is the `$spa_query_no_store` map in `.huggingface/nginx.conf`.
+- **A fallback answer is kept a minute, not a day.** When the warehouse doesn't answer in time, a detail or story page
+  shell goes out with the default meta, and a sitemap goes out without its detail sections or live stories. The API
+  marks those answers `X-Accel-Expires: 60` (`DEGRADED_PROXY_TTL` in `api/routes/seo.py`); nginx honours it over its
+  24 h rule and doesn't pass it on, so the next request a minute later fetches the real one.
+- **Browsers still get a fresh shell.** nginx ignores the API's `no-store` for its own copy but sends every page shell
+  to browsers as `Cache-Control: no-cache, no-store, must-revalidate`, because it names the current deploy's hashed
+  bundles. Sitemaps keep the API's `max-age=3600` for crawlers.
+- **One refill at a time.** `proxy_cache_lock` sends one request per key to the API while the rest wait, and when an
+  entry expires the old copy is served while one request refreshes it. If the API answers 5xx or times out, the old
+  copy is served. Inside the API, `seo_detail._cached` does the same for the sitemap queries: concurrent misses run one
+  query under a per-key lock.
+- **Seeing it work.** Every proxied answer carries `X-Cache-Status`: `MISS` (fetched and stored), `HIT`, `BYPASS`
+  (signed in, or never stored), `EXPIRED`, `STALE` or `UPDATING`. For example
+  `curl -sI https://www.communityone.com/meetings/123 | grep -i x-cache-status` shows `MISS`, then `HIT` on the second
+  call.
+
+### Clearing the cache
+
+A deploy or a Space restart (Settings → Restart, or a factory rebuild) starts a new container with an empty `/tmp`, so
+the cache is always empty after one. That matters: a page shell from the old deploy would point at bundles that no
+longer exist.
+
+To clear it without a restart, from a shell in the container:
+
+```bash
+rm -rf /tmp/nginx_cache/*
+```
+
+nginx keeps running: an entry whose file is gone counts as a miss and is fetched again. Remove the files, not the
+folder; nginx creates `/tmp/nginx_cache` only when it starts or reloads, so if the folder itself is gone, run
+`nginx -s reload`. Until a publish step purges it, an answer stays up to
+24 h after a data rebuild (page shells and sitemaps) or for its `s-maxage` (`/api/`).
+
+### Crawlers
+
+`web_app/public/robots.txt` keeps the site open to search engines (Googlebot, Bingbot and the rest; `/api/`, `/auth/`,
+`/profile` and `/settings` stay disallowed) and asks SEO tools and AI crawlers to stay out entirely: AhrefsBot,
+SemrushBot, MJ12bot, DotBot, GPTBot, CCBot, Bytespider, ClaudeBot, PerplexityBot, Amazonbot, PetalBot, DataForSeoBot
+and BLEXBot. robots.txt is a request, not a block; a crawler that ignores it is still answered from the cache where it
+can be, and the rate limits and IP blocklist still apply.
+
 ## Files stored in Git LFS (PDFs, logos, images)
 
 The deploy drops raw binary files and keeps Git LFS pointers, so a served binary (the strategic plan PDF, the logo

@@ -194,19 +194,18 @@ def test_no_get_route_on_the_allowlist_is_a_never_route(app_and_config) -> None:
     assert [p for p in NEVER_GET if config.matches(p)] == []
 
 
-def test_live_votes_are_excluded_from_the_stance_prefix(app_and_config) -> None:
+def test_live_votes_are_never_cached(app_and_config) -> None:
+    """#3538 dropped /api/stance from the prefixes; the #3540 exclude stays as a guard if it is ever added back."""
     app, config = app_and_config
     paths = _get_paths(app)
     for p in LIVE_VOTES:
         assert p in paths, p
-        assert any(p.startswith(x) for x in config.prefixes), (
-            p
-        )  # the prefix would catch it ...
-        assert not config.matches(p), p  # ... and the exclude takes it out
+        assert not config.matches(p), p
         assert not config.matches(p.replace("{pack_id}", "civic-basics")), p
-    assert config.matches("/api/stance/packs/civic-basics") and config.matches(
-        "/api/stance/packs"
-    )
+    guarded = type(config)(prefixes=(*config.prefixes, "/api/stance"), exact=config.exact, exclude=config.exclude)
+    for p in LIVE_VOTES:
+        assert not guarded.matches(p.replace("{pack_id}", "civic-basics")), p
+    assert guarded.matches("/api/stance/packs/civic-basics")
 
 
 def _added_match(path: str) -> bool:

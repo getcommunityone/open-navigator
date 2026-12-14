@@ -51,9 +51,11 @@ def test_version_hashes_each_served_table_id_and_write_count(monkeypatch):
     _with(monkeypatch, conn)
     monkeypatch.setattr(dv, "DB_SCHEMA", "gold")
     assert asyncio.run(dv.served_data_version()) == "f941e286b0f28e0f8f12f56ae3eaca06"
-    assert conn.args == (["gold", "public"],)
+    assert conn.args == (["gold", "public"], list(dv.RUNTIME_WRITTEN_TABLES))
     # A rebuilt table has a new id, so a rebuild that writes as many rows as before still changes the version.
-    assert "relid" in dv.DATA_VERSION_SQL and "pg_stat_user_tables" in dv.DATA_VERSION_SQL
+    assert (
+        "relid" in dv.DATA_VERSION_SQL and "pg_stat_user_tables" in dv.DATA_VERSION_SQL
+    )
 
 
 @pytest.mark.parametrize("conn", [_Conn(fail=True), _Conn(value=None)])

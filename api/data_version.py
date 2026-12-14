@@ -3,9 +3,20 @@
 Postgres counts every row written to each table (`pg_stat_user_tables`). The version is a hash of each served table's id
 and its write count: an insert, update or delete changes a count, and a dbt rebuild makes a new table with a new id (a
 plain sum would miss a rebuild that writes as many rows as the table it replaces). Reads change nothing. The response cache asks this
-at most once a minute per worker: while it answers, answers are kept for hours and dropped the moment the data changes.
-One query over the catalogue statistics, about 20 ms on the local warehouse (14 Dec 2026). Any failure returns None and
-the cache falls back to its plain five minutes.
+only on a miss, at most once a minute per worker, never on a HIT (#3538): while it answers, answers are kept for hours
+and dropped when a miss finds the data changed. One query over the catalogue statistics, about 20 ms on the local
+warehouse (14 Dec 2026). Any failure returns None and the cache falls back to its plain five minutes.
+
+The hash leaves out `RUNTIME_WRITTEN_TABLES`, the tables the API itself writes while it runs that no cached route reads
+(#3538): sign-ins, stance answers, donations, contact forms, follows, claims and alerts. Counting them dropped the whole
+cache on every signed-in request (`user.last_login`), so each key was read from the database again. The stance answers
+feed the stance results, so `/api/stance` is not a cached prefix (api/main.py): a results answer carries the reader's
+own answer and live tallies.
+
+`RUNTIME_WRITTEN_SERVED_TABLES` are written at runtime but read by a cached route, so they stay in the hash: the
+meeting-document gap cache (the Raised Eyebrows lens on `/api/lenses`) and the job application links
+(`/api/data-centers/application-links`). Both change rarely (a reader's billed gap check, an admin's edit), so they
+don't churn the cache. `tests/test_data_version_3538.py` fails when a cached route reads a table that is left out.
 """
 
 from __future__ import annotations
@@ -14,10 +25,42 @@ from loguru import logger
 
 from api.database import DB_SCHEMA
 
+#: Tables in `public` (or the data schema) the API writes at runtime (#3538). Found by reading every INSERT, UPDATE,
+#: DELETE and ORM commit under api/ (14 Dec 2026). A new runtime-written table belongs here, or in
+#: `RUNTIME_WRITTEN_SERVED_TABLES` when a cached route reads it; the test `tests/test_data_version_3538.py` fails when an
+#: ORM model or an `INSERT INTO public.<t>` is on neither list, or when a cached route reads a table on this one.
+#: Tables the API writes in `bronze` (read-review labels, meeting-kind overrides, batch-job runs, transcript fetch
+#: attempts, website and meeting lookup, manual recordings) are already outside the hashed schemas.
+RUNTIME_WRITTEN_TABLES: tuple[str, ...] = (
+    # ORM models (api/models.py)
+    "user",  # last_login on every signed-in request (api/auth.py)
+    "contact_oauth_state",
+    "contact_submission",
+    "social_follows",
+    "user_locations",
+    "user_lens_prefs",
+    "user_signal_prefs",
+    "proximity_alerts",
+    "person_claim",
+    "person_profile_edit",
+    # raw SQL writes
+    "stance_response",  # api/routes/stance.py; /api/stance is not cached
+    "stance_choice_response",  # api/routes/stance.py; /api/stance is not cached
+    "donation_action",  # api/routes/donations.py
+)
+
+#: Tables the API writes at runtime that a cached route reads, so they stay in the hash and a write to them drops the
+#: cache at the next miss (#3538 review). Each is written rarely.
+RUNTIME_WRITTEN_SERVED_TABLES: tuple[str, ...] = (
+    "meeting_document_gap_cache",  # written by POST /api/meeting/{id}/document-gaps; read by GET /api/lenses
+    "job_application_link",  # written by the admin application-link routes; read by GET /api/data-centers/application-links
+)
+
 DATA_VERSION_SQL = """
 SELECT md5(coalesce(string_agg(relid::text || ':' || (n_tup_ins + n_tup_upd + n_tup_del)::text, ',' ORDER BY relid), ''))
 FROM pg_stat_user_tables
 WHERE schemaname = ANY($1::text[])
+  AND relname <> ALL($2::text[])
 """
 
 
@@ -30,7 +73,12 @@ async def served_data_version() -> str | None:
     try:
         pool = await get_db_pool()
         async with pool.acquire(timeout=5) as conn:
-            v = await conn.fetchval(DATA_VERSION_SQL, sorted({DB_SCHEMA, "public"}), timeout=5)
+            v = await conn.fetchval(
+                DATA_VERSION_SQL,
+                sorted({DB_SCHEMA, "public"}),
+                list(RUNTIME_WRITTEN_TABLES),
+                timeout=5,
+            )
     except Exception as exc:  # noqa: BLE001 - the cache treats None as "not known"
         logger.warning("data version unavailable: {}", exc)
         return None

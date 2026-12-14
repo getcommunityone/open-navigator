@@ -61,9 +61,8 @@ echo "🚫 nginx blocklist: $(wc -l < /etc/nginx/ip-blocklist.conf) entries"
 echo "🔧 Testing nginx configuration..."
 nginx -t
 
-# Initialize database if needed
-echo "💾 Initializing database..."
-python -c "from api.database import init_db; init_db()" || echo "⚠️  Database init skipped"
+# The auth tables are created once, by the API's own startup hook (api/main.py init_database), before uvicorn serves.
+# A second init_db here opened another connection and woke the database on every boot (#3539).
 
 # Served files that are still Git LFS pointers are swapped for the real files (#911). This runs
 # beside the services so it never delays or fails the start.

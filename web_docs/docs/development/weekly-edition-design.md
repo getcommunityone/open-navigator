@@ -39,6 +39,10 @@ These are three projects, built in this order, each with its own design and issu
   and county. Lower-level detail matters most: a town or school district keeps its own edition and is never folded
   into its county. A county also gets a roll-up edition on top.
 - **Quiet weeks:** a place with no recorded meetings that week still gets a short edition.
+  **Decision, 2026-12-14 ([#3518](https://github.com/getcommunityone/open-navigator/issues/3518)):** only from the
+  launch week on, the week of 7 December 2026 (dbt var `weekly_edition_launch_week`). Before it, only weeks with at
+  least one recorded meeting get an edition; county roll-ups follow the same rule, counting their places' meetings. A
+  quiet week of history is an empty page nobody was sent, and on the local build it was 73.6% of all editions.
 
 ## What an edition contains
 
@@ -51,7 +55,8 @@ decisions found, and how many meetings are still being analysed ("2 meetings are
    title and summary from the analysis, the outcome and vote where we have them, and the body that decided. It
    links to the meeting at the moment the decision was discussed, where we have the timestamp.
 2. **Meetings held.** Every meeting recorded that week: body, date, recording link and number of decisions.
-3. **What came up.** Topics discussed that week, as plain counts ("Housing came up in 2 meetings"). Words such as
+3. **What came up.** The 10 most-discussed topics that week (most meetings first, ties by topic name; #3518,
+   2026-12-14), with the full number on the edition ("The 10 most-discussed of 23 topics that came up"), as plain counts ("Housing came up in 2 meetings"). Words such as
    "rising" or "more than usual" appear only under the trends rule (`CLAUDE.md`, "Trends Are Shares"): at least 20
    recorded meetings in the period and place and 3 on the topic, compared as a share of meetings, never as raw counts.
 4. **Coming up next week.** Agenda items, hearings and deadlines from `topic_upcoming`, with the agenda link.
@@ -60,7 +65,8 @@ decisions found, and how many meetings are still being analysed ("2 meetings are
 lines are grouped by government within each section.
 
 **Quiet week:** "No meetings were recorded in Sherborn this week", then section 4 and a link to the last edition
-that had meetings.
+that had meetings. Quiet editions exist from the launch week (7 December 2026) on; earlier weeks with no recorded
+meeting have no edition, so previous and next links skip them and name the week they go to (#3518, 2026-12-14).
 
 **Late analysis:** a published edition never changes. A meeting analysed after its week's edition was published
 appears in the next edition under "Analysed since last week", so links and emails stay stable.
@@ -123,10 +129,13 @@ district boundaries. Closing that needs the NCES school district to county relat
 | `decision_count` | integer | decisions found that week |
 | `pending_analysis_count` | integer | meetings recorded but not yet analysed |
 | `upcoming_count` | integer | items in "Coming up next week" |
+| `topic_count` | integer | topics that came up that week, all of them (one per government and topic); the edition lists the 10 most-discussed (#3518) |
 | `is_quiet` | boolean | no meetings recorded that week |
 | `published_at` | timestamptz | when the Monday job published it |
 
 A place gets editions from the week of its first recorded meeting onwards, every week after, quiet or not.
+*Changed 2026-12-14 (#3518):* before the launch week (`weekly_edition_launch_week`, default 2026-12-07) only weeks
+with a recorded meeting get an edition; from the launch week on, every week does.
 
 **`weekly_edition_item`**: one row per line in an edition.
 
@@ -170,6 +179,20 @@ text).
   `meeting_count` (topics). A record with no link is counted in the edition but gets no line.
 - The model inputs are `int_weekly_edition__meeting`, `__meeting_copy`, `__source`, `__member` and `__spine`.
 
+**As built (#3518, 2026-12-14).** `int_weekly_edition__spine` applies the launch-week rule: an edition's meeting weeks
+(its own, or for a roll-up any member's) before the launch week, then every week from the launch week (or its first
+meeting, if later) to the last full week. `weekly_edition.topic_count` counts every topic row of the edition's members
+that week; `weekly_edition_item` keeps the 10 most-discussed topic lines per edition (var `edition_topic_limit`),
+ordered by `meeting_count` desc, then topic name, then government, then `source_id`. A roll-up keeps 10 across all its
+governments, not 10 each, and still groups them by government. Local build, as of 2026-12-14 (last full week 7 December):
+
+| | Before (every week) | After (#3518) |
+|---|---:|---:|
+| Editions | 1,263,790 | 337,115 |
+| Quiet share | 73.6% | 0.8% (2,782, all in the launch week) |
+| Topic lines | 2,620,632 | 1,981,769 (638,863 removed by the cap) |
+| Earliest week | 2006-04-10 | 2006-04-10 |
+
 ### Publishing
 
 Editions are stored, not recomputed. A GitHub Actions workflow, copied from `.github/workflows/contact-retention.yml`,
@@ -186,6 +209,15 @@ or a decision whose meeting was shown as still being analysed), within 8 weeks (
 loaded archive doesn't flood one edition. The first build publishes every past week from the data as it stands. The
 workflow is `.github/workflows/weekly-edition.yml`: by hand only (`workflow_dispatch`, dry run by default, which only
 previews with `dbt show`); the Monday schedule is added once the owner approves writing to production.
+
+**Decision, 2026-12-14 ([#3518](https://github.com/getcommunityone/open-navigator/issues/3518)), before the first
+production run.** The first build publishes, from the data as it stands, every week with a recorded meeting back to
+each place's first one, and every week from the launch week (7 December 2026, `weekly_edition_launch_week`) on, quiet
+or not. Each edition lists at most 10 topics and keeps the full count in `topic_count`. Editions stay append-only. A
+meeting loaded late for a week before the launch week that had no edition adds that week's edition on the next run;
+late records for published weeks still land in the newest edition's `analysed_since`. Because the models are
+`full_refresh=false`, applying the rule to a database that already holds editions needs the two tables removed by hand
+first (the local database; production has none yet).
 
 ## API
 

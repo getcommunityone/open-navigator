@@ -19,6 +19,8 @@ import { batchAfterSubmit, lookupKeyAction, PASTE_FALLBACK, placeLabel, readClip
 const GUIDE_URL = docsUrl('/data-sources/google-website-lookup')
 
 const SUMMARY_KEY = ['admin', 'website-lookup', 'summary'] as const
+/** How long after a submit or re-check the summary keeps polling: a batch's check takes about a minute. */
+const SUMMARY_LIVE_MS = 3 * 60 * 1000
 const BATCH_KEY = ['admin', 'website-lookup', 'batch'] as const
 
 function errorText(err: unknown): string {
@@ -50,7 +52,17 @@ export default function WebsiteLookupAdminPage() {
   const [checkingNote, setCheckingNote] = useState<string | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
 
-  const summary = useQuery({ queryKey: SUMMARY_KEY, queryFn: fetchLookupSummary, refetchInterval: 15000 })
+  // #3542: the summary polls only while sites are being checked: the shown batch says it is checking, or a batch was
+  // submitted or re-checked in the last few minutes (its check runs on the server). Never in a background tab.
+  const [checkLiveUntil, setCheckLiveUntil] = useState(0)
+  const [batchChecking, setBatchChecking] = useState(false)
+  const markCheckLive = () => setCheckLiveUntil(Date.now() + SUMMARY_LIVE_MS)
+  const summary = useQuery({
+    queryKey: SUMMARY_KEY,
+    queryFn: fetchLookupSummary,
+    refetchInterval: () => (batchChecking || Date.now() < checkLiveUntil ? 15000 : false),
+    refetchIntervalInBackground: false,
+  })
 
   // Start on the next batch to do (or batch 1) once the summary loads.
   useEffect(() => {
@@ -62,7 +74,15 @@ export default function WebsiteLookupAdminPage() {
     queryFn: () => fetchLookupBatch(batchNo as number),
     enabled: batchNo != null,
     refetchInterval: (q) => (q.state.data?.checking ? 3000 : false),
+    refetchIntervalInBackground: false,
   })
+  const wasChecking = useRef(false)
+  useEffect(() => {
+    const checking = Boolean(batch.data?.checking)
+    if (wasChecking.current && !checking) void qc.invalidateQueries({ queryKey: SUMMARY_KEY }) // the check just ended
+    wasChecking.current = checking
+    setBatchChecking(checking)
+  }, [batch.data?.checking, qc])
 
   const refresh = () => {
     qc.invalidateQueries({ queryKey: SUMMARY_KEY })
@@ -75,6 +95,7 @@ export default function WebsiteLookupAdminPage() {
       setPaste('')
       setMessage(null)
       setCheckingNote(`Batch ${v.n} saved. Its sites are being checked in the background.`)
+      markCheckLive()
       // Move on to the next batch that still needs a lookup; the check of this one runs on the server.
       let next: number | null = null
       try {
@@ -100,6 +121,7 @@ export default function WebsiteLookupAdminPage() {
     mutationFn: (n: number) => recheckLookupBatch(n),
     onSuccess: () => {
       setMessage('Re-checking unreachable websites…')
+      markCheckLive()
       setTimeout(refresh, 800)
     },
     onError: (err) => setMessage(errorText(err)),

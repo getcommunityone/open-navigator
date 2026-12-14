@@ -15,6 +15,7 @@
 }}
 
 {%- set late_window_weeks = var('edition_late_window_weeks', 8) | int -%}
+{%- set topic_limit = var('edition_topic_limit', 10) | int -%}
 
 /*
     weekly_edition_item: one row per line of a weekly edition (#3511, weekly-edition-design.md).
@@ -30,7 +31,10 @@
     place in it, the county first, then the places by name):
       decisions       up to 10 scored decisions that week, most noteworthy first (decision_rank)
       meetings        every recorded meeting that week, by date
-      topics          every topic that came up that week, most meetings first (meeting_count is a plain count)
+      topics          the {{ topic_limit }} most-discussed topics of the edition (edition_topic_limit, #3518): most
+                      meetings first, ties by topic name, then government, then source_id; a roll-up keeps the
+                      {{ topic_limit }} across all its governments, not per government. meeting_count is a plain
+                      count. weekly_edition.topic_count keeps how many there were in all.
       next_week       agenda items, hearings and meetings in the following week, by date
       analysed_since  see below
 
@@ -74,12 +78,21 @@ new_edition as (
     where e.published_at > w.published_at
 ),
 
--- The first new week of each edition: where late records land.
+{% if is_incremental() %}
+-- Where late records land: the first new week after the place's newest edition that already has lines. Not simply
+-- the earliest new week, because a meeting loaded late for a week before the launch week adds that old week's
+-- edition (int_weekly_edition__spine, #3518), and late records belong in the current edition, not in that one.
 landing as (
-    select jurisdiction_id, min(week_start) as week_start
-    from new_edition
-    group by jurisdiction_id
+    select ne.jurisdiction_id, min(ne.week_start) as week_start
+    from new_edition as ne
+    where ne.week_start > coalesce(
+        (select max(old.week_start) from edition as old
+         where old.jurisdiction_id = ne.jurisdiction_id
+           and old.published_at <= (select published_at from watermark)),
+        '-infinity'::date)
+    group by ne.jurisdiction_id
 ),
+{% endif %}
 
 member as (
     select m.edition_jurisdiction_id, m.member_jurisdiction_id
@@ -206,6 +219,23 @@ deduped as (
     select distinct on (jurisdiction_id, week_start, section, source_id) *
     from named
     order by jurisdiction_id, week_start, section, source_id, is_own desc, from_name
+),
+
+-- #3518: an edition lists only its most-discussed topics; weekly_edition.topic_count keeps the full count.
+topic_pick as (
+    select
+        d.*,
+        case when d.section = 'topics' then row_number() over (
+            partition by d.jurisdiction_id, d.week_start, d.section
+            order by d.meeting_count desc nulls last, d.title, d.source_jurisdiction_id, d.source_id)
+        end                                                         as topic_pick
+    from deduped as d
+),
+
+capped as (
+    select *
+    from topic_pick
+    where section <> 'topics' or topic_pick <= {{ topic_limit }}
 )
 
 select
@@ -232,4 +262,4 @@ select
     votes_no::integer                                       as votes_no,
     decision_count::integer                                 as decision_count,
     meeting_count::integer                                  as meeting_count
-from deduped
+from capped

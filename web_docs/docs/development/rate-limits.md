@@ -118,7 +118,9 @@ for a few minutes ([#2383](https://github.com/getcommunityone/open-navigator/iss
   with JSON, no `Set-Cookie`, and a body of 4 MB or less. The key is the path and the query string, with its parameters
   sorted.
 - **Never cached:** sign-in, addresses, geocode, search, chat, contact, batch jobs, admin, live vote counts, and anything
-  sent with a token. A looked-up address is never stored ([privacy rules](privacy-and-data-ethics.md)).
+  sent with a token. A looked-up address is never stored ([privacy rules](privacy-and-data-ethics.md)). The stance game (`/api/stance`) is
+  not cached either (#3538): its results carry the reader's own answer (`player_id`) and tallies that change with each
+  answer, and its packs come from memory, so caching saves no database read.
 - **One reader per answer:** when many requests miss the same answer at once, one goes to Neon and the rest wait for
   it, so a burst on a cold page doesn't stampede the database.
 - **Bounded:** at most `API_RESPONSE_CACHE_MAX_MB` of bodies; the least recently used go first.
@@ -127,13 +129,31 @@ for a few minutes ([#2383](https://github.com/getcommunityone/open-navigator/iss
 - **Where it sits:** innermost, inside the rate limiter, so cached answers still count against a client's limit, and CORS
   and gzip are worked out per request. Each worker process keeps its own copy.
 
-- **Kept until the data changes (#3532):** each worker asks the served data's version at most once a minute
-  (`api.data_version`: a hash of each served table's id and write count, from Postgres's `pg_stat_user_tables`, about
-  20 ms; a dbt rebuild makes a new table with a new id, so even a rebuild with the same row count changes it). While it answers, an answer is kept for `API_RESPONSE_CACHE_VERSIONED_TTL_S` (6 hours), and every answer
-  is dropped the moment the version changes. If the version can't be read, answers keep the plain five minutes.
-  Browsers and CDNs can't see the version, so their header keeps `s-maxage=300`.
+- **Kept until the data changes (#3532):** a worker asks the served data's version (`api.data_version`: a hash of each
+  served table's id and write count, from Postgres's `pg_stat_user_tables`, about 20 ms; a dbt rebuild makes a new table
+  with a new id, so even a rebuild with the same row count changes it). While it answers, an answer is kept for
+  `API_RESPONSE_CACHE_VERSIONED_TTL_S` (6 hours), and every answer is dropped when the version has changed. If the
+  version can't be read, answers keep the plain five minutes. Browsers and CDNs can't see the version, so their header
+  keeps `s-maxage=300`.
+- **When the version is asked (#3538):** only on a miss, just before that request goes to the database anyway, and at
+  most once a minute per worker. A hit never asks it. Lakebase bills for every hour it is awake and sleeps after five
+  minutes with no query; when the hits asked the version, one cached page a minute kept it awake, and a hit on a
+  sleeping database waited through its cold start. Now a site whose answers are all cached makes no database call.
+- **What the version counts (#3538):** the served tables. It leaves out the tables the API writes while it runs that
+  no cached route reads (`api.data_version.RUNTIME_WRITTEN_TABLES`: `user`, whose `last_login` changes on every
+  signed-in request, stance answers, donations, contact forms, follows, claims, alerts and saved feed settings).
+  Counting them dropped the whole cache on every sign-in, so each answer was read from the database again. Two tables
+  the API writes are read by cached routes, so they stay in the hash (`RUNTIME_WRITTEN_SERVED_TABLES`): the
+  meeting-document gap cache, which the Raised Eyebrows lens on `/api/lenses` shows, and the job application links on
+  `/api/data-centers/application-links`, which admins edit. Both change rarely. A left-out table must feed no cached
+  answer, because a hit never checks the version and would serve the old answer for the 6 hours.
+  `tests/test_data_version_3538.py` fails when an ORM model or an `INSERT INTO public.<table>` under `api/` is on
+  neither list, when a cached `GET` route's module reads a left-out table, and when a stance results answer is stored.
 
-A dbt rebuild or a publish shows on the site within a minute; between them, a worker answers from memory. Measured on
+A dbt rebuild or a publish shows on a worker at its next miss after the change (a page, state or query string it hasn't
+answered yet), at most a minute after its last check; an answer that is only ever hit can stay up to the 6 hours, or
+until a miss on any key drops the cache. `python -m hosting.warm_api` after a rebuild mostly makes hits, so it doesn't
+by itself clear old answers; restart the API after a publish when a change must show at once. Measured on
 14 Dec 2026 with 4 workers after `python -m hosting.warm_api`: 30 of 32 repeat calls to outcomes, `yoy` and timeline were
 hits in about 0.005 s, where a miss took 1.5 to 4.6 s.
 
@@ -148,7 +168,7 @@ The allowlist is in `api/main.py` (`response_cache_config`). A route is cached w
 prefixes or equals one of the exact paths, and matches none of the exclude patterns
 ([#3540](https://github.com/getcommunityone/open-navigator/issues/3540)).
 
-**Prefixes, from #2383:** `/api/topics`, `/api/browse`, `/api/data-centers`, `/api/stance`, `/api/trending`,
+**Prefixes, from #2383:** `/api/topics`, `/api/browse`, `/api/data-centers`, `/api/trending`,
 `/api/trends`, `/api/rankings`, `/api/news`, `/api/lenses`, `/api/money-flow`, `/api/short-term-rentals`.
 
 **Prefixes added in #3540.** A code audit on 14 Dec 2026 read each of these routes, and a second reader checked it. Each
@@ -188,7 +208,8 @@ reads only served tables, and its answer is the same for every visitor until the
 | `/api/policy-question/` | the list only; `/{id}`, `/instances` and `/meetings` depend on today's date |
 
 **Excluded (#3540):** `^/api/stance/packs/[^/]+/(results|choice-results)$`. These are live reader votes and the
-reader's own answers, and they sit under the `/api/stance` prefix.
+reader's own answers. `/api/stance` is no longer a cached prefix (#3538); the exclude stays as a guard in case it is
+added back.
 
 Not cached yet, from the same audit: meeting detail (`/api/meeting/{id}`) waits on an exclude for
 `/comparison`, which changes when a reader asks for document gaps; people (`/api/person/`) waits until the instance
@@ -199,6 +220,31 @@ errors as `200`, which matters once answers are kept until a publish.
 `tests/test_response_cache_allowlist_3540.py` walks the real app's routes. It fails if any `GET` route the audit marked
 never-cache (sign-in, admin, search, addresses, live votes and so on) matches the allowlist, if an entry added in #3540
 catches a route the audit marked short-lived, or if an added entry matches no real route.
+
+### Which browser calls carry the sign-in token
+
+The cache skips any request with an `Authorization` header, so the web app sends the token only to routes that read the
+user ([#3542](https://github.com/getcommunityone/open-navigator/issues/3542)). A signed-in reader's other calls are the
+same as a guest's and share the cached answers.
+
+- **The rule:** `needsAuth(path)` in `web_app/src/lib/api.ts`. The shared `api` client adds `Authorization: Bearer`
+  only when it says yes, and never to another host. The list, `AUTH_PATH_PREFIXES`, matches whole path segments under
+  `/api`: `/auth`, `/feed`, `/social`, `/alerts`, `/people/claim`, `/admin`, `/chat`, `/batch-jobs`, `/deployments`,
+  `/data-requests`, `/donations` and `/contact`. They cover every route in `api/` with a `get_current_user`,
+  `require_auth` or `require_admin` dependency, and the meeting chat, which reads the token itself. `/donations` and
+  `/contact` read no user today; they stay on the list from the issue and are never cached anyway.
+- **A new route that reads the user** adds its prefix to that list in the same pull request. Without it the route gets
+  no token and answers as a guest, or with `401`. `web_app/src/lib/needsAuth.test.ts` holds the list.
+- **Direct `fetch` calls** that set the header themselves (`authHeaders()` for batch jobs and deployments, the profile
+  save, the meeting chat) go only to routes on the list.
+- **A `401`** signs the reader out only when the call carried the token.
+- **The signed-in user:** `/api/auth/me` is kept in `sessionStorage` for up to an hour, tied to the token
+  (`web_app/src/lib/authUserCache.ts`), and dropped on sign-in, sign-out and a `401`. A page that changes the profile
+  calls `refreshUser()`, which always asks the API.
+- **React Query defaults** (`web_app/src/main.tsx`): an answer stays fresh for 60 minutes and is kept for 120, with no
+  refetch on window focus or reconnect. Public data changes only when a rebuild is published.
+- **Admin polls** (deployments, data sources, website lookup, Facebook meetings) run only while a job is live and never
+  in a background tab.
 
 ## Settings
 

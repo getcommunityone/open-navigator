@@ -57,7 +57,13 @@ export default function DataSourcesPanel() {
   const qc = useQueryClient()
   const [preview, setPreview] = useState<{ key: string; commands: string[][] } | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const { data, isLoading } = useQuery({ queryKey: ['batch-data-sources'], queryFn: fetchDataSources, refetchInterval: 15_000 })
+  // #3542: poll only while a refresh runs, and never in a background tab. Launching one invalidates the query.
+  const { data, isLoading } = useQuery({
+    queryKey: ['batch-data-sources'],
+    queryFn: fetchDataSources,
+    refetchInterval: (q) => (q.state.data?.sources?.some((s) => s.running) ? 15_000 : false),
+    refetchIntervalInBackground: false,
+  })
   const run = useMutation({
     mutationFn: ({ key, dryRun }: { key: string; dryRun: boolean }) => refreshDataSource(key, dryRun),
     onSuccess: (r, v) => {

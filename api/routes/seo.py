@@ -26,6 +26,10 @@ SPA_INDEX = Path(__file__).resolve().parent.parent / "static" / "index.html"
 # The shell must never be cached by a browser: it names the hashed bundles of the current deploy.
 NO_CACHE = {"Cache-Control": "no-cache, no-store, must-revalidate"}
 XML_CACHE = {"Cache-Control": "public, max-age=3600"}
+# On an answer built while the warehouse didn't answer (a page shell with the default meta, a sitemap missing its
+# detail sections or stories): the Space's nginx keeps it a minute instead of its usual 24 h (#3541). nginx reads
+# X-Accel-Expires over proxy_cache_valid and never passes it on to the browser.
+DEGRADED_PROXY_TTL = {"X-Accel-Expires": "60"}
 
 
 @router.api_route("/sitemap.xml", methods=["GET", "HEAD"], include_in_schema=False)
@@ -34,11 +38,12 @@ async def sitemap_index() -> Response:
         stories = await seo.load_stories()
         urls = seo.sitemap_urls(stories, seo.deployed_on(SPA_INDEX))
         dates = [u.lastmod for u in urls if u.lastmod]
-        detail = await seo_detail.sitemap_sections()
+        detail, complete = await seo_detail.sitemap_sections()
+        degraded = stories is None or not complete
         return Response(
             seo.build_sitemap_index(max(dates) if dates else None, detail),
             media_type="application/xml",
-            headers=XML_CACHE,
+            headers={**XML_CACHE, **DEGRADED_PROXY_TTL} if degraded else XML_CACHE,
         )
 
 
@@ -50,7 +55,11 @@ async def sitemap_app() -> Response:
         span.set_attribute("seo.sitemap.urls", len(urls))
         span.set_attribute("seo.stories_loaded", stories is not None)
         return Response(
-            seo.build_urlset(urls), media_type="application/xml", headers=XML_CACHE
+            seo.build_urlset(urls),
+            media_type="application/xml",
+            headers=XML_CACHE
+            if stories is not None
+            else {**XML_CACHE, **DEGRADED_PROXY_TTL},
         )
 
 
@@ -80,8 +89,11 @@ async def spa_response(index_file: Path, uri: str) -> HTMLResponse:
     path, query = seo.parse_original_uri(uri)
     with tracer.start_as_current_span("seo.spa-shell") as span:
         span.set_attribute("seo.path", path)
+        page = await seo.render_spa(index_file, path, query)
+        span.set_attribute("seo.degraded", page.degraded)
         return HTMLResponse(
-            await seo.render_spa_page(index_file, path, query), headers=NO_CACHE
+            page.html,
+            headers={**NO_CACHE, **DEGRADED_PROXY_TTL} if page.degraded else NO_CACHE,
         )
 
 

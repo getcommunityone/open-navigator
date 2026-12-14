@@ -131,6 +131,8 @@ from core_lib.http.ratelimit import RateLimitConfig, RateLimitMiddleware, mask_i
 # Only public data routes; never auth, addresses, geocode, search, chat, contact, batch jobs or admin. API_RESPONSE_CACHE_*.
 # What is cached and why: web_docs/docs/development/rate-limits.md, "The response cache" (#3540).
 # tests/test_response_cache_allowlist_3540.py fails if an entry here catches a route the 2026-12-14 audit marked never.
+# Not /api/stance (#3538): its results carry the reader's own answer (player_id) and tallies that change with every
+# answer, and its packs come from memory, so caching saves no database read.
 from core_lib.http.response_cache import ResponseCacheConfig, ResponseCacheMiddleware
 
 response_cache_config = ResponseCacheConfig.from_env(
@@ -139,7 +141,6 @@ response_cache_config = ResponseCacheConfig.from_env(
         "/api/topics",
         "/api/browse",
         "/api/data-centers",
-        "/api/stance",
         "/api/trending",
         "/api/trends",
         "/api/rankings",
@@ -182,7 +183,7 @@ response_cache_config = ResponseCacheConfig.from_env(
         "/api/homeless-resources/shelter-points",
         "/api/search/special-district-functions",
     ),
-    # #3540: live reader votes and the reader's own answers sit under the /api/stance prefix; never store them.
+    # #3540: live reader votes and the reader's own answers. /api/stance is not a cached prefix (#3538); this guard stays.
     exclude=(r"^/api/stance/packs/[^/]+/(results|choice-results)$",),
 )
 # #3532: answers are kept for hours while the served data's version is known, and dropped the moment it changes.
@@ -678,7 +679,7 @@ async def custom_swagger_ui_html():
 # Initialize database on startup
 @app.on_event("startup")
 async def init_database():
-    """Initialize authentication database"""
+    """Create the auth/ORM tables once per boot, before uvicorn serves (#3539: the only init_db; start.sh no longer runs one)."""
     try:
         init_db()
         logger.info("✅ Authentication database initialized")
@@ -1650,14 +1651,25 @@ async def api_ready_check():
     """Readiness (#2378): 200 only when the serving database answers a query; 503 otherwise.
 
     `/api/health` stays a liveness check that never touches the database, so a platform that restarts on a failed health
-    check doesn't recycle containers during a database outage. Uptime monitoring watches this route instead (#2371).
+    check doesn't recycle containers during a database outage. Uptime monitoring watches `/api/health` (#3539).
+
+    When a real query on the serving pool succeeded within READY_RECENT_QUERY_SECONDS (default 60) and no connection
+    failure came after it, that result answers: no connection is opened, so a readiness poll never wakes a sleeping
+    Lakebase (#3539). Otherwise it probes with ``SELECT 1``.
     """
     import asyncio
     from datetime import UTC
 
+    from api import db_activity
     from api.routes import search_postgres
 
     timeout = float(os.getenv("READY_DB_TIMEOUT_SECONDS", "3") or 3)
+    try:
+        recent_window = float(os.getenv("READY_RECENT_QUERY_SECONDS", "60") or 0)
+    except ValueError:
+        recent_window = 60.0
+    if db_activity.recently_ok(recent_window):
+        return {"status": "ready", "database": "ok", "timestamp": datetime.now(UTC).isoformat()}
 
     async def _probe() -> None:
         pool = await search_postgres.get_db_pool()
@@ -1668,8 +1680,10 @@ async def api_ready_check():
     try:
         await asyncio.wait_for(_probe(), timeout=timeout)
     except Exception as e:  # noqa: BLE001 - any failure means not ready; the cause is logged, never served
+        db_activity.mark_connection_failure()
         logger.warning("readiness: serving database unavailable ({}: {})", type(e).__name__, e)
         return JSONResponse(status_code=503, content={"status": "not_ready", "database": "unavailable", "timestamp": stamp})
+    db_activity.mark_ok()
     return {"status": "ready", "database": "ok", "timestamp": stamp}
 
 
@@ -1800,31 +1814,18 @@ async def grade_decisions_batch(
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@app.on_event("startup")
-async def startup_event():
-    """Initialize system on startup with data validation."""
-    logger.info("="*80)
-    logger.info("🚀 STARTING CommunityOne Navigator API")
-    logger.info("="*80)
-    logger.info(f"Configuration: {settings.catalog_name}.{settings.schema_name}")
-    logger.info(f"Log Level: {settings.log_level}")
-    logger.info(f"Log File: {settings.log_file}")
-    
-    # Check if running on HuggingFace Spaces
-    IS_HF_SPACES = os.getenv("HF_SPACES") == "1"
-    if IS_HF_SPACES:
-        logger.info(f"🤗 Running on HuggingFace Spaces")
-    else:
-        logger.info(f"💻 Running in local/standard environment")
-    
+def _startup_db_report() -> tuple[int, int]:
+    """Log row counts from the serving database at boot: only when STARTUP_DB_REPORT=1 (#3539).
+
+    The counts (one over about 4.2M rows) only go to the log, and opening three connections at every boot wakes a
+    sleeping Lakebase. Returns (reference checks that answered, reference checks run).
+    """
     # Validate critical data files
     logger.info("")
     logger.info("📊 VALIDATING DATA AVAILABILITY...")
     logger.info("-" * 80)
     
-    data_dir = Path("data/gold")
     critical_files = []
-    optional_files = []
     
     # Check reference data (critical). These now come from the Postgres `public`
     # schema rather than local parquet (CLAUDE.md: API must read `public`).
@@ -1922,6 +1923,33 @@ async def startup_event():
             logger.info(f"  🏛️  contact_official: {_officials_count:,} officials")
         except Exception as e:
             logger.warning(f"  ⚠️  Could not count contact_official: {e}")
+    return len(critical_files), len(reference_db_checks)
+
+
+@app.on_event("startup")
+async def startup_event():
+    """Initialize system on startup with data validation."""
+    logger.info("="*80)
+    logger.info("🚀 STARTING CommunityOne Navigator API")
+    logger.info("="*80)
+    logger.info(f"Configuration: {settings.catalog_name}.{settings.schema_name}")
+    logger.info(f"Log Level: {settings.log_level}")
+    logger.info(f"Log File: {settings.log_file}")
+    
+    # Check if running on HuggingFace Spaces
+    IS_HF_SPACES = os.getenv("HF_SPACES") == "1"
+    if IS_HF_SPACES:
+        logger.info(f"🤗 Running on HuggingFace Spaces")
+    else:
+        logger.info(f"💻 Running in local/standard environment")
+    
+    if os.getenv("STARTUP_DB_REPORT", "").strip() == "1":
+        _critical_ok, _critical_total = _startup_db_report()
+        _ready_note = f" - {_critical_ok}/{_critical_total} critical files available"
+    else:
+        # Off by default: the startup counts woke the database on every boot (#3539).
+        logger.info("📊 Startup database counts skipped (set STARTUP_DB_REPORT=1 to log them)")
+        _ready_note = ""
 
     # Validate HuggingFace datasets if running on HF Spaces
     if IS_HF_SPACES:
@@ -1960,7 +1988,7 @@ async def startup_event():
     
     logger.info("")
     logger.info("="*80)
-    logger.info(f"✅ API READY - {len(critical_files)}/{len(reference_db_checks)} critical files available")
+    logger.info(f"✅ API READY{_ready_note}")
     if IS_HF_SPACES:
         logger.info(f"✅ HuggingFace datasets validated")
     logger.info("="*80)
