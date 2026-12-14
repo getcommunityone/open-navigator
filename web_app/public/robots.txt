@@ -1,17 +1,37 @@
 # robots.txt for CommunityOne Navigator
 # This file controls search engine crawler access
 
-# Allow all search engines to crawl the site
+# Search engines (Googlebot, Bingbot and the rest) may crawl the site. A group's lines stay together: some parsers end
+# a group at a blank line.
 User-agent: *
-Allow: /
-
 # Prevent indexing of API endpoints (data only)
 Disallow: /api/
-
-# Prevent indexing of authentication pages  
+# Prevent indexing of authentication pages
 Disallow: /auth/
 Disallow: /profile
 Disallow: /settings
+# Everything else. Listed after the Disallow lines so parsers that take the first match agree with Google and Bing,
+# which take the longest.
+Allow: /
+# Crawl-delay to be polite to search engines (1 second)
+Crawl-delay: 1
+
+# SEO tools and AI crawlers are asked to stay out (#3541): every page they fetch wakes the database.
+# A crawler named here follows only its own group, so the group above no longer applies to it.
+User-agent: AhrefsBot
+User-agent: SemrushBot
+User-agent: MJ12bot
+User-agent: DotBot
+User-agent: GPTBot
+User-agent: CCBot
+User-agent: Bytespider
+User-agent: ClaudeBot
+User-agent: PerplexityBot
+User-agent: Amazonbot
+User-agent: PetalBot
+User-agent: DataForSeoBot
+User-agent: BLEXBot
+Disallow: /
 
 # Master Sitemap Index (points to all sitemaps)
 Sitemap: https://www.communityone.com/sitemap.xml
@@ -19,6 +39,3 @@ Sitemap: https://www.communityone.com/sitemap.xml
 # Individual sitemaps (for reference)
 Sitemap: https://www.communityone.com/sitemap-app.xml
 Sitemap: https://www.communityone.com/docs/sitemap.xml
-
-# Crawl-delay to be polite to search engines (1 second)
-Crawl-delay: 1

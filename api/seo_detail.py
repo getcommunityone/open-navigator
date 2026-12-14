@@ -621,6 +621,8 @@ def chunk_sql(k: SitemapKind, last: bool) -> str:
 
 
 _sitemap_cache: dict[Any, tuple[float, Any]] = {}
+# One lock per key, so requests that miss at the same moment run the query once and the rest wait for it (#3541).
+_sitemap_locks: dict[Any, asyncio.Lock] = {}
 
 
 def sitemap_file_path(kind: str, n: int) -> str:
@@ -637,13 +639,22 @@ def chunk_urls(kind: str, rows: Sequence[Mapping[str, Any]]) -> list[SitemapUrl]
     ]
 
 
-async def _cached(key: Any, make: Any) -> Any:
+def _fresh(key: Any) -> tuple[float, Any] | None:
     hit = _sitemap_cache.get(key)
-    if hit and time.monotonic() - hit[0] < SITEMAP_TTL_S:
+    return hit if hit and time.monotonic() - hit[0] < SITEMAP_TTL_S else None
+
+
+async def _cached(key: Any, make: Any) -> Any:
+    """``make()``'s value for ``key``, kept for ``SITEMAP_TTL_S``. A miss refills under the key's lock, so concurrent
+    misses run ``make()`` once; a failed refill stores nothing and the next waiter tries again."""
+    if hit := _fresh(key):
         return hit[1]
-    value = await asyncio.wait_for(make(), timeout=SITEMAP_TIMEOUT_S)
-    _sitemap_cache[key] = (time.monotonic(), value)
-    return value
+    async with _sitemap_locks.setdefault(key, asyncio.Lock()):
+        if hit := _fresh(key):  # another request filled it while this one waited
+            return hit[1]
+        value = await asyncio.wait_for(make(), timeout=SITEMAP_TIMEOUT_S)
+        _sitemap_cache[key] = (time.monotonic(), value)
+        return value
 
 
 async def _chunk_starts() -> dict[str, list[Any]]:

@@ -99,10 +99,12 @@ def no_warehouse(monkeypatch):
     monkeypatch.setattr(seo_detail, "sitemap_sections", no_sections)
     seo_detail._detail_cache.clear()
     seo_detail._sitemap_cache.clear()
+    seo_detail._sitemap_locks.clear()
     seo_detail._detail_state.update(retry_at=0.0, fails=0)
     yield
     seo_detail._detail_cache.clear()
     seo_detail._sitemap_cache.clear()
+    seo_detail._sitemap_locks.clear()
     seo_detail._detail_state.update(retry_at=0.0, fails=0)
 
 
@@ -393,7 +395,9 @@ def test_homepage_jsonld_is_well_formed_and_current():
     for node in (org, site):
         assert node["alternateName"] == seo.SITE["alternateName"]
         assert "CommunityOne Navigator" in node["alternateName"]
-        assert "Open Navigator" in node["alternateName"]  # the old name, so search links it to the new one (#2351)
+        assert (
+            "Open Navigator" in node["alternateName"]
+        )  # the old name, so search links it to the new one (#2351)
         assert node["disambiguatingDescription"]
     # The logo is a raster file the app actually ships (the old .svg URL returned 404 on the live site).
     logo_path = urlparse(org["logo"]["url"]).path
@@ -917,6 +921,49 @@ def test_detail_sitemap_file(monkeypatch):
     assert (
         _get("/sitemap-app.xml").status_code == 200
     )  # the app sitemap still wins its own path
+
+
+def test_concurrent_sitemap_misses_run_the_query_once():
+    """#3541: crawlers that miss at the same moment share one query instead of each sorting the tables."""
+    calls = 0
+
+    async def load():
+        nonlocal calls
+        calls += 1
+        await asyncio.sleep(0.02)
+        return {"meetings": [1, 50_001]}
+
+    async def run():
+        return await asyncio.gather(
+            *(seo_detail._cached("starts", load) for _ in range(10))
+        )
+
+    results = asyncio.run(run())
+    assert calls == 1
+    assert all(r == {"meetings": [1, 50_001]} for r in results)
+
+
+def test_failed_sitemap_refill_stores_nothing_and_the_next_request_retries():
+    calls = 0
+
+    async def flaky():
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise ConnectionError("warehouse asleep")
+        return ["ok"]
+
+    async def run():
+        return await asyncio.gather(
+            seo_detail._cached(("bills", 1), flaky),
+            seo_detail._cached(("bills", 1), flaky),
+            return_exceptions=True,
+        )
+
+    first, second = asyncio.run(run())
+    assert isinstance(first, ConnectionError)
+    assert second == ["ok"] and calls == 2
+    assert asyncio.run(seo_detail._cached(("bills", 1), flaky)) == ["ok"] and calls == 2
 
 
 def test_sitemap_queries_keep_student_events_and_people_out():
