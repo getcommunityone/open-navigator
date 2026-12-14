@@ -129,7 +129,7 @@ schema:
     name: summary
     logicalType: string
     physicalType: text
-    description: Copied from the source record (decision summary, topic passage, agenda passage); null when it has none.
+    description: 'Copied from the source record: the decision summary; null when it has none. Topic and upcoming lines have none: transcript and agenda passages are not served at launch (#3555).'
   - id: source_kind
     name: source_kind
     logicalType: string

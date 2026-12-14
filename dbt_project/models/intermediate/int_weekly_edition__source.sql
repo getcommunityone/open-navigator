@@ -34,11 +34,13 @@
         moment in the recording yet. decision_rank orders a government's decisions in a week, most noteworthy first
         (interestingness_score).
       - topic: one row per (government, week, topic) from topic_transcript_link over that week's recorded meetings.
-        meeting_count is the number of meetings it came up in (a plain count, never a trend). summary, source_url and
-        start_seconds come from the link with the most keyword hits; source_id is that link's id.
-      - upcoming: one agenda item, hearing or meeting from topic_upcoming (one row per item_key and government).
-        week_start is the week BEFORE the item's week, because an edition shows next week's items. summary is the
-        matched agenda passage.
+        meeting_count is the number of meetings it came up in (a plain count, never a trend). source_url and
+        start_seconds come from the link with the most keyword hits; source_id is that link's id. summary is null:
+        transcript passages are garbled caption text and can name residents, so none is served at launch (#3555).
+      - upcoming: one agenda item, hearing or meeting from topic_upcoming, once per government, date and agenda link
+        (scheme, www. and case ignored) and once per government, date and title (#3555). Only items with their own
+        title (not the body name it falls back to) and not organization events. week_start is the week BEFORE the
+        item's week, because an edition shows next week's items. summary and body_name are null (#3555).
     A record with no link (source_url null) is kept here so the edition still counts it; weekly_edition_item gives it
     no line, because every line links to its record. Dates before edition_earliest_week ({{ earliest_week }}) are
     treated as wrong source dates and left out (int_weekly_edition__meeting does the same for meetings).
@@ -185,7 +187,6 @@ topic_link as (
         l.topic_transcript_link_id,
         o.meeting_key,
         l.n_keyword_hits,
-        l.evidence_passage,
         nullif(trim(l.video_url), '')                           as video_url,
         l.start_seconds,
         m.occurred_on
@@ -215,7 +216,7 @@ topic as (
         b.week_start,
         b.meeting_key,
         t.name                                                  as title,
-        b.evidence_passage                                      as summary,
+        null::text                                              as summary,  -- #3555: no transcript passage at launch
         b.video_url                                             as source_url,
         floor(b.start_seconds)::integer                         as start_seconds,
         b.occurred_on,
@@ -232,18 +233,40 @@ topic as (
     inner join {{ ref('civicsearch_topic') }} as t on t.topic_id = b.topic_id
 ),
 
-upcoming_ranked as (
+-- #3555 (launch): "Coming up" lists a government's own agenda titles once each. A title that is only the body name
+-- (topic_upcoming falls back to it when the agenda has no title) is no title; organization events aren't the
+-- government's agenda; the matched passage is not served (for place_discussed_before it is an earlier meeting's
+-- transcript, with residents' names).
+upcoming_titled as (
     select
         u.*,
-        row_number() over (
-            partition by u.jurisdiction_id, u.item_key
-            order by (u.matched_text is not null) desc, u.topic_upcoming_id
-        ) as rn
+        -- Granicus agenda lists leak their column header into the title ("Name, City Council", "Meeting Name, ...").
+        nullif(regexp_replace(regexp_replace(trim(u.title), '\s+', ' ', 'g'),
+               '^(meeting name|meeting body|meetng|meeting|event|name), ', '', 'i'), '')    as clean_title,
+        lower(regexp_replace(trim(u.source_url), '^https?://(www\.)?', '', 'i'))           as url_key
     from {{ ref('topic_upcoming') }} as u
     where u.jurisdiction_id is not null
       and u.item_date is not null
       and nullif(trim(u.source_url), '') is not null
       and u.item_date >= ('{{ earliest_week }}'::date + 7)
+      and u.match_basis <> 'hosted_by_org'
+      and nullif(trim(u.title), '') is not null
+      and lower(trim(u.title)) is distinct from lower(trim(u.body_name))
+),
+
+-- One row per government, date and agenda link (the www. and bare-host copies of one AgendaCenter file, and the
+-- agenda and calendar rows of one meeting, are the same item) ...
+upcoming_by_link as (
+    select distinct on (u.jurisdiction_id, u.item_date, u.url_key) u.*
+    from upcoming_titled as u
+    order by u.jurisdiction_id, u.item_date, u.url_key, (u.match_basis = 'agenda_text') desc, u.item_key
+),
+
+-- ... and per government, date and title (one meeting posted under two links).
+upcoming_ranked as (
+    select distinct on (u.jurisdiction_id, u.item_date, lower(u.clean_title)) u.*
+    from upcoming_by_link as u
+    order by u.jurisdiction_id, u.item_date, lower(u.clean_title), (u.match_basis = 'agenda_text') desc, u.item_key
 ),
 
 upcoming as (
@@ -253,12 +276,12 @@ upcoming as (
         u.jurisdiction_id,
         (date_trunc('week', u.item_date)::date - 7)             as week_start,
         null::text                                              as meeting_key,
-        u.title,
-        u.matched_text                                          as summary,
+        u.clean_title                                           as title,
+        null::text                                              as summary,
         trim(u.source_url)                                      as source_url,
         null::integer                                           as start_seconds,
         u.item_date                                             as occurred_on,
-        u.body_name,
+        null::text                                              as body_name,
         null::text                                              as outcome,
         null::integer                                           as votes_yes,
         null::integer                                           as votes_no,
@@ -267,7 +290,8 @@ upcoming as (
         null::integer                                           as decision_rank,
         null::double precision                                  as sort_score
     from upcoming_ranked as u
-    where u.rn = 1
+    where u.clean_title is not null
+      and lower(u.clean_title) is distinct from lower(trim(u.body_name))
 ),
 
 unioned as (
