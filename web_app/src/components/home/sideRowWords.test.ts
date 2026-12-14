@@ -6,9 +6,9 @@ describe('the card rows name the colours in the legend’s words (#2944)', () =>
   it('one question chosen (no colour words): against and for', () => {
     expect(sideRowWords(null)).toEqual({ red: 'against', teal: 'for' })
   })
-  it('plate readers, All questions: teal is backed limits, never "for"', () => {
+  it('plate readers, All questions: red is opposed, teal backed (owner, #3534), never "for"', () => {
     const w = sideRowWords(ALL_QUESTIONS_WORDS['license-plate-readers'])
-    expect(w).toEqual({ red: 'backed buying', teal: 'backed limits' })
+    expect(w).toEqual({ red: 'opposed', teal: 'backed' })
     expect(w.teal).not.toBe('for')
   })
   it('data centers, All questions: teal backed, red opposed', () => {

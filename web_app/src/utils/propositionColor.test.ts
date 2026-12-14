@@ -17,10 +17,10 @@ describe('propositionDirection: colour by what the action means for the problem 
     expect(propositionDirection('data-centers.p2-siting')).toBe('support')
     expect(propositionDirection('data-centers.p3-mitigation')).toBe('restrict')
   })
-  it('Flock: more surveillance is red, limits and removal are green', () => {
-    expect(propositionDirection('license-plate-readers.p1-procure')).toBe('restrict')
-    expect(propositionDirection('license-plate-readers.p2-limits')).toBe('support')
-    expect(propositionDirection('license-plate-readers.p3-remove')).toBe('support')
+  it('Flock: against the cameras is red (owner, #3534), so wanting them is teal and limits and removal are red', () => {
+    expect(propositionDirection('license-plate-readers.p1-procure')).toBe('support')
+    expect(propositionDirection('license-plate-readers.p2-limits')).toBe('restrict')
+    expect(propositionDirection('license-plate-readers.p3-remove')).toBe('restrict')
   })
   it('short-term rentals: permitting operators is red, rules and caps protecting neighbours are green', () => {
     expect(propositionDirection('short-term-rentals.p1-permit')).toBe('restrict')

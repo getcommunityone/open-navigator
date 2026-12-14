@@ -28,7 +28,7 @@ export const ALL_QUESTIONS_WORDS: Readonly<Record<string, ColourWords>> = {
   'homelessness-and-shelters': HOMELESSNESS,
   'homeless-encampments': HOMELESSNESS,
   'data-centers': { teal: 'Backed data center projects or sites', red: 'Opposed them or asked for conditions', tealShort: 'backed', redShort: 'opposed' },
-  'license-plate-readers': { teal: 'Backed limits on readers or removing them', red: 'Backed buying or expanding readers', tealShort: 'backed limits', redShort: 'backed buying' },
+  'license-plate-readers': { teal: 'Backed buying or keeping readers', red: 'Opposed them or asked for limits', tealShort: 'backed', redShort: 'opposed' },
   'short-term-rentals': { teal: 'Backed rules, caps or pauses on rentals', red: 'Backed rental permits', tealShort: 'backed rules', redShort: 'backed permits' },
   'traffic-safety': { teal: 'Backed street safety measures', red: 'Opposed them', tealShort: 'backed', redShort: 'opposed' },
 }
