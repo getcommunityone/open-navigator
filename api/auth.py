@@ -3,7 +3,7 @@ Authentication utilities - JWT tokens, password hashing, OAuth helpers
 """
 import os
 import secrets
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Optional, Dict, Any
 from dotenv import load_dotenv
 
@@ -136,11 +136,32 @@ def get_current_user(
             detail="User not found"
         )
     
-    # Update last login
-    user.last_login = datetime.utcnow()
-    db.commit()
-    
+    # Sign-in (api/routes/auth.py get_or_create_user) stamps last_login. Here, on every authenticated request, it is
+    # refreshed at most once a day, so a signed-in visitor doesn't cost an UPDATE and a commit per request (#3539).
+    now = datetime.now(UTC).replace(tzinfo=None)
+    if should_refresh_last_login(user.last_login, now):
+        user.last_login = now
+        db.commit()
+
     return user
+
+
+# How stale last_login may get before an authenticated request refreshes it (#3539).
+LAST_LOGIN_REFRESH_INTERVAL = timedelta(hours=24)
+
+
+def should_refresh_last_login(last_login: datetime | None, now: datetime) -> bool:
+    """True when last_login is unset or older than LAST_LOGIN_REFRESH_INTERVAL.
+
+    Both values are naive UTC, matching the naive SQLAlchemy ``DateTime`` column; an aware value is compared in UTC.
+    """
+    if last_login is None:
+        return True
+    if last_login.tzinfo is not None:
+        last_login = last_login.astimezone(UTC).replace(tzinfo=None)
+    if now.tzinfo is not None:
+        now = now.astimezone(UTC).replace(tzinfo=None)
+    return now - last_login >= LAST_LOGIN_REFRESH_INTERVAL
 
 
 def require_auth(user: User = Depends(get_current_user)) -> User:

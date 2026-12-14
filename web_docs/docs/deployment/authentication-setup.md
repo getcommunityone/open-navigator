@@ -324,7 +324,7 @@ The authentication system creates these tables automatically:
 | `is_verified` | Boolean | Email verification status |
 | `created_at` | DateTime | Account creation |
 | `updated_at` | DateTime | Last update |
-| `last_login` | DateTime | Last login timestamp |
+| `last_login` | DateTime | Last sign-in; a signed-in request refreshes it at most once a day (#3539) |
 | `preferences` | Text | User settings (JSON) |
 
 ### `contact_oauth_state` table

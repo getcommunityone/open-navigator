@@ -271,7 +271,7 @@ def _load_dashboard(
     return _sanitize_dashboard_payload(payload)
 
 
-@router.get("/stream")
+@router.get("/stream", dependencies=[Depends(require_admin)])
 async def stream_batch_jobs(
     refresh_files: bool = Query(False),
     enrich_bronze: bool = Query(
@@ -283,7 +283,11 @@ async def stream_batch_jobs(
         description="Launch cohort; data_centers scopes stage_report to DC jurisdictions",
     ),
 ) -> StreamingResponse:
-    """SSE stream of dashboard JSON; pushes when DB revision changes."""
+    """SSE stream of dashboard JSON; pushes when DB revision changes.
+
+    Admin only (#3539): it queries every 1-3 s while open. The admin page reads it with fetch and the bearer token
+    (web_app/src/api/batchJobs.ts openBatchJobsStream), since EventSource can't send an Authorization header.
+    """
     cohort_norm = _parse_dashboard_cohort(cohort)
 
     async def event_generator() -> AsyncIterator[str]:
