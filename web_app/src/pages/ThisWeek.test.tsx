@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, expect, it, vi } from 'vitest'
-import ThisWeek, { editionTitle, groupByGovernment, lineHref, weekLabel } from './ThisWeek'
+import ThisWeek, { editionTitle, groupByGovernment, lineHref, otherWeekLabel, weekLabel } from './ThisWeek'
 import type { EditionDetail, EditionLine, EditionList } from '../api/editions'
 
 vi.mock('../lib/api', () => ({ default: { get: vi.fn() } }))
@@ -43,6 +43,7 @@ function edition(over: Partial<EditionDetail> = {}): EditionDetail {
     decision_count: 1,
     pending_analysis_count: 1,
     upcoming_count: 0,
+    topic_count: 0,
     is_quiet: false,
     published_at: '2026-12-07T12:00:00+00:00',
     previous_week_start: '2026-11-23',
@@ -65,6 +66,7 @@ function list(editions: EditionDetail[], over: Partial<EditionList> = {}): Editi
       decision_count: e.decision_count,
       pending_analysis_count: e.pending_analysis_count,
       upcoming_count: e.upcoming_count,
+      topic_count: e.topic_count,
       is_quiet: e.is_quiet,
       published_at: e.published_at,
     })),
@@ -132,8 +134,10 @@ describe('This week page (#3514)', () => {
     expect(html).toContain('<mark')
     expect(html).toContain('No agenda posted yet.')
     expect(html).toContain(`/this-week/${SHERBORN}/2026-11-23`)
+    expect(html).toContain('← Previous week')
     expect(html).toContain('data-testid="archive"')
     expect(html).not.toContain('Next week →')
+    expect(html).not.toContain('data-testid="topics-note"')
   })
 
   it('opens the latest edition at /this-week/<id>', () => {
@@ -204,5 +208,26 @@ describe('This week page (#3514)', () => {
       ['A', 1],
       ['B', 2],
     ])
+  })
+
+  it('names the week a previous or next link goes to when it skips weeks with no edition (#3518)', () => {
+    expect(otherWeekLabel('2026-12-07', '2026-11-30', 'previous')).toBe('← Previous week')
+    expect(otherWeekLabel('2026-12-07', '2026-12-14', 'next')).toBe('Next week →')
+    expect(otherWeekLabel('2026-12-07', '2026-09-14', 'previous')).toBe('← Previous edition: 14–20 September 2026')
+    expect(otherWeekLabel('2026-09-14', '2026-11-02', 'next')).toBe('Next edition: 2–8 November 2026 →')
+    const e = edition({ week_start: '2026-11-02', week_end: '2026-11-08', previous_week_start: '2026-09-14', next_week_start: '2026-12-07' })
+    const html = render(`/this-week/${SHERBORN}/2026-11-02`, SHERBORN, list([e]), [e])
+    expect(html).toContain(`/this-week/${SHERBORN}/2026-09-14`)
+    expect(html).toContain('← Previous edition: 14–20 September 2026')
+    expect(html).toContain('Next edition: 7–13 December 2026 →')
+    expect(html).not.toContain('Previous week')
+  })
+
+  it('says how many topics came up when it lists only the most-discussed (#3518)', () => {
+    const topics = Array.from({ length: 10 }, (_, i) => line('topics', 'topic', i + 1, { title: `Topic ${i + 1}`, meeting_count: 1 }))
+    const e = edition({ topic_count: 23, sections: { decisions: [], meetings: [], topics, next_week: [], analysed_since: [] } })
+    const html = render(`/this-week/${SHERBORN}/2026-11-30`, SHERBORN, list([e]), [e])
+    expect(html).toContain('data-testid="topics-note"')
+    expect(html).toContain('The 10 most-discussed of 23 topics that came up.')
   })
 })

@@ -19,7 +19,7 @@ schema:
   name: weekly_edition
   physicalName: public.weekly_edition
   logicalType: object
-  description: '"This week in <place>": one edition per government per week, from the week of its first recorded meeting to the last full week, quiet weeks included. A city, town or township, or school district gets a place edition; a county gets one county_rollup edition holding its own lines and its places'' lines. Counts come from int_weekly_edition__source. Append-only: a published edition is never rewritten (full_refresh=false). Served at GET /api/editions.'
+  description: '"This week in <place>": one edition per government per week. Before the launch week (var weekly_edition_launch_week, default 2026-12-07) only the weeks with at least one recorded meeting get an edition; from the launch week to the last full week, every week does, quiet or not (#3518). A city, town or township, or school district gets a place edition; a county gets one county_rollup edition holding its own lines and its places'' lines. Counts come from int_weekly_edition__source. Append-only: a published edition is never rewritten (full_refresh=false). Served at GET /api/editions.'
   properties:
   - id: jurisdiction_id
     name: jurisdiction_id
@@ -133,11 +133,22 @@ schema:
       description: 'Postgres CHECK constraint: upcoming_count >= 0'
       dimension: conformity
       severity: error
+  - id: topic_count
+    name: topic_count
+    logicalType: integer
+    physicalType: integer
+    description: 'Topics that came up that week, all of them: one per government and topic (int_weekly_edition__source), so a roll-up counts a topic once for each of its governments it came up in. weekly_edition_item lists only the 10 most-discussed (var edition_topic_limit, #3518).'
+    required: true
+    quality:
+    - type: text
+      description: 'Postgres CHECK constraint: topic_count >= 0'
+      dimension: conformity
+      severity: error
   - id: is_quiet
     name: is_quiet
     logicalType: boolean
     physicalType: boolean
-    description: True when no meeting was recorded that week.
+    description: True when no meeting was recorded that week. Quiet editions exist only from the launch week (var weekly_edition_launch_week, default 2026-12-07) on (#3518).
     required: true
   - id: published_at
     name: published_at

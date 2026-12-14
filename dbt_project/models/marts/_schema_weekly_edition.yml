@@ -81,8 +81,9 @@ models:
 
   - name: weekly_edition
     description: >
-      "This week in <place>": one edition per government per week, from the week of its first recorded meeting
-      to the last full week, quiet weeks included. A city, town or township, or school district gets a place
+      "This week in <place>": one edition per government per week. Before the launch week (var
+      weekly_edition_launch_week, default 2026-12-07) only the weeks with at least one recorded meeting get an
+      edition; from the launch week to the last full week, every week does, quiet or not (#3518). A city, town or township, or school district gets a place
       edition; a county gets one county_rollup edition holding its own lines and its places' lines. Counts come
       from int_weekly_edition__source. Append-only: a published edition is never rewritten (full_refresh=false).
       Served at GET /api/editions.
@@ -178,8 +179,20 @@ models:
           - type: not_null
           - type: check
             expression: "upcoming_count >= 0"
+      - name: topic_count
+        description: >
+          Topics that came up that week, all of them: one per government and topic (int_weekly_edition__source),
+          so a roll-up counts a topic once for each of its governments it came up in. weekly_edition_item lists
+          only the 10 most-discussed (var edition_topic_limit, #3518).
+        data_type: integer
+        constraints:
+          - type: not_null
+          - type: check
+            expression: "topic_count >= 0"
       - name: is_quiet
-        description: "True when no meeting was recorded that week."
+        description: >
+          True when no meeting was recorded that week. Quiet editions exist only from the launch week
+          (var weekly_edition_launch_week, default 2026-12-07) on (#3518).
         data_type: boolean
         constraints:
           - type: not_null
@@ -238,7 +251,7 @@ models:
         data_tests:
           - not_null
       - name: section
-        description: "decisions, meetings, topics, next_week or analysed_since."
+        description: "decisions, meetings, topics (at most 10 per edition, the most-discussed), next_week or analysed_since."
         data_type: text
         constraints:
           - type: not_null

@@ -70,7 +70,7 @@ schema:
     name: section
     logicalType: string
     physicalType: text
-    description: decisions, meetings, topics, next_week or analysed_since.
+    description: decisions, meetings, topics (at most 10 per edition, the most-discussed), next_week or analysed_since.
     required: true
     quality:
     - type: library

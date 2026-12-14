@@ -17,6 +17,10 @@ import { useDocumentTitle } from '../utils/useDocumentTitle'
  * links to it; a missing piece is said to be missing ("No agenda posted yet"), never filled in. The page title names
  * the place and the week (web_app/CLAUDE.md, scope label matches the filter). Topic lines are plain counts ("came up in
  * 2 meetings"), never trends (CLAUDE.md, Trends Are Shares).
+ *
+ * Not every week has an edition (#3518): before the launch week only weeks with a recorded meeting do, so previous and
+ * next name the week they go to when it isn't the adjacent one. An edition lists its 10 most-discussed topics and says
+ * how many there were in all (topic_count).
  */
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
@@ -42,6 +46,16 @@ export function dayLabel(iso: string | null | undefined): string | null {
   if (!iso) return null
   const d = parseIsoDate(iso)
   return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`
+}
+
+/**
+ * The text of a previous or next link: "← Previous week" when it goes to the adjacent week, otherwise the week it goes
+ * to ("← Previous edition: 14–20 September 2026"), because weeks with no edition are skipped (#3518).
+ */
+export function otherWeekLabel(current: string, target: string, direction: 'previous' | 'next'): string {
+  const days = Math.abs(parseIsoDate(target).getTime() - parseIsoDate(current).getTime()) / 86400000
+  if (direction === 'previous') return days === 7 ? '← Previous week' : `← Previous edition: ${weekLabel(target)}`
+  return days === 7 ? 'Next week →' : `Next edition: ${weekLabel(target)} →`
 }
 
 function plural(n: number, one: string, many = `${one}s`): string {
@@ -140,17 +154,24 @@ function Section({
   rollup,
   empty,
   testId,
+  note = null,
 }: {
   title: string
   lines: EditionLine[]
   rollup: boolean
   empty: string | null
   testId: string
+  note?: string | null
 }) {
   if (lines.length === 0 && empty == null) return null
   return (
     <section className="mb-6 rounded-lg border border-gray-200 bg-white p-5" data-testid={testId}>
       <h2 className="mb-2 text-xl font-bold text-gray-900">{title}</h2>
+      {note && lines.length > 0 && (
+        <p className="mb-1 text-sm text-gray-600" data-testid={`${testId}-note`}>
+          {note}
+        </p>
+      )}
       {lines.length === 0 ? (
         <p className="text-sm text-gray-600">{empty}</p>
       ) : rollup ? (
@@ -238,6 +259,11 @@ export function EditionView({ edition, archive }: { edition: EditionDetail; arch
   const shortPlace = place.split(',')[0] ?? place
   const s = edition.sections
   const section = (key: EditionSectionKey) => s[key] ?? []
+  const topicLines = section('topics').length
+  const topicNote =
+    edition.topic_count > topicLines
+      ? `The ${topicLines.toLocaleString()} most-discussed of ${plural(edition.topic_count, 'topic')} that came up.`
+      : null
 
   return (
     <Shell>
@@ -267,12 +293,12 @@ export function EditionView({ edition, archive }: { edition: EditionDetail; arch
         <nav className="mt-3 flex flex-wrap gap-4 text-sm" aria-label="Other weeks">
           {edition.previous_week_start ? (
             <Link to={`/this-week/${encodeURIComponent(id)}/${edition.previous_week_start}`} className="text-[#1d6b5f] hover:underline">
-              ← Previous week
+              {otherWeekLabel(edition.week_start, edition.previous_week_start, 'previous')}
             </Link>
           ) : null}
           {edition.next_week_start ? (
             <Link to={`/this-week/${encodeURIComponent(id)}/${edition.next_week_start}`} className="text-[#1d6b5f] hover:underline">
-              Next week →
+              {otherWeekLabel(edition.week_start, edition.next_week_start, 'next')}
             </Link>
           ) : null}
           <Link to={`/jurisdiction/${encodeURIComponent(id)}/meetings`} className="text-gray-600 hover:underline">
@@ -297,7 +323,7 @@ export function EditionView({ edition, archive }: { edition: EditionDetail; arch
         <>
           <Section title="Decisions made" lines={section('decisions')} rollup={rollup} empty="No decisions found in this week's analysed meetings." testId="decisions" />
           <Section title="Meetings held" lines={section('meetings')} rollup={rollup} empty="No recording link for this week's meetings." testId="meetings" />
-          <Section title="What came up" lines={section('topics')} rollup={rollup} empty="No topics found in this week's meetings." testId="topics" />
+          <Section title="What came up" lines={section('topics')} rollup={rollup} empty="No topics found in this week's meetings." testId="topics" note={topicNote} />
           <Section title="Coming up next week" lines={section('next_week')} rollup={rollup} empty="No agenda posted yet." testId="next_week" />
           <Section title="Analysed since last week" lines={section('analysed_since')} rollup={rollup} empty={null} testId="analysed_since" />
         </>

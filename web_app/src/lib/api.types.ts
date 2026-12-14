@@ -9170,7 +9170,7 @@ export interface components {
             meeting_count: number;
             /**
              * Next Week Start
-             * @description The edition after this one, ISO date; null for the latest.
+             * @description The edition after this one, ISO date; null for the latest. May skip weeks with no edition.
              */
             next_week_start?: string | null;
             /**
@@ -9180,7 +9180,7 @@ export interface components {
             pending_analysis_count: number;
             /**
              * Previous Week Start
-             * @description The edition before this one, ISO date; null for the first.
+             * @description The edition before this one, ISO date; null for the first. Not always the week before: before the launch week only weeks with a recorded meeting have an edition (#3518).
              */
             previous_week_start?: string | null;
             /**
@@ -9189,6 +9189,11 @@ export interface components {
              */
             published_at: string;
             sections: components["schemas"]["EditionSections"];
+            /**
+             * Topic Count
+             * @description Topics that came up that week, all of them; the edition lists only the 10 most-discussed (#3518).
+             */
+            topic_count: number;
             /**
              * Upcoming Count
              * @description Items in 'Coming up next week'.
@@ -9340,6 +9345,11 @@ export interface components {
              * @description When the edition was published, ISO timestamp.
              */
             published_at: string;
+            /**
+             * Topic Count
+             * @description Topics that came up that week, all of them; the edition lists only the 10 most-discussed (#3518).
+             */
+            topic_count: number;
             /**
              * Upcoming Count
              * @description Items in 'Coming up next week'.

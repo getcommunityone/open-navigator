@@ -49,7 +49,11 @@ models:
         data_tests: [not_null]
 
   - name: int_weekly_edition__spine
-    description: "Every edition there should be, up to the last full week. One row per (jurisdiction_id, week_start)."
+    description: >
+      Every edition there should be, up to the last full week. One row per (jurisdiction_id, week_start). Before
+      the launch week (var weekly_edition_launch_week, default 2026-12-07) only weeks with at least one recorded
+      meeting of the place, or for a county roll-up of any of its members; from the launch week on, every week
+      (#3518).
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:

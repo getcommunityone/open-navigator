@@ -24,7 +24,8 @@
     PUBLISHED EDITIONS DON'T CHANGE. This model is incremental, append-only and never full-refreshed
     (full_refresh=false, so even `dbt run --full-refresh` keeps it): each run appends the editions in
     int_weekly_edition__spine it doesn't hold yet, which is normally last week's, and never updates a stored row.
-    The first build publishes every week back to each place's first recorded meeting from the data as it stands.
+    The first build publishes, from the data as it stands, every week with a recorded meeting back to each place's
+    first one, and every week from the launch week on, quiet or not (int_weekly_edition__spine, #3518).
     A table rather than a snapshot, because a snapshot keeps every version of a row that changes, and an edition is
     never meant to change: there is nothing to version, only weeks to add.
 
@@ -37,6 +38,9 @@
       upcoming_count         agenda items, hearings and meetings in the week after (topic_upcoming, as held when
                              the edition is published; older weeks have none, because topic_upcoming keeps only
                              what is still ahead)
+      topic_count            topics that came up that week, one per government and topic (a roll-up counts a
+                             topic once for each of its governments it came up in); weekly_edition_item lists only
+                             the edition_topic_limit (10) most-discussed of them (#3518)
       is_quiet               no recorded meeting that week
     published_at is when the run that appended the edition started.
 */
@@ -59,7 +63,8 @@ counted as (
         count(*) filter (where src.source_kind = 'meeting')                                  as meeting_count,
         count(*) filter (where src.source_kind = 'decision')                                 as decision_count,
         count(*) filter (where src.source_kind = 'meeting' and src.decision_count is null)   as pending_analysis_count,
-        count(*) filter (where src.source_kind = 'upcoming')                                 as upcoming_count
+        count(*) filter (where src.source_kind = 'upcoming')                                 as upcoming_count,
+        count(*) filter (where src.source_kind = 'topic')                                    as topic_count
     from spine as sp
     inner join {{ ref('int_weekly_edition__member') }} as m on m.edition_jurisdiction_id = sp.jurisdiction_id
     inner join {{ ref('int_weekly_edition__source') }} as src
@@ -76,6 +81,7 @@ select
     coalesce(c.decision_count, 0)::integer                      as decision_count,
     coalesce(c.pending_analysis_count, 0)::integer              as pending_analysis_count,
     coalesce(c.upcoming_count, 0)::integer                      as upcoming_count,
+    coalesce(c.topic_count, 0)::integer                         as topic_count,
     (coalesce(c.meeting_count, 0) = 0)::boolean                 as is_quiet,
     '{{ run_started_at }}'::timestamptz                         as published_at
 from spine as sp
