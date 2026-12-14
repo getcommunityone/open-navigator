@@ -355,3 +355,12 @@ Owner, 14 Dec: "Maps and kpis and video flyout make it look good".
 The Question and Compare pickers shared one row on every screen, so on a phone the question's select was squeezed to
 36 px and showed no words. Below the `md` breakpoint the question now takes a full row and Compare sits under it, both
 left-aligned; from `md` up the two share one row as before.
+
+## Decision (14 Dec 2026, #3524): on a state with reads, the popup leads with residents' sides
+
+The national map colours a read state by residents' sides, but its hover popup showed the topic's caption passages
+(`quotes_per_state`), which only mention the topic. Under Public comments, with a question whose sides compare, each
+read state's popup now steps through its residents' side quotes from the reads first (`areas[].quotes`, public speakers
+only, against and for in turn, "First L." as served), each with its side badge and its recording's moment, then its
+caption passages (`sidesFirstQuotes`). A state with no read side, All questions, the other Compare layers and the
+people-who-spoke filter (#3307, which already shows one side) are unchanged.

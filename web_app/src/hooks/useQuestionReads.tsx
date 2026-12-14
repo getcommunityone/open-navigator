@@ -59,6 +59,8 @@ export interface HomeReads {
   spoke: SpokeSide | null
   onSpoke: (next: SpokeSide | null) => void
   spokeQuotes: Map<string, StateQuote[]> | null
+  /** #3524: on Public comments with a question whose sides compare, the national reads (their states' side quotes lead the hover cards); else null. */
+  sidesData: TopicQuestionReadings | null
 }
 
 const statusOf = (e: unknown): number | undefined => (e as { response?: { status?: number } } | null)?.response?.status
@@ -218,6 +220,8 @@ export function useQuestionReads({ topic, subject, mapState, sp, setSp }: { topi
     [nationalData, restrict, paint, nationalPlace, layer, comparable, spoke, onSpoke, sideWords, label],
   )
   const spokeCards = useSpokeQuotes(nationalData, spoke)
+  // #3524: on Public comments the hover quotes lead with residents' sides from the reads.
+  const sidesData = layer === 'public' && comparable ? (nationalData ?? null) : null
   return {
     stance,
     loading: scoped.isLoading || surveyPending || (Boolean(question) && national.isLoading && !nationalData),
@@ -233,6 +237,7 @@ export function useQuestionReads({ topic, subject, mapState, sp, setSp }: { topi
     spoke,
     onSpoke,
     spokeQuotes: spokeCards,
+    sidesData,
   }
 }
 

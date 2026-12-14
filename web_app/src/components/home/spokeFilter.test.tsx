@@ -19,6 +19,7 @@ import {
   spokePassages,
   spokeQuotes,
   spokeStateQuotes,
+  sidesFirstQuotes,
   withSpokeControl,
   writeSpoke,
   type SpokeControl,
@@ -203,5 +204,38 @@ describe('the two counts as toggles (#3307)', () => {
     const all = sidesKpi({ place: 'Testland', counts: counts({}), comparable: false, restrict: false })
     expect(withSpokeControl(all, ctl(null))).toBeNull()
     expect(renderToStaticMarkup(<SidesKpiRow sides={all} />)).toBe('')
+  })
+})
+
+describe('sidesFirstQuotes (#3524)', () => {
+  const caption = (place: string) => ({ place, text: 'a caption passage', date: null, meeting: null, url: null })
+  const states = resp({
+    area_level: 'state',
+    areas: [
+      area('AL', { public_speakers_against: 2, public_speakers_for: 1 }, [
+        q({ quote: 'no one', speaker_display: 'Ann B.' }),
+        q({ quote: 'no two' }),
+        q({ side: 'for', quote: 'yes one' }),
+        q({ speaker_group: 'official', quote: 'official words' }),
+      ]),
+      area('TN', {}),
+    ],
+  })
+  const base = new Map([
+    ['AL', [caption('Huntsville, AL')]],
+    ['TN', [caption('Memphis, TN')]],
+  ])
+  it("puts a read state's public sides first, against and for in turn, then its caption passages", () => {
+    const al = sidesFirstQuotes(states, base)!.get('AL')!
+    expect(al.map((x) => x.text)).toEqual(['no one', 'yes one', 'no two', 'a caption passage'])
+    expect(al[0]).toMatchObject({ side: 'against', speakerName: 'Ann B.', videoId: 'AqiDrz7i1Mg', startSeconds: 75 })
+  })
+  it('keeps a state with no read side on its caption passages', () => {
+    expect(sidesFirstQuotes(states, base)!.get('TN')!.map((x) => x.place)).toEqual(['Memphis, TN'])
+  })
+  it('leaves the quotes alone with no reads, under All questions, or on a county map', () => {
+    expect(sidesFirstQuotes(null, base)).toBe(base)
+    expect(sidesFirstQuotes({ ...states, sides_comparable: false }, base)).toBe(base)
+    expect(sidesFirstQuotes({ ...states, area_level: 'county' }, base)).toBe(base)
   })
 })

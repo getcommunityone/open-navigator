@@ -6,6 +6,7 @@ import type { TopicReading } from '../../hooks/useTopicReading'
 import type { HomeReads } from '../../hooks/useQuestionReads'
 import type { TopicPositions } from '../../utils/topicPositions'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
+import { sidesFirstQuotes } from './questionReads'
 
 /**
  * #2717 (owner, 8 Dec 2026: "the logic for all the topics to work similarly"): the props every home topic card hands its
@@ -79,7 +80,7 @@ export function buildTopicMapProps(i: TopicMapInput): { squares: SquaresProps; s
     insightExtras: i.insightExtras,
     byState: i.byState,
     // #3307: under the people-who-spoke filter the hover cards step through only that side's public quotes, from the reads.
-    quotes: reads?.spokeQuotes ?? i.quotes,
+    quotes: reads?.spokeQuotes ?? sidesFirstQuotes(reads?.sidesData, i.quotes),
     highlight: i.highlight,
     href: i.href,
     // The data center card has always spoken in the squares' own default subject ("a data center"); keep its wording.
@@ -111,7 +112,7 @@ export function buildTopicMapProps(i: TopicMapInput): { squares: SquaresProps; s
     cameraLayer,
     healthLayer,
     byState: i.byState,
-    quotes: reads?.spokeQuotes ?? i.quotes,
+    quotes: reads?.spokeQuotes ?? sidesFirstQuotes(reads?.sidesData, i.quotes),
     stance,
     stanceLoading: stanceLoading || (r?.surveyPending ?? false),
     subject: i.subject,
