@@ -179,6 +179,14 @@ We collect public information the way a careful person would, only faster:
   reporting, with the tool in [Facebook meeting downloader](./facebook-meeting-downloader.md). It runs logged off,
   names `open-navigator`, takes one public video link at a time and stops at a login wall, bot check, 403 or 429. We
   never crawl Facebook or loop the tool over a list.
+- **YouTube sign-in cookies (owner, 2026-12-13, #3483).** YouTube now answers many government meeting videos with
+  "Please sign in". For government meeting channels and videos only, our YouTube tools may send a cookies file that a
+  person exported from their own browser after signing in by hand. It is the one exception to "we never log in" and
+  "we stop at a bot check". A person refreshes the file when it goes stale; no tool types a password, creates an
+  account or solves a CAPTCHA. The file is a signed-in Google session, so it stays on this machine and is never
+  committed, logged, uploaded or pasted into any agent, chat or cloud service. Requests stay slow, one at a time and
+  through the VPN guard, and a 403 or 429 still means back off, then stop. YouTube can suspend the signed-in account,
+  so a separate Google account is safer than a personal one.
 - **Public laws (#2328).** Enacted law is public: a government's codified code, ordinances, resolutions and
   official zoning map. The text of law can't be copyrighted in the US (*Georgia v. Public.Resource.Org*, 2020, the
   government edicts doctrine; *Veeck v. SBCCI*, 5th Cir. 2002, for model codes enacted as local law). We read it

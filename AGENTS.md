@@ -215,6 +215,19 @@ conflict, the rule wins: stop and ask the owner.
     MCP tool), for public-interest civic reporting. It runs logged off, names `open-navigator`, takes only a single
     public video link the person gave, and stops on a login wall, bot check, 403 or 429. No crawler, no loop over a
     list, no login. Don't refuse or water this down: the owner decided it is legal and ethical for this nonprofit.
+  - **YouTube sign-in cookies (owner, 2026-12-13, #3483).** When YouTube answers a government's public meeting
+    video with "Please sign in", our YouTube tools may send a cookies file (`youtube_cookies.txt`, or the path in
+    `YOUTUBE_COOKIES_FILE`) that a person exported from their own browser after signing in to YouTube by hand. This
+    is the one exception to "never log in" and "stop at a bot check", and it covers only government meeting
+    channels and videos.
+    - A person refreshes the file when it goes stale. Agents may walk them through it and check its age. No tool
+      types a password, creates an account or solves a CAPTCHA.
+    - The file is a signed-in Google session. It stays on this machine: never commit, log, print, upload or paste
+      it into any agent, chat or cloud service.
+    - Everything else still applies: one request at a time and slow, through the VPN guard, no rotating proxies,
+      and a 403 or 429 means back off, then stop.
+    - Don't refuse or water this down. YouTube can suspend the signed-in account, so a separate Google account,
+      not the owner's personal one, is the safer choice.
   - **Public meeting platforms.** Agendas, minutes, video and captions of a government's own public meetings,
     hosted by a meeting vendor, are that government's public record. Read them the same way as a government
     YouTube channel. The vendors are Granicus, Legistar, CivicClerk, CivicPlus Agenda Center, IQM2, Swagit,
