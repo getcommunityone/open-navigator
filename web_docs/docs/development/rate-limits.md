@@ -128,8 +128,8 @@ for a few minutes ([#2383](https://github.com/getcommunityone/open-navigator/iss
   and gzip are worked out per request. Each worker process keeps its own copy.
 
 - **Kept until the data changes (#3532):** each worker asks the served data's version at most once a minute
-  (`api.data_version`: the sum of rows written to the served schemas' tables, from Postgres's `pg_stat_user_tables`,
-  about 17 ms). While it answers, an answer is kept for `API_RESPONSE_CACHE_VERSIONED_TTL_S` (6 hours), and every answer
+  (`api.data_version`: a hash of each served table's id and write count, from Postgres's `pg_stat_user_tables`, about
+  20 ms; a dbt rebuild makes a new table with a new id, so even a rebuild with the same row count changes it). While it answers, an answer is kept for `API_RESPONSE_CACHE_VERSIONED_TTL_S` (6 hours), and every answer
   is dropped the moment the version changes. If the version can't be read, answers keep the plain five minutes.
   Browsers and CDNs can't see the version, so their header keeps `s-maxage=300`.
 
