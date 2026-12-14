@@ -205,6 +205,17 @@ interface Hover {
  * the real headline number and its rank. Where a state's readings can't be placed on any county the state keeps its national
  * colour as one shape and the note says so; the towns view shows only when nothing at all can be coloured.
  */
+/**
+ * #3491 (owner: "The state outline grey is very hard to see"): on a drilled map only a neighbour's fill fades (#2658,
+ * `fade` is its usual opacity); its border is drawn at a strength you can see. The drilled state itself hides under its
+ * counties (its dark border is drawn above them, `data-state-outline`). The national map keeps its hover dimming.
+ */
+export function stateStrokeStyle(code: string, mapState: string | null, countyLevel: boolean, fade: number) {
+  if (!mapState) return { strokeOpacity: 0.55, strokeWidth: 0.8, opacity: fade, fillOpacity: undefined }
+  if (code === mapState) return { strokeOpacity: 0.55, strokeWidth: 0.8, opacity: countyLevel ? 0 : 1, fillOpacity: undefined }
+  return { strokeOpacity: 0.8, strokeWidth: 1, opacity: 1, fillOpacity: fade }
+}
+
 export default function HomeShapeMap(p: Props) {
   const { topicId, mapState, onMapState, subject, stance, byState, quotes } = p
   const slot = useMapCardSlot(p.cardSlot ?? null)
@@ -972,10 +983,8 @@ export default function HomeShapeMap(p: Props) {
                     data-active={hover?.kind === 'state' && hover.id === code ? '' : undefined}
                     fill={fill === NOT_CHECKED.fill ? NOT_CHECKED.fill : fill}
                     stroke="#57534e"
-                    strokeOpacity={0.55}
-                    strokeWidth={0.8}
+                    {...stateStrokeStyle(code, mapState, Boolean(countyLevel), stateOpacity(code))}
                     vectorEffect="non-scaling-stroke"
-                    opacity={stateOpacity(code)}
                     style={{ cursor: !mapState && canDrill(code) ? 'pointer' : 'default', transition: 'opacity 450ms ease' }}
                     pointerEvents={mapState && code === mapState && countiesOn ? 'none' : undefined}
                     onMouseEnter={() => enter({ kind: 'state', id: code })}
@@ -1007,6 +1016,10 @@ export default function HomeShapeMap(p: Props) {
                 ))}
               </g>
             )}
+            {/* #3491: the drilled state's own border, dark, above its counties' white lines. */}
+            {mapState && countiesOn && featByCode.get(mapState) ? (
+              <path d={featPath(featByCode.get(mapState)!)} fill="none" stroke="#44403c" strokeWidth={1.6} vectorEffect="non-scaling-stroke" strokeLinejoin="round" pointerEvents="none" data-state-outline={mapState} />
+            ) : null}
             {/* Divergence (#2038): an orange outline where the public and the voting officials took opposite sides. */}
             <g fill="none" strokeLinejoin="round" pointerEvents="none" data-divergence-overlay="">
               {!mapState && stateFeats.filter((f) => divergentStates.has(STATE_FIPS_TO_CODE[f.id] ?? '')).map((f) => (
