@@ -740,8 +740,9 @@ div.qcard-media {
   box-shadow: 0 6px 24px rgba(28, 25, 23, 0.32);
   z-index: 20;
 }
+/* #3523: no extra space under the drill bar; the popup's gap and the card's padding are enough. */
 .map-quote-controls--meeting .map-meeting-card {
-  margin-top: 14px;
+  margin-top: 0;
 }
 /* #3508: the close button stays pinned in the top-right corner while the popup scrolls, and reads as a button on any
    background. It's the popup's first child, so it takes its own space back (its height plus the gap) and the first
