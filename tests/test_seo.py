@@ -93,7 +93,7 @@ def no_warehouse(monkeypatch):
         raise ConnectionError("warehouse down")
 
     async def no_sections():
-        return []
+        return [], True
 
     monkeypatch.setattr(seo_detail, "_fetch_detail", down)
     monkeypatch.setattr(seo_detail, "sitemap_sections", no_sections)
@@ -881,7 +881,7 @@ def test_sitemap_index_lists_detail_sitemaps(monkeypatch, stories):
             "/sitemap-meetings-1.xml",
             "/sitemap-meetings-2.xml",
             "/sitemap-bodies-1.xml",
-        ]
+        ], True
 
     monkeypatch.setattr(seo_detail, "sitemap_sections", sections)
     assert _locs(_get("/sitemap.xml").text, "sitemap") == [
@@ -1135,3 +1135,116 @@ def test_person_meta_builder():
         == "index, follow"
     )
     assert seo_detail.PERSON_ROLE_SQL.count("person_government") == 1
+
+
+# --- #3541: an answer built while the warehouse didn't answer is kept a minute by nginx, not a day -----------------
+
+
+def _stories_down(monkeypatch):
+    async def down():
+        raise ConnectionError("warehouse down")
+
+    monkeypatch.setattr(seo, "_fetch_stories", down)
+    seo._stories_cache.update(at=0.0, value=None, retry_at=0.0)
+
+
+def test_detail_shell_without_its_record_is_kept_a_minute(monkeypatch, built_index):
+    # The autouse fixture's warehouse is down: the shell carries the default meta.
+    r = _get("/api/spa-shell", headers={"X-Original-URI": "/meetings/1"})
+    assert r.status_code == 200 and _head(r.text).title == seo.DEFAULT_TITLE
+    assert r.headers["x-accel-expires"] == "60"
+    assert "no-store" in r.headers["cache-control"]  # browsers still never keep it
+    # Paused after repeated failures, detail_meta returns None without trying: still marked.
+    seo_detail._detail_state["retry_at"] = 1e18
+    r = _get("/api/spa-shell", headers={"X-Original-URI": "/person/abc"})
+    assert r.headers["x-accel-expires"] == "60"
+
+
+def test_detail_shell_with_its_record_is_not_marked(monkeypatch, built_index):
+    async def fetch(kind, rid, path):
+        return seo_detail.meeting_meta(MEETING_ROW)
+
+    monkeypatch.setattr(seo_detail, "_fetch_detail", fetch)
+    r = _get("/api/spa-shell", headers={"X-Original-URI": "/meetings/4242"})
+    assert "x-accel-expires" not in r.headers
+
+
+def test_missing_record_shell_is_not_marked(monkeypatch, built_index):
+    async def fetch(kind, rid, path):
+        return seo_detail.not_found_meta(path)
+
+    monkeypatch.setattr(seo_detail, "_fetch_detail", fetch)
+    r = _get("/api/spa-shell", headers={"X-Original-URI": "/decisions/nope"})
+    assert "x-accel-expires" not in r.headers
+
+
+def test_plain_page_shell_is_not_marked_when_the_warehouse_is_down(built_index):
+    for uri in ("/", "/settings"):
+        assert "x-accel-expires" not in _get(f"/api/spa-shell?uri={uri}").headers
+
+
+def test_story_shell_is_marked_only_when_stories_could_not_load(
+    monkeypatch, stories, built_index
+):
+    r = _get("/api/spa-shell", headers={"X-Original-URI": "/stories/guns"})
+    assert "x-accel-expires" not in r.headers
+    _stories_down(monkeypatch)
+    r = _get("/api/spa-shell", headers={"X-Original-URI": "/stories/guns"})
+    assert r.headers["x-accel-expires"] == "60"
+
+
+def test_sitemap_index_is_marked_when_detail_sections_are_incomplete(
+    monkeypatch, stories
+):
+    r = _get("/sitemap.xml")
+    assert r.status_code == 200 and "x-accel-expires" not in r.headers
+
+    async def partial():
+        return ["/sitemap-meetings-1.xml"], False
+
+    monkeypatch.setattr(seo_detail, "sitemap_sections", partial)
+    r = _get("/sitemap.xml")
+    assert r.headers["x-accel-expires"] == "60"
+    assert r.headers["cache-control"] == "public, max-age=3600"
+
+
+def test_sitemap_index_and_app_sitemap_are_marked_when_stories_could_not_load(
+    monkeypatch,
+):
+    _stories_down(monkeypatch)
+    try:
+        assert _get("/sitemap.xml").headers["x-accel-expires"] == "60"
+        assert _get("/sitemap-app.xml").headers["x-accel-expires"] == "60"
+    finally:
+        seo._stories_cache.update(at=0.0, value=None, retry_at=0.0)
+
+
+def test_app_sitemap_is_not_marked_with_stories(stories):
+    assert "x-accel-expires" not in _get("/sitemap-app.xml").headers
+
+
+# The autouse fixture stubs sitemap_sections; this is the module's own, taken at import.
+_REAL_SITEMAP_SECTIONS = seo_detail.sitemap_sections
+
+
+def test_sitemap_sections_reports_whether_every_kind_was_read(monkeypatch):
+    async def failing():
+        raise ConnectionError("down")
+
+    monkeypatch.setattr(seo_detail, "_chunk_starts", failing)
+    assert asyncio.run(_REAL_SITEMAP_SECTIONS()) == ([], False)
+
+    async def partial():
+        return {"meetings": [1, 50_001]}
+
+    monkeypatch.setattr(seo_detail, "_chunk_starts", partial)
+    sections, complete = asyncio.run(_REAL_SITEMAP_SECTIONS())
+    assert sections == ["/sitemap-meetings-1.xml", "/sitemap-meetings-2.xml"]
+    assert complete is False
+
+    async def whole():
+        return {k: [1] for k in seo_detail.SITEMAP_KINDS}
+
+    monkeypatch.setattr(seo_detail, "_chunk_starts", whole)
+    sections, complete = asyncio.run(_REAL_SITEMAP_SECTIONS())
+    assert complete is True and len(sections) == len(seo_detail.SITEMAP_KINDS)

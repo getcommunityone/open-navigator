@@ -293,7 +293,7 @@ in 7 days is dropped). It is set up in `.huggingface/nginx.conf`.
 
 | What | Kept for | Key |
 |------|----------|-----|
-| Page shells (`@spa`, the HTML with each page's title and meta from `/api/spa-shell`) | 24 h (a 404, 10 min) | the page's own path and query (`$request_uri`) |
+| Page shells (`@spa`, the HTML with each page's title and meta from `/api/spa-shell`) | 24 h (a 404, 10 min); only a bare path or `?state=XX` | the page's own path and query (`$request_uri`) |
 | Sitemaps (`/sitemap*.xml`) | 24 h (a 404, 10 min) | path and query |
 | `/api/` answers | as long as the API's `s-maxage` says | path and query |
 
@@ -302,6 +302,15 @@ in 7 days is dropped). It is set up in `.huggingface/nginx.conf`.
   the routes in the API's response-cache allowlist (`ResponseCacheMiddleware` in `api/main.py`) send `s-maxage`, so
   nothing else is stored. A stance pack's `/results` and `/choice-results` are never stored, though the allowlist covers
   them: they carry the reader's own answers.
+- **No page with a query string, except `?state=XX`.** A page shell is written to disk only for a bare path or the
+  sitemap's story-state pages (`/stories/<slug>?state=XX`); any other query is passed straight to the API (`BYPASS`).
+  The sign-in redirect lands on `/<page>?token=<JWT>&auth=login`, a search page carries what the visitor typed
+  (`?q=`), and the shell repeats its query in the `seo-rendered` meta, so neither may sit in `/tmp/nginx_cache`. The
+  rule is the `$spa_query_no_store` map in `.huggingface/nginx.conf`.
+- **A fallback answer is kept a minute, not a day.** When the warehouse doesn't answer in time, a detail or story page
+  shell goes out with the default meta, and a sitemap goes out without its detail sections or live stories. The API
+  marks those answers `X-Accel-Expires: 60` (`DEGRADED_PROXY_TTL` in `api/routes/seo.py`); nginx honours it over its
+  24 h rule and doesn't pass it on, so the next request a minute later fetches the real one.
 - **Browsers still get a fresh shell.** nginx ignores the API's `no-store` for its own copy but sends every page shell
   to browsers as `Cache-Control: no-cache, no-store, must-revalidate`, because it names the current deploy's hashed
   bundles. Sitemaps keep the API's `max-age=3600` for crawlers.

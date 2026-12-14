@@ -141,3 +141,65 @@ def test_sitemaps_are_cached_a_day():
 
 def test_cache_status_header_is_sent():
     assert "add_header X-Cache-Status $upstream_cache_status always;" in CONF
+
+
+def _spa_query_map() -> list[tuple[str, str]]:
+    """The `map $args $spa_query_no_store` entries, as (pattern, value)."""
+    m = re.search(r"map \$args \$spa_query_no_store \{(.*?)\n    \}", CONF, re.DOTALL)
+    assert m, "no `map $args $spa_query_no_store` in .huggingface/nginx.conf"
+    body = re.sub(r"#[^\n]*", "", m.group(1))
+    return re.findall(r'^\s*("[^"]*"|default)\s+("[^"]*"|\S+);', body, re.MULTILINE)
+
+
+def _spa_query_stored(args: str) -> bool:
+    """Whether nginx would write a page shell with this query string to disk (map semantics: exact strings first,
+    then regexes in order, else default)."""
+    entries = [(p.strip('"'), v.strip('"')) for p, v in _spa_query_map()]
+    default = dict(entries)["default"]
+    for pattern, value in entries:
+        if pattern != "default" and not pattern.startswith("~") and pattern == args:
+            return value == ""
+    for pattern, value in entries:
+        if pattern.startswith("~*") and re.search(pattern[2:], args, re.IGNORECASE):
+            return value == ""
+        if (
+            pattern.startswith("~")
+            and not pattern.startswith("~*")
+            and re.search(pattern[1:], args)
+        ):
+            return value == ""
+    return default == ""
+
+
+def test_page_shell_with_a_query_string_is_never_stored():
+    # The sign-in redirect lands on /<page>?token=<JWT>&auth=login (api/routes/auth.py), and the shell repeats the
+    # query in its seo-rendered meta: a bearer token must never sit in /tmp/nginx_cache. Nor a typed search.
+    spa = _location("location @spa {")
+    for directive in ("proxy_cache_bypass", "proxy_no_cache"):
+        line = re.search(rf"{directive} ([^;]*);", spa)
+        assert line and "$spa_query_no_store" in line.group(1), directive
+    for args in (
+        "token=eyJFAKE.JWT.sig&auth=login&auth_method=google",
+        "auth=login&token=x",
+        "error=access_denied",
+        "q=123+Main+St+Springfield",
+        "state=AL&token=x",
+        "state=AL&q=x",
+        "state=ALABAMA",
+        "uri=/x",
+    ):
+        assert not _spa_query_stored(args), args
+
+
+def test_page_shell_without_a_query_or_with_only_a_sitemap_state_is_stored():
+    for args in ("", "state=AL", "state=tx"):
+        assert _spa_query_stored(args), args
+
+
+def test_degraded_answers_are_not_kept_a_day():
+    # The API marks a shell without its own meta, or a sitemap missing sections, with X-Accel-Expires: 60. nginx
+    # honours that over proxy_cache_valid unless it is listed in proxy_ignore_headers.
+    for head in ("location @spa {", "location ~ ^/sitemap.*\\.xml$ {"):
+        ignored = re.search(r"proxy_ignore_headers ([^;]*);", _location(head)).group(1)
+        assert "X-Accel-Expires" not in ignored, head
+    assert not re.search(r"proxy_ignore_headers [^;]*X-Accel-Expires", CONF)
