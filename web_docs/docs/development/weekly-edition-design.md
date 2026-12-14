@@ -1,12 +1,12 @@
 ---
 title: Weekly edition for every place
-description: Design for a weekly "This week in <place>" edition built only from our own records, the base for the weekly email and for partner embeds.
+description: Design for a weekly "This week in [place]" edition built only from our own records, the base for the weekly email and for partner embeds.
 ---
 
 # Weekly edition for every place
 
 **Issue:** [#3476](https://github.com/getcommunityone/open-navigator/issues/3476) (Jira story CIV-6.2)
-**Status:** draft for owner review (2026-12-13).
+**Status:** approved (owner delegated review, 2026-12-13).
 **Depends on:** [#3472](https://github.com/getcommunityone/open-navigator/issues/3472) (decisions take their government from the meeting).
 
 ## Problem
@@ -22,7 +22,7 @@ These are three projects, built in this order, each with its own design and issu
 
 | # | Project | Builds on |
 |---|---|---|
-| 1 | **Weekly edition** (this page): a public "This week in <place>" page for every government, every week, with an archive | our meeting, decision and agenda records |
+| 1 | **Weekly edition** (this page): a public "This week in [place]" page for every government, every week, with an archive | our meeting, decision and agenda records |
 | 2 | **Sign-up, email and alerts**: residents sign up for their place; the weekly edition email is on by default; alerts for followed topics and places; one-click unsubscribe | project 1, Jira story CIV-6.2 |
 | 3 | **Embed and build on**: an embed snippet for the edition, maps and topic feeds; partner API keys with clear limits | projects 1 and 2 |
 
