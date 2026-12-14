@@ -363,9 +363,13 @@ async def get_db_pool():
             db_type = "Development (Local PostgreSQL)" if NEON_DATABASE_URL_DEV else "Production (Neon)"
             logger.info(f"🗄️  Creating connection pool to {db_type}")
 
+            from api import db_activity
+
             _db_pool = await asyncpg.create_pool(
                 DATABASE_URL, min_size=2, max_size=20,
                 server_settings={"search_path": DATA_SEARCH_PATH},
+                # Each query's outcome is noted so /api/ready needn't wake the database to probe it (#3539).
+                init=db_activity.init_connection,
             )
     return _db_pool
 

@@ -65,6 +65,8 @@ GATED_ROUTES = [
     ("post", "/api/batch-jobs/launch/stop"),
     ("post", "/api/batch-jobs/failures/retry"),
     ("get", "/api/batch-jobs/launch/log?step=ingest"),
+    # #3539: the SSE stream queries every 1-3 s while open, so it is admin-only too.
+    ("get", "/api/batch-jobs/stream"),
     ("post", "/api/deployments/launch"),
     ("post", "/api/deployments/some-job/stop"),
     ("get", "/api/deployments/some-job/log"),

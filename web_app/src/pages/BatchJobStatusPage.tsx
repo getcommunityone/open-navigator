@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
-  batchJobsStreamUrl,
+  openBatchJobsStream,
   batchJobsFetchErrorMessage,
   fetchBatchJobDetail,
   fetchBatchJurisdictions,
@@ -1064,8 +1064,6 @@ export default function BatchJobStatusPage() {
 
   useEffect(() => {
     const cohort = allScope
-    const url = batchJobsStreamUrl(cohort)
-    const es = new EventSource(url)
     let active = true
 
     const applyPayload = (payload: BatchJobsDashboardPayload) => {
@@ -1076,27 +1074,23 @@ export default function BatchJobStatusPage() {
       )
     }
 
-    es.onopen = () => {
-      if (active) setStreamLive(true)
-    }
-    es.addEventListener('summary', (ev) => {
-      try {
-        applyPayload(JSON.parse(ev.data) as BatchJobsDashboardPayload)
-      } catch {
-        /* ignore */
-      }
+    // fetch with the admin bearer token, not EventSource: the stream is admin-only (#3539).
+    const stop = openBatchJobsStream(cohort, {
+      onOpen: () => {
+        if (active) setStreamLive(true)
+      },
+      onSummary: applyPayload,
+      onError: () => {
+        if (!active) return
+        setStreamLive(false)
+        void refetch()
+      },
     })
-    es.onerror = () => {
-      if (!active) return
-      setStreamLive(false)
-      es.close()
-      void refetch()
-    }
 
     return () => {
       active = false
       setStreamLive(false)
-      es.close()
+      stop()
     }
   }, [queryClient, refetch, allScope])
 
