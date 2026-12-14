@@ -274,7 +274,7 @@ def test_videos_row_counts_every_video_by_platform():
     assert _all_row(report, "transcripts")["done"] <= vids["done"]
 
 
-def test_videos_sql_counts_an_openpublica_youtube_video_once_and_takes_the_filter(monkeypatch: pytest.MonkeyPatch):
+def test_videos_sql_skips_held_youtube_ids_in_the_openpublica_leg_and_takes_the_filter(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr("api.batch_jobs.cohorts.data_center_jurisdiction_ids", lambda _conn: {"county_01001"})
     cur = _VideosCursor(filtered_yt_ok=3, national_yt_ok=10)
     with _mock_conn(cur) as conn:
