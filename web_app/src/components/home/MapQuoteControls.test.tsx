@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createRef } from 'react'
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import MapQuoteControls, { CARD_GAP, cardKey, cardPosition, cardSide, cardSideLabel, pointerCardReading, pointInWrap, quoteCardSide, type CardSide } from './MapQuoteControls'
 
@@ -141,6 +142,22 @@ describe('close button (#3269)', () => {
     expect(html).toContain('data-map-quote-close')
     expect(html).toContain('aria-label="Close"')
     expect(html.indexOf('data-map-quote-close')).toBeLessThan(html.indexOf('data-hover-drill-cue'))
+  })
+
+  it('pins the popup close button top right while the popup scrolls, clear of the first row (#3508)', () => {
+    const css = readFileSync(new URL('../stance/QuoteCard.css', import.meta.url), 'utf8')
+    const rule = (sel: string) => {
+      const i = css.indexOf(`${sel} {`)
+      expect(i, sel).toBeGreaterThan(-1)
+      return css.slice(i, css.indexOf('}', i))
+    }
+    const close = rule('.map-quote-controls--meeting .map-quote-close')
+    expect(close).toMatch(/position: sticky/)
+    expect(close).toMatch(/top: 0/)
+    expect(close).toMatch(/background: #fff/)
+    expect(close).toMatch(/width: 28px/)
+    expect(rule('.map-quote-controls--meeting .map-quote-close + *')).toMatch(/margin-right: 36px/)
+    expect(rule('.map-quote-controls--meeting .map-quote-close + .map-meeting-card')).toMatch(/margin-top: 32px/)
   })
 
   it('keys a close on the place and its resting point, so another place shows the card again', () => {
