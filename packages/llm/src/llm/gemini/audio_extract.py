@@ -1800,8 +1800,7 @@ def _exc_class(err: BaseException) -> str:
     if getattr(err, "failure_class", None):
         return err.failure_class
     if isinstance(err, httpx.HTTPStatusError):
-        host = err.request.url.host or ""
-        if host and not host.endswith("googleapis.com"):
+        if err.request.url.host != httpx.URL(INTERACTIONS_URL).host:
             return fail.MEDIA
         return fail.classify_http(err.response.status_code, _response_text(err.response))
     if isinstance(err, httpx.TransportError):

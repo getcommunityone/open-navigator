@@ -68,6 +68,7 @@ None.
 - The disk guard now also applies to the small MP3 derivatives. With less than 20 GB free, even a 70 MB MP3 is
   refused. That is the intended margin, but an operator reading `DiskSpaceLow` on an MP3 may be surprised. The message
   names the free space and the margin.
+- Fixed during review: CodeQL flagged `host.endswith("googleapis.com")` in `_exc_class` as incomplete URL substring sanitization (a host such as `evilgoogleapis.com` would match). The check now compares the exact host of `INTERACTIONS_URL`. It only chooses a failure class, so it was never a security hole, but the exact match is correct.
 - Fixed during review: a module docstring line over 120 characters was reflowed, and a redundant `OSError` check in
   `run_batch` was removed (`_exc_class` already classes `OSError` as `media`).
 
