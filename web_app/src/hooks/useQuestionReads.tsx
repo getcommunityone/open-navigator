@@ -6,7 +6,7 @@ import { fetchTopicSurveyMap, type TopicSurveyMap } from '../api/topics'
 import QuestionMenu from '../components/stance/QuestionMenu'
 import ReadsLayerMenu from '../components/stance/ReadsLayerMenu'
 import ReadsSummary from '../components/home/ReadsSummary'
-import { sidedQuestions, activeSpoke, writeSpoke, nationalSidesKpi, withQuestion, parseSpoke, readsBasis, readsHeadline, readsNationalPlace, sideWordsOf, readsStance, spokeQuotes, spokeStateQuotes, withSpokeControl, type SidesKpi, type SpokeSide } from '../components/home/questionReads'
+import { sidedQuestions, activeSpoke, spokeWithin, writeSpoke, nationalSidesKpi, withQuestion, parseSpoke, readsBasis, readsHeadline, readsNationalPlace, sideWordsOf, readsStance, spokeQuotes, spokeStateQuotes, withSpokeControl, type SidesKpi, type SpokeSide } from '../components/home/questionReads'
 import { layerOptions, layerPaint, layerStance, parseReadsLayer, spokePaint, resolveReadsLayer, writeReadsLayer, type LayerPaint, type ReadsLayer } from '../components/home/compareLayers'
 import type { SideWords } from '../components/home/readingKey'
 import { BOX_COLORS } from '../components/home/storyColors'
@@ -161,7 +161,10 @@ export function useQuestionReads({ topic, subject, mapState, sp, setSp }: { topi
     ) : null
   const comparable = d?.sides_comparable === true
   // #3307: ignored (not cleared) where it means nothing: All questions, votes, divergence, survey.
-  const spoke = activeSpoke(parseSpoke(sp), { comparable, layer })
+  const askedSpoke = activeSpoke(parseSpoke(sp), { comparable, layer })
+  // #3530: a side nobody here spoke on (carried from another topic) is not applied, so it never blanks the map; the line says so.
+  const spoke = spokeWithin(askedSpoke, nationalData)
+  const unmatchedSpoke = askedSpoke && !spoke ? askedSpoke : null
   const onSpoke = useCallback(
     (next: SpokeSide | null) =>
       setSp(
@@ -188,11 +191,13 @@ export function useQuestionReads({ topic, subject, mapState, sp, setSp }: { topi
       {menu}
       {nationalData?.available ? (
         paint ? (
-          <ReadsSummary text={paint.headline(nationalPlace, nationalCounts)} basis={paint.basis(nationalPlace, nationalCounts)} spoke={spoke} onSpoke={onSpoke} />
+          <ReadsSummary text={paint.headline(nationalPlace, nationalCounts)} basis={paint.basis(nationalPlace, nationalCounts)} spoke={spoke} unmatched={unmatchedSpoke} onSpoke={onSpoke} />
         ) : (
           <ReadsSummary
             text={readsHeadline({ place: nationalPlace, subject, counts: nationalCounts, comparable, questionLabel: label, sideWords })}
             basis={readsBasis({ place: nationalPlace, subject, counts: nationalCounts, comparable, questionLabel: label, sideWords })}
+            unmatched={unmatchedSpoke}
+            onSpoke={onSpoke}
           />
         )
       ) : null}
@@ -227,7 +232,7 @@ export function useQuestionReads({ topic, subject, mapState, sp, setSp }: { topi
     loading: scoped.isLoading || surveyPending || (Boolean(question) && national.isLoading && !nationalData),
     positionReading: { notChecked: false, divergence: null, neutral: 'exclude', question: label, proposition: comparable ? question : null, colourWords: null, sideWords },
     control,
-    shape: { data: stateData, subject, sideWords, menu, layer, spoke, onSpoke },
+    shape: { data: stateData, subject, sideWords, menu, layer, spoke: askedSpoke, onSpoke },
     question,
     sides,
     layer,

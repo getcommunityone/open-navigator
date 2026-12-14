@@ -103,7 +103,7 @@ import type { PlaceCount } from '../stance/StoryCountyMap'
 import type { ShapeReads } from '../../hooks/useQuestionReads'
 import ReadsSummary from './ReadsSummary'
 import HowCalculated from '../stance/HowCalculated'
-import { readsAreaLine, readsBasis, readsCountyReadings, readsMeasure, readsDrawnKey, readsHeadline, readsPassages, sidesKpi, spokePassages, spokeQuotes, withQuestion, withSpokeControl } from './questionReads'
+import { readsAreaLine, readsBasis, readsCountyReadings, readsMeasure, readsDrawnKey, readsHeadline, readsPassages, sidesKpi, spokePassages, spokeWithin, spokeQuotes, withQuestion, withSpokeControl } from './questionReads'
 import { LAYER_BASE, layerPaint, spokePaint, voteEvidence, type VoteEvidence } from './compareLayers'
 import VoteCard from './VoteCard'
 import { meetingPopupLinks } from './meetingPopupLinks'
@@ -359,7 +359,10 @@ export default function HomeShapeMap(p: Props) {
   // #3195: Official votes or Officials vs. public paint the drilled state's counties from the same reads (one layer at a time).
   const readsLayer = p.reads?.layer ?? 'public'
   // #3307: the people-who-spoke filter paints the counties the same way, one flat colour.
-  const spoke = p.reads?.spoke ?? null
+  // #3530: the side as asked, unless nobody in this state spoke on it (then the counties draw everyone and the line says so).
+  const askedSpoke = p.reads?.spoke ?? null
+  const spoke = spokeWithin(askedSpoke, readsData)
+  const unmatchedSpoke = askedSpoke && readsData && !spoke ? askedSpoke : null
   const paint = useMemo(
     () =>
       mapState && readsData
@@ -828,6 +831,7 @@ export default function HomeShapeMap(p: Props) {
     p.reads && mapState && readsData?.available ? (
       <ReadsSummary
         spoke={spoke}
+        unmatched={unmatchedSpoke}
         onSpoke={p.reads?.onSpoke}
         text={readCountyId ? [`${countyLabel(readCountyId)}: ${countyLine(readCountyId) ?? `No meetings on ${subject} read here yet.`}`, paint ? null : countyShareLine(readCountyId)].filter(Boolean).join(' ') : paint ? paint.headline(stateName(mapState), readsData.totals) : readsHeadline({ place: stateName(mapState), subject, counts: readsData.totals, comparable: readsComparable, questionLabel: readsData.question_label, sideWords: p.reads.sideWords })}
         basis={

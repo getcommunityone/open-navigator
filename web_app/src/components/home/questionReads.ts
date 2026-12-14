@@ -514,6 +514,16 @@ export function spokeAreas(d: TopicQuestionReadings | null | undefined, side: Sp
   return (d?.areas ?? []).filter((a) => (!onMap || onMap.has(a.area_id)) && spokeHere(a, side))
 }
 
+/**
+ * #3530: the side asked for, unless nobody in `d`'s areas spoke on it. A filter carried from another topic or place (the URL
+ * keeps it) never blanks the map: where it matches no one, the map draws everyone and the summary says why. Not loaded yet: as
+ * asked.
+ */
+export function spokeWithin(asked: SpokeSide | null, d: TopicQuestionReadings | null | undefined): SpokeSide | null {
+  if (!asked || !d) return asked
+  return spokeAreas(d, asked).length ? asked : null
+}
+
 /** The side's checked quotes from members of the public in these areas, in the order the API served them. */
 export function spokeQuotes(areas: readonly Pick<ReadArea, 'quotes'>[], side: SpokeSide): ReadQuote[] {
   return areas.flatMap((a) => (a.quotes ?? []).filter((q) => q.side === side && q.speaker_group === 'public'))

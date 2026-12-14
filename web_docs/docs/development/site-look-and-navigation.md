@@ -369,3 +369,16 @@ read state's popup now steps through its residents' side quotes from the reads f
 only, against and for in turn, "First L." as served), each with its side badge and its recording's moment, then its
 caption passages (`sidesFirstQuotes`). A state with no read side, All questions, the other Compare layers and the
 people-who-spoke filter (#3307, which already shows one side) are unchanged.
+
+## Decision (14 Dec 2026, #3530): a "spoke for / against" filter that matches no one is not applied
+
+The people-who-spoke filter (#3307) lives in the URL (`?spoke=for|against`), so it travels with the topic chips and a drill.
+On 14 December it came from Flock and license plate readers ("against the cameras") to Access to health care, where no
+one spoke against the question, and the whole national map drew empty.
+
+- **Where no area in the shown scope has a person on that side** (the national states, or the drilled state's counties),
+  the filter is not applied: the map draws as it does without it.
+- **The summary line says so** in plain words, "No one here spoke against it, so the map shows everyone", with a ✕ that
+  clears the parameter. The parameter stays in the URL otherwise, so it applies again on a topic or place where it
+  matches (the scope rule: a filter is never dropped silently).
+- Where at least one person spoke on that side, the filter works as before.
