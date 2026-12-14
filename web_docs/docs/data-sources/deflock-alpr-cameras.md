@@ -81,6 +81,11 @@ Two API routes serve the map:
   (`60 × 360 / (256 × 2^zoom)` degrees), so cells look square on the map. Each cell comes back with its camera count and
   the mean position of its cameras. A cell holding one camera also carries that camera's `id`, `brand` and `operator`, plus (#2954) `facing` (every way it faces, whole degrees from north, from `alpr_camera.facing_degrees`; null when unmapped), `mount_type`, `place_name`, `county_name`, `state_code` and `last_seen` (the date of DeFlock's newest file that listed it).
   A response holds a few hundred features at most, whatever the zoom, and the API caches each view for ten minutes.
+  When the box holds 500 cameras or fewer (`INDIVIDUAL_MAX`), every camera comes back on its own whatever the zoom, and
+  the response says `individual: true` (#3492). A cell of several cameras carries their bounds (`west`, `south`, `east`,
+  `north`).
+- `GET /api/alpr-cameras/counties?state=` (#3492) gives each county's listed cameras, their mean position and bounds,
+  for a state map's county bubbles (61 rows for Alabama on 2026-12-13, Jefferson County the largest at 797).
 - `GET /api/alpr-cameras/states` gives each state's listed cameras, their mean position and their bounds (53 rows).
   A state's map opens fitted to those bounds without loading any cameras first.
 
@@ -92,7 +97,8 @@ locations** (`?layer=cameras`), the same pill toggle as the data center maps.
 
 - **Panning and zooming:** the map asks for clusters after each pan or zoom. It asks for its view padded by half its
   size each way, so cells cut by the edge of the box stay off screen. A numbered bubble shows how many cameras are in
-  that cell, and clicking it zooms in two steps. A pin is a single camera, drawn as a camera teardrop in the shape of a
+  that cell, and clicking it fits the map to those cameras (a bubble merged on screen from several cells zooms in two
+  steps). A pin is a single camera, drawn as a camera teardrop in the shape of a
   data center site's street pin (#2954). Bubbles, pins, cones and the key share the maps' slate green (`SITE_INK`, the
   data center bubbles' colour; #2976). Its card shows the brand and operator tags, which way it faces in plain words
   ("Faces south") with a small compass and the degrees under it, where it is, what it's mounted on, the date of the
@@ -104,6 +110,12 @@ locations** (`?layer=cameras`), the same pill toggle as the data center maps.
   latitude. Only the bearing is data (DeFlock's `direction`, `directions` list or compass word, combined in
   `facing_degrees`, 147,000 of 148,000 cameras); the cone's 40 m reach and 50° width are a drawing, not the camera's
   measured view, and the key says so.
+- **One click to the street (#3492):** owner, 2026-12-13: "only lowest location level is street view - currently have to
+  click 5 times". A state's map opens on one bubble per county with its count, the high-level view the data center
+  layer has. Clicking a county fits the map to its cameras; with 500 or fewer in view (2,337 of the 2,384
+  counties with cameras on 2026-12-13) they come back as pins straight away. A bigger county shows group bubbles, and each click fits
+  its group. Zooming back out to the state's zoom brings the county bubbles back. Street view (pins, cones, "N cameras at
+  this one spot") is unchanged. Code: `cameraDrill.ts`, `CameraClusterMap.tsx`.
 - **National and state:** the same map at a different scope. The national map counts every camera. A state's map counts
   only that state's cameras (`state=`), matching its title.
 - **Zoom limits (#2279):** the national map can't be zoomed out past the country it opens on, and a state's map no more

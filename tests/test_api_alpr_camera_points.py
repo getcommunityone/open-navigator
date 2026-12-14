@@ -109,7 +109,12 @@ def test_clusters_carry_counts_and_a_single_camera_its_tags(monkeypatch) -> None
         "county_name": None,
         "state_code": None,
         "last_seen": None,
+        "west": None,
+        "south": None,
+        "east": None,
+        "north": None,
     }
+    assert b["individual"] is False
     one = b["clusters"][1]
     assert (
         one["id"] == "node/7"
@@ -123,7 +128,15 @@ def test_clusters_carry_counts_and_a_single_camera_its_tags(monkeypatch) -> None
     )
     sql, params = conn.calls[0]
     assert "is_listed" in sql and "GROUP BY" in sql
-    assert params == (-125.0, 24.0, -66.0, 50.0, cp.cell_degrees(4), None)
+    assert params == (
+        -125.0,
+        24.0,
+        -66.0,
+        50.0,
+        cp.cell_degrees(4),
+        None,
+        cp.INDIVIDUAL_MAX,
+    )
 
 
 def test_cell_size_halves_with_each_zoom() -> None:
@@ -136,7 +149,7 @@ def test_cell_size_halves_with_each_zoom() -> None:
 def test_state_filter_cache_and_unpublished(monkeypatch) -> None:
     conn = _Conn(rows=[_cell(3)])
     body = _get(monkeypatch, conn, {**US, "state": "al"}).json()
-    assert body["state_code"] == "AL" and conn.calls[0][1][-1] == "AL"
+    assert body["state_code"] == "AL" and conn.calls[0][1][5] == "AL"
     r = _get(monkeypatch, _Conn(missing=True), US)
     assert (
         r.status_code == 200
@@ -270,3 +283,57 @@ def test_an_unmapped_direction_stays_null_2954(monkeypatch) -> None:
     one.update(facing=None)
     r = _get(monkeypatch, _Conn(rows=[one]), {"bbox": "-88,33,-87,34", "zoom": 18})
     assert r.json()["clusters"][0]["facing"] is None
+
+
+def test_few_cameras_come_back_one_by_one_and_a_group_carries_its_bounds(monkeypatch) -> None:
+    """#3492: a box of INDIVIDUAL_MAX cameras or fewer is street level at any zoom; a group's bounds let a click fit it."""
+    few = [
+        {**_cell(1, id="node/7"), "cell": 1e-7},
+        {**_cell(2), "cell": 1e-7, "west": -87.57, "south": 33.2, "east": -87.56, "north": 33.21},
+    ]
+    b = _get(monkeypatch, _Conn(rows=few), {"bbox": "-88,33,-87,34", "zoom": 10}).json()
+    assert b["individual"] is True
+    assert b["clusters"][0]["west"] is None
+    assert (b["clusters"][1]["west"], b["clusters"][1]["north"]) == (-87.57, 33.21)
+    many = [{**_cell(600), "cell": cp.cell_degrees(10)}]
+    assert _get(monkeypatch, _Conn(rows=many), {"bbox": "-88,33,-87,34", "zoom": 10}).json()["individual"] is False
+    assert "<= $7" in cp._CLUSTERS_SQL
+
+
+def _get_counties(monkeypatch, conn: _Conn, params: dict) -> httpx.Response:
+    async def pool():
+        return _Pool(conn)
+
+    monkeypatch.setattr(cp, "get_db_pool", pool)
+    app = FastAPI()
+    app.include_router(cp.router, prefix="/api")
+
+    async def go():
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://t"
+        ) as c:
+            return await c.get("/api/alpr-cameras/counties", params=params)
+
+    return asyncio.run(go())
+
+
+def test_counties_give_each_county_its_count_centre_and_bounds(monkeypatch) -> None:
+    """#3492: the state map's high-level view, one bubble a county."""
+    row = {
+        "county_geoid": "01073",
+        "county_name": "Jefferson County",
+        "cameras": 797,
+        "latitude": 33.51,
+        "longitude": -86.8,
+        "west": -87.2,
+        "south": 33.2,
+        "east": -86.5,
+        "north": 33.8,
+    }
+    conn = _Conn(rows=[row])
+    b = _get_counties(monkeypatch, conn, {"state": "al"}).json()
+    assert b["available"] is True and b["state_code"] == "AL" and b["total"] == 797
+    assert b["counties"][0]["county_name"] == "Jefferson County" and b["counties"][0]["west"] == -87.2
+    assert conn.calls[0][1] == ("AL",)
+    assert _get_counties(monkeypatch, _Conn(missing=True), {"state": "AL"}).json()["available"] is False
+    assert _get_counties(monkeypatch, _Conn(), {}).status_code == 422

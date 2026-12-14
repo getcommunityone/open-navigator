@@ -664,6 +664,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/alpr-cameras/counties": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Alpr Camera Counties
+         * @description #3492: each county's listed cameras, centre and bounds: the state map's high-level view, one bubble a county.
+         */
+        get: operations["alpr_camera_counties_api_alpr_cameras_counties_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/alpr-cameras/states": {
         parameters: {
             query?: never;
@@ -6457,6 +6477,11 @@ export interface components {
              */
             clusters: components["schemas"]["Cluster"][];
             /**
+             * Individual
+             * @default false
+             */
+            individual: boolean;
+            /**
              * License
              * @default ODbL
              */
@@ -7023,6 +7048,8 @@ export interface components {
             count: number;
             /** County Name */
             county_name?: string | null;
+            /** East */
+            east?: number | null;
             /** Facing */
             facing?: number[] | null;
             /** Id */
@@ -7035,12 +7062,18 @@ export interface components {
             lon: number;
             /** Mount Type */
             mount_type?: string | null;
+            /** North */
+            north?: number | null;
             /** Operator */
             operator?: string | null;
             /** Place Name */
             place_name?: string | null;
+            /** South */
+            south?: number | null;
             /** State Code */
             state_code?: string | null;
+            /** West */
+            west?: number | null;
         };
         /** CohortsResponse */
         CohortsResponse: {
@@ -7449,6 +7482,52 @@ export interface components {
              * @description count / comments; null when there are no comments.
              */
             share?: number | null;
+        };
+        /** CountyCount */
+        CountyCount: {
+            /** Cameras */
+            cameras: number;
+            /** County Geoid */
+            county_geoid: string;
+            /** County Name */
+            county_name?: string | null;
+            /** East */
+            east: number;
+            /** Latitude */
+            latitude: number;
+            /** Longitude */
+            longitude: number;
+            /** North */
+            north: number;
+            /** South */
+            south: number;
+            /** West */
+            west: number;
+        };
+        /** CountyCounts */
+        CountyCounts: {
+            /**
+             * Attribution
+             * @default © OpenStreetMap contributors · DeFlock
+             */
+            attribution: string;
+            /**
+             * Available
+             * @default false
+             */
+            available: boolean;
+            /**
+             * Counties
+             * @default []
+             */
+            counties: components["schemas"]["CountyCount"][];
+            /** State Code */
+            state_code?: string | null;
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
         };
         /** CountyOfficialContacts */
         CountyOfficialContacts: {
@@ -19336,6 +19415,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CameraClusters"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    alpr_camera_counties_api_alpr_cameras_counties_get: {
+        parameters: {
+            query: {
+                /** @description 2-letter state code. */
+                state: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CountyCounts"];
                 };
             };
             /** @description Validation Error */
