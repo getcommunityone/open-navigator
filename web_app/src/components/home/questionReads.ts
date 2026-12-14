@@ -549,6 +549,31 @@ export function spokeStateQuotes(d: TopicQuestionReadings | null | undefined, si
   return out
 }
 
+/**
+ * #3524: the national map's hover quotes when the reads have residents' sides: each read state's public side quotes for
+ * the question shown (against and for in turn), then its caption passages; a state with no read side keeps its passages.
+ */
+export function sidesFirstQuotes(
+  d: TopicQuestionReadings | null | undefined,
+  base: Map<string, StateQuote[]> | null | undefined,
+): Map<string, StateQuote[]> | undefined {
+  if (!d?.available || !d.sides_comparable || d.area_level !== 'state') return base ?? undefined
+  const against = spokeStateQuotes(d, 'against')
+  const pro = spokeStateQuotes(d, 'for')
+  const out = new Map<string, StateQuote[]>(base ?? [])
+  for (const code of new Set([...against.keys(), ...pro.keys()])) {
+    const a = against.get(code) ?? []
+    const f = pro.get(code) ?? []
+    const sided: StateQuote[] = []
+    for (let i = 0; i < Math.max(a.length, f.length); i++) {
+      if (a[i]) sided.push(a[i]!)
+      if (f[i]) sided.push(f[i]!)
+    }
+    out.set(code, [...sided, ...(base?.get(code) ?? [])])
+  }
+  return out
+}
+
 const sideWord = (side: SpokeSide) => (side === 'for' ? 'for' : 'against')
 
 /** The plain words over the map for the filter: how many places had someone speak that way. `level` names what they are. */
