@@ -2460,6 +2460,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/editions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Editions
+         * @description A place's weekly editions, newest first, with each week's counts. No editions: 200, an empty list and a reason.
+         *
+         *     Example:
+         *         GET /api/editions?jurisdiction_id=sherborn_2501761380
+         */
+        get: operations["list_editions_api_editions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/editions/{jurisdiction_id}/{week_start}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Edition
+         * @description One edition: its header counts, previous and next editions, and its lines grouped by section. Unknown week: 404.
+         *
+         *     Example:
+         *         GET /api/editions/sherborn_2501761380/2026-11-30
+         */
+        get: operations["get_edition_api_editions__jurisdiction_id___week_start__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/efile990/{object_id}": {
         parameters: {
             query?: never;
@@ -9090,6 +9136,225 @@ export interface components {
              * @enum {string}
              */
             status: "pending" | "approved" | "rejected";
+        };
+        /** EditionDetailResponse */
+        EditionDetailResponse: {
+            /**
+             * Decision Count
+             * @description Scored decisions found that week (all of them).
+             */
+            decision_count: number;
+            /** Display Name */
+            display_name: string;
+            /**
+             * Edition Kind
+             * @enum {string}
+             */
+            edition_kind: "place" | "county_rollup";
+            /**
+             * Is Quiet
+             * @description True when no meeting was recorded that week.
+             */
+            is_quiet: boolean;
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /**
+             * Last Meeting Week Start
+             * @description Quiet weeks: the latest earlier edition with recorded meetings, ISO date; null when none.
+             */
+            last_meeting_week_start?: string | null;
+            /**
+             * Meeting Count
+             * @description Recorded meetings that week.
+             */
+            meeting_count: number;
+            /**
+             * Next Week Start
+             * @description The edition after this one, ISO date; null for the latest.
+             */
+            next_week_start?: string | null;
+            /**
+             * Pending Analysis Count
+             * @description Recorded meetings that week with no analysis yet.
+             */
+            pending_analysis_count: number;
+            /**
+             * Previous Week Start
+             * @description The edition before this one, ISO date; null for the first.
+             */
+            previous_week_start?: string | null;
+            /**
+             * Published At
+             * @description When the edition was published, ISO timestamp.
+             */
+            published_at: string;
+            sections: components["schemas"]["EditionSections"];
+            /**
+             * Upcoming Count
+             * @description Items in 'Coming up next week'.
+             */
+            upcoming_count: number;
+            /**
+             * Week End
+             * @description Sunday of the edition's week, ISO date.
+             */
+            week_end: string;
+            /**
+             * Week Start
+             * @description Monday of the edition's week, ISO date (yyyy-mm-dd).
+             */
+            week_start: string;
+        };
+        /** EditionLine */
+        EditionLine: {
+            /** Body Name */
+            body_name?: string | null;
+            /**
+             * Decision Count
+             * @description Meeting lines: decisions found; null while still being analysed.
+             */
+            decision_count?: number | null;
+            /**
+             * From Jurisdiction Id
+             * @description The government the line is about (in a roll-up, a member place).
+             */
+            from_jurisdiction_id: string;
+            /**
+             * From Name
+             * @description That government's name and state, e.g. 'Northport, Alabama'.
+             */
+            from_name?: string | null;
+            /**
+             * Meeting Count
+             * @description Topic lines: meetings that week it came up in.
+             */
+            meeting_count?: number | null;
+            /**
+             * Occurred On
+             * @description Meeting date, or the agenda item's date; ISO date.
+             */
+            occurred_on?: string | null;
+            /** Outcome */
+            outcome?: string | null;
+            /** Rank In Section */
+            rank_in_section: number;
+            /** Source Id */
+            source_id: string;
+            /**
+             * Source Kind
+             * @enum {string}
+             */
+            source_kind: "decision" | "meeting" | "topic" | "upcoming";
+            /**
+             * Source Url
+             * @description The recording or agenda link.
+             */
+            source_url: string;
+            /**
+             * Start Seconds
+             * @description Moment in the recording, when known.
+             */
+            start_seconds?: number | null;
+            /**
+             * Summary
+             * @description Copied from the source record; may hold <mark> around matched words.
+             */
+            summary?: string | null;
+            /**
+             * Title
+             * @description Copied from the source record.
+             */
+            title?: string | null;
+            /** Votes No */
+            votes_no?: number | null;
+            /** Votes Yes */
+            votes_yes?: number | null;
+            /** Weekly Edition Item Id */
+            weekly_edition_item_id: string;
+        };
+        /** EditionListResponse */
+        EditionListResponse: {
+            /**
+             * Display Name
+             * @description The place and its state, e.g. 'Sherborn, Massachusetts'.
+             */
+            display_name?: string | null;
+            /**
+             * Edition Kind
+             * @description place, or county_rollup for a county.
+             */
+            edition_kind?: ("place" | "county_rollup") | null;
+            /**
+             * Editions
+             * @description Newest first; empty when the place has none.
+             */
+            editions: components["schemas"]["EditionSummary"][];
+            /**
+             * Jurisdiction Id
+             * @description The place; null when state and city matched none.
+             */
+            jurisdiction_id?: string | null;
+            /**
+             * Reason
+             * @description Why `editions` is empty; null when it isn't.
+             */
+            reason?: string | null;
+        };
+        /** EditionSections */
+        EditionSections: {
+            /** Analysed Since */
+            analysed_since: components["schemas"]["EditionLine"][];
+            /** Decisions */
+            decisions: components["schemas"]["EditionLine"][];
+            /** Meetings */
+            meetings: components["schemas"]["EditionLine"][];
+            /** Next Week */
+            next_week: components["schemas"]["EditionLine"][];
+            /** Topics */
+            topics: components["schemas"]["EditionLine"][];
+        };
+        /** EditionSummary */
+        EditionSummary: {
+            /**
+             * Decision Count
+             * @description Scored decisions found that week (all of them).
+             */
+            decision_count: number;
+            /**
+             * Is Quiet
+             * @description True when no meeting was recorded that week.
+             */
+            is_quiet: boolean;
+            /**
+             * Meeting Count
+             * @description Recorded meetings that week.
+             */
+            meeting_count: number;
+            /**
+             * Pending Analysis Count
+             * @description Recorded meetings that week with no analysis yet.
+             */
+            pending_analysis_count: number;
+            /**
+             * Published At
+             * @description When the edition was published, ISO timestamp.
+             */
+            published_at: string;
+            /**
+             * Upcoming Count
+             * @description Items in 'Coming up next week'.
+             */
+            upcoming_count: number;
+            /**
+             * Week End
+             * @description Sunday of the edition's week, ISO date.
+             */
+            week_end: string;
+            /**
+             * Week Start
+             * @description Monday of the edition's week, ISO date (yyyy-mm-dd).
+             */
+            week_start: string;
         };
         /** Efile990 */
         Efile990: {
@@ -22208,6 +22473,76 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_editions_api_editions_get: {
+        parameters: {
+            query?: {
+                /** @description The place's jurisdiction_id. */
+                jurisdiction_id?: string | null;
+                /** @description 2-letter state code, with city, when jurisdiction_id is not known. */
+                state?: string | null;
+                /** @description Place name within the state (the header's saved place). */
+                city?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditionListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_edition_api_editions__jurisdiction_id___week_start__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The place's jurisdiction_id. */
+                jurisdiction_id: string;
+                /** @description Monday of the week, ISO date (yyyy-mm-dd). */
+                week_start: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditionDetailResponse"];
                 };
             };
             /** @description Validation Error */

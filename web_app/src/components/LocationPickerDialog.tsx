@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef } from 'react'
+import { Link } from 'react-router-dom'
 import AddressLookup from './AddressLookup'
 import type { LocationData } from '../contexts/LocationContext'
 
@@ -10,6 +11,8 @@ interface Props {
   /** The place set now ("Tuscaloosa, AL"), or null when none is. */
   current: string | null
   onPicked: (loc: LocationData) => void
+  /** The current place's weekly edition ("/this-week?state=&city="), or null when no town is set (#3514). */
+  thisWeekHref?: string | null
 }
 
 /**
@@ -17,7 +20,7 @@ interface Props {
  * (AddressLookup → api/routes/geocode.py → Nominatim). Opened from the header's place control and the home page.
  * No place is suggested or hard-coded: any town the geocoder finds can be picked.
  */
-export default function LocationPickerDialog({ open, onClose, current, onPicked }: Props) {
+export default function LocationPickerDialog({ open, onClose, current, onPicked, thisWeekHref = null }: Props) {
   const titleId = useId()
   const panelRef = useRef<HTMLDivElement>(null)
 
@@ -97,6 +100,13 @@ export default function LocationPickerDialog({ open, onClose, current, onPicked 
             ? `Currently set to ${current}. Enter a new address to change your location.`
             : 'Enter your address to see the meetings, votes, spending, and debates near you.'}
         </p>
+        {current && thisWeekHref && (
+          <p className="mb-4">
+            <Link to={thisWeekHref} onClick={onClose} className="font-semibold text-[#1d6b5f] hover:underline" data-testid="this-week-link">
+              This week in {current}
+            </Link>
+          </p>
+        )}
         <AddressLookup
           onLocationFound={(loc) => {
             onPicked(loc)

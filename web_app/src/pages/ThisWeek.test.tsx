@@ -1,0 +1,208 @@
+import { renderToStaticMarkup } from 'react-dom/server'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { describe, expect, it, vi } from 'vitest'
+import ThisWeek, { editionTitle, groupByGovernment, lineHref, weekLabel } from './ThisWeek'
+import type { EditionDetail, EditionLine, EditionList } from '../api/editions'
+
+vi.mock('../lib/api', () => ({ default: { get: vi.fn() } }))
+
+const SHERBORN = 'sherborn_2501761380'
+
+function line(section: string, kind: EditionLine['source_kind'], rank: number, over: Partial<EditionLine> = {}): EditionLine {
+  return {
+    weekly_edition_item_id: `${section}-${rank}-${over.from_jurisdiction_id ?? SHERBORN}`,
+    rank_in_section: rank,
+    from_jurisdiction_id: SHERBORN,
+    from_name: 'Sherborn, Massachusetts',
+    title: `${kind} ${rank}`,
+    summary: null,
+    source_kind: kind,
+    source_id: `${kind}-${rank}`,
+    source_url: 'https://www.youtube.com/watch?v=abcdefghijk',
+    start_seconds: null,
+    occurred_on: '2026-12-01',
+    body_name: null,
+    outcome: null,
+    votes_yes: null,
+    votes_no: null,
+    decision_count: null,
+    meeting_count: null,
+    ...over,
+  }
+}
+
+function edition(over: Partial<EditionDetail> = {}): EditionDetail {
+  return {
+    jurisdiction_id: SHERBORN,
+    display_name: 'Sherborn, Massachusetts',
+    edition_kind: 'place',
+    week_start: '2026-11-30',
+    week_end: '2026-12-06',
+    meeting_count: 2,
+    decision_count: 1,
+    pending_analysis_count: 1,
+    upcoming_count: 0,
+    is_quiet: false,
+    published_at: '2026-12-07T12:00:00+00:00',
+    previous_week_start: '2026-11-23',
+    next_week_start: null,
+    last_meeting_week_start: null,
+    sections: { decisions: [], meetings: [], topics: [], next_week: [], analysed_since: [] },
+    ...over,
+  }
+}
+
+function list(editions: EditionDetail[], over: Partial<EditionList> = {}): EditionList {
+  return {
+    jurisdiction_id: editions[0]?.jurisdiction_id ?? SHERBORN,
+    display_name: editions[0]?.display_name ?? null,
+    edition_kind: editions[0]?.edition_kind ?? null,
+    editions: editions.map((e) => ({
+      week_start: e.week_start,
+      week_end: e.week_end,
+      meeting_count: e.meeting_count,
+      decision_count: e.decision_count,
+      pending_analysis_count: e.pending_analysis_count,
+      upcoming_count: e.upcoming_count,
+      is_quiet: e.is_quiet,
+      published_at: e.published_at,
+    })),
+    reason: editions.length ? null : 'no editions yet for this place',
+    ...over,
+  }
+}
+
+function render(path: string, id: string, listData: EditionList, editions: EditionDetail[] = []) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  qc.setQueryData(['editions', 'list', id], listData)
+  for (const e of editions) qc.setQueryData(['editions', 'edition', id, e.week_start], e)
+  return renderToStaticMarkup(
+    <QueryClientProvider client={qc}>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/this-week/:jurisdictionId" element={<ThisWeek />} />
+          <Route path="/this-week/:jurisdictionId/:weekStart" element={<ThisWeek />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+describe('weekLabel (#3514)', () => {
+  it('names the Monday-to-Sunday week', () => {
+    expect(weekLabel('2026-12-07')).toBe('7–13 December 2026')
+    expect(weekLabel('2026-11-30')).toBe('30 November – 6 December 2026')
+    expect(weekLabel('2025-12-29')).toBe('29 December 2025 – 4 January 2026')
+  })
+  it('puts the place and the week in the title', () => {
+    expect(editionTitle('Sherborn, Massachusetts', '2026-12-07')).toBe('This week in Sherborn, Massachusetts · 7–13 December 2026')
+    expect(editionTitle(null, null)).toBe('This week')
+  })
+  it('links a YouTube recording at its moment, other links as they are', () => {
+    expect(lineHref({ source_url: 'https://www.youtube.com/watch?v=abcdefghijk', start_seconds: 95 })).toBe(
+      'https://www.youtube.com/watch?v=abcdefghijk&t=95',
+    )
+    expect(lineHref({ source_url: 'https://example.gov/agenda.pdf', start_seconds: 95 })).toBe('https://example.gov/agenda.pdf')
+  })
+})
+
+describe('This week page (#3514)', () => {
+  it('shows a full week: counts, sections, previous link and archive', () => {
+    const e = edition({
+      sections: {
+        decisions: [line('decisions', 'decision', 1, { title: 'Budget adopted', outcome: 'approved', votes_yes: 5, votes_no: 0 })],
+        meetings: [
+          line('meetings', 'meeting', 1, { title: 'Select Board', decision_count: 1 }),
+          line('meetings', 'meeting', 2, { title: 'Planning Board', decision_count: null }),
+        ],
+        topics: [line('topics', 'topic', 1, { title: 'Housing', meeting_count: 2, summary: 'the <mark>housing</mark> plan' })],
+        next_week: [],
+        analysed_since: [],
+      },
+    })
+    const html = render(`/this-week/${SHERBORN}/2026-11-30`, SHERBORN, list([e]), [e])
+    expect(html).toContain('This week in Sherborn, Massachusetts · 30 November – 6 December 2026')
+    expect(html).toContain('2 meetings recorded · 1 decision found')
+    expect(html).toContain('1 meeting is still being analysed')
+    expect(html).toContain('Budget adopted')
+    expect(html).toContain('Yes 5 · No 0')
+    expect(html).toContain('Still being analysed')
+    expect(html).toContain('came up in 2 meetings')
+    expect(html).toContain('<mark')
+    expect(html).toContain('No agenda posted yet.')
+    expect(html).toContain(`/this-week/${SHERBORN}/2026-11-23`)
+    expect(html).toContain('data-testid="archive"')
+    expect(html).not.toContain('Next week →')
+  })
+
+  it('opens the latest edition at /this-week/<id>', () => {
+    const latest = edition()
+    const older = edition({ week_start: '2026-11-23', week_end: '2026-11-29' })
+    const html = render(`/this-week/${SHERBORN}`, SHERBORN, list([latest, older]), [latest])
+    expect(html).toContain('30 November – 6 December 2026')
+  })
+
+  it('shows a quiet week with next week and the last week that had meetings', () => {
+    const e = edition({
+      week_start: '2026-11-23',
+      week_end: '2026-11-29',
+      is_quiet: true,
+      meeting_count: 0,
+      decision_count: 0,
+      pending_analysis_count: 0,
+      last_meeting_week_start: '2026-11-09',
+    })
+    const html = render(`/this-week/${SHERBORN}/2026-11-23`, SHERBORN, list([e]), [e])
+    expect(html).toContain('No meetings were recorded in Sherborn this week.')
+    expect(html).toContain('Coming up next week')
+    expect(html).toContain('No agenda posted yet.')
+    expect(html).toContain(`/this-week/${SHERBORN}/2026-11-09`)
+    expect(html).not.toContain('Meetings held')
+  })
+
+  it('groups a county roll-up by government and names each one', () => {
+    const county = 'middlesex_25017'
+    const e = edition({
+      jurisdiction_id: county,
+      display_name: 'Middlesex County, Massachusetts',
+      edition_kind: 'county_rollup',
+      sections: {
+        decisions: [],
+        meetings: [
+          line('meetings', 'meeting', 1, { from_jurisdiction_id: county, from_name: 'Middlesex County, Massachusetts', title: 'County Commission' }),
+          line('meetings', 'meeting', 2, {
+            from_jurisdiction_id: 'north_reading_2501748955',
+            from_name: 'North Reading, Massachusetts',
+            title: 'Select Board',
+          }),
+        ],
+        topics: [],
+        next_week: [],
+        analysed_since: [],
+      },
+    })
+    const html = render(`/this-week/${county}/2026-11-30`, county, list([e]), [e])
+    expect(html).toContain('County edition')
+    expect(html.match(/data-testid="government"/g)?.length).toBe(2)
+    expect(html.indexOf('Middlesex County, Massachusetts</h3>')).toBeLessThan(html.indexOf('North Reading, Massachusetts</h3>'))
+  })
+
+  it('shows the empty state with the reason when a place has no editions', () => {
+    const html = render('/this-week/nowhere_1', 'nowhere_1', list([], { jurisdiction_id: 'nowhere_1' }))
+    expect(html).toContain('data-testid="empty"')
+    expect(html).toContain('no editions yet for this place')
+  })
+
+  it('keeps each roll-up line under its own government, in rank order', () => {
+    const lines = [
+      line('meetings', 'meeting', 2, { from_jurisdiction_id: 'b', from_name: 'B' }),
+      line('meetings', 'meeting', 1, { from_jurisdiction_id: 'a', from_name: 'A' }),
+      line('meetings', 'meeting', 3, { from_jurisdiction_id: 'b', from_name: 'B' }),
+    ]
+    expect(groupByGovernment(lines).map((g) => [g.name, g.lines.length])).toEqual([
+      ['A', 1],
+      ['B', 2],
+    ])
+  })
+})
