@@ -8,8 +8,9 @@ again. Neon's Free plan suspends the database once its monthly network transfer 
 caching turns thousands of identical reads into a handful.
 
 What is cached, and only this:
-- a GET whose path starts with an allowlisted prefix (public data routes; never auth, addresses, geocode, chat,
-  contact, batch jobs or admin, so a looked-up address is never stored);
+- a GET whose path starts with an allowlisted prefix or equals an allowlisted exact path (public data routes; never
+  auth, addresses, geocode, chat, contact, batch jobs or admin, so a looked-up address is never stored), and matches no
+  exclude regex (#3540: an exclude carves a route that must never be cached out of a prefix, such as live vote counts);
 - with no `Authorization` header (a signed-in request always goes through);
 - answered 200, `application/json`, with no `Set-Cookie`, and a body no larger than the per-entry cap.
 
@@ -24,6 +25,10 @@ Configuration from environment variables with a prefix (API_ for the web API):
   {P}_RESPONSE_CACHE_TTL_S      seconds an answer is kept (default 300)
   {P}_RESPONSE_CACHE_MAX_MB     total memory for stored bodies (default 128)
   {P}_RESPONSE_CACHE_PREFIXES   comma separated path prefixes (replaces the built-in list when set)
+  {P}_RESPONSE_CACHE_EXACT      comma separated exact paths (replaces the built-in list when set)
+  {P}_RESPONSE_CACHE_EXCLUDE    comma separated regexes, searched against the path (added to the built-in list, never
+                                replacing it, so a safety exclude can't be dropped by accident; a bad regex turns the
+                                cache off rather than cache more than intended)
   {P}_RESPONSE_CACHE_VERSIONED_TTL_S  seconds an answer is kept while a data version is known (default 21600)
 
 Data version (#3532). The app may pass `version`, an async callable returning a value that changes when the data does
@@ -37,10 +42,11 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
 import time
 from collections import OrderedDict
 from collections.abc import Awaitable, Callable, Hashable, Iterable, MutableMapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import parse_qsl, urlencode
 
@@ -65,6 +71,25 @@ class ResponseCacheConfig:
     max_entry_bytes: int = MAX_ENTRY_BYTES
     versioned_ttl_s: float = 21600.0
     version_check_s: float = 60.0
+    # #3540: paths matched by equality (where a prefix would also catch a route that must never be cached, such as
+    # /api/stats vs /api/stats/search), and regexes searched against the path that veto a prefix or exact match.
+    exact: tuple[str, ...] = ()
+    exclude: tuple[str, ...] = ()
+    _exclude_re: tuple[re.Pattern[str], ...] = field(init=False, repr=False, compare=False, default=())
+
+    def __post_init__(self) -> None:
+        # Normalise lists to tuples (the dataclass is frozen and hashable) and compile the excludes once; a bad regex
+        # raises re.error here rather than letting a route through that was meant to be excluded.
+        object.__setattr__(self, "prefixes", tuple(self.prefixes))
+        object.__setattr__(self, "exact", tuple(self.exact))
+        object.__setattr__(self, "exclude", tuple(self.exclude))
+        object.__setattr__(self, "_exclude_re", tuple(re.compile(x) for x in self.exclude))
+
+    def matches(self, path: str) -> bool:
+        """True when `path` is on the allowlist: a prefix or exact match, and no exclude regex found in it."""
+        if not (path in self.exact or any(path.startswith(p) for p in self.prefixes)):
+            return False
+        return not any(r.search(path) for r in self._exclude_re)
 
     @classmethod
     def from_env(
@@ -72,6 +97,8 @@ class ResponseCacheConfig:
         prefix: str,
         *,
         prefixes: Iterable[str],
+        exact: Iterable[str] = (),
+        exclude: Iterable[str] = (),
         ttl_s: float = 300.0,
         max_mb: float = 128.0,
         versioned_ttl_s: float = 21600.0,
@@ -99,18 +126,34 @@ class ResponseCacheConfig:
                 "response cache: bad {}_RESPONSE_CACHE_VERSIONED_TTL_S; using {}", prefix, versioned_ttl_s
             )
             vttl = versioned_ttl_s
+        split = lambda raw: tuple(p.strip() for p in raw.split(",") if p.strip())
         raw = os.getenv(f"{prefix}_RESPONSE_CACHE_PREFIXES")
-        chosen = (
-            tuple(p.strip() for p in raw.split(",") if p.strip())
-            if raw
-            else tuple(prefixes)
-        )
+        chosen = split(raw) if raw else tuple(prefixes)
+        raw_exact = os.getenv(f"{prefix}_RESPONSE_CACHE_EXACT")
+        chosen_exact = split(raw_exact) if raw_exact else tuple(exact)
+        # Excludes from the environment add to the built-in ones: dropping a safety exclude must take a code change.
+        chosen_exclude = tuple(exclude) + split(os.getenv(f"{prefix}_RESPONSE_CACHE_EXCLUDE") or "")
+        good_exclude: list[str] = []
+        for pattern in chosen_exclude:
+            try:
+                re.compile(pattern)
+            except re.error as exc:
+                logger.error(
+                    "response cache: bad exclude regex {!r} ({}); cache turned off rather than store too much",
+                    pattern,
+                    exc,
+                )
+                enabled = False
+            else:
+                good_exclude.append(pattern)
         return cls(
             prefixes=chosen,
             ttl_s=max(0.0, ttl),
             max_bytes=max(0, int(mb * 1024 * 1024)),
             enabled=enabled and ttl > 0,
             versioned_ttl_s=max(0.0, vttl),
+            exact=chosen_exact,
+            exclude=tuple(good_exclude),
         )
 
 
@@ -243,8 +286,7 @@ class ResponseCacheMiddleware:
             or scope.get("method") != "GET"
         ):
             return False
-        path = scope.get("path", "")
-        if not any(path.startswith(p) for p in self.config.prefixes):
+        if not self.config.matches(scope.get("path", "")):
             return False
         return _header(scope.get("headers") or [], b"authorization") is None
 

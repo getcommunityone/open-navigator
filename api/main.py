@@ -129,6 +129,8 @@ from core_lib.http.ratelimit import RateLimitConfig, RateLimitMiddleware, mask_i
 # Free plan suspends the database once the month's network transfer is used up, #2371). Added before the rate limiter,
 # so it is the innermost layer: limits still apply to cached answers, and CORS and gzip are worked out per request.
 # Only public data routes; never auth, addresses, geocode, search, chat, contact, batch jobs or admin. API_RESPONSE_CACHE_*.
+# What is cached and why: web_docs/docs/development/rate-limits.md, "The response cache" (#3540).
+# tests/test_response_cache_allowlist_3540.py fails if an entry here catches a route the 2026-12-14 audit marked never.
 from core_lib.http.response_cache import ResponseCacheConfig, ResponseCacheMiddleware
 
 response_cache_config = ResponseCacheConfig.from_env(
@@ -145,7 +147,43 @@ response_cache_config = ResponseCacheConfig.from_env(
         "/api/lenses",
         "/api/money-flow",
         "/api/short-term-rentals",
+        # #3540, audit plan 3a: every route under each prefix reads only served marts and is the same for every
+        # visitor until the next publish (each checked by a second reader). A trailing slash keeps a prefix off a
+        # neighbour: "/api/decision/" not /api/decisions, "/api/jurisdiction/" not /api/jurisdiction-mapping/*.
+        "/api/legislation",
+        "/api/benchmark/",
+        "/api/editions",
+        "/api/officials/",
+        "/api/local-finance",
+        "/api/organizations/",
+        "/api/coverage/",
+        "/api/cpi/",
+        "/api/funding/",
+        "/api/bills",
+        "/api/decision/",
+        "/api/grants/",
+        "/api/event-bill/",
+        "/api/job-resources/",
+        "/api/jurisdiction/",
+        "/api/meeting/by-video/",
+        "/api/meetings/bodies",
+        "/api/alpr-cameras/states",
+        "/api/alpr-cameras/counties",
+        "/api/health/center-",
+        "/api/openpublica/meetings/by-video/",
+        "/api/jurisdiction-mapping/unmapped",
+        "/api/jurisdiction-mapping/missing-youtube-channel",
     ),
+    # #3540, audit plan 3b: exact paths, where a prefix would also catch a route that must never be cached
+    # (/api/stats/search and /api/search take free text; /api/homeless-resources takes the visitor's lat/lon).
+    exact=(
+        "/api/policy-question/",
+        "/api/stats",
+        "/api/homeless-resources/shelter-points",
+        "/api/search/special-district-functions",
+    ),
+    # #3540: live reader votes and the reader's own answers sit under the /api/stance prefix; never store them.
+    exclude=(r"^/api/stance/packs/[^/]+/(results|choice-results)$",),
 )
 # #3532: answers are kept for hours while the served data's version is known, and dropped the moment it changes.
 from api.data_version import served_data_version

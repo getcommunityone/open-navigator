@@ -294,3 +294,72 @@ def test_versioned_ttl_from_env(monkeypatch):
     assert ResponseCacheConfig.from_env("T", prefixes=("/a",)).versioned_ttl_s == 7200.0
     monkeypatch.setenv("T_RESPONSE_CACHE_VERSIONED_TTL_S", "nope")
     assert ResponseCacheConfig.from_env("T", prefixes=("/a",)).versioned_ttl_s == 21600.0
+
+
+def test_exact_paths_match_only_themselves():
+    """#3540: an exact path is cached; a longer path under it is not (/api/stats vs /api/stats/search)."""
+    app = App()
+    m = mw(app, prefixes=(), exact=("/api/stats",))
+    for _ in range(2):
+        call(m, scope("/api/stats"))
+    assert app.calls == 1
+    for _ in range(2):
+        _, h, _ = call(m, scope("/api/stats/search", qs=b"q=x"))
+    assert app.calls == 3 and "x-cache" not in h
+    call(m, scope("/api/statsx"))
+    call(m, scope("/api/statsx"))
+    assert app.calls == 5
+
+
+def test_exclude_vetoes_a_prefix_or_exact_match_and_the_answer_is_never_stored():
+    """#3540: live stance votes sit under the /api/stance prefix and must never be stored."""
+    app = App()
+    exclude = (r"^/api/stance/packs/[^/]+/(results|choice-results)$",)
+    m = mw(app, prefixes=("/api/stance",), exclude=exclude)
+    for path in ("/api/stance/packs/p1/results", "/api/stance/packs/p1/choice-results"):
+        for _ in range(2):
+            _, h, _ = call(m, scope(path))
+            assert "x-cache" not in h
+    assert app.calls == 4 and len(m.cache) == 0
+    # The pack itself, and the pack list, are still cached.
+    for _ in range(2):
+        call(m, scope("/api/stance/packs/p1"))
+        call(m, scope("/api/stance/packs"))
+    assert app.calls == 6 and len(m.cache) == 2
+    # An exclude also vetoes an exact path.
+    app2 = App()
+    m2 = mw(app2, prefixes=(), exact=("/api/x",), exclude=(r"^/api/x$",))
+    call(m2, scope("/api/x"))
+    call(m2, scope("/api/x"))
+    assert app2.calls == 2
+
+
+def test_config_matches_and_normalises_lists():
+    c = ResponseCacheConfig(prefixes=["/a/"], exact=["/b"], exclude=[r"/a/secret$"])
+    assert (c.prefixes, c.exact, c.exclude) == (("/a/",), ("/b",), (r"/a/secret$",))
+    assert c.matches("/a/x") and c.matches("/b")
+    assert not c.matches("/a/secret") and not c.matches("/b/x") and not c.matches("/c")
+    assert c == ResponseCacheConfig(prefixes=("/a/",), exact=("/b",), exclude=(r"/a/secret$",))
+
+
+def test_exact_and_exclude_from_env(monkeypatch):
+    c = ResponseCacheConfig.from_env("T", prefixes=("/x",), exact=("/e",), exclude=(r"^/x/no$",))
+    assert (c.exact, c.exclude) == (("/e",), (r"^/x/no$",))
+    monkeypatch.setenv("T_RESPONSE_CACHE_EXACT", "/a, /b")
+    monkeypatch.setenv("T_RESPONSE_CACHE_EXCLUDE", r"^/x/also$, ^/x/too$")
+    c = ResponseCacheConfig.from_env("T", prefixes=("/x",), exact=("/e",), exclude=(r"^/x/no$",))
+    # Exact paths from the environment replace the built-in list; excludes add to it, so a safety exclude stays.
+    assert c.exact == ("/a", "/b")
+    assert c.exclude == (r"^/x/no$", r"^/x/also$", r"^/x/too$")
+    assert c.enabled and not c.matches("/x/no") and not c.matches("/x/too") and c.matches("/x/yes")
+
+
+def test_a_bad_exclude_regex_turns_the_cache_off(monkeypatch):
+    monkeypatch.setenv("T_RESPONSE_CACHE_EXCLUDE", "([unclosed")
+    c = ResponseCacheConfig.from_env("T", prefixes=("/x",))
+    assert c.enabled is False
+    app = App()
+    m = ResponseCacheMiddleware(app, c, clock=Clock())
+    call(m, scope("/x"))
+    call(m, scope("/x"))
+    assert app.calls == 2
