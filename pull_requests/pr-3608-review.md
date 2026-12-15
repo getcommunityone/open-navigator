@@ -5,7 +5,7 @@ title: "docs(ux): save the home-page UX grading cycle and a /ux-grade command"
 author: jcbowyer
 reviewed_at: 2026-12-15
 reviewer: github-actions
-head_sha: 6342114d10c4d5624aa73e7ec8ffe6602fdef4b4
+head_sha: d10d18b9a54ff8862f2385e42a54242d8e441f65
 verdict: approve
 ---
 
@@ -19,12 +19,13 @@ Automated review (#648) for PR #3608 on `docs/3606-ux-grading-cycle`. Heuristic 
 ## Scope of Change
 
 - `.claude/commands/ux-grade.md`
+- `pull_requests/pr-3608-review.md`
 - `web_app/e2e/ux-grade-shots.mjs`
 - `web_docs/docs/development/home-ux-grading-cycle.md`
 
 ## CI Status
 
-See the PR checks on `6342114d10c4`.
+See the PR checks on `d10d18b9a54f`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
