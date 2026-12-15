@@ -293,13 +293,14 @@ export default function HomeShapeMap(p: Props) {
     select: (d) => drawableSites(d.items),
   })
   // #3478: shelter and job center points, loaded only on the matching topic's map.
+  // Use drawableSites to narrow status to SiteStatus so siteMarks satisfies SiteMarks' marks prop.
   const shelterPoints = useQuery({
     queryKey: ['homeless-resources', 'shelter-points', 'all'],
     queryFn: () => fetchShelterPoints().then((d) => ({ items: (d.items ?? []).map(toShelterSite) })),
     staleTime: 30 * 60_000,
     retry: 1,
     enabled: Boolean(p.shelterLayer),
-    select: (d) => d.items,
+    select: (d) => drawableSites(d.items),
   })
   const jobPoints = useQuery({
     queryKey: ['job-resources', 'points', 'all'],
@@ -307,7 +308,7 @@ export default function HomeShapeMap(p: Props) {
     staleTime: 30 * 60_000,
     retry: 1,
     enabled: Boolean(p.jobLayer),
-    select: (d) => d.items,
+    select: (d) => drawableSites(d.items),
   })
   // #2792: the card's own count (same query key as the home card), to say how many sites aren't shown on the map.
   const cardSites = useQuery({
