@@ -5,7 +5,7 @@ title: "fix(dbt): align topic_place_meeting with topic_meeting_year sources and 
 author: jcbowyer
 reviewed_at: 2026-12-15
 reviewer: github-actions
-head_sha: 919a798edcd23fd6eaf97b3958b0a22126d1c158
+head_sha: e327e455a44fc37961ce41423c5776da0c1a8518
 verdict: approve
 ---
 
@@ -23,11 +23,13 @@ Automated review (#648) for PR #3727 on `fix/3178-topic-place-meeting-align`. He
 - `dbt_project/models/marts/_schema_topic_place_meeting.yml`
 - `dbt_project/models/marts/topic_place_meeting.sql`
 - `dbt_project/tests/assert_topic_place_meeting_within_topic_meeting_year.sql`
+- `pull_requests/pr-3727-review.md`
+- `tests/db/test_student_event_exclusions_2030.py`
 - `web_docs/docs/development/meeting-reading-tables.md`
 
 ## CI Status
 
-See the PR checks on `919a798edcd2`.
+See the PR checks on `e327e455a44f`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
