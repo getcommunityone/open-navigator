@@ -22,8 +22,9 @@ from llm.gemini.genai_text_client import (
 
 _KEY_ENV_VARS = (
     ["GEMINI_API_KEYS", "GEMINI_API_KEY", "GOOGLE_API_KEY", "GEMINI_KEY_TIER", "GEMINI_USE_TIER"]
-    + [f"GEMINI_API_KEY_{i}" for i in range(1, 11)]
-    + [f"GEMINI_KEY_TIER_{i}" for i in range(1, 11)]
+    + [f"GEMINI_API_KEY_{i}" for i in range(1, 21)]
+    + [f"GEMINI_KEY_TIER_{i}" for i in range(1, 21)]
+    + ["GEMINI_KEY_TIER_120"]
 )
 
 
