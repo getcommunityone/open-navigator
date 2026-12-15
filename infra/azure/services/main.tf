@@ -1,0 +1,139 @@
+data "azurerm_client_config" "current" {}
+
+resource "random_string" "suffix" {
+  length  = 5
+  upper   = false
+  special = false
+}
+
+resource "azurerm_resource_group" "services" {
+  name     = "rg-opennav-services-prod-eastus-001"
+  location = var.location
+  tags     = var.tags
+}
+
+# ---------------------------------------------------------------- storage: meeting audio and crawl results
+resource "azurerm_storage_account" "data" {
+  name                            = "stopennavprod${random_string.suffix.result}"
+  resource_group_name             = azurerm_resource_group.services.name
+  location                        = var.location
+  account_tier                    = "Standard"
+  account_replication_type        = "LRS"
+  account_kind                    = "StorageV2"
+  min_tls_version                 = "TLS1_2"
+  allow_nested_items_to_be_public = false
+  shared_access_key_enabled       = false
+  default_to_oauth_authentication = true
+  tags                            = var.tags
+}
+
+resource "azurerm_storage_container" "meeting_audio" {
+  name                  = "meeting-audio"
+  storage_account_id    = azurerm_storage_account.data.id
+  container_access_type = "private"
+}
+
+resource "azurerm_storage_container" "crawl_results" {
+  name                  = "crawl-results"
+  storage_account_id    = azurerm_storage_account.data.id
+  container_access_type = "private"
+}
+
+# Audio is written once and rarely read: Cool from day 1, Cold after 30 days.
+resource "azurerm_storage_management_policy" "audio_tiers" {
+  storage_account_id = azurerm_storage_account.data.id
+  rule {
+    name    = "meeting-audio-tiers"
+    enabled = true
+    filters {
+      prefix_match = ["meeting-audio/"]
+      blob_types   = ["blockBlob"]
+    }
+    actions {
+      base_blob {
+        tier_to_cool_after_days_since_creation_greater_than = 1
+        tier_to_cold_after_days_since_creation_greater_than = 30
+      }
+    }
+  }
+}
+
+resource "azurerm_role_assignment" "me_blob" {
+  scope                = azurerm_storage_account.data.id
+  role_definition_name = "Storage Blob Data Contributor"
+  principal_id         = data.azurerm_client_config.current.object_id
+}
+
+# ---------------------------------------------------------------- Key Vault
+resource "azurerm_key_vault" "main" {
+  name                       = "kv-opennav-prod-${random_string.suffix.result}"
+  resource_group_name        = azurerm_resource_group.services.name
+  location                   = var.location
+  tenant_id                  = data.azurerm_client_config.current.tenant_id
+  sku_name                   = "standard"
+  rbac_authorization_enabled = true
+  soft_delete_retention_days = 7
+  purge_protection_enabled   = false
+  tags                       = var.tags
+}
+
+resource "azurerm_role_assignment" "me_secrets" {
+  scope                = azurerm_key_vault.main.id
+  role_definition_name = "Key Vault Secrets Officer"
+  principal_id         = data.azurerm_client_config.current.object_id
+}
+
+# ---------------------------------------------------------------- email
+resource "azurerm_communication_service" "main" {
+  name                = "acs-opennav-prod-${random_string.suffix.result}"
+  resource_group_name = azurerm_resource_group.services.name
+  data_location       = "United States"
+  tags                = var.tags
+}
+
+resource "azurerm_email_communication_service" "main" {
+  name                = "ecs-opennav-prod-${random_string.suffix.result}"
+  resource_group_name = azurerm_resource_group.services.name
+  data_location       = "United States"
+  tags                = var.tags
+}
+
+# For testing now: an Azure-managed sending domain (xxxx.azurecomm.net).
+resource "azurerm_email_communication_service_domain" "azure_managed" {
+  name              = "AzureManagedDomain"
+  email_service_id  = azurerm_email_communication_service.main.id
+  domain_management = "AzureManaged"
+  tags              = var.tags
+}
+
+# For launch: our own domain. It works once the owner adds the DNS records in the outputs.
+resource "azurerm_email_communication_service_domain" "custom" {
+  name              = var.custom_email_domain
+  email_service_id  = azurerm_email_communication_service.main.id
+  domain_management = "CustomerManaged"
+  tags              = var.tags
+}
+
+resource "azurerm_communication_service_email_domain_association" "azure_managed" {
+  communication_service_id = azurerm_communication_service.main.id
+  email_service_domain_id  = azurerm_email_communication_service_domain.azure_managed.id
+}
+
+# ---------------------------------------------------------------- Container Apps base (crawl jobs come after launch)
+resource "azurerm_log_analytics_workspace" "main" {
+  name                = "log-opennav-prod-${random_string.suffix.result}"
+  resource_group_name = azurerm_resource_group.services.name
+  location            = var.location
+  sku                 = "PerGB2018"
+  retention_in_days   = 30
+  daily_quota_gb      = 0.5
+  tags                = var.tags
+}
+
+resource "azurerm_container_app_environment" "main" {
+  name                       = "cae-opennav-prod-${random_string.suffix.result}"
+  resource_group_name        = azurerm_resource_group.services.name
+  location                   = var.location
+  log_analytics_workspace_id = azurerm_log_analytics_workspace.main.id
+  tags                       = var.tags
+}
