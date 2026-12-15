@@ -24,8 +24,8 @@ of it; moving it to a remote backend is a follow-up.
 Storage has shared keys turned off. Read and write with your Azure sign-in:
 
 ```bash
-az storage blob upload --auth-mode login --account-name stopennavproden8vh \
+az storage blob upload --auth-mode login --account-name stopennavprodeus001 \
   -c meeting-audio -n <state>/<jurisdiction>/<meeting>.opus -f meeting.opus
 ```
 
-Secrets go in Key Vault (`kv-opennav-prod-en8vh`), never in this folder.
+Secrets go in Key Vault (`kv-opennav-prod-eus-001`), never in this folder.

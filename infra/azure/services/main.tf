@@ -1,10 +1,8 @@
 data "azurerm_client_config" "current" {}
 
-resource "random_string" "suffix" {
-  length  = 5
-  upper   = false
-  special = false
-}
+# Names follow web_docs/docs/deployment/azure-naming-conventions.md: <type>-<workload>-<env>-<region>-<instance>.
+# Storage allows only lowercase letters and digits, and Key Vault at most 24 characters, so those two use the short
+# region "eus" (#3613; they used a random suffix before).
 
 resource "azurerm_resource_group" "services" {
   name     = "rg-opennav-services-prod-eastus-001"
@@ -14,7 +12,7 @@ resource "azurerm_resource_group" "services" {
 
 # ---------------------------------------------------------------- storage: meeting audio and crawl results
 resource "azurerm_storage_account" "data" {
-  name                            = "stopennavprod${random_string.suffix.result}"
+  name                            = "stopennavprodeus001"
   resource_group_name             = azurerm_resource_group.services.name
   location                        = var.location
   account_tier                    = "Standard"
@@ -66,7 +64,7 @@ resource "azurerm_role_assignment" "me_blob" {
 
 # ---------------------------------------------------------------- Key Vault
 resource "azurerm_key_vault" "main" {
-  name                       = "kv-opennav-prod-${random_string.suffix.result}"
+  name                       = "kv-opennav-prod-eus-001"
   resource_group_name        = azurerm_resource_group.services.name
   location                   = var.location
   tenant_id                  = data.azurerm_client_config.current.tenant_id
@@ -85,14 +83,14 @@ resource "azurerm_role_assignment" "me_secrets" {
 
 # ---------------------------------------------------------------- email
 resource "azurerm_communication_service" "main" {
-  name                = "acs-opennav-prod-${random_string.suffix.result}"
+  name                = "acs-opennav-prod-eastus-001"
   resource_group_name = azurerm_resource_group.services.name
   data_location       = "United States"
   tags                = var.tags
 }
 
 resource "azurerm_email_communication_service" "main" {
-  name                = "ecs-opennav-prod-${random_string.suffix.result}"
+  name                = "ecs-opennav-prod-eastus-001"
   resource_group_name = azurerm_resource_group.services.name
   data_location       = "United States"
   tags                = var.tags
@@ -121,7 +119,7 @@ resource "azurerm_communication_service_email_domain_association" "azure_managed
 
 # ---------------------------------------------------------------- Container Apps base (crawl jobs come after launch)
 resource "azurerm_log_analytics_workspace" "main" {
-  name                = "log-opennav-prod-${random_string.suffix.result}"
+  name                = "log-opennav-prod-eastus-001"
   resource_group_name = azurerm_resource_group.services.name
   location            = var.location
   sku                 = "PerGB2018"
@@ -131,7 +129,7 @@ resource "azurerm_log_analytics_workspace" "main" {
 }
 
 resource "azurerm_container_app_environment" "main" {
-  name                       = "cae-opennav-prod-${random_string.suffix.result}"
+  name                       = "cae-opennav-prod-eastus-001"
   resource_group_name        = azurerm_resource_group.services.name
   location                   = var.location
   log_analytics_workspace_id = azurerm_log_analytics_workspace.main.id
