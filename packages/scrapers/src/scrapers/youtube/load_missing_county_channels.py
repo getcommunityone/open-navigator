@@ -18,6 +18,7 @@ import subprocess
 import sys
 import threading
 from collections.abc import Awaitable, Callable, Iterable
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, TypeVar
 
@@ -260,8 +261,71 @@ def fetch_missing_counties(
     )
 
 
-def choose_scraped_channel(channels: Any) -> dict[str, Any]:
-    """Pick the best website-scraped candidate when available."""
+def _scraped_channel_needs_pattern_gate(channel: dict[str, Any]) -> bool:
+    """True when a stored scraped candidate is a pattern_match guess or has only a page-tab title (#3342)."""
+    from scrapers.youtube.pattern_match_gate import (
+        _JUNK_CHANNEL_TITLES,
+        is_pattern_match_discovery,
+    )
+
+    if is_pattern_match_discovery(channel):
+        return True
+    title_l = str(channel.get("channel_title") or "").strip().lower()
+    return title_l in _JUNK_CHANNEL_TITLES
+
+
+def _scraped_channel_rejection(
+    channel: dict[str, Any],
+    *,
+    jurisdiction_name: str,
+    jurisdiction_type: str,
+    state_code: str,
+    website_url: str,
+) -> tuple[str, str] | None:
+    """Return ``(outcome, reason)`` when a stored scraped candidate fails the pattern-match gate (#3342)."""
+    if not _scraped_channel_needs_pattern_gate(channel):
+        return None
+
+    from scrapers.discovery.channel_government_mismatch import (
+        title_names_other_government,
+    )
+    from scrapers.youtube.pattern_match_gate import passes_pattern_match_gate
+
+    title = str(channel.get("channel_title") or "")
+    description = str(channel.get("channel_description") or "")
+    if not passes_pattern_match_gate(
+        channel_title=title,
+        channel_description=description,
+        jurisdiction_name=jurisdiction_name,
+        jurisdiction_state_code=state_code,
+        jurisdiction_homepage=website_url or "",
+        external_links=channel.get("external_links"),
+        backlinks_to_jurisdiction=channel.get("back_links_to_jurisdiction_website"),
+    ):
+        return ("rejected_pattern_gate", "missing_state_backlink_or_meeting_signal")
+
+    other_gov = title_names_other_government(
+        title,
+        jurisdiction_name=jurisdiction_name,
+        jurisdiction_type=jurisdiction_type,
+        state_code=state_code,
+        channel_url=str(channel.get("channel_url") or ""),
+    )
+    if other_gov:
+        return ("rejected_other_government", other_gov)
+    return None
+
+
+def choose_scraped_channel(
+    channels: Any,
+    *,
+    jurisdiction_name: str = "",
+    jurisdiction_type: str = "county",
+    state_code: str = "",
+    website_url: str = "",
+    rejected_out: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """Pick the best website-scraped candidate that passes the pattern-match gate (#3342)."""
     if not isinstance(channels, list):
         return {}
 
@@ -276,7 +340,33 @@ def choose_scraped_channel(channels: Any) -> dict[str, Any]:
     if not usable:
         return {}
     usable.sort(key=score, reverse=True)
-    return usable[0]
+
+    for candidate in usable:
+        rejection = _scraped_channel_rejection(
+            candidate,
+            jurisdiction_name=jurisdiction_name,
+            jurisdiction_type=jurisdiction_type,
+            state_code=state_code,
+            website_url=website_url,
+        )
+        if rejection is not None:
+            outcome, reason = rejection
+            if rejected_out is not None:
+                rejected_out.append(
+                    {
+                        "channel_url": str(candidate.get("channel_url") or ""),
+                        "checked_at": datetime.now(UTC).isoformat(),
+                        "discovery_method": str(candidate.get("discovery_method") or "pattern_match"),
+                        "outcome": outcome,
+                        "http_status": None,
+                        "reason": reason,
+                        "channel_id": candidate.get("channel_id"),
+                        "channel_title": str(candidate.get("channel_title") or "")[:500],
+                    }
+                )
+            continue
+        return candidate
+    return {}
 
 
 async def _run_with_vpn_wait(
@@ -381,11 +471,24 @@ async def discover_channels(
             raw_type = str(row.get("jurisdiction_type") or row.get("entity") or "county").strip().lower()
             is_municipality = raw_type in ("municipality", "municipalities")
             jtype = "municipality" if is_municipality else "county"
-            website = str(row.get("website_url") or "").strip() or None
+            raw_website = str(row.get("website_url") or "").strip()
+            website = raw_website or None
             if skip_homepage_scrape:
                 website = None
 
-            scraped_top = choose_scraped_channel(row.get("scraped_youtube_channels"))
+            rejected_scraped: list[dict[str, Any]] = []
+            scraped_top = choose_scraped_channel(
+                row.get("scraped_youtube_channels"),
+                jurisdiction_name=county_name,
+                jurisdiction_type=jtype,
+                state_code=state_code,
+                website_url=raw_website,
+                rejected_out=rejected_scraped,
+            )
+            record_probe = getattr(discovery, "_record_channel_probe", None)
+            if callable(record_probe):
+                for probe in rejected_scraped:
+                    record_probe(probe)
             if scraped_top:
                 scraped_top = await _run_with_vpn_wait(
                     f"discover {county_name}, {state_code}",
@@ -395,6 +498,30 @@ async def discover_channels(
                         or "website_scrape",
                     ),
                 )
+                post_reject = _scraped_channel_rejection(
+                    scraped_top,
+                    jurisdiction_name=county_name,
+                    jurisdiction_type=jtype,
+                    state_code=state_code,
+                    website_url=raw_website,
+                )
+                if post_reject is not None:
+                    outcome, reason = post_reject
+                    if callable(record_probe):
+                        record_probe(
+                            {
+                                "channel_url": str(scraped_top.get("channel_url") or ""),
+                                "checked_at": datetime.now(UTC).isoformat(),
+                                "discovery_method": str(scraped_top.get("discovery_method") or "pattern_match"),
+                                "outcome": outcome,
+                                "http_status": None,
+                                "reason": reason,
+                                "channel_id": scraped_top.get("channel_id"),
+                                "channel_title": str(scraped_top.get("channel_title") or "")[:500],
+                            }
+                        )
+                    scraped_top = {}
+            if scraped_top:
                 out.append(
                     {
                         "jurisdiction_id": row["jurisdiction_id"],
