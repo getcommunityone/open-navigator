@@ -41,9 +41,12 @@ constraint makes a cycle); `meeting_reading_side_reason` → `meeting_reading_si
 at the one that takes its place, then raise `list_version`. Pass 2 never sees reason codes, so changing a list never
 means re-reading a meeting: only the cheap text tagging runs again.
 
-The first list (version 1) covers the nine questions where the public argued both ways: data center siting and
-approval, plate reader cameras, short-term rental restrictions and permits, shelter sites, tax abatements, job project
-sites and traffic lanes. A question with no list shows no reasons.
+The first list (version 1) covers all 23 Pass 2 questions. The nine where the public argued both ways (data center
+siting and approval, plate reader cameras, short-term rental restrictions and permits, shelter sites, tax abatements,
+job project sites and traffic lanes) have curated lists with include and exclude rules and example quotes, written from
+speeches across states. The other 14 keep the meeting digest's starter reasons (#3556), moved into the same file with a
+family and their one-line description as the include rule; they have no exclude rules or examples yet. The digest's
+old `argument_reason.csv` is no longer read and its seed is disabled.
 
 ## Tagging
 
@@ -84,14 +87,15 @@ dbt run --select stg_meeting_side_reason meeting_reading_side_reason topic_place
 ```
 
 **Cost (14 December 2026, `count_tokens`, nothing sent).** The check set is 116 sides, 115 to tag: about $0.03
-expected, $0.12 at worst. All public sides are 696, of which 584 have a list and turns to tag: about $0.16 expected,
-$0.60 at worst. Claude credit, no real money.
+expected, $0.12 at worst. All public sides are 696, of which 687 have turns to tag (9 have none served): about $0.18
+expected, $0.70 at worst. Claude credit, no real money.
 
 ## Check set and the agreement gate
 
 `packages/llm/src/llm/claude/side_reasons_check_set.tsv` holds 120 hand-labelled sides from the prototype (gold kind,
 main reason, second reason, speaker check, the quote the label was read from and who labelled it). There is room for 30
-more per question; add rows labelled from the speech, never from the model's answer.
+more per question; add rows labelled from the speech, never from the model's answer. The 120 rows cover the curated
+questions only, so the 14 starter-list questions need their own rows before their reasons are trusted.
 
 `python -m llm.claude.side_reasons_agreement` scores a tagging run against it on the **main reason**. Nothing is served
 until agreement is **85% or more** over at least 50 scored rows. Rows labelled `no_reason_given` from the short quote

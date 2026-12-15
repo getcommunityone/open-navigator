@@ -42,10 +42,25 @@ def _turns() -> list[sr.Turn]:
     ]
 
 
+CURATED = {
+    "data-centers.p2-siting",
+    "data-centers.p1-approve-project",
+    "license-plate-readers.q-cameras",
+    "short-term-rentals.q-restrict",
+    "short-term-rentals.p1-permit",
+    "homelessness-and-shelters.p5-site",
+    "local-taxation.abatement",
+    "jobs-and-workforce.q-project-site",
+    "traffic-safety.q-lanes",
+}
+
+
 def test_seed_lists_cover_the_both_sided_questions() -> None:
     lists = _lists()
     questions = {q for q, _ in lists}
-    assert len(questions) == 9
+    # One reason list (#3566): 9 curated questions plus the meeting digest's 14 starter lists, every pass2 question.
+    assert len(questions) == 23
+    assert CURATED <= questions
     for (q, side), rl in lists.items():
         assert side in ("for", "against")
         assert 2 <= len(rl.reasons) <= 8, (q, side)

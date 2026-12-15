@@ -46,7 +46,7 @@ def stmt(
     side="for",
     speaker="Commissioner Lee",
     role="official",
-    reason="solves-crimes",
+    reason="fights-crime",
 ):
     return {
         "proposition_slug": "license-plate-readers.q-cameras",
@@ -66,7 +66,7 @@ def test_every_question_has_a_short_reason_list_ending_in_other(ctx):
         for side in md.SIDES:
             reasons = [r for r, _ in ctx.seeds.reasons[(q["proposition_slug"], side)]]
             assert reasons[-1] == "other"
-            assert 2 <= len(reasons) - 1 <= 6, (q["proposition_slug"], side, reasons)
+            assert 2 <= len(reasons) - 1 <= 8, (q["proposition_slug"], side, reasons)
 
 
 def test_system_prompt_lists_topics_questions_and_reasons(ctx):
@@ -76,7 +76,7 @@ def test_system_prompt_lists_topics_questions_and_reasons(ctx):
         "- license-plate-readers.q-cameras (topic license-plate-readers): for = "
         in ctx.system
     )
-    assert "privacy: Privacy and tracking" in ctx.system
+    assert "records-everyone: Records everyone, not just suspects" in ctx.system
     assert len(ctx.seeds.active_topic_ids) == 7
 
 
@@ -206,16 +206,16 @@ def test_clean_digest_keeps_checked_statements_only(ctx):
                 side="against",
                 speaker="Jordan Sample",
                 role="resident",
-                reason="privacy",
+                reason="records-everyone",
             ),
             stmt(
-                "These cameras stopped every crime in the county", reason="deters-crime"
+                "These cameras stopped every crime in the county", reason="fights-crime"
             ),  # not in the transcript
             stmt(
                 "My address is 1800 Whipple Drive and I have lived here",
                 side="against",
                 role="resident",
-                reason="privacy",
+                reason="records-everyone",
             ),  # house number
             stmt(
                 "the data gets shared with agencies all over the country",
@@ -224,17 +224,14 @@ def test_clean_digest_keeps_checked_statements_only(ctx):
                 role="resident",
                 reason="data-sharing",
             ),  # minor
+            stmt("nobody audits it", side="against", reason="errors-bias"),  # too short
+            stmt("a missing woman", reason="finds-missing"),  # too short (3 words)
             stmt(
-                "nobody audits it", side="against", reason="misuse-and-hacking"
-            ),  # too short
-            stmt(
-                "a missing woman", reason="finds-missing-people"
-            ),  # too short (3 words)
-            stmt(
-                "Good evening. Item four is the Flock camera contract", reason="privacy"
+                "Good evening. Item four is the Flock camera contract",
+                reason="records-everyone",
             ),  # reason of the other side
             stmt(
-                "These cameras have solved three car thefts", reason="solves-crimes"
+                "These cameras have solved three car thefts", reason="fights-crime"
             ),  # third FOR
         ],
         topics=(),
@@ -242,8 +239,8 @@ def test_clean_digest_keeps_checked_statements_only(ctx):
     cleaned, checks = md.clean_digest(data, TRANSCRIPT, ctx.seeds)
     kept = [(s["side"], s["speaker"], s["reason_slug"]) for s in cleaned["statements"]]
     assert kept == [
-        ("for", "Commissioner Lee", "solves-crimes"),
-        ("against", "Jordan S.", "privacy"),
+        ("for", "Commissioner Lee", "fights-crime"),
+        ("against", "Jordan S.", "records-everyone"),
         ("for", "Commissioner Lee", "other"),
     ]
     assert checks == {

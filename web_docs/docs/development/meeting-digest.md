@@ -18,7 +18,8 @@ returns:
 3. every curated topic (all 67 in `curated_topics.csv`) the meeting substantively discusses: the broad gate, so the
    meeting is never paid for twice when the active topics grow (owner rule, "pay once", #3099);
 4. for each question of the 7 active topics (`pass2_question.csv`) that the meeting discusses, up to 2 FOR and 2 AGAINST
-   statements, each with a verbatim quote, the speaker, the speaker's role and a reason from `argument_reason.csv`.
+   statements, each with a verbatim quote, the speaker, the speaker's role and a reason from the one reason list, `question_reason.csv`
+   ([Side reasons](side-reasons.md), #3566).
 
 ## Why
 
@@ -115,7 +116,7 @@ AGENTS.md, "Privacy and data ethics":
 |---|---|---|
 | `bronze.bronze_meeting_digest_batch` | one submitted batch | PK `batch_id` |
 | `bronze.bronze_meeting_digest` | one answer per meeting and prompt version | PK `(event_document_id, prompt_version)` |
-| seed `argument_reason` | one reason per question and side | `(proposition_slug, side, reason_slug)` unique |
+| seed `question_reason` → `topic_question_reason` | one reason per question and side (shared with [side reasons](side-reasons.md)) | PK `reason_id` |
 | `staging.stg_meeting_digest` | one ok digest per meeting and prompt version; `is_latest` marks the newest | |
 | `staging.stg_meeting_digest_statement` | one statement per digest and ordinal | |
 | `gold.meeting_digest` | one meeting (the newest ok digest) | PK `event_document_id`; FK to `event_documents` |
@@ -124,8 +125,13 @@ AGENTS.md, "Privacy and data ethics":
 Bronze statuses: `ok`, `invalid`, `refused`, `max_tokens`, `no_transcript` (billed, never re-sent under the same
 prompt version) and `errored`, `expired`, `canceled` (not billed; the next `submit` sends them again).
 
-The reason list (`dbt_project/seeds/argument_reason.csv`) is a small starter list: plain words, 3 to 5 reasons per side
-plus `other`. A separate design workflow is producing better lists; drop a new list into the same file and columns.
+**One reason list (changed 14 Dec 2026, #3566).** The digest reads the site's one reason list,
+`dbt_project/seeds/question_reason.csv`, the same list the side reasons tagger uses: active rows (no `retired_on`) in
+`display_order`, plus `other` for every question and side. The nine questions where the public argued both ways have the
+curated lists; the other 14 questions keep the digest's starter reasons, moved into that file with a family and their
+description as the include rule. The old `argument_reason.csv` is no longer read and its seed is disabled. Changing the
+list changes the system prompt, so the prompt version hash changes with it and earlier digests stay under their own
+version.
 
 ## How to run
 
