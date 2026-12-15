@@ -5,7 +5,7 @@ title: "perf(api): count curated topic meetings from topic_meeting_year in /outc
 author: jcbowyer
 reviewed_at: 2026-12-15
 reviewer: github-actions
-head_sha: 6841a953172a19dc56a81934d6efa24b4051ee75
+head_sha: bd6d2898e9726313aeec0fc498510cd05c2cabdd
 verdict: approve
 ---
 
@@ -19,11 +19,12 @@ Automated review (#648) for PR #3619 on `perf/3529-outcomes-topic-meeting-year`.
 ## Scope of Change
 
 - `api/routes/topic_outcomes.py`
+- `pull_requests/pr-3619-review.md`
 - `tests/test_api_topic_outcomes.py`
 
 ## CI Status
 
-See the PR checks on `6841a953172a`.
+See the PR checks on `bd6d2898e972`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
