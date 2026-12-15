@@ -64,8 +64,28 @@ screen request, short blurb for keepers, full Gemini only for high-value keepers
 
 - **Phase 2:** batch `screen_transcripts` without `--analyzed-only` across
   states; no caption behavior change.
-- **Phase 3:** `backfill_transcripts --skip-jev-meta-below T` (name TBD) reads
-  `bronze_video_meta_screen_jev`; default off; missing meta row ⇒ download.
+- **Phase 3 (built, #662):** `python -m scrapers.youtube.backfill_transcripts
+  --skip-jev-meta-below T` reads `bronze.bronze_video_meta_screen_jev` and does not
+  fetch captions for a video whose metadata keep-score
+  (P(`government_meeting`) + P(`town_hall`)) is below `T`. Default off.
+  A video with no screen row is always fetched. So is a title with a
+  government-meeting cue (`pre-council`, `briefing`, `meeting room`, #664),
+  whatever its score. If the table doesn't exist, the run warns and skips
+  nothing. The gate is applied in the candidate query, before `--limit`.
+
+### When the gate may run by default
+
+Leave it opt-in until all three hold:
+
+1. A person has reviewed the meta-skip ∩ transcript-keep rows of the Phase 1
+   compare (the 6 of 300 at `T` = 0.6 above) and any similar title patterns,
+   and written the outcome here.
+2. The multi-state validation sample
+   ([#666](https://github.com/getcommunityone/open-navigator/issues/666)) puts
+   the risky-skip rate at `T` under the rate the owner accepts. That rate is
+   written here with its date.
+3. The owner says yes to default-on in an issue. Until then, a run that uses the
+   flag says so in its run notes, with `T`.
 
 ## Out of scope
 

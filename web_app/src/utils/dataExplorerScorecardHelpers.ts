@@ -8,14 +8,18 @@ import {
   regionalWeightedCompositeFromStateTrends,
   trendCell,
 } from './censusMapValueMode'
+import { officialNationalValue, type NationalTrendsBlock } from './censusNational'
 
 type ManifestLite = {
+  metrics?: Array<{ slug: string; format?: string }>
   national_ref?: Record<string, Record<string, { us?: number | null; pop_weighted_states?: number | null }>>
 }
 
 type TrendsLite = {
   vintages?: string[]
   by_state: Record<string, Record<string, unknown>>
+  /** The published U.S. row (#2267); absent in exports from before it. */
+  national?: NationalTrendsBlock | null
 }
 
 /** County / place multi-year sidecar (``county_trends_{st}.json`` / ``place_trends_{st}.json``). */
@@ -106,6 +110,12 @@ export function nationalValueForSlug(
   vy: string,
   slug: string,
 ): number | null {
+  // a median or rate uses the published U.S. figure when the export has it (#2267); a count keeps its old path
+  const isCount = manifest?.metrics?.find((m) => m.slug === slug)?.format === 'count'
+  if (!isCount) {
+    const official = officialNationalValue(trends, vy, slug)
+    if (official != null) return official
+  }
   const w = nationalWeightedCompositeFromStateTrends(trends, vy, slug)
   if (w != null) return w
   return nationalBaselineWithFallback(manifest?.national_ref, vy, slug, { stateTrends: trends ?? undefined })

@@ -3525,11 +3525,19 @@ def main(argv: list[str] | None = None) -> int:
     sb.add_argument("--dry-run", action="store_true", help="write the request file and print the worst case; create no job")
     cl = sub.add_parser("collect", help="collect an ended Pass 1 batch job: save each slice, settle its reservation")
     cl.add_argument("--job", required=True, help="the job id printed by submit")
+    rl = sub.add_parser(
+        "release",
+        help="settle a Pass 1 batch job's kept reservations and output overruns, after checking the Google console",
+    )
+    rl.add_argument("--job", required=True, help="the job id printed by submit")
+    rl.add_argument("--key", default=None, help="one slice, <video_id>:<start>; default every slice the job holds")
+    rl.add_argument("--dry-run", action="store_true", help="list what would be released; change nothing")
     ns = ap.parse_args(argv)
-    if ns.cmd in ("submit", "collect"):
+    if ns.cmd in ("submit", "collect", "release"):
         from llm.gemini import audio_batch
 
-        return audio_batch.run_submit(ns) if ns.cmd == "submit" else audio_batch.run_collect(ns)
+        run = {"submit": audio_batch.run_submit, "collect": audio_batch.run_collect, "release": audio_batch.run_release}
+        return run[ns.cmd](ns)
     if ns.cmd == "analyze-batch":
         return run_analyze_batch(ns)
     if ns.cmd == "collect-analyze-batch":

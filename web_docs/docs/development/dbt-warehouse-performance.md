@@ -115,9 +115,26 @@ should return no rows.
 
 Disk note: WAL can grow to about `max_wal_size` (4 GB) on the C: drive, which had 56 GB free on 2026-12-14.
 
+## One build at a time (#3751)
+
+Run every `build`, `run`, `seed` and `snapshot` on the local warehouse through the guard, from any checkout:
+
+```bash
+~/projects/open-navigator/.venv/bin/python -m hosting.dbt_guard -- build --select <model>
+```
+
+- It takes one lock for the whole machine (`~/.cache/open-navigator/dbt-build.lock`), then becomes dbt. The lock goes when
+  that dbt process ends, even if it is killed.
+- If another build holds the lock, it waits and says which one: its process ID, start time, folder and command. After 60
+  minutes it gives up with exit code 75. Change that with `--wait-minutes 180`.
+- dbt started directly stops before the first model and prints the command to use (`require_build_guard`, the first
+  `on-run-start` hook). `test`, `compile`, `ls`, `show`, `run-operation` and targets other than `dev` are not affected.
+- A checkout without this hook can still build directly, so merge `main` into old branches.
+- A killed dbt can leave its query running in Postgres after the lock is released. Check `pg_stat_activity` before you
+  start the next build.
+
 ## Later (owner decisions)
 
-- **One dbt build at a time:** a lock (`python -m hosting.dbt_guard`, using flock) that every build takes.
 - **The nightly builds only what changed:** `state:modified+` with source freshness, plus a `tag:daily` for models that
   use `current_date`.
 - **Move API full-text search to the stored `content_tsv` column**, then drop the expression index on `event_documents`.

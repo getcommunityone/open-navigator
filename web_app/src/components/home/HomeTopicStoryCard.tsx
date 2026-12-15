@@ -12,7 +12,7 @@ import { DEFAULT_SIDE } from './readingKey'
 import { topicPositions } from '../../utils/topicPositions'
 import { storyScopeLabel, type StoryScope } from '../../utils/dataStory'
 import { prefetchStoryScope, useStoryScope } from '../../hooks/useStoryScope'
-import { CAPTION_COPY, captionSubhead, captionText, heroCaption, heroTitleStyle, isLongTitle, pickCaption, storyStartLabel, strongVerbNote } from '../../utils/storyCaption'
+import { CAPTION_COPY, captionSubhead, heroCaption, heroTitleStyle, pickCaption, storyStartLabel, strongVerbNote } from '../../utils/storyCaption'
 import '../../styles/story-actions.css'
 import type { TopicStoryDef } from '../../utils/topicStories'
 import MapDrillBar from '../stance/MapDrillBar'
@@ -116,7 +116,6 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
   const caption = pickCaption(def.slug, facts.data, scope)
   // #2604: the title shows at once with neutral words; the data words swap in when the facts arrive.
   const shown = heroCaption(facts.isPending, caption, scope)
-  const title = captionText(shown, topicNoun)
   // Start opens the story past its cover (#1222).
   const href = storyStartHref(def.slug, query)
   const qc = useQueryClient()
@@ -140,7 +139,7 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
         <StepUpScopeLine resolved={placeScope.resolved} />
         <h1
           id="home-story-dc"
-          className={`font-display home-story-headline${isLongTitle(title) ? ' is-long' : ''}`}
+          className="font-display home-story-headline"
           aria-busy={facts.isPending || undefined}
           style={heroTitleStyle(facts.isPending)}
         >

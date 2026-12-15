@@ -248,7 +248,7 @@ grants-refresh:
 	@: $${DATABASE_URL:=postgresql://postgres:password@localhost:5433/open_navigator}; \
 		export DATABASE_URL NEON_DATABASE_URL_DEV=$${NEON_DATABASE_URL_DEV:-$$DATABASE_URL}; \
 		. .venv/bin/activate && python -m ingestion.grants_gov.bronze
-	@cd dbt_project && .venv_dbt/bin/dbt run --select stg_grants_gov__opportunity grant_opportunity
+	@. .venv/bin/activate && cd dbt_project && python -m hosting.dbt_guard -- run --select stg_grants_gov__opportunity grant_opportunity
 	@echo "✅ grant_opportunity refreshed"
 
 # --- Releases & Data Versioning -------------------------------------------------

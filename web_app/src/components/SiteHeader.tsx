@@ -666,6 +666,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
         current={placeLabel}
         onPicked={pickPlace}
         thisWeekHref={thisWeekHref(placeState)}
+        currentPlace={placeState.kind === 'scoped' || placeState.kind === 'town' ? placeState.place : placeState.kind === 'national-saved' ? placeState.saved : null}
       />
     </header>
   )

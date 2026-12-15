@@ -83,7 +83,7 @@ export const AUTH_PATH_PREFIXES: readonly string[] = [
   '/feed', // routes/feed.py: /config
   '/social', // routes/social.py: follows and stats
   '/follows', // routes/follows.py: follow places, leaders and topics (#3569); /follows/count is public and gets it too
-  '/me', // routes/email_prefs.py: /me/email-prefs, the reader's email settings (#3578)
+  '/me', // routes/email_prefs.py: /me/email-prefs (#3578); routes/favorite_places.py: /me/places (#2895)
   '/alerts', // routes/alerts.py: /proximity
   '/people/claim', // routes/person_claims.py (the rest of /people is public)
   '/admin', // application links, meeting kinds, read review, website lookup, Facebook meetings, news paste

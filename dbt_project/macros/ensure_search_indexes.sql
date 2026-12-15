@@ -50,7 +50,10 @@
     {'rel': 'gold."grant"',           'name': 'grant_grantor_name_trgm_idx',         'def': 'using gin (grantor_name gin_trgm_ops)', 'match': 'USING gin (grantor_name gin_trgm_ops)'},
     {'rel': 'gold."grant"',           'name': 'grant_grantee_name_trgm_idx',         'def': 'using gin (grantee_name gin_trgm_ops)', 'match': 'USING gin (grantee_name gin_trgm_ops)'},
     {'rel': 'gold."grant"',           'name': 'grant_purpose_trgm_idx',              'def': 'using gin (purpose gin_trgm_ops)', 'match': 'USING gin (purpose gin_trgm_ops)'},
-    {'rel': 'gold.jurisdictions',     'name': 'jurisdictions_search_fts_idx',        'def': "using gin (to_tsvector('english', coalesce(search_text, display_name)))", 'match': "USING gin (to_tsvector('english'::regconfig, COALESCE(search_text, (display_name)::text)))"}
+    {'rel': 'gold.jurisdictions',     'name': 'jurisdictions_search_fts_idx',        'def': "using gin (to_tsvector('english', coalesce(search_text, display_name)))", 'match': "USING gin (to_tsvector('english'::regconfig, COALESCE(search_text, (display_name)::text)))"},
+    {'rel': 'gold.topic_transcript_link',       'name': 'topic_transcript_link_topic_date_desc_idx', 'def': '(topic_id, event_date desc nulls last, video_id)', 'match': 'USING btree (topic_id, event_date DESC NULLS LAST, video_id)'},
+    {'rel': 'gold.data_center_meeting_mention', 'name': 'dc_meeting_mention_video_id_idx',           'def': '(video_id)', 'match': 'USING btree (video_id)'},
+    {'rel': 'gold.data_center_meeting_mention', 'name': 'dc_meeting_mention_date_desc_idx',          'def': '(meeting_date desc nulls last, video_id)', 'match': 'USING btree (meeting_date DESC NULLS LAST, video_id)'}
 ] -%}
 
 {%- do run_query("create extension if not exists pg_trgm") -%}

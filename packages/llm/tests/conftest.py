@@ -14,3 +14,9 @@ def _no_warehouse_dropout_reference(monkeypatch):
     from llm.gemini import audio_extract
 
     monkeypatch.setattr(audio_extract, "dropout_reference", lambda video_id: None)
+
+
+@pytest.fixture(autouse=True)
+def _no_mlflow_traces(monkeypatch):
+    """Tests write no MLflow traces into the working directory (#451); tracing tests turn it back on."""
+    monkeypatch.setenv("LLM_TRACING", "0")

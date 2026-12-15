@@ -2754,6 +2754,13 @@ export default function BatchJobStatusPage() {
             <summary className="cursor-pointer select-none py-1 text-xs font-medium text-slate-500 hover:text-slate-700">
               All metrics
             </summary>
+            {allScope !== 'all' ? (
+              // #678: these totals and the running batches' own plans are read over every batch and every place; only the
+              // stage table above (and its timing) follows the Filter.
+              <p className="mt-1 text-xs text-slate-500" data-testid="all-metrics-scope">
+                National: these totals count every batch and every place, not only {allScope === 'data_centers' ? 'data-center places' : 'the priority states'}. The stage table above, with its pace and ETA, follows the Filter.
+              </p>
+            ) : null}
             <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
             {lastActivityIso && lastUpdateAgo ? (
               <SummaryCard

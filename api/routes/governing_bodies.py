@@ -26,6 +26,7 @@ from __future__ import annotations
 from datetime import date
 from typing import Any, Optional
 
+import asyncpg
 from fastapi import APIRouter, HTTPException, Query
 from loguru import logger
 from opentelemetry import trace
@@ -84,6 +85,12 @@ class JurisdictionBodies(BaseModel):
     jurisdiction_name: str
     state_code: Optional[str] = None
     state: Optional[str] = None
+    # #2762: for a place with no government of its own (a Census community such as Arlington, VA), the town,
+    # township or county that governs it (jurisdictions.governing_jurisdiction_id, #2753). Null for a government.
+    governing_jurisdiction_id: Optional[str] = None
+    # How it was chosen: town_or_township, county or consolidated_city (#2777); null when there is none.
+    governing_basis: Optional[str] = None
+    governing_name: Optional[str] = None
     bodies: list[Body]
 
 
@@ -119,7 +126,20 @@ class BodyDetail(BaseModel):
 
 
 _JURISDICTION_SQL = """
-    SELECT jurisdiction_id, name, state_code, state_name
+    SELECT j.jurisdiction_id, j.name, j.state_code, j.state_name,
+           j.governing_jurisdiction_id, j.governing_basis,
+           coalesce(nullif(btrim(g.display_name), ''), g.name) AS governing_name
+    FROM public.jurisdictions j
+    LEFT JOIN public.jurisdictions g ON g.jurisdiction_id = j.governing_jurisdiction_id
+    WHERE j.jurisdiction_id = $1 OR j.geoid = $1
+    ORDER BY (j.jurisdiction_id = $1) DESC, j.jurisdiction_type
+    LIMIT 1
+"""
+
+# A served copy built before #2753 has no governing columns: the place still loads, with them null.
+_JURISDICTION_SQL_PRE_GOVERNING = """
+    SELECT jurisdiction_id, name, state_code, state_name,
+           NULL::text AS governing_jurisdiction_id, NULL::text AS governing_basis, NULL::text AS governing_name
     FROM public.jurisdictions
     WHERE jurisdiction_id = $1 OR geoid = $1
     ORDER BY (jurisdiction_id = $1) DESC, jurisdiction_type
@@ -234,7 +254,10 @@ async def get_jurisdiction_bodies(jurisdiction_id: str) -> JurisdictionBodies:
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
-                jur = await conn.fetchrow(_JURISDICTION_SQL, jurisdiction_id)
+                try:
+                    jur = await conn.fetchrow(_JURISDICTION_SQL, jurisdiction_id)
+                except asyncpg.exceptions.UndefinedColumnError:
+                    jur = await conn.fetchrow(_JURISDICTION_SQL_PRE_GOVERNING, jurisdiction_id)
                 if jur is None:
                     raise HTTPException(status_code=404, detail="Unknown jurisdiction")
                 bodies = [dict(r) for r in await conn.fetch(_BODIES_SQL, jur["jurisdiction_id"])]
@@ -252,6 +275,9 @@ async def get_jurisdiction_bodies(jurisdiction_id: str) -> JurisdictionBodies:
             jurisdiction_name=jur["name"],
             state_code=jur["state_code"],
             state=jur["state_name"],
+            governing_jurisdiction_id=jur.get("governing_jurisdiction_id"),
+            governing_basis=jur.get("governing_basis"),
+            governing_name=jur.get("governing_name"),
             bodies=assemble_bodies(bodies, members, speakers),
         )
 

@@ -1,4 +1,8 @@
-"""Download meeting audio (Opus) and store it on the owner's Google Drive (rclone) or local disk.
+"""Download meeting audio (Opus) and store it in Azure Blob Storage (default), the owner's Google Drive or local disk.
+
+Where it goes (#3633): ``--storage azure|gdrive|local``, default ``STORAGE_TARGET``, else ``azure``
+(``meeting-audio/<state>/<jurisdiction>/<date>_<title> [<video_id>].opus``, ``hosting.azure.blob_store``).
+``--storage gdrive`` is the old rclone path; the older ``--target`` flag still works and wins when given.
 
 Issues #1255, #1270. Owner decision on the YouTube source and the constraints we keep:
 ``web_docs/docs/development/meeting-audio-source-decision.md``.
@@ -154,10 +158,21 @@ def legacy_stem(row: dict[str, Any]) -> str:
     return f"{_date_str(row)}_{sanitize_title(row.get('title'))}"
 
 
-def target_relpath(row: dict[str, Any]) -> str:
-    """New files keep the legacy folder layout and add the id: ``…/YYYY-MM-DD_<title> [<id>].opus``."""
+def target_relpath(row: dict[str, Any], layout: str = "channel") -> str:
+    """Where a new file goes, under the target's root.
+
+    ``channel`` (Google Drive, local): the legacy folder layout plus the id, ``…/YYYY-MM-DD_<title> [<id>].opus``.
+    ``jurisdiction`` (Azure, #3633): ``<state>/<jurisdiction>/YYYY-MM-DD_<title> [<id>].opus`` inside the
+    ``meeting-audio`` container; the channel folder name stands in when the video has no jurisdiction id.
+    """
     title = sanitize_title(row.get("title"), max_length=70)
-    return f"{channel_folder(row)}/{_date_str(row)}_{title} [{row['video_id']}].opus"
+    meeting = f"{_date_str(row)}_{title} [{row['video_id']}]"
+    if layout == "jurisdiction":
+        from hosting.azure.blob_store import MEETING_AUDIO, meeting_audio_path
+
+        jurisdiction = (row.get("jurisdiction_id") or "").strip() or channel_folder(row).split("/")[-1]
+        return meeting_audio_path(row.get("state_code"), jurisdiction, meeting)[len(MEETING_AUDIO) + 1:]
+    return f"{channel_folder(row)}/{meeting}.opus"
 
 
 def scope_sql(scope: str) -> str:
@@ -178,7 +193,7 @@ def scope_sql(scope: str) -> str:
         ),
         y0 AS (
             SELECT DISTINCT ON (video_id)
-                video_id, video_url, title, event_date, channel_id, jurisdiction_name, state_code
+                video_id, video_url, title, event_date, channel_id, jurisdiction_id, jurisdiction_name, state_code
             FROM bronze.bronze_event_youtube
             WHERE video_id IN (SELECT video_id FROM s)
             ORDER BY video_id, duration_minutes DESC NULLS LAST
@@ -203,6 +218,7 @@ def scope_sql(scope: str) -> str:
             s.meeting_date,
             y.event_date,
             y.channel_id,
+            y.jurisdiction_id,
             y.jurisdiction_name,
             y.state_code,
             COALESCE(NULLIF(BTRIM(c.channel_title), ''), y.jurisdiction_name) AS channel_title,
@@ -345,6 +361,51 @@ class LocalTarget:
 
     def display(self, relpath: str) -> str:
         return str(self.output_dir / relpath)
+
+
+@dataclass
+class AzureAudioTarget:
+    """The ``meeting-audio`` container of the Azure storage account (#3633; the default, ``STORAGE_TARGET``)."""
+
+    store: Any = None  # hosting.azure.blob_store.AzureBlobStore; a fake in tests
+    kind: str = "azure"
+    layout: str = "jurisdiction"
+
+    def __post_init__(self) -> None:
+        if self.store is None:
+            from hosting.azure.blob_store import AzureBlobStore
+
+            self.store = AzureBlobStore()
+
+    @staticmethod
+    def _path(relpath: str) -> str:
+        from hosting.azure.blob_store import MEETING_AUDIO
+
+        return f"{MEETING_AUDIO}/{relpath}" if relpath else MEETING_AUDIO
+
+    def listing(self) -> dict[str, int]:
+        prefix = self._path("") + "/"
+        return {
+            path[len(prefix):]: size
+            for path, size in self.store.list(prefix).items()
+            if is_audio_file(path)
+        }
+
+    def put(self, local: Path, relpath: str, *, move: bool) -> int:
+        stored = self.store.put(self._path(relpath), local)
+        if move and stored == local.stat().st_size:
+            local.unlink(missing_ok=True)  # only this run's temp copy, after the size check
+        return stored
+
+    def remove(self, relpath: str) -> None:
+        self.store.remove(self._path(relpath))
+
+    def display(self, relpath: str) -> str:
+        return self.store.display(self._path(relpath))
+
+
+def target_layout(target: Any) -> str:
+    return getattr(target, "layout", "channel")
 
 
 def list_local_audio(root: Path) -> dict[str, int]:
@@ -760,7 +821,7 @@ def run(
         row,
         loc,
     ) in p.upload_local:  # held locally: upload the existing file, keep the original
-        relpath = loc.relpath if row["video_id"] in loc.relpath else target_relpath(row)
+        relpath = loc.relpath if row["video_id"] in loc.relpath else target_relpath(row, target_layout(target))
         src = Path(loc.root) / loc.relpath
         try:
             stored = store_verified(target, src, relpath, move=False)
@@ -779,7 +840,7 @@ def run(
     blocks_in_row = 0
     pause = sleep_seconds
     for i, row in enumerate(todo, 1):
-        relpath = target_relpath(row)
+        relpath = target_relpath(row, target_layout(target))
         logger.info("[{}/{}] {} → {}", i, len(todo), row["video_id"], relpath)
         workdir = Path(tempfile.mkdtemp(prefix="audio_", dir=temp_root))
         try:
@@ -829,6 +890,17 @@ def run(
 
 
 def build_target(args: argparse.Namespace) -> Target:
+    """``--target`` (the older flag) wins when given; else ``--storage`` / ``STORAGE_TARGET``, default azure (#3633)."""
+    if args.target is None:
+        from hosting.azure.blob_store import storage_target
+
+        kind = storage_target(getattr(args, "storage", None))
+        if kind == "azure":
+            return AzureAudioTarget()
+        args.target = "rclone" if kind == "gdrive" else "local"
+        if kind == "local" and not args.output_dir:
+            args.output_dir = os.environ.get("STORAGE_LOCAL_ROOT") or str(repo_root() / "data" / "storage")
+            args.output_dir = str(Path(args.output_dir) / "meeting-audio")
     if args.target in RCLONE_TARGETS:
         root = (
             args.remote_root or f"{args.community_root}/{SOURCE_FOLDERS[args.source]}"
@@ -849,10 +921,18 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Shortcut for --scope data-centers --year 2026",
     )
     p.add_argument(
+        "--storage",
+        choices=["azure", "gdrive", "local"],
+        default=None,
+        help="Where audio goes (#3633): azure (default; the meeting-audio container), gdrive (the old rclone "
+        "path) or local. Default: STORAGE_TARGET, else azure.",
+    )
+    p.add_argument(
         "--target",
-        default="rclone",
+        default=None,
         choices=[*RCLONE_TARGETS, "local", "drive"],
-        help="rclone (default; gdrive/onedrive are aliases, the remote is --remote) or a local folder",
+        help="Older flag, kept: rclone (gdrive/onedrive are aliases, the remote is --remote) or a local folder. "
+        "Overrides --storage when given.",
     )
     p.add_argument(
         "--source",

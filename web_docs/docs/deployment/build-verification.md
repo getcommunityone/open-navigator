@@ -53,6 +53,10 @@ The [.github/workflows/ci-build-test.yml](https://github.com/getcommunityone/ope
 - Every push to `huggingface-deploy`
 - Every pull request to `main`
 
+A new push to a pull request cancels that pull request's older run, so only the newest commit is tested
+([#3756](https://github.com/getcommunityone/open-navigator/issues/3756)). Runs on `main`, release branches and deploys
+are never cancelled this way.
+
 ## What This Prevents
 
 ### Before (Manual Deployment)

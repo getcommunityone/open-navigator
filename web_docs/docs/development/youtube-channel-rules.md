@@ -30,3 +30,21 @@ Tests: `tests/test_youtube_channel_purpose.py` and `tests/test_youtube_city_chan
 
 Revisit these if a linked `county-general` channel turns out to carry no meetings at all, or if another county shares
 its area with a town that keeps a separate channel.
+
+## A channel found through an embedded video (#772)
+
+Some government sites embed their own meeting videos but never link the channel (Coffee County, AL, 2026-11-23: one
+`/embed/<id>` iframe and no channel link). When a site's pages give no channel link, discovery takes the video ids
+the pages embed or link (`/embed/<id>`, `watch?v=<id>`, `youtu.be/<id>`, `youtube-nocookie.com/embed/<id>`), asks
+YouTube oEmbed which channel uploaded each one (`author_url`), and adds that channel as a candidate with
+`discovery_method = 'website_embed'`.
+
+- At most `YOUTUBE_EMBED_RESOLVE_MAX` videos are looked up per site (default 3; `0` turns the lookup off).
+- Every oEmbed call goes through the VPN guard like any YouTube request (#488).
+- A channel whose title names another government (a news station's or a neighbouring county's video on a county page)
+  is left out by `title_names_other_government` (#514, #515), and the probe is recorded as `rejected_other_government`.
+- `website_embed` is not `website_scrape`: an embed shows the site plays the video, not that the channel is the
+  government's own. So the candidate is not promoted to primary on that alone; it needs the backlink or meeting
+  signal any search hit needs.
+
+Tests: `packages/scrapers/tests/test_youtube_channel_from_embeds_772.py`.
