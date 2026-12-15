@@ -237,6 +237,19 @@ Privacy, in this order (helpers in `dbt_project/macros/meeting_reading_turn_filt
    it (all capitals, a lower-case "i", "my name is" before a lower-case word, lookalike letters), when the re-check
    fails, or when the turn has no text. Official and staff turns may also hold the roster and heard official names.
    `GET /api/meeting/{id}/turns` keeps its shape: `text` carries the mask, and the meeting page shows it as written.
+   **Places and businesses are shown (#3357; owner, 2026-12-12; decided 2026-12-15).** Each meeting's allowlist also
+   holds the words of the places, parks and other features, organizations and businesses, and projects that the free
+   mention extractor found in that meeting. `llm.mentions.extract` (#3264) finds them by its rules or its gazetteer,
+   and the gazetteer holds #3256's project terms. So "the hotel at Northport Shore" is served, not "the hotel at
+   [name]". Three guards apply:
+   - an NER guess never counts, because NER can take a person for a place;
+   - a road or address counts only when an official or staff member said it, so a resident's own street stays
+     redacted;
+   - any word the meeting also heard as a person's name is taken out of the list again, so a business named after
+     someone never frees that person's name.
+
+   A private person's name is still redacted. `assert_meeting_reading_turn_keeps_place_names` checks the owner's test
+   meeting, mLiEsTJmmFQ.
 
 Counts on the local warehouse, 2026-12-11 (271 meetings read): 154,829 turns in bronze; 5,462 left out (flagged, student,
 or a flagged speaker's); 149,367 served rows, of which 112,468 serve text and 36,899 are held back. Held back is
