@@ -383,6 +383,14 @@ shows no basis) is prefixed **AI reading**.
 ([Data center meeting lean](data-center-meeting-lean.md)), so they are never counted and never used in a ratio, and (a) is
 a count of confident against-meetings, not a share of meetings read.
 
+The caption and the Positions screen count the same confident-against meetings. Caption-facts
+(`topic_caption_facts.build_lean_sql`) and positions `scope_lean_totals` (`data_centers.build_scope_lean_totals_query`)
+give the same `public_against_meetings` and `public_against_states` at national, state and city level. This is checked
+on Postgres by `tests/db/test_caption_positions_against_parity_2162.py` (#2162): meetings with no state, a low-confidence
+opposed lean, the county and school district beside a city, and a same-named city in another state are all handled the
+same way. Caption-facts also serves `public_for_meetings`, `public_mixed_meetings` and `public_spoke_meetings`, which no
+frontend surface reads. Keeping or dropping them is the owner's decision, still open on #2162.
+
 **"Hates" only where "against" has one direction.** For data centers, Flock and plate readers, and pickleball, a public
 against is against the thing. ~~For guns, short-term rentals and fluoridation the public can be against the thing or
 against limits on it, so (a) is skipped for them~~ (superseded 26 Nov 2026, #1182, below); (b) still applies, because
