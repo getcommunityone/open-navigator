@@ -99,9 +99,14 @@ def line_url(source_url: str | None, start_seconds: int | None) -> str | None:
     return f"{url}{'&' if '?' in url else '?'}t={start_seconds}"
 
 
+def _one_line(text: str | None) -> str:
+    """Whitespace (newlines included) collapsed to single spaces: names and titles go in headers and one-line labels."""
+    return " ".join((text or "").split())
+
+
 def _line(row: Any, rollup: bool) -> Line | None:
     url = line_url(row["source_url"], row["start_seconds"])
-    title = (row["title"] or "").strip()
+    title = _one_line(row["title"])
     if url is None or not title:
         return None
     government = None
@@ -146,7 +151,7 @@ def place_weeks(
         rollup = e["edition_kind"] == "county_rollup"
         sections = by_place.get(jid, {})
 
-        name = (e["display_name"] or names.get(jid) or "").strip()
+        name = _one_line(e["display_name"] or names.get(jid) or "")
         if not name:
             continue
         out[jid] = PlaceWeek(
@@ -164,8 +169,8 @@ def place_weeks(
             ),
         )
     for jid, name in names.items():
-        if jid not in out and name.strip():
-            out[jid] = PlaceWeek(jurisdiction_id=jid, name=name.strip())
+        if jid not in out and _one_line(name):
+            out[jid] = PlaceWeek(jurisdiction_id=jid, name=_one_line(name))
     return out
 
 

@@ -34,9 +34,12 @@ export default function WeeklyEmailSwitch({ targetId, name, on: known }: WeeklyE
           role="switch"
           aria-checked={n.on}
           aria-label={label}
-          disabled={n.busy}
-          onClick={() => n.set(!n.on)}
-          className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border-2 border-transparent transition-colors disabled:opacity-50 ${
+          // aria-disabled, not disabled: a disabled button loses keyboard focus, and with it the new state's announcement.
+          aria-disabled={n.busy}
+          onClick={() => {
+            if (!n.busy) n.set(!n.on)
+          }}
+          className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border-2 border-transparent transition-colors aria-disabled:opacity-50 ${
             n.on ? 'bg-[#354F52]' : 'bg-gray-300'
           }`}
         >

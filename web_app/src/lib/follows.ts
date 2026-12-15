@@ -234,8 +234,9 @@ export function useFollowNotify(
       reportNotify(state)
     },
   })
-  // After a click the cache holds the server's answer; before it, the page's value or the follow's.
-  const on = q.data !== undefined ? q.data : (opts.known ?? null)
+  // This switch's own click wins (the server's answer); then the page's value (Settings' list, refetched after every
+  // change, so fresher than a cache another page filled); then the reader's follow, read here.
+  const on = m.data ? m.data.on : opts.known !== undefined ? opts.known : (q.data ?? null)
   return {
     on,
     busy: m.isPending,

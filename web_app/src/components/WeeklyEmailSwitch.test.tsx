@@ -115,11 +115,17 @@ describe('the switch', () => {
     expect(html).toContain(`aria-label="${weeklyEmailLabel('Testville')}"`)
   })
 
-  it('a click result from the server wins over the value the page passed', () => {
+  it("the page's value wins over a cache another page filled (Settings after an email stop link)", () => {
     const html = render(<WeeklyEmailSwitch targetId="test_place_al" name="Testville" on={false} />, (qc) =>
       qc.setQueryData(followKeys.notify('place', 'test_place_al'), true),
     )
-    expect(html).toContain('aria-checked="true"')
+    expect(html).toContain('aria-checked="false"')
+  })
+
+  it('stays focusable: aria-disabled while saving, never disabled', () => {
+    const html = render(<WeeklyEmailSwitch targetId="test_place_al" name="Testville" on />)
+    expect(html).toContain('aria-disabled="false"')
+    expect(html).not.toContain('disabled=""')
   })
 })
 

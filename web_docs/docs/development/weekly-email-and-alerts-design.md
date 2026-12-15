@@ -199,10 +199,19 @@ Both run on GitHub Actions (free), never on paid compute.
   says how many readers are left for the next run.
 - **Workflow.** Job `weekly-email` in `.github/workflows/weekly-edition.yml`, after the editions job. It runs only by
   hand, with `email_dry_run` on by default. It also takes `email_week` and `email_only_user`. It needs the secrets
-  `API_DATABASE_URL`, `EDITIONS_DATABASE_URL`, `SMTP_PASSWORD` and `EMAIL_TOKEN_SECRET`, and the repository variable
-  `SMTP_USER` to send. Without them it warns and stops. The Monday schedule stays commented out.
+  `API_DATABASE_URL`, `EDITIONS_DATABASE_URL`, `SMTP_PASSWORD` and `EMAIL_TOKEN_SECRET`, and the secret `SMTP_USER`
+  to send. Without them it warns and stops. The Monday schedule stays commented out.
+- **Retries and the rest need a rerun of the same week.** A failed send's one retry, and the readers left at the hour's
+  limit, go only when the job runs again with the same `--week`. Without `--week` it takes the last full week, which
+  moves on each Monday. The summary line says when a rerun is needed ("Run again with --week ..."). Before the Monday
+  schedule is approved, the owner decides how that rerun happens: a second scheduled run later the same day with the
+  week set, or the job waiting out the hour's limit inside one run.
+- **A crash after Azure accepts a message can send it twice.** The claim, the send and the record share one
+  transaction (as "Never twice" says). If the run dies, or the commit fails, after Azure accepted the message, the claim
+  rolls back and a rerun sends it again. Committing the claim first would turn that duplicate into a lost email. The
+  design prefers the rare duplicate.
 - **Owner steps added by this build:** apply migrations 120 and 121 to the production API database before this API
-  deploys (place follows write `notify`), and set the repository variable `SMTP_USER`.
+  deploys (place follows write `notify`), and add the secret `SMTP_USER`.
 
 ## Tests
 

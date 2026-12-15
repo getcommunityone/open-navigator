@@ -34,6 +34,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
+import asyncpg
 from loguru import logger
 
 from core_lib.email import EmailRefused, EmailSettings, Transport, get_transport, send
@@ -118,10 +119,14 @@ class RunCounts:
         common = f"{self.readers} readers with it on, {self.quiet} quiet, {self.already} already done"
         if dry_run:
             return f"{head} (dry run, nothing sent or written): {self.to_send} would get an email ({places or 'none'}); {common}"
-        return (
+        line = (
             f"{head}: {self.sent} sent, {self.failed} failed ({self.retried} retries), {self.left} left for the next "
             f"run; {common}; places per email: {places or 'none'}"
         )
+        if self.left or (self.failed and self.failed > self.retried):
+            # Retries and the rest only go when the job runs again for this same week.
+            line += f". Run again with --week {week.isoformat()} to send the rest and retry the failed once"
+        return line
 
 
 @dataclass(frozen=True)
@@ -221,6 +226,10 @@ async def run(
     settings = settings or EmailSettings.from_env()
     secret = settings.require_token_secret()
     site = settings.require_public_site_url()
+    if not (settings.sender_address and settings.reply_to_header):
+        raise EmailRefused(
+            "email not built, missing: From or Reply-To (EMAIL_FROM, EMAIL_REPLY_TO)"
+        )
     if not settings.postal_address:
         raise EmailRefused(
             "email not built, missing: postal address (EMAIL_POSTAL_ADDRESS)"
@@ -306,10 +315,9 @@ async def _send_one(
                 result = send(message, settings=settings, transport=transport)
                 ok, provider_id = result.ok, result.provider_message_id
             except EmailRefused:
-                # A malformed address on the account: stored as failed, with no address, and never logged.
-                logger.warning(
-                    "weekly email: one message refused (no valid address on the account)"
-                )
+                # The sender settings were checked at the start, so this is this reader's message (most likely a
+                # malformed address on the account): stored as failed, with no address, and nothing about it logged.
+                logger.warning("weekly email: one message refused by the builder")
                 ok, provider_id = False, None
             await api.execute(
                 RECORD_SQL,
@@ -319,6 +327,13 @@ async def _send_one(
             )
             return ok, len(places)
     except _Skip:
+        return None
+    except asyncpg.PostgresError as exc:
+        # For example the account was deleted during the run (the claim's foreign key). The class name only: the
+        # error's text quotes the user id. Rolled back; the reader is not counted as sent.
+        logger.warning(
+            "weekly email: one claim failed in the database ({})", type(exc).__name__
+        )
         return None
 
 
@@ -351,8 +366,6 @@ def _parse_week(text: str | None, today: date) -> date:
 
 
 async def _main(args: argparse.Namespace) -> RunCounts:
-    import asyncpg
-
     api_dsn, editions_dsn = _dsn("API_DATABASE_URL"), _dsn("EDITIONS_DATABASE_URL")
     week = _parse_week(args.week, datetime.now(UTC).date())
     try:
@@ -367,6 +380,11 @@ async def _main(args: argparse.Namespace) -> RunCounts:
         counts = await run(
             api, editions, week=week, send_mode=args.send, only_user=args.only_user
         )
+    except asyncpg.PostgresError as exc:
+        # The class name only: a database error's text can quote user ids or place keys.
+        raise SystemExit(
+            f"weekly email stopped: database error ({type(exc).__name__})"
+        ) from None
     finally:
         await api.close()
         await editions.close()

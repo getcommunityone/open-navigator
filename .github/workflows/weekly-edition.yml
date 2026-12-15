@@ -13,8 +13,8 @@
 # A second job, after the editions, sends the weekly place paper email (#3577; design:
 # web_docs/docs/development/weekly-email-and-alerts-design.md). It runs `python -m core_lib.notify.weekly_email`, which
 # counts the readers who would get an email and writes nothing unless email_dry_run is turned off. It needs the
-# secrets API_DATABASE_URL, EDITIONS_DATABASE_URL, SMTP_PASSWORD and EMAIL_TOKEN_SECRET (and the repository variable
-# SMTP_USER to send); without them it says so and stops. The Monday schedule waits on the owner, as above.
+# secrets API_DATABASE_URL, EDITIONS_DATABASE_URL, SMTP_PASSWORD and EMAIL_TOKEN_SECRET (and SMTP_USER to send);
+# without them it says so and stops. The Monday schedule waits on the owner, as above.
 name: Weekly edition
 
 on:
@@ -120,7 +120,7 @@ jobs:
       EDITIONS_DATABASE_URL: ${{ secrets.EDITIONS_DATABASE_URL }}
       SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
       EMAIL_TOKEN_SECRET: ${{ secrets.EMAIL_TOKEN_SECRET }}
-      SMTP_USER: ${{ vars.SMTP_USER }}
+      SMTP_USER: ${{ secrets.SMTP_USER }}
       EMAIL_TRANSPORT: smtp
       SMTP_HOST: smtp.azurecomm.net
       SMTP_PORT: '587'
@@ -132,7 +132,6 @@ jobs:
       EMAIL_RATE_PER_HOUR: '100'
       DRY_RUN: ${{ inputs.email_dry_run }}
       WEEK: ${{ inputs.email_week }}
-      ONLY_USER: ${{ inputs.email_only_user }}
     steps:
       - name: Check the secrets are set
         id: gate
@@ -141,7 +140,7 @@ jobs:
           for name in API_DATABASE_URL EDITIONS_DATABASE_URL SMTP_PASSWORD EMAIL_TOKEN_SECRET; do
             if [ -z "${!name}" ]; then missing="$missing $name"; fi
           done
-          if [ "$DRY_RUN" != "true" ] && [ -z "$SMTP_USER" ]; then missing="$missing SMTP_USER(variable)"; fi
+          if [ "$DRY_RUN" != "true" ] && [ -z "$SMTP_USER" ]; then missing="$missing SMTP_USER"; fi
           if [ -n "$missing" ]; then
             echo "::warning title=Weekly email not run::Not set:$missing. No email was counted or sent (#3577)."
             echo "run=false" >> "$GITHUB_OUTPUT"
@@ -159,7 +158,10 @@ jobs:
         run: pip install -e packages/core-lib
       - name: Count or send the weekly email
         if: steps.gate.outputs.run == 'true'
-        # Logs and prints counts only: never an address, a token, a user id or a connection string.
+        # Logs and prints counts only: never an address, a token, a user id or a connection string. ONLY_USER is set on
+        # this step alone, so the test reader's id isn't in every step's log header.
+        env:
+          ONLY_USER: ${{ inputs.email_only_user }}
         run: |
           args=()
           if [ -n "$WEEK" ]; then args+=(--week "$WEEK"); fi

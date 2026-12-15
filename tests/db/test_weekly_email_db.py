@@ -320,34 +320,111 @@ def test_a_rerun_for_the_same_week_sends_nothing_new(dbs):
     assert _sends(dbs[0]) == [(1, "weekly", WEEK, "sent", 1, True)]
 
 
-def test_the_unique_key_stops_a_parallel_claim(dbs):
-    """A run that read the week before another run's claim committed still sends nothing: the insert finds the row."""
-    asyncio.run(
-        _run(
-            dbs[0],
-            f"INSERT INTO email_send (user_id, kind, period_key, status) VALUES (1, 'weekly', '{WEEK}', 'sent')",
-        )
-    )
-
+def _weeks(dbs) -> dict:
     async def go():
-        api = await asyncpg.connect(dbs[0])
+        editions = await asyncpg.connect(dbs[1])
+        try:
+            from core_lib.notify.editions import load_place_weeks
+
+            return await load_place_weeks(
+                editions, ["test_place_a", "test_place_quiet"], WEEK, today=TODAY
+            )
+        finally:
+            await editions.close()
+
+    return asyncio.run(go())
+
+
+def _send_one(dsn: str, user_id: int, weeks: dict, transport: FakeTransport):
+    async def go():
+        api = await asyncpg.connect(dsn)
         try:
             return await weekly_email._send_one(
                 api,
-                1,
+                user_id,
                 False,
                 week=WEEK,
-                weeks={},
-                site="https://site.example.test",
+                weeks=weeks,
+                site=SETTINGS.public_site_url,
                 secret=SECRET,
                 settings=SETTINGS,
-                transport=FakeTransport(),
+                transport=transport,
             )
         finally:
             await api.close()
 
+    return asyncio.run(go())
+
+
+def test_without_a_claim_held_the_reader_gets_the_email(dbs):
+    """The control for the parallel-claim test: with real editions and no claim, the same call sends."""
+    fake = FakeTransport()
+    assert _send_one(dbs[0], 1, _weeks(dbs), fake) == (True, 2)
+    assert len(fake.sent) == 1
+
+
+def test_the_unique_key_stops_a_parallel_claim(dbs):
+    """Two runs at once: while one run holds its uncommitted claim, the other's insert waits on the unique key, then
+    finds the row and sends nothing."""
+    weeks = _weeks(dbs)
+    second_fake = FakeTransport()
+
+    async def go():
+        a = await asyncpg.connect(dbs[0])
+        b = await asyncpg.connect(dbs[0])
+        try:
+            holder = a.transaction()
+            await holder.start()
+            claimed = await a.fetchval(weekly_email.CLAIM_SQL, 1, "weekly", WEEK)
+            assert claimed is not None
+            second = asyncio.create_task(
+                weekly_email._send_one(
+                    b,
+                    1,
+                    False,
+                    week=WEEK,
+                    weeks=weeks,
+                    site=SETTINGS.public_site_url,
+                    secret=SECRET,
+                    settings=SETTINGS,
+                    transport=second_fake,
+                )
+            )
+            await asyncio.sleep(0.5)
+            assert not second.done()  # waiting on the first run's claim
+            await a.execute(weekly_email.RECORD_SQL, claimed, "sent", "<test-id>")
+            await holder.commit()
+            return await asyncio.wait_for(second, 10)
+        finally:
+            await a.close()
+            await b.close()
+
     assert asyncio.run(go()) is None
-    assert len(_sends(dbs[0])) == 1
+    assert second_fake.sent == []
+    assert _sends(dbs[0]) == [(1, "weekly", WEEK, "sent", 1, True)]
+
+
+def test_a_malformed_address_is_stored_as_failed_and_not_logged(dbs, caplog):
+    asyncio.run(
+        _run(dbs[0], """UPDATE "user" SET email = 'not an address' WHERE user_id = 1""")
+    )
+    fake = FakeTransport()
+    counts = _job(dbs, send_mode=True, transport=fake)
+    assert (counts.sent, counts.failed) == (0, 1)
+    assert fake.sent == []
+    assert _sends(dbs[0]) == [(1, "weekly", WEEK, "failed", 1, False)]
+    assert "refused" in caplog.text and "not an address" not in caplog.text
+    assert "Run again with --week 2026-12-07" in counts.summary(WEEK, dry_run=False)
+
+
+def test_an_account_gone_during_the_run_is_skipped_with_no_id_logged(dbs, caplog):
+    """An account deleted after the run loaded its readers fails the claim's foreign key (simulated with an id that
+    has no account): rolled back, skipped, only the error's class name logged."""
+    fake = FakeTransport()
+    assert _send_one(dbs[0], 987654, _weeks(dbs), fake) is None
+    assert fake.sent == [] and _sends(dbs[0]) == []
+    assert "ForeignKeyViolationError" in caplog.text
+    assert "987654" not in caplog.text and "user_id" not in caplog.text
 
 
 def test_a_failed_send_is_stored_without_an_address_and_retried_once(dbs):
@@ -496,13 +573,15 @@ def test_a_stop_during_the_run_takes_effect_before_the_send(dbs):
 
 
 def test_the_logs_hold_no_address_and_no_token(dbs, caplog):
+    # A refusal whose text quotes the address, then the retry that sends: both paths logged.
     fake = FakeTransport()
-    _job(dbs, send_mode=True, transport=fake)
     fake.fail_with = smtplib.SMTPRecipientsRefused(
         {"reader-1@example.test": (550, b"no such user")}
     )
-    asyncio.run(_run(dbs[0], "DELETE FROM email_send"))
     _job(dbs, send_mode=True, transport=fake)
+    fake.fail_with = None
+    _job(dbs, send_mode=True, transport=fake)
+    assert len(fake.sent) == 1
     text = caplog.text
     assert "email send failed" in text  # the capture works
     assert "@" not in text
