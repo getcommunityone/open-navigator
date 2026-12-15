@@ -321,6 +321,7 @@ def test_found_on_government_site():
     assert ok("https://agendas.foocounty.org/x", "https://www.foocounty.org")
     assert ok("https://www.in.gov/counties/grant/", "")
     assert ok("https://townoffoo.ny.us/videos", "https://other.example")
+    assert not ok("https://www.someshop.us/videos", "https://foocounty.org")  # a .us business, not a government
     assert not ok("https://www.yahoo.com/entertainment/movies/article/x.html", "https://foocounty.org")
     assert not ok("", "https://foocounty.org")
 

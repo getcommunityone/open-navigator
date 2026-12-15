@@ -15,7 +15,7 @@ This tool reads those links and resolves them with the cheap list calls instead:
 
 A channel is kept only when it passes the same checks Discover uses:
 
-- the link was found on the government's own site (its website host, or a ``.gov`` / ``.us`` / ``.mil`` page);
+- the link was found on the government's own site (its website host, or a ``.gov``, ``.mil`` or state or local ``.us`` page);
 - the junk-channel gate (``bronze.bronze_events_channels.flagged_as_junk``, or ``is_government = false``);
 - the name check: a title that names another government is rejected (``title_names_other_government``), and a
   channel reached only through an embedded video or playlist must name this government (``names_government``),
@@ -92,7 +92,6 @@ _VIDEO_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
 _PLAYLIST_ID = re.compile(r"^(PL|UU|FL|OL|LL)[A-Za-z0-9_-]{10,}$")
 _HANDLE = re.compile(r"^[A-Za-z0-9._-]{3,100}$")
 _YOUTUBE_HOSTS = ("youtube.com", "youtu.be", "youtube-nocookie.com")
-_GOV_SUFFIXES = (".gov", ".us", ".mil")
 
 
 # -- links -------------------------------------------------------------------------------------------------------
@@ -155,12 +154,18 @@ def _host(url: str) -> str:
     return host.removeprefix("www.")
 
 
+def _is_local_us_government_host(host: str) -> bool:
+    """A state or local ``.us`` host (``state.nj.us``, ``townoffoo.ny.us``, ``isd.k12.tx.us``), not any ``.us`` site."""
+    labels = host.split(".")
+    return len(labels) >= 3 and labels[-1] == "us" and (labels[-2].upper() in STATE_NAMES or labels[-2] == "k12")
+
+
 def found_on_government_site(found_on: str, website_url: str) -> bool:
     """The page the link was on belongs to this government (its website's host) or to a government domain."""
     page = _host(found_on)
     if not page:
         return False
-    if page.endswith(_GOV_SUFFIXES):
+    if page.endswith((".gov", ".mil")) or _is_local_us_government_host(page):
         return True
     site = _host(website_url)
     if not site:

@@ -61,7 +61,7 @@ when named), and resolves:
 A channel is kept for a jurisdiction only when it passes the checks Discover already uses:
 
 1. **Found on the government's own site.** The page the link was on is the government's website host, or a `.gov`,
-   `.us` or `.mil` page. Links the survey picked up elsewhere (a news article, for example) are dropped.
+   `.mil` or state or local `.us` page (`townoffoo.ny.us`, not any `.us` site). Links the survey picked up elsewhere (a news article, for example) are dropped.
 2. **Junk-channel gate.** Not `flagged_as_junk`, and not `is_government = false`, in
    `bronze.bronze_events_channels` (the loader applies the same gate again).
 3. **Name check.** A title that names another government is rejected (`title_names_other_government`). A channel
