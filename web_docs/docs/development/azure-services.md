@@ -42,6 +42,35 @@ Rules the Terraform sets:
   their own managed identities when they are added.
 - The subscription budget alert in `infra/azure/budget.tf` already covers these resources. There is no second budget.
 
+## Reading and writing meeting audio and crawl results (#3633)
+
+Code: `hosting.azure.blob_store`. One setting picks where every writer stores audio and crawl results:
+
+| Setting | Values | Default |
+|---|---|---|
+| `STORAGE_TARGET` | `azure`, `gdrive` (the owner's Google Drive through rclone, the old path), `local` | `azure` |
+| `AZURE_STORAGE_ACCOUNT` | the storage account | `stopennavprodeus001` |
+| `STORAGE_LOCAL_ROOT` | the folder for `local` | `data/storage` |
+| `STORAGE_GDRIVE_REMOTE` | the rclone remote for `gdrive` | `gdrive` |
+
+Sign-in is Entra ID (`DefaultAzureCredential`): `az login` on the owner's machine, the managed identity in Azure. No
+account keys or connection strings. The signed-in identity needs the "Storage Blob Data Contributor" role on the
+account.
+
+Paths, the same on every target:
+
+- **Audio:** `meeting-audio/<state>/<jurisdiction_id>/<YYYY-MM-DD>_<title> [<video_id>].opus`.
+  `python -m scrapers.youtube.download_meeting_audio` writes there by default. It uploads, checks the stored size,
+  and only then deletes the temp copy. On a mismatch it removes the blob and keeps the file. `--storage gdrive` keeps
+  the old Google Drive folders, and the older `--target` flag still works and wins when given.
+- **Crawl results:** `crawl-results/<job>/<YYYY-MM-DD>/<file>`. Upload any crawl output with
+  `python -m hosting.azure.blob_store put --job nightly-crawl logs/crawl_catalog_a_20261215.log` (the size is
+  checked; add `--storage local` or `gdrive` to override the setting).
+
+To read one back: `az storage blob download --account-name stopennavprodeus001 --auth-mode login -c meeting-audio
+-n <state>/<jurisdiction_id>/<file> -f <local file>`. To list: `az storage blob list --account-name
+stopennavprodeus001 --auth-mode login -c crawl-results --prefix nightly-crawl/ -o table`.
+
 ## What it costs
 
 Estimates from Azure list prices in East US, December 2026. Everything is billed to the Azure subscription (Real $
