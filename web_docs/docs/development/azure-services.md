@@ -43,18 +43,82 @@ unless the subscription's credit covers it).
 | Log Analytics, capped at 0.5 GB a day | up to about $35, usually far less |
 | Container Apps environment with no jobs | $0 |
 
-## Email: what the owner adds to DNS
+## DNS at GoDaddy: what the owner adds for email
 
-Email sends today from the Azure-managed domain (`…azurecomm.net`), for testing only. To send from
-`communityone.com`, add these records at the DNS host for communityone.com, then verify the domain in the Azure
-portal (Email Communication Service → Provision domains → communityone.com → Verify).
+**DNS stays at GoDaddy.** communityone.com is registered at GoDaddy and its DNS is there (nameservers
+`ns33.domaincontrol.com` and `ns34.domaincontrol.com`, checked 2026-12-14). Azure needs only a few records added
+there. Moving DNS to Cloudflare is **not** needed for Azure; it is an optional later step for bot protection
+([Cloudflare in front of the Space](../deployment/cloudflare.md)).
 
-| Type | Name | Value |
-| --- | --- | --- |
-| TXT | `@` | `ms-domain-verification=1e154fd3-bb44-4c8b-a15b-32b182ce7520` |
-| TXT (SPF) | `@` | add `include:spf.protection.outlook.com` to the existing SPF record; never add a second SPF record |
-| CNAME | `selector1-azurecomm-prod-net._domainkey` | `selector1-azurecomm-prod-net._domainkey.azurecomm.net` |
-| CNAME | `selector2-azurecomm-prod-net._domainkey` | `selector2-azurecomm-prod-net._domainkey.azurecomm.net` |
+Email sends today from the Azure-managed domain (`…azurecomm.net`), for testing only. To send the weekly paper and
+alerts from `communityone.com`, add the records below.
+
+### What is there today (2026-12-14)
+
+| Type | Name | Value | Used by |
+| --- | --- | --- | --- |
+| MX | `@` | `aspmx.l.google.com` and the `alt1`–`alt4` hosts | Google Workspace mail. Don't touch. |
+| TXT | `@` | `v=spf1 include:dc-aa8e722993._spfm.communityone.com ~all` | SPF. GoDaddy's include, which itself includes `_spf.google.com` |
+| TXT | `@` | `MS=…`, `google-site-verification=…`, `anthropic-domain-verification…` | Earlier verifications. Don't touch. |
+| CNAME | `www` | `hf.space` | The site (Hugging Face Space). Don't touch. |
+| — | `_dmarc` | none | No DMARC yet |
+| — | `google._domainkey` | none | Google Workspace DKIM not turned on yet |
+
+### Records to add or change
+
+| # | Type | Name (GoDaddy "Name") | Value | TTL |
+| --- | --- | --- | --- | --- |
+| 1 | TXT | `@` | `ms-domain-verification=1e154fd3-bb44-4c8b-a15b-32b182ce7520` | 1 hour |
+| 2 | TXT (**edit** the existing SPF) | `@` | `v=spf1 include:dc-aa8e722993._spfm.communityone.com include:spf.protection.outlook.com ~all` | 1 hour |
+| 3 | CNAME | `selector1-azurecomm-prod-net._domainkey` | `selector1-azurecomm-prod-net._domainkey.azurecomm.net` | 1 hour |
+| 4 | CNAME | `selector2-azurecomm-prod-net._domainkey` | `selector2-azurecomm-prod-net._domainkey.azurecomm.net` | 1 hour |
+| 5 | TXT | `_dmarc` | `v=DMARC1; p=none; rua=mailto:<a mailbox you read>` | 1 hour |
+
+- **Row 2 edits the record that is there.** A domain may have only one SPF record; a second `v=spf1` record breaks
+  SPF for every sender, Google Workspace included. Keep the GoDaddy include and add the Azure one before `~all`.
+- **Row 5, DMARC,** starts at `p=none`: it only reports, it never blocks mail. Gmail and Yahoo expect a DMARC record
+  from bulk senders. After a few weeks of clean reports, raise it to `p=quarantine`.
+- The values in rows 1, 3 and 4 come from Terraform: `terraform output email_custom_domain_verification_records` in
+  `infra/azure/services`. If the domain is ever re-created, read them again.
+
+### Click by click in GoDaddy
+
+1. Sign in at godaddy.com → **My Products** → next to communityone.com, **DNS** (or **Manage DNS**).
+2. **Add New Record** → Type **TXT**, Name `@`, Value from row 1, TTL 1 hour → **Save**.
+3. Find the TXT record whose value starts `v=spf1` → the pencil (**Edit**) → replace the value with row 2 → **Save**.
+   If GoDaddy shows an SPF "wizard" instead, choose to edit the record by hand.
+4. **Add New Record** → Type **CNAME**, Name from row 3, Value from row 3 → **Save**. Same again for row 4. If GoDaddy
+   adds `.communityone.com` to the name itself, enter only the part shown in the table.
+5. **Add New Record** → Type **TXT**, Name `_dmarc`, Value from row 5 → **Save**.
+
+### Check it worked (a few minutes to an hour)
+
+```bash
+dig +short TXT communityone.com @ns33.domaincontrol.com          # rows 1 and 2; exactly one v=spf1 line
+dig +short CNAME selector1-azurecomm-prod-net._domainkey.communityone.com @ns33.domaincontrol.com
+dig +short CNAME selector2-azurecomm-prod-net._domainkey.communityone.com @ns33.domaincontrol.com
+dig +short TXT _dmarc.communityone.com @ns33.domaincontrol.com
+```
+
+### Verify the domain in Azure
+
+Azure portal → **Email Communication Service** `ecs-opennav-prod-en8vh` → **Provision domains** →
+`communityone.com` → **Verify** for Domain, SPF, DKIM and DKIM2. Each turns to "Verified". Then the custom domain is
+linked to the Communication Service (a Terraform change: a second
+`azurerm_communication_service_email_domain_association` for `communityone.com`, added after verification because
+Azure refuses to link an unverified domain).
+
+### Google Workspace DKIM (separate, recommended)
+
+Google Workspace mail has no DKIM today. In Google Admin → **Apps → Google Workspace → Gmail → Authenticate email**,
+generate a key for communityone.com, add the TXT record Google shows (name `google._domainkey`) in GoDaddy the same
+way, then press **Start authentication** in Google Admin.
+
+### Undo
+
+Each record can be deleted in GoDaddy's DNS page (the bin icon). For the SPF, put the value back to
+`v=spf1 include:dc-aa8e722993._spfm.communityone.com ~all`. Mail through Google Workspace keeps working throughout,
+because its MX records are not touched.
 
 Bulk email follows CAN-SPAM (`AGENTS.md`): who it is from, why, a postal address, and a way to opt out.
 
