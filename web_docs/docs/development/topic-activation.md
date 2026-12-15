@@ -52,6 +52,27 @@ meetings, against 4% for homelessness. On December 7, 2026 the owner decided the
 when two different phrases match. The rule lives in `dbt_project/seeds/curated_topic_link_rule.csv`; any other
 curated topic can be given one the same way.
 
+On December 15, 2026 the owner added an eighth, as one button (#3770):
+
+- Entertainment (`entertainment`): ballparks, stadiums, arenas and sports complexes, pickleball courts, concerts and
+  festivals, event venues, public art, pools, recreation centers and library money. It is topic 100146. For or against
+  means for or against **spending public money**, asked as three questions: a ballpark, stadium, arena or sports complex
+  (`entertainment.q-sports-venue`), pickleball courts (`entertainment.q-pickleball`), and concerts, festivals or an event
+  venue (`entertainment.q-events`).
+
+It also needs two different phrases to count a meeting. In a sample of 5,201 transcripts from 2026, words that look right
+on their own were often something else, so they are left out: "ballpark" (a ballpark figure), "arena" (the public health
+arena), "concert" (it also matches "concerted effort" and "in concert with"), "public library" (where many meetings are
+held), and "library board" and "arts commission" (lists of appointments). With an almost identical list (it still had
+"public library"), 862 of the 5,201 counted.
+
+The Entertainment **topic** is the one button readers see. The Entertainment **group** (Topic groups, below) lists the
+separate topics it draws its phrases from, and those stay inactive.
+
+Entertainment has no readings yet, so its map shows where it came up, not who was for or against, until a paid read is
+approved. The ranking that picks which meetings to read first (`llm.claude.side_vote_score`) is fitted on past readings,
+so it leaves entertainment out until there are some.
+
 The reason: most topic maps and stories rest on readings that are thin or not yet validated. Showing five and
 auditing those first is safer than showing all of them.
 
@@ -97,7 +118,8 @@ databases.
    short note.
 2. Restart the API. It reads the file at start and keeps it in memory.
 
-No dbt rebuild is needed. If the file is missing, every curated topic counts as active and the API logs a warning, so
+For a topic that already has meetings linked, no dbt rebuild is needed. A new topic such as Entertainment needs the topic
+models rebuilt first, or its page is empty. If the file is missing, every curated topic counts as active and the API logs a warning, so
 nothing disappears by accident.
 
 The code is in `api/topic_registry.py`.

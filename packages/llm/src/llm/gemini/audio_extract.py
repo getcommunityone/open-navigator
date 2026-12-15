@@ -178,6 +178,7 @@ TIER1_TOPICS = (
     "traffic-safety",
     "access-to-health-care",
     "jobs-and-workforce",
+    "entertainment",
 )
 #: Every Tier 1 question, in order (#3346). Each is something people in our meetings take both sides on. Kept slugs are
 #: byte-identical to the earlier set so their stored reads stay valid; ``q-`` slugs are new. The slug prefix is not
@@ -280,6 +281,21 @@ PLANNED_SUBQUESTIONS: dict[str, list[tuple[str, str]]] = {
             "allow a warehouse, plant or other large industrial project (not a data center) at the proposed location",
         ),
     ],
+    # Entertainment (owner, 2026-12-15, #3770): for or against means for or against public money.
+    "entertainment": [
+        (
+            "entertainment.q-sports-venue",
+            "spend public money on a ballpark, stadium, arena or sports complex",
+        ),
+        (
+            "entertainment.q-pickleball",
+            "spend public money to build pickleball courts or convert other courts to pickleball",
+        ),
+        (
+            "entertainment.q-events",
+            "spend public money on concerts, festivals or an event venue such as an amphitheater",
+        ),
+    ],
 }
 
 #: slug -> (for_label, against_label): the two plain side names the page shows in place of For and Against (#3346).
@@ -307,6 +323,9 @@ SIDE_LABELS: dict[str, tuple[str, str]] = {
     "local-taxation.abatement": ("Supports the tax break", "Against the tax break"),
     "jobs-and-workforce.labor-standards": ("Require it", "Against requiring it"),
     "jobs-and-workforce.q-project-site": ("For building it here", "Against building it here"),
+    "entertainment.q-sports-venue": ("Spend the money", "Don't spend it"),
+    "entertainment.q-pickleball": ("Build the courts", "Don't build them"),
+    "entertainment.q-events": ("Spend the money", "Don't spend it"),
 }
 
 #: The sides rule both reading passes carry (#3346). One wording, so the two prompts cannot drift.
