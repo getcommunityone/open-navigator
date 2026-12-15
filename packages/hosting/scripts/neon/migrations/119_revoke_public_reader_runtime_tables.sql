@@ -1,0 +1,53 @@
+-- Migration 119: public_reader cannot read API runtime tables (#3588)
+--
+-- Migration 112 granted SELECT on every table in public, and default privileges
+-- so every later table created by this role is granted too. The API's accounts,
+-- follows and claims live in public as well, so the read-only agent role could
+-- read "user".email and who follows what.
+--
+-- This revokes SELECT on the tables defined in api/models.py, and revokes that
+-- default privilege. Existing serving grants stay. A relation publish_public_serving
+-- builds is granted there, one name at a time, so a new serving view is readable
+-- and a new runtime table is not.
+--
+-- Idempotent. Apply to the local warehouse and Neon dev only; never to production
+-- without the owner's explicit yes for that run.
+
+DO $$
+DECLARE
+    -- Keep this list aligned with api/models.py __tablename__ values.
+    runtime text[] := ARRAY[
+        'user',
+        'contact_oauth_state',
+        'contact_submission',
+        'social_follows',
+        'user_locations',
+        'user_lens_prefs',
+        'user_signal_prefs',
+        'proximity_alerts',
+        'job_application_link',
+        'person_claim',
+        'person_profile_edit'
+    ];
+    t text;
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'public_reader') THEN
+        RETURN;
+    END IF;
+
+    FOREACH t IN ARRAY runtime LOOP
+        IF to_regclass(format('public.%I', t)) IS NOT NULL THEN
+            EXECUTE format(
+                'REVOKE SELECT ON TABLE public.%I FROM public_reader',
+                t
+            );
+        END IF;
+    END LOOP;
+
+    -- Applies to the role running this migration, the same role migration 112
+    -- used for the blanket default grant.
+    EXECUTE
+        'ALTER DEFAULT PRIVILEGES IN SCHEMA public '
+        'REVOKE SELECT ON TABLES FROM public_reader';
+END
+$$;

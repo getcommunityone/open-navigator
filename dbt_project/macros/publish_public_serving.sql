@@ -731,6 +731,7 @@ where exists (select 1 from kept_org_ids k where k.master_org_id = g.grantor_mas
         {%- do run_query(idx) -%}
       {%- endfor -%}
       {%- do run_query("analyze public." ~ q) -%}
+      {%- do grant_public_reader_relation(name) -%}
       {%- if name in projections -%}{%- do redacted.append(name) -%}{%- else -%}{%- do created.append(name) -%}{%- endif -%}
     {%- else -%}
       {%- do skipped.append(name) -%}
@@ -776,6 +777,7 @@ $pub_view$;
         {%- endset -%}
         {%- do run_query(pub_sql) -%}
       {%- endif -%}
+      {%- do grant_public_reader_relation(name) -%}
       {%- if name in projections -%}{%- do redacted.append(name) -%}{%- else -%}{%- do created.append(name) -%}{%- endif -%}
     {%- else -%}
       {%- do skipped.append(name) -%}
