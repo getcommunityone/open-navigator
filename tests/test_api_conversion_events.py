@@ -44,6 +44,11 @@ class _Pool:
         return _Acquire(self.conn)
 
 
+@pytest.fixture(autouse=True)
+def _fresh_table_flag(monkeypatch):
+    monkeypatch.setattr(ce, "_table_ready", False)
+
+
 def _post(monkeypatch, conn, body: dict, headers: dict | None = None) -> httpx.Response:
     async def pool():
         return _Pool(conn)
@@ -262,3 +267,29 @@ def test_no_database_answers_503(monkeypatch):
             return await c.post("/api/conversion-events", json=FULL)
 
     assert asyncio.run(go()).status_code == 503
+
+
+def test_pool_that_cannot_connect_answers_503(monkeypatch):
+    async def pool():
+        raise OSError("connection refused")
+
+    monkeypatch.setattr(ce, "get_db_pool", pool)
+    app = FastAPI()
+    app.include_router(ce.router)
+
+    async def go():
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://t"
+        ) as c:
+            return await c.post("/api/conversion-events", json=FULL)
+
+    assert asyncio.run(go()).status_code == 503
+
+
+def test_table_is_created_once_per_process(monkeypatch):
+    conn = _Conn()
+    _post(monkeypatch, conn, FULL)
+    _post(monkeypatch, conn, FULL)
+    creates = [sql for sql, _ in conn.calls if "CREATE TABLE" in sql]
+    assert len(creates) == 1
+    assert len(_inserts(conn)) == 2

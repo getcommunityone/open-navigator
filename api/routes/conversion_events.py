@@ -52,12 +52,12 @@ EVENT_ATTRIBUTES = (
     "calendar",
 )
 
-_TOPIC_SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{0,79}$")
-_STATE_CODE = re.compile(r"^[A-Z]{2}$")
-#: ``<name-slug>_<Census GEOID>``, e.g. ``tuscaloosa_0177256``.
-_JURISDICTION_ID = re.compile(r"^[a-z0-9][a-z0-9_-]{0,119}$")
+_TOPIC_SLUG = re.compile(r"[a-z0-9][a-z0-9-]{0,59}")
+_STATE_CODE = re.compile(r"[A-Z]{2}")
+#: ``<name-slug>_<Census GEOID>``, e.g. ``tuscaloosa_0177256``: it must end in ``_`` and the GEOID digits.
+_JURISDICTION_ID = re.compile(r"[a-z0-9][a-z0-9_-]{0,80}_[0-9]{2,12}")
 #: A ``topic_upcoming_id`` (32 hex) or an ``event_meeting_id`` (digits), as ``GET .../calendar.ics`` takes.
-_MEETING_ID = re.compile(r"^(?:[0-9a-f]{32}|[1-9][0-9]{0,9})$")
+_MEETING_ID = re.compile(r"[0-9a-f]{32}|[1-9][0-9]{0,9}")
 
 CREATE_EVENT_TABLE_SQL = f"""
 CREATE TABLE IF NOT EXISTS {EVENT_TABLE} (
@@ -85,7 +85,7 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 def _check(pattern: re.Pattern[str], name: str, value: str | None) -> str | None:
     if value is None:
         return None
-    if not pattern.match(value):
+    if not pattern.fullmatch(value):
         raise ValueError(f"{name} is not a valid value")
     return value
 
@@ -98,7 +98,7 @@ class ConversionEventIn(BaseModel):
     action: Literal["letter", "call", "attend"]
     step: str = Field(..., max_length=40)
     surface: Literal["site", "mcp"]
-    topic_slug: str | None = Field(None, max_length=80)
+    topic_slug: str | None = Field(None, max_length=60)
     state_code: str | None = Field(None, max_length=2)
     jurisdiction_id: str | None = Field(None, max_length=120)
     meeting_id: str | None = Field(None, max_length=32)
@@ -136,6 +136,21 @@ class ConversionEventIn(BaseModel):
         return self
 
 
+_table_ready = False
+
+
+async def _ensure_event_table(conn) -> None:
+    """Create the table on the first write of this process only, not on every event."""
+    global _table_ready
+    if _table_ready:
+        return
+    try:
+        await conn.execute(CREATE_EVENT_TABLE_SQL)
+    except asyncpg.UniqueViolationError:
+        pass  # two first writes raced to create it; the other one won.
+    _table_ready = True
+
+
 def received_hour(now: datetime | None = None) -> datetime:
     """The receive time truncated to the hour (UTC), the only time kept besides the date."""
     now = now or datetime.now(timezone.utc)
@@ -169,14 +184,13 @@ async def record_conversion_event(event: ConversionEventIn) -> Response:
         span.add_event(f"conversion.{event.action}.{event.step}")
         try:
             pool = await get_db_pool()
+            async with pool.acquire() as conn:
+                await _ensure_event_table(conn)
+                await conn.execute(INSERT_EVENT_SQL, *event_row(event))
         except ValueError as e:
             raise HTTPException(
                 status_code=503, detail="Database not configured"
             ) from e
-        try:
-            async with pool.acquire() as conn:
-                await conn.execute(CREATE_EVENT_TABLE_SQL)
-                await conn.execute(INSERT_EVENT_SQL, *event_row(event))
         except (asyncpg.PostgresError, OSError) as e:
             logger.warning("conversion event not stored: {}", type(e).__name__)
             raise HTTPException(
