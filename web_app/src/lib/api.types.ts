@@ -8181,6 +8181,16 @@ export interface components {
              */
             speaker_role?: string | null;
             /**
+             * Speaker Stance
+             * @description #2457: that speaker's side on the record (data_center_public_comment.stance_bucket of the matched comment). Null with no attributed speaker, an unknown side, or matched comments that disagree.
+             */
+            speaker_stance?: ("for" | "against" | "question" | "neutral") | null;
+            /**
+             * Stance Evidence
+             * @description #2457: the speaker's own words that show the side, verbatim from the transcript (public_comment.stance_evidence, 25 words or fewer). Null whenever speaker_stance is null or the record has no such words; never paraphrased or generated.
+             */
+            stance_evidence?: string | null;
+            /**
              * Start Seconds
              * @description Seconds into the recording; null when untimed.
              */
@@ -11009,6 +11019,12 @@ export interface components {
         JurisdictionBodies: {
             /** Bodies */
             bodies: components["schemas"]["Body"][];
+            /** Governing Basis */
+            governing_basis?: string | null;
+            /** Governing Jurisdiction Id */
+            governing_jurisdiction_id?: string | null;
+            /** Governing Name */
+            governing_name?: string | null;
             /** Jurisdiction Id */
             jurisdiction_id: string;
             /** Jurisdiction Name */
@@ -15003,6 +15019,10 @@ export interface components {
             city?: string | null;
             /** Distance Miles */
             distance_miles?: number | null;
+            /** Faith Affiliation */
+            faith_affiliation?: string | null;
+            /** Is Faith Based */
+            is_faith_based?: boolean | null;
             /** Jurisdiction Id */
             jurisdiction_id?: string | null;
             /** Latitude */
@@ -18093,6 +18113,11 @@ export interface components {
         };
         /** TopicSummary */
         TopicSummary: {
+            /**
+             * Groups
+             * @default []
+             */
+            groups: string[];
             /**
              * Keywords
              * @default []

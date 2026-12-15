@@ -890,6 +890,17 @@ class DataCenterMeetingMention(BaseModel):
         "exists (never guessed), or when two different speakers match.",
     )
     speaker_role: str | None = Field(None, description="That speaker's role as recorded; null with no speaker.")
+    speaker_stance: Literal["for", "against", "question", "neutral"] | None = Field(
+        None,
+        description="#2457: that speaker's side on the record (data_center_public_comment.stance_bucket of the matched "
+        "comment). Null with no attributed speaker, an unknown side, or matched comments that disagree.",
+    )
+    stance_evidence: str | None = Field(
+        None,
+        description="#2457: the speaker's own words that show the side, verbatim from the transcript (public_comment."
+        "stance_evidence, 25 words or fewer). Null whenever speaker_stance is null or the record has no such words; "
+        "never paraphrased or generated.",
+    )
     ai_outcome: str | None = Field(
         None,
         description="AI reading (#1140, data_center_meeting_lean.dc_outcome) of what officials did with the item: "
@@ -1329,7 +1340,10 @@ _NORM_EVIDENCE = "lower(regexp_replace(regexp_replace(m.evidence, '</?mark>', ''
 MENTION_SPEAKER_SQL = (
     "SELECT m.data_center_meeting_mention_id, "
     "min(c.speaker_display_name) AS speaker_display_name, min(c.speaker_role) AS speaker_role, "
-    "count(DISTINCT c.speaker_id)::int AS speakers "
+    "count(DISTINCT c.speaker_id)::int AS speakers, "
+    "count(DISTINCT c.stance_bucket)::int AS stances, min(c.stance_bucket) AS stance_bucket, "
+    "(array_agg(c.quote ORDER BY length(c.quote) DESC, c.quote) FILTER (WHERE c.stance_bucket IS NOT NULL))[1] "
+    "AS stance_evidence "
     "FROM data_center_meeting_mention m "
     "JOIN data_center_public_comment c ON c.video_id = m.video_id "
     "WHERE m.data_center_meeting_mention_id = ANY($1::text[]) "
@@ -1339,7 +1353,9 @@ MENTION_SPEAKER_SQL = (
 )
 """Who said the quoted words (#1124), only where the record says so: a public comment from the same recording, with a
 name, whose whole verbatim quote (20+ characters) is inside the passage's excerpt. No timing guess, no fuzzy match.
-`speakers` counts people by speaker_id, never by the "First L." shown: John Smith and John Stevens are two (#3002)."""
+`speakers` counts people by speaker_id, never by the "First L." shown: John Smith and John Stevens are two (#3002).
+#2457: the matched comment's quote IS its stance_evidence (data_center_public_comment.quote), so the speaker's side and the
+words that show it come from the same row; `stances` > 1 (the one speaker's matched comments disagree) serves neither."""
 
 MENTION_INTRO_SPEAKER_SQL = (
     "SELECT s.data_center_meeting_mention_id, s.speaker_kind, s.speaker_display_name, s.speaker_role "
@@ -1363,6 +1379,21 @@ def first_l(name: str | None) -> str | None:
     parts = n.split(" ")
     last = next((ch for ch in parts[-1] if ch.isalpha()), None)
     return f"{parts[0]} {last.upper()}." if last else parts[0]
+
+
+_SPEAKER_STANCES = frozenset({"for", "against", "question", "neutral"})
+
+
+def speaker_stance_fields(sp: dict[str, Any]) -> tuple[str | None, str | None]:
+    """The attributed speaker's side and the verbatim words showing it (#2457), or (None, None).
+
+    Served only when the matched comments carry exactly one known side and a non-blank quote: the record's own words,
+    never a made-up reason. A side without words is still served; words without a side are not."""
+    stance = sp.get("stance_bucket")
+    if int(sp.get("stances") or 0) != 1 or stance not in _SPEAKER_STANCES:
+        return None, None
+    words = " ".join(str(sp.get("stance_evidence") or "").split()) or None
+    return stance, words
 
 
 async def _mention_extras(conn: Any, rows: list[dict[str, Any]]) -> None:
@@ -1406,6 +1437,7 @@ async def _mention_extras(conn: Any, rows: list[dict[str, Any]]) -> None:
         if sp:
             r["speaker_display_name"] = first_l(sp.get("speaker_display_name"))
             r["speaker_role"] = (sp.get("speaker_role") or None) if r["speaker_display_name"] else None
+            r["speaker_stance"], r["stance_evidence"] = speaker_stance_fields(sp)
             continue
         intro = intro_speakers.get(str(r["data_center_meeting_mention_id"]))
         if intro:

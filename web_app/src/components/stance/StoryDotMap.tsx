@@ -47,6 +47,9 @@ export interface MapPassage {
   /** "First L." and role, only when the record attributes the quoted words to a person (#1124). */
   speaker_display_name?: string | null
   speaker_role?: string | null
+  /** #2457: that speaker's side and their own words showing it, only when the record attributes the quote. */
+  speaker_stance?: Stance | null
+  stance_evidence?: string | null
   /** Jev's reading of the public at that meeting (data_center_meeting_lean, #1230): the card's stance line. */
   ai_public_lean?: string | null
   /** #1136: where the public didn't comment, what officials did (data_center_meeting_lean.official_action). */
@@ -308,6 +311,8 @@ export default function StoryDotMap({ byState, totalMeetings, stance, scopeState
           url={passage ? passage.jump_url ?? passage.video_url : null}
           speakerName={passage?.speaker_display_name ?? null}
           role={passage?.speaker_role ?? null}
+          side={passage?.speaker_stance ?? null}
+          stanceEvidence={passage?.stance_evidence ?? null}
         >
           {/* The same action as a click on the state (#1277). */}
           <button type="button" className="map-hover-open" onClick={() => pick(hover)}>
