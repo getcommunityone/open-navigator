@@ -138,7 +138,10 @@ Built in [#451](https://github.com/getcommunityone/open-navigator/issues/451), i
   (`python -m llm.gemini.batch_backlog collect`) writes one trace per collected result, with the result's model,
   tokens and the save step; the call itself ran on Google's side.
 - **Jev screening** happens before a video is picked (`--skip-jev-below`, `--skip-jev-meeting-below`), so a skipped
-  video has no trace. The trace of an analyzed meeting records whether a Jev gate was on (`jev_gate`).
+  video has no trace. The trace of an analyzed meeting records whether a Jev gate was on (`jev_gate`) and
+  `jev_decision`: `kept` (the gate was on and let it through) or `not_screened`.
+- **Outcome** on the root span: `analyzed`, `no_transcript` or `transcript_only`. A `--transcript-only` run writes no
+  analysis meta file, so its trace id isn't stored anywhere but the store.
 - **The trace ID goes into the analysis's meta file** as `mlflow_trace_id`, so any analysis leads back to its run.
 - **Where traces go:** MLflow's own `MLFLOW_TRACKING_URI` (for example `sqlite:///mlflow.db`, `file:./mlruns`, or
   `databricks`). Nothing in our code sets it.

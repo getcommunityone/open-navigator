@@ -1542,15 +1542,18 @@ def process_one_video(
     #451: one MLflow trace per meeting (``llm.tracing``), with spans for the transcript load, the model call and the
     save; its id goes into the meta file as ``mlflow_trace_id``. A no-op when tracing is off.
     """
+    jev_gate = (
+        getattr(args, "skip_jev_below", None) is not None or getattr(args, "skip_jev_meeting_below", None) is not None
+    )
     with meeting_trace(
         video.video_id.strip(),
         stage="part1",
         jurisdiction_id=video.jurisdiction_id,
         transcript_only=bool(args.transcript_only),
-        jev_gate=(
-            getattr(args, "skip_jev_below", None) is not None
-            or getattr(args, "skip_jev_meeting_below", None) is not None
-        ),
+        jev_gate=jev_gate,
+        # The Jev screen runs before a video is picked: a video it skips never reaches here, so a traced video with
+        # the gate on was kept by it. With the gate off the screen wasn't used.
+        jev_decision="kept" if jev_gate else "not_screened",
     ) as trace:
         return _process_one_video_traced(
             video, args, speaker_hints=speaker_hints, known=known, api_key=api_key, trace=trace
@@ -1607,6 +1610,7 @@ def _process_one_video_traced(
         transcript_meta["formatted_transcript"] = transcript_block
         path.write_text(json.dumps(transcript_meta, indent=2) + "\n", encoding="utf-8")
         logger.info("Wrote transcript {}", path)
+        trace.set(outcome="transcript_only")
         return path
 
     logger.info("Calling {} ({})", model, "AI Studio API")

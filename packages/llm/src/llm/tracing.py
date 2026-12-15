@@ -130,7 +130,9 @@ class _Span:
             logger.debug("trace attribute skipped: {}", exc)
 
     def set_text(self, key: str, text: str | None) -> None:
-        """Record a text's size, and the text itself only when the run opted in (``LLM_TRACE_TEXT=1``)."""
+        """Record a text's size, and the text itself only when the run opted in (``LLM_TRACE_TEXT=1``).
+
+        The opted-in text is recorded whole, not cut to the 200 characters :func:`safe_attributes` allows."""
         if self._span is None:
             return
         size = len(text or "")
