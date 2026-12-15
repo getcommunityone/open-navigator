@@ -484,3 +484,15 @@ def test_release_is_a_cli_command():
     with pytest.raises(SystemExit) as e:
         ae.main(["release", "--help"])
     assert e.value.code == 0
+
+
+def test_releasing_an_overrun_keeps_the_rate_block_when_input_was_over_too(env, tmp_path):
+    assert _submit(tmp_path, 5.0, meetings=[MEETINGS[1]]) == 0
+    job = _job(tmp_path)
+    env.results = _overrun_line("vidB:0", video=45).encode()  # over its input reservation and its output cap
+    assert ab.run_collect(argparse.Namespace(job=job)) == 5
+    assert ab.over_worst_case_jobs() == [job]
+    assert _release(job, "vidB:0") == 0
+    assert ab.output_overrun_jobs() == {}
+    assert ab.over_worst_case_jobs() == [job]  # the overrun is cleared, the too-low token rate is not
+    assert _submit(tmp_path, 5.0, meetings=[MEETINGS[0]]) == 5

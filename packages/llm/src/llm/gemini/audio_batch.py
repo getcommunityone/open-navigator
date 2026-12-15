@@ -161,8 +161,16 @@ def _is_over(outcome: str) -> bool:
 OUTPUT_OVERRUN = "blocked_output_overrun"
 
 
+RELEASED_OVERRUN = "released_output_overrun"
+
+
 def _is_overrun(outcome: str) -> bool:
     return outcome.startswith(OUTPUT_OVERRUN)
+
+
+def _was_overrun(outcome: str) -> bool:
+    """An overrun, held or released: either way its observed input rate still counts for the rate block."""
+    return _is_overrun(outcome) or outcome == RELEASED_OVERRUN
 
 
 def _is_no_usage(outcome: str) -> bool:
@@ -189,7 +197,8 @@ def over_worst_case_requirements() -> dict[str, float]:
         sent_at = float(m.get("video_tokens_per_second", 0))
         observed = float(m.get("observed_rate") or 0)
         # an output overrun also read more input than reserved when the observed rate passed the one it was sent at
-        over = any(_is_over(v) for v in outcomes) or (any(_is_overrun(v) for v in outcomes) and observed > sent_at)
+        # (release clears only the overrun, never that rate requirement)
+        over = any(_is_over(v) for v in outcomes) or (any(_was_overrun(v) for v in outcomes) and observed > sent_at)
         if not over:
             continue
         if observed > sent_at:
@@ -694,8 +703,21 @@ def run_release(ns: argparse.Namespace) -> int:
         logger.info("Job {}: {} slice(s) would be released; check the Google console, then run again without --dry-run",
                     ns.job, len(rows))
         return 0
+    if not manifest.get("job_name"):
+        logger.warning(
+            "Job {} has no job name: release only after the Google console shows the job audio-pass1-{} ended "
+            "(or was never created)", ns.job, ns.job,
+        )
     log: list[dict[str, Any]] = list(manifest.get("release_log") or [])
     now = datetime.now(UTC).isoformat(timespec="seconds")
+    for row in rows:
+        if row["output_overrun"]:
+            results[row["key"]] = RELEASED_OVERRUN
+        log.append({"key": row["key"], "released_at": now, "reason": row["reason"]})
+    manifest["results"] = results
+    manifest["release_log"] = log
+    # the log is written before any reservation is settled: a crash in between leaves reservations counted, never lost
+    path.write_text(json.dumps(manifest, indent=1))
     for row in rows:
         info = manifest["slices"][row["key"]]
         if row["reservation_kept"]:
@@ -704,11 +726,5 @@ def run_release(ns: argparse.Namespace) -> int:
                 ae.PendingRequests.load(pending).settled()
             except (OSError, ValueError, AttributeError):
                 pending.unlink(missing_ok=True)
-        if row["output_overrun"]:
-            results[row["key"]] = "released_output_overrun"
-        log.append({"key": row["key"], "released_at": now, "reason": row["reason"]})
-    manifest["results"] = results
-    manifest["release_log"] = log
-    path.write_text(json.dumps(manifest, indent=1))
     logger.success("Job {}: released {} slice(s)", ns.job, len(rows))
     return 0
