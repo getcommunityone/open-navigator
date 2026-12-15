@@ -148,6 +148,23 @@ seeds:
       - name: domain
         description: "FQDN to exclude, e.g. wilcoxcountyal.gov"
 
+  - name: jurisdiction_website_pair_denylist
+    description: >
+      One row per (jurisdiction, hostname) pair that is wrong for that place only, e.g. a neighbouring
+      town's site stored on a village's league directory row or Wikipedia infobox (#3656). The row is
+      removed from int_jurisdiction_websites for that jurisdiction_id from every source, matched on
+      domain_name or on the host of website_url; other places keep the hostname. List the bare and
+      www. hosts separately.
+    columns:
+      - name: jurisdiction_id
+        description: "int_jurisdictions.jurisdiction_id the hostname must not be served for"
+        tests: [not_null]
+      - name: domain
+        description: "Lowercase hostname, no scheme"
+        tests: [not_null]
+      - name: reason
+        description: "Why the hostname is wrong for this place, with the issue number"
+
   - name: topic_organization_rule
     description: >
       How each curated topic is tied to nonprofits (#1345), keyed by topic_query_id (the topic slug). rule_type is
