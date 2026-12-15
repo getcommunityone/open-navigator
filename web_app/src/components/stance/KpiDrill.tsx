@@ -218,10 +218,10 @@ function AgendaRow({ a }: { a: DrillAgendaItem }) {
         {place(a.jurisdiction_name, a.state_code)}
         {a.doc_date ? ` · ${a.doc_date}` : ' · date not on the agenda'}
         {a.is_upcoming ? ' · upcoming' : ''}
-        {a.document_url && (
+        {webHref(a.document_url) && (
           <>
             {' · '}
-            <a href={a.document_url} target="_blank" rel="noopener noreferrer">
+            <a href={webHref(a.document_url)} target="_blank" rel="noopener noreferrer">
               Open the agenda
             </a>
           </>
@@ -230,6 +230,9 @@ function AgendaRow({ a }: { a: DrillAgendaItem }) {
     </li>
   )
 }
+
+/** An outside source link only when it is http(s): a served URL with any other scheme stays plain text. */
+const webHref = (u?: string | null) => (u && /^https?:\/\//i.test(u) ? u : undefined)
 
 const headcount = (lo?: number | null, hi?: number | null) =>
   lo == null && hi == null ? null : lo != null && hi != null && lo !== hi ? `${fmt(lo)}–${fmt(hi)} jobs` : `${fmt((lo ?? hi) as number)} jobs`
@@ -272,8 +275,8 @@ function SiteRow({ s }: { s: DrillSite }) {
         {s.owner || s.operator ? ` · ${s.owner ?? s.operator}` : ''}
         {where ? ` · ${where}` : ''}
         {' · '}
-        {s.source_url ? (
-          <a href={s.source_url} target="_blank" rel="noopener noreferrer">
+        {webHref(s.source_url) ? (
+          <a href={webHref(s.source_url)} target="_blank" rel="noopener noreferrer">
             {s.source_name}
           </a>
         ) : (
@@ -296,9 +299,15 @@ function ProjectRow({ p }: { p: DrillProject }) {
         {p.status ? ` · ${p.status.replace(/_/g, ' ')}` : ''}
         {p.announced_on ? ` · announced ${p.announced_on}` : ''}
         {' · '}
-        <a href={p.source_url} target="_blank" rel="noopener noreferrer">
-          {p.project_source === 'epoch' ? 'Epoch AI' : 'Source'}
-        </a>
+        {webHref(p.source_url) ? (
+          <a href={webHref(p.source_url)} target="_blank" rel="noopener noreferrer">
+            {p.project_source === 'epoch' ? 'Epoch AI' : 'Source'}
+          </a>
+        ) : p.project_source === 'epoch' ? (
+          'Epoch AI'
+        ) : (
+          p.source_kind
+        )}
       </p>
     </li>
   )
