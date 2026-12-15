@@ -21,9 +21,12 @@ SQL/geo logic in the Python loader). This model ties each event to:
   #3232: the place lookup is keyed on the name only and prefers a municipality, so
   a meeting LocalView types `county` came out as the same-named city (Jackson County,
   AL as the city of Jackson). A county-typed event whose `st_fips` is a 5-digit
-  county GEOID we hold resolves to that county first. A county-typed event whose
-  `st_fips` is a 7-digit place code keeps the place match: LocalView's own code
-  names the town there (Hope Mills, NC; Matthews, NC), so its type is the doubtful part.
+  county GEOID we hold resolves to that county first.
+  #3337: a county-typed event whose `st_fips` is a 7-digit place code sometimes still
+  belongs to a county (the town is the county seat or channel host, e.g. Kootenai ID,
+  Freedom OK -> Alfalfa County, Clearlake CA -> Lake County). Reviewed places live in
+  `localview_county_override` and resolve to that county ahead of the place match;
+  other 7-digit place codes keep the place match (Hope Mills NC, Matthews NC).
 */
 
 WITH geo AS (
@@ -70,6 +73,22 @@ county_typed AS (
        AND j.jurisdiction_type = 'county'
     WHERE e.jurisdiction_type = 'county'
       AND length(e.st_fips) = 5
+),
+
+county_override AS (
+    -- #3337: reviewed LocalView (state_code, jurisdiction_name) -> county GEOID
+    -- overrides for county-typed events carrying a 7-digit place code.
+    -- Joined on geoid alone (not e.state_code) so cross-state misfilings
+    -- (e.g. TX Lake City -> IA Sac County) resolve to the true county.
+    SELECT
+        ov.state_code,
+        ov.jurisdiction_name,
+        j.jurisdiction_id,
+        j.geoid
+    FROM {{ ref('localview_county_override') }} ov
+    JOIN {{ ref('int_jurisdictions') }} j
+        ON j.geoid             = ov.county_geoid
+       AND j.jurisdiction_type = 'county'
 )
 
 SELECT
@@ -85,9 +104,12 @@ SELECT
     e.video_url,
     COALESCE(m.channel_id, y.channel_id) AS channel_id,
     e.channel_type,
-    COALESCE(ct.jurisdiction_id, gr.jurisdiction_id) AS jurisdiction_id,
-    COALESCE(ct.geoid, gr.geoid)                     AS jurisdiction_geoid,
-    CASE WHEN ct.event_id IS NOT NULL THEN 'county' ELSE gr.matched_type END AS jurisdiction_match_type,
+    COALESCE(ct.jurisdiction_id, cov.jurisdiction_id, gr.jurisdiction_id) AS jurisdiction_id,
+    COALESCE(ct.geoid, cov.geoid, gr.geoid)                               AS jurisdiction_geoid,
+    CASE
+        WHEN ct.event_id IS NOT NULL OR cov.jurisdiction_id IS NOT NULL THEN 'county'
+        ELSE gr.matched_type
+    END AS jurisdiction_match_type,
     -- Video metrics (carried from bronze for the event mart). The parquet has
     -- a handful of non-finite floats (NaN/Inf) — null them so bigint casts
     -- downstream don't overflow.
@@ -105,6 +127,11 @@ LEFT JOIN {{ source('bronze', 'bronze_event_youtube') }} y
     ON e.datasource_id = y.video_id
 LEFT JOIN county_typed ct
     ON ct.event_id = e.event_id
+LEFT JOIN county_override cov
+    ON cov.state_code        = e.state_code
+   AND cov.jurisdiction_name = e.jurisdiction_name
+   AND e.jurisdiction_type   = 'county'
+   AND length(e.st_fips)     = 7
 LEFT JOIN geo_resolved gr
     ON gr.state_code     = e.state_code
    AND gr.place_name_raw = e.jurisdiction_name
