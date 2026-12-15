@@ -16,11 +16,13 @@ variable "billing_scope_id" {
       EA : /providers/Microsoft.Billing/billingAccounts/{ba}/enrollmentAccounts/{ea}
       MPA: /providers/Microsoft.Billing/billingAccounts/{ba}/customers/{customer}
     NOTE: Pay-As-You-Go subscriptions cannot be created via Terraform (no billing API).
+    Only needed when the subscriptions map has entries; it is empty today, so leave it unset (#3604).
   EOT
   type        = string
+  default     = null
 
   validation {
-    condition     = startswith(var.billing_scope_id, "/providers/Microsoft.Billing/billingAccounts/")
+    condition     = var.billing_scope_id == null ? true : startswith(var.billing_scope_id, "/providers/Microsoft.Billing/billingAccounts/")
     error_message = "billing_scope_id must start with /providers/Microsoft.Billing/billingAccounts/."
   }
 }
@@ -86,9 +88,8 @@ variable "databricks_workspace" {
   description = <<-EOT
     Optional Azure Databricks workspace + its resource group, created in the provider's
     default subscription (ARM_SUBSCRIPTION_ID = opennav-prod). null disables it.
-    NOTE: the live workspace is currently on the 14-day TRIAL sku and managed manually;
-    activate this to provision a permanent workspace, or to import the existing one
-    after upgrading off trial.
+    The live Premium workspace dbw-opennav-prod-eastus-001 is set in subscriptions.auto.tfvars
+    and was imported into this state (#3604).
   EOT
   type = object({
     name                        = string

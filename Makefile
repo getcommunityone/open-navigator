@@ -1,4 +1,4 @@
-.PHONY: help install install-web_app install-docs build-web_app build-docs clean test run dev dev-web_app dev-docs start-all stop-all dev-full docker-up docker-down deploy-databricks grants-refresh setup-backup-drive backup-preflight backup backup-public backup-neon restore restore-public restore-neon azure-init azure-plan azure-apply azure-fmt
+.PHONY: help install install-web_app install-docs build-web_app build-docs clean test run dev dev-web_app dev-docs start-all stop-all dev-full docker-up docker-down deploy-databricks grants-refresh setup-backup-drive backup-preflight backup backup-public backup-neon restore restore-public restore-neon azure-init azure-plan azure-apply azure-fmt deploy-infra-plan deploy-infra deploy-bundles deploy-all
 
 # Azure subscriptions Terraform (infra/azure). Creds load from infra/azure/.env (ARM_*),
 # never committed. Override dir with AZURE_TF_DIR if needed.
@@ -78,6 +78,33 @@ azure-plan:
 
 azure-apply:
 	$(call _azure_tf,apply)
+
+# --- Deploy everything (#3604) -------------------------------------------------------
+# One Terraform root (infra/azure) holds all Azure infrastructure: the budget, the Databricks
+# workspace and the launch services. Signs in as your Azure CLI user (`az login`); no .env needed.
+# The Databricks apps and jobs are bundles under apps/; BUNDLES lists the ones we run today.
+BUNDLES ?= agent-analysis-sync
+BUNDLE_TARGET ?=
+DATABRICKS_PROFILE ?= opennav-prod
+define _azure_cli_tf
+	@command -v terraform >/dev/null 2>&1 || { echo "terraform not installed"; exit 1; }
+	@cd infra/azure && export ARM_SUBSCRIPTION_ID=$$(az account show --query id -o tsv) && \
+		terraform init -input=false >/dev/null && terraform $(1)
+endef
+
+deploy-infra-plan:
+	$(call _azure_cli_tf,plan -input=false)
+
+deploy-infra:
+	$(call _azure_cli_tf,apply -input=false)
+
+deploy-bundles:
+	@for b in $(BUNDLES); do \
+		echo "Deploying bundle $$b"; \
+		(cd apps/$$b && databricks bundle deploy -p $(DATABRICKS_PROFILE) $(if $(BUNDLE_TARGET),-t $(BUNDLE_TARGET),)) || exit 1; \
+	done
+
+deploy-all: deploy-infra deploy-bundles
 
 install:
 	@echo "📦 Creating virtual environment and installing dependencies..."
