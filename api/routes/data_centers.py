@@ -1397,7 +1397,8 @@ def speaker_stance_fields(sp: dict[str, Any]) -> tuple[str | None, str | None]:
 
 
 async def _mention_extras(conn: Any, rows: list[dict[str, Any]]) -> None:
-    """Add meeting_summary, meeting_url, speaker_display_name and speaker_role to each row in place (#1124).
+    """Add meeting_summary, meeting_url, speaker_display_name and speaker_role (#1124), and speaker_stance and
+    stance_evidence (#2457), to each row in place.
 
     Each lookup is optional: a serving copy without event_meeting or data_center_public_comment (or a column) leaves
     the fields null, and the passages are still served."""
