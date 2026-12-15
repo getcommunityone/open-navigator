@@ -1844,6 +1844,10 @@ def _transcribe(ns: argparse.Namespace, media: dict[str, Any]) -> int:
     }
     if audio is not None:
         ns.result["media_url"] = ns.media_url  # the recording it was read from (#3217)
+    from llm.gemini.openpublica_audio import diarization_route
+
+    # youtube_url, archive_audio, or None for a recording the route table doesn't name (#3118, #3119)
+    ns.result["diarization_route"] = diarization_route(getattr(ns, "media_url", None))
     (out_dir / f"transcribe-{stamp}.json").write_text(json.dumps(ns.result, indent=1))
     print(json.dumps(ns.result, indent=1))
     return 0 if stopped_at is None and over_worst_at is None else 4
@@ -3407,9 +3411,15 @@ def main(argv: list[str] | None = None) -> int:
     t.add_argument("--roster", nargs="*")
     t.add_argument("--key", default="GEMINI_API_KEY_1")
     t.add_argument("--cap-usd", type=float, required=True)
-    t.add_argument(
+    media = t.add_mutually_exclusive_group()
+    media.add_argument(
         "--media-url",
         help="an OpenPublica recording (archive.org) to download and send as audio, for a video id with no YouTube copy (#3217)",
+    )
+    media.add_argument(
+        "--archive-item",
+        help="an archive.org identifier: its file list is read from archive.org/metadata/<id> and its smallest audio "
+        "derivative is sent, the archive_audio route (#3119)",
     )
     t.add_argument("--fallback-url", help="the government's own recording, read only when archive.org has no copy")
     t.add_argument(
@@ -3576,6 +3586,13 @@ def main(argv: list[str] | None = None) -> int:
     if ns.cmd == "smoke":
         return run_smoke(ns)
     if ns.cmd == "transcribe":
+        if getattr(ns, "archive_item", None):
+            from llm.gemini.openpublica_audio import archive_item_url
+
+            try:
+                ns.media_url = archive_item_url(ns.archive_item)
+            except ValueError as err:
+                ap.error(str(err))
         return run_transcribe(ns)
     return 2
 
