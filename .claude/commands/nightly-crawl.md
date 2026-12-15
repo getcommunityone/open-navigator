@@ -315,6 +315,17 @@ mentions, comments, recorded meetings, votes) were refreshed only by hand. Build
 served models themselves, in dependency order, after the steps above have refreshed their parents. The Jev rules still
 hold (#1956): their `guard_no_shrink` post-hook rolls back a rebuild that loses more than 20% of rows.
 
+First rebuild the recorded-meeting catalog by name (#2848). `int_recorded_meeting` isn't a served model, and the
+rebuild selector above doesn't reach it, but `recorded_meeting_year` (the share denominator) and `meeting_source_map`
+read it: if it is skipped, tonight's shares count yesterday's meetings. A failure here is handled like the rebuild
+above: stop before publishing.
+
+```bash
+(cd dbt_project && .venv_dbt/bin/dbt build --select int_recorded_meeting)
+```
+
+Then build the served models and check them:
+
 ```bash
 cd dbt_project && .venv_dbt/bin/dbt build --select tag:serving
 cd .. && .venv/bin/python -m hosting.serving_build_check --target-dir dbt_project/target
