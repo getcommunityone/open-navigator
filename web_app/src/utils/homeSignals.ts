@@ -23,7 +23,13 @@ export function ballotCardLine(d: TopicBallotMeasuresResponse | undefined, subje
 const DATE = new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
 
 /** The newest story's publisher and date. `total` is the API's real count before its limit, not the list length. */
+/** #2674: news isn't tagged for this topic anywhere yet, so its 0 is not a real "no news". */
+export function newsNotTracked(d: NewsResponse | undefined): boolean {
+  return !!d && d.total <= 0 && d.topic_tracked === false
+}
+
 export function newsCardLine(d: NewsResponse | undefined, subject: string, label: string): string {
+  if (newsNotTracked(d)) return 'Not tracked for this topic yet.'
   if (!d || d.total <= 0) return `No news stories on ${subject} for ${label} yet.`
   const dated = d.items.filter((i) => i.story_at).sort((a, b) => (b.story_at as string).localeCompare(a.story_at as string))
   const newest = dated[0] ?? d.items[0]
