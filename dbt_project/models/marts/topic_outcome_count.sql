@@ -14,7 +14,7 @@
     Precomputed national and per-state counts for GET /api/topics/{topic}/outcomes (#3533).
 
     Grain: one row per (topic_id, state_code, step, label), with state_code NULL for national.
-    Surrogate PK `topic_outcome_count_id = md5(topic_id || '|' || coalesce(state_code, 'US') || '|' || step || '|' || label)`
+    Surrogate PK `topic_outcome_count_id = md5(topic_id || '|' || coalesce(state_code, '') || '|' || step || '|' || label)`
     because Postgres primary keys cannot include nullable columns.
 
     Steps and labels:
@@ -299,7 +299,7 @@ combined as (
 )
 
 select
-    md5(topic_id::text || '|' || coalesce(state_code, 'US') || '|' || step || '|' || label)::text as topic_outcome_count_id,
+    md5(topic_id::text || '|' || coalesce(state_code, '') || '|' || step || '|' || label)::text as topic_outcome_count_id,
     topic_id::integer as topic_id,
     state_code::char(2) as state_code,
     step::text as step,

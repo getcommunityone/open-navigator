@@ -26,7 +26,7 @@ schema:
     name: topic_outcome_count_id
     logicalType: string
     physicalType: text
-    description: md5(topic_id|coalesce(state_code,'US')|step|label). Primary key.
+    description: md5(topic_id|coalesce(state_code,'')|step|label). Primary key.
     required: true
     unique: true
     primaryKey: true

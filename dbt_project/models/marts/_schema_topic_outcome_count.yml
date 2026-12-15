@@ -21,7 +21,7 @@ models:
         to_columns: [topic_id]
     columns:
       - name: topic_outcome_count_id
-        description: "md5(topic_id|coalesce(state_code,'US')|step|label). Primary key."
+        description: "md5(topic_id|coalesce(state_code,'')|step|label). Primary key."
         data_type: text
         constraints:
           - type: not_null

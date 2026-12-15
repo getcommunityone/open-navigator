@@ -12,7 +12,8 @@ sidebar_label: Topic outcome counts
 `gold.topic_outcome_count` (published as `public.topic_outcome_count` via `publish_public_serving`) precomputes every national and per-state count and coverage flag into one small indexed table (~18.6k rows, built in ~13 s).
 
 - **Grain:** one row per `(topic_id, state_code, step, label)` where `n > 0`; `state_code` is `NULL` for national totals and a 2-letter US state code for state totals.
-- **Primary key:** `topic_outcome_count_id` (`md5(topic_id::text || '|' || coalesce(state_code, 'US') || '|' || step || '|' || label)`), because Postgres primary key columns cannot be `NULL`.
+- **Primary key:** `topic_outcome_count_id` (`md5(topic_id::text || '|' || coalesce(state_code, '') || '|' || step || '|' || label)`), because Postgres primary key columns cannot be `NULL`.
+- **Freshness:** `upcoming` (`item_date >= current_date`) and `pending_bills` (`year >= current_year - 1`) reflect `loaded_at`, so freshness tracks daily dbt rebuilds.
 - **Foreign key:** `topic_id -> civicsearch_topic(topic_id)`.
 - **Index:** btree on `(topic_id, state_code)`.
 
