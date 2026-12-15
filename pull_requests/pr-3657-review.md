@@ -5,7 +5,7 @@ title: "perf(api): push cache version via POST /api/admin/cache-version after pu
 author: jcbowyer
 reviewed_at: 2026-12-15
 reviewer: github-actions
-head_sha: 6d32aba28d3ab7ad0f5ad6d08e50e5a99c5822ac
+head_sha: 167ae588f718ef524171c2a6467d1538afc34297
 verdict: approve
 ---
 
@@ -24,12 +24,13 @@ Automated review (#648) for PR #3657 on `perf/3551-push-cache-version`. Heuristi
 - `packages/core-lib/src/core_lib/http/response_cache.py`
 - `packages/hosting/src/hosting/neon/sync_public_to_neon.py`
 - `packages/hosting/src/hosting/warm_api.py`
+- `pull_requests/pr-3657-review.md`
 - `tests/test_cache_version_admin_3551.py`
 - `web_docs/docs/development/api-warm-up.md`
 
 ## CI Status
 
-See the PR checks on `6d32aba28d3a`.
+See the PR checks on `167ae588f718`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
