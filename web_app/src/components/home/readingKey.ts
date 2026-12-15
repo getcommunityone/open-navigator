@@ -256,7 +256,7 @@ export interface SideWords {
   for: string
   against: string
 }
-const RESTRICT_NOTE = ' (teal is always the side that protects residents)'
+const RESTRICT_NOTE = ' (green is always the side that protects residents)'
 /** Teal first (#2465): "for" is teal, except on a restrict question, where "against" is. */
 const tealFirst = <T,>(against: T, forItem: T, restrict: boolean): T[] => (restrict ? [against, forItem] : [forItem, against])
 
@@ -268,7 +268,7 @@ export function questionCaption(question?: string | null, restrict = false): str
   const q = question?.trim()
   if (!q) return null
   const Q = `${q.charAt(0).toUpperCase()}${q.slice(1)}`
-  return restrict ? `Teal = against, red = for: ${Q} (teal is always the side that protects residents)` : `Teal = for, red = against: ${Q}`
+  return restrict ? `Green = against, red = for: ${Q} (green is always the side that protects residents)` : `Green = for, red = against: ${Q}`
 }
 
 export function topicReadingKey(opts: { notChecked?: boolean; divergence?: TopicNeutral | null; neutral?: TopicNeutral; question?: string | null; restrict?: boolean; colourWords?: ColourWords | null; sideWords?: SideWords | null } = {}): LegendItem[] {

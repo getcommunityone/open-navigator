@@ -49,7 +49,7 @@ schema:
     name: proposition_slug
     logicalType: string
     physicalType: text
-    description: The sub-question slug, the key meeting_reading_side and topic_place_reading use.
+    description: The sub-question slug, the key meeting_reading_side and topic_place_reading use. Unique on its own, so topic_question_reason can declare a foreign key to it (#3566).
     required: true
     unique: true
     primaryKey: true

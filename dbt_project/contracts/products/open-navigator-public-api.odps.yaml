@@ -735,6 +735,21 @@ outputPorts:
   contractId: open-navigator-public-topic_question
   type: table
   description: The sub-questions the Claude meeting read asks for each Tier 1 topic (#3077), one row per (topic_id, proposition_slug), from the pass2_question seed (generated from the Pass 2 registry).
+- name: topic_question_reason
+  version: 1.0.0
+  contractId: open-navigator-public-topic_question_reason
+  type: table
+  description: The reasons a resident can give for or against a topic question (#3566), one row per (proposition_slug, side, reason_slug), from the hand-edited question_reason seed.
+- name: meeting_reading_side_reason
+  version: 1.0.0
+  contractId: open-navigator-public-meeting_reading_side_reason
+  type: table
+  description: 'Why a public speaker was for or against a topic question (#3566): one row per (meeting_reading_side_id, reason_rank), at most 2 ranks, from the side''s latest text-only tag.'
+- name: topic_place_reason
+  version: 1.0.0
+  contractId: open-navigator-public-topic_place_reason
+  type: table
+  description: 'Why residents were for or against a topic question, per place (#3566): one row per (proposition_slug, place_level, place_key, side, voice, reason_key), with plain counts of speakers and meetings and one served example quote per reason.'
 - name: meeting_video_kind
   version: 1.0.0
   contractId: open-navigator-public-meeting_video_kind

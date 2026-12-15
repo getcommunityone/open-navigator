@@ -10,6 +10,7 @@ import type { ReadArea, ReadCounts, ReadQuote, TopicQuestionReadings } from '../
 import type { TopicCaptionFacts } from '../../api/topics'
 import type { StateQuote, StateStance } from './StoryStatesMap'
 import type { LegendItem } from '../chart/ChartFrame'
+import { sideReasonsView, type ReasonsData, type SideReasonsView } from './sideReasons'
 import { DISAGREEMENT_FLOOR, DIVIDED_COLOR, DIVIDED_LABEL, POSITION_FLOOR, READING_WORDS, readingColor, readingDivided, readingSquareCounts, readingThin, shownFill, type AreaReading, type SideWords } from './readingKey'
 import { areaMeasure, type AreaMeasure } from './shapeMeasure'
 import { shareBasis } from './shapeMeasure'
@@ -157,6 +158,8 @@ export interface SidesKpi {
   spokeControl?: SpokeControl
   /** #3497: the question shown, in plain words (the reads' `question_label`), so "5 want it here" says what "it" is. */
   question?: string
+  /** #3566: "Why people were against / for" for the same place, or null when nothing was tagged there. */
+  reasons?: SideReasonsView | null
 }
 
 /** #3307: what the sides row needs to make "spoke for" / "spoke against" buttons and list the quotes of the one pressed. */
@@ -201,7 +204,7 @@ export function sidedQuestions<Q extends { slug: string }>(questions: readonly Q
  * The sides row for one place, or null where there is nothing to show: under All questions (the questions point different
  * ways, so the map draws no side either) and while the reads are not in. A place with no meeting read gets "—", not 0.
  */
-export function sidesKpi(o: { place: string; counts: Partial<ReadCounts> | null | undefined; comparable: boolean; restrict: boolean; sideWords?: SideWords | null }): SidesKpi | null {
+export function sidesKpi(o: { place: string; counts: Partial<ReadCounts> | null | undefined; comparable: boolean; restrict: boolean; sideWords?: SideWords | null; reasons?: ReasonsData | null }): SidesKpi | null {
   if (!o.comparable) return null
   const c = o.counts
   const read = (c?.meetings_read ?? 0) > 0
@@ -229,6 +232,10 @@ export function sidesKpi(o: { place: string; counts: Partial<ReadCounts> | null 
     forColor: readingColor('for', false, o.restrict),
     againstColor: readingColor('against', false, o.restrict),
     words,
+    // #3566: the reasons for the same place, in the same colours as the counts.
+    reasons: read
+      ? sideReasonsView({ data: o.reasons, comparable: o.comparable, forColor: readingColor('for', false, o.restrict), againstColor: readingColor('against', false, o.restrict), sideWords: o.sideWords, speakersFor, speakersAgainst })
+      : null,
   }
 }
 
@@ -236,9 +243,9 @@ export function sidesKpi(o: { place: string; counts: Partial<ReadCounts> | null 
 export function nationalSidesKpi(d: TopicQuestionReadings | null | undefined, hoverCode: string | null, hoverName: string | null, restrict: boolean, sideWords: SideWords | null = null): SidesKpi | null {
   if (!d?.available || d.area_level !== 'state') return null
   const comparable = d.sides_comparable === true
-  if (!hoverCode) return sidesKpi({ place: readsNationalPlace(d), counts: d.totals, comparable, restrict, sideWords })
+  if (!hoverCode) return sidesKpi({ place: readsNationalPlace(d), counts: d.totals, comparable, restrict, sideWords, reasons: d })
   const area = (d.areas ?? []).find((a) => a.area_id === hoverCode)
-  return sidesKpi({ place: area?.name ?? hoverName ?? hoverCode, counts: area ?? null, comparable, restrict, sideWords })
+  return sidesKpi({ place: area?.name ?? hoverName ?? hoverCode, counts: area ?? null, comparable, restrict, sideWords, reasons: area ?? null })
 }
 
 /** "the public spoke for it in 1, against it in 2 and both ways in 2" (only the parts that are there). */

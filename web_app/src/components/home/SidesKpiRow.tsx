@@ -1,5 +1,6 @@
 import { NO_SIDE_LINE, peopleSideLabel, spokeList, spokeQuotes, type SidesKpi, type SpokeSide } from './questionReads'
 import HowCalculated from '../stance/HowCalculated'
+import SideReasons from './SideReasons'
 
 const fmt = (n: number | null) => (n == null ? '—' : n.toLocaleString('en-US'))
 
@@ -118,6 +119,8 @@ export default function SidesKpiRow({ sides, spoke: spokeProp, onSpoke: onSpokeP
         )}
       </div>
       <SidesBar sides={sides} />
+      {/* #3566: why people were against and for, for the same place and question. */}
+      {sides.cells ? null : <SideReasons view={sides.reasons} />}
       {/* #3481: the meetings for / against / both are in the ⓘ's words (sides.basis), not a second row of numbers. */}
       {sides.basis ? (
         <p className="m-0 mt-1 text-xs text-stone-600" data-sides-info="">

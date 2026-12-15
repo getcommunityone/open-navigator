@@ -234,6 +234,8 @@
     'meeting_reading_turn':                "_s.state_code in {{states}}",
     'meeting_reading_mention':             "_s.state_code in {{states}}",
     'topic_place_reading':                 "_s.state_code in {{states}}",
+    'meeting_reading_side_reason':         "_s.state_code in {{states}}",
+    'topic_place_reason':                  "(_s.state_code is null or _s.state_code in {{states}})",
     'meeting_video_kind':
         "_s.video_id in (select video_id from gold.topic_transcript_link where state_code in {{states}} "
         "union select video_id from gold.data_center_meeting_mention where state_code in {{states}})",
@@ -366,6 +368,7 @@
     'proposition_meeting_reading', 'proposition_place_summary', 'proposition_area_summary',
     'meeting_reading', 'meeting_reading_vote', 'meeting_reading_side', 'meeting_reading_turn', 'meeting_reading_mention', 'topic_place_reading',
     'topic_question',
+    'topic_question_reason', 'meeting_reading_side_reason', 'topic_place_reason',
     'meeting_video_kind',
     'student_event_video',
     'recorded_meeting_year',
@@ -423,6 +426,11 @@
         'quote_name_filter, turn_id, '
         'start_seconds, speaker_label, speaker_group, speaker_display, speaker_roster_confirmed, jurisdiction_id, '
         'state_code, state, video_url, loaded_at from gold.meeting_reading_side',
+    'meeting_reading_side_reason':
+        'select meeting_reading_side_id, reason_rank, video_id, proposition_slug, side, reason_kind, reason_id, '
+        'family_slug, other_text, off_topic_slug, evidence_quote_served, evidence_turn_id, evidence_start_seconds, '
+        'speaker_check, state_code, list_version, classifier_version, model, tagged_at '
+        'from gold.meeting_reading_side_reason',
     'trending_term':
         'select trending_term_id, scope_code, state_code, term_key, term, year_a, year_b, meetings_a, meetings_b, '
         'recorded_a, recorded_b, share_a, share_b, rise, n_meetings, n_jurisdictions, latest_meeting_date, '

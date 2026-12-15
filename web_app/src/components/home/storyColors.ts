@@ -1,10 +1,13 @@
-import { HOUSE_THEME } from '../../utils/houseTheme'
+import { HOUSE_THEME, STANCE_GREEN } from '../../utils/houseTheme'
 import { splitBoxes, type Stance } from '../../utils/boxSplit'
 
-/** Box colours: the house theme's segment colours (no red/green pair), a grey for meetings without a stance, the empty tint. */
+/** The stance green lives in `houseTheme.ts` so the tone charts' `--for` reads the same value (#3566). */
+export { STANCE_GREEN }
+
+/** Box colours: green for, the house theme's muted red against, a grey for meetings without a stance, the empty tint. */
 export const BOX_COLORS: Record<Stance | 'meetings' | 'none', string> = {
   against: HOUSE_THEME.seg[3]!, // muted red
-  for: HOUSE_THEME.seg[0]!, // teal
+  for: STANCE_GREEN, // green (#3566)
   question: HOUSE_THEME.seg[6]!, // a question takes no side: drawn as No side (#1110)
   neutral: HOUSE_THEME.seg[6]!, // plum
   meetings: '#9AA5A9',

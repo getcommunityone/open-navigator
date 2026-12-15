@@ -209,6 +209,8 @@ interface Props {
   reading?: string | null
   /** #3399: the hovered meeting's card (video, quote, place, date) and where its buttons go; when set the card is the popup. */
   meeting?: { card: ReactNode; links: MeetingLinks } | null
+  /** #3566: more for the popup under the meeting card (a Divided county's "Why people were against / for"). */
+  extra?: ReactNode
   /** #3399: a phone's bottom sheet instead of a card beside the pointer (no hover on a phone). */
   sheet?: boolean
   /** The sheet's close (a tap on ✕). */
@@ -259,7 +261,7 @@ const NO_PAGE = 'we hold no recording or meeting page for this quote.'
 
 const subscribeNothing = () => () => {}
 
-export default function MapQuoteControls({ wrapRef, anchor, step, total, onStep, sound, onSound, showSound, placeName, noun = 'quote', onHold, drillLabel = null, onDrill, side = null, sideSource = 'speaker', reading = null, meeting = null, sheet = false, onClose }: Props) {
+export default function MapQuoteControls({ wrapRef, anchor, step, total, onStep, sound, onSound, showSound, placeName, noun = 'quote', onHold, drillLabel = null, onDrill, side = null, sideSource = 'speaker', reading = null, meeting = null, extra = null, sheet = false, onClose }: Props) {
   const cardRef = useRef<HTMLDivElement>(null)
   const onClient = useSyncExternalStore(subscribeNothing, () => true, () => false)
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null)
@@ -346,6 +348,7 @@ export default function MapQuoteControls({ wrapRef, anchor, step, total, onStep,
         </button>
       ) : null}
       {meeting ? <div className="map-meeting-card">{meeting.card}</div> : null}
+      {meeting && extra ? <div className="map-meeting-reasons" data-map-meeting-reasons="">{extra}</div> : null}
       {many ? (
         <div className="map-quote-row">
           <button type="button" className="map-card-btn" disabled={shown === 0} onClick={() => onStep(Math.max(0, shown - 1))} aria-label={prevTitle} title={prevTitle}>

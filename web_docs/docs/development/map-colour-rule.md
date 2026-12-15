@@ -1,30 +1,37 @@
 ---
 id: map-colour-rule
 title: Map colour rule
-description: What teal and red mean on the topic maps, the per-proposition direction table, All questions merged by colour, and proportional squares.
+description: What green and red mean on the topic maps, the per-proposition direction table, All questions merged by colour, and proportional squares.
 sidebar_label: Map colour rule
 ---
 
 # Map colour rule (#2134)
 
+**Changed 14 Dec 2026 (#3566, owner: "meaningful red and green"):** the "for" colour is a real green, `STANCE_GREEN`
+`#15803D` (5.0:1 on white), in place of the house teal `#0F766E`, which is the site's accent colour for links and buttons
+and read as a brand colour rather than a side. Red is unchanged. The constant lives in `web_app/src/utils/houseTheme.ts`;
+`BOX_COLORS.for` and the tone charts' `--for` variable both read it, and `stanceColourRule.test.ts` keeps them equal.
+Code names such as `tealShort` keep their old spelling; every word a reader sees says green. Older sections below that
+name teal record what the site drew at the time.
+
 ## One rule: colour by what the action means for the problem
 
-On every v4 topic map (national, state, county) teal (green) means the meetings backed the side that **protects
+On every v4 topic map (national, state, county) green means the meetings backed the side that **protects
 residents, neighbours and vulnerable people**, and red means they backed the side that **favours developers and outside
 operators, enforcement or surveillance**. The owner's words (December 6, 2026): "green is pro homeless, green is anti
 developer". The direction is decided by what the action means for the people the topic is about, not by its verb:
 "adding evacuations" or "adopting camping rules" is red.
 
 **Data centers are the exception the owner set:** against a data center is red (December 6, 2026, #2167), the same as on
-the speaker maps, so approving a project or its site is teal. **Flock and license plate readers follow the same
+the speaker maps, so approving a project or its site is green. **Flock and license plate readers follow the same
 exception** (owner, December 14, 2026, #3534: "Against flock or license plate readers should be red"): against the
-cameras is red, so wanting them (`q-cameras`, `p1-procure`) is teal, and limits on the data or removing the readers
+cameras is red, so wanting them (`q-cameras`, `p1-procure`) is green, and limits on the data or removing the readers
 (`p2-limits`, `p3-remove`), the side against them, are red. Under All questions red is "Opposed them or asked for limits".
 
-- A proposition whose action is **support** draws "for" teal and "against" red.
-- A proposition whose action is a **restriction** draws "for" red and "against" teal. The key keeps its words
+- A proposition whose action is **support** draws "for" green and "against" red.
+- A proposition whose action is a **restriction** draws "for" red and "against" green. The key keeps its words
   ("For: clear or close a specific encampment") and only the swatch moves.
-- A proposition not in the table keeps the original meaning (for is teal).
+- A proposition not in the table keeps the original meaning (for is green).
 
 The table lives in `web_app/src/utils/propositionColor.ts`. It is set by hand and never inferred from wording. The map
 learns the proposition from the `proposition` slug the positions and places APIs return.
@@ -33,28 +40,28 @@ learns the proposition from the `proposition` slug the positions and places APIs
 
 | Proposition | For is drawn | Reason | Status |
 |---|---|---|---|
-| `homelessness-and-shelters.p1-continue-existing` | teal (support) | keeps shelter, housing and services running for people experiencing homelessness | set |
-| `homelessness-and-shelters.p2-add-new-capacity` | teal (support) | adds shelter, housing or service capacity for people experiencing homelessness | set |
+| `homelessness-and-shelters.p1-continue-existing` | green (support) | keeps shelter, housing and services running for people experiencing homelessness | set |
+| `homelessness-and-shelters.p2-add-new-capacity` | green (support) | adds shelter, housing or service capacity for people experiencing homelessness | set |
 | `homelessness-and-shelters.p3-camping-rules` | red (restrict) | camping rules limit where people can stay, even when worded as "adopt" or "tighten" | set |
 | `homelessness-and-shelters.p4-clear-encampment` | red (restrict) | clearing an encampment removes people from a site, even when worded as an action to take | set |
-| `homelessness-and-shelters.p5-site` | teal (support) | approving a shelter, service or housing site adds help for people experiencing homelessness | set |
+| `homelessness-and-shelters.p5-site` | green (support) | approving a shelter, service or housing site adds help for people experiencing homelessness | set |
 | `homeless-encampments.p1-camping-rules` | red (restrict) | camping rules limit where people can stay, even when worded as "adopt" or "tighten" | set |
 | `homeless-encampments.p2-clear-encampment` | red (restrict) | clearing an encampment removes people from a site, even when worded as an action to take | set |
-| `homeless-encampments.p3-site` | teal (support) | approving a shelter, service or housing site adds help for people experiencing homelessness | set |
-| `data-centers.p1-approve-project` | teal (support) | against a data center is red (owner), so approving the project draws teal | set (owner, 2026-12-06, #2167) |
-| `data-centers.p2-siting` | teal (support) | against a data center is red (owner), so approving the proposed site draws teal | set (owner, 2026-12-06, #2167) |
+| `homeless-encampments.p3-site` | green (support) | approving a shelter, service or housing site adds help for people experiencing homelessness | set |
+| `data-centers.p1-approve-project` | green (support) | against a data center is red (owner), so approving the project draws green | set (owner, 2026-12-06, #2167) |
+| `data-centers.p2-siting` | green (support) | against a data center is red (owner), so approving the proposed site draws green | set (owner, 2026-12-06, #2167) |
 | `data-centers.p3-mitigation` | red (restrict) | water, power or utility-rate requirements are conditions on the data center | set (owner, 2026-12-06, #2167) |
-| `license-plate-readers.q-cameras` | teal (support) | against the cameras is red (owner), so wanting them draws teal | set (owner, 2026-12-14, #3534) |
-| `license-plate-readers.p1-procure` | teal (support) | against the cameras is red (owner), so buying, renewing or expanding readers draws teal | set (owner, 2026-12-14, #3534) |
+| `license-plate-readers.q-cameras` | green (support) | against the cameras is red (owner), so wanting them draws green | set (owner, 2026-12-14, #3534) |
+| `license-plate-readers.p1-procure` | green (support) | against the cameras is red (owner), so buying, renewing or expanding readers draws green | set (owner, 2026-12-14, #3534) |
 | `license-plate-readers.p2-limits` | red (restrict) | limits on the data are the side against the cameras, which is red (owner) | set (owner, 2026-12-14, #3534) |
 | `license-plate-readers.p3-remove` | red (restrict) | removing readers is the side against the cameras, which is red (owner) | set (owner, 2026-12-14, #3534) |
 | `short-term-rentals.p1-permit` | red (restrict) | a permit sides with the rental operator over neighbours and long-term housing | set (owner's rule, 2026-12-06) |
-| `short-term-rentals.p2-operating-rules` | teal (support) | operating rules protect neighbours | set (owner's rule, 2026-12-06) |
-| `short-term-rentals.p3-moratorium-cap` | teal (support) | a moratorium or cap protects neighbourhoods and long-term housing | set (owner's rule, 2026-12-06) |
-| `traffic-safety.p1-install-measure` | teal (support) | a crosswalk, signal, sign or calming measure protects people on the street | set (owner's rule, 2026-12-06) |
-| `traffic-safety.p2-lower-speed-limit` | teal (support) | a lower speed limit protects pedestrians, cyclists and neighbours | set (owner's rule, 2026-12-06) |
-| `traffic-safety.p3-safety-plan` | teal (support) | a safety plan protects people on the street | set (owner's rule, 2026-12-06) |
-| `traffic-safety.p4-location-design` | teal (support) | approving the location or design lets a safety measure go ahead | set (owner's rule, 2026-12-06) |
+| `short-term-rentals.p2-operating-rules` | green (support) | operating rules protect neighbours | set (owner's rule, 2026-12-06) |
+| `short-term-rentals.p3-moratorium-cap` | green (support) | a moratorium or cap protects neighbourhoods and long-term housing | set (owner's rule, 2026-12-06) |
+| `traffic-safety.p1-install-measure` | green (support) | a crosswalk, signal, sign or calming measure protects people on the street | set (owner's rule, 2026-12-06) |
+| `traffic-safety.p2-lower-speed-limit` | green (support) | a lower speed limit protects pedestrians, cyclists and neighbours | set (owner's rule, 2026-12-06) |
+| `traffic-safety.p3-safety-plan` | green (support) | a safety plan protects people on the street | set (owner's rule, 2026-12-06) |
+| `traffic-safety.p4-location-design` | green (support) | approving the location or design lets a safety measure go ahead | set (owner's rule, 2026-12-06) |
 
 Homelessness and shelters: helping people experiencing homelessness (services, capacity, shelter sites) is support;
 enforcement and removal (camping rules, clearing encampments, sweeps) is restrict, even when phrased as adding.
@@ -71,18 +78,18 @@ of their own and stay grey, even where the public took a side on another questio
   license plate readers, short-term rentals, traffic safety). Other topics (bike lanes, parks, ...) keep the per-question
   map and the #2101 / #2123 default, because merging a question with no set direction would be a guess.
 - **Merged by colour, never by raw for / against.** Each reading is turned to its colour side by its question's direction:
-  on a `support` question for = teal and against = red, on a `restrict` question the other way round. Per meeting and
-  axis, a meeting with only teal-side readings counts teal, one with only red-side readings counts red, and one with both
+  on a `support` question for = green and against = red, on a `restrict` question the other way round. Per meeting and
+  axis, a meeting with only green-side readings counts green, one with only red-side readings counts red, and one with both
   counts split. Silent and thin readings follow the usual rules. Example: a data center meeting for the project (p1,
-  support: teal) and for water conditions on it (p3, restrict: red) is split, not two meetings and not a cancel-out.
+  support: green) and for water conditions on it (p3, restrict: red) is split, not two meetings and not a cancel-out.
 - **The card and hover words follow the legend (#2944, 2026-12-09).** Under All questions the counts are colour sides, and
-  teal can mean against the topic (on short-term rentals teal is "Backed rules, caps or pauses on rentals"). So the card's
+  green can mean against the topic (on short-term rentals green is "Backed rules, caps or pauses on rentals"). So the card's
   Public and Officials rows and the county hover line name each count in the legend's short words (`tealShort`,
   `redShort` in `web_app/src/utils/allQuestionsWords.ts`): "6 backed limits · 0 backed buying", never "6 for". With one
   question picked they keep "for" and "against" that question.
 - **API.** `proposition=all` is a reserved value on `/api/topics/{id}/state-map`, `/places`, `/divergence`, `/meetings`,
   `/api/topics/{topic}/positions` and the caption facts; `/default-proposition` answers `all` with
-  `default_reason: all_questions`. In an `all` response, `proposition` is `"all"` and for / against mean teal side / red
+  `default_reason: all_questions`. In an `all` response, `proposition` is `"all"` and for / against mean green side / red
   side. `all` on a topic without a full direction table is a 422. The direction table is mirrored in
   `api/topic_readings.py` (`PROPOSITION_DIRECTION`), and a test checks it equals `propositionColor.ts`.
 - **Publish gate.** A place, county or state is coloured under All questions where it passes the publish rule (floor and
@@ -90,8 +97,8 @@ of their own and stay grey, even where the public took a side on another questio
   meetings as any one question, so the floor still holds. County and state counts are rolled up from the readings (the
   summary marts are per question), with the marts' own county placement (a county by its geoid, a city or town by
   `jurisdiction_county_crosswalk`, nothing else placed).
-- **Key words.** The key says what teal and red backed across the questions, never "for" or "against" one question that
-  isn't chosen. The words are fixed per topic in `web_app/src/utils/allQuestionsWords.ts` (data centers: teal "Backed data
+- **Key words.** The key says what green and red backed across the questions, never "for" or "against" one question that
+  isn't chosen. The words are fixed per topic in `web_app/src/utils/allQuestionsWords.ts` (data centers: green "Backed data
   center projects or sites", red "Opposed them or asked for conditions").
 - **The map card names the question.** With one question chosen, the card says "Question: ..." so its counts are read
   for that question.
@@ -161,11 +168,11 @@ county anywhere had a side.
 
 Now on a drilled state's Comments map (home and story), each county shows one thing:
 
-1. **Teal or red** where its own meetings took a side, as set out above.
+1. **Green or red** where its own meetings took a side, as set out above.
 2. **Else a blue ramp by its real meetings on the topic**, scaled to the busiest such county in the state. This includes
    a county with a reading where no side leads. The ramp is `NO_SIDE_RAMP`
    (`web_app/src/components/home/shapeMeasure.ts`), built from the house light blue `#7FA6D6`, so it never reads as
-   the stance teal or red.
+   the stance green or red.
 3. **Else the plain base:** no meetings found.
 
 The key names the ramp with its range ("Meetings on data centers, no clear side: 1 to 38") in place of the grey
@@ -183,7 +190,7 @@ recorded meetings that were on the topic**: meetings on the topic (`topic_meetin
 [Trend measures](trend-measures.md)).
 
 - **Where:** the no-side ramp (`NO_SIDE_RAMP`) and the no-sides meetings view (`MEETINGS_RAMP`), on the national map
-  (states), a drilled state (counties) on the home page, and the story pages' county map (`StoryCountyMap`). Teal and
+  (states), a drilled state (counties) on the home page, and the story pages' county map (`StoryCountyMap`). Green and
   red are unchanged.
 - **Also (#3216):** the story pages' national square map (`StoryStatesMap`) outside the reads view now shades its
   meetings colour the same way, through `areaShare` / `shareFill` / `shareKey` / `shareLine`, with the same floor and a
@@ -319,7 +326,7 @@ the menu `ReadsLayerMenu.tsx`.
 
 | Layer | Drawn from | Colours |
 |---|---|---|
-| Public comments (default) | the public's sides, as above | teal / red, the no-side meetings ramp |
+| Public comments (default) | the public's sides, as above | green / red, the no-side meetings ramp |
 | Official votes | `meeting_reading_vote`, votes on agenda items Pass 2 filed under the topic, plus Open Publica votes (`openpublica_meeting_vote`, data centers only) | rust `#8C3A12` split (a tallied vote with at least one no), warm grey `#8A817C` unanimous (neutral, so only a split stands out; green would read as "for") (tallied, no no); where no vote has a tally, ochre `#B07A12` passed, navy `#36489F` failed, slate `#354F52` some of each (#3285) |
 | Officials vs. public | `meeting_reading_side`, officials' and the public's sides in the same meeting on the question shown | orange `#C2410C` officials went against the public, grey `#9AA5A9` same side |
 | Survey | `survey_measure` (#3112), only on a topic with a measure | the survey map's own ramp |
