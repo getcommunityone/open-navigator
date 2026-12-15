@@ -274,7 +274,13 @@ capture a thumbnail from each video and intelligently indicate if there is a pla
 - **No image box when there is no picture.** No thumbnail, one that fails to load, or YouTube's grey "video unavailable"
   placeholder (`isYoutubePlaceholder`) leaves no image box.
 - **Other recordings.** A frame captured once from a non-YouTube recording (Granicus, Swagit, Open Publica) goes in the
-  same slot through `thumbnailUrl`; capturing and serving those frames is its own issue (#3500).
+  same slot through `thumbnailUrl`; capturing and serving those frames is its own issue (#3500). The capture command is
+  `python -m ingestion.meetings.thumbnails` (`capture --meeting-id ID --url URL`, or `batch --input recordings.jsonl`):
+  one frame per recording, once, as `open-navigator`, one recording at a time with a pause between, stopping the run on a
+  403, 429, login wall or bot check. YouTube links and web pages (players, not media files) are skipped. Frames go to
+  `data/cache/meeting_thumbnails/<meeting_id>.jpg` and `bronze.bronze_meeting_thumbnail` (meeting_id primary key,
+  source_url, frame_path, captured_at). The dbt column `thumbnail_url` on the served meeting row and the popup's use of it
+  are the next slices of #3500.
 - **The close button stays (#3508).** The ✕ is pinned in the popup's top-right corner while the popup scrolls
   (`position: sticky`), white with a border so it reads on any background. The first row beside it (the "Click to
   drill down" bar or the reading) keeps 36 px clear on the right; a meeting card as the first row starts below it
