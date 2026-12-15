@@ -157,6 +157,7 @@ describe('GA subscribe', () => {
     following: true,
     follower_count: 1,
     created,
+    weekly_email: false,
   })
 
   it('fires once the server confirms a new follow', () => {
