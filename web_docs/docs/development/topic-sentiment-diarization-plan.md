@@ -589,10 +589,21 @@ The comparison transcripts are used to:
   supermajority vote or a chair's tie-break is therefore reviewed, never kept on the model's word. Tabled, continued
   and withdrawn stand as stated. A vote on an item the answer doesn't list is also a problem. Re-checked offline on the
   60 saved answers (pilot, Athens, Alabama): none contradicts its tally, so no stored result changes.
-- **Votes of the wrong shape (12-10, #3080 review round 4).** `votes` that isn't a list (a dict keyed by item), a vote
-  that isn't an object, and two votes on one item whose outcomes differ are each a problem that escalates; the item
-  with disagreeing votes is `unclear`, never one of the two picked. Re-checked offline on the 72 saved answers: one
-  (a Haiku answer, `lyDaKVSvZD8`, item I8: unclear and passed) has disagreeing votes and would now go to Sonnet.
+- **Votes of the wrong shape and disagreeing votes on one item (12-10, #3080 review round 4; #3083).** `votes` that
+  isn't a list (a dict keyed by item), a vote that isn't an object, and two votes on one item whose outcomes differ
+  (`I<n>: <k> votes disagree (<outcomes>)`) are each a problem that escalates to Sonnet, and if Sonnet answers the same
+  way, to the review queue; the item with disagreeing votes is served as `unclear`, never one of the two picked, until a
+  person or a motion-level schema settles it. Real meetings can have two true outcomes on one agenda item (an amendment
+  fails and then the main motion passes, or a motion to table is followed by a later vote); the review page
+  (`llm.gemini.pass2_review`) shows the disagreement note beside the `unclear` stamp so the reviewer sees why it was
+  flagged.
+  - **Decision on motion-level outcomes (#3083):** keep one derived outcome per agenda item for now rather than adding a
+    separate motion-level schema. Re-checked offline on the 72 saved answers, only one meeting tripped the check
+    (`lyDaKVSvZD8`, item I8: `unclear` and `passed`), so the extra prompt and table complexity is not yet warranted. If
+    disagreeing-vote items grow to a meaningful share of reviews, open a dedicated schema issue to model one outcome per
+    motion.
+  - **Waiting on the owner (paid rerun):** `lyDaKVSvZD8` item I8 is listed here as waiting on the owner's yes for a paid
+    Sonnet rerun, never rerun by an agent on its own.
 - **Review page names.** In quotes from anyone but officials and staff, a self-introduced full name ("my name is Jane
   Doe", "I'm Jane Doe", "Good evening, Jane Doe from ...", "Mr. Chairman, Jane Doe, ...", "Jane Doe, 123 ...", "Jane
   Doe speaking"), a full name that opens the quote before a comma, full stop or colon ("Jane Doe, I'm against this.",
