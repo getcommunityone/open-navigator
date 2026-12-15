@@ -90,6 +90,12 @@ video under whichever town it was refreshing, and its upsert overwrote `jurisdic
     #3329 before their states join the check.
   - The served tables take the seed through `event_youtube_with_jurisdiction`, so a rebuild of bronze can't bring the
     old filing back. The run-operation only writes the same answer back into bronze and the append-only marts.
+- **Retired place ids (#2924).** Bronze still stores ids from before places were keyed
+  `{slug}_{geoid}`, such as `municipality_<geoid>` and `county_<geoid>`. The serving view
+  keeps an id that already names a `jurisdictions` row. Otherwise it uses the one live row
+  with that census type and geoid. A place and a school district can share a 7-digit geoid,
+  so the old prefix picks the type; when that pair is not exactly one row, the id is null.
+  A relationships test fails if a served id is missing from `jurisdictions`.
 
 ## YOUR QUESTION
 
