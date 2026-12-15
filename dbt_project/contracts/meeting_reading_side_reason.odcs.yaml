@@ -177,3 +177,13 @@ schema:
     physicalType: timestamptz
     description: When the tag was made.
     required: true
+  - id: cause
+    name: cause
+    logicalType: string
+    physicalType: text
+    description: 'Step 2 of a frame (#3595): what the speaker says causes the problem, or what the policy will cause, in one short plain sentence. Side-level (the same on each rank); null when the speaker gave none, the rank 1 evidence quote is not served, or the text holds a redaction.'
+  - id: moral_evaluation
+    name: moral_evaluation
+    logicalType: string
+    physicalType: text
+    description: 'Step 3 of a frame (#3595): the speaker''s judgment in one short plain sentence, in their direction. Side-level; null on the same terms as cause.'

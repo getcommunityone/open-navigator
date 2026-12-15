@@ -14207,6 +14207,16 @@ export interface components {
          *     one served quote with the second its turn starts at.
          */
         ReadReason: {
+            /**
+             * Cause
+             * @description What the same speaker said causes the problem, or what the policy will cause; null when none.
+             */
+            cause?: string | null;
+            /**
+             * Everyday Frame
+             * @description The reason's frame in everyday words (policy_frame.everyday_label).
+             */
+            everyday_frame?: string | null;
             /** Family */
             family?: string | null;
             /** Label */
@@ -14216,6 +14226,22 @@ export interface components {
              * @default 0
              */
             meetings: number;
+            /**
+             * Moral Evaluation
+             * @description The card's text (#3595): the group's moral judgment in one plain sentence, in the speakers' direction; null when none is served.
+             */
+            moral_evaluation?: string | null;
+            /**
+             * People
+             * @description The people behind the card, the card's own speaker first, at most PEOPLE_PER_REASON.
+             */
+            people?: components["schemas"]["ReasonPerson"][];
+            /**
+             * People Count
+             * @description People who gave this reason (= speakers), for 'and N others'.
+             * @default 0
+             */
+            people_count: number;
             /** Quote */
             quote?: string | null;
             /** Reason Id */
@@ -14409,6 +14435,40 @@ export interface components {
              * @description True for a voice vote where no one opposed and no tally was said. It counts as unanimous; no counts are made up (#3311).
              */
             voice_vote_no_opposition?: boolean | null;
+        };
+        /**
+         * ReasonPerson
+         * @description One person behind a For / Against card (#3595): how they are shown, their own served quote and where to watch it.
+         */
+        ReasonPerson: {
+            /**
+             * Display
+             * @description "First L." for a resident as heard; null when no name was heard (the site says "A resident").
+             */
+            display?: string | null;
+            /**
+             * Place
+             * @description The government whose meeting it was.
+             */
+            place?: string | null;
+            /**
+             * Quote
+             * @description Their own words, checked word for word, or null.
+             */
+            quote?: string | null;
+            /**
+             * Role
+             * @description resident, or applicant (the applicant, developer or someone speaking for them).
+             * @default resident
+             * @enum {string}
+             */
+            role: "resident" | "applicant";
+            /** Start Seconds */
+            start_seconds?: number | null;
+            /** Video Id */
+            video_id?: string | null;
+            /** Video Url */
+            video_url?: string | null;
         };
         /** RecentSpeaker */
         RecentSpeaker: {
@@ -17399,6 +17459,11 @@ export interface components {
             no_reason_speakers?: components["schemas"]["SideCounts"];
             /** @description Residents whose reason is not on the question's list, per side. */
             other_reason_speakers?: components["schemas"]["SideCounts"];
+            /**
+             * Problem Statement
+             * @description The topic's neutral problem statement (step 1 of a frame, #3595); null where none is written.
+             */
+            problem_statement?: string | null;
             /**
              * Question
              * @default all

@@ -196,3 +196,9 @@ models:
       - name: video_url
         description: "Link to the source recording."
         data_type: text
+      - name: cause
+        description: "What the speaker says causes the problem, or what the policy will cause (step 2 of a frame, #3595); null when none. Gold only."
+        data_type: text
+      - name: moral_evaluation
+        description: "The speaker's judgment in one short plain sentence, in their direction (step 3 of a frame, #3595); null when none. Gold only."
+        data_type: text

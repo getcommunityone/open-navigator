@@ -26,6 +26,10 @@ models:
         columns: [family_slug]
         to: ref('reason_family')
         to_columns: [family_slug]
+      - type: foreign_key
+        columns: [policy_frame_id]
+        to: ref('policy_frame')
+        to_columns: [frame_id]
     tests:
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [proposition_slug, side, reason_slug]
@@ -115,6 +119,21 @@ models:
       - name: is_active
         description: "True while the classifier may use the reason (retired_on is null)."
         data_type: boolean
+        constraints:
+          - type: not_null
+      - name: policy_frame_id
+        description: "The research frame the reason rolls up to, through its family (FK to the policy_frame seed, #3595)."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - relationships:
+              arguments:
+                to: ref('policy_frame')
+                field: frame_id
+      - name: everyday_frame
+        description: "That frame in everyday words (policy_frame.everyday_label), the tag the site shows (#3595)."
+        data_type: text
         constraints:
           - type: not_null
 
@@ -232,6 +251,12 @@ models:
         data_type: timestamptz
         constraints:
           - type: not_null
+      - name: cause
+        description: "Step 2 of a frame (#3595): what the speaker says causes the problem, or what the policy will cause, in one short plain sentence. Side-level (the same on each rank); null when the speaker gave none, the rank 1 evidence quote is not served, or the text holds a redaction."
+        data_type: text
+      - name: moral_evaluation
+        description: "Step 3 of a frame (#3595): the speaker's judgment in one short plain sentence, in their direction. Side-level; null on the same terms as cause."
+        data_type: text
 
   - name: topic_place_reason
     description: >
@@ -254,6 +279,10 @@ models:
         to_columns: [reason_id]
       - type: foreign_key
         columns: [example_side_id]
+        to: ref('meeting_reading_side')
+        to_columns: [meeting_reading_side_id]
+      - type: foreign_key
+        columns: [card_side_id]
         to: ref('meeting_reading_side')
         to_columns: [meeting_reading_side_id]
     tests:
@@ -340,3 +369,128 @@ models:
       - name: list_version
         description: "The newest reason list version among the tags counted."
         data_type: integer
+      - name: moral_evaluation
+        description: "The card's text (#3595): one speaker's moral evaluation for the group, picked by a fixed rule (shortest served evidence quote, then shortest judgment, then side id). Null on other and no_reason_given rows and where no judgment is served."
+        data_type: text
+      - name: cause
+        description: "The cause that same speaker gave (step 2 of a frame), shown under the card's text; null when none."
+        data_type: text
+      - name: card_side_id
+        description: "The side whose moral evaluation and cause are the card's text (FK to meeting_reading_side); null without one."
+        data_type: text
+      - name: policy_frame_id
+        description: "The reason's research frame (topic_question_reason.policy_frame_id); null on other and no_reason_given rows."
+        data_type: text
+      - name: everyday_frame
+        description: "That frame in everyday words (topic_question_reason.everyday_frame)."
+        data_type: text
+
+  - name: topic_place_reason_person
+    description: >
+      The people behind each For / Against card (#3595): one row per (topic_place_reason_id, video_id, speaker_label),
+      only listed reasons. Each person has their display ("First L." for a resident, else null), the place, their own
+      served evidence quote and the second to start the video at, with their own moral evaluation and cause. person_rank
+      puts the speaker whose judgment is the card's text first.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+      tags: ['marts', 'meetings', 'serving', 'meeting_reading']
+    constraints:
+      - type: primary_key
+        columns: [topic_place_reason_person_id]
+      - type: foreign_key
+        columns: [topic_place_reason_id]
+        to: ref('topic_place_reason')
+        to_columns: [topic_place_reason_id]
+      - type: foreign_key
+        columns: [meeting_reading_side_id]
+        to: ref('meeting_reading_side')
+        to_columns: [meeting_reading_side_id]
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [topic_place_reason_id, person_rank]
+    columns:
+      - name: topic_place_reason_person_id
+        description: "md5(topic_place_reason_id|video_id|speaker_label). Primary key."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [unique, not_null]
+      - name: topic_place_reason_id
+        description: "The card (FK to topic_place_reason)."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('topic_place_reason')
+                field: topic_place_reason_id
+      - name: meeting_reading_side_id
+        description: "The side shown for this person (FK to meeting_reading_side)."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: proposition_slug
+        description: "The question (the card's)."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: place_level
+        description: "national, state or county (the card's)."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: place_key
+        description: "US, a state code or a county geoid (the card's)."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: side
+        description: "for or against."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [{accepted_values: {values: ['for', 'against']}}]
+      - name: voice
+        description: "resident or applicant (the card's)."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: person_rank
+        description: "Order in the card from 1: the card's own speaker, then named speakers, then those with a quote."
+        data_type: integer
+        constraints:
+          - type: not_null
+      - name: speaker_display
+        description: "'First L.' for a resident as heard, else null (the site shows 'A resident')."
+        data_type: text
+      - name: jurisdiction_name
+        description: "The government whose meeting it was."
+        data_type: text
+      - name: state_code
+        description: "2-letter state code of the meeting."
+        data_type: text
+      - name: video_id
+        description: "Recording id."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: video_url
+        description: "Link to the source recording."
+        data_type: text
+      - name: start_seconds
+        description: "Second the quote's turn starts at."
+        data_type: integer
+      - name: quote
+        description: "The person's own served evidence quote, word for word, or null."
+        data_type: text
+      - name: moral_evaluation
+        description: "This person's own moral evaluation, or null."
+        data_type: text
+      - name: cause
+        description: "This person's own cause, or null."
+        data_type: text

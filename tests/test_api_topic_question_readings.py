@@ -64,6 +64,11 @@ class _Conn:
         no_rule_votes=False,
         reasons=None,
         no_reasons_table=False,
+        problem=None,
+        no_problem_column=False,
+        people=None,
+        no_card_columns=False,
+        no_people_table=False,
     ):
         self.topic = (
             topic if topic is not None else {"topic_id": 7, "query_id": "data-centers"}
@@ -81,6 +86,11 @@ class _Conn:
         self.no_rule_votes = no_rule_votes
         self.reasons = reasons or []
         self.no_reasons_table = no_reasons_table
+        self.problem = problem
+        self.no_problem_column = no_problem_column
+        self.people = people or []
+        self.no_card_columns = no_card_columns
+        self.no_people_table = no_people_table
         self.calls: list[tuple[str, tuple[Any, ...]]] = []
 
     async def fetchrow(self, sql: str, *params: Any):
@@ -89,6 +99,12 @@ class _Conn:
         return self.topic or None
 
     async def fetchval(self, sql: str, *params: Any):
+        if sql is tqr._PROBLEM_SQL:
+            if self.no_problem_column:
+                raise asyncpg.exceptions.UndefinedColumnError(
+                    'column "problem_statement" does not exist'
+                )
+            return self.problem
         return self.found
 
     async def fetch(self, sql: str, *params: Any):
@@ -120,7 +136,19 @@ class _Conn:
                 raise asyncpg.exceptions.UndefinedTableError(
                     'relation "topic_place_reason" does not exist'
                 )
+            if self.no_card_columns:
+                raise asyncpg.exceptions.UndefinedColumnError(
+                    "column p.moral_evaluation does not exist"
+                )
             return self.reasons
+        if sql is tqr._REASONS_SQL_V1:
+            return self.reasons
+        if sql is tqr._REASON_PEOPLE_SQL:
+            if self.no_people_table:
+                raise asyncpg.exceptions.UndefinedTableError(
+                    'relation "topic_place_reason_person" does not exist'
+                )
+            return self.people
         raise AssertionError(sql)
 
 
@@ -766,3 +794,128 @@ def test_no_reasons_under_all_or_before_publish(get) -> None:
     body = get(missing, question="data-centers.p2-siting").json()
     assert body["available"] is True and body["reasons"] == []
     assert body["areas"][0]["no_reason_speakers"] == {"for": 0, "against": 0}
+
+
+# --- #3595: problem statement and For / Against cards -------------------------------------------------------------
+
+
+def _card(
+    level: str,
+    key: str,
+    side: str,
+    reason_key: str,
+    speakers: int,
+    card_id: str,
+    **kw: Any,
+) -> dict[str, Any]:
+    row = _reason(
+        level,
+        key,
+        side,
+        reason_key,
+        speakers,
+        **{k: v for k, v in kw.items() if k not in ("moral", "cause", "frame")},
+    )
+    row.update(
+        topic_place_reason_id=card_id,
+        moral_evaluation=kw.get("moral"),
+        cause=kw.get("cause"),
+        everyday_frame=kw.get("frame"),
+    )
+    return row  # fmt: skip
+
+
+def _person(card_id: str, rank: int, display: str | None, **kw: Any) -> dict[str, Any]:
+    return {
+        "topic_place_reason_id": card_id, "voice": kw.get("voice", "resident"), "person_rank": rank,
+        "speaker_display": display, "jurisdiction_name": kw.get("place", "Tuscaloosa"), "quote": kw.get("quote"),
+        "video_id": "vid9", "video_url": "https://youtu.be/vid9", "start_seconds": 125,
+    }  # fmt: skip
+
+
+def test_cards_carry_moral_cause_frame_and_people(get) -> None:
+    q = "license-plate-readers.q-cameras"
+    rows = [
+        _card("state", "AL", "against", f"{q}:against:records-everyone", 5, "c1",
+              moral="Tracking everyone who drives through town is wrong.",
+              cause="The cameras keep a record of everyone, not just suspects.", frame="Privacy, rights and the law"),
+        _card("state", "AL", "for", f"{q}:for:fights-crime", 2, "c2", frame="Crime and policing"),
+        _reason("state", "AL", "against", "no_reason_given", 3),
+    ]  # fmt: skip
+    people = [
+        _person("c1", 1, "Pat R.", quote="they track everyone who drives by"),
+        _person("c1", 2, None),
+        _person("c2", 1, None, voice="applicant"),
+    ]
+    conn = _Conn(
+        topic={"topic_id": 7, "query_id": "license-plate-readers"},
+        questions=[{"proposition_slug": q, "label": "keep the cameras", "for_label": "Wants the cameras", "against_label": "Against the cameras"}],
+        sided=[{"proposition_slug": q, "sided": 4, "divided": 1}],
+        areas=[_area("01125", meetings_read=2)],
+        reasons=rows,
+        people=people,
+        problem="Police want to solve more crimes, and license plate cameras record every car that passes.",
+    )  # fmt: skip
+    body = get(conn, "license-plate-readers", state="AL", question=q).json()
+    assert body["problem_statement"].startswith("Police want to solve more crimes")
+    against, for_ = body["reasons"]
+    assert (
+        against["moral_evaluation"]
+        == "Tracking everyone who drives through town is wrong."
+    )
+    assert (
+        against["cause"] == "The cameras keep a record of everyone, not just suspects."
+    )
+    assert against["everyday_frame"] == "Privacy, rights and the law"
+    assert against["people_count"] == 5 and len(against["people"]) == 2
+    assert against["people"][0] == {
+        "display": "Pat R.", "role": "resident", "place": "Tuscaloosa", "quote": "they track everyone who drives by",
+        "video_id": "vid9", "video_url": "https://youtu.be/vid9", "start_seconds": 125,
+    }  # fmt: skip
+    assert against["people"][1]["display"] is None
+    # nothing is made up: a card with no served judgment says so with null, not with invented words
+    assert for_["moral_evaluation"] is None and for_["cause"] is None
+    assert for_["people"][0]["role"] == "applicant"
+    _sql, params = next(c for c in conn.calls if c[0] is tqr._REASON_PEOPLE_SQL)
+    assert sorted(params[0]) == ["c1", "c2"] and params[1] == tqr.PEOPLE_PER_REASON
+
+
+def test_cards_fall_back_when_the_serving_copy_predates_them(get) -> None:
+    q = "data-centers.p2-siting"
+    old = _Conn(
+        sided=[{"proposition_slug": q, "sided": 1, "divided": 0}],
+        areas=[_area("AL", meetings_read=2)],
+        reasons=[_reason("national", "US", "against", f"{q}:against:no-say", 3, label="Residents had no say")],
+        no_card_columns=True,
+        no_problem_column=True,
+    )  # fmt: skip
+    body = get(old, question=q).json()
+    assert body["problem_statement"] is None
+    assert body["reasons"][0]["label"] == "Residents had no say"
+    assert (
+        body["reasons"][0]["moral_evaluation"] is None
+        and body["reasons"][0]["people"] == []
+    )
+    assert any(c[0] is tqr._REASONS_SQL_V1 for c in old.calls)
+    no_people = _Conn(
+        sided=[{"proposition_slug": q, "sided": 1, "divided": 0}],
+        areas=[_area("AL", meetings_read=2)],
+        reasons=[_card("national", "US", "against", f"{q}:against:no-say", 3, "c1", moral="They should ask us first.")],
+        no_people_table=True,
+    )  # fmt: skip
+    from api.ttl_cache import clear_ttl_cache
+
+    clear_ttl_cache()  # the same request again, on a new serving copy
+    body = get(no_people, question=q).json()
+    assert body["reasons"][0]["moral_evaluation"] == "They should ask us first."
+    assert (
+        body["reasons"][0]["people"] == [] and body["reasons"][0]["people_count"] == 3
+    )
+
+
+def test_people_are_capped_per_card() -> None:
+    q = "x.q"
+    row = _card("national", "US", "against", f"{q}:against:r", 40, "c1", moral="Wrong.")
+    row["people"] = [_person("c1", i, f"P{i} Q.") for i in range(1, 30)]
+    out = tqr.shape_reasons([row])["reasons"][0]
+    assert len(out.people) == tqr.PEOPLE_PER_REASON and out.people_count == 40

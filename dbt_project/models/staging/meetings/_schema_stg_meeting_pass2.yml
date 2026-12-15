@@ -53,3 +53,7 @@ models:
         tests: [not_null]
       - name: reason_kind
         tests: [{accepted_values: {values: ['reason', 'other', 'no_reason_given', 'off_topic']}}]
+      - name: cause
+        description: "What the speaker says causes the problem or what the policy will cause (#3595), side-level; null when none."
+      - name: moral_evaluation
+        description: "The speaker's judgment in one short plain sentence, in their direction (#3595), side-level; null when none."

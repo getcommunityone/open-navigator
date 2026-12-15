@@ -12,7 +12,11 @@ Code checks every answer before it is kept (:func:`check_answer`):
 - an evidence quote is kept only when its words are found, in order, in one of the speaker's turns sent; the quote stored
   is the turn's own text for that span, so dbt can find it again word for word. A quote that isn't there is dropped and
   the reason is kept without one;
-- at most two reasons; ``no_reason_given`` and ``off_topic`` only when no reason was given.
+- at most two reasons; ``no_reason_given`` and ``off_topic`` only when no reason was given;
+- ``cause`` and ``moral_evaluation`` (#3595, steps 2 and 3 of a frame: what the speaker says causes the problem or what
+  the policy will cause, and the speaker's judgment, one short plain sentence each) are kept only when the main reason's
+  evidence quote passed the verbatim check above; otherwise both are dropped (logged in ``dropped``). Either is null
+  when the speaker gave none, and one holding a bracket (a ``[name]`` redaction) is dropped.
 
 Each checked tag is one JSON line in ``data/cache/side_reasons/`` (``llm.claude.load_side_reasons`` copies them to
 bronze; dbt does the rest). A side already tagged under this classifier version and list version is never sent again.
@@ -43,18 +47,21 @@ from typing import Any
 
 from loguru import logger
 
-CLASSIFIER_VERSION = "side-reasons-v1"
+#: v2 (#3595) adds cause and moral_evaluation; a side tagged under v1 is tagged again under v2, never twice under v2.
+CLASSIFIER_VERSION = "side-reasons-v2"
 DEFAULT_MODEL = "claude-haiku-5-5"
 #: Output cap per call, thinking included; the cost cap reserves it, so the estimate is an upper bound.
 MAX_OUTPUT_TOKENS = 600
 #: Typical output of one answer, for the dry-run's expected (not worst) cost.
-TYPICAL_OUTPUT_TOKENS = 120
+TYPICAL_OUTPUT_TOKENS = 170
 #: The speaker's run of turns sent, at most this many characters, centred on the side's own turn.
 SPEECH_CHARS = 2_500
 MAX_REASONS = 2
 QUOTE_MIN_WORDS = 5
 QUOTE_MAX_WORDS = 30
 OTHER_TEXT_MAX_WORDS = 8
+#: Most words kept in a cause or a moral evaluation (one short plain sentence).
+FRAME_TEXT_MAX_WORDS = 20
 RETRIES = 1
 
 KINDS = ("reason", "other", "no_reason_given", "off_topic")
@@ -221,6 +228,14 @@ Rules:
 - If the turns are not about this question at all, use kind "off_topic" with off_topic one of {", ".join(OFF_TOPIC)}.
 - For each reason give evidence_quote: {QUOTE_MIN_WORDS} to {QUOTE_MAX_WORDS} consecutive words copied exactly from ONE
   turn, the words that give the reason, and that turn's id as evidence_turn_id.
+- cause: what THIS speaker says is causing the problem, or what the policy will cause, in one short plain sentence
+  (at most {FRAME_TEXT_MAX_WORDS} words), in their own direction ("The cameras keep a record of everyone, not just
+  suspects."). null when the speaker names no cause.
+- moral_evaluation: THIS speaker's judgment of it, good or bad, fair or unfair, in one short plain sentence (at most
+  {FRAME_TEXT_MAX_WORDS} words), in their direction ("Tracking everyone who drives through town is wrong."). null when
+  the speaker makes no judgment. Never add a judgment, cause or fact the speaker did not give; never name anyone; no
+  numbers the speaker did not say; never mention the speaker's own health, family, money, home or other personal
+  details. Both must be supported by the main reason's evidence_quote.
 - speaker_check says who is speaking: "resident" (a member of the public speaking for themselves or neighbours),
   "applicant_or_agent" (the applicant, owner, developer, company, or someone speaking on their behalf),
   "official_or_staff" (an elected official, staff or consultant presenting), or "unclear". Judge only from the words.
@@ -228,7 +243,8 @@ Rules:
 
 Return ONLY one JSON object, no markdown fences:
 {{"reasons": [{{"kind": "reason"|"other"|"no_reason_given"|"off_topic", "slug": str|null, "other_text": str|null,
-"off_topic": str|null, "evidence_quote": str|null, "evidence_turn_id": str|null}}], "speaker_check": str}}"""
+"off_topic": str|null, "evidence_quote": str|null, "evidence_turn_id": str|null}}], "cause": str|null,
+"moral_evaluation": str|null, "speaker_check": str}}"""
 
 
 def build_system_blocks(system: str) -> list[dict[str, Any]]:
@@ -286,11 +302,13 @@ def _short(text: Any, max_words: int) -> str | None:
 def check_answer(
     data: dict[str, Any], reason_list: ReasonList, window: Sequence[Turn]
 ) -> dict[str, Any]:
-    """The answer as the tag that is stored: ``{"reasons": [...], "speaker_check": str, "dropped": [...]}``.
+    """The answer as the tag that is stored: ``{"reasons": [...], "speaker_check": str, "cause": str|None,
+    "moral_evaluation": str|None, "dropped": [...]}``.
 
     Each kept reason has rank, kind, reason_id, reason_slug, other_text, off_topic_slug, evidence_quote,
     evidence_turn_id and evidence_start_seconds. An off-list slug becomes ``other``; a quote not found verbatim is
-    dropped; no_reason_given and off_topic are kept only when no reason is."""
+    dropped; no_reason_given and off_topic are kept only when no reason is. cause and moral_evaluation are kept only
+    when the main (rank 1) reason is a reason or other with a verbatim evidence quote (#3595)."""
     dropped: list[dict[str, Any]] = []
     by_slug = {r.reason_slug: r for r in reason_list.reasons}
     kept: list[dict[str, Any]] = []
@@ -370,7 +388,43 @@ def check_answer(
         if data.get("speaker_check") in SPEAKER_CHECKS
         else "unclear"
     )
-    return {"reasons": kept, "speaker_check": check, "dropped": dropped}
+    cause, moral = (
+        frame_text(data.get("cause")),
+        frame_text(data.get("moral_evaluation")),
+    )
+    main = kept[0]
+    if (cause or moral) and not (
+        main["kind"] in ("reason", "other") and main["evidence_quote"]
+    ):
+        dropped.append(
+            {
+                "why": "cause and judgment without a verbatim evidence quote",
+                "cause": cause,
+                "moral_evaluation": moral,
+            }
+        )
+        cause = moral = None
+    return {
+        "reasons": kept,
+        "speaker_check": check,
+        "cause": cause,
+        "moral_evaluation": moral,
+        "dropped": dropped,
+    }
+
+
+def frame_text(value: Any) -> str | None:
+    """A cause or moral evaluation as stored: one line, at most FRAME_TEXT_MAX_WORDS words, or None when empty, not a
+    string, or holding a bracketed redaction such as ``[name]`` (it would show a held-back name's place)."""
+    if not isinstance(value, str):
+        return None
+    words = value.split()
+    if not words or any("[" in w or "]" in w for w in words):
+        return None
+    text = " ".join(words[:FRAME_TEXT_MAX_WORDS])
+    if len(words) > FRAME_TEXT_MAX_WORDS:
+        text = text.rstrip(",;:") + "..."
+    return text
 
 
 def _empty_reason() -> dict[str, Any]:

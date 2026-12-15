@@ -6,7 +6,12 @@
     slugs and the evidence; this only extracts the JSON (CLAUDE.md: JSONB extraction in dbt).
 
     tag JSON (llm.claude.side_reasons.build_tag): {"reasons": [{"rank", "kind", "reason_id", "reason_slug", "other_text",
-    "off_topic_slug", "evidence_quote", "evidence_turn_id", "evidence_start_seconds"}], "speaker_check": str}
+    "off_topic_slug", "evidence_quote", "evidence_turn_id", "evidence_start_seconds"}], "speaker_check": str,
+    "cause": str|null, "moral_evaluation": str|null}
+
+    #3595: cause (step 2 of a frame) and moral_evaluation (step 3) are side-level, one short plain sentence each in the
+    speaker's direction, null when the speaker gave none or the main reason's evidence failed the verbatim check
+    (side-reasons-v2 and later; earlier tags have neither). They repeat on each reason rank of the side.
 */
 
 with latest as (
@@ -33,7 +38,9 @@ select
     l.classifier_version::text                                    as classifier_version,
     l.model::text                                                 as model,
     l.tagged_at::timestamptz                                      as tagged_at,
-    l.loaded_at::timestamptz                                      as loaded_at
+    l.loaded_at::timestamptz                                      as loaded_at,
+    nullif(trim(l.tag ->> 'cause'), '')::text                     as cause,
+    nullif(trim(l.tag ->> 'moral_evaluation'), '')::text          as moral_evaluation
 from latest as l
 cross join lateral jsonb_array_elements(coalesce(l.tag -> 'reasons', '[]'::jsonb)) with ordinality as r(value, n)
 where l.n = 1

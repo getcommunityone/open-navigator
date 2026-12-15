@@ -47,6 +47,8 @@ def stmt(
     speaker="Commissioner Lee",
     role="official",
     reason="fights-crime",
+    cause="",
+    moral="",
 ):
     return {
         "proposition_slug": "license-plate-readers.q-cameras",
@@ -55,6 +57,8 @@ def stmt(
         "speaker": speaker,
         "speaker_role": role,
         "reason_slug": reason,
+        "cause": cause,
+        "moral_evaluation": moral,
     }
 
 
@@ -81,10 +85,10 @@ def test_system_prompt_lists_topics_questions_and_reasons(ctx):
 
 
 def test_prompt_version_changes_with_the_prompt(ctx):
-    v1 = md.prompt_version("1", ctx.system, ctx.schema)
-    assert v1.startswith("digest-v1-") and v1 == ctx.version
-    assert md.prompt_version("1", ctx.system + " ", ctx.schema) != v1
-    assert md.prompt_version("1", ctx.system, ctx.schema, "claude-sonnet-5-5") != v1
+    v2 = md.prompt_version("2", ctx.system, ctx.schema)
+    assert v2.startswith("digest-v2-") and v2 == ctx.version
+    assert md.prompt_version("2", ctx.system + " ", ctx.schema) != v2
+    assert md.prompt_version("2", ctx.system, ctx.schema, "claude-sonnet-5-5") != v2
 
 
 def test_request_params_thinking_off_structured_output_cached_system(ctx):
@@ -283,6 +287,56 @@ def test_clean_digest_cuts_long_summary_and_finds_start_seconds(ctx):
         and checks["summary_cut"] == 1
     )
     assert cleaned["statements"][0]["start_seconds"] == 95
+
+
+def test_cause_and_judgment_are_kept_with_a_checked_quote_only(ctx):
+    """#3595: a statement carries the speaker's cause and moral evaluation; empty is null, a redaction is dropped, and a
+    statement dropped for its quote takes both with it."""
+    data = answer(
+        [
+            stmt(
+                "These cameras have solved three car thefts this year",
+                cause="The cameras help police find stolen cars.",
+                moral="Catching people who commit crimes keeps us safe.",
+            ),
+            stmt(
+                "I don't want my car tracked every time I go to the store",
+                side="against",
+                speaker="Jordan Sample",
+                role="resident",
+                reason="records-everyone",
+                cause="",
+                moral="[name] thinks tracking is wrong.",
+            ),
+            stmt(
+                "These cameras stopped every crime in the county",
+                cause="Cameras stop crime.",
+                moral="Cameras are good.",
+            ),  # not in the transcript
+        ],
+    )
+    assert md.schema_errors(data, ctx.schema) == []
+    cleaned, checks = md.clean_digest(data, TRANSCRIPT, ctx.seeds)
+    by_side = {s["side"]: s for s in cleaned["statements"]}
+    assert len(cleaned["statements"]) == 2
+    assert by_side["for"]["cause"] == "The cameras help police find stolen cars."
+    assert (
+        by_side["for"]["moral_evaluation"]
+        == "Catching people who commit crimes keeps us safe."
+    )
+    assert (
+        by_side["against"]["cause"] is None
+        and by_side["against"]["moral_evaluation"] is None
+    )
+    assert checks["frame_text_dropped"] == 1 and checks["quote_not_verbatim"] == 1
+
+
+def test_prompt_file_is_version_2_and_asks_for_cause_and_judgment(ctx):
+    version, body = md.load_template()
+    assert version == "2"
+    assert "`cause`" in body and "`moral_evaluation`" in body
+    assert "Never add a judgment" in body
+    assert ctx.version.startswith("digest-v2-")
 
 
 def test_quote_over_280_characters_is_dropped(ctx):

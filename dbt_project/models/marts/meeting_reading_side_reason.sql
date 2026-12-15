@@ -18,6 +18,12 @@
     #3191). speaker_check: resident, applicant_or_agent, official_or_staff or unclear; applicants are shown on their own
     line, never as residents (owner, 2026-12-14).
 
+    #3595: cause (step 2 of a frame: what the speaker says causes the problem, or what the policy will cause) and
+    moral_evaluation (step 3: the speaker's judgment, one short plain sentence in their direction) are side-level and
+    repeat on each rank. The classifier keeps them only when the main reason's evidence quote is verbatim in the turns;
+    here they are kept only when that rank 1 quote is also served (evidence_quote_served) and they hold no bracketed
+    redaction such as "[name]", so a card never shows a judgment whose evidence the public view can't show.
+
     PK : (meeting_reading_side_id, reason_rank)
     FK : meeting_reading_side_id -> meeting_reading_side; reason_id -> topic_question_reason (null unless reason_kind = reason)
 */
@@ -51,6 +57,26 @@ checked as (
     left join {{ ref('topic_question_reason') }} as r
         on r.reason_id = t.reason_id and r.proposition_slug = t.proposition_slug and r.side = t.side
     left join turn as tt on tt.video_id = t.video_id and tt.turn_id = t.evidence_turn_id
+),
+
+served as (
+    select
+        c.*,
+        (case
+            when c.evidence_quote is not null and c.turn_text is not null
+             and strpos(c.turn_text, c.evidence_quote) > 0
+             and c.evidence_quote not like '%[name]%'
+            then c.evidence_quote
+        end) as quote_served
+    from checked as c
+),
+
+framed as (
+    select
+        s.*,
+        bool_or(s.reason_rank = 1 and s.reason_kind in ('reason', 'other') and s.quote_served is not null)
+            over (partition by s.meeting_reading_side_id) as frame_evidence_served
+    from served as s
 )
 
 select
@@ -69,12 +95,7 @@ select
     (case when c.reason_kind = 'other' then left(c.other_text, 120) end)::text as other_text,
     (case when c.reason_kind = 'off_topic' then c.off_topic_slug end)::text as off_topic_slug,
     c.evidence_quote::text                                                  as evidence_quote,
-    (case
-        when c.evidence_quote is not null and c.turn_text is not null
-         and strpos(c.turn_text, c.evidence_quote) > 0
-         and c.evidence_quote not like '%[name]%'
-        then c.evidence_quote
-    end)::text                                                              as evidence_quote_served,
+    c.quote_served::text                                                    as evidence_quote_served,
     c.evidence_turn_id::text                                                as evidence_turn_id,
     coalesce(c.turn_start_seconds, c.evidence_start_seconds)::integer      as evidence_start_seconds,
     (case
@@ -85,5 +106,11 @@ select
     c.list_version::integer                                                 as list_version,
     c.classifier_version::text                                              as classifier_version,
     c.model::text                                                           as model,
-    c.tagged_at::timestamptz                                                as tagged_at
-from checked as c
+    c.tagged_at::timestamptz                                                as tagged_at,
+    (case
+        when c.frame_evidence_served and c.cause not like '%[%' then left(c.cause, 240)
+    end)::text                                                              as cause,
+    (case
+        when c.frame_evidence_served and c.moral_evaluation not like '%[%' then left(c.moral_evaluation, 240)
+    end)::text                                                              as moral_evaluation
+from framed as c

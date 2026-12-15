@@ -1,0 +1,24 @@
+version: 2
+
+# #3566 / #3595: the side-reason tags placed at each map level. Docs: web_docs/docs/development/side-reasons.md
+
+models:
+  - name: int_topic_place_reason_speaker
+    description: >
+      The side-reason tags placed at each level a topic map shows (national, state, county), one row per
+      (meeting_reading_side_id, reason_rank, place_level), with voice, reason_key, the speaker's served evidence quote,
+      cause and moral evaluation. Shared by topic_place_reason and topic_place_reason_person so both count the same
+      speakers.
+    config:
+      materialized: view
+      tags: ['meetings', 'meeting_reading']
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [meeting_reading_side_id, reason_rank, place_level]
+    columns:
+      - name: meeting_reading_side_id
+        tests: [not_null]
+      - name: place_level
+        tests: [{accepted_values: {values: ['national', 'state', 'county']}}]
+      - name: voice
+        tests: [{accepted_values: {values: ['resident', 'applicant']}}]

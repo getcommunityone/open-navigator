@@ -204,7 +204,7 @@ export function sidedQuestions<Q extends { slug: string }>(questions: readonly Q
  * The sides row for one place, or null where there is nothing to show: under All questions (the questions point different
  * ways, so the map draws no side either) and while the reads are not in. A place with no meeting read gets "—", not 0.
  */
-export function sidesKpi(o: { place: string; counts: Partial<ReadCounts> | null | undefined; comparable: boolean; restrict: boolean; sideWords?: SideWords | null; reasons?: ReasonsData | null }): SidesKpi | null {
+export function sidesKpi(o: { place: string; counts: Partial<ReadCounts> | null | undefined; comparable: boolean; restrict: boolean; sideWords?: SideWords | null; reasons?: ReasonsData | null; problem?: string | null }): SidesKpi | null {
   if (!o.comparable) return null
   const c = o.counts
   const read = (c?.meetings_read ?? 0) > 0
@@ -234,7 +234,7 @@ export function sidesKpi(o: { place: string; counts: Partial<ReadCounts> | null 
     words,
     // #3566: the reasons for the same place, in the same colours as the counts.
     reasons: read
-      ? sideReasonsView({ data: o.reasons, comparable: o.comparable, forColor: readingColor('for', false, o.restrict), againstColor: readingColor('against', false, o.restrict), sideWords: o.sideWords, speakersFor, speakersAgainst })
+      ? sideReasonsView({ data: o.reasons, comparable: o.comparable, forColor: readingColor('for', false, o.restrict), againstColor: readingColor('against', false, o.restrict), sideWords: o.sideWords, speakersFor, speakersAgainst, problem: o.problem })
       : null,
   }
 }
@@ -243,9 +243,9 @@ export function sidesKpi(o: { place: string; counts: Partial<ReadCounts> | null 
 export function nationalSidesKpi(d: TopicQuestionReadings | null | undefined, hoverCode: string | null, hoverName: string | null, restrict: boolean, sideWords: SideWords | null = null): SidesKpi | null {
   if (!d?.available || d.area_level !== 'state') return null
   const comparable = d.sides_comparable === true
-  if (!hoverCode) return sidesKpi({ place: readsNationalPlace(d), counts: d.totals, comparable, restrict, sideWords, reasons: d })
+  if (!hoverCode) return sidesKpi({ place: readsNationalPlace(d), counts: d.totals, comparable, restrict, sideWords, reasons: d, problem: d.problem_statement })
   const area = (d.areas ?? []).find((a) => a.area_id === hoverCode)
-  return sidesKpi({ place: area?.name ?? hoverName ?? hoverCode, counts: area ?? null, comparable, restrict, sideWords, reasons: area ?? null })
+  return sidesKpi({ place: area?.name ?? hoverName ?? hoverCode, counts: area ?? null, comparable, restrict, sideWords, reasons: area ?? null, problem: d.problem_statement })
 }
 
 /** "the public spoke for it in 1, against it in 2 and both ways in 2" (only the parts that are there). */
