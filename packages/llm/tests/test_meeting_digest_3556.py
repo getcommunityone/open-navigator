@@ -180,11 +180,11 @@ def test_quote_is_verbatim_after_whitespace_and_quote_mark_normalisation():
 @pytest.mark.parametrize(
     ("heard", "role", "stored"),
     [
-        ("Don Francis", "resident", "Don F."),
+        ("Jordan Sample", "resident", "Jordan S."),
         ("Mary Ann Smith Jr.", "unknown", "Mary S."),
-        ("Don F.", "resident", "Don F."),
+        ("Jordan S.", "resident", "Jordan S."),
         ("Mr. Smith", "resident", "a resident"),
-        ("Don", "resident", "a resident"),
+        ("Jordan", "resident", "a resident"),
         ("a woman from Elm Street", "resident", "a resident"),
         ("", "resident", "a resident"),
         ("Commissioner Jane Lee", "official", "Commissioner Jane Lee"),
@@ -204,7 +204,7 @@ def test_clean_digest_keeps_checked_statements_only(ctx):
             stmt(
                 "I don't want my car tracked every time I go to the store",
                 side="against",
-                speaker="Don Francis",
+                speaker="Jordan Sample",
                 role="resident",
                 reason="privacy",
             ),
@@ -243,7 +243,7 @@ def test_clean_digest_keeps_checked_statements_only(ctx):
     kept = [(s["side"], s["speaker"], s["reason_slug"]) for s in cleaned["statements"]]
     assert kept == [
         ("for", "Commissioner Lee", "solves-crimes"),
-        ("against", "Don F.", "privacy"),
+        ("against", "Jordan S.", "privacy"),
         ("for", "Commissioner Lee", "other"),
     ]
     assert checks == {

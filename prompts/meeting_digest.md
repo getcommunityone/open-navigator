@@ -31,7 +31,7 @@ names and terms are often misspelled, and speakers are not labelled.
     Never pick words that give a person's name, a home address, a phone number or an email, or a speaker's own health,
     family or money details.
   - `speaker`: who said it, as the transcript says. An official or staff member: role and name when said ("Mayor Jane
-    Smith", "Commissioner Lee", "the city engineer"). Anyone else: first name and last initial only ("Don F."), or
+    Smith", "Commissioner Lee", "the city engineer"). Anyone else: first name and last initial only ("Pat R."), or
     "a resident" when no name was said. Never write a resident's full name.
   - `speaker_role`: `official` (an elected or appointed member of the body), `staff` (government staff, or a consultant
     presenting for the government), `resident` (a member of the public, including business owners and advocates
