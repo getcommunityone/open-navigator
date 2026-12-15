@@ -18,7 +18,7 @@ followed at another level, a 500 on a double click, and the display name stored 
 header never showed "Saved" for some places). All three are fixed in bab6a30, with tests. Verdict: approve-with-nits.
 
 ## Scope of Change
-- Files changed: 18 (api.types.ts excluded from the count; it's regenerated)
+- Files changed: 16 before this review file (+911 / -6; api.types.ts excluded, it is regenerated)
 - Areas touched: api, web_app, web_docs, tests
 - Commits:
   - 5345705 feat(account): save up to 10 favorite places and switch to one in a click
