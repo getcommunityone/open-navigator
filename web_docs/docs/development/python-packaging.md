@@ -41,7 +41,7 @@ workflow:
 |---|---|---|
 | `requirements-dbt.txt` | dbt-postgres for the dbt project. Pulls protobuf 6.x / pathspec that **conflict** with the main `.venv`, so it lives in a **separate** `.venv-dbt`. | `./packages/scrapers/scripts/openstates_setup_dbt_venv.sh` |
 | `requirements-gemini-api.txt` | `google-genai` for transcript policy analysis (`meeting_transcript_policy.py`). | `pip install -r requirements-gemini-api.txt` |
-| `requirements-transcript-diarize.txt` | Optional WhisperX speaker diarization (`--diarize`); pins `numpy<2`; needs `HF_TOKEN`. | **Not into the main `.venv`**: NumPy 1 there stops `pyarrow` from importing (see [NumPy 2](#numpy-2)). GPU diarization runs on Colab ([Colab GPU diarize](../deployment/colab-gpu-diarize.md)); a local recipe in its own venv is #1742. |
+| `requirements-transcript-diarize.txt` | Optional WhisperX speaker diarization (`--diarize`, `enrich_transcript_diarization --whisperx`); NumPy 2; needs `HF_TOKEN`. | **Its own `.venv-diarize`**, never the main `.venv` (see [WhisperX venv](#whisperx-venv-venv-diarize)). GPU diarization runs on Colab ([Colab GPU diarize](../deployment/colab-gpu-diarize.md)). |
 | `requirements-spark.txt` | Spark / Delta Lake (~300 MB, needs a JDK). Only the discovery batch workflows use it. | `pip install -r requirements-spark.txt` |
 | `requirements-ollama-scraping.txt` | Local Ollama + LangChain structured scraping. | `.venv/bin/pip install -r requirements.txt -r requirements-ollama-scraping.txt` |
 | `requirements-cpu.txt` | CPU-only variant of the runtime (no CUDA), used by `Dockerfile.app` + the databricks/local install scripts. | `pip install -r requirements-cpu.txt` |
@@ -55,6 +55,35 @@ There is intentionally **more than one** venv:
 - **`.venv-dbt`** — isolated dbt environment (protobuf/pathspec pins conflict with
   `.venv`; see `requirements-dbt.txt`). The dbt project under `dbt_project/` is a
   standalone uv project for the same reason.
+- **`.venv-diarize`** — optional, for local WhisperX diarization (see below).
+
+## WhisperX venv (`.venv-diarize`)
+
+WhisperX can't go in the main `.venv` (#1742, checked December 15, 2026). Every WhisperX 3.8 release needs
+`huggingface-hub<1`, and the `llm` package's `sentence-transformers>=6.3` needs `huggingface-hub>=1.3`, so one
+resolution can't hold both. The diarize path never imports `sentence-transformers`, so `.venv-diarize` installs
+`core-lib` and `llm` with `--no-deps` and takes their other runtime dependencies from the requirements file:
+
+```bash
+uv venv -p 3.11 .venv-diarize
+uv pip install --python .venv-diarize/bin/python -r requirements-transcript-diarize.txt
+uv pip install --python .venv-diarize/bin/python --no-deps -e packages/core-lib -e packages/llm
+export HF_TOKEN=...   # the pyannote models are gated
+.venv-diarize/bin/python -m llm.gemini.enrich_transcript_diarization --video-id <id> --whisperx
+```
+
+- `uv pip check` then reports that `communityone-llm` wants `sentence-transformers` and `datasketch`. That's
+  expected: neither is on the diarize path.
+- The old `numpy<2` pin is gone. WhisperX 3.8 needs `numpy>=2.1`, and the pin only made pip fall back to an older
+  `ctranslate2`. The range matches the GPU path (`llm.gpu.diarize_common.WHISPERX_PACKAGES`), and WhisperX pins
+  `torch` itself. `packages/llm/tests/test_diarize_requirements_1742.py` keeps the file that way.
+- Checked in a cloud session: the install resolves (WhisperX 3.8.6, torch 2.8.0, NumPy 2.4.6, pyarrow 26.0.1), and
+  `whisperx`, `whisperx.diarize.DiarizationPipeline`, `llm.gemini.diarize_postprocess`,
+  `llm.gemini.meeting_transcript_policy` and `llm.gemini.enrich_transcript_diarization` all import.
+- Not checked there: a full CPU run on a recorded audio file. That needs `HF_TOKEN` for the gated pyannote models,
+  plus downloads from Hugging Face and `download.pytorch.org` (the alignment model).
+- On Linux, PyPI's `torch` comes with the CUDA libraries (about 7 GB in all). For a CPU-only machine, add
+  `--extra-index-url https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match` to the first install.
 
 ## NumPy 2
 
