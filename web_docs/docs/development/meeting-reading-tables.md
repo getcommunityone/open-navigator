@@ -309,6 +309,37 @@ dropped from `topic_place_reading`, so it can't make a row whose `meetings_read`
 asked: before #3167, 12 votes under Local taxation (no questions) made 4 `all` rows in Alabama. A dbt `relationships`
 test asserts every `topic_id` is in `topic_question.topic_id`. The votes stay in `meeting_reading_vote`.
 
+## Why `topic_place_meeting` and `topic_meeting_year` count different meetings (#3178, 2026-12-15)
+
+In Alabama the two tables disagree on every Tier 1 topic (data centers 93 against 107, rentals 216 against 380, health
+care 306 against 176; table on #3176). That is expected from how each is built, so no dbt test compares their totals.
+A test of equality would fail by design, and no direction holds either: rentals is lower in `topic_place_meeting` and
+health care is higher.
+
+| | `topic_meeting_year` | `topic_place_meeting` |
+|---|---|---|
+| Meetings it starts from | Data centers: `data_center_meeting_mention`, less the meetings `data_center_meeting_lean` marks `excluded_no_item` (#2997). Every other topic: `int_transcript_keyword_topic` (curated and CivicSearch topics). | `topic_transcript_link`: curated topics only, one specific keyword-phrase hit. |
+| Build | A full table, rebuilt each run. | Incremental, append only: a run adds only topics with no rows yet (#1776). A topic already placed keeps its rows and never picks up links added after it was first built. |
+| One meeting, one count | Distinct `meeting_source_map.meeting_key` (#3218): a YouTube copy and an OpenPublica copy of one meeting count once. | Distinct `video_id`: two linked copies of one meeting count twice. |
+| Dating | The `meeting_source_map` date; undated and future-dated meetings are left out (#472). It also needs the canonical transcript in `event_documents`. | No date filter. |
+| Place | The `state_code` and `jurisdiction_name` the transcript carries, so a LocalView or OpenPublica meeting with no channel attribution still counts. | Only a meeting whose recording is attributed to a government (`event_youtube_with_jurisdiction`), in the link's state, that can be drawn (a county with a geoid, or a government with coordinates). Every other meeting is "unplaced". |
+
+Which surface reads which:
+
+- **`topic_meeting_year`** is the one count of meetings on the topic that people see (#3176). It feeds the card
+  (`/api/topics/{topic}/caption-facts`), the map's meetings KPI, the county hover line, the county and state shading
+  (`/api/topics/{id}/places`), and Browse all topics (`/api/topics/yoy`).
+- **`topic_place_meeting`** feeds the AI-reading overlay on `/api/topics/{id}/places` (lean, sides, disagreement per
+  government), the fallback when `topic_meeting_year` has no rows for a topic, and `topic_place_reading`:
+  `meetings_discussed` (shown nowhere since #3176, but used for the check that read is never more than found) and
+  `meets_floor` (3 meetings discussed).
+
+What this means: `meets_floor` uses the other count, so a place can pass or miss the 3-meeting floor on a number the
+card doesn't show. Each cause above can push either way, and nobody has measured them one by one on the warehouse.
+The stale incremental build is the one that is plainly a defect. Aligning `topic_place_meeting` with
+`topic_meeting_year` (same source, `meeting_key`, dating and a refresh of topics already placed) is #3716. Until it
+lands, read `topic_place_meeting.meetings` only as the base for the AI readings, never as the topic's meeting count.
+
 ## Which topic a question belongs to (#3077)
 
 `topic_question` lists the sub-questions Pass 2 asks for the 7 Tier 1 topics, in order: Traffic safety 4,

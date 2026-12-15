@@ -17,6 +17,10 @@
 
     The lean counts are an AI reading (Jev) per meeting, never counted speakers, never tied to a person.
 
+    NOT THE TOPIC'S MEETING COUNT (#3178): the site's count is topic_meeting_year. This table differs by source,
+    build (append-only), copies (video_id, not meeting_key) and dating; see meeting-reading-tables.md, "Why
+    topic_place_meeting and topic_meeting_year count different meetings". Aligning them is #3716.
+
     PK : topic_place_meeting_id = md5(topic_id|jurisdiction_id)
     FK : topic_id -> civicsearch_topic, jurisdiction_id -> jurisdictions
 */
