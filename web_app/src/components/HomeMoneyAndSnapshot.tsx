@@ -378,7 +378,7 @@ export function MoneyHook({
       {/* "Where the money goes" (#3470): the same real figures as a plain table, once a place is known. */}
       {canPlay && stateCode && (
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pb-10 md:pb-14 -mt-4 md:-mt-8">
-          <WhereTheMoneyGoes stateCode={stateCode} city={city} county={county} requestedLabel={city || county ? locationLabel : undefined} />
+          <WhereTheMoneyGoes stateCode={stateCode} city={city} county={county} requestedLabel={locationLabel} />
         </div>
       )}
 

@@ -69,4 +69,29 @@ describe('WhereTheMoneyGoesTable (#3470)', () => {
     expect(html).toContain('Where Samplestate&#x27;s money goes')
     expect(html).toContain('We don&#x27;t have Sampleton&#x27;s own figures yet, so these are statewide.')
   })
+
+  it('says which government it shows when a city falls back to its county', () => {
+    const html = renderToStaticMarkup(
+      <WhereTheMoneyGoesTable
+        finance={finance({ level: 'county', matched: true, jurisdiction_name: 'Sample County' })}
+        requestedLabel="Sampleton"
+        requestedLevel="city"
+      />,
+    )
+    expect(html).toContain('so these are for Sample County.')
+  })
+
+  it('adds no note when the government asked for is the one shown', () => {
+    const html = renderToStaticMarkup(
+      <WhereTheMoneyGoesTable finance={finance()} requestedLabel="Sampleton" requestedLevel="city" />,
+    )
+    expect(html).not.toContain('own figures yet')
+  })
+
+  it('rounds into the next unit instead of printing 1000.0M', () => {
+    const html = renderToStaticMarkup(
+      <WhereTheMoneyGoesTable finance={finance({ direct_expenditure: 999_960_000, categories: [] })} />,
+    )
+    expect(html).toContain('$1.0B spent directly')
+  })
 })

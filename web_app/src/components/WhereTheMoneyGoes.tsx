@@ -11,8 +11,9 @@ import { fetchLocalFinance, type LocalFinance } from '../api/localFinance'
 const FONT = { fontFamily: "'DM Sans', system-ui, sans-serif" }
 
 function usd(amount: number): string {
-  if (amount >= 1e9) return `$${(amount / 1e9).toFixed(1)}B`
-  if (amount >= 1e6) return `$${(amount / 1e6).toFixed(1)}M`
+  // Pick the unit after rounding, so 999.96M reads "$1.0B", never "$1000.0M".
+  if (amount >= 999.95e6) return `$${(amount / 1e9).toFixed(1)}B`
+  if (amount >= 999.5e3) return `$${(amount / 1e6).toFixed(1)}M`
   if (amount >= 1e3) return `$${Math.round(amount / 1e3).toLocaleString('en-US')}K`
   return `$${amount.toLocaleString('en-US')}`
 }
@@ -25,12 +26,18 @@ function pct(share: number | null): string {
 export function WhereTheMoneyGoesTable({
   finance,
   requestedLabel,
+  requestedLevel,
 }: {
   finance: LocalFinance
+  /** The place the reader picked, e.g. "Northport"; only when a city or county was asked for. */
   requestedLabel?: string
+  /** The level asked for: the city when a city was given, else the county. */
+  requestedLevel?: 'city' | 'county'
 }) {
   const rows = [...finance.categories].sort((a, b) => b.amount - a.amount)
-  const fellBack = !finance.matched && finance.level === 'state'
+  // The API answered for another government than the one asked for: a state fallback, the county of a city with no
+  // figures of its own, or (with no state row) the state's largest government.
+  const fellBack = !!requestedLabel && (!finance.matched || (!!requestedLevel && finance.level !== requestedLevel))
   return (
     <div className="mx-auto mt-6 w-full max-w-[640px] rounded-2xl border border-[#e2eaea] bg-white p-5" style={FONT}>
       <h3 className="text-[17px] font-semibold text-[#0f2b2b]">
@@ -38,7 +45,8 @@ export function WhereTheMoneyGoesTable({
       </h3>
       {fellBack && requestedLabel && (
         <p className="mt-1 text-[13px] text-[#6b8a8a]">
-          We don&apos;t have {requestedLabel}&apos;s own figures yet, so these are statewide.
+          We don&apos;t have {requestedLabel}&apos;s own figures yet, so these are{' '}
+          {finance.level === 'state' ? 'statewide' : <>for {finance.jurisdiction_name}</>}.
         </p>
       )}
       {rows.length === 0 ? (
@@ -87,6 +95,7 @@ export default function WhereTheMoneyGoes({
   county?: string
   requestedLabel?: string
 }) {
+  const requestedLevel = city ? 'city' : county ? 'county' : undefined
   const q = useQuery<LocalFinance>({
     queryKey: ['local-finance', stateCode, city ?? '', county ?? ''],
     queryFn: () => fetchLocalFinance({ state: stateCode, city, county }),
@@ -95,5 +104,11 @@ export default function WhereTheMoneyGoes({
     retry: false,
   })
   if (!q.data) return null
-  return <WhereTheMoneyGoesTable finance={q.data} requestedLabel={requestedLabel} />
+  return (
+    <WhereTheMoneyGoesTable
+      finance={q.data}
+      requestedLabel={requestedLevel ? requestedLabel : undefined}
+      requestedLevel={requestedLevel}
+    />
+  )
 }
