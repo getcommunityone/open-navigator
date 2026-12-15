@@ -17,7 +17,7 @@ export default function SponsorsSection({ sponsors = SPONSORS }: { sponsors?: Sp
       </p>
       {tiers.map((t) => (
         <div key={t.tier} className="mt-4" data-testid={`sponsor-tier-${t.tier}`}>
-          <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-500">{t.label}</h3>
+          <h3 className="text-sm font-semibold text-slate-600">{t.label}</h3>
           <ul className="mt-2 space-y-2">
             {t.items.map((s) => (
               <li key={s.name}>
