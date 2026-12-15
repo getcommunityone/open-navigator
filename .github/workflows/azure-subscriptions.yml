@@ -8,6 +8,9 @@ name: Azure Subscriptions (Terraform)
 # And one repository SECRET (carries billing-account identifiers):
 #   AZURE_BILLING_SCOPE_ID
 # The SP needs Owner on the billing scope (+ Management Group Contributor if used).
+#
+# A merge never applies anything (#3699). Pull requests and pushes to main only check and plan. The one route to an
+# apply here is a manual run with `apply` ticked, and only the owner starts that (AGENTS.md, "Cloud infrastructure").
 
 on:
   pull_request:
@@ -83,5 +86,5 @@ jobs:
         run: terraform plan -input=false -no-color
 
       - name: Apply
-        if: env.HAS_AZURE_OIDC == 'true' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.apply)
+        if: env.HAS_AZURE_OIDC == 'true' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.apply
         run: terraform apply -input=false -auto-approve -no-color

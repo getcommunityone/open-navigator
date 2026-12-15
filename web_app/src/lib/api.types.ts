@@ -11978,11 +11978,20 @@ export interface components {
          *
          *     ``video_id`` is the meeting's main copy (#3218): for an Open Publica id merged onto a YouTube meeting, that YouTube
          *     id. ``event_meeting_id`` is null when the main copy has no analysed meeting page; the link then goes to
-         *     ``/meetings/video/<video_id>``.
+         *     ``/meetings/video/<video_id>``. With no meeting page, the recording's light AI headline (``headline_*``, #1846,
+         *     #2602) comes back when ``meeting_headline`` holds one, so the video page can show it below the player, labelled.
          */
         MeetingByVideo: {
             /** Event Meeting Id */
             event_meeting_id?: number | null;
+            /** Headline Decisions */
+            headline_decisions?: components["schemas"]["HeadlineDecision"][] | null;
+            /** Headline Source */
+            headline_source?: "ai_headline" | null;
+            /** Headline Summary */
+            headline_summary?: string | null;
+            /** Headline Title */
+            headline_title?: string | null;
             /** Video Id */
             video_id: string;
         };

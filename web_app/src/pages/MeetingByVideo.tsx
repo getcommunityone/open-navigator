@@ -8,13 +8,15 @@ import { parseTimestamp } from '../lib/timestamp'
 import { useScrollToHash } from '../hooks/useScrollToHash'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
 import api from '../lib/api'
+import HeadlineSummary, { pickHeadline, type HeadlineFields } from '../components/HeadlineSummary'
 
 /**
  * GET /api/meeting/by-video/{video_id} (#3090): the meeting page for a recording, or 404 when there is none.
  * `video_id` is the meeting's main copy (#3218): an Open Publica id ('openpublica:<id>') merged onto a YouTube meeting
- * comes back with that YouTube id, and `event_meeting_id` null when the YouTube copy has no analysed page.
+ * comes back with that YouTube id, and `event_meeting_id` null when the YouTube copy has no analysed page. With no
+ * meeting page, the recording's light AI headline (`headline_*`, #1846) comes along when we hold one (#2602).
  */
-export interface MeetingByVideoLookup {
+export interface MeetingByVideoLookup extends HeadlineFields {
   video_id: string
   event_meeting_id?: number | null
 }
@@ -78,7 +80,9 @@ export default function MeetingByVideo() {
     staleTime: 10 * 60 * 1000,
     retry: false,
   })
-  const title = op?.title || 'Meeting recording'
+  // #2602: a recording with no meeting page still shows the light AI summary we hold, labelled (never invented).
+  const light = page ? pickHeadline(false, page) : null
+  const title = op?.title || light?.title || 'Meeting recording'
   useDocumentTitle(title)
   const caption = [op?.body_name, op?.meeting_date].filter(Boolean).join(' · ')
 
@@ -114,7 +118,13 @@ export default function MeetingByVideo() {
           <MeetingPlayer videoId={videoId} caption={caption} startAt={startAt} />
         </div>
         <OpenPublicaPanel videoId={videoId} />
-        {!isLoading && !op && (
+        {!isLoading && !op && light && page && (
+          <div id="summary" className="mb-6 rounded-lg bg-white p-6 shadow-sm" data-testid="light-summary">
+            <h2 className="text-lg font-bold text-gray-900">Summary</h2>
+            <HeadlineSummary hasAnalysis={false} headline={page} clamp={false} />
+          </div>
+        )}
+        {!isLoading && !op && !light && (
           <div id="summary" className="rounded-lg border border-dashed border-gray-200 bg-white p-8 text-center text-sm text-gray-500" data-testid="no-summary">
             No summary yet. The recording and its transcript, where we hold one, are above.{' '}
             <Link to="/search" className="text-[#1d6b5f] hover:underline">Search meetings</Link>

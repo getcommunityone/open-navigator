@@ -284,8 +284,10 @@ GEOID (LocalView `st_fips`, or the YouTube catalog's `<type>_<geoid>` id), that 
 `int_events_localview`'s own place resolution is not used. It filed Alabama's Jackson County (GEOID 01071) under the
 city of Jackson until #3232 (2026-12-12): its place lookup is keyed on the name and prefers a city, so it now resolves a
 meeting LocalView types `county` by its 5-digit county GEOID (`st_fips`) first. A county-typed meeting whose `st_fips` is
-a 7-digit place code keeps the place match, because LocalView's own code names the town there (4,192 meetings, for
-example Hope Mills and Matthews, North Carolina). The test `assert_localview_county_attribution` checks the rule. Some of these recordings are another state's meeting that the topic maps already count in Alabama
+a 7-digit place code checks `localview_county_override` next (#3337, 2026-12-15: 55 reviewed places where the town is the
+county seat or channel host, e.g. Kootenai ID, Freedom OK -> Alfalfa County, Clearlake CA -> Lake County); unlisted
+7-digit places keep the place match (towns such as Hope Mills and Matthews, North Carolina, or mixed-jurisdiction places).
+The test `assert_localview_county_attribution` checks both rules. Some of these recordings are another state's meeting that the topic maps already count in Alabama
 (Montgomery County, Indiana and Jackson County, Michigan channels, #3008); they follow the maps and will move when #3008
 fixes the attribution. The test `assert_meeting_reading_placed_where_topic_maps_are` (warn) checks that every read
 meeting with a topic link has a government, in the state the maps count it in, and that a meeting the county map draws

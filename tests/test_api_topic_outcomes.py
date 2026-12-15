@@ -37,6 +37,10 @@ class _Conn:
         for table in self.missing:
             if table in sql:
                 raise asyncpg.exceptions.UndefinedTableError(table)
+        if sql is to._OUTCOME_COUNTS_SQL:
+            if "outcome_counts" in self.answers:
+                return self.answers["outcome_counts"]
+            raise asyncpg.exceptions.UndefinedTableError("topic_outcome_count")
         if sql is to._MEETINGS_SQL or sql is to._MEETINGS_TRANSCRIPT_SQL or sql is to._MEETINGS_DC_SQL:
             return self.answers.get("meetings", [{"n": 0}])
         if sql is to._MEETINGS_EX_SQL:
@@ -362,3 +366,74 @@ def test_outcomes_meetings_reads_topic_meeting_year_and_falls_back(monkeypatch) 
     sqls = [sql for sql, _ in conn.calls]
     assert to._MEETINGS_SQL in sqls
     assert to._MEETINGS_TRANSCRIPT_SQL in sqls
+
+
+def test_outcomes_reads_precomputed_mart_for_national_and_state(monkeypatch) -> None:
+    """#3533: national and state counts + coverage come from one query on topic_outcome_count; city stays live."""
+    mart_rows = [
+        {"state_code": None, "step": "meetings", "label": "total", "n": 100},
+        {"state_code": None, "step": "public_lean", "label": "against", "n": 10},
+        {"state_code": None, "step": "public_lean", "label": "silent", "n": 20},
+        {"state_code": None, "step": "official_action", "label": "advanced", "n": 5},
+        {"state_code": None, "step": "bills", "label": "pending", "n": 7},
+        {"state_code": None, "step": "links", "label": "meetings", "n": 3},
+        {"state_code": None, "step": "links", "label": "bills", "n": 2},
+        {"state_code": None, "step": "links", "label": "method:transcript", "n": 4},
+        {"state_code": None, "step": "upcoming", "label": "upcoming", "n": 2},
+        {"state_code": None, "step": "upcoming", "label": "pending_bills", "n": 6},
+        {"state_code": None, "step": "upcoming", "label": "covered", "n": 1},
+        # State AL has 0 upcoming items and 0 public_lean rows, yet stays available=True because nationally covered.
+        {"state_code": "AL", "step": "meetings", "label": "total", "n": 12},
+        {"state_code": "AL", "step": "bills", "label": "enacted", "n": 1},
+    ]
+    conn_nat = _Conn({"outcome_counts": mart_rows})
+    res_nat = _get(monkeypatch, conn_nat, "/api/topics/water-fluoridation/outcomes")
+    assert res_nat.status_code == 200
+    steps = res_nat.json()["steps"]
+    assert steps["meetings"]["count"] == 100
+    assert steps["public"]["available"] is True
+    assert steps["public"]["count"] == 10
+    assert steps["public"]["read"] == 30
+    assert steps["public"]["silent"] == 20
+    assert steps["public"]["by_lean"] == {"opposed": 10}
+    assert steps["actions"]["count"] == 5
+    assert steps["actions"]["by_outcome"] == {"advanced": 5}
+    assert steps["bills"]["count"] == 7
+    assert steps["bills"]["by_status"] == {"pending": 7}
+    assert steps["linked_bills"]["count"] == 3
+    assert steps["linked_bills"]["bills"] == 2
+    assert steps["linked_bills"]["by_method"] == {"transcript": 4}
+    assert steps["next"]["upcoming"] == 2
+    assert steps["next"]["pending_bills"] == 6
+    assert steps["next"]["count"] == 8
+    nat_sqls = [sql for sql, _ in conn_nat.calls]
+    assert to._OUTCOME_COUNTS_SQL in nat_sqls
+    assert to._MEETINGS_SQL not in nat_sqls
+    assert to._BILLS_SQL not in nat_sqls
+    assert to._LINKS_SQL not in nat_sqls
+    assert to._COVER_LEAN_SQL not in nat_sqls
+
+    # State scope: only 1 count query + meetings_ex + bills_ex (0-count legs skip example queries).
+    conn_al = _Conn({"outcome_counts": mart_rows})
+    res_al = _get(monkeypatch, conn_al, "/api/topics/water-fluoridation/outcomes", {"state": "AL"})
+    assert res_al.status_code == 200
+    al_steps = res_al.json()["steps"]
+    assert al_steps["meetings"]["count"] == 12
+    assert al_steps["public"]["available"] is True
+    assert al_steps["public"]["count"] == 0
+    assert al_steps["bills"]["by_status"] == {"enacted": 1}
+    assert al_steps["next"]["available"] is True
+    assert al_steps["next"]["count"] == 0
+    al_sqls = [sql for sql, _ in conn_al.calls]
+    assert al_sqls.count(to._OUTCOME_COUNTS_SQL) == 1
+    assert to._LINKS_EX_SQL not in al_sqls
+    assert to._UPCOMING_EX_SQL not in al_sqls
+
+    # City scope bypasses topic_outcome_count and runs live queries.
+    conn_city = _Conn({"outcome_counts": mart_rows, "meetings": [{"n": 4}]})
+    res_city = _get(monkeypatch, conn_city, "/api/topics/water-fluoridation/outcomes", {"state": "AL", "city": "Auburn"})
+    assert res_city.status_code == 200
+    assert res_city.json()["steps"]["meetings"]["count"] == 4
+    city_sqls = [sql for sql, _ in conn_city.calls]
+    assert to._OUTCOME_COUNTS_SQL not in city_sqls
+    assert to._MEETINGS_SQL in city_sqls
