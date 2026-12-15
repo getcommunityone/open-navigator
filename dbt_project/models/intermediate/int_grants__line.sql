@@ -18,7 +18,12 @@
         stay in `grant`. The flag stays in staging for both forms and the lines stay in bronze;
       * is_left_out_transfer: the lines `grant` and `patient_assistance_grant` leave out (990-PF same-charity);
       * patient_assistance_rule_id: the first pattern of the patient_assistance_pattern seed that the line matches.
-        Free-medicine lines (patient assistance programs) go to `patient_assistance_grant`, not `grant`.
+        Free-medicine lines (patient assistance programs) go to `patient_assistance_grant`, not `grant`;
+      * latest filing only (#3791): when a grantor files more than one return for the same tax year and form (an
+        amended return), only the latest filing's lines are kept, so an amended return's grants are not counted
+        twice. "Latest" is the highest IRS e-file object id in source_url (object ids rise with the date the IRS
+        processed the return); a line with no object id loses to one that has it. Identical lines within one
+        filing still collapse on grant_id, as before. The bronze rows stay.
 
     A cheap keyword prefilter keeps the regex patterns off the ~10M lines that cannot match.
 */
@@ -39,7 +44,8 @@ lines as (
         grantee_state_code, grantee_zip, irc_section,
         cash_grant_amount, noncash_assistance_amount,
         valuation_method, noncash_description, purpose, source_url,
-        filing_form, is_same_charity_transfer
+        filing_form, is_same_charity_transfer,
+        substring(source_url from '([0-9]{8,32})[^/]*$')  as filing_object_id
     from (
         select
             grantor_ein, grantor_name, tax_year,
@@ -61,10 +67,26 @@ lines as (
     ) u
 ),
 
+-- #3791: keep only the latest filing per grantor, tax year and form (an amended return replaces the original).
+-- Object ids are digit strings: compare by length first, then text, so a longer id never loses to a shorter one.
+latest_filing as (
+    select *
+    from (
+        select
+            *,
+            dense_rank() over (
+                partition by grantor_ein, tax_year, filing_form
+                order by length(filing_object_id) desc nulls last, filing_object_id desc nulls last
+            ) as _filing_rank
+        from lines
+    ) f
+    where _filing_rank = 1
+),
+
 -- Drop ONLY fully-identical duplicate lines (same grant_id = identical across every grain column).
 deduped as (
     select *
-    from (select *, row_number() over (partition by grant_id) as _dupe_rn from lines) d
+    from (select *, row_number() over (partition by grant_id) as _dupe_rn from latest_filing) d
     where _dupe_rn = 1
 ),
 
