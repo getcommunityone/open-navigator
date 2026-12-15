@@ -103,7 +103,7 @@ Rules from AGENTS.md "Our users' data" and [Privacy and data ethics](./privacy-a
 
 | What | Issue | Why not yet |
 |---|---|---|
-| Email delivery: a provider, sender, one-click unsubscribe and CAN-SPAM footer | #3576 | The owner picks the provider, the sender and the postal address. |
+| Email delivery: a provider, sender, one-click unsubscribe and CAN-SPAM footer | #3576 | Designed in [Weekly email and alerts](weekly-email-and-alerts-design.md): Azure email from support@communityone.com (owner, 2026-12-14). |
 | Weekly place paper email sign-up and the Monday send | #3577 | Needs email delivery and rebuilt local editions (#3555). |
 | Topic and place alerts on this model | #3578 (see also #2896) | Needs email delivery. Alerts go only for confirmed agenda items, not guesses. |
 | Follow button on story pages (topic follows) | #3578 | The API accepts `topic` today. The button comes with alerts, so a topic follow does something. |
