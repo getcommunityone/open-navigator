@@ -2745,6 +2745,39 @@ sources:
           - name: start_seconds
           - name: turn_text
           - name: loaded_at
+      - name: bronze_meeting_digest
+        description: >
+          One Haiku meeting digest of a text transcript (#3556), written by python -m llm.claude.meeting_digest collect.
+          PK (event_document_id, prompt_version). json is the checked digest (summary, decisions, topics, statements);
+          status is ok, invalid, refused, max_tokens, no_transcript, errored, expired or canceled; cost_usd at batch rates.
+        loaded_at_field: created_at
+        columns:
+          - name: event_document_id
+          - name: prompt_version
+          - name: video_id
+          - name: model
+          - name: batch_id
+          - name: status
+          - name: json
+          - name: checks
+          - name: input_tokens
+          - name: output_tokens
+          - name: cache_read_tokens
+          - name: cache_write_tokens
+          - name: cost_usd
+          - name: truncated
+          - name: error
+          - name: created_at
+      - name: bronze_meeting_digest_batch
+        description: >
+          One Message Batch of meeting digest requests (#3556): its projected cost, the documents in it and when it was
+          collected. PK batch_id.
+        columns:
+          - name: batch_id
+          - name: prompt_version
+          - name: estimated_usd
+          - name: event_document_ids
+          - name: collected_at
       - name: bronze_meeting_mention
         description: >
           What each transcript turn mentions: places, roads and addresses, named features, organizations, projects,
