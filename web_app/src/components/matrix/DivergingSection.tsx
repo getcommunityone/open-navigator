@@ -1,3 +1,4 @@
+import ChartFrame from '../chart/ChartFrame'
 import { useMemo } from 'react'
 import { medianOf, quantileOf } from '../../utils/matrixMapMath'
 import { divergingStory } from '../../utils/matrixStory'
@@ -125,27 +126,34 @@ export default function DivergingSection({ ctx }: { ctx: MatrixCtx }) {
       ) : (
         <div className="folio-diverge">
           <div className="folio-diverge-chart">
-            <LegendChips
-              label="Sides of the median"
-              items={[
-                { key: 'below', label: 'Below the median', color: colors.belowFar },
-                { key: 'above', label: 'Above the median', color: colors.aboveFar },
-              ]}
-              off={sv.off}
-              onToggle={sv.toggle}
-              onHot={sv.setHot}
-            />
-            <p className="folio-legend-inline">
-              <span>
-                <i className="folio-legend-swatch" style={{ background: colors.belowNear }} />
-                <i className="folio-legend-swatch" style={{ background: colors.aboveNear }} /> within the middle half (Q1 to Q3)
-              </span>
-              <span>
-                <i className="folio-legend-swatch" style={{ background: colors.belowFar }} />
-                <i className="folio-legend-swatch" style={{ background: colors.aboveFar }} /> beyond it
-              </span>
-            </p>
-            <Bars ctx={ctx} rows={built.rows} maxSide={built.maxSide} hot={sv.hot} axisLabel={`Median ${ctx.fmt(slug, med)}`} />
+            <ChartFrame
+              title={`${ctx.metricLabel} relative to the median of ${ctx.fmt(slug, med)}`}
+              legendFirst
+              legend={<>
+                <LegendChips
+                  label="Sides of the median"
+                  items={[
+                    { key: 'below', label: 'Below the median', color: colors.belowFar },
+                    { key: 'above', label: 'Above the median', color: colors.aboveFar },
+                  ]}
+                  off={sv.off}
+                  onToggle={sv.toggle}
+                  onHot={sv.setHot}
+                />
+                <p className="folio-legend-inline">
+                  <span>
+                    <i className="folio-legend-swatch" style={{ background: colors.belowNear }} />
+                    <i className="folio-legend-swatch" style={{ background: colors.aboveNear }} /> within the middle half (Q1 to Q3)
+                  </span>
+                  <span>
+                    <i className="folio-legend-swatch" style={{ background: colors.belowFar }} />
+                    <i className="folio-legend-swatch" style={{ background: colors.aboveFar }} /> beyond it
+                  </span>
+                </p>
+              </>}
+            >
+              <Bars ctx={ctx} rows={built.rows} maxSide={built.maxSide} hot={sv.hot} axisLabel={`Median ${ctx.fmt(slug, med)}`} />
+            </ChartFrame>
           </div>
           <dl className="folio-diverge-kpis" aria-label="Key figures for this chart">
             <Kpi label="Above the median" value={above} format={(v) => String(Math.round(v))} sub={`of ${vals.length} geographies`} reduced={ctx.reduced} />

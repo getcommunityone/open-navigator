@@ -1,3 +1,4 @@
+import ChartFrame from '../components/chart/ChartFrame'
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { MapContainer, TileLayer, CircleMarker, Popup } from 'react-leaflet'
@@ -198,108 +199,107 @@ export default function DecisionsMapPage() {
         </div>
       </div>
 
-      {/* Legend — only themes present in the current view */}
-      {presentThemes.length > 0 && (
-        <div className="card">
-          <h3 className="mb-3 text-sm font-medium text-gray-700">Policy Theme</h3>
-          <div className="flex flex-wrap gap-x-6 gap-y-2">
-            {presentThemes.map((theme) => (
-              <div key={theme} className="flex items-center gap-2">
-                <span
-                  className="inline-block h-4 w-4 rounded-full"
-                  style={{ backgroundColor: themeColor(theme) }}
-                />
-                <span className="text-sm text-gray-700">{theme}</span>
-              </div>
+      <ChartFrame
+        title={isLoading || isError
+          ? 'Decisions by policy theme'
+          : `${geocoded.length.toLocaleString()} mapped ${geocoded.length === 1 ? 'decision' : 'decisions'} in this view`}
+        legendFirst
+        legend={
+          <div className="flex flex-wrap gap-x-4 gap-y-2">
+            <span>Larger dots mark primary decisions.</span>
+            {[...presentThemes, ...(geocoded.some((p) => !p.primary_theme) ? [null] : [])].map((theme) => (
+              <span key={theme ?? 'no-theme'} className="flex items-center gap-2">
+                <i className="h-3 w-3 rounded-full" style={{ backgroundColor: themeColor(theme) }} />
+                {theme ?? 'No theme recorded'}
+              </span>
             ))}
           </div>
+        }
+      >
+        <div className="card relative h-[600px]">
+          <MapContainer
+            center={US_CENTER}
+            zoom={4}
+            scrollWheelZoom={false}
+            style={{ height: '100%', width: '100%' }}
+          >
+            <TileLayer
+              attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+              url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+            />
+
+            {geocoded.map((p) => (
+              <CircleMarker
+                key={String(p.event_decision_id)}
+                center={[p.latitude, p.longitude]}
+                radius={p.is_primary ? 9 : 7}
+                pathOptions={{
+                  fillColor: themeColor(p.primary_theme),
+                  fillOpacity: 0.75,
+                  color: themeColor(p.primary_theme),
+                  weight: 2,
+                }}
+              >
+                <Popup {...MAP_POPUP_OPTIONS}>
+                  <div className="min-w-[260px] p-1">
+                    <h4 className="font-bold text-gray-900">
+                      {p.headline || 'Untitled decision'}
+                    </h4>
+                    {p.primary_theme && (
+                      <p className="mt-2 text-sm text-gray-700">
+                        <strong>Theme:</strong> {p.primary_theme}
+                      </p>
+                    )}
+                    {p.outcome && (
+                      <p className="text-sm text-gray-700">
+                        <strong>Outcome:</strong> {p.outcome}
+                      </p>
+                    )}
+                    {p.vote_tally && (
+                      <p className="text-sm text-gray-700">
+                        <strong>Vote:</strong> {p.vote_tally}
+                      </p>
+                    )}
+                    {p.jurisdiction_name && (
+                      <p className="text-sm text-gray-700">
+                        <strong>Jurisdiction:</strong> {p.jurisdiction_name}
+                        {p.state_code ? `, ${expandStateName(p.state_code)}` : ''}
+                      </p>
+                    )}
+                    {p.event_date && (
+                      <p className="text-sm text-gray-700">
+                        <strong>Date:</strong> {p.event_date}
+                      </p>
+                    )}
+                    {p.normalized_address && (
+                      <p className="mt-1 text-xs text-gray-500">{p.normalized_address}</p>
+                    )}
+                  </div>
+                </Popup>
+              </CircleMarker>
+            ))}
+          </MapContainer>
+
+          {/* Overlay states — non-blocking, sit above the map chrome */}
+          {isLoading && (
+            <div className="pointer-events-none absolute inset-0 z-[1000] flex items-center justify-center bg-white/60">
+              <span className="text-sm font-medium text-gray-700">Loading decisions…</span>
+            </div>
+          )}
+          {!isLoading && isError && (
+            <div className="pointer-events-none absolute inset-x-0 top-2 z-[1000] mx-auto w-fit rounded-md bg-red-50 px-3 py-1.5 text-sm text-red-700 shadow">
+              Couldn’t load decisions. Try again.
+            </div>
+          )}
+          {!isLoading && !isError && geocoded.length === 0 && (
+            <div className="pointer-events-none absolute inset-x-0 top-2 z-[1000] mx-auto w-fit rounded-md bg-amber-50 px-3 py-1.5 text-sm text-amber-800 shadow">
+              No geocoded decisions in view
+              {selectedState ? ` for ${selectedState}` : ''}
+              {selectedTheme ? ` · ${selectedTheme}` : ''}.
+            </div>
+          )}
         </div>
-      )}
-
-      {/* Map */}
-      <div className="card relative h-[600px]">
-        <MapContainer
-          center={US_CENTER}
-          zoom={4}
-          scrollWheelZoom={false}
-          style={{ height: '100%', width: '100%' }}
-        >
-          <TileLayer
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-          />
-
-          {geocoded.map((p) => (
-            <CircleMarker
-              key={String(p.event_decision_id)}
-              center={[p.latitude, p.longitude]}
-              radius={p.is_primary ? 9 : 7}
-              pathOptions={{
-                fillColor: themeColor(p.primary_theme),
-                fillOpacity: 0.75,
-                color: themeColor(p.primary_theme),
-                weight: 2,
-              }}
-            >
-              <Popup {...MAP_POPUP_OPTIONS}>
-                <div className="min-w-[260px] p-1">
-                  <h4 className="font-bold text-gray-900">
-                    {p.headline || 'Untitled decision'}
-                  </h4>
-                  {p.primary_theme && (
-                    <p className="mt-2 text-sm text-gray-700">
-                      <strong>Theme:</strong> {p.primary_theme}
-                    </p>
-                  )}
-                  {p.outcome && (
-                    <p className="text-sm text-gray-700">
-                      <strong>Outcome:</strong> {p.outcome}
-                    </p>
-                  )}
-                  {p.vote_tally && (
-                    <p className="text-sm text-gray-700">
-                      <strong>Vote:</strong> {p.vote_tally}
-                    </p>
-                  )}
-                  {p.jurisdiction_name && (
-                    <p className="text-sm text-gray-700">
-                      <strong>Jurisdiction:</strong> {p.jurisdiction_name}
-                      {p.state_code ? `, ${expandStateName(p.state_code)}` : ''}
-                    </p>
-                  )}
-                  {p.event_date && (
-                    <p className="text-sm text-gray-700">
-                      <strong>Date:</strong> {p.event_date}
-                    </p>
-                  )}
-                  {p.normalized_address && (
-                    <p className="mt-1 text-xs text-gray-500">{p.normalized_address}</p>
-                  )}
-                </div>
-              </Popup>
-            </CircleMarker>
-          ))}
-        </MapContainer>
-
-        {/* Overlay states — non-blocking, sit above the map chrome */}
-        {isLoading && (
-          <div className="pointer-events-none absolute inset-0 z-[1000] flex items-center justify-center bg-white/60">
-            <span className="text-sm font-medium text-gray-700">Loading decisions…</span>
-          </div>
-        )}
-        {!isLoading && isError && (
-          <div className="pointer-events-none absolute inset-x-0 top-2 z-[1000] mx-auto w-fit rounded-md bg-red-50 px-3 py-1.5 text-sm text-red-700 shadow">
-            Couldn’t load decisions. Try again.
-          </div>
-        )}
-        {!isLoading && !isError && geocoded.length === 0 && (
-          <div className="pointer-events-none absolute inset-x-0 top-2 z-[1000] mx-auto w-fit rounded-md bg-amber-50 px-3 py-1.5 text-sm text-amber-800 shadow">
-            No geocoded decisions in view
-            {selectedState ? ` for ${selectedState}` : ''}
-            {selectedTheme ? ` · ${selectedTheme}` : ''}.
-          </div>
-        )}
-      </div>
+      </ChartFrame>
 
       {/* Summary */}
       <div className="card">
