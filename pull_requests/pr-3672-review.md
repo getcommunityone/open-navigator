@@ -4,7 +4,7 @@ branch: fix/3452-gsa-mailing-city
 title: "fix(dbt): stop serving a neighbour's website from a GSA mailing city"
 author: jcbowyer
 reviewed_at: 2026-12-15
-reviewer: coordinator
+reviewer: coordinator, refining the github-actions stub
 verdict: approve-with-nits
 ---
 
@@ -21,7 +21,7 @@ GSA `.gov` rows were attached to a place by the registrant's mailing city, and `
 - Commits:
   - `ddf4811d9` fix(dbt): stop serving a neighbour's website from a GSA mailing city
   - `20257d6a6` merge origin/main into fix/3452-gsa-mailing-city
-- Range reviewed: `456b031e6cd97c0a9b7e262e93fa10aad75e1fa9..20257d6a6`
+- Range reviewed: `456b031e6..20257d6a6` (the code change). A later commit only refines this review.
 
 ## CI Status
 
@@ -33,7 +33,7 @@ GSA `.gov` rows were attached to a place by the registrant's mailing city, and `
 | API Types | pending at review time |
 | PR conventions | pending at review time |
 
-Merge waits until the four required checks are green on this commit.
+Merge waits until the four required checks are green on the branch head.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
@@ -90,4 +90,4 @@ Delevan, NY still serves `https://www.yorkshireny.org` from the league directory
 
 ## Verdict
 
-approve-with-nits. Nothing blocking. The duplicated role list can wait. Merge only after the required CI checks are green on `20257d6a6`.
+approve-with-nits. Nothing blocking. The duplicated role list can wait. Merge only after the required CI checks are green on the branch head.
