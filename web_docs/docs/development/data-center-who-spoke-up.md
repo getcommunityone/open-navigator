@@ -52,8 +52,13 @@ once. The row that stands for them is the one with a known stance first, then th
 
 ### Stance
 
-The four counts use `public_comment.stance_bucket` as it is: for, against, question, neutral. A speaker whose stance is
-unknown (null) is in none of the four. Unknown is never counted as neutral.
+`stance_bucket` on the served comment is the side on data centers, not the side on the agenda item (#3748). The
+extraction's own value is the side on the item. On an item that restricts data centers (the headline says moratorium,
+conditional use, regulation, restriction or setback), a for or against is kept only when the speaker's own quote says
+that side about a data center. Praise for the tighter rule, or a quote that never names a data center, is null, and the
+map card shows no side. A quote that says both is null too. On any other item the extraction's for, against, question
+or neutral is kept. The four meeting counts use that same served side. A speaker whose side is unknown (null) is in
+none of the four. Unknown is never counted as neutral.
 
 ### What the rule misses
 
@@ -139,7 +144,7 @@ it has a data center decision, or it has a counted comment. Its columns are `eve
 `decisions_with_tally`, and `votes_for` and `votes_against` (null when no tally is recorded).
 
 `data_center_public_comment` carries what a quote on the page needs: the speaker's own words (`quote`, verbatim from the
-transcript), `speaker_role`, `stance_bucket`, `start_seconds`, `start_basis`, `video_url`, the meeting's place and date, and
+transcript), `speaker_role`, `stance_bucket` (the side on data centers, #3748), `start_seconds`, `start_basis`, `video_url`, the meeting's place and date, and
 `decision_headline`, the item the comment is on (a contested decision or an uncontested item). The headline is shown with the quote ("On: ..."), so a quote that
 does not itself say "data center" still shows why it is there.
 
