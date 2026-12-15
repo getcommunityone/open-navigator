@@ -55,7 +55,7 @@ The catalog keeps `bronze_event_youtube` fresh only for places it can find a cha
 
 | Source | Channels |
 |---|---|
-| `counties-scraped`, `municipalities-scraped` (per place, the default of `youtube_run_priority_states_last_n.sh`) | The channel on the place's scraped row. When a single place has none there, its **stored** channels instead. |
+| `counties-scraped`, `municipalities-scraped` (per place, the default of `youtube_run_priority_states_last_n.sh`) | The channel on the place's scraped row. When a single place has none there, the `auto` union below instead, so it finds what the run's pre-filter counted. A state-wide run of these sources has no fallback. |
 | `stored` | The channels on the place's own stored videos (`bronze_event_youtube.channel_id`, also under the legacy `municipality_<geoid>` and `c-<ST>-<geoid>` ids). Left out: channels the classifier gated (`bronze_youtube_channel_classification`, `is_junk` or not a government, the served feed's rule) and channels stored under more than one place. |
 | `auto` (`ROUND_ROBIN=0`) | The union of `intermediate.int_events_channels` (verified), `intermediate.int_events_channels_registry` (not flagged as junk) and the stored channels. Before #2749 it stopped at the first source that returned rows. |
 

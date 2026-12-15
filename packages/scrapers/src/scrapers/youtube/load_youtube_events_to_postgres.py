@@ -1386,34 +1386,40 @@ class YouTubeEventsLoader:
                 rows = self.get_jurisdictions_from_municipalities_scraped(states_filter, jurisdiction_id=jurisdiction_id)
             if rows or not jurisdiction_id:
                 return rows
-            stored = self._stored_channel_rows(states_filter, jurisdiction_id)
-            if stored:
+            # The same union as `auto`, so a place the run's pre-filter counted as having a channel finds it here.
+            fallback = self._union_channel_rows(states_filter, jurisdiction_id)
+            if fallback:
                 logger.info(
-                    "No channel for {} on the {} table; using {} channel(s) from its stored videos (#2749)",
-                    jurisdiction_id, channel_source, stored[0]["youtube_channel_count"],
+                    "No channel for {} on the {} table; using {} channel(s) from the verified, registry and stored "
+                    "sources (#2749)",
+                    jurisdiction_id, channel_source, fallback[0]["youtube_channel_count"],
                 )
             else:
-                logger.warning("No channel for {} from the {} table or its stored videos", jurisdiction_id, channel_source)
-            return stored
+                logger.warning("No channel for {} from the {} table or any other source", jurisdiction_id, channel_source)
+            return fallback
         if channel_source == "stored":
             rows = self._stored_channel_rows(states_filter, jurisdiction_id)
             logger.info("Found {} jurisdictions with YouTube channels (source=stored videos)", len(rows))
             return rows
 
+        return self._union_channel_rows(states_filter, jurisdiction_id)
+
+    def _union_channel_rows(self, states_filter: Optional[List[str]], jurisdiction_id: Optional[str]) -> List[Dict]:
+        """``auto``: verified, registry and stored channels, merged per place (#2749)."""
         verified = self._verified_channel_rows(states_filter, jurisdiction_id)
         cursor = self.conn.cursor(cursor_factory=RealDictCursor)
         try:
             registry = catalog_channels.registry_channel_rows(cursor, states_filter, jurisdiction_id)
-        except Exception as exc:  # noqa: BLE001 - a missing or stale registry must not stop the catalog
+        except Exception:  # noqa: BLE001 - a missing or stale registry must not stop the catalog
             self.conn.rollback()
-            logger.warning("Channel registry unavailable: {}", exc)
+            logger.exception("Channel registry unavailable")
             registry = []
         finally:
             cursor.close()
         stored = self._stored_channel_rows(states_filter, jurisdiction_id)
         merged = catalog_channels.merge_channel_rows(verified, registry, stored)
         logger.info(
-            "Found {} jurisdictions with YouTube channels (auto: {} verified, {} registry, {} stored)",
+            "Found {} jurisdictions with YouTube channels ({} verified, {} registry, {} stored)",
             len(merged), len(verified), len(registry), len(stored),
         )
         return merged
@@ -1421,10 +1427,15 @@ class YouTubeEventsLoader:
     def _stored_channel_rows(self, states_filter: Optional[List[str]], jurisdiction_id: Optional[str]) -> List[Dict]:
         cursor = self.conn.cursor(cursor_factory=RealDictCursor)
         try:
-            return catalog_channels.stored_channel_rows(cursor, states_filter, jurisdiction_id)
-        except Exception as exc:  # noqa: BLE001
+            # The excluded set is one scan of the video table: computed once per loader, not per place.
+            if getattr(self, "_excluded_channel_ids", None) is None:
+                self._excluded_channel_ids = catalog_channels.excluded_channel_ids(cursor)
+            return catalog_channels.stored_channel_rows(
+                cursor, states_filter, jurisdiction_id, excluded=self._excluded_channel_ids
+            )
+        except Exception:  # noqa: BLE001
             self.conn.rollback()
-            logger.warning("Stored channels unavailable: {}", exc)
+            logger.exception("Stored channels unavailable")
             return []
         finally:
             cursor.close()

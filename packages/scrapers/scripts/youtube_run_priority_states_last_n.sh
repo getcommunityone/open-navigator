@@ -246,11 +246,13 @@ if not runs:
 
 # #2749: leave out places with no channel from any catalog source (scraped row, verified, registry or stored
 # videos), and say how many, so the run doesn't spend a catalog call on them.
+from contextlib import closing
+
 import psycopg2
 from psycopg2.extras import RealDictCursor
 from scrapers.youtube.catalog_channels import places_with_any_channel
 
-with psycopg2.connect(url) as conn, conn.cursor(cursor_factory=RealDictCursor) as cur:
+with closing(psycopg2.connect(url)) as conn, conn.cursor(cursor_factory=RealDictCursor) as cur:
     with_channel = places_with_any_channel(cur, [j.jurisdiction_id for j in runs])
 no_channel = [j for j in runs if j.jurisdiction_id not in with_channel]
 print(

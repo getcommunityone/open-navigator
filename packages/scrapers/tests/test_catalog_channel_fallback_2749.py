@@ -23,21 +23,29 @@ def _loader(monkeypatch, scraped):
     return loader, calls
 
 
+def _with_union(monkeypatch, loader, calls):
+    monkeypatch.setattr(loader, "_union_channel_rows", lambda states, jid: calls.append("union") or STORED)
+
+
 @pytest.mark.parametrize("source", ["municipalities-scraped", "counties-scraped"])
-def test_place_with_no_scraped_channel_uses_its_stored_channels(monkeypatch, source):
+def test_place_with_no_scraped_channel_uses_the_auto_union(monkeypatch, source):
+    """The fallback reads what the run's pre-filter counted (verified, registry and stored), review of #3737."""
     loader, calls = _loader(monkeypatch, [])
+    _with_union(monkeypatch, loader, calls)
     rows = loader.get_jurisdictions_with_youtube(["AL"], "tuscaloosa_0177256", channel_source=source)
-    assert rows == STORED and calls == ["scraped", "stored"]
+    assert rows == STORED and calls == ["scraped", "union"]
 
 
 def test_scraped_channel_wins_when_present(monkeypatch):
     loader, calls = _loader(monkeypatch, SCRAPED)
+    _with_union(monkeypatch, loader, calls)
     rows = loader.get_jurisdictions_with_youtube(["AL"], "tuscaloosa_0177256", channel_source="municipalities-scraped")
     assert rows == SCRAPED and calls == ["scraped"]
 
 
 def test_bulk_scraped_run_does_not_fall_back(monkeypatch):
     loader, calls = _loader(monkeypatch, [])
+    _with_union(monkeypatch, loader, calls)
     assert loader.get_jurisdictions_with_youtube(["AL"], None, channel_source="municipalities-scraped") == []
     assert calls == ["scraped"]
 
@@ -67,3 +75,24 @@ def test_merge_keeps_each_channel_once_and_first_source_metadata():
     (row,) = catalog_channels.merge_channel_rows(a, b)
     assert row["jurisdiction_name"] == "X" and row["youtube_channel_count"] == 2
     assert [c["channel_url"] for c in row["youtube_channels"] if c["channel_id"] == "c1"] == ["a"]
+
+
+def test_excluded_channels_are_computed_once_per_loader(monkeypatch):
+    loader = YouTubeEventsLoader.__new__(YouTubeEventsLoader)
+    scans: list[int] = []
+    monkeypatch.setattr(catalog_channels, "excluded_channel_ids", lambda cur: scans.append(1) or ["UC_junk"])
+    seen: list = []
+    monkeypatch.setattr(catalog_channels, "stored_channel_rows",
+                        lambda cur, states, jid, excluded=None: seen.append(excluded) or [])
+
+    class _Conn:
+        def cursor(self, cursor_factory=None):
+            class _C:
+                def close(self):
+                    pass
+            return _C()
+
+    loader.conn = _Conn()
+    for jid in ("a_01", "b_02", "c_03"):
+        loader._stored_channel_rows(["AL"], jid)
+    assert scans == [1] and seen == [["UC_junk"]] * 3

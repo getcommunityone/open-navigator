@@ -70,12 +70,24 @@ def _excluded_channels_sql(cur) -> str:
     return " UNION ".join(parts)
 
 
+def excluded_channel_ids(cur) -> list[str]:
+    """The channels the stored source leaves out (gated, or stored under more than one place).
+
+    One scan of the video table: compute it once per run and pass it to ``stored_channel_rows`` (#2749 review).
+    """
+    if not relation_exists(cur, STORED):
+        return []
+    cur.execute(_excluded_channels_sql(cur))
+    return sorted({(r["channel_id"] if isinstance(r, dict) else r[0]) for r in cur.fetchall()})
+
+
 def stored_channel_rows(
     cur,
     states_filter: Sequence[str] | None = None,
     jurisdiction_id: str | None = None,
     *,
     jurisdiction_ids: Sequence[str] | None = None,
+    excluded: Sequence[str] | None = None,
 ) -> list[dict[str, Any]]:
     """Places and their stored channels, shaped like the loader's other sources (one row per place).
 
@@ -93,8 +105,12 @@ def stored_channel_rows(
     state_clause = ""
     if states_filter:
         state_clause = " AND y.state_code = ANY(%s)"
+    if excluded is None:
+        excluded = excluded_channel_ids(cur)
+    excluded = list(excluded)
+    leg_params: list[Any] = [excluded] + ([[s.upper() for s in states_filter]] if states_filter else [])
     channel_ok = f"""y.channel_id IS NOT NULL AND BTRIM(y.channel_id) <> ''
-          AND y.channel_id NOT IN (SELECT channel_id FROM excluded){state_clause}"""
+          AND NOT (y.channel_id = ANY(%s::text[])){state_clause}"""
     if names:
         geoids = [_geoid_of(n) for n in names]
         matched = f"""
@@ -104,9 +120,7 @@ def stored_channel_rows(
             SELECT w.jid, y.channel_id, y.channel_url, y.jurisdiction_name, y.state_code, y.state, y.jurisdiction_type FROM {STORED} y JOIN want w ON w.geoid IS NOT NULL AND {key} = w.geoid
             WHERE {channel_ok}
         """
-        params += [names, geoids]
-        if states_filter:
-            params += [[s.upper() for s in states_filter]] * 2
+        params += [names, geoids] + leg_params + leg_params
         head = "want(jid, geoid) AS (SELECT * FROM unnest(%s::text[], %s::text[])),"
     else:
         known = (
@@ -115,12 +129,10 @@ def stored_channel_rows(
             else "y.jurisdiction_id IS NOT NULL AND y.jurisdiction_id <> 'unknown'"
         )
         matched = f"SELECT BTRIM(y.jurisdiction_id) AS jid, y.channel_id, y.channel_url, y.jurisdiction_name, y.state_code, y.state, y.jurisdiction_type FROM {STORED} y WHERE {known} AND {channel_ok}"
-        if states_filter:
-            params.append([s.upper() for s in states_filter])
+        params += leg_params
         head = ""
     query = f"""
         WITH {head}
-        excluded AS MATERIALIZED ({_excluded_channels_sql(cur)}),
         matched AS ({matched})
         SELECT
             m.jid AS jurisdiction_id,
@@ -139,7 +151,6 @@ def stored_channel_rows(
         GROUP BY m.jid
         ORDER BY m.jid
     """
-    # excluded comes after want in the WITH list but takes no parameters, so the order of params holds.
     cur.execute(query, params)
     return [dict(r) for r in cur.fetchall()]
 
@@ -254,7 +265,8 @@ def places_with_any_channel(cur, jurisdiction_ids: Sequence[str]) -> set[str]:
         )
         found |= {r["jurisdiction_id"] for r in cur.fetchall()}
     rest = [j for j in ids if j not in found]
+    excluded = excluded_channel_ids(cur) if rest else []
     if rest:
-        found |= {r["jurisdiction_id"] for r in stored_channel_rows(cur, jurisdiction_ids=rest)}
+        found |= {r["jurisdiction_id"] for r in stored_channel_rows(cur, jurisdiction_ids=rest, excluded=excluded)}
     logger.debug("places with a channel: {} of {}", len(found), len(ids))
     return found
