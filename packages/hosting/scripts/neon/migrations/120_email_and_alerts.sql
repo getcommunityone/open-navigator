@@ -123,4 +123,20 @@ GROUP BY 1, 2;
 COMMENT ON VIEW public.email_subscription_daily_count IS
     'Readers with email on, by kind (weekly_email, topic_alert) and the UTC day it was turned on. No user ids, targets or addresses (#3576).';
 
+-- public_reader never reads these (#3588): a database that ran 119 before this migration existed gets the revoke here.
+DO $$
+DECLARE
+    t text;
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'public_reader') THEN
+        RETURN;
+    END IF;
+    FOREACH t IN ARRAY ARRAY['user_email_pref', 'email_send', 'alert_match', 'email_unsubscribe_event'] LOOP
+        IF to_regclass(format('public.%I', t)) IS NOT NULL THEN
+            EXECUTE format('REVOKE SELECT ON TABLE public.%I FROM public_reader', t);
+        END IF;
+    END LOOP;
+END
+$$;
+
 COMMIT;

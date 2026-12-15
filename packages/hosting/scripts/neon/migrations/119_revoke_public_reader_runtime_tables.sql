@@ -27,7 +27,12 @@ DECLARE
         'proximity_alerts',
         'job_application_link',
         'person_claim',
-        'person_profile_edit'
+        'person_profile_edit',
+        -- Migration 120 (#3576): email preferences, sends, alert matches, unsubscribes.
+        'user_email_pref',
+        'email_send',
+        'alert_match',
+        'email_unsubscribe_event'
     ];
     t text;
 BEGIN
