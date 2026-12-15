@@ -283,3 +283,96 @@ def test_publish_deletes_its_notes_file(repo: Repo, gh: FakeGh) -> None:
     assert not Path(path).exists()
     create = next(c for c in gh.calls if c[:2] == ("release", "create"))
     assert "--prerelease" in create
+
+
+# --- cherry-picks are seen as already shipped (#3600) ----------------------------------------------------------------
+
+
+def _ship_v1_0_1(repo: Repo, gh: FakeGh) -> dict[str, str]:
+    """Freeze rc.3, carry a blocker as rc.4, tag v1.0.0, then ship a patch v1.0.1; main moves on throughout."""
+    assert release.cmd_freeze(ns(tag="v1.0.0-rc.3", commit="origin/main", apply=True)) == 0
+    shas = {"next": repo.commit("feat(topics): next sprint work (#10)")}
+    shas["blocker"] = gh.prs["11"] = repo.commit("fix(footer): launch blocker (#11)")
+    assert release.cmd_patch(ns(tag="v1.0.0-rc.4", pr=[11], issue=3620, apply=True)) == 0
+    _merge_patch_pr(repo, "chore/3620-release-v1-0-0-rc-4", "release/v1.0")
+    assert release.cmd_tag(ns(tag="v1.0.0-rc.4", ref="origin/release/v1.0", apply=True)) == 0
+    assert release.cmd_tag(ns(tag="v1.0.0", ref="origin/release/v1.0", apply=True)) == 0
+    shas["patch"] = gh.prs["12"] = repo.commit("fix(api): after launch (#12)")
+    assert release.cmd_patch(ns(tag="v1.0.1", pr=[12], issue=3630, apply=True)) == 0
+    _merge_patch_pr(repo, "chore/3630-release-v1-0-1", "release/v1.0")
+    assert release.cmd_tag(ns(tag="v1.0.1", ref="origin/release/v1.0", apply=True)) == 0
+    shas["new"] = repo.commit("fix(map): new in v1.1.0 (#13)")
+    return shas
+
+
+def _leftovers(repo: Repo) -> tuple[list[str], list[str]]:
+    worktrees = [ln for ln in sh("worktree", "list", "--porcelain").splitlines() if ln.startswith("worktree ")]
+    branches = sh("branch", "--list", "chore/*", "--format=%(refname:short)").splitlines()
+    return worktrees, branches
+
+
+def test_notes_for_next_minor_leave_out_fixes_shipped_in_patches(repo: Repo, gh: FakeGh) -> None:
+    _ship_v1_0_1(repo, gh)
+    sh("fetch", "-q", "origin", "--tags")
+    notes = release.notes_for("v1.1.0", None, "origin/main", None, None)
+    assert "Changes since v1.0.1." in notes
+    assert "new in v1.1.0" in notes and "next sprint work" in notes
+    assert "launch blocker" not in notes  # shipped in v1.0.0-rc.4 / v1.0.0
+    assert "after launch" not in notes  # shipped in v1.0.1
+
+
+def test_notes_match_a_pick_by_its_trailer_when_the_patch_changed(repo: Repo, gh: FakeGh) -> None:
+    """A pick whose conflict resolution changed the patch still counts, by its -x trailer."""
+    (repo.work / "shared.txt").write_text("a\n")
+    sh("add", "-A", cwd=repo.work)
+    sh("commit", "-q", "-m", "feat(x): shared file (#21)", cwd=repo.work)
+    sh("push", "-q", "origin", "HEAD:refs/heads/main", cwd=repo.work)
+    sh("tag", "-a", "v1.0.0", "-m", "Release v1.0.0", "HEAD", cwd=repo.work)
+    fix = repo.commit("fix(y): the fix (#22)")
+    # The release branch gets the fix with a different patch, as a hand-resolved pick would.
+    sh("checkout", "-q", "-b", "rel", "v1.0.0", cwd=repo.work)
+    (repo.work / "shared.txt").write_text("a\nresolved\n")
+    sh("add", "-A", cwd=repo.work)
+    sh("commit", "-q", "-m", f"fix(y): the fix (#22)\n\n(cherry picked from commit {fix})", cwd=repo.work)
+    sh("tag", "-a", "v1.0.1", "-m", "Release v1.0.1", "HEAD", cwd=repo.work)
+    sh("checkout", "-q", "main", cwd=repo.work)
+    subjects = release.subjects_between("v1.0.1", "main")
+    assert "fix(y): the fix (#22)" not in subjects
+
+
+def test_patch_skips_a_pr_already_cherry_picked_and_picks_the_rest(repo: Repo, gh: FakeGh) -> None:
+    shas = _ship_v1_0_1(repo, gh)
+    gh.prs["14"] = repo.commit("fix(api): second patch (#14)")
+    # #11 shipped in rc.4 and #12 in v1.0.1, both as cherry-picks with new shas.
+    assert release.cmd_patch(ns(tag="v1.0.2", pr=[11, 12, 14], issue=3640, apply=True)) == 0
+    sh("fetch", "-q", "origin")
+    log = sh("log", "--format=%s%n%b", "origin/release/v1.0..origin/chore/3640-release-v1-0-2")
+    assert "second patch (#14)" in log
+    assert shas["blocker"] not in log and shas["patch"] not in log
+    assert _leftovers(repo) == ([f"worktree {repo.work}"], [])
+
+
+def test_patch_refuses_when_every_pr_is_already_picked(repo: Repo, gh: FakeGh) -> None:
+    _ship_v1_0_1(repo, gh)
+    with pytest.raises(ReleaseError, match="every PR is already on release/v1.0"):
+        release.cmd_patch(ns(tag="v1.0.2", pr=[11, 12], issue=3640, apply=True))
+    assert repo.remote_branch("chore/3640-release-v1-0-2") is None
+    assert _leftovers(repo) == ([f"worktree {repo.work}"], [])
+
+
+def test_patch_cleans_up_after_a_conflict(repo: Repo, gh: FakeGh) -> None:
+    (repo.work / "shared.txt").write_text("one\n")
+    sh("add", "-A", cwd=repo.work)
+    sh("commit", "-q", "-m", "feat(x): shared (#30)", cwd=repo.work)
+    sh("push", "-q", "origin", "HEAD:refs/heads/main", cwd=repo.work)
+    assert release.cmd_freeze(ns(tag="v1.0.0-rc.3", commit="origin/main", apply=True)) == 0
+    (repo.work / "shared.txt").write_text("two\n")
+    sh("commit", "-q", "-am", "feat(x): main changes it (#31)", cwd=repo.work)
+    (repo.work / "shared.txt").write_text("three\n")
+    sh("commit", "-q", "-am", "fix(x): needs #31 (#32)", cwd=repo.work)
+    sh("push", "-q", "origin", "HEAD:refs/heads/main", cwd=repo.work)
+    gh.prs["32"] = sh("rev-parse", "HEAD")
+    with pytest.raises(ReleaseError, match="conflicts"):
+        release.cmd_patch(ns(tag="v1.0.0-rc.4", pr=[32], issue=3650, apply=True))
+    assert repo.remote_branch("chore/3650-release-v1-0-0-rc-4") is None
+    assert _leftovers(repo) == ([f"worktree {repo.work}"], [])
