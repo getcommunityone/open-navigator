@@ -23,7 +23,7 @@ These are three projects, built in this order, each with its own design and issu
 | # | Project | Builds on |
 |---|---|---|
 | 1 | **Weekly edition** (this page): a public "This week in [place]" page for every government, every week, with an archive | our meeting, decision and agenda records |
-| 2 | **Sign-up, email and alerts**: residents sign up for their place; the weekly edition email is on by default; alerts for followed topics and places; one-click unsubscribe | project 1, Jira story CIV-6.2 |
+| 2 | **Sign-up, email and alerts** ([design](weekly-email-and-alerts-design.md)): residents sign up for their place; the weekly edition email is on by default; alerts for followed topics and places; one-click unsubscribe | project 1, Jira story CIV-6.2 |
 | 3 | **Embed and build on**: an embed snippet for the edition, maps and topic feeds; partner API keys with clear limits | projects 1 and 2 |
 
 ## Decisions (owner, 2026-12-13)
