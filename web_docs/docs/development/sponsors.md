@@ -31,9 +31,10 @@ The root README (`## Sponsors`) and this page name the same organizations ([#361
 | Adobe | In-kind | Adobe Express for Nonprofits: graphics and outreach material (#2861) | [Adobe Express for Nonprofits](https://www.adobe.com/express/business/nonprofits) |
 | Atlassian | In-kind | Jira, on a community license (#2862) | [Atlassian community license](https://www.atlassian.com/software/views/community-license-request) |
 | Microsoft | In-kind | Azure for Nonprofits: cloud credit (#2863) | [Azure for Nonprofits](https://www.microsoft.com/en-us/nonprofits/azure) |
+| Microsoft | In-kind | Microsoft 365 for Nonprofits: Office apps and SharePoint (#3779) | [Microsoft 365 for Nonprofits](https://www.microsoft.com/en-us/nonprofits/microsoft-365) |
 | Intuit (through TechSoup) | In-kind | QuickBooks bookkeeping discount (#2864) | [TechSoup: Intuit QuickBooks](https://www.techsoup.org/intuit) |
 
-The owner reported the original in-kind grants as approved on 2026-12-09 (`request: granted`), and Anthropic's Claude for Nonprofits as approved on 2026-12-14. Esri's Nonprofit Program (#2859) is still drafted, so it is not listed.
+The owner reported the original in-kind grants as approved on 2026-12-09 (`request: granted`), and Anthropic's Claude for Nonprofits as approved on 2026-12-14. Microsoft 365 was confirmed on 2026-12-15 from Microsoft's own records of our nonprofit pricing. Esri's Nonprofit Program (#2859) is still drafted, so it is not listed.
 
 ## Add a sponsor
 
