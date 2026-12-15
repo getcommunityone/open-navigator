@@ -260,13 +260,14 @@ def test_118_keeps_cause_while_cause_rows_remain(follows_db):
 
 
 def test_a_new_place_follow_turns_its_weekly_email_on(follows_db, session):
-    """#3577: on by default for a new place follow; never for a leader or a topic."""
+    """#3577: on by default for a new place follow; #3578: a new topic follow turns its alerts on; never a leader."""
     _ready(follows_db)
     place = _follow(session, 1, "place", PLACE)
     leader = _follow(session, 1, "leader", LEADER)
     topic = _follow(session, 1, "topic", "data-centers")
-    assert place.weekly_email is True
-    assert leader.weekly_email is False and topic.weekly_email is False
+    assert place.weekly_email is True and place.topic_alerts is False
+    assert leader.weekly_email is False and leader.topic_alerts is False
+    assert topic.weekly_email is False and topic.topic_alerts is True
     rows = asyncio.run(
         _fetch(
             follows_db,
@@ -276,7 +277,7 @@ def test_a_new_place_follow_turns_its_weekly_email_on(follows_db, session):
     assert [(r["target_type"], r["notify"], r["stamped"]) for r in rows] == [
         ("place", True, True),
         ("leader", False, False),
-        ("topic", False, False),
+        ("topic", True, True),
     ]
 
 
