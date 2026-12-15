@@ -306,7 +306,27 @@ though the state and county shapes were in the browser a second or two before.
 - **Faster server side.** `GET /api/topics/{topic}/question-readings` and `/outcomes` keep their answer for 60 s
   (`api/ttl_cache.py`; concurrent callers share one run; errors are never kept; fields unchanged).
 - **Not done here.** On a drilled state the readings still wait for the national read, which only feeds the state's
-  fallback colour; splitting that wait needs the drilled map to colour from the state's own read alone.
+  fallback colour; splitting that wait needs the drilled map to colour from the state's own read alone. (Done by #3408,
+  below.)
+
+## Decision (15 Dec 2026, #3408): a drilled state's map waits for its own read only
+
+- **The state's own read colours it.** On the Comments layer, a drilled state's row of the map's states is built from the
+  state's read alone (its `totals`, `drilledStateStance` in `web_app/src/components/home/questionReads.ts`), with the same
+  colour rule as every other area. The national read, once it arrives, colours only the other states and lends the
+  drilled state its hover words, never its colour (`withDrilledState`). So the drilled map picks counties, the state as
+  one shape, or the towns from one read, with no flash from a national colour.
+- **No wait on the national read.** `useQuestionReads` returns `shapeStance` and `shapeLoading` for the drilled map; the
+  national squares keep `stance` and `loading`. Under Official votes, Officials vs. public or the people-who-spoke filter
+  the state's row still follows the national paint, so those layers still wait for it. Which case applies is decided by
+  what the reader asked for (the layer and `?spoke=`), never by whether the national paint has arrived, so no layer
+  draws a Comments colour first and then switches.
+- **`/outcomes` runs its queries side by side.** The fifteen or so step queries are independent, so they run concurrently
+  with `asyncio.gather`, each on its own pooled connection, at most `OUTCOMES_CONCURRENCY` (4) at once per request, so
+  one request never takes the shared pool of 20. The response is unchanged.
+- **Still open on #3408:** `site-points` narrowed to the drilled state or clustered in SQL, `meeting-mentions` and
+  `topics/{id}/states` fetched only when their panel needs them, and the before/after table of bytes and cold time to
+  first byte for AL and GA (measured on the local site).
 
 ## Decision (13 Dec 2026, #3497): the left column takes the best of two layouts
 

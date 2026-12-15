@@ -126,6 +126,51 @@ export function readsStance(d: TopicQuestionReadings | null | undefined, subject
 }
 
 /**
+ * #3408: the drilled state's own row of the states' stance, from the state's read alone (its `totals`), so a drilled map
+ * picks counties, the state as one shape, or the towns without waiting for the national read. The same colour rule as
+ * `readsStance`; null when the read is not this state's, not comparable, found no meeting read, or found no side.
+ */
+export function drilledStateStance(d: TopicQuestionReadings | null | undefined, stateCode: string | null): StateStance | null {
+  if (!d || !stateCode || d.state_code !== stateCode) return null
+  if (!d.available || !d.sides_comparable || d.area_level !== 'county') return null
+  const r = readsAreaReading(d.totals)
+  if (r.read <= 0) return null
+  const divided = readingDivided(r)
+  const fill = divided ? ('neutral' as const) : shownFill(r)
+  // Like `readsStance`, a state with no side is no row: the map then shades it by its meetings, as before.
+  if (fill == null) return null
+  const sided = true
+  return {
+    state_code: stateCode,
+    meetings: d.totals.meetings_found ?? 0,
+    speakers_for: sided ? r.for : 0,
+    speakers_against: sided ? r.against : 0,
+    speakers_neutral: sided ? r.split : 0,
+    speakers_question: 0,
+    silent_meetings: r.silent,
+    disagreement_meetings: 0,
+    readingFill: fill,
+    readingThin: divided ? false : readingThin(r),
+    readingSquares: divided ? null : readingSquareCounts(r, 'exclude'),
+    readingNote: null,
+    readingDivergent: false,
+    readingNotChecked: false,
+  }
+}
+
+/**
+ * #3408: the drilled map's states: the national rows (other states' colours, once the national read is in) with the
+ * drilled state's row taken from its own read. The national row's hover words are kept; its colour never decides the
+ * drilled state's. With no national rows yet, the drilled state's own row alone.
+ */
+export function withDrilledState(national: StateStance[] | undefined, own: StateStance | null, stateCode: string | null): StateStance[] | undefined {
+  if (!stateCode || !own) return national
+  const prior = (national ?? []).find((s) => s.state_code === stateCode)
+  const row: StateStance = { ...own, readingNote: prior?.readingNote ?? own.readingNote }
+  return [...(national ?? []).filter((s) => s.state_code !== stateCode), row]
+}
+
+/**
  * #3179 (owner, 11 Dec 2026: "some kind of kpi for the counts that are green and red on the left based on what is selected
  * national or state"): the left column's sides row. The meetings where the public took a side on the question shown, for
  * only, against only, or both ways, for one place: the national reads' totals, a hovered state's row, the drilled state's
