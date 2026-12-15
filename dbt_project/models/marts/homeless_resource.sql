@@ -49,10 +49,16 @@
     The city, ZIP, county and jurisdiction are kept so the place can still be listed by area,
     with its phone number.
 
-    Faith-based providers (#2319): is_faith_based, faith_affiliation and faith_basis come from the
-    faith_based_org_rule seed through macro faith_based_flag (name rules for now, faith_basis = 'name_match').
-    is_faith_based is true or null, never false: a name no rule matches is unknown. The flag describes the
-    organization only, and nothing is ranked by it.
+    Faith-based providers (#2319, #3712): is_faith_based, faith_affiliation and faith_basis come from
+    macro faith_based_flag in precedence order:
+      1. source_category         : source directory category/taxonomy marks the listing faith-based
+      2. irs_church_or_religious : matched in bronze_organizations_nonprofits_irs with foundation = '10'
+                                   (church) or NTEE major group X (religion-related), on state + exact
+                                   case-insensitive name + (city or 5-digit ZIP)
+      3. name_match              : faith_based_org_rule seed matches the cleaned organization name
+    is_faith_based is true or null, never false: an unmatched row is unknown. faith_affiliation is kept
+    whenever a network rule matches, regardless of which basis won. The flag describes the organization
+    only, and nothing is ranked by it.
 
     where_inside (#2581): the suite, floor or building the source wrote into the address
     (macro address_where_inside); null when it names none, and for withheld locations.
@@ -65,6 +71,7 @@ with hsd as (
         listing_id::text                                   as source_record_id,
         name,
         coalesce(listing_type, 'shelter')                  as resource_type,
+        listing_type::text                                 as source_category,
         description_text                                   as description,
         address, city, state_code, zip, phone, website_url, latitude, longitude,
         flag_men, flag_women, flag_family, flag_youth, flag_veterans, flag_domestic_violence,
@@ -85,6 +92,7 @@ hrsa as (
         site_key                                           as source_record_id,
         name,
         'health_center'                                    as resource_type,
+        location_setting::text                             as source_category,
         concat_ws(' · ', health_center_type, health_center_name, location_setting) as description,
         address, city, state_code, zip, phone, website_url, latitude, longitude,
         false as flag_men, false as flag_women, false as flag_family, false as flag_youth,
@@ -116,6 +124,7 @@ feedam as (
             when taxonomy_term_ids && array['wic-offices'] then 'wic_office'
             else 'benefits_office'
         end                                                as resource_type,
+        array_to_string(taxonomy_term_ids, ' ')            as source_category,
         description,
         address, city, state_code, zip, phone, website_url, latitude, longitude,
         false as flag_men, false as flag_women, false as flag_family, false as flag_youth,
@@ -152,6 +161,7 @@ gov as (
         layer_id || ':' || feature_id                      as source_record_id,
         name,
         'shelter'                                          as resource_type,
+        null::text                                         as source_category,
         description,
         address, city, state_code, zip, phone, website_url, latitude, longitude,
         false as flag_men, false as flag_women, false as flag_family, false as flag_youth,
@@ -175,6 +185,7 @@ womenshelters as (
         listing_id::text                                   as source_record_id,
         name,
         'shelter'                                          as resource_type,
+        null::text                                         as source_category,
         description,
         null::text as address, city, state_code, zip, phone, website_url,
         null::double precision as latitude, null::double precision as longitude,
@@ -204,8 +215,54 @@ unioned as (
     select * from womenshelters
 ),
 
+irs_religious as (
+    select
+        btrim(state_code)                       as state_code,
+        lower(btrim(name))                      as name_lc,
+        lower(btrim(coalesce(city, '')))        as city_lc,
+        left(btrim(coalesce(zip_code, '')), 5)  as zip5
+    from {{ source('bronze', 'bronze_organizations_nonprofits_irs') }}
+    where state_code is not null
+      and name is not null
+      and (
+          btrim(coalesce(foundation, '')) = '10'
+          or upper(left(btrim(coalesce(ntee_cd, '')), 1)) = 'X'
+      )
+),
+
+irs_religious_city as (
+    select distinct state_code, name_lc, city_lc
+    from irs_religious
+    where city_lc <> ''
+),
+
+irs_religious_zip as (
+    select distinct state_code, name_lc, zip5
+    from irs_religious
+    where zip5 <> ''
+),
+
+unioned_with_irs as (
+    select
+        u.*,
+        (ic.name_lc is not null or iz.name_lc is not null) as irs_is_religious
+    from unioned as u
+    left join irs_religious_city as ic
+        on ic.state_code = u.state_code
+       and ic.name_lc = lower(btrim(u.name))
+       and ic.city_lc = lower(btrim(coalesce(u.city, '')))
+    left join irs_religious_zip as iz
+        on iz.state_code = u.state_code
+       and iz.name_lc = lower(btrim(u.name))
+       and iz.zip5 = left(btrim(coalesce(u.zip, '')), 5)
+),
+
 faith as (
-    {{ faith_based_flag('unioned') }}
+    {{ faith_based_flag(
+        'unioned_with_irs',
+        source_category_col='source_category',
+        irs_religious_col='irs_is_religious'
+    ) }}
 ),
 
 tagged as (
