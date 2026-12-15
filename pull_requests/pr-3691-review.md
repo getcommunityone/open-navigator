@@ -5,11 +5,107 @@ title: "fix(scrapers): channel discovery skips a spent YouTube quota, dead hosts
 author: jcbowyer
 reviewed_at: 2026-12-15
 reviewer: agent review (Claude Opus 5.5, did not write the code); replaces the automated github-actions scan
-head_sha: 84b3af24be955b64fa81344216e67cdce4577327
+head_sha: 10f3c2fb98a9bdc1d4bd208df11e115973c9ee69
+re_reviewed_at: 2026-12-15
 verdict: request-changes
 ---
 
 # PR Review: fix(scrapers): channel discovery skips a spent YouTube quota, dead hosts and search engines (#3689)
+
+## Re-review, 2026-12-15: commit 10f3c2fb9
+
+**Verdict: request-changes.** Findings 1, 3 and 4 below are fixed. Finding 2 is fixed for searches, but the fix now
+switches off the whole YouTube key, for every job, once its small daily search allowance is used. The new route check
+also has a hang. Both fixes are small. Reviewed: `c282bc35e..10f3c2fb9`, then the PR against `origin/main`.
+
+### What happened to the first review's findings
+
+My own reproductions were rewritten for the new code (fake transports, no network).
+
+| Finding | Result | Evidence |
+|---|---|---|
+| 1. Good hosts marked dead | Fixed | Blip with DNS still down at the check: 0 of 21 hosts skipped. Route down: not marked. One `googleapis.com` failure: the next 3 searches were sent and the failed one counted as skipped. Marks expire after 20 minutes |
+| 2. Second key and daily reset | Fixed for searches; see R1 | Key 0 answers 429: key 1 is used. The same running instance searches again once the reset time passes |
+| 3. Event loop frozen | Fixed | Longest loop stall during a 1 s check: 0.04 s |
+| 4. Requests after a 403 or 429 | Fixed | 0 further requests, and no browser fetch |
+| Nits | Fixed | Google Sites, Docs and Drive allowed; exception chain, docstring and doc page corrected |
+
+A blip that ends before the check runs can still mark a good host, but only for 20 minutes and only in channel
+discovery. That is acceptable.
+
+### 🔴 Blocking
+
+**R1. Running out of daily searches now sets the whole key aside, for every job on the machine.**
+`packages/scrapers/src/scrapers/youtube/youtube_channel_discovery.py:1228-1237`.
+After a second 429, `mark_exhausted` writes the key to the shared state file until midnight Pacific. But searches have
+their own allowance, separate from the key's general units (`web_docs/docs/data-sources/youtube-api-audit.md:80-84`:
+100 searches a day by default, against about 10,000 units). The real answer, from the Discover log on 14 December, is
+HTTP 429, reason `rateLimitExceeded`, "Quota exceeded for quota metric 'Search Queries' and limit 'Search Queries per
+day'". The key still works for everything else: between 04:12 and 05:01 the loader had 19 such search refusals, yet its
+channel and playlist calls kept working on the API, with no yt-dlp fallback.
+Reproduced: once both keys answer 429 on search, `channels.list` returns `None` in the same run, and
+`youtube_api_key()` in any other process returns `None`.
+At two searches a place, a default key reaches that after about 50 places. From then until midnight the video loader
+falls back to yt-dlp, which is slower and sends more traffic to youtube.com, and `resolve_survey_youtube_links` skips
+its API calls. On `origin/main` this 429 sets nothing aside.
+Fix: keep a separate set-aside for searches (per key, until the same reset) and leave the general one to
+`quotaExceeded` and `dailyLimitExceeded`. Treat "per day" in the message as a spent allowance, with no wait. Test that
+`channels.list` still works after a search 429, using the real error body above.
+
+**R2. If a caller times out during the route check, every later dead host in that run hangs.**
+`packages/scrapers/src/scrapers/discovery/dead_hosts.py:151-164` (`_confirm_route`).
+Cancellation is not an `Exception`, so `fut.set_result` never runs and `_inflight` stays pending. Every later failure on
+that loop then waits on it forever. Reproduced: the first caller was cancelled mid-check; the next two dead hosts, with
+the check now instant, both hung until their own timeouts, and neither was marked.
+Two callers cancel this way: `rescan_homepage_channels.py:330` and `comprehensive_discovery_pipeline.py:182`, both after
+90 seconds by default. A dead homepage takes about 60 seconds to fail before the check starts, so this is likely in a
+long run. In the pipeline, each later town with a dead site then loses its API search too, because the whole step times
+out. The Discover batch job sets no timeout there, so it isn't affected.
+Fix: settle the future and clear `_inflight` in a `finally`, or share one `asyncio.create_task` that callers await
+through `asyncio.shield`. Add a test that cancels the first caller.
+
+### 🟡 Should fix
+
+**R3. With the search allowance spent, places with no channel are never stamped as checked.**
+`load_missing_county_channels.py:597-603`, reached through the new skip counts. This is the right reading of #3563, and
+better than recording a false "no channel". But on `origin/main` these 429 places were stamped. At about 50 searched
+places a day per key, most of the 35.2k places will stay unstamped, sort first in the next run, and have their sites
+fetched again. Record the site check separately from the API search, or open an issue for it.
+
+### 🔵 Nits
+- `youtube_channel_discovery.py:1234`: the wait is capped at 30 s, so a `Retry-After` of 90 is retried after 30. If the
+  API asks for longer than the cap, go to the next key instead.
+- `dead_hosts.py:134-148`: each check makes 4 public-IP lookups (two `vpn_status()` calls). One before and a route table
+  read after would do.
+- The PR description still describes the first version (marks for the whole run, `scrape_http.py` registry, 22 tests).
+
+### Answers to the points raised
+- **Other users of `scrape_http.py`:** unchanged. Against `origin/main` the file only gains `is_search_engine_url`.
+  `async_get_town_site` has two callers, both in `youtube_channel_discovery.py`. The shared browser fetch also refuses
+  search engines and hosts currently marked dead.
+- **`net/direct._retry_direct`:** it raises the same exception object with one extra attribute. Only `dead_hosts.py`
+  reads that attribute, so nothing changes for the document, SuiteOne and shelter callers.
+- **Known-good check:** one check per dead host, not per request. Ten dead hosts with three requests each made 10
+  connections, all to `www.usa.gov`; the other two hosts are tried only if it fails. It is a bare TCP connection to
+  port 443, closed at once: no TLS, no HTTP request, no page, so there is no user agent to send. Each failure takes tens
+  of seconds first, so the rate is a few an hour. That is polite under `AGENTS.md`. While the route is unhealthy nothing
+  is marked, so each failed request checks again.
+- **The 429 wait:** yes, it counts as backing off: one wait (5 s without a `Retry-After`), one retry, then that key
+  stops. It doesn't add up when searches stay refused: 50 places made 2 API calls and 2 waits with both keys out. It
+  could repeat only if a retry succeeds and a later search is limited again.
+- **Midnight reset:** yes, searches resume in a run already going. The key pool compares against the clock on every
+  call.
+
+### Checks
+- `packages/scrapers`: 975 passed, 2 skipped. Six related root test files: 56 passed, 2 skipped.
+- `ruff check` against `origin/main`: no new findings. `dead_hosts.py` and the new test file are clean.
+- Scans on the new commit: clean.
+- CI on `10f3c2fb9`: all five checks in the rubric pass (Frontend Build, Documentation Build,
+  Backend Tests, API Types, PR conventions), and CodeQL. Docker Build was skipped (not required).
+
+---
+
+The first review follows as written. Its findings refer to `84b3af24b`.
 
 ## Summary
 
@@ -169,5 +265,5 @@ follow-up page paths do stop. Fix: return when `_response_block` is set, and add
 
 ## Verdict
 
-**request-changes.** Fix finding 1 before merge. Finding 2 should go in the same PR, since it decides whether the next
+**request-changes** (first review; the current verdict is in the re-review section above). Fix finding 1 before merge. Finding 2 should go in the same PR, since it decides whether the next
 Discover run finds as many channels as the last one. Findings 3 and 4 are small and touch the same lines.
