@@ -190,3 +190,127 @@ models:
           - not_null
           - accepted_values:
               arguments: {values: ['find_channel', 'crawl', 'covered']}
+
+  - name: news_place_topic_item
+    description: >
+      The news links about a place on a topic (#3094). One row per jurisdiction_id, topic_slug and news_item_id: a
+      story news_item_jurisdiction ties to the place whose title or URL says a keyword of the topic
+      (news_item.topic_query_ids), dated in the last 12 months as of the build. Every matched topic is kept; the API
+      filters to published topics. Gold only.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+      tags: ['marts', 'news']
+    constraints:
+      - type: primary_key
+        columns: [jurisdiction_id, topic_slug, news_item_id]
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+      - type: foreign_key
+        columns: [news_item_id]
+        to: ref('news_item')
+        to_columns: [news_item_id]
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [jurisdiction_id, topic_slug, news_item_id]
+    columns:
+      - name: jurisdiction_id
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('jurisdictions'), field: jurisdiction_id}
+      - name: topic_slug
+        description: "Curated topic slug (curated_topics.query_id) the story's title or URL matched."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [not_null]
+      - name: news_item_id
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('news_item'), field: news_item_id}
+      - name: title
+        data_type: text
+      - name: publisher
+        data_type: text
+      - name: published_at
+        description: "news_item.story_at: published_at, else first seen."
+        data_type: timestamptz
+        tests: [not_null]
+      - name: url
+        data_type: text
+        tests: [not_null]
+      - name: named_in_title
+        description: "The headline names the place."
+        data_type: boolean
+        tests: [not_null]
+      - name: state_code
+        description: "Two-letter state code of the jurisdiction."
+        data_type: text
+      - name: state
+        description: "Full state name of the jurisdiction."
+        data_type: text
+
+  - name: news_place_topic
+    description: >
+      How many news links a place has on a topic (#3094), from news_place_topic_item. One row per jurisdiction_id and
+      topic_slug. news_count is a size, not a trend (CLAUDE.md "Trends Are Shares"). Gold only.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+      tags: ['marts', 'news']
+    constraints:
+      - type: primary_key
+        columns: [jurisdiction_id, topic_slug]
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [jurisdiction_id, topic_slug]
+    columns:
+      - name: jurisdiction_id
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('jurisdictions'), field: jurisdiction_id}
+      - name: topic_slug
+        description: "Curated topic slug (curated_topics.query_id)."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [not_null]
+      - name: news_count
+        description: "News links in news_place_topic_item for the place and topic (last 12 months)."
+        data_type: integer
+        tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments: {min_value: 1}
+      - name: latest_published_at
+        data_type: timestamptz
+      - name: state_code
+        description: "Two-letter state code of the jurisdiction."
+        data_type: text
+      - name: state
+        description: "Full state name of the jurisdiction."
+        data_type: text
