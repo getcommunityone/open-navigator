@@ -64,6 +64,26 @@ On the map the layer is picked with the layer switch (`?layer=jobs`) on the Jobs
 the data center and shelter layers: one counted circle per state nationally, numbered clusters on a state map that zoom
 in, then single centers with a card showing name, type, address, phone and web page.
 
+## Unemployment help by state (#3129, first part)
+
+Most states take unemployment claims online or by phone, not at an office, so there is no point to place. The plan is
+one row per state in `public.state_unemployment_help` (primary key `state_code`; `state`, `claim_url`, `claim_phone`,
+`info_url`, `source_url`, `source_updated_at`), from CareerOneStop's Unemployment Insurance Information download.
+
+`GET /api/jobs/unemployment-help?state=XX` returns that state's row, or `null`:
+
+- `null` when the state has no row, when the row has neither a claim site nor a phone line, or while the table isn't
+  published. The map then shows no **File for unemployment** line, never a guessed link or number.
+- Links are served only when they are `http(s)`.
+
+Still to do under #3129:
+
+- the loader (`python -m ingestion.careeronestop.unemployment`) and a record of the download's terms. CareerOneStop
+  serves a bot check, so the file is downloaded by hand, as the job center file is;
+- the dbt model;
+- the map line on a drilled state and on the hovered state's card;
+- marking job centers that offer unemployment help, only where the job center file lists that service.
+
 ## Loaded on 8 December 2026
 
 | | Centers |
