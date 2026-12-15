@@ -66,26 +66,26 @@ class YouTubeChannelDiscovery:
     5. Rank by video count and recency
     """
     
-    # Common channel handle patterns for cities
+    # Common channel handle patterns for cities (#3342: parameterized by state code & full state name)
     CITY_HANDLE_PATTERNS = [
-        "{city}City",           # TuscaloosaCity
-        "{city}CityAL",         # TuscaloosaCityAL  
-        "{city}City{state}",    # TuscaloosaCityAlabama
-        "CityOf{city}",         # CityOfTuscaloosa
-        "City{city}",           # CityTuscaloosa
-        "{city}Alabama",        # TuscaloosaAlabama
-        "{city}AL",             # TuscaloosaAL
-        "{city}Gov",            # TuscaloosaGov
-        "{city}Government",     # TuscaloosaGovernment
-        "Official{city}",       # OfficialTuscaloosa
+        "{city}City",               # TuscaloosaCity
+        "{city}City{state}",        # TuscaloosaCityAL
+        "{city}City{state_name}",   # TuscaloosaCityAlabama
+        "CityOf{city}",             # CityOfTuscaloosa
+        "City{city}",               # CityTuscaloosa
+        "{city}{state_name}",       # TuscaloosaAlabama
+        "{city}{state}",            # TuscaloosaAL
+        "{city}Gov",                # TuscaloosaGov
+        "{city}Government",         # TuscaloosaGovernment
+        "Official{city}",           # OfficialTuscaloosa
     ]
     
     # Common for counties
     COUNTY_HANDLE_PATTERNS = [
-        "{county}County",       # TuscaloosaCounty
-        "{county}CountyAL",     # TuscaloosaCountyAL
-        "{county}Co",           # TuscaloosaCo
-        "{county}CoAL",         # TuscaloosaCoAL
+        "{county}County",           # TuscaloosaCounty
+        "{county}County{state}",    # TuscaloosaCountyAL
+        "{county}Co",               # TuscaloosaCo
+        "{county}Co{state}",        # TuscaloosaCoAL
     ]
     
     def __init__(self, youtube_api_key: Optional[str] = None):
@@ -463,10 +463,20 @@ class YouTubeChannelDiscovery:
         if not city_clean and not county_name:
             return []
 
+        from scrapers.youtube.pattern_match_gate import _USPS_TO_STATE_NAME
+
+        state_upper = (state_code or "").strip().upper()
+        raw_state_name = _USPS_TO_STATE_NAME.get(state_upper, "")
+        state_name_clean = "".join(w.capitalize() for w in raw_state_name.split())
+
         # City patterns (municipalities only — counties use county templates below).
         if include_city_patterns and city_clean:
             for pattern in self.CITY_HANDLE_PATTERNS:
-                _add(pattern.format(city=city_clean, state=state_code))
+                if "{state}" in pattern and not state_upper:
+                    continue
+                if "{state_name}" in pattern and not state_name_clean:
+                    continue
+                _add(pattern.format(city=city_clean, state=state_upper, state_name=state_name_clean))
 
         # County patterns
         if county_name:
@@ -474,7 +484,11 @@ class YouTubeChannelDiscovery:
             county_clean = self._compact_name_for_handles(cn)
             if county_clean:
                 for pattern in self.COUNTY_HANDLE_PATTERNS:
-                    _add(pattern.format(county=county_clean, state=state_code))
+                    if "{state}" in pattern and not state_upper:
+                        continue
+                    if "{state_name}" in pattern and not state_name_clean:
+                        continue
+                    _add(pattern.format(county=county_clean, state=state_upper, state_name=state_name_clean))
 
         return patterns
     
