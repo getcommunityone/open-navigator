@@ -99,12 +99,39 @@ Rules from AGENTS.md "Our users' data" and [Privacy and data ethics](./privacy-a
 - **Public counts are aggregates.** `/api/follows/count` and `follow_daily_count` return numbers, never who follows.
 - `social_follows` is a runtime table. It holds personal data, so it stays out of `make backup-public`.
 
+## Email and unsubscribe (#3576)
+
+Built: the sender module, unsubscribe links and the tables the weekly email and alerts need. No email goes out yet:
+the weekly job is #3577 and alerts are #3578. Design:
+[Weekly email and alerts](https://github.com/getcommunityone/open-navigator/pull/3618) (on PR #3618 until it merges).
+
+- **Sender.** `packages/core-lib/src/core_lib/email/`: `send(OutgoingEmail(...)) -> SendResult`, through Azure
+  Communication Services SMTP (`EMAIL_TRANSPORT=smtp`), the log only (`console`, the default) or memory (`fake`, for
+  tests). It refuses to build a message without From, Reply-To, a footer with the reason, the postal address
+  (`EMAIL_POSTAL_ADDRESS`), a stop link per place or topic and "Stop all email from Open Navigator", and the
+  `List-Unsubscribe` and `List-Unsubscribe-Post: List-Unsubscribe=One-Click` headers (RFC 8058).
+- **Tokens.** HMAC-SHA256 with `EMAIL_TOKEN_SECRET` over the user id, the scope (`place`, `topic` or `all`) and the
+  place or topic key. No email address inside, no expiry, checked in constant time.
+- **Unsubscribe.** `GET /api/unsubscribe?token=` says what the link stops; `POST /api/unsubscribe` stops it (the page's
+  button, or a mail app's one-click button, recorded as `via=one_click`). Scope `place` or `topic` sets that follow's
+  `notify` to false; scope `all` sets `user_email_pref.all_off_at`. A stop that changes something adds a row to
+  `email_unsubscribe_event`. A bad token gets a 400 and "This link isn't valid; sign in to change your email settings".
+  Public, `Cache-Control: no-store`, never on the response cache allowlist. The page is `/unsubscribe?token=`
+  (`web_app/src/pages/Unsubscribe.tsx`): what stops, one button, then a confirmation.
+- **Data.** Migration `119_email_and_alerts.sql` adds `social_follows.notify` (off by default, so follows made before it
+  stay off; only a place or topic can be on) and `notify_changed_at`, the tables `user_email_pref`, `email_send`,
+  `alert_match` and `email_unsubscribe_event`, and the view `public.email_subscription_daily_count` (readers with email
+  on, by kind and day; no ids, targets or addresses). Every row cascades with its user. No email address is copied:
+  the jobs read `user.email` at send time. Applied to the local API DB. Production is the owner's call: it must run
+  before the first email goes out (the unsubscribe route reads `notify`). The follow routes keep working without it.
+- **Privacy.** Logs, spans and GA hold no address, token or user id. The API blanks `token=` in uvicorn's access log and
+  in request spans; the page sends GA no automatic page view and moves the token out of the address bar.
+
 ## Not built yet
 
 | What | Issue | Why not yet |
 |---|---|---|
-| Email delivery: a provider, sender, one-click unsubscribe and CAN-SPAM footer | #3576 | The owner picks the provider, the sender and the postal address. |
-| Weekly place paper email sign-up and the Monday send | #3577 | Needs email delivery and rebuilt local editions (#3555). |
-| Topic and place alerts on this model | #3578 (see also #2896) | Needs email delivery. Alerts go only for confirmed agenda items, not guesses. |
+| Weekly place paper email sign-up and the Monday send | #3577 | Sending is built (above). Needs the weekly job and rebuilt local editions (#3555). |
+| Topic and place alerts on this model | #3578 (see also #2896) | Sending is built (above). Needs alert matching. Alerts go only for confirmed agenda items, not guesses. |
 | Follow button on story pages (topic follows) | #3578 | The API accepts `topic` today. The button comes with alerts, so a topic follow does something. |
 | Limits: follows per reader, emails per week | owner decision | Listed in the audit's owner decisions. |

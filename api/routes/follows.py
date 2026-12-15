@@ -160,8 +160,9 @@ def _url(target_type: str, target_id: str) -> str:
 def _count(db: Session, target_type: str, target_id: str) -> int:
     with tracer.start_as_current_span("follows.count") as span:
         span.set_attribute("follows.target_type", target_type)
+        # Count ids only: Query.count() over the entity would name every column, the deferred notify ones included.
         return (
-            db.query(SocialFollow)
+            db.query(SocialFollow.id)
             .filter(
                 SocialFollow.target_type == target_type,
                 SocialFollow.target_uid == target_id,

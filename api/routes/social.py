@@ -22,7 +22,7 @@ router = APIRouter(prefix="/social", tags=["social"])
 
 def _follower_count(db: Session, target_type: str, target_id: int) -> int:
     """Count followers of an integer-keyed entity (user)."""
-    return db.query(SocialFollow).filter(
+    return db.query(SocialFollow.id).filter(
         SocialFollow.target_type == target_type,
         SocialFollow.target_id == target_id,
     ).count()
@@ -40,7 +40,7 @@ def _get_follow(db: Session, follower_id: int, target_type: str, target_id: int)
 def _follower_count_uid(db: Session, target_type: str, target_uid: str) -> int:
     """Count followers of a text-keyed entity (organization -> master_org_id,
     tag -> tag_id)."""
-    return db.query(SocialFollow).filter(
+    return db.query(SocialFollow.id).filter(
         SocialFollow.target_type == target_type,
         SocialFollow.target_uid == target_uid,
     ).count()
@@ -447,7 +447,7 @@ async def get_follower_stats(
 
     # Count following (entities this person follows), grouped by target_type
     def _following(target_type: str) -> int:
-        return db.query(SocialFollow).filter(
+        return db.query(SocialFollow.id).filter(
             SocialFollow.follower_id == target_id,
             SocialFollow.target_type == target_type,
         ).count()

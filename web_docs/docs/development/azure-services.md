@@ -135,6 +135,42 @@ because its MX records are not touched.
 
 Bulk email follows CAN-SPAM (`AGENTS.md`): who it is from, why, a postal address, and a way to opt out.
 
+## How to send a test email locally
+
+`core_lib.email` (#3576) sends the weekly email and alerts. With `EMAIL_TRANSPORT` unset it uses the `console`
+transport: it logs the subject, the size and the headers, with the address shown as [recipient] and tokens as [token],
+and sends nothing. Settings are listed in `.env.example`.
+
+```bash
+export EMAIL_POSTAL_ADDRESS="5617 Lakeridge Court, Tuscaloosa, AL 35406"
+export EMAIL_TOKEN_SECRET="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')"
+export PUBLIC_SITE_URL=http://localhost:5173
+uv run python - <<'PY'
+from core_lib.email import EmailSettings, OutgoingEmail, StopLink, make_token, one_click_url, send, unsubscribe_page_url
+s = EmailSettings.from_env()
+secret, site = s.require_token_secret(), s.require_public_site_url()
+everything = make_token(1, "all", None, secret=secret)
+place = make_token(1, "place", "test_place_al", secret=secret)
+print(send(OutgoingEmail(
+    to="you@example.test", subject="This week in Testville", text="Test", html="<p>Test</p>",
+    reason="You follow Testville on Open Navigator",
+    stop_links=(StopLink("This week in Testville", unsubscribe_page_url(site, place)),),
+    stop_all_url=unsubscribe_page_url(site, everything), one_click_url=one_click_url(site, everything),
+)))
+PY
+```
+
+To try the unsubscribe page, make a link the same way for your own local account (`unsubscribe_page_url(site,
+make_token(your_user_id, "all", None, secret=secret))`) and open it with the API and web app running. A link is a
+credential for that account: don't paste it into an issue, a chat or a log.
+
+**A real email** goes only from the owner's machine, to the owner's own address, after the owner steps in the
+[Weekly email and alerts](https://github.com/getcommunityone/open-navigator/pull/3618) design (DNS, Verify, the
+domain link and sender name `support`, and the SMTP Entra app). Then set `EMAIL_TRANSPORT=smtp`,
+`SMTP_USER=acs-opennav-prod-eastus-001.[Entra app client id].[tenant id]` and `SMTP_PASSWORD` to the app's client
+secret (kept in Key Vault `kv-opennav-prod-eus-001`), and run the same script with `to` set to your own address. Azure
+starts a custom domain at 30 emails a minute and 100 an hour. Agents never send a real email.
+
 ## Crawls in Azure
 
 Azure IP ranges are often refused by YouTube and some government hosts, and our rules forbid a VPN or proxy to get

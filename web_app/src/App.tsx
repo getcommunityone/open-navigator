@@ -70,6 +70,7 @@ import MeetingByVideo from './pages/MeetingByVideo'
 import BodyDetail from './pages/BodyDetail'
 import MeetingDocuments from './pages/MeetingDocuments'
 import ThisWeek from './pages/ThisWeek'
+import Unsubscribe from './pages/Unsubscribe'
 import MeetingCompare from './pages/MeetingCompare'
 import EventBillDetail from './pages/EventBillDetail'
 import NotFound from './pages/NotFound'
@@ -376,6 +377,8 @@ function App() {
         <Route path="profile" element={<Profile />} />
         <Route path="feed-setup" element={<FeedSetup />} />
         <Route path="settings" element={<Settings />} />
+        {/* Stop links in every email (#3576): what the link stops, one button, then a confirmation. No sign-in. */}
+        <Route path="unsubscribe" element={<Unsubscribe />} />
         <Route path="events" element={<Events />} />
         <Route path="services" element={<Services />} />
         <Route path="developers" element={<Developers />} />

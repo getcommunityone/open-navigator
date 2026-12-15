@@ -112,6 +112,11 @@ RUNTIME_OWNED = frozenset(
         "person_profile_edit",
         # a signed-in user's alerts for decisions near their places (#2416: written by the running app)
         "proximity_alerts",
+        # email settings, sends, alert matches and unsubscribe records (#3576: written by the app and the email jobs)
+        "user_email_pref",
+        "email_send",
+        "alert_match",
+        "email_unsubscribe_event",
     }
 )
 

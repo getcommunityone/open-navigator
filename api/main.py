@@ -54,6 +54,12 @@ logger.add(
     format="{time:YYYY-MM-DD HH:mm:ss} | {level: <8} | {name}:{function} - {message}"
 )
 
+# Uvicorn's access log quotes each path with its query string: blank credentials such as the unsubscribe ?token=
+# before the line is written (#3576).
+from core_lib.redact import install_access_log_redaction
+
+install_access_log_redaction()
+
 from api.version import app_version
 
 # Initialize FastAPI app
@@ -75,6 +81,10 @@ app = FastAPI(
         {
             "name": "follows",
             "description": "Follow places, local leaders and topics (sign-in required), and public follower counts"
+        },
+        {
+            "name": "email",
+            "description": "Unsubscribe from email with a signed link (public, no sign-in)"
         },
         {
             "name": "workflows",
@@ -423,6 +433,7 @@ async def internal_server_error_handler(request: Request, exc: Exception):
 from api.routes import auth as auth_routes
 from api.routes import social as social_routes
 from api.routes import follows as follows_routes
+from api.routes import unsubscribe as unsubscribe_routes
 from api.routes import search as search_routes
 from api.routes import people as people_routes
 from api.routes import decisions as decisions_routes
@@ -499,6 +510,8 @@ app.include_router(auth_routes.router, prefix="/api")
 app.include_router(social_routes.router, prefix="/api")
 # #3569: follow places, leaders and topics; never cached (Cache-Control: no-store, not on the allowlist above).
 app.include_router(follows_routes.router, prefix="/api")
+# #3576: unsubscribe with a signed link; public, never cached (Cache-Control: no-store, not on the allowlist above).
+app.include_router(unsubscribe_routes.router, prefix="/api")
 app.include_router(search_routes.router, prefix="/api")
 app.include_router(people_routes.router, prefix="/api")
 app.include_router(decisions_routes.router, prefix="/api")

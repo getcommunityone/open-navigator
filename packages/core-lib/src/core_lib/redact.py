@@ -7,6 +7,7 @@ blanks credentials in a piece of text; ``install_log_redaction`` applies it to e
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 from collections.abc import Mapping
@@ -81,3 +82,27 @@ def install_log_redaction() -> None:
     can carry a URL.
     """
     logger.configure(patcher=_patch)
+
+
+class RedactingLogFilter(logging.Filter):
+    """A stdlib ``logging`` filter that blanks credentials in a record's message and arguments (#3576).
+
+    Uvicorn's access log writes each request's path with its query string, so ``/api/unsubscribe?token=…`` would put
+    an unsubscribe token in the log. Add it to the ``uvicorn.access`` logger. Arguments stay a tuple of the same length,
+    so uvicorn's access formatter still finds the method, path and status in them.
+    """
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.msg, str):
+            record.msg = redact_secrets(record.msg, known_values=[])
+        if isinstance(record.args, tuple):
+            record.args = tuple(redact_secrets(a, known_values=[]) if isinstance(a, str) else a for a in record.args)
+        return True
+
+
+def install_access_log_redaction(logger_names: tuple[str, ...] = ("uvicorn.access", "uvicorn.error")) -> None:
+    """Add ``RedactingLogFilter`` to uvicorn's loggers once (safe to call again)."""
+    for name in logger_names:
+        std_logger = logging.getLogger(name)
+        if not any(isinstance(f, RedactingLogFilter) for f in std_logger.filters):
+            std_logger.addFilter(RedactingLogFilter())

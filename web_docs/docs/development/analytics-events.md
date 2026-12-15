@@ -76,6 +76,7 @@ of 30 per property; a new kind of meeting adds two.
 | `login` | An existing reader signs in, including linking another provider to their account (#2595). Only completed sign-ins count, so a failed or cancelled one sends nothing. | `method` (the sign-in provider) |
 | `map_drill` | The map drilled into a state, or back out to the country. | `level`, `state_code` |
 | `donate_start` | Opening an Every.org donate link after an action (#2348). | `content_type` (the action event), `method` (`communityone` or `nonprofit`), `topic`, `state_code` |
+| `unsubscribe` | A reader stopped email from a stop link on `/unsubscribe`, after the API confirmed it (#3576). The page sends no automatic page view (the link's address carries a token), and it moves the token out of the address bar before anything is sent. | `content_type` (`weekly_email`, `topic_alert` or `all_email`); never an id, a token or an address |
 
 Page views come from GA's enhanced measurement ("Page changes based on browser history events"). It must stay on in
 **Admin → Data streams → Web → Enhanced measurement**, because the app changes pages without reloading.
