@@ -642,6 +642,10 @@ app.include_router(alpr_camera_points_routes.router, prefix="/api")
 from api.routes import health_center_points as health_center_points_routes
 
 app.include_router(health_center_points_routes.router, prefix="/api")
+# Free medicine from patient assistance programs (#2945): the Access to health care story.
+from api.routes import free_medicine as free_medicine_routes
+
+app.include_router(free_medicine_routes.router, prefix="/api")
 # Help near a place: shelters, food, health centers (#2289, for the help agent #2294)
 from api.routes import homeless_resources as homeless_resources_routes
 
