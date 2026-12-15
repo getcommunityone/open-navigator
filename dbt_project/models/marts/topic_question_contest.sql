@@ -111,8 +111,9 @@ select
     proposition_slug::text                                   as proposition_slug,
     area_level::text                                         as area_level,
     area_id::text                                            as area_id,
-    max(state_code)::text                                    as state_code,
-    max(state)::text                                         as state,
+    -- one (state_code, state) pair per row, taken together, so the code and the name never disagree
+    (array_agg(state_code order by state_code nulls last, state))[1]::text as state_code,
+    (array_agg(state order by state_code nulls last, state))[1]::text      as state,
     signal::text                                             as signal,
     count(distinct video_id)::integer                        as meetings,
     sum(items)::integer                                      as items,
