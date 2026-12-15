@@ -224,3 +224,12 @@ When auto-resume removes a row from `launch.json` it logs why: `process gone`, `
 
 - Storing the tier on each analysis in the database for display (a new column). It is tracked with the provenance
   footer in #798.
+
+## A slow launch status no longer hides the Run buttons (#3695)
+
+The page polls `GET /api/batch-jobs/launch` every 4 seconds and gives up on a call after 10 seconds. That call used to run the full dashboard totals query every time, which took 3 to 30 seconds on a busy machine, so the calls piled up and every Run, Backfill, Stop and Run all button vanished with no word.
+
+- **Shared, short-lived totals.** The API keeps the last totals for 15 seconds. Calls that arrive while a refresh is running wait for that one refresh instead of starting their own.
+- **No live launch, no wait.** When no launch process is alive, the call answers from the last totals (up to 5 minutes old) and refreshes them in the background. A failed totals query is never kept. The totals' activity time only matters to judge a live launch stalled. The very first call after the API starts still waits once, so `running` and `busy` are never guessed.
+- **Stop clears the cache**, so the next poll shows the cancelled rows straight away.
+- **The page says what it is doing.** Until the status has answered once, the Run column reads "Checking…", and a line above the stages says "Checking whether jobs can run…". If the first try fails it says "Couldn't check whether jobs can run." with a **Try again** button. A failed poll after a good one keeps the last known buttons.
