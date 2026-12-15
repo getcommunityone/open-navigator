@@ -290,8 +290,9 @@ contract was left to settle before the first commit.
   counts only with a state, matched on the government's whole name.
 - **The bar** (`web_app/src/utils/decisionStanceBars.ts`, drawn by `DivergingBars`): Against stacks left and For
   right, outward from the centre. Asked a question sits on the left next to the centre, and Spoke, no side on the right
-  next to the centre, so neither passes for a side. Colours are the map's stance colours (`BOX_COLORS`), named in
-  `STANCE_BAR_LEGEND`.
+  next to the centre, so neither passes for a side. Colours are the map's stance colours (`BOX_COLORS`, with the
+  question tint `QUESTION_COLOR` so questions read apart from no side), named in `STANCE_BAR_LEGEND`.
+- **Meeting date:** from the decision's own meeting (`event_decision.analysis_id` → `event_meeting.event_meeting_id`).
 - **No row, no bar:** the mart has no row for a decision without public comment. Such a decision shows "No public
   comment recorded", never an empty bar.
 - **Net support is a plain count** for one decision, not a trend across places or years.

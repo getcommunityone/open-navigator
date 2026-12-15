@@ -51,6 +51,10 @@ describe('decision stance bars (#854)', () => {
     expect(maxSide).toBe(7)
   })
 
+  it('question and no side have their own colours', () => {
+    expect(new Set(STANCE_BAR_LEGEND.map((l) => l.color)).size).toBe(STANCE_BAR_LEGEND.length)
+  })
+
   it('the legend names every colour the bars draw', () => {
     const drawn = new Set(stanceBarRow(d('1', 1, 1, 1, 1))!.segments.map((s) => s.color))
     for (const c of drawn) expect(STANCE_BAR_LEGEND.some((l) => l.color === c)).toBe(true)

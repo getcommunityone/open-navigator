@@ -90,7 +90,7 @@ def build_stance_query(
                        WHEN COALESCE(NULLIF(em.event_date, ''), NULLIF(em.meeting_date, '')) ~ '^[0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}}'
                        THEN left(COALESCE(NULLIF(em.event_date, ''), NULLIF(em.meeting_date, '')), 10)
                    END AS meeting_date
-            FROM event_meeting em WHERE em.c1_event_id = d.c1_event_id LIMIT 1
+            FROM event_meeting em WHERE em.event_meeting_id = d.analysis_id
         ) m ON TRUE
         WHERE {where_sql}
         ORDER BY {_ORDER[order]}
@@ -138,7 +138,7 @@ async def list_decision_stance(
             async with pool.acquire() as conn:
                 rows = await conn.fetch(sql, *params)
                 total = await conn.fetchval(count_sql, *count_params)
-        except (asyncpg.exceptions.UndefinedTableError, asyncpg.exceptions.UndefinedColumnError) as e:
+        except asyncpg.exceptions.UndefinedTableError as e:
             logger.warning("decision stance: relation not published yet ({})", e)
             return DecisionStanceResponse(available=False, state_code=state_code, city=city, order=order)
         except Exception as exc:

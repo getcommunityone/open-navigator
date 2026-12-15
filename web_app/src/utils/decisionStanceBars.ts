@@ -1,9 +1,10 @@
 // #854: a decision's public comment as one diverging bar. Against stacks left and For right, outward from the centre;
 // Asked a question sits on the left next to the centre and Spoke, no side on the right next to the centre, so the two
 // neutral-ish groups touch the axis and never pass for a side. Every value is the API's own count
-// (`GET /api/decision-stance`, from `decision_public_stance`); nothing is estimated.
+// (`GET /api/decision-stance`, from `decision_public_stance`); nothing is estimated. Questions take the map's question
+// tint (`QUESTION_COLOR`), so they read apart from no side.
 import type { BarRow, BarSegment } from '../components/matrix/DivergingBars'
-import { BOX_COLORS, STANCE_LABEL } from '../components/home/storyColors'
+import { BOX_COLORS, QUESTION_COLOR, STANCE_LABEL } from '../components/home/storyColors'
 
 export interface DecisionStanceItem {
   event_decision_id: string
@@ -25,7 +26,7 @@ export const NO_PUBLIC_COMMENT = 'No public comment recorded'
 /** The legend for these bars: every colour drawn, named, from the same palette constants the bars use. */
 export const STANCE_BAR_LEGEND: { key: 'against' | 'question' | 'neutral' | 'for'; label: string; color: string }[] = [
   { key: 'against', label: STANCE_LABEL.against, color: BOX_COLORS.against },
-  { key: 'question', label: STANCE_LABEL.question, color: BOX_COLORS.question },
+  { key: 'question', label: STANCE_LABEL.question, color: QUESTION_COLOR },
   { key: 'neutral', label: STANCE_LABEL.neutral, color: BOX_COLORS.neutral },
   { key: 'for', label: STANCE_LABEL.for, color: BOX_COLORS.for },
 ]
@@ -45,7 +46,7 @@ export function stanceBarRow(d: DecisionStanceItem): BarRow | null {
   if (!d.speakers_total || d.speakers_total <= 0) return null
   // Order within a side is outward from the centre axis.
   const all: BarSegment[] = [
-    { key: 'question', value: d.speakers_question, side: 'left', color: BOX_COLORS.question },
+    { key: 'question', value: d.speakers_question, side: 'left', color: QUESTION_COLOR },
     { key: 'against', value: d.speakers_against, side: 'left', color: BOX_COLORS.against },
     { key: 'neutral', value: d.speakers_neutral, side: 'right', color: BOX_COLORS.neutral },
     { key: 'for', value: d.speakers_for, side: 'right', color: BOX_COLORS.for },
