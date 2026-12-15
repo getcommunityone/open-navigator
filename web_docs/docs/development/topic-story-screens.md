@@ -46,6 +46,15 @@ replaces the inline Next, the floating Next, the phone bar's Next, the cover's p
 screen's Next is a quiet Done that goes home: readers choose the next story there. The #1234 branch is building the same
 pieces for the Data Center Story; when both are in, the two should share one Close and one Next component.
 
+## One screen name (#1678)
+
+On a wide screen the progress segment shows the screen's name, and that is the only label: the word at the
+top right of the bar and the box above the headline do not repeat it. A phone has no segments, so the box
+keeps the name. A column that still scrolls shows its scrollbar, and a "More below" line while it is not at
+the end. The fixed Next sits in padding under the screen, so it does not cover the figure. A wheel or
+trackpad stops on the next screen (`useActs` holds the page to the neighbouring screen); it does not skip
+one the reader has not reached.
+
 ## Swipe
 
 `hooks/useSwipeNav.ts` turns a quick sideways flick (at least 50px, 1.5 times its vertical travel, under 800ms) into
