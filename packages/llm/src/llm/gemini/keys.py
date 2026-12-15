@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import tempfile
 import threading
 from dataclasses import dataclass
@@ -23,7 +24,9 @@ from zoneinfo import ZoneInfo
 
 from loguru import logger
 
+#: Kept for callers that import it; no longer a cap (#3592): every GEMINI_API_KEY_<n> that is set is used.
 KEY_COUNT = 10
+_KEY_NAME = re.compile(r"^GEMINI_API_KEY_(\d+)$")
 PACIFIC = ZoneInfo("America/Los_Angeles")
 STATE_FILE_ENV = "GEMINI_KEY_STATE_FILE"
 
@@ -52,10 +55,20 @@ def _tier(raw: str | None) -> str:
     return "free" if (raw or "").strip().lower() == "free" else "paid"
 
 
+def configured_key_numbers() -> list[int]:
+    """Every n with ``GEMINI_API_KEY_<n>`` set and not blank, in number order (no upper limit, #3592)."""
+    nums = []
+    for name, value in os.environ.items():
+        m = _KEY_NAME.match(name)
+        if m and (value or "").strip():
+            nums.append(int(m.group(1)))
+    return sorted(set(nums))
+
+
 def ordered_keys() -> list[KeyRef]:
     """Configured keys, ``free`` first then ``paid`` (untagged counts as paid), each in number order."""
     refs = []
-    for i in range(1, KEY_COUNT + 1):
+    for i in configured_key_numbers():
         name = f"GEMINI_API_KEY_{i}"
         if (os.environ.get(name) or "").strip():
             refs.append(KeyRef(name, _tier(os.environ.get(f"GEMINI_KEY_TIER_{i}"))))

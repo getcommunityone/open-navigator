@@ -40,7 +40,7 @@ CREDIT_BODY = (
 
 @pytest.fixture(autouse=True)
 def env(tmp_path, monkeypatch):
-    for i in range(1, 11):
+    for i in range(1, 21):
         monkeypatch.delenv(f"GEMINI_API_KEY_{i}", raising=False)
         monkeypatch.delenv(f"GEMINI_KEY_TIER_{i}", raising=False)
     for var in (

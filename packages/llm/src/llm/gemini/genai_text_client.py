@@ -880,7 +880,9 @@ def resolve_gemini_api_keys(
     if google:
         # Same tier knob as GEMINI_API_KEY when used as an alias.
         tagged.append((google, _normalize_key_tier(os.getenv("GEMINI_KEY_TIER"))))
-    for i in range(1, 11):
+    from llm.gemini.keys import configured_key_numbers
+
+    for i in configured_key_numbers():  # every numbered key, not just 1..10 (#3592)
         k = _strip_api_key(os.getenv(f"GEMINI_API_KEY_{i}") or "")
         if k:
             # A numbered key with no tag counts as paid, in number order (#3127).
