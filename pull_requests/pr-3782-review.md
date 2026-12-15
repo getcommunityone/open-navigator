@@ -5,7 +5,7 @@ title: "docs(citations): credit ten local news networks"
 author: jcbowyer
 reviewed_at: 2026-12-15
 reviewer: github-actions
-head_sha: 0df2040109a63a779b30dbd49e3c69d0353c5b17
+head_sha: 0a4d1ca53ee546e8058ee3ebe5eeb7352dcd28f0
 verdict: approve
 ---
 
@@ -18,11 +18,12 @@ Automated review (#648) for PR #3782 on `docs/3781-local-news-networks`. Heurist
 
 ## Scope of Change
 
+- `pull_requests/pr-3782-review.md`
 - `web_docs/docs/data-sources/citations.md`
 
 ## CI Status
 
-See the PR checks on `0df2040109a6`.
+See the PR checks on `0a4d1ca53ee5`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
