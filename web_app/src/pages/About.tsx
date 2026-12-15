@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import routesData from '../data/seo/routes.json'
 import { docsUrl } from '../utils/docsLinks'
 import { CONTACT_EMAIL, contactMailto } from '../utils/contact'
+import SponsorsSection from '../components/SponsorsSection'
 
 // #1605: the public page Google asks for, naming who owns and operates communityone.com. Every fact here is one
 // the site already publishes (the Organization JSON-LD in index.html, utils/contact.ts, routes.json sameAs);
@@ -118,6 +119,8 @@ export default function About() {
           </div>
         </dl>
       </section>
+
+      <SponsorsSection />
 
       <section className="mt-8 text-sm text-slate-600" aria-label="Policies">
         <a href={docsUrl('/legal/privacy-policy')} className="underline underline-offset-2">
