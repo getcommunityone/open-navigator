@@ -3,8 +3,9 @@
  *
  * - Signed in: Follow / Following (hover or focus: Unfollow). The count beside it is the server's real number; while it
  *   loads, or if it can't be loaded, nothing is shown (never a stand-in number).
- * - Signed out: the click opens a small sign-in prompt; signing in returns to this page.
- * - A target the API doesn't serve (the count answers 404) shows no button at all.
+ * - Signed out: no count (so anonymous views never wake the database); the click opens a small sign-in prompt, and
+ *   signing in returns to this page.
+ * - A target the API doesn't serve (the count answers 404, for a signed-in reader) shows no button at all.
  * - GA `subscribe` fires from `useFollow` only after the server confirms a new follow.
  */
 import { useState } from 'react'

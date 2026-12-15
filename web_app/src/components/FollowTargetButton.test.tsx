@@ -59,7 +59,8 @@ describe('FollowTargetButton states', () => {
     expect(html).not.toContain('follower')
   })
 
-  it('shows the real count from the server', () => {
+  it('shows the real count from the server to a signed-in reader', () => {
+    auth.value = { ...auth.value, isAuthenticated: true }
     const html = render(<FollowTargetButton targetType="place" targetId="test_place_al" />, (qc) =>
       qc.setQueryData(followKeys.count('place', 'test_place_al'), {
         target_type: 'place',
@@ -68,6 +69,11 @@ describe('FollowTargetButton states', () => {
       }),
     )
     expect(html).toContain('3 followers')
+  })
+
+  it('signed out: never asks the server for a count', () => {
+    render(<FollowTargetButton targetType="place" targetId="test_place_al" />)
+    expect(calls.list).toEqual([])
   })
 
   it('a real zero is shown as zero, and one reads "1 follower"', () => {

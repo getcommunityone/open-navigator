@@ -63,9 +63,12 @@ changes with every follow). The web client sends the sign-in token to `/follows`
 - **Counts:** the count beside the button is the server's number. While it loads, or when it can't be loaded, nothing is
   shown. People Finder cards show no count. The old random follower count (`Math.random() * 500`) is gone (CLAUDE.md "No
   Fabricated Data").
+- **Counts for signed-in readers only.** The page asks for the count only when the reader is signed in. An anonymous
+  page view, or a crawler running the page, then never wakes the database, so cached pages stay database-free (#3544,
+  #3547). A signed-out reader sees the button with no count. `GET /api/follows/count` itself stays public.
 - **Signed out:** a click opens a small sign-in prompt (Google, Facebook, GitHub). Signing in returns to the same page.
-- **Not a leader:** the person page hides the button when the count answers 404, for example for a non-official MDM
-  person on the private API.
+- **Not a leader:** for a signed-in reader, the person page hides the button when the count answers 404, for example for
+  a non-official MDM person on the private API.
 - **Lists:** People Finder loads the reader's leader follows once and passes each card's state, rather than making one
   call per card.
 

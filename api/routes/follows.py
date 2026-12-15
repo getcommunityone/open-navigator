@@ -31,6 +31,7 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from loguru import logger
+from opentelemetry import trace
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -42,6 +43,7 @@ from api.routes.social import _commit_follow_idempotent, _commit_unfollow
 from api.topic_registry import CURATED_NAMES
 
 router = APIRouter(prefix="/follows", tags=["follows"])
+tracer = trace.get_tracer(__name__)
 
 TargetType = Literal["place", "leader", "topic"]
 TARGET_TYPES: tuple[str, ...] = ("place", "leader", "topic")
@@ -132,7 +134,10 @@ def _labels(db: Session, target_type: str, ids: list[str]) -> dict[str, str]:
             "SELECT DISTINCT ON (person_id) person_id AS id, full_name AS label "
             "FROM person_government WHERE person_id = ANY(:ids)"
         )
-    rows = db.execute(sql, {"ids": ids}).mappings().all()
+    with tracer.start_as_current_span("follows.lookup-targets") as span:
+        span.set_attribute("follows.target_type", target_type)
+        span.set_attribute("follows.id_count", len(ids))
+        rows = db.execute(sql, {"ids": ids}).mappings().all()
     return {r["id"]: (r["label"] or r["id"]) for r in rows}
 
 
@@ -153,14 +158,16 @@ def _url(target_type: str, target_id: str) -> str:
 
 
 def _count(db: Session, target_type: str, target_id: str) -> int:
-    return (
-        db.query(SocialFollow)
-        .filter(
-            SocialFollow.target_type == target_type,
-            SocialFollow.target_uid == target_id,
+    with tracer.start_as_current_span("follows.count") as span:
+        span.set_attribute("follows.target_type", target_type)
+        return (
+            db.query(SocialFollow)
+            .filter(
+                SocialFollow.target_type == target_type,
+                SocialFollow.target_uid == target_id,
+            )
+            .count()
         )
-        .count()
-    )
 
 
 def _get(
