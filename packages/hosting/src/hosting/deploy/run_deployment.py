@@ -19,13 +19,14 @@ Design notes
 
 Run::
 
-    python -m hosting.deploy.run_deployment --job-id <id> --steps database,web [--dry-run]
+    python -m hosting.deploy.run_deployment --job-id <id> --steps database,web [--dry-run] [--ref v1.0.0]
 """
 from __future__ import annotations
 
 import argparse
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -218,8 +219,10 @@ class DeploymentJob:
         dry_run: bool,
         status_dir: Path,
         log_dir: Path,
+        ref: Optional[str] = None,
     ) -> None:
         self.job_id = job_id
+        self.ref = ref
         self.dry_run = dry_run
         self.status_dir = status_dir
         self.log_dir = log_dir
@@ -259,6 +262,8 @@ class DeploymentJob:
                 else "Prod deployment"
             ) + (" (dry run)" if self.dry_run else ""),
             "dry_run": self.dry_run,
+            # The release tag the web step deploys (#3594); null deploys main.
+            "ref": self.ref,
             "pid": os.getpid(),
             "status": self.status,
             "started_at": self.started_at,
@@ -320,8 +325,11 @@ def result_path_for(status_dir: Path, job_id: str, key: str) -> Path:
     return status_dir / f"{job_id}_{key}.result.json"
 
 
-def _step_argv(key: str, result_path: Optional[Path] = None) -> List[str]:
-    """The step's command. ``{result}`` becomes ``result_path``; without one the flag is left out."""
+def _step_argv(key: str, result_path: Optional[Path] = None, ref: Optional[str] = None) -> List[str]:
+    """The step's command. ``{result}`` becomes ``result_path``; without one the flag is left out.
+
+    ``ref`` (a release tag such as ``v1.0.0``) goes to the web step as ``--ref``, so the Space is built from that tag
+    and carries its version (#3594); other steps ignore it."""
     raw = list(STEP_DEFS[key]["argv"])
     if result_path is None and "{result}" in raw:
         at = raw.index("{result}")
@@ -336,6 +344,8 @@ def _step_argv(key: str, result_path: Optional[Path] = None) -> List[str]:
             out.append(dbt_bin())
         else:
             out.append(tok)
+    if ref and key == "web":
+        out += ["--ref", ref]
     return out
 
 
@@ -481,7 +491,7 @@ class _Orchestrator:
                 continue
 
             result_path = result_path_for((root / step["log"]).parent, self.job.job_id, step["key"])
-            argv = _step_argv(step["key"], result_path)
+            argv = _step_argv(step["key"], result_path, self.job.ref)
             started_epoch = time.time()
             step["cmd"] = " ".join(argv)
             step["status"] = "running"
@@ -569,7 +579,13 @@ def main(argv: Optional[List[str]] = None) -> int:
         default=str(_repo_root() / "data" / "cache" / "batch_jobs" / "deployments"),
         help="Directory for the job status JSON + per-step logs.",
     )
+    parser.add_argument(
+        "--ref",
+        help="Release tag (v1.0.0, v1.0.0-rc.1) the web step deploys in place of main (#3594). Rollback: the previous tag.",
+    )
     args = parser.parse_args(argv)
+    if args.ref and not re.match(r"^v\d+\.\d+\.\d+(-rc\.\d+)?$", args.ref):
+        parser.error(f"--ref {args.ref!r} is not a release tag (vMAJOR.MINOR.PATCH or vMAJOR.MINOR.PATCH-rc.N)")
 
     steps = [s.strip() for s in args.steps.split(",") if s.strip()]
     unknown = [s for s in steps if s not in STEP_DEFS]
@@ -587,6 +603,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         dry_run=args.dry_run,
         status_dir=status_dir,
         log_dir=status_dir,
+        ref=args.ref,
     )
     return _Orchestrator(job).run()
 

@@ -5280,6 +5280,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/version": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Version
+         * @description The running release, its commit and the served data's version.
+         */
+        get: operations["get_version_api_version_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/dashboard": {
         parameters: {
             query?: never;
@@ -18394,6 +18414,24 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /** VersionResponse */
+        VersionResponse: {
+            /**
+             * Commit
+             * @description Short commit sha of the build, or null when the build didn't record it.
+             */
+            commit: string | null;
+            /**
+             * Data Version
+             * @description Hash of the served tables' write counts (api.data_version), or null when it can't be read.
+             */
+            data_version: string | null;
+            /**
+             * Version
+             * @description The release tag the build came from (`v1.0.0`), a describe string, or "dev".
+             */
+            version: string;
+        };
         /** VideoResultModel */
         VideoResultModel: {
             /** Duration Seconds */
@@ -27482,6 +27520,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_version_api_version_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionResponse"];
                 };
             };
         };

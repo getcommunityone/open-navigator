@@ -60,6 +60,7 @@ scripts/
 
 ```
 GET /api/health
+GET /api/version
 GET /api/dashboard
 GET /api/opportunities?state=CA&topic=fluoride
 GET /api/documents?search=dental&page=1

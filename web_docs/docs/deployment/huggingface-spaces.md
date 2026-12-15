@@ -141,6 +141,21 @@ The script automatically:
 
 You can also pass username as argument: `./deploy-huggingface.sh YOUR_USERNAME`
 
+**Deploy a release tag, or roll back to one (#3594).** By default the script deploys `main`. Pass `--ref` to build the
+Space from a tag instead:
+
+```bash
+./deploy-huggingface.sh --ref v1.0.0        # deploy the release
+./deploy-huggingface.sh --ref v1.0.0-rc.1   # a practice deploy of a release candidate
+```
+
+Rolling back is the same command with the previous tag. Every deploy writes the version into the Space's Dockerfile:
+`APP_VERSION` is `git describe --tags --always <ref>` (`v1.0.0` on a tag, `v1.0.0-12-gabc1234` off one) and
+`APP_COMMIT` is the short sha. The API reports both on `GET /api/version`, and the site footer links a release tag to
+its GitHub Release. The deployment orchestrator takes the same flag:
+`python -m hosting.deploy.run_deployment --job-id <id> --steps web --ref v1.0.0`. The whole process is in
+[Release process](../development/release-process.md).
+
 ### Option B: Manual Deployment
 
 If you prefer manual control:
@@ -229,7 +244,14 @@ Should show FastAPI Swagger docs.
 ```bash
 curl https://YOUR_USERNAME-open-navigator-for-engagement.hf.space/api/health
 ```
-Should return: `{"status": "healthy"}`
+Should return `{"status": "healthy", "timestamp": "...", "version": "v1.0.0"}`.
+
+### 5. Check the version
+```bash
+curl https://www.communityone.com/api/version
+```
+Should return the tag you deployed: `{"version": "v1.0.0", "commit": "abc1234", "data_version": "..."}`. A build that
+wasn't made by the deploy script reports `"version": "dev"`.
 
 ## Updating Your Space
 
