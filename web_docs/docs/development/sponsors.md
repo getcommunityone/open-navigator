@@ -32,8 +32,9 @@ The root README (`## Sponsors`) and this page name the same organizations ([#361
 | Atlassian | In-kind | Jira, on a community license (#2862) | [Atlassian community license](https://www.atlassian.com/software/views/community-license-request) |
 | Microsoft | In-kind | Azure for Nonprofits: cloud credit (#2863) | [Azure for Nonprofits](https://www.microsoft.com/en-us/nonprofits/azure) |
 | Intuit (through TechSoup) | In-kind | QuickBooks bookkeeping discount (#2864) | [TechSoup: Intuit QuickBooks](https://www.techsoup.org/intuit) |
+| GitHub | In-kind | GitHub for Nonprofits: code hosting, and free automated checks because our code is public (#3777) | [GitHub for Nonprofits](https://github.com/solutions/industry/nonprofits) |
 
-The owner reported the original in-kind grants as approved on 2026-12-09 (`request: granted`), and Anthropic's Claude for Nonprofits as approved on 2026-12-14. Esri's Nonprofit Program (#2859) is still drafted, so it is not listed.
+The owner reported the original in-kind grants as approved on 2026-12-09 (`request: granted`), and Anthropic's Claude for Nonprofits as approved on 2026-12-14. On 2026-12-15 the owner confirmed that CommunityOne is in GitHub's nonprofit program. The automated checks are free because this repository is public. The program also offers a free Team plan; don't list it until our organization is on it. Esri's Nonprofit Program (#2859) is still drafted, so it is not listed.
 
 ## Add a sponsor
 
