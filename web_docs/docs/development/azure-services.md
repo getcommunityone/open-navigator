@@ -127,7 +127,7 @@ unless the subscription's credit covers it).
 | Log Analytics, capped at 0.5 GB a day | up to about $35, usually far less |
 | Container Apps environment with no jobs | $0 |
 | Container registry, Basic: $0.1666 a day, 10 GB included, then $0.10 per GB a month | about $5 |
-| Admin app Container App, zero copies when idle, used a few hours a month | about $0 to $2 |
+| Admin app Container App (0.5 vCPU, 1 GiB), zero copies when idle: a few hours of use a month stays inside the Consumption plan's monthly free grant (180,000 vCPU-seconds) | $0 |
 
 ### Why Azure's registry and not a free one
 
