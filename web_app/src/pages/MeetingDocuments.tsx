@@ -55,7 +55,8 @@ interface MeetingDocumentsResponse {
   meetings: MeetingDocumentGroup[]
 }
 
-export { agendaOrMinutesSummary } from './meetingDocumentsSummary'
+import { agendaOrMinutesSummary } from './meetingDocumentsSummary'
+export { agendaOrMinutesSummary }
 
 /** Derive the 4-digit calendar year (string) from an ISO-ish date. */
 function yearOf(docDate: string): string {
