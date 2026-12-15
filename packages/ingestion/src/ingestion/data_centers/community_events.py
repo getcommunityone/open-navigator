@@ -66,13 +66,10 @@ from urllib.parse import urlsplit
 from xml.etree import ElementTree
 
 import httpx
+from core_lib.http import USER_AGENT  # the one open-navigator identity (#3561)
 from loguru import logger
 from scrapers.state_directories.crawl import is_government_host
 
-USER_AGENT = (
-    "open-navigator-civic-data/0.1 (data center community meeting finder; "
-    "+https://github.com/getcommunityone/open-navigator)"
-)
 TABLE = "bronze.bronze_data_center_news_item"
 GDELT_URL = "https://api.gdeltproject.org/api/v2/doc/doc"
 GOOGLE_NEWS_RSS = "https://news.google.com/rss/search"

@@ -7,10 +7,13 @@ Agenda Center, ...), with the URL, the media it carries and the page it was on.
 
 robots.txt is honoured on every non-government host (``robots_disallowed``), a government's own host
 keeps only its Crawl-delay, and each host gets one request at a time, at least 2 s apart (#3048).
-Bot protection is respected, never worked around. A site that answers 403/429 or
-a challenge page is recorded as ``blocked`` and left alone. The only retry is the
-VPN-aware one in :mod:`scrapers.discovery.scrape_http`, and only for ordinary
-connection failures (DNS, timeouts, resets). A real browser is used only for pages
+Bot protection is respected, never worked around. A 403 or a challenge page over the VPN
+gets one retry from the home line per host (owner rule 2026-12-08, AGENTS.md; #3561), as
+``scrapers.state_directories.crawl`` does: a host that answers there is read from the home
+line for the rest of the run, and a 403, 429 or challenge there too is recorded as ``blocked``
+and left alone. A 429 is never retried from another address, guessed vendor probes are never
+retried, and Google and YouTube hosts never use the home line. Ordinary connection failures
+(DNS, timeouts, resets) get the VPN-aware retry in :mod:`scrapers.discovery.scrape_http`. A real browser is used only for pages
 that loaded fine but build their links with JavaScript. For governments whose site
 could not be read, the survey still checks what is public elsewhere: meeting
 portals on the vendors' own hosts (``<slug>.legistar.com``, ``<slug>.iqm2.com``,
@@ -52,6 +55,7 @@ from urllib.parse import urlsplit
 from urllib.robotparser import RobotFileParser
 
 import httpx
+from core_lib.http import USER_AGENT  # the one open-navigator identity (#3561)
 from loguru import logger
 
 from scrapers.discovery.meeting_source_fingerprints import (
@@ -67,9 +71,11 @@ from scrapers.discovery.meeting_source_fingerprints import (
 from scrapers.discovery.page_links import KINDS as LINK_KINDS
 from scrapers.discovery.page_links import PageLink, extract_page_links, select_links
 from scrapers.discovery.scrape_http import (
+    home_line_available,
     is_scrape_transport_or_vpn_failure,
     make_scrape_async_client,
 )
+from scrapers.net.direct import is_excluded_host
 from scrapers.platforms.http import parse_robots, robots_allows, robots_crawl_delay
 from scrapers.state_directories.crawl import is_government_host
 
@@ -84,8 +90,6 @@ PLATFORMS_ALREADY_READ = frozenset({
     "vimeo",
 })
 
-# We say who we are on every request, never a browser's identity (AGENTS.md, Scraping; #3048).
-USER_AGENT = "open-navigator/1.0 (+https://github.com/getcommunityone/open-navigator; public meeting index)"
 MAX_HTML_BYTES = 3_000_000
 # The robots.txt product token we are known by, and the least time between two requests to one host (#3048).
 ROBOTS_AGENT = "open-navigator"
@@ -707,6 +711,12 @@ def rank_websites(rows: Iterable[dict[str, Any]], gov: Government, limit: int = 
 # --------------------------------------------------------------------------------
 
 
+def _html_of(resp: httpx.Response) -> str:
+    """The response body when it is HTML (or untyped), capped at ``MAX_HTML_BYTES``; else ""."""
+    ctype = resp.headers.get("content-type", "").lower()
+    return resp.text[:MAX_HTML_BYTES] if ("html" in ctype or not ctype) else ""
+
+
 @dataclass
 class Page:
     url: str
@@ -762,8 +772,23 @@ class Fetcher:
         self._browser_lock = asyncio.Lock()
         self._browser_sem = asyncio.Semaphore(2)
         self._browser_broken = False
+        # The one home-line retry for a 403 or a challenge page (#3561): hosts tried, and hosts that answered there.
+        self._home_line_tried: set[str] = set()
+        self._home_line_hosts: set[str] = set()
+
+    async def _direct_get(self, url: str) -> httpx.Response:
+        """One GET outside the VPN (the home line), as open-navigator."""
+        async with make_scrape_async_client(
+            timeout=self._timeout, headers={"User-Agent": USER_AGENT}, direct_egress=True
+        ) as direct:
+            return await direct.get(url)
 
     async def _get(self, url: str, probe: bool = False) -> httpx.Response:
+        if not probe and (urlsplit(url).hostname or "").lower() in self._home_line_hosts:
+            try:
+                return await self._direct_get(url)
+            except Exception as exc:  # noqa: BLE001 - the home line dropped; the normal route decides
+                logger.debug("home line failed for {} ({!r}); trying the normal route", url, exc)
         try:
             if probe:
                 return await self._client.get(url, timeout=PROBE_TIMEOUT_S)
@@ -772,10 +797,31 @@ class Fetcher:
             if probe or not is_scrape_transport_or_vpn_failure(exc=exc):
                 raise
             # Ordinary connection failure: one retry outside the VPN/proxy. Never for an HTTP status.
-            async with make_scrape_async_client(
-                timeout=self._timeout, headers={"User-Agent": USER_AGENT}, direct_egress=True
-            ) as direct:
-                return await direct.get(url)
+            return await self._direct_get(url)
+
+    async def _home_line_retry(self, url: str, why: str) -> httpx.Response | None:
+        """The one home-line retry for a 403 or a challenge page over the VPN (owner rule 2026-12-08; #3561).
+
+        Once per host, never for a Google or YouTube host, and only when the home line is a different route. It waits
+        the host's gap first, so the host still sees one request at a time, slowly. Returns None when not tried or when
+        the request fails; a 403, 429 or challenge there is returned as is, and the caller records ``blocked``.
+        """
+        host = (urlsplit(url).hostname or "").lower()
+        if host in self._home_line_tried or is_excluded_host(url) or not home_line_available():
+            return None
+        self._home_line_tried.add(host)
+        await self._sleep(max(self._min_interval, self._crawl_delay.get(host, 0.0)))
+        try:
+            retry = await self._direct_get(url)
+        except Exception as exc:  # noqa: BLE001 - keep the VPN answer
+            logger.info("{}: {} over the VPN; the home line failed too ({!r})", host, why, exc)
+            return None
+        if challenge_reason(_html_of(retry), retry.status_code):
+            logger.warning("{}: {} over the VPN and blocked from the home line too; stopping (AGENTS.md)", host, why)
+        else:
+            self._home_line_hosts.add(host)
+            logger.info("{}: {} over the VPN, {} from the home line; using it for this host", host, why, retry.status_code)
+        return retry
 
     async def _paced(self, host: str, call: Callable[[], Awaitable[_T]]) -> _T:
         """Run ``call`` as the only request to ``host``, after the host's minimum gap."""
@@ -833,10 +879,15 @@ class Fetcher:
             resp = await self._get(url, probe)
         except Exception as exc:  # noqa: BLE001 - every failure is an outcome to record
             return Page(url, url, 0, "", "unreachable", f"{type(exc).__name__}: {exc}"[:200])
-        final_url = str(resp.url)
-        ctype = resp.headers.get("content-type", "").lower()
-        html = resp.text[:MAX_HTML_BYTES] if ("html" in ctype or not ctype) else ""
+        html = _html_of(resp)
         reason = challenge_reason(html, resp.status_code)
+        if reason and reason != "http_429" and not probe:
+            # 429 means slow down, never try from another address; a guessed vendor URL gets no retry.
+            retry = await self._home_line_retry(url, reason)
+            if retry is not None:
+                resp, html = retry, _html_of(retry)
+                reason = challenge_reason(html, resp.status_code)
+        final_url = str(resp.url)
         if reason:
             return Page(url, final_url, resp.status_code, "", "blocked", reason)
         if resp.status_code >= 400:

@@ -52,12 +52,11 @@ from scrapers.wikidata.fips_match import (
     normalize_county_geoid,
 )
 from scrapers.wikidata.state_fips import STATE_FIPS
+from core_lib.http import USER_AGENT  # the one open-navigator identity (#3561)
 
 COUNTY_TABLE = "bronze.bronze_jurisdictions_counties_wikidata"
 SPARQL_ENDPOINT = "https://query.wikidata.org/sparql"
 WIKIBASE_API = "https://www.wikidata.org/w/api.php"
-# Generic client name; Wikimedia asks automated clients for a descriptive UA.
-USER_AGENT = "open-navigator-data/1.0 (county FIPS audit; python-httpx)"
 SQ_KM = "http://www.wikidata.org/entity/Q712226"
 SQ_MI = "http://www.wikidata.org/entity/Q232291"
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}

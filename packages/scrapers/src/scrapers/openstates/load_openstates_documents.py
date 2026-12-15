@@ -69,6 +69,7 @@ from loguru import logger
 import time
 from tqdm import tqdm
 from urllib.parse import urlparse
+from core_lib.http import USER_AGENT as SHARED_USER_AGENT
 
 
 class OpenStatesDocumentDownloader:
@@ -110,7 +111,7 @@ class OpenStatesDocumentDownloader:
         # Session for HTTP requests
         self.session = requests.Session()
         self.session.headers.update({
-            'User-Agent': 'Mozilla/5.0 (OpenStates Document Downloader/1.0)'
+            'User-Agent': SHARED_USER_AGENT
         })
         
         # Database connection

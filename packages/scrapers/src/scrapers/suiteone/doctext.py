@@ -33,9 +33,10 @@ from scrapers.suiteone.portal import (
     ensure_same_host,
 )
 from scrapers.suiteone.scrape import _TABLE, _census_geoid, _resolve_dsn
+from core_lib.http import USER_AGENT as SHARED_USER_AGENT
 
 _TEXT_TABLE = "bronze.bronze_meeting_document_text"
-_UA = "Mozilla/5.0 (compatible; open-navigator/1.0; civic-data)"
+_UA = SHARED_USER_AGENT  # the one open-navigator identity (#3561)
 # Stop a pass after this many downloads from one host fail in a row: the portal
 # is down or retired, and every remaining row would fail too (#394: 2,129
 # failed requests). Only downloads count (HTTP errors, an HTML page where a PDF

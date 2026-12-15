@@ -29,6 +29,7 @@ import os
 from scrapers.discovery.channel_government_mismatch import title_names_other_government
 from scrapers.discovery.scrape_http import async_get_with_vpn_bypass, make_scrape_async_client
 from scrapers.youtube.vpn_guard import VpnRequiredError, exit_if_vpn_off, require_vpn_for_url
+from core_lib.http import USER_AGENT as SHARED_USER_AGENT
 from scrapers.youtube.youtube_api_keys import (
     KEY_ENV,
     YouTubeKeyPool,
@@ -107,7 +108,7 @@ class YouTubeChannelDiscovery:
         self.client = make_scrape_async_client(
             timeout=20.0,
             follow_redirects=True,
-            headers={"User-Agent": "Mozilla/5.0 (compatible; OralHealthPolicyBot/2.0)"},
+            headers={"User-Agent": SHARED_USER_AGENT},
         )
         
         # Keywords for identifying policy/meeting-focused channels
@@ -1083,7 +1084,7 @@ class YouTubeChannelDiscovery:
 
         user_agent = self.client.headers.get(
             "User-Agent",
-            "Mozilla/5.0 (compatible; OralHealthPolicyBot/2.0)",
+            SHARED_USER_AGENT,
         )
         try:
             html, reason, _final = await fetch_html_via_playwright(

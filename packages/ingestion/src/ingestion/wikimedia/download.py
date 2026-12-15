@@ -43,12 +43,10 @@ from loguru import logger
 
 from core_lib.http import BaseAsyncClient, HttpClientConfig
 from core_lib.logging import setup_logging
+from core_lib.http import USER_AGENT as SHARED_USER_AGENT
 
 
-UA = (
-    "Mozilla/5.0 (compatible; OpenNavigatorWikiSilhouettes/1.0; "
-    "+https://github.com/getcommunityone/open-navigator-for-engagement)"
-)
+UA = SHARED_USER_AGENT  # the one open-navigator identity (#3561)
 _COMMONS_BASE_URL = "https://commons.wikimedia.org"
 COMMONS_API = "https://commons.wikimedia.org/w/api.php"
 

@@ -31,8 +31,10 @@ The results are in `bronze.bronze_jurisdiction_meeting_source` (local warehouse)
 ### We don't get around bot protection
 
 If a site answers 403, 429 or a challenge page, the survey records it as **blocked** and leaves it alone. There is no
-browser fallback, no second user agent and no other network route for a blocked page. The only retry happens
-outside the VPN, and only for a connection failure like DNS or a timeout. A browser is used only when a page loads
+browser fallback and no second user agent. Two retries happen outside the VPN, on the home line: one for a connection
+failure like DNS or a timeout, and, since #3561, one per host for a 403 or a challenge page (the owner's rule of
+2026-12-08 in AGENTS.md). A host that answers there is read from the home line for the rest of the run; a 403, 429 or
+challenge there too is recorded as blocked. A 429 is never retried from another address. A browser is used only when a page loads
 fine but builds its links with JavaScript. In this run no page needed it.
 
 A vendor page or YouTube channel counts only when it names the government and its state. A YouTube channel title
@@ -186,7 +188,7 @@ python -m scrapers.discovery.survey_meeting_sources --types school_district --st
 - School districts skip the vendor-host probes (`<slug>.legistar.com` ...). Those slugs come from the place name, so
   for a district they reach the city's portal.
 - Scraping rules (#3048): the survey reads each host's robots.txt as `open-navigator` before any other request.
-  - Every request says who we are: `User-Agent: open-navigator/1.0 (+https://github.com/getcommunityone/open-navigator; public meeting index)`, never a browser's identity.
+  - Every request says who we are, with the shared `core_lib.http.USER_AGENT`: `open-navigator/1.0 (communityone.com/about)`, never a browser's identity (#3561). Until 14 Dec 2026 it sent `open-navigator/1.0 (+https://github.com/getcommunityone/open-navigator; public meeting index)`: Legistar's API answers that with 403 and the short form with 200, and 4,365 sites blocked the survey under it.
   - Vendor-host probes (`<slug>.legistar.com` ...) are guesses, so they get a 6 s timeout and no direct-egress retry.
   - Results are saved in the order governments finish (`--batch N` at a time), so one slow site never holds up the others.
   - Measured 2026-12-10 (100 RI and DE governments, `--concurrency 32 --no-browser`, dry run): about 2,000 to 2,500 governments an hour once running, so about 16 hours for all ~36,000. 15 of the 100 were blocked (403, 429 or bot check) and left alone.
@@ -201,8 +203,10 @@ python -m scrapers.discovery.survey_meeting_sources --types school_district --st
     so they are robots-checked and paced too.
   - **One request at a time per host**, across every government in the run, at least 2 s apart or the host's
     Crawl-delay when longer (robots.txt, the page and any browser render all count). Two governments on one host
-    queue behind each other. A 403, 429 or bot check stops that host, a connection failure gets the one direct-egress
-    retry, and there is no YouTube search unless `--youtube-search N` is given.
+    queue behind each other. A 403 or bot check gets one home-line retry per host (#3561), after the host's gap; if that
+    is blocked too, or the answer is a 429, the host stops. A connection failure gets the one direct-egress retry. No
+    retry for a vendor-host probe, and Google and YouTube hosts never use the home line
+    (`scrapers.net.direct.EXCLUDED_HOST_SUFFIXES`). There is no YouTube search unless `--youtube-search N` is given.
   - **Throughput.** Pacing is per host, so different hosts run in parallel: a request waits for its host's gap before
     it takes a concurrency slot. `--concurrency` defaults to 32 governments at once (the HTTP client allows 64
     connections; the browser stays at 2). Each saved batch logs governments done, the rate per hour and an ETA.

@@ -27,6 +27,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
+from core_lib.http import USER_AGENT as SHARED_USER_AGENT
 from core_lib.http import BaseAsyncClient, HttpClientConfig
 from core_lib.logging import setup_logging
 from loguru import logger
@@ -174,7 +175,7 @@ async def download(
     return written
 
 
-_USER_AGENT = "open-navigator (+https://www.communityone.com)"
+_USER_AGENT = SHARED_USER_AGENT  # the one open-navigator identity (#3561)
 
 
 async def stream_to_file(

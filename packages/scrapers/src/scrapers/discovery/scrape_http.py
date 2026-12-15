@@ -129,6 +129,15 @@ def direct_egress_interface() -> Optional[str]:
     return iface
 
 
+def home_line_available() -> bool:
+    """True when a direct-egress request really leaves outside the VPN (#3561).
+
+    That is when a VPN tunnel is up and its home interface is known, or ``SCRAPE_DIRECT_PROXY`` names a proxy the VPN
+    client bypasses. Without either, "direct" takes the same route as the first try, so a retry would only repeat it.
+    """
+    return bool(direct_egress_interface() or (os.getenv("SCRAPE_DIRECT_PROXY") or "").strip())
+
+
 class _InterfaceBoundBackend:
     """httpcore network backend that binds each socket to ``iface`` *before* connecting.
 

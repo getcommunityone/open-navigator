@@ -35,12 +35,13 @@ from pathlib import Path
 from urllib.parse import quote
 
 import httpx
+from core_lib.http import USER_AGENT  # the one open-navigator identity (#3561)
 from loguru import logger
 
 _ROOT = Path(__file__).resolve().parents[5]
 CACHE = _ROOT / "data" / "cache" / "tml"
 BASE = "https://directory.tml.org"
-USER_AGENT = "open-navigator/1.0 (civic data; +https://www.communityone.com)"
+
 DELAY_S = 2.5  # robots.txt sets no delay; the rule is at least 2 seconds
 _CITY_RE = re.compile(r'href="/profile/city/(\d+)"')
 _INDIVIDUAL_RE = re.compile(r'href="/profile/individual/(\d+)"')

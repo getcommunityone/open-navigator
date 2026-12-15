@@ -29,6 +29,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+from core_lib.http import USER_AGENT  # the one open-navigator identity (#3561)
 from loguru import logger
 from sqlalchemy import text
 
@@ -36,7 +37,7 @@ from ..pgutil import get_engine
 
 URL = "https://www2.census.gov/programs-surveys/gus/datasets/2022/govt_units_2022.ZIP"
 SOURCE_YEAR = 2022
-USER_AGENT = "open-navigator (civic data research; https://github.com/getcommunityone/open-navigator)"
+
 CACHE_DIR = Path("data/cache/census_gov_units/2022")
 TABLE = "bronze.bronze_census_government_unit"
 

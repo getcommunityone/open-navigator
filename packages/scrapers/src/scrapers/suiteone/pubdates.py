@@ -32,9 +32,10 @@ from loguru import logger
 
 from scrapers.net.direct import get_with_direct_fallback
 from scrapers.suiteone.scrape import _TABLE, _resolve_dsn
+from core_lib.http import USER_AGENT as SHARED_USER_AGENT
 
 _PDF_DATE_RE = re.compile(r"D:(\d{8})")
-_UA = "Mozilla/5.0 (compatible; open-navigator/1.0; civic-data)"
+_UA = SHARED_USER_AGENT  # the one open-navigator identity (#3561)
 
 
 def parse_pdf_date(value: Optional[str]) -> Optional[date]:

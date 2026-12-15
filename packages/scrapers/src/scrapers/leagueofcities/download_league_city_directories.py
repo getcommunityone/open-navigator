@@ -59,6 +59,7 @@ from typing import Any
 from urllib.parse import parse_qsl, urljoin, urlparse, urlencode, urlunparse
 
 from core_lib.paths import repo_root
+from core_lib.http import USER_AGENT  # the one open-navigator identity (#3561)
 _ROOT = repo_root(__file__)
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
@@ -71,10 +72,6 @@ REPO_ROOT = _ROOT
 DEFAULT_README = Path(__file__).resolve().parent / "readme.md"
 CACHE_ROOT = REPO_ROOT / "data" / "cache" / "leagueofcities"
 
-USER_AGENT = (
-    "OpenNavigatorLeagueResearch/1.0 (+https://github.com/getcommunityone/open-navigator-for-engagement; "
-    "state municipal league directory snapshots)"
-)
 
 STATE_NAME_TO_USPS: dict[str, str] = {
     "Alabama": "AL",

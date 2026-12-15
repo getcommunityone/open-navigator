@@ -40,8 +40,8 @@ import requests
 from loguru import logger
 
 from scrapers.parcels.esri_endpoints import normalize_query_url
+from core_lib.http import USER_AGENT  # the one open-navigator identity (#3561)
 
-USER_AGENT = "open-navigator (+https://github.com/getcommunityone/open-navigator)"
 DEFAULT_CHUNK_SIZE = 1000
 DEFAULT_THROTTLE_SEC = 1.0
 DEFAULT_TIMEOUT_SEC = 60

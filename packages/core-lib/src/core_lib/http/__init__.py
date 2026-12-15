@@ -7,12 +7,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from .user_agent import default_user_agent, honest_user_agent
+from .user_agent import USER_AGENT, default_user_agent, honest_user_agent
 
 if TYPE_CHECKING:
     from .client import BaseAsyncClient, HttpClientConfig
 
-__all__ = ["BaseAsyncClient", "HttpClientConfig", "default_user_agent", "honest_user_agent"]
+__all__ = ["USER_AGENT", "BaseAsyncClient", "HttpClientConfig", "default_user_agent", "honest_user_agent"]
 
 
 def __getattr__(name: str) -> Any:

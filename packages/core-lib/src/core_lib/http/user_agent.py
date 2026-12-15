@@ -13,6 +13,13 @@ from loguru import logger
 
 REPO_URL = "https://github.com/getcommunityone/open-navigator"
 CLIENT_TOKEN = "open-navigator"
+# Where a site owner reaches us: the About page says how (#3561). No scheme, no "+" and no personal email: vendor
+# firewalls refuse a User-Agent holding a web address. Legistar's API answers "(+https://github.com/...)" with 403 and
+# this form with 200 (checked 14 Dec 2026), and the survey's old form was blocked by 4,365 sites.
+CONTACT_PATH = "communityone.com/about"
+# The one User-Agent every fetcher sends unless a named exception applies (#3561; exceptions in
+# web_docs/docs/data-sources/jurisdiction-website-matching.md). The robots.txt product token is "open-navigator".
+USER_AGENT = f"{CLIENT_TOKEN}/1.0 ({CONTACT_PATH})"
 
 
 def default_user_agent(product: str = "open-navigator/1.0") -> str:

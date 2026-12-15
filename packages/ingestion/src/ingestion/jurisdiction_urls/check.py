@@ -25,12 +25,12 @@ from urllib.parse import urlsplit
 from urllib.robotparser import RobotFileParser
 
 import httpx
+from core_lib.http import USER_AGENT  # the one open-navigator identity (#3561)
 from dotenv import load_dotenv
 from loguru import logger
 from sqlalchemy import text
 from sqlalchemy.exc import ProgrammingError
 
-USER_AGENT = "open-navigator/1.0 (civic data; +https://www.communityone.com)"
 ROBOTS_TOKEN = "open-navigator"
 TIMEOUT_S = 15.0
 MIN_HOST_INTERVAL_S = 2.0

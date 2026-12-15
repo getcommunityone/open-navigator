@@ -22,6 +22,7 @@ from urllib.robotparser import RobotFileParser
 
 import httpx
 from bs4 import BeautifulSoup, Tag
+from core_lib.http import USER_AGENT  # the one open-navigator identity (#3561)
 from loguru import logger
 
 BASE = "https://www.sos.alabama.gov"
@@ -32,7 +33,7 @@ AGGREGATE_PAGES = (
     "bor",
     "absentee-election-manager",
 )
-USER_AGENT = "open-navigator/1.0 (civic data; +https://www.communityone.com)"
+
 MIN_INTERVAL_S = 2.0
 CACHE_DIR = Path(__file__).resolve().parents[5] / "data" / "cache" / "al_sos"
 _SLUG_RE = re.compile(r"^/city-county-lookup/([a-z0-9-]+)$")

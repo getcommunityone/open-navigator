@@ -28,6 +28,7 @@ from datetime import datetime
 from pathlib import Path
 from loguru import logger
 import time
+from core_lib.http import USER_AGENT as SHARED_USER_AGENT
 
 # (connect, read) seconds. requests has no default timeout, so without these a stalled FEC server hangs the load
 # forever (#465). The bulk files are 1-5 GB, so a read may wait longer between chunks than an API reply.
@@ -57,7 +58,7 @@ class OpenFECAPI:
         self.api_key = api_key or "DEMO_KEY"
         self.session = requests.Session()
         self.session.headers.update({
-            'User-Agent': 'CommunityOne/1.0 (Civic Engagement Platform)'
+            'User-Agent': SHARED_USER_AGENT
         })
         
     def _make_request(self, endpoint: str, params: Dict = None) -> Dict:

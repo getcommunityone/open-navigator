@@ -31,6 +31,7 @@ from typing import Any
 
 import httpx
 from core_lib.db import async_session
+from core_lib.http import USER_AGENT  # the one open-navigator identity (#3561)
 from loguru import logger
 from sqlalchemy import text
 
@@ -38,8 +39,6 @@ CACHE_DIR = Path("data/cache/bls/qcew")
 DEFAULT_INDUSTRY = "518210"
 DEFAULT_YEARS = [2020, 2021, 2022, 2023, 2024]
 URL = "https://data.bls.gov/cew/data/api/{year}/a/industry/{industry}.csv"
-# BLS asks automated clients for a descriptive User-Agent; a generic one, no personal contact (see repo rules).
-USER_AGENT = "open-navigator-civic-data/1.0"
 STALE_SECONDS = 7 * 24 * 3600
 
 # The CSV columns landed (the rest are location-quotient and contribution fields we don't serve).
