@@ -170,7 +170,7 @@ models:
         data_type: text
         tests: [{accepted_values: {values: ['official', 'staff', 'resident', 'unknown']}}]
       - name: reason_slug
-        description: "Reason from the argument_reason seed for this question and side, or 'other'."
+        description: "Reason from the question_reason seed (topic_question_reason, the one reason list, #3566) for this question and side, or 'other'."
         data_type: text
       - name: start_seconds
         description: "Second of the recording where the quote starts, from caption timestamps; null without them."

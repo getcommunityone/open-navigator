@@ -30,7 +30,7 @@ describe('single-series chart marks are navy, not the stance teal (#1687)', () =
   })
 
   it('stance marks keep the stance colours', () => {
-    expect(rule(css, '.sc-tone-for')!).toMatch(/var\(--violet\)/)
+    expect(rule(css, '.sc-tone-for')!).toMatch(/var\(--for/) // the stance green (#3566)
     expect(rule(css, '.sc-down')!).toMatch(/var\(--vermilion\)/)
   })
 

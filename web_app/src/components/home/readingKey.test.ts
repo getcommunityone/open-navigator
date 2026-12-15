@@ -369,7 +369,7 @@ describe('proportional squares and the restrict flip (#2134)', () => {
     const get = (k: ReturnType<typeof topicReadingKey>, key: string) => k.find((i) => i.key === key)!
     // #2518: the question is in the Question control, so the swatches say only For / Against.
     expect(get(flipped, 'for').label).toBe('For')
-    expect(String(get(flipped, 'against').label)).toContain('teal is always the side that protects residents')
+    expect(String(get(flipped, 'against').label)).toContain('green is always the side that protects residents')
     expect(get(flipped, 'for').color).toBe(get(plain, 'against').color)
     expect(get(flipped, 'against').color).toBe(get(plain, 'for').color)
     expect(readingColor('for', false, true)).toBe(BOX_COLORS.against)
@@ -382,7 +382,7 @@ describe('teal first, and the restrict note lives in the key (#2497, #2465, #213
     expect(topicReadingKey({ question: 'buy plate readers' }).map((i) => i.key).slice(0, 2)).toEqual(['for', 'against'])
     const r = topicReadingKey({ question: 'buy plate readers', restrict: true })
     expect(r.map((i) => i.key).slice(0, 2)).toEqual(['against', 'for'])
-    expect(String(r[0]!.label)).toContain('teal is always the side that protects residents')
+    expect(String(r[0]!.label)).toContain('green is always the side that protects residents')
   })
 })
 

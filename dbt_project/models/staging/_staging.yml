@@ -2745,6 +2745,27 @@ sources:
           - name: start_seconds
           - name: turn_text
           - name: loaded_at
+      - name: bronze_meeting_side_reason
+        description: >
+          One side-reason tag (#3566): why a public speaker was for or against a topic question, as the text-only
+          classifier (python -m llm.claude.side_reasons) answered and code checked it (reason slugs on the question's
+          list, evidence verbatim in the speaker's served turns). Loaded from data/cache/side_reasons/*.jsonl by
+          llm.claude.load_side_reasons. PK (meeting_reading_side_id, classifier_version, list_version, tagged_at); tag
+          is the checked JSON as written, extracted in stg_meeting_side_reason.
+        loaded_at_field: loaded_at
+        columns:
+          - name: meeting_reading_side_id
+          - name: video_id
+          - name: proposition_slug
+          - name: side
+          - name: list_version
+          - name: classifier_version
+          - name: model
+          - name: tagged_at
+          - name: tag
+          - name: cost_usd
+          - name: source_file
+          - name: loaded_at
       - name: bronze_meeting_digest
         description: >
           One Haiku meeting digest of a text transcript (#3556), written by python -m llm.claude.meeting_digest collect.

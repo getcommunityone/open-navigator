@@ -3,6 +3,7 @@ version: 2
 seeds:
   - name: argument_reason
     config:
+      enabled: false  # retired 2026-12-14 (#3566): the digest reads question_reason, the one reason list
       column_types:
         proposition_slug: text
         side: text
@@ -10,7 +11,7 @@ seeds:
         label: text
         description: text
     description: >
-      The reasons people give FOR and AGAINST each topic question (#3556), a small starter list: plain words, 3 to 5 per
+      RETIRED (#3566): no longer read; the one reason list is question_reason. The reasons people give FOR and AGAINST each topic question (#3556), a small starter list: plain words, 3 to 5 per
       side, plus 'other'. The meeting digest prompt (python -m llm.claude.meeting_digest) reads it at run time and files
       each statement under one reason, so the city card can group them ("Why people opposed: privacy (12) ...").
       Easy to replace: a better list from the reason design work drops in here (a new list makes a new prompt version).

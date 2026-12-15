@@ -48,6 +48,13 @@ What the checked Claude meeting reads found on a topic's questions, per county o
       sides are what they said (``meeting_reading_side``), never a vote. Each area carries ``divergence_quotes``: the
       public's and the officials' quotes from its divergent meetings.
 
+    Why people were for or against (#3566), from ``public.topic_place_reason`` (the side-reason tags, rolled up per
+    place) and ``public.topic_question_reason`` (the reason list's words): per area and for the whole scope, ``reasons``
+    (the listed reasons residents, and separately applicants and their agents, gave on each side, most speakers first,
+    at most ``REASONS_PER_SIDE`` per side and voice, each with one served quote), ``no_reason_speakers`` and
+    ``other_reason_speakers`` (residents who took the side without a reason, or with one not on the list) and
+    ``reason_list_version``. Empty under ``all`` and until the tags are published. Plain counts, never a trend.
+
     Never Jev: nothing here reads the Jev readings (#3044). Built only from our own meetings. Counts belong to one load
     of the reads, not a period (CLAUDE.md, "Trends Are Shares"): they are never compared across places as a trend.
 """
@@ -61,11 +68,11 @@ import asyncpg
 from fastapi import APIRouter, HTTPException, Path, Query
 from loguru import logger
 from opentelemetry import trace
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from api.routes.search_postgres import get_db_pool
-from api.ttl_cache import cached_call
 from api.routes.topic_policy import _iso, _state_code, _state_name, _topic_key
+from api.ttl_cache import cached_call
 
 router = APIRouter(prefix="/topics", tags=["topics"])
 tracer = trace.get_tracer(__name__)
@@ -75,6 +82,8 @@ ALL = "all"
 QUOTES_PER_AREA = 5
 #: Votes returned per area (#3195): the votes layer's hover card steps through them.
 VOTES_PER_AREA = 10
+#: Reasons returned per side and voice (#3566); the block shows the top 4 with 2 or more speakers.
+REASONS_PER_SIDE = 8
 
 _COUNT_FIELDS = (
     "meetings_read", "meetings_found", "public_for", "public_against", "public_both", "public_speakers_for",
@@ -104,6 +113,54 @@ class ReadQuote(BaseModel):
     speaker_display: str | None = None
     quote: str
     jurisdiction_name: str | None = None
+
+
+class ReadReason(BaseModel):
+    """One reason people gave on one side of the question (#3566), from the side-reason tags: the reason list's words,
+    how many speakers gave it (a (meeting, speaker) pair, so a regular counts once per meeting) at how many meetings, and
+    one served quote with the second its turn starts at."""
+
+    side: Literal["for", "against"]
+    voice: Literal["resident", "applicant"] = Field(
+        "resident",
+        description="resident, or applicant: the applicant, developer or someone speaking for them (shown on their own line).",
+    )
+    reason_id: str
+    label: str
+    family: str | None = None
+    speakers: int = 0
+    meetings: int = 0
+    quote: str | None = None
+    speaker_display: str | None = Field(
+        None, description='The speaker as shown: "First L." for a resident, or null.'
+    )
+    video_id: str | None = None
+    video_url: str | None = None
+    start_seconds: int | None = None
+
+
+class SideCounts(BaseModel):
+    """A count per side. Serialised as ``{"for": n, "against": n}``."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    for_: int = Field(0, alias="for")
+    against: int = 0
+
+
+class ReadReasons(BaseModel):
+    reasons: list[ReadReason] = Field(default_factory=list)
+    no_reason_speakers: SideCounts = Field(
+        default_factory=SideCounts,
+        description="Residents who took the side and gave no reason, per side (#3566).",
+    )
+    other_reason_speakers: SideCounts = Field(
+        default_factory=SideCounts,
+        description="Residents whose reason is not on the question's list, per side.",
+    )
+    reason_list_version: int | None = Field(
+        None, description="The reason list version the tags used (null: no tags)."
+    )
 
 
 class ReadVote(BaseModel):
@@ -143,7 +200,9 @@ class ReadVote(BaseModel):
         None,
         description="The read's own yes count, kept for audit when the roll call heard in the transcript gave another (#3311).",
     )
-    read_nays: int | None = Field(None, description="The read's own no count, set only where it differs (#3311).")
+    read_nays: int | None = Field(
+        None, description="The read's own no count, set only where it differs (#3311)."
+    )
     tally_source: Literal["transcript", "reading", "openpublica"] | None = Field(
         None,
         description=(
@@ -156,7 +215,8 @@ class ReadVote(BaseModel):
         description="True for a voice vote where no one opposed and no tally was said. It counts as unanimous; no counts are made up (#3311).",
     )
     meeting_url: str | None = Field(
-        None, description="The meeting's page at its source (Open Publica votes), else null."
+        None,
+        description="The meeting's page at its source (Open Publica votes), else null.",
     )
 
 
@@ -211,7 +271,7 @@ class ReadCounts(BaseModel):
     )
 
 
-class ReadArea(ReadCounts):
+class ReadArea(ReadCounts, ReadReasons):
     area_id: str = Field(
         ...,
         description="County geoid (5 digits) with a state, else the 2-letter state code.",
@@ -232,7 +292,7 @@ class ReadArea(ReadCounts):
     )
 
 
-class TopicQuestionReadings(BaseModel):
+class TopicQuestionReadings(ReadReasons):
     topic_id: int | None = None
     topic_slug: str
     state_code: str | None = None
@@ -241,7 +301,9 @@ class TopicQuestionReadings(BaseModel):
     available: bool = False
     question: str = ALL
     question_label: str | None = None
-    default_reason: Literal["explicit", "most_divided", "most_sides", "no_sides"] = "explicit"
+    default_reason: Literal["explicit", "most_divided", "most_sides", "no_sides"] = (
+        "explicit"
+    )
     sides_comparable: bool = False
     questions: list[QuestionRef] = []
     sided_by_question: dict[str, int] = Field(
@@ -382,6 +444,21 @@ _QUOTES_SQL = (
     + """
 """
 )
+
+
+# #3566: why people were for or against the question ($1), from the side-reason tags rolled up per place: nationally the
+# national row (the scope) and each state's (the areas); with a state ($2), the state's row and its counties'.
+_REASONS_SQL = """
+    SELECT p.place_level, p.place_key, p.side, p.voice, p.reason_key, p.reason_kind, p.reason_id, p.speakers, p.meetings,
+           p.example_quote, p.example_speaker_display, p.example_video_id, p.example_video_url, p.example_start_seconds,
+           p.list_version, r.label, r.family_label, r.display_order
+    FROM topic_place_reason p
+    LEFT JOIN topic_question_reason r ON r.reason_id = p.reason_id
+    WHERE p.proposition_slug = $1
+      AND (($2::text IS NULL AND p.place_level IN ('national', 'state'))
+           OR ($2::text IS NOT NULL AND ((p.place_level = 'state' AND p.place_key = $2::text)
+                                         OR (p.place_level = 'county' AND p.state_code = $2::text))))
+"""
 
 
 # The governments the topic's reads cover, with the fields _AREA places them by.
@@ -608,7 +685,9 @@ def pick_question(
         return asked, "explicit"
     divided = divided or {}
     split = max(
-        slugs, key=lambda s: (divided.get(s, 0), sided.get(s, 0), -slugs.index(s)), default=None
+        slugs,
+        key=lambda s: (divided.get(s, 0), sided.get(s, 0), -slugs.index(s)),
+        default=None,
     )
     if split is not None and divided.get(split, 0) > 0:
         return split, "most_divided"
@@ -627,6 +706,7 @@ def shape_area(
     quotes: list[dict[str, Any]],
     votes: list[dict[str, Any]] | None = None,
     divergence_quotes: list[dict[str, Any]] | None = None,
+    reasons: list[dict[str, Any]] | None = None,
 ) -> ReadArea:
     counts = {f: int(row.get(f) or 0) for f in _COUNT_FIELDS}
     # #3195: votes are on the topic's items, the same for every question.
@@ -648,7 +728,69 @@ def shape_area(
         votes_split=int(row.get("votes_split") or 0),
         votes_unanimous=int(row.get("votes_unanimous") or 0),
         **counts,
+        **shape_reasons(reasons or []),
     )
+
+
+def shape_reasons(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """One place's reason rows as the ReadReasons fields: listed reasons most speakers first (then the list's order), at
+    most REASONS_PER_SIDE per side and voice, each with its one served quote; the residents who gave no reason or one off
+    the list, per side; the list version. Nothing here is made up: no rows gives empty lists and null."""
+    reasons: list[ReadReason] = []
+    none = {"for": 0, "against": 0}
+    other = {"for": 0, "against": 0}
+    listed = [
+        r
+        for r in rows
+        if r.get("reason_kind") == "reason" and r.get("reason_id") and r.get("label")
+    ]
+    listed.sort(
+        key=lambda r: (
+            r["side"],
+            r.get("voice") or "resident",
+            -int(r.get("speakers") or 0),
+            r.get("display_order") or 99,
+            r["reason_id"],
+        )
+    )
+    taken: dict[tuple[str, str], int] = {}
+    for r in listed:
+        key = (r["side"], r.get("voice") or "resident")
+        if taken.get(key, 0) >= REASONS_PER_SIDE:
+            continue
+        taken[key] = taken.get(key, 0) + 1
+        reasons.append(
+            ReadReason(
+                side=r["side"],
+                voice=key[1],
+                reason_id=r["reason_id"],
+                label=r["label"],
+                family=r.get("family_label"),
+                speakers=int(r.get("speakers") or 0),
+                meetings=int(r.get("meetings") or 0),
+                quote=r.get("example_quote"),
+                speaker_display=r.get("example_speaker_display"),
+                video_id=r.get("example_video_id"),
+                video_url=r.get("example_video_url"),
+                start_seconds=r.get("example_start_seconds"),
+            )
+        )
+    for r in rows:
+        if (r.get("voice") or "resident") != "resident" or r.get("side") not in none:
+            continue
+        if r.get("reason_kind") == "no_reason_given":
+            none[r["side"]] += int(r.get("speakers") or 0)
+        elif r.get("reason_kind") == "other":
+            other[r["side"]] += int(r.get("speakers") or 0)
+    versions = [
+        int(r["list_version"]) for r in rows if r.get("list_version") is not None
+    ]
+    return {
+        "reasons": reasons,
+        "no_reason_speakers": SideCounts(**none),
+        "other_reason_speakers": SideCounts(**other),
+        "reason_list_version": max(versions) if versions else None,
+    }
 
 
 def sum_counts(rows: list[dict[str, Any]]) -> ReadCounts:
@@ -682,14 +824,18 @@ def _tally_kind(v: dict[str, Any]) -> str | None:
     return "split" if nays > 0 else "unanimous"
 
 
-def merge_votes(reads: list[dict[str, Any]], openpublica: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def merge_votes(
+    reads: list[dict[str, Any]], openpublica: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
     """One area's shown votes: decided first, then those with a tally, then reads before Open Publica, by meeting
     and second; at most VOTES_PER_AREA. Open Publica's yes/no counts are the ayes/nays."""
     merged = [{**v, "source": "reading"} for v in reads] + [
         {
             **v,
             "source": "openpublica",
-            "tally_source": "openpublica" if v.get("ayes") is not None and v.get("nays") is not None else None,
+            "tally_source": "openpublica"
+            if v.get("ayes") is not None and v.get("nays") is not None
+            else None,
             "members_opposed": _names(v.get("members_opposed")),
         }
         for v in openpublica
@@ -735,7 +881,9 @@ async def topic_question_readings(
     )
 
 
-async def _topic_question_readings_uncached(topic: str, state: str | None, question: str | None) -> TopicQuestionReadings:
+async def _topic_question_readings_uncached(
+    topic: str, state: str | None, question: str | None
+) -> TopicQuestionReadings:
     key = _topic_key(topic)
     state_code = _state_code(state)
     asked = question.strip() if question and question.strip() else None
@@ -774,8 +922,13 @@ async def _topic_question_readings_uncached(topic: str, state: str | None, quest
                         )
                     return empty
                 sided_rows = await conn.fetch(_SIDED_SQL, topic_id, state_code)
-                sided = {r["proposition_slug"]: int(r["sided"] or 0) for r in sided_rows}
-                divided = {r["proposition_slug"]: int(r.get("divided") or 0) for r in sided_rows}
+                sided = {
+                    r["proposition_slug"]: int(r["sided"] or 0) for r in sided_rows
+                }
+                divided = {
+                    r["proposition_slug"]: int(r.get("divided") or 0)
+                    for r in sided_rows
+                }
                 chosen, reason = pick_question(asked, slugs, sided, divided)
                 rows = [
                     dict(r)
@@ -792,21 +945,28 @@ async def _topic_question_readings_uncached(topic: str, state: str | None, quest
                 ]
                 try:
                     vote_rows = [
-                        dict(r) for r in await conn.fetch(_VOTES_SQL, topic_id, state_code)
+                        dict(r)
+                        for r in await conn.fetch(_VOTES_SQL, topic_id, state_code)
                     ]
                 except (
                     asyncpg.exceptions.UndefinedTableError,
                     asyncpg.exceptions.UndefinedColumnError,
                 ) as e:
                     # #3311: no rule votes in this serving copy; the reads' own tallies stand.
-                    logger.warning("topic question readings: rule votes not published ({})", e)
+                    logger.warning(
+                        "topic question readings: rule votes not published ({})", e
+                    )
                     vote_rows = [
                         dict(r)
-                        for r in await conn.fetch(_VOTES_SQL_READ_ONLY, topic_id, state_code)
+                        for r in await conn.fetch(
+                            _VOTES_SQL_READ_ONLY, topic_id, state_code
+                        )
                     ]
                 op_rows: list[dict[str, Any]] = []
                 if str(t["query_id"] or key) in _OPENPUBLICA_TOPICS:
-                    with tracer.start_as_current_span("topic-question-readings.openpublica-votes"):
+                    with tracer.start_as_current_span(
+                        "topic-question-readings.openpublica-votes"
+                    ):
                         op_rows = [
                             dict(r)
                             for r in await conn.fetch(
@@ -825,6 +985,22 @@ async def _topic_question_readings_uncached(topic: str, state: str | None, quest
                         _DIVERGENCE_QUOTES_SQL, topic_id, state_code, chosen, slugs
                     )
                 ]
+                reason_rows: list[dict[str, Any]] = []
+                if chosen != ALL:
+                    try:
+                        reason_rows = [
+                            dict(r)
+                            for r in await conn.fetch(_REASONS_SQL, chosen, state_code)
+                        ]
+                    except (
+                        asyncpg.exceptions.UndefinedTableError,
+                        asyncpg.exceptions.UndefinedColumnError,
+                    ) as e:
+                        # #3566: the side-reason tags are not in this serving copy yet; the counts and quotes stand.
+                        logger.warning(
+                            "topic question readings: side reasons not published ({})",
+                            e,
+                        )
         except HTTPException:
             raise
         except (
@@ -844,6 +1020,14 @@ async def _topic_question_readings_uncached(topic: str, state: str | None, quest
             ) from exc
 
         by_area = _by_area(quote_rows)
+        # #3566: the scope's own reason rows (national, or the state) and each area's (a state, or a county).
+        scope_level = "state" if state_code else "national"
+        area_level = "county" if state_code else "state"
+        scope_reasons = [r for r in reason_rows if r.get("place_level") == scope_level]
+        reasons_by_area: dict[str | None, list[dict[str, Any]]] = {}
+        for r in reason_rows:
+            if r.get("place_level") == area_level:
+                reasons_by_area.setdefault(r.get("place_key"), []).append(r)
         read_votes_by_area = _by_area(vote_rows)
         op_votes_by_area = _by_area(op_rows)
         votes_by_area: dict[str | None, list[dict[str, Any]]] = {}
@@ -866,7 +1050,16 @@ async def _topic_question_readings_uncached(topic: str, state: str | None, quest
                 row = next(r for r in rows if r.get("area_id") == area_id)
             else:
                 # An area with Open Publica votes and no read: it still shows its votes.
-                row = {"area_id": area_id, "governments": sorted({v["jurisdiction_name"] for v in ops if v.get("jurisdiction_name")})}
+                row = {
+                    "area_id": area_id,
+                    "governments": sorted(
+                        {
+                            v["jurisdiction_name"]
+                            for v in ops
+                            if v.get("jurisdiction_name")
+                        }
+                    ),
+                }
                 rows.append(row)
                 known.add(area_id)
             row["votes_split"], row["votes_unanimous"] = split, unanimous
@@ -890,6 +1083,7 @@ async def _topic_question_readings_uncached(topic: str, state: str | None, quest
                     by_area.get(r["area_id"], []),
                     votes_by_area.get(r["area_id"], []),
                     divergence_quotes_by_area.get(r["area_id"], []),
+                    reasons_by_area.get(str(r["area_id"]), []),
                 )
                 for r in placed
             ),
@@ -918,4 +1112,5 @@ async def _topic_question_readings_uncached(topic: str, state: str | None, quest
             unplaced=sum_counts(unplaced),
             areas=areas,
             loaded_at=_iso(loaded),
+            **shape_reasons(scope_reasons),
         )

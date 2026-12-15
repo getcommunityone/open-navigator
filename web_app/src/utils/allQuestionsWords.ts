@@ -34,7 +34,7 @@ export const ALL_QUESTIONS_WORDS: Readonly<Record<string, ColourWords>> = {
 }
 
 /** Neutral words for a topic not in the table (never "for" or "against" a question that isn't selected). */
-export const NEUTRAL_COLOUR_WORDS: ColourWords = { teal: 'Teal side across the questions', red: 'Red side across the questions', tealShort: 'teal side', redShort: 'red side' }
+export const NEUTRAL_COLOUR_WORDS: ColourWords = { teal: 'Green side across the questions', red: 'Red side across the questions', tealShort: 'green side', redShort: 'red side' }
 
 /** The key's words while the map reads All questions; null for one selected question (the key keeps For / Against). */
 export function colourWordsFor(

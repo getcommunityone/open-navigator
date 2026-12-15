@@ -51,7 +51,7 @@ describe('the key no longer repeats the question (#2080, #2518)', () => {
     const w = questionWords('adopt or tighten rules on camping in public places')
     expect(w.against).toBe('Against')
     expect(w.for).toBe('For')
-    expect(questionWords('adopt a limit', true).against).toContain('teal is always the side that protects residents')
+    expect(questionWords('adopt a limit', true).against).toContain('green is always the side that protects residents')
     const byKey = Object.fromEntries(topicReadingKey({ question: 'adopt a limit' }).map((i) => [i.key, i.label]))
     expect(byKey.against).toBe('Against')
     expect(byKey.for).toBe('For')
@@ -65,8 +65,8 @@ describe('the key no longer repeats the question (#2080, #2518)', () => {
 describe('the map subtitle names the question (#2080)', () => {
   it('says what teal and red mean for that question', async () => {
     const { questionCaption } = await import('../home/readingKey')
-    expect(questionCaption('clear or close a specific encampment')).toBe('Teal = for, red = against: Clear or close a specific encampment')
-    expect(questionCaption('clear or close a specific encampment', true)).toBe('Teal = against, red = for: Clear or close a specific encampment (teal is always the side that protects residents)')
+    expect(questionCaption('clear or close a specific encampment')).toBe('Green = for, red = against: Clear or close a specific encampment')
+    expect(questionCaption('clear or close a specific encampment', true)).toBe('Green = against, red = for: Clear or close a specific encampment (green is always the side that protects residents)')
     expect(questionCaption(null)).toBeNull()
   })
 })

@@ -8,7 +8,8 @@ per side. The full Gemini audio read stays for the ~1,500 map meetings; this job
 One request per meeting returns, as structured JSON (``output_config.format``): a summary of at most 80 words, the
 decisions, whether it is a public meeting and the body heard, the curated topics it substantively discusses (all of
 them, the broad gate: pay once), and for each active topic question it discusses up to 2 FOR and 2 AGAINST statements,
-each with a verbatim quote, the speaker as heard, the speaker's role and a reason from ``argument_reason.csv``.
+each with a verbatim quote, the speaker as heard, the speaker's role and a reason from the one reason list,
+``question_reason.csv`` (the side reasons' list, #3566).
 
 Code checks every answer before it is stored (``clean_digest``): each quote must be a verbatim substring of the
 transcript after whitespace normalisation (else it is dropped), residents are stored as "First L." or "a resident",
@@ -215,8 +216,15 @@ def load_seeds(seeds_dir: Path = SEEDS_DIR) -> Seeds:
         {k: (v or "").strip() for k, v in r.items()}
         for r in _rows(seeds_dir / "pass2_question.csv")
     ]
+    # One reason list for the site (#3566): the side reasons' question_reason seed, active rows in display order.
     reasons: dict[tuple[str, str], list[tuple[str, str]]] = {}
-    for r in _rows(seeds_dir / "argument_reason.csv"):
+    rows = [
+        r
+        for r in _rows(seeds_dir / "question_reason.csv")
+        if not (r.get("retired_on") or "").strip()
+    ]
+    rows.sort(key=lambda r: int(r["display_order"] or 0))
+    for r in rows:
         key = (r["proposition_slug"].strip(), r["side"].strip())
         reasons.setdefault(key, []).append(
             (r["reason_slug"].strip(), r["label"].strip())

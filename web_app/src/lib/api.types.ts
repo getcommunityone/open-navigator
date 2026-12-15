@@ -13974,6 +13974,8 @@ export interface components {
             meetings_read: number;
             /** Name */
             name?: string | null;
+            /** @description Residents who took the side and gave no reason, per side (#3566). */
+            no_reason_speakers?: components["schemas"]["SideCounts"];
             /**
              * Official Speakers Against
              * @default 0
@@ -13984,6 +13986,8 @@ export interface components {
              * @default 0
              */
             official_speakers_for: number;
+            /** @description Residents whose reason is not on the question's list, per side. */
+            other_reason_speakers?: components["schemas"]["SideCounts"];
             /**
              * Public Against
              * @description Meetings where the public took only the against side.
@@ -14014,6 +14018,13 @@ export interface components {
             public_speakers_for: number;
             /** Quotes */
             quotes?: components["schemas"]["ReadQuote"][];
+            /**
+             * Reason List Version
+             * @description The reason list version the tags used (null: no tags).
+             */
+            reason_list_version?: number | null;
+            /** Reasons */
+            reasons?: components["schemas"]["ReadReason"][];
             /**
              * Same Side Meetings
              * @description Meetings where the officials and the public took the same one side (none diverged).
@@ -14168,6 +14179,55 @@ export interface components {
             video_id: string;
             /** Video Url */
             video_url?: string | null;
+        };
+        /**
+         * ReadReason
+         * @description One reason people gave on one side of the question (#3566), from the side-reason tags: the reason list's words,
+         *     how many speakers gave it (a (meeting, speaker) pair, so a regular counts once per meeting) at how many meetings, and
+         *     one served quote with the second its turn starts at.
+         */
+        ReadReason: {
+            /** Family */
+            family?: string | null;
+            /** Label */
+            label: string;
+            /**
+             * Meetings
+             * @default 0
+             */
+            meetings: number;
+            /** Quote */
+            quote?: string | null;
+            /** Reason Id */
+            reason_id: string;
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "for" | "against";
+            /**
+             * Speaker Display
+             * @description The speaker as shown: "First L." for a resident, or null.
+             */
+            speaker_display?: string | null;
+            /**
+             * Speakers
+             * @default 0
+             */
+            speakers: number;
+            /** Start Seconds */
+            start_seconds?: number | null;
+            /** Video Id */
+            video_id?: string | null;
+            /** Video Url */
+            video_url?: string | null;
+            /**
+             * Voice
+             * @description resident, or applicant: the applicant, developer or someone speaking for them (shown on their own line).
+             * @default resident
+             * @enum {string}
+             */
+            voice: "resident" | "applicant";
         };
         /** ReadReviewFieldIn */
         ReadReviewFieldIn: {
@@ -14864,6 +14924,22 @@ export interface components {
              * @default 0
              */
             total: number;
+        };
+        /**
+         * SideCounts
+         * @description A count per side. Serialised as ``{"for": n, "against": n}``.
+         */
+        SideCounts: {
+            /**
+             * Against
+             * @default 0
+             */
+            against: number;
+            /**
+             * For
+             * @default 0
+             */
+            for: number;
         };
         /** SitePoint */
         SitePoint: {
@@ -17299,6 +17375,10 @@ export interface components {
             default_reason: "explicit" | "most_divided" | "most_sides" | "no_sides";
             /** Loaded At */
             loaded_at?: string | null;
+            /** @description Residents who took the side and gave no reason, per side (#3566). */
+            no_reason_speakers?: components["schemas"]["SideCounts"];
+            /** @description Residents whose reason is not on the question's list, per side. */
+            other_reason_speakers?: components["schemas"]["SideCounts"];
             /**
              * Question
              * @default all
@@ -17311,6 +17391,13 @@ export interface components {
              * @default []
              */
             questions: components["schemas"]["QuestionRef"][];
+            /**
+             * Reason List Version
+             * @description The reason list version the tags used (null: no tags).
+             */
+            reason_list_version?: number | null;
+            /** Reasons */
+            reasons?: components["schemas"]["ReadReason"][];
             /**
              * Sided By Question
              * @description #3400: per question slug, the meetings in scope where residents took a side (for, against or both). A question with none leaves the home map's Question menu.

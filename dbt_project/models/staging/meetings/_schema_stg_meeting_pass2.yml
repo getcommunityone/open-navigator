@@ -41,3 +41,15 @@ models:
           - accepted_values:
               arguments:
                 values: ['read', 'own_words']
+  - name: stg_meeting_side_reason
+    description: >
+      The side-reason tags (#3566), one row per (meeting_reading_side_id, reason_rank) from each side's latest tag.
+      Docs: web_docs/docs/development/side-reasons.md
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [meeting_reading_side_id, reason_rank]
+    columns:
+      - name: meeting_reading_side_id
+        tests: [not_null]
+      - name: reason_kind
+        tests: [{accepted_values: {values: ['reason', 'other', 'no_reason_given', 'off_topic']}}]

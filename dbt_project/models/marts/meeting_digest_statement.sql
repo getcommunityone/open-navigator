@@ -7,7 +7,7 @@
     PRIVACY (AGENTS.md): speaker_display is an official's or staff member's role and name as heard, or for anyone else
     "First L." or "a resident". quote is verbatim and stays in gold: before any of this is served, the quote_served
     allowlist rule of meeting_reading_side (macros/meeting_reading_name_filter.sql) must be applied to it.
-    reason_slug is from the argument_reason seed for that question and side, or 'other'.
+    reason_slug is from the question_reason seed (the one reason list, #3566) for that question and side, or 'other'.
 
     PK : meeting_digest_statement_id = md5(event_document_id|proposition_slug|side|ordinal)
     FK : event_document_id -> meeting_digest; (topic_id, proposition_slug) -> topic_question

@@ -489,3 +489,8 @@ Held-back turns in `meeting_reading_turn`, 2026-12-11, the same 149,367 rows fil
 906 turns now serve text and none moved the other way. `meeting_reading_side` did not change (41 `held_back`, 100 `kept`,
 172 `official` under both macros). Most turns still held back carry a capitalised word off the allowlist (a person's or
 an organisation's name, or an ordinary word starting a clause); the exceptions only take out dates, times and caption tags.
+
+## Side reasons (#3566)
+
+Why each public speaker was for or against, tagged from their stored turns against a fixed reason list per question, is in
+`meeting_reading_side_reason` and `topic_place_reason`. See [Side reasons](side-reasons.md).

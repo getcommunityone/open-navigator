@@ -55,7 +55,9 @@ import { rollUpCounties } from '../stance/countyRollup'
 import { scopeMark } from './scopeMark'
 import { useSearchParams } from 'react-router-dom'
 import { featPath, stateMapTopologyQuery, type StateMarker, type StateQuote, type StateStance } from './StoryStatesMap'
-import { DIVERGENCE_COLORS, NOT_CHECKED, areaReading, divergentAreas, readingLine, countyReadingKey, type PlaceReadingFields, type SideWords } from './readingKey'
+import { DIVERGENCE_COLORS, NOT_CHECKED, areaReading, divergentAreas, readingColor, readingDivided, readingLine, countyReadingKey, type PlaceReadingFields, type SideWords } from './readingKey'
+import SideReasons from './SideReasons'
+import { sideReasonsView } from './sideReasons'
 import { cardCountsLine, stateCountsLine } from './stateCountsLine'
 import NotCheckedPattern from './NotCheckedPattern'
 import { useFlyingFrame } from './useFlyingFrame'
@@ -695,9 +697,16 @@ export default function HomeShapeMap(p: Props) {
   const popupMeeting = popupOn && card && popupLinks ? { card, links: popupLinks } : null
   // #3399: a phone has no hover: a tapped county's meeting opens as a bottom sheet with the same buttons.
   const sheetOn = Boolean(touch && popupMeeting && cardCounty)
+  // #3566: a Divided county's popup (the public took both sides) says why people were against and for.
+  const popupArea = popupMeeting && p.reads && readsLayer === 'public' && readsComparable && !spoke && cardCounty ? readsArea.get(cardCounty) : undefined
+  const popupReasons =
+    popupArea && readingDivided({ for: popupArea.public_for ?? 0, against: popupArea.public_against ?? 0, split: popupArea.public_both ?? 0 })
+      ? sideReasonsView({ data: popupArea, comparable: true, forColor: readingColor('for', false, restrict), againstColor: readingColor('against', false, restrict), sideWords: p.reads?.sideWords, speakersFor: popupArea.public_speakers_for, speakersAgainst: popupArea.public_speakers_against })
+      : null
   const quotePill = (pillFeat || sheetOn) && cardCounty ? (
     <MapQuoteControls
       meeting={popupMeeting}
+      extra={popupReasons ? <SideReasons view={popupReasons} compact /> : null}
       sheet={sheetOn}
       wrapRef={mapBoxRef}
       anchor={cardAnchor}
@@ -858,7 +867,7 @@ export default function HomeShapeMap(p: Props) {
           // #3497: the row names the question it counts.
           withQuestion(
             withSpokeControl(
-              sidesKpi({ place: readCountyId ? countyLabel(readCountyId) : stateName(mapState), counts: readCountyCounts ?? readsData.totals, comparable: readsComparable, restrict, sideWords: p.reads.sideWords }),
+              sidesKpi({ place: readCountyId ? countyLabel(readCountyId) : stateName(mapState), counts: readCountyCounts ?? readsData.totals, comparable: readsComparable, restrict, sideWords: p.reads.sideWords, reasons: readCountyId ? (readCountyArea ?? null) : readsData }),
               readsComparable && readsLayer === 'public' ? { spoke, onSpoke: p.reads.onSpoke, quotes: [...spokeQuotes(sidesScope, 'against'), ...spokeQuotes(sidesScope, 'for')] } : null,
             ),
             readsComparable ? readsData.question_label : null,
