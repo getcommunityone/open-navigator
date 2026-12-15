@@ -352,6 +352,20 @@ class SharedDiskCache:
             if tmp_path is not None:
                 tmp_path.unlink(missing_ok=True)
 
+    def clear(self) -> int:
+        """Remove every `.cache` file in this directory; returns how many were removed."""
+        removed = 0
+        try:
+            if not self.directory.exists():
+                return 0
+            for p in self.directory.iterdir():
+                if p.name.endswith(".cache"):
+                    p.unlink(missing_ok=True)
+                    removed += 1
+        except OSError:
+            return removed
+        return removed
+
     def prune_other_versions(self, current_vtag: str) -> int:
         prefix = f"{current_vtag}_"
         removed = 0
@@ -401,6 +415,10 @@ class ResponseCacheMiddleware:
         clock: Callable[[], float] = time.monotonic,
         version: Callable[[], Awaitable[Hashable | None]] | None = None,
         wall_clock: Callable[[], float] = time.time,
+        initial_version: Hashable | None = None,
+        stamp_file: Path | None = None,
+        on_init: Callable[[ResponseCacheMiddleware], None] | None = None,
+        on_version_change: Callable[[], Any] | None = None,
     ) -> None:
         self.app = app
         self.config = config
@@ -408,6 +426,8 @@ class ResponseCacheMiddleware:
         self.clock = clock
         self.wall_clock = wall_clock
         self.version = version
+        self.stamp_file = stamp_file
+        self.on_version_change = on_version_change
         shared_bytes = max(0, int(config.shared_max_mb * 1024 * 1024))
         self.shared: SharedDiskCache | None = (
             SharedDiskCache(Path(config.shared_dir), shared_bytes)
@@ -415,9 +435,89 @@ class ResponseCacheMiddleware:
             else None
         )
         self._inflight: dict[str, asyncio.Future[_Entry | None]] = {}
-        self._version: Hashable | None = None
-        self._version_known = False
+        self._version: Hashable | None = initial_version
+        self._version_known = initial_version is not None
         self._version_checked: float | None = None
+        self._stamp_sig: tuple[int, int, int] | None = None
+        if self.stamp_file is not None:
+            self._sync_from_stamp_file(drop_on_change=False)
+        if on_init is not None:
+            on_init(self)
+
+    @property
+    def current_version(self) -> Hashable | None:
+        return self._version if self._version_known else None
+
+    def _write_stamp_file(self, version: str) -> None:
+        if self.stamp_file is None:
+            return
+        tmp_path: Path | None = None
+        try:
+            self.stamp_file.parent.mkdir(parents=True, exist_ok=True)
+            with tempfile.NamedTemporaryFile(
+                dir=self.stamp_file.parent, prefix=".version-", delete=False
+            ) as fh:
+                tmp_path = Path(fh.name)
+                fh.write(version.encode("utf-8"))
+            os.replace(tmp_path, self.stamp_file)
+            tmp_path = None
+            st = self.stamp_file.stat()
+            self._stamp_sig = (st.st_mtime_ns, st.st_ino, st.st_size)
+        except OSError as exc:
+            logger.debug("response cache: stamp file write skipped ({})", exc)
+            if tmp_path is not None:
+                tmp_path.unlink(missing_ok=True)
+
+    def _sync_from_stamp_file(self, *, drop_on_change: bool = True) -> None:
+        """Check local stamp file (stat only, no DB call) so sibling workers see pushed versions (#3551)."""
+        if self.stamp_file is None:
+            return
+        try:
+            st = self.stamp_file.stat()
+        except OSError:
+            return
+        sig = (st.st_mtime_ns, st.st_ino, st.st_size)
+        if self._stamp_sig == sig:
+            return
+        try:
+            text = self.stamp_file.read_text(encoding="utf-8").strip()
+        except OSError:
+            return
+        self._stamp_sig = sig
+        if not text:
+            return
+        changed = not self._version_known or text != self._version
+        if drop_on_change and changed:
+            dropped = self.cache.clear()
+            if self.on_version_change is not None:
+                try:
+                    self.on_version_change()
+                except Exception as exc:  # noqa: BLE001 - never fail a request on cache-clear hook
+                    logger.warning("response cache: on_version_change failed ({})", exc)
+            logger.info(
+                "response cache: stamp file version changed to {}; dropped {} memory answers",
+                text,
+                dropped,
+            )
+        if not self._version_known or drop_on_change:
+            self._version, self._version_known = text, True
+
+    def set_version(self, version: Hashable | None) -> int:
+        """Set the data version directly (push invalidation, #3551) and drop all cached answers."""
+        dropped_mem = self.cache.clear()
+        dropped_shared = self.shared.clear() if self.shared is not None else 0
+        self._version = version
+        self._version_known = version is not None
+        self._version_checked = self.clock()
+        if version is not None:
+            self._write_stamp_file(str(version))
+        logger.info(
+            "response cache: version set to {!r}; dropped {} memory and {} shared answers",
+            version,
+            dropped_mem,
+            dropped_shared,
+        )
+        return dropped_mem + dropped_shared
 
     def _vtag(self) -> str:
         return _version_tag(self._version, self._version_known)
@@ -480,6 +580,8 @@ class ResponseCacheMiddleware:
         return _header(scope.get("headers") or [], b"authorization") is None
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if self.stamp_file is not None and scope.get("type") == "http":
+            self._sync_from_stamp_file(drop_on_change=True)
         if not self._cacheable_request(scope):
             await self.app(scope, receive, send)
             return
