@@ -71,6 +71,10 @@ clean-targets:         # directories to be removed by `dbt clean`
 
 models:
   open_navigator_dbt:
+    # #3469: fail runaway dev statements instead of holding locks for a day.
+    # Override for one known-long run with --vars '{statement_timeout: "0"}'.
+    +pre-hook:
+      - "{% if target.name == 'dev' %}set statement_timeout = '{{ var('statement_timeout', '3h') }}'{% endif %}"
     # Staging models - bronze data cleaning
     staging:
       +materialized: view

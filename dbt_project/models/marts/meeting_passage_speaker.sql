@@ -8,7 +8,7 @@
     tags=['marts', 'transcripts', 'speakers', 'serving'],
     contract={'enforced': true},
     post_hook=[
-        "{% if is_incremental() %}delete from {{ this }} t where t.video_id in (select video_id from {{ ref('int_school_board_recording') }}) or not exists (select 1 from {{ ref('meeting_speaker_intro') }} i where i.meeting_speaker_intro_id = t.meeting_speaker_intro_id) or (t.topic_transcript_link_id is not null and not exists (select 1 from {{ ref('topic_transcript_link') }} l where l.topic_transcript_link_id = t.topic_transcript_link_id)) or (t.data_center_meeting_mention_id is not null and not exists (select 1 from {{ ref('data_center_meeting_mention') }} m where m.data_center_meeting_mention_id = t.data_center_meeting_mention_id)){% endif %}"
+        "{% if is_incremental() %}delete from {{ this }} t where t.video_id in (select video_id from {{ ref('int_school_board_recording') }}) or not exists (select 1 from {{ ref('meeting_speaker_intro') }} i where i.meeting_speaker_intro_id = t.meeting_speaker_intro_id) or (t.topic_transcript_link_id is not null and not exists (select 1 from {{ ref('topic_transcript_link') }} l where l.topic_transcript_link_id = t.topic_transcript_link_id and l.evidence_passage is not null)) or (t.data_center_meeting_mention_id is not null and not exists (select 1 from {{ ref('data_center_meeting_mention') }} m where m.data_center_meeting_mention_id = t.data_center_meeting_mention_id and m.evidence is not null)){% endif %}"
     ]
 ) }}
 
@@ -37,7 +37,8 @@
 with
 {% if not full_scan %}
 watermark as (
-    select coalesce(max(attributed_at), '1970-01-01'::timestamp) as wm
+    -- 1-hour lookback buffer absorbs session-TZ / DST shifts and mid-run ingestion skew (#3469).
+    select coalesce(max(attributed_at), '1970-01-01'::timestamp) - interval '1 hour' as wm
     from {{ this }}
 ),
 
