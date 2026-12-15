@@ -784,3 +784,83 @@ def test_batch_cli_accepts_ranked(monkeypatch):
     monkeypatch.setattr(ae, "run_batch", lambda ns: seen.update(vars(ns)) or 0)
     assert ae.main(["batch", "--meetings", "m.json", "--out", "o.json", "--cap-usd", "1", "--ranked", "s.jsonl"]) == 0
     assert seen["ranked"] == "s.jsonl"
+
+
+# --- #3409: one meeting over the Pass 2 price tier is set aside; the batch goes on --------------------------------
+
+
+def test_an_over_tier_meeting_is_set_aside_and_the_batch_goes_on(tmp_path, monkeypatch):
+    import argparse
+    import json as _json
+
+    from llm.claude import meeting_pass2 as p2
+
+    fake = FakeGemini(out_tokens=100)
+    _fake_env(monkeypatch, tmp_path, fake)
+    monkeypatch.setattr(ae, "_cache_dir", lambda vid: (tmp_path / vid).mkdir(exist_ok=True) or tmp_path / vid)
+    monkeypatch.setattr(ae, "run_compare", lambda ns: 0)
+    analyzed = []
+
+    def fake_analyze(ns):
+        analyzed.append(ns.video_id)
+        if ns.video_id == "m1":
+            return ae.OVER_PRICE_TIER  # the counted prompt is over the tier; nothing was sent
+        ns.result = {"cost_usd": 0.0, "model_used": p2.DEFAULT_MODEL}
+        return 0
+
+    monkeypatch.setattr(ae, "run_analyze", fake_analyze)
+    monkeypatch.setattr(p2, "estimate_usd", lambda *a, **k: 0.0)
+    meetings = [
+        {"video_id": f"m{i}", "place": "Huntsville", "state": "AL", "date": "2026-04-23", "minutes": 30}
+        for i in range(3)
+    ]
+    mpath = tmp_path / "meetings.json"
+    mpath.write_text(_json.dumps(meetings))
+    out = tmp_path / "progress.json"
+    ns = argparse.Namespace(meetings=str(mpath), out=str(out), key="GEMINI_API_KEY_1", cap_usd=50.0)
+    assert ae.run_batch(ns) == 0
+    rows = _json.loads(out.read_text())
+    assert [(r["video_id"], r["status"]) for r in rows] == [
+        ("m0", "passed"), ("m1", "analyze_over_tier"), ("m2", "passed"),
+    ]
+    assert analyzed == ["m0", "m1", "m2"]
+
+
+def test_a_meeting_too_long_for_pass2_is_set_aside_before_any_transcription(tmp_path, monkeypatch):
+    import argparse
+    import json as _json
+
+    from llm.claude import meeting_pass2 as p2
+
+    fake = FakeGemini(out_tokens=100)
+    _fake_env(monkeypatch, tmp_path, fake)
+    monkeypatch.setattr(ae, "_cache_dir", lambda vid: (tmp_path / vid).mkdir(exist_ok=True) or tmp_path / vid)
+    monkeypatch.setattr(ae, "run_compare", lambda ns: 0)
+    analyzed = []
+
+    def fake_analyze(ns):
+        analyzed.append(ns.video_id)
+        ns.result = {"cost_usd": 0.0, "model_used": p2.DEFAULT_MODEL}
+        return 0
+
+    monkeypatch.setattr(ae, "run_analyze", fake_analyze)
+    monkeypatch.setattr(p2, "estimate_usd", lambda *a, **k: 0.0)
+    # 280 minutes at the lowest rate seen (6 tokens a second) is 100,800 tokens: over the tier whatever the rate
+    too_long = ae.PASS2_PRICE_TIER_TOKENS / ae.PASS2_TOKENS_PER_SECOND_LOW / 60 + 1
+    meetings = [
+        {"video_id": "short", "place": "Athens", "state": "AL", "date": "2026-04-27", "minutes": 30},
+        {"video_id": "long", "place": "Athens", "state": "AL", "date": "2026-05-11", "minutes": too_long},
+        # 213 minutes (Huntsville) may still fit at a lower rate, so it is transcribed and Pass 2 decides
+        {"video_id": "maybe", "place": "Athens", "state": "AL", "date": "2026-05-25", "minutes": 213},
+    ]
+    mpath = tmp_path / "meetings.json"
+    mpath.write_text(_json.dumps(meetings))
+    out = tmp_path / "progress.json"
+    ns = argparse.Namespace(meetings=str(mpath), out=str(out), key="GEMINI_API_KEY_1", cap_usd=50.0)
+    assert ae.run_batch(ns) == 0
+    rows = {r["video_id"]: r for r in _json.loads(out.read_text())}
+    assert rows["long"]["status"] == "analyze_over_tier" and rows["long"]["over_tier_estimated"] is True
+    assert rows["long"]["cost_usd"] == 0.0
+    assert len(fake.posts) == 1 + 8  # one 30-minute slice for "short", eight for "maybe", none for "long"
+    assert analyzed == ["short", "maybe"]
+    assert rows["short"]["status"] == rows["maybe"]["status"] == "passed"

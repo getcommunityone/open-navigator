@@ -1366,6 +1366,16 @@ domain_denylist AS (
     FROM {{ ref('jurisdiction_website_domain_denylist') }}
     WHERE domain IS NOT NULL
       AND btrim(domain) <> ''
+),
+
+-- #3656: hostnames wrong for ONE place but right for another (a neighbour's site stored on this place's
+-- directory row or Wikipedia infobox). Keyed by (jurisdiction_id, domain) so the owner keeps the site.
+domain_pair_denylist AS (
+    SELECT btrim(jurisdiction_id) AS jurisdiction_id, lower(btrim(domain)) AS domain
+    FROM {{ ref('jurisdiction_website_pair_denylist') }}
+    WHERE jurisdiction_id IS NOT NULL
+      AND domain IS NOT NULL
+      AND btrim(domain) <> ''
 )
 
 SELECT
@@ -1392,3 +1402,12 @@ WHERE NOT EXISTS (
     FROM domain_denylist d
     WHERE d.domain = lower(btrim(c.domain_name))
 )
+  AND NOT EXISTS (
+    SELECT 1
+    FROM domain_pair_denylist pd
+    WHERE pd.jurisdiction_id = COALESCE(ct.town_id, c.jurisdiction_id)
+      AND (
+          pd.domain = lower(btrim(c.domain_name))
+          OR pd.domain = lower(substring(c.website_url FROM '^(?:[a-zA-Z][a-zA-Z0-9+.-]*://)?([^/:?#]+)'))
+      )
+  )

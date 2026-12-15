@@ -1,0 +1,13 @@
+body_type,body_group,body_subtype
+council,governing,council
+county_commission,governing,county_commission
+legislature_chamber,state,legislature_chamber
+committee,committee,standing
+planning_commission,board_commission,planning
+planning_zoning,board_commission,planning_zoning
+board_of_adjustment,board_commission,zoning_adjustment
+historic_preservation,board_commission,historic_preservation
+commission,board_commission,commission
+board,board_commission,board
+authority,special_district,authority
+school_board,special_district,school_board

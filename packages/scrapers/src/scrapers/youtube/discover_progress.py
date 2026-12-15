@@ -1,7 +1,9 @@
 """Record each jurisdiction a Discover run tries, so the dashboard's Last activity moves during a run (#770).
 
-``channel_checked_at`` on the two scraped-jurisdiction tables is the last time a Discover run tried that
-jurisdiction: searched for its YouTube channel or loaded its channel's videos, whatever came of it.
+``channel_checked_at`` on the two scraped-jurisdiction tables means the site check and the YouTube search
+are both done (#3693). It is also stamped when a channel's videos are loaded.
+``site_checked_at`` is set when the website check finishes, including when the search is skipped because
+the allowance is spent. A restart uses it to skip that fetch and still queue the search.
 ``discovered_at`` keeps its own meaning (when the channel was found) and is never touched here.
 
 A stamp that fails logs a warning and returns; it never stops a run.
@@ -24,6 +26,7 @@ ENTITY_TABLES = {
 }
 
 _COLUMN_READY: set[str] = set()
+_SITE_COLUMN_READY: set[str] = set()
 
 
 def _table_for_entity(entity: str) -> str:
@@ -63,6 +66,74 @@ def ensure_channel_checked_column(conn: Any) -> None:
         _COLUMN_READY.update(SCRAPED_TABLES)
     finally:
         cur.close()
+
+
+def ensure_site_checked_column(conn: Any) -> None:
+    """Add ``site_checked_at`` to whichever scraped table lacks it (once per process, #3693)."""
+    if _SITE_COLUMN_READY.issuperset(SCRAPED_TABLES):
+        return
+    from scrapers.youtube.schema_guard import set_local_lock_timeout
+
+    cur = conn.cursor()
+    try:
+        cur.execute(
+            """
+            SELECT table_schema || '.' || table_name
+            FROM information_schema.columns
+            WHERE table_schema = 'bronze'
+              AND table_name IN ('bronze_jurisdictions_counties_scraped',
+                                 'bronze_jurisdictions_municipalities_scraped')
+              AND column_name = 'site_checked_at'
+            """
+        )
+        have = {str(r[0]) for r in cur.fetchall()}
+        for table in SCRAPED_TABLES:
+            if table not in have:
+                set_local_lock_timeout(cur)
+                cur.execute(
+                    f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS site_checked_at TIMESTAMPTZ"
+                )
+        conn.commit()
+        _SITE_COLUMN_READY.update(SCRAPED_TABLES)
+    finally:
+        cur.close()
+
+
+def stamp_site_checked(
+    conn: Any, *, state_code: str, geoid: str, entity: str = "counties"
+) -> bool:
+    """Stamp the website check only. ``channel_checked_at`` stays unset until the search is done (#3693)."""
+    table = _table_for_entity(entity)
+    st, gid = (state_code or "").strip().upper(), (geoid or "").strip()
+    if not st or not gid:
+        return False
+    try:
+        ensure_site_checked_column(conn)
+        cur = conn.cursor()
+        try:
+            cur.execute(
+                f"""
+                UPDATE {table}
+                SET site_checked_at = NOW()
+                WHERE usps = %s AND geoid = %s
+                """,
+                (st, gid),
+            )
+            updated = cur.rowcount > 0
+        finally:
+            cur.close()
+        conn.commit()
+        return updated
+    except Exception as exc:  # noqa: BLE001 - progress bookkeeping never stops a run
+        _rollback(conn)
+        logger.warning(
+            "site_checked_at not stamped entity={} state={} geoid={}: {}",
+            entity,
+            st,
+            gid,
+            exc,
+        )
+        return False
 
 
 def stamp_channel_checked(

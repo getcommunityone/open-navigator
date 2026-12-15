@@ -1,6 +1,6 @@
 
 raw
-Governance extraction prompt v2 · MD
+Governance extraction prompt v3 · MD
 ## Objective
 Your objective is to deconstruct a governance meeting transcript to expose the underlying logic of its outcomes. You are extracting structured data for an open-source civic tech platform. 
  
@@ -136,6 +136,13 @@ Capture **how long** the body spent on each item and **how long each speaker hel
 1. **Per-item span — `media_anchor` on `decisions[]`** (the schema already requires it on `uncontested_items[]`; now required on `decisions[]` too). Set `timestamp_start_seconds` to when discussion of the item opened and `timestamp_end_seconds` to when it closed (after the vote). Leave `duration_seconds` `null` — it is derived downstream from start/end; only fill it if the transcript states an explicit elapsed time. Both bounds `null` when the transcript is untimed.
 2. **Per-speaker floor time — `speaker_segments[]` on `decisions[]`.** When the transcript is timestamped, emit one row per **contiguous turn** a person held the floor on this decision: `person_id` (must resolve to a `people[]` entry), `timestamp_start_seconds`, `timestamp_end_seconds`. Leave `speaking_seconds` `null` (derived from the bounds downstream) unless the transcript gives an explicit figure. Use the same person-binding cues as `held_by` ("Councilman Reed said…", a chair recognizing a speaker). If you cannot bind a turn to a specific `person_id`, set `person_id` to `null` rather than guessing. Emit `[]` when the transcript carries no usable timestamps — an empty array means "no timing available," never "no one spoke."
 3. **Coverage, not precision.** Approximate turn boundaries from the surrounding timed segments are fine; do not split a single turn into many micro-segments. Do **not** add `speaker_segments` to `uncontested_items[]` — only the item-level `media_anchor` span there.
+## Dollar amounts (`financial_items[].amount`)
+Write every `amount` as a **plain JSON number of US dollars**:
+- a point for the decimal and **no thousands separators**, no `$`, no words: `258559.25`, `1200000`, `45`;
+- never a decimal comma (`258,559,25`), never a string (`"$1.2 million"`), never a range;
+- spell out shorthand as said: "$1.2 million" → `1200000`, "four and a half thousand" → `4500`;
+- `null` when the meeting states no single figure (a range, "about a million or two", a total nobody gave). Put the words in `event_description` instead. Never estimate or add up figures yourself.
+
 ## Jobs claims (`job_claims[]`)
 Record every claim made in the meeting about **how many jobs** a project will create — most often a data center, factory or warehouse — so residents can check the promise later.
 - **One row per claim per phase.** `phase` is `construction` (temporary build jobs) or `operations` (permanent jobs once running). A claim that gives both ("800 during construction and 50 permanent") is **two rows**. **Never** add the phases into one combined jobs number.
@@ -276,7 +283,7 @@ Each `smart_brevity` field is one tight sentence (≤25 words); `by_the_numbers`
     {
       "financial_item_id": "string — sequential e.g. FIN001",
       "event_description": "string — Smart Brevity headline",
-      "amount": 0,
+      "amount": "number or null — plain dollars, point decimal, no thousands separators (e.g. 258559.25); null when no single figure is stated",
       "amount_type": "string",
       "funding_source": "string or null",
       "item_date": "string or null — ISO YYYY-MM-DD the dollars are dated to (contract award / payment / budget-effective date). null if the transcript doesn't state one — NEVER guess a date.",
