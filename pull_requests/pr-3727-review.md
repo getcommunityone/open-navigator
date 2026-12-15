@@ -5,7 +5,7 @@ title: "fix(dbt): align topic_place_meeting with topic_meeting_year sources and 
 author: jcbowyer
 reviewed_at: 2026-12-15
 reviewer: github-actions
-head_sha: e327e455a44fc37961ce41423c5776da0c1a8518
+head_sha: 2bd2dd02a2497c63df5b7967582e0012ac4c20d3
 verdict: approve
 ---
 
@@ -29,7 +29,7 @@ Automated review (#648) for PR #3727 on `fix/3178-topic-place-meeting-align`. He
 
 ## CI Status
 
-See the PR checks on `e327e455a44f`.
+See the PR checks on `2bd2dd02a249`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
@@ -57,13 +57,3 @@ None from automated heuristics.
 ## Verdict
 
 **approve**
-
-## Coordinator review
-
-2026-12-15, taken over after Antigravity stopped.
-
-- Fixed: the student-event check used `IN (a, b)` inside one `NOT EXISTS`, the shape behind the 9-hour build (#3697). It
-  is now two plain `NOT EXISTS`, as in `topic_meeting_year`.
-- Fixed: the pick between copies of one meeting had no final tie-break, so a rebuild could change it. It now ends on
-  `video_id`, as `topic_meeting_year` does.
-- Sources, date rules and the `excluded_no_item` filter match `topic_meeting_year`. No blocking findings.
