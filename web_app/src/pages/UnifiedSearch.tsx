@@ -1,4 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
+import { PlacesHandoff } from '../components/search/PlacesHandoff'
+import { placesHandoffMode } from '../lib/placesBrowseUrl'
 import { Link, useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import { useQuery, keepPreviousData } from '@tanstack/react-query'
 import api from '../lib/api'
@@ -816,6 +818,16 @@ function UnifiedSearchInner() {
     availableTabKeys[0] ?? '',
   )
   const effectiveTab = availableTabKeys.includes(activeTab) ? activeTab : largestTabKey
+  const placesHandoff = placesHandoffMode({
+    effectiveTab,
+    requestedTab: activeTab,
+    selectedTypes,
+    typesNarrowed,
+    jurisdictionsTotal: tabCountsData
+      ? ((tabCountsData.type_totals as Record<string, number | undefined> | undefined)?.jurisdictions ?? 0)
+      : undefined,
+    q: activeQuery,
+  })
 
   // Active-tab results — fetches ONLY the active tab's type, so `page`/`limit`
   // paginate within that single type instead of across a mixed result set.
@@ -2749,6 +2761,11 @@ function UnifiedSearchInner() {
                   Try different keywords or adjust your filters
                 </p>
               </div>
+            )}
+
+            {/* #646: a link to the Places browser the person chooses (never a redirect). */}
+            {!isCountsLoading && placesHandoff && (
+              <PlacesHandoff mode={placesHandoff} q={activeQuery} state={selectedState} />
             )}
 
             {searchResults && searchResults.total_results !== undefined && searchResults.pagination && (
