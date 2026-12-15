@@ -17,15 +17,18 @@ from api.routes import jobs_unemployment as ju
 
 
 class _Conn:
-    def __init__(self, row=None, missing=False):
+    def __init__(self, row=None, missing=False, broken=False):
         self.row = row
         self.missing = missing
+        self.broken = broken
         self.calls: list[tuple[str, tuple[Any, ...]]] = []
 
     async def fetchrow(self, sql: str, *params: Any):
         self.calls.append((sql, params))
         if self.missing:
             raise asyncpg.exceptions.UndefinedTableError("missing")
+        if self.broken:
+            raise RuntimeError("connection lost")
         return self.row
 
 
@@ -104,3 +107,8 @@ def test_non_web_links_are_dropped_and_a_row_with_nothing_to_file_with_is_null()
     assert got is not None and got.claim_url is None and got.info_url is None and got.source_url is None
     assert got.claim_phone == "555-0100"
     assert ju.to_help(_row(claim_url="", claim_phone="  ")) is None
+
+
+def test_a_database_failure_is_503_not_null(monkeypatch) -> None:
+    r = _get(monkeypatch, _Conn(broken=True), {"state": "ZZ"})
+    assert r.status_code == 503
