@@ -1,0 +1,82 @@
+version: 2
+
+# #3401: where a topic question is contested, from our own meeting reads. Rule and decisions:
+# web_docs/docs/development/contested-questions.md
+
+models:
+  - name: topic_question_contest
+    description: >
+      Per topic question and area, the three signals that it is contested, from our own records (#3401):
+      residents_divided (public speakers on both sides in one meeting), residents_vs_decision (the public leaned against
+      what the body did on an item of the question's topic in that meeting) and split_vote (ayes and nays on an item of
+      the topic, in a meeting where the question came up). Each row counts the meetings and lists their video ids. The
+      page calls a question contested only at 3 or more meetings; news and polls are context and are not here.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+      tags: ['marts', 'meetings', 'serving', 'meeting_reading']
+    constraints:
+      - type: primary_key
+        columns: [proposition_slug, area_level, area_id, signal]
+      - type: foreign_key
+        columns: [proposition_slug]
+        to: ref('topic_question')
+        to_columns: [proposition_slug]
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [proposition_slug, area_level, area_id, signal]
+    columns:
+      - name: proposition_slug
+        description: "The question (FK to topic_question)."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('topic_question')
+                field: proposition_slug
+      - name: area_level
+        description: "state, or jurisdiction (the government the meeting's recording is attached to). County waits for a city -> county link."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [not_null, {accepted_values: {values: ['state', 'jurisdiction']}}]
+      - name: area_id
+        description: "The state_code for a state row, the jurisdiction_id for a jurisdiction row."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [not_null]
+      - name: state_code
+        description: "2-letter state code."
+        data_type: text
+      - name: state
+        description: "Full state name."
+        data_type: text
+      - name: signal
+        description: "residents_divided, residents_vs_decision or split_vote."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [not_null, {accepted_values: {values: ['residents_divided', 'residents_vs_decision', 'split_vote']}}]
+      - name: meetings
+        description: "Read meetings in the area that show the signal. The page needs 3 or more to call the question contested."
+        data_type: integer
+        constraints:
+          - type: not_null
+        tests: [not_null]
+      - name: items
+        description: "Agenda items behind the signal: items voted against the residents' lean, or split items. 0 for residents_divided, which has no item."
+        data_type: integer
+        constraints:
+          - type: not_null
+        tests: [not_null]
+      - name: video_ids
+        description: "The meetings behind the count, so every claim links to its proof."
+        data_type: text[]
+        constraints:
+          - type: not_null
