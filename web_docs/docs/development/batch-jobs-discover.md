@@ -26,8 +26,11 @@ A county or municipality is searched only when all of these hold:
   `bronze.bronze_jurisdictions_municipalities_scraped` for municipalities; `youtube_channel_id` /
   `youtube_channel_url`) has one. The scraped row is the same "done" the Discover progress bar counts.
 - **Not searched recently.** Its `channel_checked_at` is empty or older than `--recheck-after-days`
-  (default **60**, was 7 until #3563, which re-searched 5,470 channel-less places every week). Every jurisdiction a run tries is stamped on its corresponding scraped bronze table, found or not
-  (#770, #1593).
+  (default **60**, was 7 until #3563, which re-searched 5,470 channel-less places every week). That stamp means the
+  website check and the YouTube search both finished (#770, #1593). A website check that finishes while the search is
+  skipped (the daily search allowance is spent) is stamped `site_checked_at` instead. The place stays in the queue. A
+  restart within the recheck window skips that website fetch, still searches YouTube, and continues with places whose
+  sites are not checked yet (#3693).
 - **In the launch cohort**, when the run has `--cohort data_centers`.
 
 Jurisdictions come never-searched first, then oldest search first. If the VPN drops mid-run, Discover waits until
