@@ -181,11 +181,12 @@ def _commit_follow_idempotent(db: Session, follow: SocialFollow) -> bool:
         db.rollback()
         if _is_unique_violation(exc):
             return False
-        logger.error("Follow rejected by a database constraint: {}", exc)
+        # The class name only: the error text quotes the bound parameters (the user id and target).
+        logger.error("Follow rejected by a database constraint: {}", type(exc).__name__)
         raise HTTPException(status_code=500, detail="Failed to follow target") from exc
     except SQLAlchemyError as exc:
         db.rollback()
-        logger.error("Database error while creating follow: {}", exc)
+        logger.error("Database error while creating follow: {}", type(exc).__name__)
         raise HTTPException(status_code=500, detail="Failed to follow target") from exc
 
 
@@ -196,7 +197,7 @@ def _commit_unfollow(db: Session, follow: SocialFollow) -> None:
         db.commit()
     except SQLAlchemyError as exc:
         db.rollback()
-        logger.error("Database error while removing follow: {}", exc)
+        logger.error("Database error while removing follow: {}", type(exc).__name__)
         raise HTTPException(status_code=500, detail="Failed to unfollow target") from exc
 
 

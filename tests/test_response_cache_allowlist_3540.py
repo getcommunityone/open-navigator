@@ -59,6 +59,7 @@ NEVER_GET = (
     "/api/feed/config",
     "/api/feed/places",
     "/api/follows",  # #3569: the signed-in reader's own follows
+    "/api/follows/notify",  # #3577: PUT only (one reader's email switch); listed so no entry ever catches it
     "/api/geocode/reverse",
     "/api/geocode/search",
     "/api/homeless-resources",
