@@ -2,7 +2,7 @@
 Database models for authentication, user management, and social features
 """
 from datetime import datetime, timezone
-from sqlalchemy import BigInteger, CheckConstraint, Column, Date, FetchedValue, Integer, String, DateTime, Boolean, Text, Float, ForeignKey, Identity, Index, UniqueConstraint, func, text
+from sqlalchemy import BigInteger, CheckConstraint, Column, Date, FetchedValue, Integer, SmallInteger, String, DateTime, Boolean, Text, Float, ForeignKey, Identity, Index, UniqueConstraint, func, text
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import deferred
 
@@ -450,6 +450,8 @@ class EmailSend(Base):
     __table_args__ = (
         CheckConstraint("kind IN ('weekly', 'alert_daily')", name="ck_email_send_kind"),
         CheckConstraint("status IN ('sent', 'failed')", name="ck_email_send_status"),
+        # Migration 121 (#3577): tries for this row, so a failed send is retried only once.
+        CheckConstraint("attempts >= 1", name="ck_email_send_attempts"),
         UniqueConstraint("user_id", "kind", "period_key", name="uq_email_send_user_kind_period"),
     )
 
@@ -462,6 +464,7 @@ class EmailSend(Base):
     status = Column(Text, nullable=False)
     provider_message_id = Column(Text, nullable=True)
     sent_at = Column(DateTime(timezone=True), nullable=False, default=_utcnow, server_default=func.now())
+    attempts = Column(SmallInteger, nullable=False, default=1, server_default=text("1"))
 
     def __repr__(self):
         return f"<EmailSend {self.email_send_id} {self.kind} {self.period_key} {self.status}>"
