@@ -7,12 +7,15 @@
  *   signing in returns to this page.
  * - A target the API doesn't serve (the count answers 404, for a signed-in reader) shows no button at all.
  * - GA `subscribe` fires from `useFollow` only after the server confirms a new follow.
+ * - A place (#3577): before the click the button says the follow brings the weekly email ("Follow · you'll get This
+ *   week in [place] by email on Mondays"); once followed, the weekly email switch shows beside it (`emailSwitch`).
  */
 import { useState } from 'react'
 import { CheckIcon } from '@heroicons/react/24/solid'
 import { UserPlusIcon, UserMinusIcon } from '@heroicons/react/24/outline'
 import { useAuth } from '../contexts/AuthContext'
 import { useFollow, type FollowTargetType } from '../lib/follows'
+import WeeklyEmailSwitch from './WeeklyEmailSwitch'
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const SIGN_IN_PROVIDERS: { id: string; name: string }[] = [
@@ -37,6 +40,15 @@ export interface FollowTargetButtonProps {
   compact?: boolean
   /** Whether the reader follows it, when the page already loaded their follows (lists); otherwise asked per target. */
   following?: boolean
+  /** A place: show the weekly email line before following and the switch after (#3577). Lists that show their own
+   * switch turn it off. */
+  emailSwitch?: boolean
+}
+
+/** What a place's follow button says before the click (#3577): following it brings the weekly email. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function weeklyEmailPromise(name?: string | null): string {
+  return `you'll get This week in ${name || 'this place'} by email on Mondays`
 }
 
 /** What a click does: signed out opens the sign-in prompt; signed in follows or unfollows. */
@@ -88,6 +100,7 @@ export default function FollowTargetButton({
   showCount = true,
   compact = false,
   following: knownFollowing,
+  emailSwitch = true,
 }: FollowTargetButtonProps) {
   const { isAuthenticated, isLoading: authLoading, login } = useAuth()
   const [prompt, setPrompt] = useState(false)
@@ -111,6 +124,8 @@ export default function FollowTargetButton({
   }
 
   const following = f.following
+  const weekly = targetType === 'place' && emailSwitch
+  const promiseId = `follow-email-${targetType}-${targetId}`
   const word = following ? (hover ? 'Unfollow' : 'Following') : 'Follow'
   const Icon = following ? (hover ? UserMinusIcon : CheckIcon) : UserPlusIcon
   const size = compact ? 'px-4 py-1.5 rounded-full text-sm' : 'px-4 py-2 rounded-lg text-sm min-h-[44px]'
@@ -130,6 +145,7 @@ export default function FollowTargetButton({
           aria-pressed={isAuthenticated ? following : undefined}
           aria-label={`${following ? 'Unfollow' : 'Follow'}${who}`}
           aria-expanded={!isAuthenticated ? prompt : undefined}
+          aria-describedby={weekly && !following ? promiseId : undefined}
           onMouseEnter={() => setHover(true)}
           onMouseLeave={() => setHover(false)}
           onFocus={() => setHover(true)}
@@ -143,12 +159,18 @@ export default function FollowTargetButton({
           )}
           <span>{word}</span>
         </button>
+        {weekly && !following && (
+          <span id={promiseId} className="text-sm text-gray-600" data-testid="follow-email-promise">
+            · {weeklyEmailPromise(name)}
+          </span>
+        )}
         {showCount && f.count !== null && (
           <span className="text-sm text-gray-600" data-testid="follower-count">
             {followerLabel(f.count)}
           </span>
         )}
       </div>
+      {weekly && following && <WeeklyEmailSwitch targetId={targetId} name={name} />}
       {f.error && (
         <p role="alert" className="text-sm text-red-700">
           That didn&apos;t save. Please try again.

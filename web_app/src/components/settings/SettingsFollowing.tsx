@@ -15,6 +15,7 @@ import { Link } from 'react-router-dom'
 import api from '../../lib/api'
 import FollowButton from '../FollowButton'
 import FollowTargetButton from '../FollowTargetButton'
+import WeeklyEmailSwitch from '../WeeklyEmailSwitch'
 import { fetchMyFollows, followKeys, type FollowItem } from '../../lib/follows'
 
 interface Organization {
@@ -247,7 +248,8 @@ function Empty({
   )
 }
 
-/** Followed places or leaders (#3569): name, link, and an Unfollow button; no counts. */
+/** Followed places or leaders (#3569): name, link, and an Unfollow button; no counts. A place also has its weekly
+ * email switch (#3577), with the setting from the list (off for a place followed before the weekly email existed). */
 function FollowList({
   items,
   targetType,
@@ -269,9 +271,9 @@ function FollowList({
       {items.map((item) => (
         <div
           key={`${item.target_type}:${item.target_id}`}
-          className="flex items-center justify-between gap-3 p-3 border border-gray-200 rounded-lg"
+          className="flex items-start justify-between gap-3 p-3 border border-gray-200 rounded-lg"
         >
-          <div className="min-w-0">
+          <div className="min-w-0 flex flex-col gap-2">
             {item.url ? (
               <Link to={item.url} className="font-semibold text-sm hover:underline" style={{ color: '#354F52' }}>
                 {item.label || item.target_id}
@@ -279,6 +281,7 @@ function FollowList({
             ) : (
               <span className="font-semibold text-sm text-gray-500">{item.label || 'No longer listed'}</span>
             )}
+            {targetType === 'place' && <WeeklyEmailSwitch targetId={item.target_id} name={item.label} on={item.notify} />}
           </div>
           <FollowTargetButton
             targetType={targetType}
@@ -287,6 +290,7 @@ function FollowList({
             following
             showCount={false}
             compact
+            emailSwitch={false}
           />
         </div>
       ))}
