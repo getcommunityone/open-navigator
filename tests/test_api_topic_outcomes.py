@@ -37,7 +37,7 @@ class _Conn:
         for table in self.missing:
             if table in sql:
                 raise asyncpg.exceptions.UndefinedTableError(table)
-        if sql is to._MEETINGS_SQL or sql is to._MEETINGS_DC_SQL:
+        if sql is to._MEETINGS_SQL or sql is to._MEETINGS_TRANSCRIPT_SQL or sql is to._MEETINGS_DC_SQL:
             return self.answers.get("meetings", [{"n": 0}])
         if sql is to._MEETINGS_EX_SQL:
             return self.answers.get("meetings_ex", [])
@@ -336,3 +336,18 @@ def test_outcomes_answer_is_reused_for_a_minute(monkeypatch) -> None:
     assert a.status_code == b.status_code == 200
     assert a.json() == b.json()
     assert len(conn.calls) == n
+
+
+def test_outcomes_meetings_reads_topic_meeting_year_and_falls_back(monkeypatch) -> None:
+    """#3529: curated topics count meetings from pre-aggregated topic_meeting_year, falling back when absent."""
+    assert "topic_meeting_year" in to._MEETINGS_SQL
+    assert "topic_transcript_link" not in to._MEETINGS_SQL
+    assert "topic_transcript_link" in to._MEETINGS_TRANSCRIPT_SQL
+
+    conn = _Conn({"meetings": [{"n": 42}]}, missing=("topic_meeting_year",))
+    res = _get(monkeypatch, conn, "/api/topics/access-to-health-care/outcomes")
+    assert res.status_code == 200
+    assert res.json()["steps"]["meetings"]["count"] == 42
+    sqls = [sql for sql, _ in conn.calls]
+    assert to._MEETINGS_SQL in sqls
+    assert to._MEETINGS_TRANSCRIPT_SQL in sqls
