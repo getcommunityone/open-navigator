@@ -148,20 +148,33 @@ def route_is_healthy() -> bool:
     return _vpn_route_up() and _probe_once() and _vpn_route_up()
 
 
+async def _run_check() -> bool:
+    try:
+        return await asyncio.to_thread(route_is_healthy)
+    except Exception:  # noqa: BLE001
+        return False
+
+
 async def _confirm_route() -> bool:
-    """One health check shared by every failure that arrives while it runs; never on the event loop."""
+    """One health check shared by every failure that arrives while it runs; never on the event loop.
+
+    The check is its own task, awaited through ``asyncio.shield``: cancelling one caller (a timeout in the
+    pipeline) leaves the check running for the others, and the slot is cleared when the task ends.
+    """
     global _inflight, _inflight_loop
     loop = asyncio.get_running_loop()
-    if _inflight is not None and _inflight_loop is loop and not _inflight.done():
-        return await asyncio.shield(_inflight)
-    fut: asyncio.Future[bool] = loop.create_future()
-    _inflight, _inflight_loop = fut, loop
-    try:
-        result = await asyncio.to_thread(route_is_healthy)
-    except Exception:  # noqa: BLE001
-        result = False
-    fut.set_result(result)
-    return result
+    task = _inflight
+    if task is None or _inflight_loop is not loop or task.done():
+        task = loop.create_task(_run_check())
+        _inflight, _inflight_loop = task, loop
+
+        def _clear(t: asyncio.Future[bool]) -> None:
+            global _inflight, _inflight_loop
+            if _inflight is t:
+                _inflight, _inflight_loop = None, None
+
+        task.add_done_callback(_clear)
+    return await asyncio.shield(task)
 
 
 async def mark_host_dead_if_route_healthy(url: str, exc: BaseException) -> bool:

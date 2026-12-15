@@ -12,7 +12,7 @@ Requires YouTube Data API v3 key (optional - falls back to scraping)
 import asyncio
 import re
 from typing import List, Dict, Optional, Any
-from datetime import datetime, timezone
+from datetime import UTC, datetime, timedelta, timezone
 from urllib.parse import quote_plus, urljoin, urlparse
 import httpx
 from bs4 import BeautifulSoup
@@ -44,6 +44,14 @@ from scrapers.youtube.youtube_api_keys import (
 )
 
 YOUTUBE_API_BASE = "https://www.googleapis.com/youtube/v3"
+_API_429_MAX_WAIT_SECONDS = 30.0
+
+
+def _is_search_per_day_limit(data: Any) -> bool:
+    """True for the answer that means today's ``search.list`` allowance is spent ("Search Queries per day")."""
+    if not isinstance(data, dict) or not isinstance(data.get("error"), dict):
+        return False
+    return "per day" in str(data["error"].get("message") or "").lower()
 
 
 def _response_block(response: Any) -> Optional[str]:
@@ -1205,35 +1213,48 @@ class YouTubeChannelDiscovery:
         is out, the call is logged as SKIPPED and ``None`` is returned, never an empty result.
         """
         url = f"{YOUTUBE_API_BASE}/{endpoint}"
-        if endpoint == "search" and self.api_search_stopped:
-            if self.key_pool.current() is None:
+        is_search = endpoint == "search"
+
+        def pick() -> str | None:
+            return self.key_pool.current_for_search() if is_search else self.key_pool.current()
+
+        if is_search and self.api_search_stopped:
+            if pick() is None:
                 self.api_calls_skipped += 1  # quiet skip: the one loud line was already logged
                 return None
-            self.api_search_stopped = False  # a key is back after the midnight Pacific reset
-            logger.info("YouTube API search resumes: a key is out of quota no longer")
+            self.api_search_stopped = False  # a key is back (midnight Pacific reset)
+            logger.info("YouTube API search resumes: a key can search again")
         waited_on: set[str] = set()
         while True:
-            key = self.key_pool.current()
+            key = pick()
             if not key:
                 self.api_calls_skipped += 1
-                self.key_pool.note_skipped(what)  # the one loud error line; later searches skip silently
-                if endpoint == "search":
-                    self._stop_api_search(f"every key is out of quota ({what})")
+                if is_search:
+                    if self.key_pool.current() is None:  # every key is out of quota altogether: the loud line
+                        self.key_pool.note_skipped(what)
+                    self._stop_api_search(f"every key is out of searches or quota ({what})")
+                else:
+                    self.key_pool.note_skipped(what)
                 return None
             response = await async_get_with_vpn_bypass(self.client, url, params={**params, "key": key})
             try:
                 data = response.json()
             except Exception:  # noqa: BLE001 - an HTML error page: report it, don't parse it
                 data = None
-            if getattr(response, "status_code", None) == 429 and not is_quota_error(data):
-                # A short rate limit: wait once as the API asks and retry the same key; a second 429 sets
-                # the key aside for the day and the next key is tried (#3689).
-                name = self.key_pool.label(key)
-                if name not in waited_on:
-                    waited_on.add(name)
-                    await asyncio.sleep(min(retry_after_seconds(response, 0), 30.0))
+            if is_search and getattr(response, "status_code", None) == 429 and not is_quota_error(data):
+                # search.list has its own allowance: it never sets the whole key aside (#3689).
+                if _is_search_per_day_limit(data):
+                    self.key_pool.mark_search_exhausted(key, reason="Search Queries per day")
                     continue
-                self.key_pool.mark_exhausted(key, f"{endpoint} HTTP 429 for {what}")
+                name = self.key_pool.label(key)
+                wait = retry_after_seconds(response, 0)
+                if wait > _API_429_MAX_WAIT_SECONDS or name in waited_on:
+                    # Asked to wait longer than we will, or limited again after one wait: next key.
+                    until = datetime.now(UTC) + timedelta(seconds=max(wait, 60.0))
+                    self.key_pool.mark_search_exhausted(key, until=until, reason="rate limited")
+                    continue
+                waited_on.add(name)
+                await asyncio.sleep(wait)
                 continue
             if is_quota_error(data) or (data is None and is_quota_error(response)):
                 self.key_pool.mark_exhausted(key, f"{endpoint} for {what}")
@@ -1259,7 +1280,7 @@ class YouTubeChannelDiscovery:
         if self.api_search_stopped:
             return
         self.api_search_stopped = True
-        reset = self.key_pool.reset_time()
+        reset = self.key_pool.search_reset_time() or self.key_pool.reset_time()
         logger.warning(
             "YouTube API search stopped until {}: {}",
             reset.isoformat(timespec="minutes") if reset else "a key is back",

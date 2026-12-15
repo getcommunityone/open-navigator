@@ -428,3 +428,119 @@ def test_site_search_stops_on_the_first_403_or_429(monkeypatch):
     assert channels == []
     after_home = requested[1:]
     assert len(after_home) == 1, f"one blocked request, then stop: {after_home}"
+
+
+# -- R1: the search allowance is separate from a key's other calls -----------------------------------------------
+SEARCH_PER_DAY = {
+    "error": {
+        "code": 429,
+        "message": "Quota exceeded for quota metric 'Search Queries' and limit 'Search Queries per day' of service "
+        "'youtube.googleapis.com'",
+        "errors": [{"reason": "rateLimitExceeded", "domain": "googleapis.com"}],
+    }
+}
+
+
+def test_search_per_day_429_leaves_the_key_usable_for_other_calls(monkeypatch, tmp_path):
+    monkeypatch.setenv(yk.KEY_ENV, "k0")
+    slept: list[float] = []
+    calls: list[tuple[str, str]] = []
+
+    async def fake_get(client, url, params=None, **kw):
+        endpoint = url.rsplit("/", 1)[-1]
+        calls.append((endpoint, params["key"]))
+        if endpoint == "search":
+            return FakeResponse(429, SEARCH_PER_DAY)
+        return FakeResponse(200, {"items": [{"id": "UC1"}]})
+
+    async def fake_sleep(s):
+        slept.append(s)
+
+    monkeypatch.setattr(ycd, "async_get_with_vpn_bypass", fake_get)
+    monkeypatch.setattr(ycd.asyncio, "sleep", fake_sleep)
+    d = YouTubeChannelDiscovery()
+    assert run(d._search_youtube_api("Town", "GA")) == []
+    assert slept == [] and [c for c in calls if c[0] == "search"] == [("search", "k0")], "'per day' means spent: no wait, no retry"
+    assert d.api_search_stopped
+    stats = run(d._channel_stats(["UC1"], "stats"))
+    assert "UC1" in stats, "channels.list still works on the same key"
+    # the shared whole-key state is untouched: another process still gets the key
+    assert yk.youtube_api_key() == "k0"
+    assert not (tmp_path / "state.json").exists()
+
+
+def test_search_allowance_is_per_key(monkeypatch):
+    monkeypatch.setenv(yk.KEY_ENV, "k0")
+    monkeypatch.setenv(f"{yk.KEY_ENV}_2", "k2")
+    keys: list[str] = []
+
+    async def fake_get(client, url, params=None, **kw):
+        keys.append(params["key"])
+        return FakeResponse(429, SEARCH_PER_DAY) if params["key"] == "k0" else FakeResponse(200, {"items": []})
+
+    monkeypatch.setattr(ycd, "async_get_with_vpn_bypass", fake_get)
+    d = YouTubeChannelDiscovery()
+    run(d._search_youtube_api("A", "GA"))
+    run(d._search_youtube_api("B", "GA"))
+    assert keys == ["k0", "k2", "k2"], "k0 is not asked to search again today"
+    assert d.key_pool.current() == "k0", "k0 is still in the general pool"
+
+
+def test_retry_after_longer_than_the_cap_goes_to_the_next_key(monkeypatch):
+    monkeypatch.setenv(yk.KEY_ENV, "k0")
+    monkeypatch.setenv(f"{yk.KEY_ENV}_2", "k2")
+    keys: list[str] = []
+    slept: list[float] = []
+
+    async def fake_get(client, url, params=None, **kw):
+        keys.append(params["key"])
+        if params["key"] == "k0":
+            r = FakeResponse(429, {"error": {"code": 429, "message": "slow down"}})
+            r.headers["retry-after"] = "90"
+            return r
+        return FakeResponse(200, {"items": []})
+
+    async def fake_sleep(s):
+        slept.append(s)
+
+    monkeypatch.setattr(ycd, "async_get_with_vpn_bypass", fake_get)
+    monkeypatch.setattr(ycd.asyncio, "sleep", fake_sleep)
+    d = YouTubeChannelDiscovery()
+    run(d._search_youtube_api("A", "GA"))
+    assert keys == ["k0", "k2"] and slept == []
+
+
+# -- R2: a cancelled caller must not strand the shared route check ----------------------------------------------
+def test_cancelling_the_first_caller_does_not_hang_later_dead_hosts(monkeypatch):
+    Net(monkeypatch, lambda: httpx.ConnectTimeout("t"))
+    import threading
+
+    gate = threading.Event()
+    state = {"first": True}
+
+    def check():
+        if state["first"]:
+            state["first"] = False
+            gate.wait(2)
+        return True
+
+    monkeypatch.setattr(dh, "route_is_healthy", check)
+
+    async def go():
+        first = asyncio.ensure_future(dh.async_get_town_site(None, "https://www.a.gov/"))
+        await asyncio.sleep(0.1)
+        second = asyncio.ensure_future(dh.async_get_town_site(None, "https://www.b.gov/"))
+        await asyncio.sleep(0.1)
+        first.cancel()
+        await asyncio.sleep(0.05)
+        gate.set()
+        results = await asyncio.wait_for(asyncio.gather(second, return_exceptions=True), 3)
+        third = await asyncio.wait_for(
+            asyncio.gather(dh.async_get_town_site(None, "https://www.c.gov/"), return_exceptions=True), 3
+        )
+        return results, third
+
+    results, third = run(go())
+    assert isinstance(results[0], httpx.ConnectTimeout) and isinstance(third[0], httpx.ConnectTimeout)
+    assert dh.host_is_dead("https://www.b.gov/"), "the check finished for the caller that stayed"
+    assert dh._inflight is None or dh._inflight.done()
