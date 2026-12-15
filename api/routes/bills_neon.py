@@ -774,7 +774,9 @@ async def fetch_bill_row(conn: Any, sql_template: str, params: tuple) -> Any:
         try:
             return await conn.fetchrow(sql_template.replace("__TABLE__", table), *params)
         except asyncpg.exceptions.UndefinedTableError as e:
-            logger.warning("bill page: {} not available ({}); trying the next table", table, e)
+            if f'"{table}"' not in str(e):
+                raise  # another relation is missing (jurisdictions): not a reason to try the slim table
+            logger.warning("bill page: {} not available; trying the next table", table)
             last = e
     assert last is not None
     raise last

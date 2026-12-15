@@ -112,6 +112,17 @@ def test_state_and_number_lookup_also_falls_back(monkeypatch) -> None:
     assert "b.state_code = $1 AND b.identifier = $2" in conn.sql[1]
 
 
+def test_a_missing_jurisdictions_table_does_not_trigger_the_fallback(monkeypatch) -> None:
+    class _NoJurisdictions(_Conn):
+        async def fetchrow(self, sql: str, *params: Any):
+            self.sql.append(sql)
+            raise asyncpg.exceptions.UndefinedTableError('relation "jurisdictions" does not exist')
+
+    conn = _NoJurisdictions({"bills", "bill_serving"}, _bill())
+    assert _get(monkeypatch, conn).status_code == 500
+    assert len(conn.sql) == 1
+
+
 def test_neither_table_still_errors(monkeypatch) -> None:
     r = _get(monkeypatch, _Conn(set(), _bill()))
     assert r.status_code == 500
