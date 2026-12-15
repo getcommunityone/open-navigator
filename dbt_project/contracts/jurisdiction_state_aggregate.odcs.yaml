@@ -139,7 +139,7 @@ schema:
     name: events_count
     logicalType: integer
     physicalType: integer
-    description: Number of meetings/events in the geography.
+    description: Number of recorded meetings with a transcript (from event_documents where document_type = 'transcript',
     required: true
     quality:
     - type: library
@@ -151,7 +151,7 @@ schema:
     name: bills_count
     logicalType: integer
     physicalType: integer
-    description: Number of legislative bills (populated at national/state level; 0 at county/city).
+    description: Number of OpenStates legislative bills (from gold.bills,
     required: true
     quality:
     - type: library
@@ -222,6 +222,42 @@ schema:
     logicalType: object
     physicalType: jsonb
     description: JSONB array of trending causes for the geography (last-90-day decisions). NULL at county level.
+  - id: legislation_by_type
+    name: legislation_by_type
+    logicalType: object
+    physicalType: jsonb
+    description: JSONB object mapping legislative_item kind (state_bill, state_resolution, ballot_measure, local_ordinance, local_resolution) to integer count (#3404). Kinds with 0 rows are omitted.
+    required: true
+    quality:
+    - type: library
+      metric: nullValues
+      mustBe: 0
+      dimension: completeness
+      severity: error
+  - id: organizations_by_type
+    name: organizations_by_type
+    logicalType: object
+    physicalType: jsonb
+    description: JSONB object mapping mdm_organization org_type (seen in 2024 or later) to integer count (#3404). Kinds with 0 rows are omitted.
+    required: true
+    quality:
+    - type: library
+      metric: nullValues
+      mustBe: 0
+      dimension: completeness
+      severity: error
+  - id: events_by_kind
+    name: events_by_kind
+    logicalType: object
+    physicalType: jsonb
+    description: JSONB object mapping event kind (meetings_with_transcript, meetings_read_in_full, votes_recorded, organization_events, public_venue_events) to integer count (#3404). Kinds with 0 rows are omitted.
+    required: true
+    quality:
+    - type: library
+      metric: nullValues
+      mustBe: 0
+      dimension: completeness
+      severity: error
   - id: last_updated
     name: last_updated
     logicalType: timestamp
