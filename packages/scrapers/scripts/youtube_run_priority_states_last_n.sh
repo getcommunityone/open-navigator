@@ -244,6 +244,22 @@ runs = fetch_batch_plan_jurisdictions(
 if not runs:
     sys.exit(f"No jurisdictions with YouTube bronze for states: {', '.join(states)}")
 
+# #2749: leave out places with no channel from any catalog source (scraped row, verified, registry or stored
+# videos), and say how many, so the run doesn't spend a catalog call on them.
+import psycopg2
+from psycopg2.extras import RealDictCursor
+from scrapers.youtube.catalog_channels import places_with_any_channel
+
+with psycopg2.connect(url) as conn, conn.cursor(cursor_factory=RealDictCursor) as cur:
+    with_channel = places_with_any_channel(cur, [j.jurisdiction_id for j in runs])
+no_channel = [j for j in runs if j.jurisdiction_id not in with_channel]
+print(
+    f"catalog: {len(runs) - len(no_channel)} place(s) with a channel; {len(no_channel)} with no channel from any "
+    "source, left out" + (f" (e.g. {', '.join(j.jurisdiction_id for j in no_channel[:5])})" if no_channel else ""),
+    file=sys.stderr,
+)
+runs = [j for j in runs if j.jurisdiction_id in with_channel]
+
 for j in runs:
     jtype = (j.jurisdiction_type or "").strip() or "unknown"
     print(f"{j.state_code}\t{j.jurisdiction_id}\t{j.jurisdiction_name}\t{jtype}")
