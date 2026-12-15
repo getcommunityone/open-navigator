@@ -1,0 +1,30 @@
+import { readFileSync } from 'node:fs'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it } from 'vitest'
+import ProgressPips from './ProgressPips'
+
+describe('story navigation names (#1678)', () => {
+  it('prints each screen name on the wide-screen progress segments', () => {
+    const html = renderToStaticMarkup(
+      <ProgressPips count={3} active={1} labels={['Overview', 'Coming up', 'Who spoke up']} onJump={() => {}} />,
+    )
+    expect(html).toContain('stance-pip-name')
+    expect(html).toContain('Overview')
+    expect(html).toContain('Coming up')
+    expect(html).toContain('Who spoke up')
+    expect(html).toContain('aria-label="2 of 3: Coming up"')
+  })
+
+  const css = readFileSync(new URL('../../styles/stance.css', import.meta.url), 'utf8')
+
+  it('shows a scrollbar on a pinned story column and leaves room under the fixed Next', () => {
+    expect(css).toContain('scrollbar-width: thin')
+    expect(css).toMatch(/\.stance-game\[data-mode='pinned'\] \.stance-act \{[^}]*padding: 16px 48px 88px 28px/s)
+    expect(css).toContain('.stance-more-below')
+  })
+
+  it('does not repeat the screen name in the bar and the box on a wide screen', () => {
+    expect(css).toContain('.stance-story .stance-top:has(.stance-pips.is-jump) .stance-counter { display: none; }')
+    expect(css).toContain('.stance-story .stance-card-title { display: none; }')
+  })
+})
