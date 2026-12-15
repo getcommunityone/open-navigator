@@ -24,7 +24,7 @@ sidebar_label: Topic outcome counts
 | `official_action` | raw outcome (`advanced`, `approved`, `blocked`, `denied`, `moratorium`, `tabled_or_deferred`, …) | `data_center_meeting_lean` / `topic_meeting_lean` excluding `excluded_no_item` |
 | `bills` | bill `status` (`enacted`, `passed_chamber`, `pending`, `failed`, …) | `topic_legislation_bill` |
 | `links` | `meetings`, `bills`, `method:<match_method>` | `meeting_bill_link` joined to `topic_legislation_bill` (same state for state rows) |
-| `upcoming` | `upcoming`, `pending_bills`, `covered` | `topic_upcoming` (`item_date >= current_date`), pending bills from `topic_legislation_bill`, and national `covered = 1` when `topic_upcoming` has any row for the topic (#2633) |
+| `upcoming` | `upcoming`, `pending_bills`, `covered` | `topic_upcoming` (`item_date >= current_date`), pending bills from `topic_legislation_bill`, and national `covered = 1` for every curated topic, which `topic_upcoming`'s build always covers, or any topic with a row in it (#2633, #2672). A curated topic with nothing upcoming reads as a true 0, not "not tracked yet" |
 
 ## API query path and example-query optimizations
 
