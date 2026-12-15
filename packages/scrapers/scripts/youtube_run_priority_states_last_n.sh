@@ -496,6 +496,24 @@ analyze_one() {
   if [[ -e "$ANALYZE_BILLING_STOP_FILE" ]]; then
     return 0
   fi
+  # Spending budget (#3031): no paid call unless it fits the daily and monthly limits. LLM_DAILY_BUDGET_USD
+  # defaults to 0, so a launch with no budget set calls no paid model. A dry run makes no paid call and skips it.
+  if [[ -z "${DRY_RUN:-}" ]]; then
+    local budget_model="${GEMINI_FLASH_LITE_MODEL:-gemini-2.5-flash-lite}"
+    if [[ "$tier" == "light" && -n "${LIGHT_MODEL-claude-haiku-5-5}" ]]; then
+      budget_model="${LIGHT_MODEL-claude-haiku-5-5}"
+    fi
+    local budget_out="" budget_ec=0
+    budget_out="$("$PYTHON" -m llm.usage.budget --model "$budget_model" 2>/dev/null)" || budget_ec=$?
+    if (( budget_ec != 0 )); then
+      # Exit 3 = over budget; anything else (the check itself broke) also stops: no proof, no paid call.
+      if ( set -o noclobber; : > "$ANALYZE_BILLING_STOP_FILE" ) 2>/dev/null; then
+        echo "STOP: budget: ${budget_out%%$'\n'*} ($budget_model, exit $budget_ec); skipping the remaining jurisdictions" >&2
+        [[ -n "$budget_out" ]] && printf '%s\n' "$budget_out" | sed -n '2,$p' >&2
+      fi
+      return 0
+    fi
+  fi
   local ec=0
   "$PYTHON" -m llm.gemini.meeting_transcript_policy "${ana_args[@]}" || ec=$?
   if (( ec != 0 )); then
