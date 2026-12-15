@@ -21,7 +21,11 @@ The two Leaflet maps and five matrix plots now use ChartFrame. The existing inte
 - Commits:
   - 616ac5d fix(web): explain Leaflet maps and matrix plots with titles and keys
   - 69828ff chore(web): sync main before opening the map and matrix change
-- Range reviewed: `8075c76..69828ff`
+- Range reviewed: `8075c76..f507bf8`
+
+## Follow-up review
+
+CodeQL flagged the tag removal expression in the test helper on `69b73f8`. The test only reads static React output. It now collects text between tags and never rewrites HTML. All 19 chart tests and TypeScript passed again. All four scans remain clear. The production build passed 14 fixture-backed Playwright checks at 412 and 1440 pixels. The documentation build passed. The new head needs fresh CI.
 
 ## CI Status
 
