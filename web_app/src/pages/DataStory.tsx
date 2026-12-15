@@ -34,7 +34,7 @@ import { useTopicUpcoming } from '../hooks/useTopicUpcoming'
 import { upcomingHeadline } from '../utils/topicUpcoming'
 import OutcomesChain from '../components/stance/OutcomesChain'
 import { useTopicOutcomes } from '../hooks/useTopicOutcomes'
-import { outcomesHeadline } from '../utils/topicOutcomes'
+import { outcomesHeadline, type ChainMeetings } from '../utils/topicOutcomes'
 import { StoryBottomBar } from '../components/stance/StoryProgress'
 import StoryClose from '../components/stance/StoryClose'
 import { useBoxFlight } from '../components/stance/BoxFlightProvider'
@@ -191,6 +191,18 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
   const nonprofitsQ = useTopicOrganizations(storyId, stateCode, city)
   // What happened next (#1314), for the chain screen's headline; the panel reads the same cache entry.
   const outcomesQ = useTopicOutcomes(storyId, stateCode, city)
+  // #2644: the chain's Meetings figure is the caption facts' count (the map's), never the wider mention set
+  // the outcomes response uses for data centers. While the facts load, the chain does not draw that figure.
+  const chainMeetings: ChainMeetings | undefined = captionQ.isPending
+    ? undefined
+    : captionQ.isError
+      ? { status: 'error' }
+      : { status: 'ready', count: captionQ.data?.meetings ?? null }
+  const chainHeadline = (topic: string, placeLabel: string) => {
+    if (outcomesQ.isPending || captionQ.isPending) return 'Loading what happened next…'
+    if (outcomesQ.isError) return 'What happened next could not be loaded right now.'
+    return outcomesHeadline(outcomesQ.data, topic, placeLabel, chainMeetings)
+  }
   // Data centers over time (#1348): sites narrow by state only, so a city's story reads its state (the label says so).
   const timelineQ = useQuery({
     queryKey: ['data-centers', 'sites-timeline', stateCode ?? ''],
@@ -335,7 +347,7 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
     let heading: string | undefined = t && !t.empty && !t.failed ? t.headline : undefined
     let context: string | undefined = t && !t.empty && !t.failed ? t.context : undefined
     // The three data screens write their own headline from their own request, as the screen draws it.
-    if (cur?.kind === 'outcomes') [heading, context] = [outcomesQ.data ? outcomesHeadline(outcomesQ.data, topic, storyScopeLabel(scope)) : undefined, undefined]
+    if (cur?.kind === 'outcomes') [heading, context] = [outcomesQ.isPending || captionQ.isPending || outcomesQ.isError ? undefined : chainHeadline(topic, storyScopeLabel(scope)), undefined]
     if (cur?.kind === 'nonprofits') [heading, context] = [nonprofitsQ.data ? nonprofitsHeadline(nonprofitsQ.data, topic, storyScopeLabel(scope)) : undefined, undefined]
     if (cur?.kind === 'upcoming') [heading, context] = [upcomingQ.data ? upcomingHeadline(upcomingQ.data, topic, storyScopeLabel(scope)) : undefined, undefined]
     const own = cur && ['question', 'verdict'].includes(cur.kind) ? {} : screenShareParts({ overview: !cur || cur.kind === 'overview', heading, context })
@@ -679,18 +691,12 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
             const panel = (deps: readonly unknown[], render: () => ReactNode) => <MemoPanel key={s.id} deps={[...base, ...deps]} render={render} />
             if (s.kind === 'question') return panel(voteDeps, () => <QuestionScreen {...common} vote={vote} />)
             if (s.kind === 'outcomes') {
-              return panel([outcomesQ.isPending, outcomesQ.isError, outcomesQ.data, story.topic, label, storyId, stateCode, city], () => (
+              return panel([outcomesQ.isPending, outcomesQ.isError, outcomesQ.data, captionQ.isPending, captionQ.isError, captionQ.data?.meetings, story.topic, label, storyId, stateCode, city], () => (
                 <StoryScreenFrame
                   id={s.id}
                   index={i}
                   eyebrow={s.eyebrow}
-                  headline={
-                    outcomesQ.isPending
-                      ? 'Loading what happened next…'
-                      : outcomesQ.isError
-                        ? 'What happened next could not be loaded right now.'
-                        : outcomesHeadline(outcomesQ.data, story.topic, label)
-                  }
+                  headline={chainHeadline(story.topic, label)}
                   context="From the meetings where it came up to what the public said, what local bodies did, the state bills and what is next. Tap a step to see its records."
                   nextLabel={common.nextLabel}
                   onNext={common.onNext}
@@ -705,6 +711,8 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
                       actionWords={{ advanced: 'Approved', blocked: 'Denied' }}
                       dataCenterStory
                       onOpenScreen={openScreenStable}
+                      meetingsPending={captionQ.isPending}
+                      countedMeetings={chainMeetings}
                     />
                   }
                 />
