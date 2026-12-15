@@ -15,6 +15,17 @@ WORKDIR /app
 COPY requirements-cpu.txt .
 RUN pip install --no-cache-dir -r requirements-cpu.txt
 
+# The product version (#3594, #3597, web_docs/docs/development/release-process.md). Pass the deployed tag's
+# `git describe --tags --always` and short sha as build args; a build without them reports "dev" and no commit.
+#   docker build -f Dockerfile.app --build-arg APP_VERSION="$(git describe --tags --always)" \
+#     --build-arg APP_COMMIT="$(git rev-parse --short HEAD)" .
+ARG APP_VERSION=dev
+ARG APP_COMMIT=
+ENV APP_VERSION=${APP_VERSION} \
+    APP_COMMIT=${APP_COMMIT} \
+    VITE_APP_VERSION=${APP_VERSION} \
+    VITE_APP_COMMIT=${APP_COMMIT}
+
 # Copy frontend and build
 COPY web_app/ ./web_app/
 WORKDIR /app/web_app

@@ -268,7 +268,7 @@ export default function SiteFooter() {
                 target="_blank"
                 rel="noopener noreferrer"
                 data-testid="footer-release"
-                title="What changed in this release"
+                title={RELEASE.title}
                 style={{ color: 'inherit', textDecoration: 'underline' }}
               >
                 {RELEASE.label}

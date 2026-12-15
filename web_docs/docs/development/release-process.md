@@ -25,7 +25,8 @@ This page is the decision. Simple first: the least ceremony that gives a clear v
 
 - **The git tag is the single source of truth.** No VERSION file and no bump commits. The deploy reads the version
   from the tag it ships (`git describe --tags --always`) and bakes it into the build as `APP_VERSION` and `APP_COMMIT`
-  (`deploy-huggingface.sh` writes them into the Space's `Dockerfile` ARG lines). A build that isn't from a tag shows
+  (`deploy-huggingface.sh` writes them into the Space's `Dockerfile` ARG lines; `Dockerfile.app` takes them as
+  `--build-arg APP_VERSION=... --build-arg APP_COMMIT=...`). A build that isn't from a tag shows
   what it is (`v1.0.0-12-gabc1234`). A local run shows `dev`. No made-up number.
 - **Where you can see it:**
   - `GET /api/version` returns `{"version": "v1.0.0", "commit": "abc1234", "data_version": "..."}`
@@ -33,7 +34,8 @@ This page is the decision. Simple first: the least ceremony that gives a clear v
     or `null` when it can't be read.
   - `/health` and `/api/health` report the same version.
   - The site footer shows a small `v1.0.0` linking to its GitHub Release (`web_app/src/components/releaseVersion.ts`).
-    It shows nothing for `dev`, an untagged build, or no value.
+    A release candidate (`v1.0.0-rc.3`) links to this page instead, because its GitHub pre-release may not be
+    published. It shows nothing for `dev`, an untagged build, or no value.
 
 ## Tags and release notes: a small release command, not release-please
 
@@ -49,15 +51,21 @@ We use `python -m hosting.release` (`packages/hosting/src/hosting/release.py`). 
 - **The small command** reuses what we already have: squash merges give one Conventional Commit per PR on main, so
   notes are a grouped `git log` between two tags. No new service.
 
+Each command runs as `python -m hosting.release <command>`; `--help` on any of them shows these options.
+
 | Command | What it does |
 |---|---|
-| `status` | Last tag, commits since it by type, and the deployed version read from `/api/version` |
-| `notes vX.Y.Z [--since TAG] [--highlights FILE]` | Prints the release notes as markdown |
-| `tag vX.Y.Z[-rc.N] [--apply]` | Refuses a dirty tree, a commit not on `main` or `release/*`, or red required CI on HEAD; then tags and pushes |
-| `patch vX.Y.Z --pr N [--pr N] --issue N [--apply]` | Cherry-picks merged fixes onto `release/vX.Y` and opens the patch PR |
-| `publish vX.Y.Z [--highlights FILE] [--apply]` | Creates the GitHub Release (a pre-release for an rc tag) |
+| `status [--api-url URL]` | Last tag, commits since it by type, and the deployed version read from `/api/version` |
+| `notes vX.Y.Z [--since TAG] [--to REF] [--highlights FILE] [--api-url URL]` | Prints the release notes as markdown |
+| `tag vX.Y.Z[-rc.N] [--ref REF] [--apply]` | Tags `REF` (default `HEAD`) and pushes the tag. Refuses an existing tag, an rc that comes too late, a dirty tree (for `HEAD`), red required CI, or a commit off the branch the tag belongs on (below) |
+| `freeze vX.Y.0-rc.N [--commit REF] [--apply]` | The freeze: tags a green main commit (default `origin/main`) as the release candidate and cuts `release/vX.Y` from it, in one push |
+| `patch TAG --pr N [--pr N] --issue N [--apply]` | Cherry-picks fixes already merged to main onto `release/vX.Y` and opens the PR into it. `TAG` is the next rc (`v1.0.0-rc.4`) or the final (`v1.0.0`) after a freeze, or a patch release (`v1.0.1`) after launch |
+| `publish vX.Y.Z[-rc.N] [--since TAG] [--highlights FILE] [--api-url URL] [--apply]` | Creates the GitHub Release (a pre-release for an rc tag) |
 
 Every command that changes something is a dry run unless `--apply` is given.
+
+**Which branch a tag belongs on.** `vX.Y.0` and its release candidates go on main until `freeze` cuts `release/vX.Y`.
+From then on they go on `release/vX.Y`, and so does every patch `vX.Y.Z` with Z above 0. `tag` refuses anything else.
 
 **What goes in the notes**
 - **Highlights:** 3-5 plain-language lines the release captain writes, the way a neighbour would say it.
@@ -74,18 +82,31 @@ GitHub Releases are the changelog. [Release history](release-history.md) points 
 ## Branches: main stays open, release branches only for releases
 
 - Work keeps merging to main as it does today. A freeze never stops main.
-- **Minor or major release:** tag a main commit that is green on CI. If that commit needs fixes before it ships, cut
-  `release/vX.Y` from the tag first.
+- **Minor or major release, no fixes needed:** tag a main commit that is green on CI
+  (`python -m hosting.release tag v1.1.0 --ref <sha> --apply`).
+- **Minor or major release with a freeze** (v1.0.0 does this):
+  1. `python -m hosting.release freeze v1.0.0-rc.3 --commit <sha> --apply` tags the green main commit `v1.0.0-rc.3`
+     and cuts `release/v1.0` from it. Without `--commit` it freezes `origin/main`.
+  2. A blocker found after the freeze is fixed on main first, as an ordinary `fix(...)` PR. Then
+     `python -m hosting.release patch v1.0.0-rc.4 --pr <n> [--pr <n>] --issue <n> --apply` cherry-picks it onto
+     `release/v1.0` and opens the PR (the steps under Patch below).
+  3. Once that PR merges, `python -m hosting.release tag v1.0.0-rc.4 --ref origin/release/v1.0 --apply` tags the
+     release branch, and the new candidate is deployed and checked.
+  4. The release itself: `python -m hosting.release tag v1.0.0 --ref origin/release/v1.0 --apply`.
 - **Patch:** used only when production needs a fix before the next sprint release. Otherwise the fix waits for the
   next minor. The steps:
   1. The fix merges to main as an ordinary `fix(...)` PR. Main always gets it first.
   2. `python -m hosting.release patch v1.0.1 --pr <n> [--pr <n>] --issue <n> --apply` does the rest:
-     - It cuts `release/v1.0` from the latest `v1.0.x` tag if that branch doesn't exist.
+     - It cuts `release/v1.0` from the latest `v1.0.x` tag if that branch doesn't exist. It never cuts a branch for a
+       release candidate: `freeze` does that.
+     - It refuses a PR that is not merged into main, or one already on the release branch.
      - It cherry-picks those PRs' squash commits with `git cherry-pick -x`, in the order they landed on main.
-     - It opens a PR from `chore/<issue>-release-v1-0-1` into `release/v1.0`, with Refs to the release issue.
+     - It opens a PR from `chore/<issue>-release-v1-0-1` into `release/v1.0` (for an rc,
+       `chore/<issue>-release-v1-0-0-rc-4`), with Refs to the release issue.
   3. CI must pass on that PR (`ci-build-test.yml` runs on `release/**`). Then rebase-merge it
      (`gh pr merge <n> --rebase`), so each cherry-pick keeps its own commit.
-  4. Tag `v1.0.1` on `release/v1.0`, deploy that tag (owner yes), and publish.
+  4. `python -m hosting.release tag v1.0.1 --ref origin/release/v1.0 --apply`, deploy that tag (owner yes), and
+     publish.
 - `release/*` branches are protected: no force-push, no deletion, and the required CI checks must pass. Turning that
   on in GitHub settings waits for the owner.
 - **Rollback:** redeploy the previous tag (`deploy-huggingface.sh --ref v1.0.0`). For the data, follow
@@ -115,26 +136,35 @@ GitHub Releases are the changelog. [Release history](release-history.md) points 
   subtask gets the patch version where Jira allows that.
 - **No Release row in the issue or PR Attributes table.** The story already carries it, and a hand-copied row goes
   stale when a story moves sprint.
-- **tracker_sync keeps all this in step** (agile-navigator `scripts/tracker_sync.py`, added in its own pull request).
-  `tracker_sync.py releases --apply` creates the planned versions and sets epic and story fix versions from the
-  sprints. `tracker_sync.py release vX.Y.Z --released --apply` marks a version released and links its GitHub Release.
+- **tracker_sync keeps all this in step** (agile-navigator `scripts/tracker_sync.py`, run from that checkout as
+  `Backend/venv/bin/python scripts/tracker_sync.py ...`; every command is a dry run without `--apply`):
+  - `tracker_sync.py release --version v1.0.0 --date 2027-01-01 --start 2026-10-01 --description "Launch: Data Stories and My Places" --epics SCRUM-68,SCRUM-69 --apply`
+    creates a version if it's missing and adds it to the listed epics (agile-navigator #29; v1.0.0 exists already,
+    on SCRUM-68..75).
+  - `tracker_sync.py releases --apply` creates the sprint versions (`v1.1.0`..`v1.6.0` from the 2027-Q1 sprints) and
+    sets epic and story fix versions from the sprints (agile-navigator #33).
+  - `tracker_sync.py release --version vX.Y.Z --released --github-url <GitHub Release URL> --apply` marks a version
+    released and links its GitHub Release (agile-navigator #33).
 
 ## Release checklist
 
 These steps wait for the owner's yes: every deploy, every data copy, and publishing the GitHub Release and the Jira
 release for v1.0.0. After launch, one yes per release covers its deploy and its publish.
 
-1. **Freeze:** pick a green main commit, tag it `vX.Y.Z-rc.N` (`python -m hosting.release tag vX.Y.Z-rc.N --apply`),
-   cut `release/vX.Y`, and run the smoke test on the release candidate.
-2. **Fixes after the freeze:** use the patch command (cherry-pick, then a new rc tag).
+1. **Freeze:** pick a green main commit and run `python -m hosting.release freeze vX.Y.0-rc.N --commit <sha> --apply`.
+   It tags the commit and cuts `release/vX.Y` from it. Deploy the candidate (owner yes) and run the smoke test.
+2. **Fixes after the freeze:** each fix merges to main first. Then
+   `python -m hosting.release patch vX.Y.0-rc.<N+1> --pr <n> --issue <n> --apply`, rebase-merge the PR it opens
+   into `release/vX.Y`, and tag it with
+   `python -m hosting.release tag vX.Y.0-rc.<N+1> --ref origin/release/vX.Y --apply`.
 3. **Backup** (major releases, or a schema change): check free space on C: first, then run
    `make backup VERSION=vX.Y.Z`.
 4. **Data copy** (owner yes): copy to Lakebase, then restart the site (#3551).
-5. **Tag and deploy** (owner yes): tag `vX.Y.Z` on the commit being deployed, then run
-   `deploy-huggingface.sh --ref vX.Y.Z`.
+5. **Tag and deploy** (owner yes): `python -m hosting.release tag vX.Y.Z --ref origin/release/vX.Y --apply` (no
+   freeze: `--ref <main sha>`), then run `deploy-huggingface.sh --ref vX.Y.Z`.
 6. **Verify:** `/api/version` shows `vX.Y.Z` and the commit, the footer shows the version, and the smoke test passes.
 7. **Publish** (owner yes for v1.0.0): `python -m hosting.release publish vX.Y.Z --apply` creates the GitHub Release,
-   then run `tracker_sync.py release vX.Y.Z --released --apply`.
+   then run `tracker_sync.py release --version vX.Y.Z --released --github-url https://github.com/getcommunityone/open-navigator/releases/tag/vX.Y.Z --apply`.
 8. **Close** the `chore(release): vX.Y.Z` issue.
 
 ### v1.0.0 dates, matched to the launch plan
@@ -144,8 +174,36 @@ release for v1.0.0. After launch, one yes per release covers its deploy and its 
 | Dec 15-17 | Releases on in Jira, versions and fix versions set; #3594 merged, so practice 1 deploys the version code |
 | Dec 18 | Practice 1: tag `v1.0.0-rc.1`, data copy, deploy, check that `/api/version` reads rc.1 |
 | Dec 23 | Practice 2: `v1.0.0-rc.2`, then undo it: redeploy rc.1, check `/api/version` flips back, and roll back the data |
-| Dec 28 | Freeze: `v1.0.0-rc.3` on main, cut `release/v1.0`; launch blockers only, by cherry-pick |
-| Dec 29 | Real deploy: tag `v1.0.0` on `release/v1.0`, back up, copy data, deploy, verify |
+| Dec 28 | Freeze: `freeze v1.0.0-rc.3` on main cuts `release/v1.0`; launch blockers only, by `patch v1.0.0-rc.4` and so on |
+| Dec 29 | Real deploy: `tag v1.0.0 --ref origin/release/v1.0`, back up, copy data, deploy, verify |
+
+### Freeze day, command by command
+
+From a clean checkout of open-navigator. Each command first runs without `--apply` (a dry run that says what it
+would do); add `--apply` once the output is right.
+
+```bash
+git fetch origin --tags
+python -m hosting.release status
+# 1. Freeze the green main commit: tags v1.0.0-rc.3 and cuts release/v1.0 from it, in one push.
+python -m hosting.release freeze v1.0.0-rc.3 --commit <green main sha>
+python -m hosting.release freeze v1.0.0-rc.3 --commit <green main sha> --apply
+# 2. Deploy the candidate (owner yes) and smoke-test it; /api/version reads v1.0.0-rc.3.
+packages/hosting/scripts/huggingface/deploy-huggingface.sh --ref v1.0.0-rc.3
+# 3. For each launch blocker: fix it on main first, then carry it over as the next candidate.
+python -m hosting.release patch v1.0.0-rc.4 --pr <fix PR> --issue <release issue> --apply
+gh pr merge <patch PR> --rebase        # once its CI is green
+python -m hosting.release tag v1.0.0-rc.4 --ref origin/release/v1.0 --apply
+packages/hosting/scripts/huggingface/deploy-huggingface.sh --ref v1.0.0-rc.4
+# 4. Dec 29, the real release (owner yes): tag the release branch and deploy that tag.
+python -m hosting.release tag v1.0.0 --ref origin/release/v1.0 --apply
+packages/hosting/scripts/huggingface/deploy-huggingface.sh --ref v1.0.0
+# 5. Jan 1 (owner yes): the GitHub Release, then the Jira release.
+python -m hosting.release publish v1.0.0 --since <first commit of 2026-Q4> --highlights highlights.md --apply
+```
+
+Then, from the agile-navigator checkout:
+`Backend/venv/bin/python scripts/tracker_sync.py release --version v1.0.0 --released --github-url https://github.com/getcommunityone/open-navigator/releases/tag/v1.0.0 --apply`.
 | Jan 1 | Launch: publish the GitHub Release v1.0.0 and mark Jira v1.0.0 released |
 
 ## For the owner to decide
