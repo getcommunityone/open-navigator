@@ -36,3 +36,6 @@ None.
 
 ## Nits
 - The two-hour default `DTEND` is a design choice; the page labels it as an estimate, which the owner may prefer to drop.
+
+## Update (2026-12-15)
+The owner answered both open questions in the coordinator session: the event sink is the recommended endpoint, and the funnel chart is a mirror in agile-navigator. Both choices are now written on the page as dated decision lines. No other change, and the verdict stands.

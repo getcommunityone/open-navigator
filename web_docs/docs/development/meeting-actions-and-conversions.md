@@ -99,6 +99,9 @@ counts therefore also go to a first-party, identity-free endpoint:
 The owner decides the exact sink when this page is merged. The endpoint above is the recommendation, because it keeps
 the rule "events carry no identity" in one validated place.
 
+**Decision (owner, 2026-12-15):** the sink is the endpoint above, `POST /api/conversion-events` writing to
+`bronze.bronze_conversion_event`, with no identity.
+
 ## The funnel
 
 visit → meeting or topic viewed → action `opened` → action completed (`letter.copied` or `letter.mailto_opened`,
@@ -120,6 +123,9 @@ places the chart on "the admin analytics page". Admin pages now belong in agile-
 this warehouse, and today's `/analytics` page here is public. The choice is a route under `/admin` here, under the
 #3473 exception (it reads `open_navigator`), or a mirror of the mart that agile-navigator can read.
 
+**Decision (owner, 2026-12-15):** mirror. `conversion_event_daily` is mirrored to a table agile-navigator can read,
+and the funnel chart is an admin page in agile-navigator (#3248), not a route under `/admin` here.
+
 ## Privacy rules these features keep
 
 - Officials are contacted only by the person, at official addresses. The server never sends, calls or submits for
@@ -140,4 +146,4 @@ Each step is its own pull request under #2297 (`Refs #2297`). The last one close
 3. `POST /api/conversion-events`, `bronze_conversion_event`, and the no-identity test.
 4. The three MCP tools, with the official-contacts-only test.
 5. Write, Call and Attend on the meeting page, upcoming-meeting cards and topic stories, sending the events.
-6. `conversion_event_daily` and the funnel chart, once the owner has answered the open question above.
+6. `conversion_event_daily` here, and its mirror plus the funnel page in agile-navigator (decided 2026-12-15, above).
