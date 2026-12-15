@@ -427,6 +427,8 @@ describe('the drilled state colours from its own read (#3408)', () => {
     expect(drilledStateStance({ ...al, sides_comparable: false }, 'AL')).toBeNull()
     expect(drilledStateStance({ ...al, totals: counts({}) }, 'AL')).toBeNull()
     expect(drilledStateStance(undefined, 'AL')).toBeNull()
+    // Read, but nobody took a side: no row, so the map shades the state by its meetings as before.
+    expect(drilledStateStance({ ...al, totals: counts({ meetings_read: 8 }) }, 'AL')).toBeNull()
   })
   it('never takes the national colour for the drilled state, and needs no national read to colour it', () => {
     const own = drilledStateStance(al, 'AL')

@@ -128,7 +128,7 @@ export function readsStance(d: TopicQuestionReadings | null | undefined, subject
 /**
  * #3408: the drilled state's own row of the states' stance, from the state's read alone (its `totals`), so a drilled map
  * picks counties, the state as one shape, or the towns without waiting for the national read. The same colour rule as
- * `readsStance`; null when the read is not this state's, not comparable, or found no meeting read.
+ * `readsStance`; null when the read is not this state's, not comparable, found no meeting read, or found no side.
  */
 export function drilledStateStance(d: TopicQuestionReadings | null | undefined, stateCode: string | null): StateStance | null {
   if (!d || !stateCode || d.state_code !== stateCode) return null
@@ -137,7 +137,9 @@ export function drilledStateStance(d: TopicQuestionReadings | null | undefined, 
   if (r.read <= 0) return null
   const divided = readingDivided(r)
   const fill = divided ? ('neutral' as const) : shownFill(r)
-  const sided = fill != null
+  // Like `readsStance`, a state with no side is no row: the map then shades it by its meetings, as before.
+  if (fill == null) return null
+  const sided = true
   return {
     state_code: stateCode,
     meetings: d.totals.meetings_found ?? 0,

@@ -318,7 +318,9 @@ though the state and county shapes were in the browser a second or two before.
   one shape, or the towns from one read, with no flash from a national colour.
 - **No wait on the national read.** `useQuestionReads` returns `shapeStance` and `shapeLoading` for the drilled map; the
   national squares keep `stance` and `loading`. Under Official votes, Officials vs. public or the people-who-spoke filter
-  the state's row still follows the national paint, so those layers still wait for it.
+  the state's row still follows the national paint, so those layers still wait for it. Which case applies is decided by
+  what the reader asked for (the layer and `?spoke=`), never by whether the national paint has arrived, so no layer
+  draws a Comments colour first and then switches.
 - **`/outcomes` runs its queries side by side.** The fifteen or so step queries are independent, so they run concurrently
   with `asyncio.gather`, each on its own pooled connection, at most `OUTCOMES_CONCURRENCY` (4) at once per request, so
   one request never takes the shared pool of 20. The response is unchanged.

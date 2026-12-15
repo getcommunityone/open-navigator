@@ -206,9 +206,12 @@ export function useQuestionReads({ topic, subject, mapState, sp, setSp }: { topi
   const stance = useMemo(() => (paint ? layerStance(nationalData, paint) : readsStance(nationalData, subject)), [nationalData, subject, paint])
   // #3408: on a drilled state the Comments layer's state colour comes from the state's own read, so the drilled map never
   // waits on (or flashes from) the national read. Votes and divergence keep their national paint for the state's row.
+  // The test is what the reader asked for (the layer and the spoke filter), never `paint`: paint is null until the national
+  // read is in, so testing it would draw a Comments colour first under Official votes and then switch (a flash).
+  const ownStateOnly = Boolean(mapState) && layer === 'public' && !askedSpoke
   const shapeStance = useMemo(
-    () => (mapState && !paint ? withDrilledState(stance, drilledStateStance(stateData, mapState), mapState) : stance),
-    [mapState, paint, stance, stateData],
+    () => (ownStateOnly ? withDrilledState(stance, drilledStateStance(stateData, mapState), mapState) : stance),
+    [ownStateOnly, mapState, stance, stateData],
   )
   // #3179: the same question and colours as the map (a restrict question draws "for" red).
   const sides = useCallback(
@@ -238,7 +241,7 @@ export function useQuestionReads({ topic, subject, mapState, sp, setSp }: { topi
     stance,
     loading,
     shapeStance,
-    shapeLoading: mapState && !paint ? scoped.isLoading || surveyPending : loading,
+    shapeLoading: ownStateOnly ? scoped.isLoading || surveyPending : loading,
     positionReading: { notChecked: false, divergence: null, neutral: 'exclude', question: label, proposition: comparable ? question : null, colourWords: null, sideWords },
     control,
     shape: { data: stateData, subject, sideWords, menu, layer, spoke: askedSpoke, onSpoke },
