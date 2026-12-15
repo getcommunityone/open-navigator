@@ -1,0 +1,24 @@
+{
+  "format_version": "1.2",
+  "terraform_version": "1.9.8",
+  "resource_changes": [
+    {"address": "azurerm_resource_group.services", "mode": "managed", "type": "azurerm_resource_group", "name": "services",
+     "change": {"actions": ["no-op"]}},
+    {"address": "azurerm_log_analytics_workspace.main", "mode": "managed", "type": "azurerm_log_analytics_workspace", "name": "main",
+     "change": {"actions": ["create"]}},
+    {"address": "azurerm_container_registry.main", "mode": "managed", "type": "azurerm_container_registry", "name": "main",
+     "change": {"actions": ["create"]}},
+    {"address": "azurerm_key_vault.main", "mode": "managed", "type": "azurerm_key_vault", "name": "main",
+     "change": {"actions": ["update"]}},
+    {"address": "azurerm_storage_account.data", "mode": "managed", "type": "azurerm_storage_account", "name": "data",
+     "change": {"actions": ["delete", "create"], "replace_paths": [["location"]]},
+     "action_reason": "replace_because_cannot_update"},
+    {"address": "azurerm_email_communication_service_domain.custom", "mode": "managed",
+     "type": "azurerm_email_communication_service_domain", "name": "custom",
+     "change": {"actions": ["delete"]}},
+    {"address": "azurerm_role_assignment.me_blob", "mode": "managed", "type": "azurerm_role_assignment", "name": "me_blob",
+     "change": {"actions": ["create", "delete"]}},
+    {"address": "data.azurerm_client_config.current", "mode": "data", "type": "azurerm_client_config", "name": "current",
+     "change": {"actions": ["read"]}}
+  ]
+}

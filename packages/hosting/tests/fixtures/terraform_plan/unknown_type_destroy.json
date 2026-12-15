@@ -1,0 +1,7 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {"address": "module.x.azurerm_brand_new_thing.this[\"a|b\"]", "mode": "managed", "type": "azurerm_brand_new_thing",
+     "name": "this", "change": {"actions": ["delete"]}}
+  ]
+}
