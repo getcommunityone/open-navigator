@@ -328,8 +328,9 @@ source no longer has, so the protected table is never rebuilt from scratch.
 
 So the two agree apart from unplaced meetings: for each state and topic, `sum(topic_place_meeting.meetings)` is at most
 the `topic_meeting_year` total. The test `assert_topic_place_meeting_within_topic_meeting_year` checks it for the Tier 1
-topics (`topic_question`). `pass2_only` in `topic_place_reading` still asks `topic_transcript_link` whether the keyword
-linker found a meeting; for curated topics that is the same set `int_transcript_keyword_topic` holds.
+topics (`topic_question`). `pass2_only` in `topic_place_reading` (the read meetings only Pass 2 found, added to
+`meetings_discussed`) now leaves out the meetings `int_topic_meeting_key` holds, matched on video or `meeting_key`, so
+no meeting counts in both terms.
 
 ## Which topic a question belongs to (#3077)
 

@@ -13,7 +13,7 @@
     TOPIC (#3157): a read meeting that topic_transcript_link ties to the topic, or whose Pass 2 reading found a side or
     a vote on the topic (so a meeting the keyword linker missed but Pass 2 found still counts). It is not every meeting
     read at the government. meetings_discussed is the meetings found on the topic there: topic_place_meeting.meetings
-    plus the read meetings only Pass 2 found, and never less than meetings_read, so read <= found on every row (a dbt
+    plus the read meetings only Pass 2 found (not in int_topic_meeting_key, #3716), and never less than meetings_read, so read <= found on every row (a dbt
     test); recorded_meetings is every recorded meeting at the place (recorded_meeting_year, all years).
     meets_floor = recorded_meetings >= 20 and meetings_discussed >= 3 (CLAUDE.md "Trends Are Shares"). These are counts
     for one load of the reads, not a period, and are never to be compared across places or over time as raw counts.
@@ -286,12 +286,17 @@ read_on_topic as (
     group by 1, 2
 ),
 
--- Pass 2 found these on the topic but the keyword linker did not, so topic_place_meeting does not count them as found.
+-- Pass 2 found these on the topic but topic_place_meeting's source (int_topic_meeting_key, #3716) does not have them,
+-- so topic_place_meeting does not count them as found. Matched on the meeting (meeting_source_map.meeting_key) as well
+-- as the video, so a read copy of a meeting the source holds under another copy is not counted twice.
 pass2_only as (
     select p.topic_id, p.jurisdiction_id, count(*)::integer as meetings
     from read_pass2 as p
+    left join {{ ref('meeting_source_map') }} as k on k.source_id = p.video_id
     where not exists (
-        select 1 from {{ ref('topic_transcript_link') }} as l where l.topic_id = p.topic_id and l.video_id = p.video_id
+        select 1 from {{ ref('int_topic_meeting_key') }} as m
+        where m.topic_id = p.topic_id
+          and (m.video_id = p.video_id or m.meeting_key = coalesce(k.meeting_key, p.video_id))
     )
     group by 1, 2
 ),
