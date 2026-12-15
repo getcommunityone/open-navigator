@@ -499,9 +499,12 @@ def test_state_slugs_round_trip_and_bad_slugs_are_not_pages(stories):
     bad = seo.route_meta("/stories/guns/atlantis", {}, stories)
     assert bad.title == "Gun control — Data story | CommunityOne"
     assert bad.robots == "noindex, follow" and bad.canonical == f"{BASE}/stories/guns"
-    # The path segment wins over a stray ?state=.
-    both = seo.route_meta("/stories/guns/alabama", {"state": ["GA"]}, stories)
-    assert both.title == "Gun control in Alabama — Data story | CommunityOne"
+    # An explicit ?state= wins over the path segment, as in the app (whose StoryRoute then moves it into the path).
+    both = seo.route_meta("/stories/guns/alabama", {"state": ["VA"]}, stories)
+    assert both.title == "Gun control in Virginia — Data story | CommunityOne"
+    # A ?state= that isn't a state leaves the path's.
+    junk = seo.route_meta("/stories/guns/alabama", {"state": ["ZZ"]}, stories)
+    assert junk.title == "Gun control in Alabama — Data story | CommunityOne"
 
 
 def test_state_names_come_from_the_shared_map(stories):

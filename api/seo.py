@@ -362,9 +362,12 @@ def route_meta(
                 robots=robots,
             )
         story_url = f"{base}/stories/{quote(slug)}"
-        # The state is the path segment (/stories/guns/new-york, #2216), else ?state=XX (still served; its canonical is
-        # the path URL). Only a real state (states.json) is a scope; anything else is ignored rather than named.
-        if path_state is not None:
+        # The state is the path segment (/stories/guns/new-york, #2216) or ?state=XX (still served; its canonical is the
+        # path URL). Only a real state (states.json) is a scope; anything else is ignored rather than named.
+        # An explicit ?state= wins over the path segment, as in the app (the header's place pick adds one; StoryRoute then
+        # moves it into the path).
+        query_state = (_first(query, "state") or "").upper() or None
+        if path_state is not None and query_state not in STATE_NAMES:
             state_code = STATE_CODE_BY_SLUG.get(path_state.lower())
             if state_code is None:
                 # Not a state: the app shows the story without a scope, so it is not a page of its own.
@@ -376,9 +379,7 @@ def route_meta(
                     og_type="article",
                 )
         else:
-            state_code = (_first(query, "state") or "").upper() or None
-            if state_code not in STATE_NAMES:
-                state_code = None
+            state_code = query_state if query_state in STATE_NAMES else None
         state_url = story_state_url(story_url, state_code) if state_code else story_url
         label = STATE_NAMES.get(state_code) if state_code else None
         # A state with no meetings for this story is a real filter (the page says so) but a thin page: keep it out
