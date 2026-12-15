@@ -27,7 +27,10 @@ meeting, split by phase, with the speaker and the words they used. It is part of
 [DC-1.2](https://github.com/getcommunityone/open-navigator/issues/247) attributes each claim, so a resident can hold the right person to it.
 
 - **Speaker and role.** The extraction adds `speaker_role` (the role said in the meeting: "applicant", "District 3 council member", "resident") and `speaker_person_id` (the speaker's entry in the same analysis's `people[]`). Staging fills a missing name or role from that `people[]` entry. Otherwise the role stays null; it's never inferred from a name.
-- **Which meeting.** `job_claim.body_name` comes from `event_meeting.body_name` (for example "Tuscaloosa City Council"). The page says "At the Tuscaloosa City Council meeting", or "Meeting record" when the body isn't recorded.
+- **Which meeting.** `job_claim.event_meeting_id` is the served meeting from `int_event_meeting_key`
+  (the bronze analysis id → the video → `event_meeting`), not the bronze analysis id
+  ([Stable meeting ids](./event-meeting-stable-ids.md), #2695). `job_claim.body_name` comes from
+  `event_meeting.body_name` (for example "Tuscaloosa City Council"). The page says "At the Tuscaloosa City Council meeting", or "Meeting record" when the body isn't recorded.
 - **The moment.** Each claim uses the shared `CitationLink` from [CORE-2.1](https://github.com/getcommunityone/open-navigator/issues/240): "Said by Dana Ruiz, applicant · Mar 2, 2026 · 12:34". The link opens `/meetings/<event_meeting_id>?t=754`, the meeting page with the recording started at that second. Without a timestamp it opens the meeting and says "time not recorded"; without a speaker it says "Speaker not identified".
 - **Re-analysis needed.** Meetings analyzed before this change have no `speaker_role` or `speaker_person_id`, so their claims show the name only until they are re-analyzed with the updated prompt.
 

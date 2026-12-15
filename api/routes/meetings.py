@@ -484,13 +484,16 @@ _MEETING_FINANCIAL_SQL = """
     ORDER BY amount DESC NULLS LAST
 """
 
-# How the meeting's analysis was made (#1099): event_analysis_provenance is keyed by analysis_id, which for a meeting's
-# decisions is the event_meeting_id. Best-effort: the table may not be published yet.
+# How the meeting's analysis was made (#1099). event_meeting_id is not the bronze analysis id (#2691),
+# so the row is the preferred analysis of this meeting's video (#2695). Best-effort: the table may not
+# be published yet, and a meeting with no video has no provenance row.
 _MEETING_PROVENANCE_SQL = """
     SELECT video_id, ai_model, generated_at, analysis_tier, prompt_name, prompt_sha,
            transcript_source, analyses_for_meeting
     FROM event_analysis_provenance
-    WHERE analysis_id = $1
+    WHERE video_id = $1
+    ORDER BY is_preferred DESC, generated_at DESC NULLS LAST
+    LIMIT 1
 """
 
 _MEETING_DOCUMENTS_SQL = """
@@ -532,10 +535,11 @@ async def get_meeting(event_meeting_id: int = Path(..., ge=1)) -> MeetingDetail:
                     _MEETING_DOCUMENTS_SQL, event_meeting_id
                 )
                 prov_row = None
-                try:
-                    prov_row = await conn.fetchrow(_MEETING_PROVENANCE_SQL, event_meeting_id)
-                except Exception as pv_err:  # noqa: BLE001 - never fail the meeting for the footer
-                    logger.warning("provenance lookup failed for meeting {}: {}", event_meeting_id, pv_err)
+                if row["video_id"]:
+                    try:
+                        prov_row = await conn.fetchrow(_MEETING_PROVENANCE_SQL, row["video_id"])
+                    except Exception as pv_err:  # noqa: BLE001 - never fail the meeting for the footer
+                        logger.warning("provenance lookup failed for meeting {}: {}", event_meeting_id, pv_err)
                 claude_row = None
                 has_turns = False
                 if row["video_id"]:
