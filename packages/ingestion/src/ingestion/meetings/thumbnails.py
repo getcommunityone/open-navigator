@@ -149,7 +149,11 @@ def ffmpeg_command(
 
 
 def _run(cmd: list[str]) -> int:
-    return subprocess.run(cmd, check=False, timeout=180).returncode
+    try:
+        return subprocess.run(cmd, check=False, timeout=180).returncode
+    except subprocess.TimeoutExpired:
+        logger.warning("ffmpeg took over 180 s; no frame")
+        return 1
 
 
 def capture(
