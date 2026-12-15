@@ -1,0 +1,52 @@
+version: 2
+
+seeds:
+  - name: law_rule_type
+    config:
+      column_types:
+        topic_slug: text
+        rule_type: text
+        label: text
+        sort_order: integer
+        palette_key: text
+    description: >
+      The rule types a place's codified law can have for a topic (#3104, design:
+      web_docs/docs/development/codified-law-storage.md). One row per (topic_slug, rule_type). place_law_rule rows
+      point here, and a map legend draws its labels and colours from the same rows, in sort_order (ChartFrame rule).
+      A new topic adds rows here, not a table. Short-term rentals (#3102) come first, ordered from most to least
+      restrictive, with no_rule_found last.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [topic_slug, rule_type]
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [topic_slug, sort_order]
+    columns:
+      - name: topic_slug
+        description: Foreign key to curated_topics.query_id (the topic's slug). Primary key part.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('curated_topics')
+                field: query_id
+      - name: rule_type
+        description: The rule, a lowercase snake_case slug. Primary key part.
+        data_tests:
+          - not_null
+      - name: label
+        description: Plain words for the legend and the place card.
+        data_tests: [not_null]
+      - name: sort_order
+        description: Order in the legend within the topic, 1 first.
+        data_tests: [not_null]
+      - name: palette_key
+        description: >
+          The colour role the map uses for this rule (strict, limited, partial, permit, open, unknown). Two rules may
+          share a role. The frontend maps each role to a palette constant.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [strict, limited, partial, permit, open, unknown]
