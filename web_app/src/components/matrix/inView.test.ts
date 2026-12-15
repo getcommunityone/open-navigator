@@ -12,13 +12,14 @@ const run = (ratios: Parameters<typeof at>[]) =>
 
 describe('screens that arrive and leave (#920)', () => {
   it('is live in view, away only after it was live and then left the window completely', () => {
-    const steps = run([[0.1], [0.3], [0.1], [0], [0.4]]).map(({ live, away }) => [live, away])
+    const steps = run([[0.1], [0.3], [0.1], [0], [0.1], [0.4]]).map(({ live, away }) => [live, away])
     expect(steps).toEqual([
       [false, false], // coming into view, not yet a quarter
       [true, false], // arrived
       [false, false], // leaving: fades
       [false, true], // gone: its entrance resets
-      [true, false], // back: plays again
+      [false, true], // coming back, still faded: the intro waits
+      [true, false], // back: plays again as it rises in
     ])
   })
 

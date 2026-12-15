@@ -29,8 +29,8 @@ export function useInViewOnce(ref: RefObject<Element>, threshold = 0.12, rootMar
 
 /**
  * Where an element is now (#920), for entrances that replay: `live` while at least `threshold` of it is in view (inside
- * `rootMargin`) or it fills half the window, and `away` once it has been live and then left the window completely. An element that has never been live
- * is neither. Without IntersectionObserver it is always live.
+ * `rootMargin`) or it fills half the window, and `away` once it has been live and then left the window completely, until it
+ * is live again. An element that has never been live is neither. Without IntersectionObserver it is always live.
  */
 export interface InViewState {
   live: boolean
@@ -45,7 +45,8 @@ export function inViewStep(cur: InViewState, e: Seen, threshold = 0.25): InViewS
   const fills = e.rootBounds != null && e.intersectionRect.height >= e.rootBounds.height * 0.5
   const live = e.isIntersecting && (e.intersectionRatio >= threshold || fills)
   const seen = cur.seen || live
-  const away = seen && !e.isIntersecting
+  // Away holds until the screen is live again, so a returning figure's intro starts as the screen rises in, not under the fade.
+  const away = seen && (!e.isIntersecting || (cur.away && !live))
   return cur.live === live && cur.away === away && cur.seen === seen ? cur : { live, away, seen }
 }
 
