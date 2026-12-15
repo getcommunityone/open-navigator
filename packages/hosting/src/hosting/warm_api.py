@@ -16,10 +16,13 @@ Run after a rebuild:
 from __future__ import annotations
 
 import argparse
+import json
+import os
 import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable
+from datetime import UTC, datetime
 from typing import Any
 
 from loguru import logger
@@ -124,6 +127,51 @@ def warm(
     return rows
 
 
+def push_cache_version(
+    base_url: str,
+    version: str | None = None,
+    *,
+    secret: str | None = None,
+    timeout: float = 15.0,
+) -> dict[str, Any] | None:
+    """Tell the API the served data changed (`POST /api/admin/cache-version`, #3551).
+
+    Returns the parsed JSON response (`{"dropped": int, "version": str}`) on 200,
+    or None when `API_CACHE_ADMIN_SECRET` is unset or the request fails (logged, never raises).
+    """
+    token = (secret if secret is not None else os.getenv("API_CACHE_ADMIN_SECRET", "")).strip()
+    if not token:
+        logger.debug("API_CACHE_ADMIN_SECRET not set; skipping cache-version push")
+        return None
+    ver = (version or datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")).strip()
+    url = base_url.rstrip("/") + "/api/admin/cache-version"
+    body = json.dumps({"version": ver}).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=body,
+        method="POST",
+        headers={
+            "User-Agent": USER_AGENT,
+            "Content-Type": "application/json",
+            "X-Cache-Admin": token,
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            raw = resp.read()
+            out = json.loads(raw.decode("utf-8"))
+            logger.info(
+                "Cache version pushed to {}: version={!r}, dropped={}",
+                url,
+                out.get("version"),
+                out.get("dropped"),
+            )
+            return out
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError) as err:
+        logger.warning("Cache-version push to {} failed ({}); continuing", url, err)
+        return None
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Warm the API after a rebuild (#3527).")
     ap.add_argument("--base-url", default=DEFAULT_BASE_URL)
@@ -133,7 +181,19 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--passes", type=int, default=1, help="times to call every path (1 suffices with the shared worker cache, #3537)"
     )
+    ap.add_argument(
+        "--version",
+        default=None,
+        help="data version string to push via POST /api/admin/cache-version before warming (#3551)",
+    )
+    ap.add_argument(
+        "--skip-invalidate",
+        action="store_true",
+        help="do not call POST /api/admin/cache-version before warming",
+    )
     ns = ap.parse_args(argv)
+    if not ns.skip_invalidate:
+        push_cache_version(ns.base_url, ns.version, timeout=min(ns.timeout, 30.0))
     rows = warm(ns.base_url, warm_paths(), timeout=ns.timeout)
     answered = [r for r in rows if r["status"] is not None]
     if not answered:
