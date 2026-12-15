@@ -8,7 +8,7 @@ import { CONE_ZOOM, conePoints } from '../../lib/cameraFacing'
 import { cameraPopupHtml } from '../../lib/cameraPopup'
 import { MAP_POPUP_OPTIONS } from '../../lib/mapPopup'
 import { CAMERA_COLOR } from './cameraColor'
-import { INDIVIDUAL_ZOOM, countyBubbleTitle, fitOf, showCountyBubbles, type Fit } from './cameraDrill'
+import { countyBubbleTitle, fitOf, isStreetLevel, showCountyBubbles, type Fit } from './cameraDrill'
 import { cameraPinHtml } from './cameraPin'
 import { mergeClose, paddedBbox } from './clusterMapMath'
 import { FitAndFloor, MAP_LIMITS, US_BOUNDS, clusterIcon as roundCluster, toBounds } from './clusterMap'
@@ -73,12 +73,14 @@ function ServerClusters({ stateCode, bounds, onData }: { stateCode: string | nul
   const openId = useRef<string | null>(null)
   useEffect(() => {
     const d = q.data
+    // #2413: the API's street-level zoom; before its first answer a fit stops at the map's own limit
+    const streetZoom = d?.individual_zoom ?? MAP_LIMITS.maxZoom
     if (countyView) {
       // #3492: the high-level view, one bubble per county with its real count; a click goes to its cameras.
       const layer = L.layerGroup()
       for (const c of counties.data!.counties) {
         const m = L.marker([c.latitude, c.longitude], { icon: clusterIcon(c.cameras), title: countyBubbleTitle(c.county_name, c.cameras), keyboard: false })
-        const f = fitOf(c)
+        const f = fitOf(c, streetZoom)
         if (f) m.on('click', () => fit(f))
         layer.addLayer(m)
       }
@@ -97,7 +99,7 @@ function ServerClusters({ stateCode, bounds, onData }: { stateCode: string | nul
       const p = map.latLngToLayerPoint([c.lat, c.lon])
       return { x: p.x, y: p.y, lat: c.lat, lon: c.lon, count: c.count, item: c as AlprCameraCluster | null }
     })
-    const street = d.individual || d.zoom >= INDIVIDUAL_ZOOM
+    const street = isStreetLevel(d)
     const placed = street ? located : mergeClose(located, MIN_GAP_PX)
     for (const p of placed) {
       const c = p.item
@@ -135,7 +137,7 @@ function ServerClusters({ stateCode, bounds, onData }: { stateCode: string | nul
         if (street) m.bindTooltip(`${p.count} cameras at this one spot`)
         else {
           // #3492: a group fits its own cameras; a bubble merged on screen from several cells steps in.
-          const f = c ? fitOf(c) : null
+          const f = c ? fitOf(c, streetZoom) : null
           m.on('click', () => (f ? fit(f) : map.setView([p.lat, p.lon], Math.min(map.getZoom() + 2, MAP_LIMITS.maxZoom))))
         }
         layer.addLayer(m)

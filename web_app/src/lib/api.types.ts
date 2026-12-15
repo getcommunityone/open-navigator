@@ -6759,6 +6759,11 @@ export interface components {
              */
             individual: boolean;
             /**
+             * Individual Zoom
+             * @default 17
+             */
+            individual_zoom: number;
+            /**
              * License
              * @default ODbL
              */
