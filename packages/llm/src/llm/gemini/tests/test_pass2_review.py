@@ -346,15 +346,21 @@ def test_rarer_opening_shapes_are_cut_for_non_officials_3082(quote, expected, ro
     ("quote", "heard", "expected"),
     [
         ("Jane Doe's family lives here.", "Jane", "Jane D.'s family lives here."),
-        ("Hi, Jane Doe is here.", "jane", "Hi, Jane D. is here."),
-        ("Hi, Jane Doe is here.", "Jane:", "Hi, Jane D. is here."),
-        ("Hi, Jane Doe is here.", "Jane (resident)", "Hi, Jane D. is here."),
-        ("Hi, Jane Doe is here.", "Jane D.", "Hi, Jane D. is here."),
-        ("Hi, Jane Doe is here.", "Ms. Jane", "Hi, Jane D. is here."),
+        ("The speaker Jane Doe opposed this.", "jane", "The speaker Jane D. opposed this."),
+        ("The speaker Jane Doe opposed this.", "Jane:", "The speaker Jane D. opposed this."),
+        ("The speaker Jane Doe opposed this.", "Jane (resident)", "The speaker Jane D. opposed this."),
+        ("The speaker Jane Doe opposed this.", "Jane D.", "The speaker Jane D. opposed this."),
+        ("The speaker Jane Doe opposed this.", "Ms. Jane", "The speaker Jane D. opposed this."),
+        ("We heard Jane Doe speak. Doe agreed.", "jane doe", "We heard Jane D. speak. D. agreed."),
+        ("Thank you, Doe.", "doe", "Thank you, D."),
+        ("Mr. O'Brien spoke. O'Brien agreed.", "Mr. O'Brien", "Mr. O. spoke. O. agreed."),
+        ("We heard Mary-Anne Doe speak.", "Mary-Anne", "We heard Mary-Anne D. speak."),
     ],
 )
 @pytest.mark.parametrize("role", ["public", "resident", "unknown", None])
 def test_heard_name_normalisation_and_possessive_3082(quote, heard, expected, role):
+    # Control: without a heard name, none of these mid-sentence quotes would be cut.
+    assert pr.private_quote(quote, "public", None) == quote
     assert pr.private_quote(quote, role, heard) == expected
 
 
@@ -374,7 +380,7 @@ def test_heard_name_normalisation_and_possessive_3082(quote, heard, expected, ro
         "Real Estate, that is the issue.",
         "Fellow Citizens, stand up.",
         "Item Five: we oppose the rezoning.",
-        "Section Two: read the ordinance.",
+        "Section Four: read the ordinance.",
         "God Bless, thank you all.",
         "Los Angeles, they did this too.",
         "Mercedes Benz, they built a plant.",

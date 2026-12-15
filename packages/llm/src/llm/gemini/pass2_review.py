@@ -341,10 +341,27 @@ def shorten_names(text: str, known_name: str | None = None) -> str:
         words.pop()
     if len(words) >= 2:
         # a following full stop is taken into the "L." so "Tracy Etter." doesn't become "Tracy E.."
-        full = r"\b" + r"\s+".join(re.escape(w) for w in words) + r"\b\.?"
-        text = re.sub(full, _short(words[0], words[-1]), text, flags=re.IGNORECASE)
-        surnames.append(words[-1])
-    elif len(words) == 1 and len(words[0]) > 1 and words[0].isalpha():
+        full = (
+            r"\b(?P<first>"
+            + re.escape(words[0])
+            + r")"
+            + (
+                r"\s+" + r"\s+".join(re.escape(w) for w in words[1:-1])
+                if len(words) > 2
+                else ""
+            )
+            + r"\s+(?P<last>"
+            + re.escape(words[-1])
+            + r")\b\.?"
+        )
+        text = re.sub(
+            full,
+            lambda m: _short(m.group("first"), m.group("last")),
+            text,
+            flags=re.IGNORECASE,
+        )
+        surnames.append(words[-1][0].upper() + words[-1][1:])
+    elif len(words) == 1 and len(words[0]) > 1 and bool(re.fullmatch(_TOKEN, words[0])):
         # an earlier rule may already have cut "Jane Doe" to "Jane D.": then "Jane" is the first name too
         found: list[str] = [""] if re.search(rf"\b(?i:{re.escape(words[0])}){_CUT}", text) else []
 
@@ -373,7 +390,10 @@ def shorten_names(text: str, known_name: str | None = None) -> str:
         )
         # Heard with a title ("Mr. Doe") and never followed by a surname, or never followed by a surname at all
         # ("Thank you, Doe."): it may be the surname, so it is cut where it stands alone.
-        surnames.extend([w for w in found if w] if found else words)
+        if found:
+            surnames.extend([w for w in found if w])
+        else:
+            surnames.append(words[0][0].upper() + words[0][1:])
     not_place = r"(?!\s+(?:" + "|".join(sorted(_NOT_SURNAMES | {"Street", "Lane", "Park", "Hall", "Way"})) + r")\b)"
     for sur in dict.fromkeys(surnames):
         # the surname alone ("Ms. Doe", "J. Doe") also identifies the person
