@@ -17,9 +17,14 @@ appears under the action:
 
 > Done. If this helped, you can **support CommunityOne ↗** through Every.org, which handles the payment.
 
-It is hidden until the owner sets CommunityOne's Every.org page (`EVERYORG_COMMUNITYONE_SLUG`). "Give to
-&lt;organization&gt;" waits for a verified EIN on served organization records (#2364), so a link never pays the wrong
-organization. No donation total is shown anywhere until real donations exist, and never a made-up "raised so far" figure.
+It is hidden until the owner sets CommunityOne's Every.org page (`EVERYORG_COMMUNITYONE_SLUG`).
+
+"Give to &lt;organization&gt;" (#2364) joins the line when the action's organization has an Every.org slug or a verified
+9-digit EIN: "Done. If this helped, you can **give to River Trust ↗** or **support CommunityOne ↗** through Every.org".
+`GiveLine` takes it as the `nonprofit` prop (`{ein, everyorgSlug, name}`); the slug wins over the EIN, and a record with
+neither, a malformed EIN or no name shows only the CommunityOne link, so a link never pays the wrong organization. It
+waits for the same owner switch as the CommunityOne link. Its click is `donate_start` with `method` `nonprofit`.
+Still to come: the API serving `ein` and `everyorg_slug` on organization records, and the action cards passing them in. No donation total is shown anywhere until real donations exist, and never a made-up "raised so far" figure.
 
 Code: `web_app/src/components/actions/GiveLine.tsx`, `web_app/src/utils/donateLink.ts`, `api/routes/donations.py`.
 
