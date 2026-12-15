@@ -1,0 +1,60 @@
+---
+pr: 3890
+branch: feat/2559-topic-mentions-per-meeting
+title: "feat(dbt): count mentions of each curated topic per meeting, the second trend measure"
+author: claude (cloud worker 6)
+reviewed_at: 2026-12-15
+reviewer: data-dbt-specialist subagent (read-only, ran the SQL on a local Postgres 16) and coordinator
+verdict: approve-with-nits
+---
+
+# PR Review: feat(dbt): mentions per meeting
+
+## Summary
+This PR adds the first slice of #2559 (Refs). `int_transcript_keyword_topic_mentions` counts each curated topic's mentions per meeting from the transcript's tsvector positions, with nested and duplicate phrases counted once. The reviewer ran the SQL on fixtures and on a synthetic load, and found two real bugs, both fixed in 46908c9:
+1. **Quadratic matching.** A correlated NOT EXISTS probed the whole materialized lexeme set for every candidate position. 60 videos took 94 s, and 100k transcripts would never finish. The match is now one group-by of every lexeme occurrence by the phrase start it implies, and nested mentions are found with a window function. 1,000 dense transcripts × 5 topics now take 32 s, growing with the number of hits.
+2. **Stale rows.** A re-scanned link with no mentions kept its old row, because delete+insert only replaced rows that matched. Every counted link now gets a row, with 0 when nothing is found.
+
+The fixture answers are unchanged (v1 = 5, v2 = 1). **dbt change: on hold (`hold: dbt rebuild`). The agent doesn't merge it.**
+
+## Scope of Change
+- New model, its yml (tests plus a unit test), and `trend-measures.md`.
+
+## CI Status
+| Check | Status |
+|---|---|
+| Required checks | see PR checks (CI doesn't build dbt) |
+| Local `dbt parse --no-partial-parse` | passes |
+| SQL on local Postgres 16 | fixture gives the expected answers; synthetic 5,000 links in 32 s |
+
+## Scans (secrets, fabricated data, personal data, destructive data changes)
+- Clean on all four. The model counts only, and nothing is served yet.
+
+## Strengths
+- It counts from the same transcript and lexemes the link was made from, so a mention and a link always agree.
+- The tsvector cap is stated plainly (the count is a floor), not hidden.
+- The known answers live in a dbt unit test.
+
+## Findings
+### 🔴 Blocking (Critical)
+None.
+### 🟡 Should fix (Important, non-blocking)
+- Fixed: quadratic correlated probe, replaced by a group-by and a window.
+- Fixed: stale rows for re-scanned links with no mentions. Every link read gets a row.
+### 🔵 Nits / suggestions (Minor)
+- A link that `int_transcript_keyword_topic` drops keeps its row until a full run. The consumer joins to live links, so it is never served. This is documented.
+- The unit test leaves most `event_documents` columns out. dbt fills them with nulls, so this needs checking on the first `dbt build`.
+
+## Repo-Rule Compliance
+| Rule | Status |
+|---|---|
+| Transformations in dbt | ✅ |
+| Trends are shares or mentions per meeting | ✅ this is the second measure |
+| Docs with the change | ✅ `trend-measures.md` |
+| dbt PR not merged by agent | ✅ `hold: dbt rebuild` |
+
+## Test Coverage
+Uniqueness, not-nulls, `n_mentions >= 0`, and a dbt unit test with known answers.
+
+## Verdict
+approve-with-nits. Leave it for the owner's dbt rebuild before merging.
