@@ -193,7 +193,11 @@ leader_board_stats AS (
 
 -- One scan of the bridge for the state rows (#291), instead of a correlated
 -- COUNT(DISTINCT) per state or a SUM of per-city distinct counts.
-leader_board_state_stats AS (
+-- MATERIALIZED (#3647): this CTE is used once, inside the correlated
+-- subquery in state_stats, so Postgres would inline it and push the
+-- state_code filter in, re-scanning the 13 GB bridge once per state.
+-- MATERIALIZED computes it once and the subquery reads the small result.
+leader_board_state_stats AS MATERIALIZED (
     SELECT
         state_code,
         COUNT(DISTINCT officer_person_uid) as board_count
