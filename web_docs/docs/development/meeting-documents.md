@@ -63,6 +63,11 @@ next night's run always picks it up). Past meetings keep the skip-if-done rule. 
 about the file: `source_etag`, `source_last_modified` and `source_length` (nullable; rows read before #2026 have
 none), so a changed agenda can be seen in the table. The run logs how many documents of upcoming meetings it read.
 
+A re-read is a conditional GET (#3183): the stored `source_etag` and `source_last_modified` go back as `If-None-Match`
+and `If-Modified-Since`, on every redirect hop. A `304 Not Modified` keeps the stored text, method and stamp and moves
+only `extracted_at`, and the run logs it as unchanged. A document never read, or read from a server that gave neither
+header, is fetched in full as before.
+
 The nightly crawl reads the portals and then their documents every night (`.claude/commands/nightly-crawl.md`,
 step 1b, #3180).
 
