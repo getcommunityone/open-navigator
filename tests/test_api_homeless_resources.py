@@ -183,3 +183,31 @@ def test_old_served_copy_without_where_inside_still_serves(monkeypatch):
     body = _get(monkeypatch, conn, {"jurisdiction_id": "tuscaloosa_0177256"}).json()
     assert body["available"] is True and body["items"][0]["where_inside"] is None
     assert len(conn.calls) == 2
+
+
+def test_faith_based_label_is_passed_through(monkeypatch):
+    """#2319: the organization's faith-based flag and named network, as their own fields; null when unknown."""
+    conn = _Conn([{**ROW, "is_faith_based": True, "faith_affiliation": "Catholic Charities"}, ROW])
+    items = _get(monkeypatch, conn, {"jurisdiction_id": "tuscaloosa_0177256"}).json()["items"]
+    assert items[0]["is_faith_based"] is True and items[0]["faith_affiliation"] == "Catholic Charities"
+    assert items[1]["is_faith_based"] is None and items[1]["faith_affiliation"] is None
+    # Never ranked by it: the order stays name, resource_id.
+    assert "ORDER BY name, resource_id" in conn.calls[0][0]
+
+
+class _PreFaithServedCopy(_Conn):
+    """A served table built before #2319: no is_faith_based or faith_affiliation."""
+
+    async def fetch(self, sql: str, *params: Any):
+        self.calls.append((sql, params))
+        for col, typ in (("is_faith_based", "boolean"), ("faith_affiliation", "text")):
+            if f"NULL::{typ} AS {col}" not in sql:
+                raise asyncpg.exceptions.UndefinedColumnError(f'column "{col}" does not exist')
+        return self.rows
+
+
+def test_old_served_copy_without_faith_columns_still_serves(monkeypatch):
+    conn = _PreFaithServedCopy([ROW])
+    body = _get(monkeypatch, conn, {"jurisdiction_id": "tuscaloosa_0177256"}).json()
+    assert body["available"] is True and body["items"][0]["is_faith_based"] is None
+    assert len(conn.calls) == 3
