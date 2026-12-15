@@ -12,7 +12,9 @@ Issues: [#3576](https://github.com/getcommunityone/open-navigator/issues/3576) (
 project 2 of the [Weekly edition](weekly-edition-design.md) design; it builds on [Follows](follows-and-subscriptions.md)
 (#3569) and the Azure email service in [Azure services for launch](azure-services.md) (#3570).
 
-Status: approved (owner delegated review, 2026-12-14).
+Status: approved (owner delegated review, 2026-12-14). Built: #3576 (sending and unsubscribe) and #3577 (the weekly
+place paper email; see "As built (#3577)"). Not built yet: #3578 (topic alerts). No real email has gone out: the owner
+steps below come first.
 
 ## What the owner asked for
 
@@ -163,8 +165,44 @@ Both run on GitHub Actions (free), never on paid compute.
 | Pull request | Issue | Holds |
 | --- | --- | --- |
 | 1 | #3576 | `core_lib.email`, tokens, unsubscribe routes and page, migration 120, Terraform for the sender name, domain link and SMTP app (applied by the owner). |
-| 2 | #3577 | Weekly email job, `notify` on follow, `PUT /api/follows/notify`, the follow button line, Settings → Following switches, the workflow job. |
+| 2 | #3577 (built) | Weekly email job, `notify` on follow, `PUT /api/follows/notify`, the follow button line, Settings → Following switches, the workflow job. |
 | 3 | #3578 | Alert matching, daily alerts, `email-prefs`, "Your topics this week", the topic follow button. |
+
+## As built (#3577)
+
+- **API** (`api/routes/follows.py`). `POST /api/follows` for a place stores `notify = true` and `notify_changed_at`, and
+  answers `weekly_email`, read back from the stored row: a place followed before migration 120 stays off, also when it
+  is followed again. `GET /api/follows` gives each follow's `notify`. `PUT /api/follows/notify`
+  `{target_type: place|topic, target_uid, on}` answers `{target_type, target_uid, on, changed}`; 404 when the reader
+  doesn't follow that target; turning it off records `email_unsubscribe_event` with `via='settings'` only when it
+  changed something. All send `Cache-Control: no-store`; none is on the response cache allowlist. The follow routes now
+  need migration 120 on the API database.
+- **Web.** The place follow button reads "Follow · you'll get This week in [place] by email on Mondays" before the
+  click (`FollowTargetButton.tsx`). Once followed, the place page shows the switch "This week in [place] by email on
+  Mondays: on/off" (`WeeklyEmailSwitch.tsx`), and Settings → Following shows the same switch for every followed place.
+  The switch shows only the server's setting; while it is unknown, nothing is shown.
+- **GA.** A new place follow that the server says turned the email on fires `subscribe` twice: `content_type=place`
+  (as before) and `content_type=weekly_email` (no id). The switch fires `subscribe` or `unsubscribe` with
+  `content_type=weekly_email` when the server says it changed.
+- **Job** (`packages/core-lib/src/core_lib/notify/`): `weekly_email.py` (readers, the claim, pacing, the CLI),
+  `editions.py` (the place paper's served fields) and `weekly_render.py` (HTML and plain text through
+  `core_lib.email`). `--week` takes the Monday of the edition week and defaults to the last full week. Readers need a
+  verified, active sign-in (`user.is_verified`, Decision 4). Places with news come first, then quiet places; at most 10
+  are shown, then "And N more places you follow" with a link to Settings → Following. Each shown place has its own stop
+  link. A followed place with no edition that week counts as quiet. The claim re-reads the reader's places, so a stop
+  that arrives during the run takes effect before that send.
+- **Retry once: migration 121.** `email_send` had no count of tries, so a second failure could not be told from the
+  first. `121_email_send_attempts.sql` adds `attempts smallint NOT NULL DEFAULT 1 CHECK (attempts >= 1)`. A retry claims
+  the `failed` row by raising `attempts` to 2. After that, the row is left alone.
+- **Pace.** `EMAIL_RATE_PER_MINUTE` (30) spaces sends 2 seconds apart. `EMAIL_RATE_PER_HOUR` (100) is counted over
+  every `email_send` row of the last hour, so two runs in one hour share the limit. At the limit, the run stops and
+  says how many readers are left for the next run.
+- **Workflow.** Job `weekly-email` in `.github/workflows/weekly-edition.yml`, after the editions job. It runs only by
+  hand, with `email_dry_run` on by default. It also takes `email_week` and `email_only_user`. It needs the secrets
+  `API_DATABASE_URL`, `EDITIONS_DATABASE_URL`, `SMTP_PASSWORD` and `EMAIL_TOKEN_SECRET`, and the repository variable
+  `SMTP_USER` to send. Without them it warns and stops. The Monday schedule stays commented out.
+- **Owner steps added by this build:** apply migrations 120 and 121 to the production API database before this API
+  deploys (place follows write `notify`), and set the repository variable `SMTP_USER`.
 
 ## Tests
 
