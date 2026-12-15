@@ -112,3 +112,9 @@ variable "custom_email_domain_verified" {
   type        = bool
   default     = false
 }
+
+variable "agilenav_image" {
+  description = "Passed to the services module: the admin app's image as repository:tag. Empty (the default) creates nothing for the admin app (#3634)."
+  type        = string
+  default     = ""
+}

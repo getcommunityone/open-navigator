@@ -27,3 +27,9 @@ variable "custom_email_domain_verified" {
   type        = bool
   default     = false
 }
+
+variable "agilenav_image" {
+  description = "The admin app's image in the registry, as repository:tag (e.g. agile-navigator:2026-12-15). Empty creates nothing for the admin app (#3634)."
+  type        = string
+  default     = ""
+}
