@@ -19,6 +19,14 @@ export function nextMapKey<K>(keys: readonly K[], current: K | null, key: string
   }
 }
 
+/**
+ * A pointer leaving the map hides a card the pointer opened. It keeps a place the keyboard is showing (#1177):
+ * the stage's mouse-leave must not clear that place while `keyed` is still true.
+ */
+export function pointerLeaveKeepsPlace(keyed: boolean): boolean {
+  return keyed
+}
+
 /** Area ids ordered west to east by the centre of their dots (then north to south), for the arrow keys. */
 export function westToEast<K>(dots: readonly { x: number; y: number }[], idOf: (i: number) => K | null): K[] {
   const sums = new Map<K, { x: number; y: number; n: number }>()
