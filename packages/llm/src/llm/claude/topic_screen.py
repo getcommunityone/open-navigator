@@ -50,6 +50,8 @@ TOPIC_GLOSS = {
     "harm reduction, fluoridation)",
     "jobs-and-workforce": "jobs and workforce (job creation, wages, job training, local hiring, economic-development "
     "incentives and tax abatements tied to jobs)",
+    "entertainment": "entertainment (ballparks, stadiums, arenas and sports complexes, pickleball courts, concerts, "
+    "festivals and event venues, public art, libraries, pools and recreation centers)",
 }
 
 

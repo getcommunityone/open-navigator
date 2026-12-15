@@ -22,3 +22,6 @@ access-to-health-care,access-to-health-care.hospital-authority,"form or fund a p
 jobs-and-workforce,local-taxation.abatement,approve the named local tax abatement or tax incentive,1,Supports the tax break,Against the tax break
 jobs-and-workforce,jobs-and-workforce.labor-standards,"require prevailing wage, local hiring or a project labor agreement on public or subsidized projects",2,Require it,Against requiring it
 jobs-and-workforce,jobs-and-workforce.q-project-site,"allow a warehouse, plant or other large industrial project (not a data center) at the proposed location",3,For building it here,Against building it here
+entertainment,entertainment.q-sports-venue,"spend public money on a ballpark, stadium, arena or sports complex",1,Spend the money,Don't spend it
+entertainment,entertainment.q-pickleball,spend public money to build pickleball courts or convert other courts to pickleball,2,Build the courts,Don't build them
+entertainment,entertainment.q-events,"spend public money on concerts, festivals or an event venue such as an amphitheater",3,Spend the money,Don't spend it

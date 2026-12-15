@@ -311,9 +311,9 @@ test asserts every `topic_id` is in `topic_question.topic_id`. The votes stay in
 
 ## Which topic a question belongs to (#3077)
 
-`topic_question` lists the sub-questions Pass 2 asks for the 7 Tier 1 topics, in order: Traffic safety 4,
-Access to health care 4, Homelessness and shelters 3, Jobs and workforce 3, Data centers 3, License plate readers 2,
-Short-term rentals 2 (21 in all, the set in [Topic questions rule](topic-questions-rule.md), #3346). Each row also
+`topic_question` lists the sub-questions Pass 2 asks for the 8 Tier 1 topics, in order: Traffic safety 5,
+Access to health care 5, Homelessness and shelters 3, Jobs and workforce 3, Data centers 3, Entertainment 3, License
+plate readers 2, Short-term rentals 2 (26 in all, the set in [Topic questions rule](topic-questions-rule.md), #3346). Each row also
 carries `for_label` and `against_label`, the two plain side names. It is built from the seed `dbt_project/seeds/pass2_question.csv`, which
 `python -m llm.claude.question_seed --write` writes from `tier1_subquestions()` in `llm.gemini.audio_extract`; the
 seed's test (`packages/llm/tests/test_question_seed.py`) fails when the registry changes and the seed doesn't.

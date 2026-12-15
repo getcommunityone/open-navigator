@@ -15,9 +15,9 @@ returns:
 1. a plain summary of at most 80 words and the decisions (title, outcome `passed`, `failed`, `tabled` or `unknown`, and
    the vote when it was said);
 2. whether it is a public meeting, and the body as heard;
-3. every curated topic (all 67 in `curated_topics.csv`) the meeting substantively discusses: the broad gate, so the
+3. every curated topic (all 68 in `curated_topics.csv`) the meeting substantively discusses: the broad gate, so the
    meeting is never paid for twice when the active topics grow (owner rule, "pay once", #3099);
-4. for each question of the 7 active topics (`pass2_question.csv`) that the meeting discusses, up to 2 FOR and 2 AGAINST
+4. for each question of the 8 active topics (`pass2_question.csv`) that the meeting discusses, up to 2 FOR and 2 AGAINST
    statements, each with a verbatim quote, the speaker, the speaker's role and a reason from the one reason list, `question_reason.csv`
    ([Side reasons](side-reasons.md), #3566);
 5. (prompt file version 2, #3595) on each statement, the speaker's `cause` (what they say causes the problem, or what

@@ -23,7 +23,7 @@ The evidence is the public and official sides per question in `gold.meeting_read
 [#3346](https://github.com/getcommunityone/open-navigator/issues/3346). A question that one side held alone is
 replaced. Questions on the same axis are merged. A contested subject with no reads yet is kept.
 
-The set is 21 questions across the 7 Tier 1 topics. Slugs that were kept have the same text as before, so their
+The set is 26 questions across the 8 Tier 1 topics. Slugs that were kept have the same text as before, so their
 stored reads stay valid.
 
 ## How the reads count sides

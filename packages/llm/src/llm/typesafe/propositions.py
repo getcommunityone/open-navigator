@@ -1839,7 +1839,13 @@ NO_READING: frozenset[str] = frozenset({"Racial issues", "Religion, prayer, chur
 # Curated topics with no topic-level reading (B1): Domestic violence, id 100013, query_id domestic-violence. Access to
 # health care (100144, #2292) and Jobs and workforce (100145, #2312) are descriptive like the "Healthcare issues" theme until its own questions are written.
 DESCRIPTIVE_TOPICS: frozenset[str] = frozenset(
-    {"domestic-violence", "viral", "access-to-health-care", "jobs-and-workforce"}
+    {
+        "domestic-violence",
+        "viral",
+        "access-to-health-care",
+        "jobs-and-workforce",
+        "entertainment",
+    }
 )
 
 
