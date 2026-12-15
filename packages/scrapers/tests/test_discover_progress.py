@@ -69,6 +69,36 @@ def test_a_failed_stamp_warns_and_never_raises():
     conn.rollback.assert_called()
 
 
+def test_stamp_site_checked_sets_only_the_website_stamp():
+    conn, cur = _conn(rowcount=1)
+    dp._SITE_COLUMN_READY.update(dp.SCRAPED_TABLES)
+    assert dp.stamp_site_checked(conn, state_code="al", geoid="01031") is True
+    update = [s for s in _sqls(cur) if "UPDATE" in s]
+    assert len(update) == 1
+    assert COUNTIES in update[0] and "site_checked_at = NOW()" in update[0]
+    assert "channel_checked_at" not in update[0]
+    assert "discovered_at" not in update[0]
+    assert cur.execute.call_args_list[-1].args[1] == ("AL", "01031")
+    conn.commit.assert_called()
+
+
+def test_site_checked_column_is_added_only_when_missing():
+    conn, cur = _conn(fetch=[(COUNTIES,)])
+    dp._SITE_COLUMN_READY.clear()
+    dp.ensure_site_checked_column(conn)
+    alters = [s for s in _sqls(cur) if "ALTER TABLE" in s]
+    assert len(alters) == 1 and MUNIS in alters[0]
+    assert "ADD COLUMN IF NOT EXISTS site_checked_at" in alters[0]
+
+
+def test_a_failed_site_stamp_warns_and_never_raises():
+    conn, cur = _conn()
+    dp._SITE_COLUMN_READY.update(dp.SCRAPED_TABLES)
+    cur.execute.side_effect = RuntimeError("lock timeout")
+    assert dp.stamp_site_checked(conn, state_code="AL", geoid="01031") is False
+    conn.rollback.assert_called()
+
+
 def test_the_column_is_added_only_when_missing():
     conn, cur = _conn(fetch=[(COUNTIES,)])  # municipalities lacks the column
     dp._COLUMN_READY.clear()

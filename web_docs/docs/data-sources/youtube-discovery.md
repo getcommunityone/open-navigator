@@ -549,8 +549,8 @@ Rules that keep it from crying wolf:
 ## Run speed: quota, dead hosts and search engines (#3689)
 
 A discovery run over all places spent days on work that could not succeed (35 hours for 1,713 of 35.2k places). The
-rules below keep a run moving. They live in `scrapers.youtube.youtube_channel_discovery` and
-`scrapers.discovery.scrape_http`.
+rules below keep a run moving. They live in `scrapers.youtube.youtube_channel_discovery`,
+`scrapers.discovery.scrape_http`, and the restart stamps in `scrapers.youtube.discover_progress`.
 
 - **A spent YouTube quota stops API searches until a key is back.** `search.list` has its own daily allowance, apart
   from a key's other calls. A 429 whose message says "Search Queries per day" means today's searches on that key are
@@ -559,7 +559,10 @@ rules below keep a run moving. They live in `scrapers.youtube.youtube_channel_di
   waits once (`Retry-After`, up to 30 seconds) and retries; a longer `Retry-After`, or a second 429, moves on to the
   next key. `quotaExceeded` / `dailyLimitExceeded` still set the whole key aside until midnight Pacific. When no key
   can search, discovery skips the API searches, logs one warning, and resumes after the reset. A place whose API search
-  was skipped or failed is not stamped as checked, so a later run tries it again.
+  was skipped or failed is not stamped `channel_checked_at` (the site check and the search both done), so a later run
+  tries the search again. When the website check itself finished, `site_checked_at` is set on the same scraped row. A
+  restart within the recheck window skips that website fetch and still queues the place for the YouTube search, then
+  continues with places whose sites are not checked yet (#3693).
 - **A dead town website is skipped for 20 minutes** (`DEAD_HOST_TTL_SECONDS`). This is opt-in: only channel
   discovery's fetches of a town's own site (`scrapers.discovery.dead_hosts.async_get_town_site`) use it. A host is
   marked only after a DNS failure or connect timeout on both the VPN route and the one home-line retry (#2555), and only
