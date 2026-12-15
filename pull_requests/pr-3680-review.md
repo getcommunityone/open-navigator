@@ -75,11 +75,13 @@ None.
 | Keys | yes | Relationships test to `jurisdictions.jurisdiction_id`. The model is a view, so Postgres cannot hold a foreign key. |
 | Calendar years | yes | No year column added. |
 | Docs | yes | `web_docs/docs/data-sources/youtube-discovery.md` |
-| Tests | yes | Relationships test would fail on the 352 retired ids. It was not executed with `dbt test` because that command runs the foreign-key hook. The same predicate was run as a read-only select. |
+| Tests | yes | Relationships test plus `tests/db/test_event_policy_decision_dates_1998.py`, which failed in CI until the fixture created `tmp_jurisdictions`. |
 
 ## Test Coverage
 
-The relationships test is the regression test named in the issue. `dbt compile --select event_youtube_with_jurisdiction` succeeded. `dbt ls --select event_youtube_with_jurisdiction+` includes `topic_place_meeting`; that model was not rebuilt. `dbt run` and `dbt test` were not left running: replacing the view needs an exclusive lock, and the on-run-end foreign-key hook waits on the locked chain.
+The relationships test is the regression test named in the issue. `tests/db/test_event_policy_decision_dates_1998.py` renders this view, so it now creates `tmp_jurisdictions` and checks three ids: `municipality_0155200` becomes `northport_0155200`, `municipality_5303180` becomes Auburn WA rather than the school district that shares that geoid, and `not_a_place` is null. That test passed locally (`1 passed`). The first CI run failed on the old fixture (`relation "tmp_jurisdictions" does not exist`); the fixture update is the fix.
+
+`dbt compile --select event_youtube_with_jurisdiction` succeeded. `dbt ls --select event_youtube_with_jurisdiction+` includes `topic_place_meeting`; that model was not rebuilt. `dbt run` and `dbt test` were not left running: replacing the view needs an exclusive lock, and the on-run-end foreign-key hook waits on the locked chain.
 
 ## Verdict
 
