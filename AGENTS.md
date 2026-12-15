@@ -61,6 +61,14 @@ asked.
   python ~/projects/agile-navigator/scripts/tracker_sync.py attach --apply
   ```
 
+  In a Claude Code cloud session (owner, 2026-12-15), the `JIRA_*` settings are already environment variables and the
+  Jira key is added by the network proxy, so clone agile-navigator into a temporary folder and run the same command:
+
+  ```bash
+  git clone --depth 1 https://github.com/getcommunityone/agile-navigator /tmp/agile-navigator
+  python /tmp/agile-navigator/scripts/tracker_sync.py attach --apply
+  ```
+
   That creates the issue's Jira subtask under the story and appends a `Jira:` line to the issue body, between
   `<!-- jira-sync -->` markers (leave them alone). An issue with no `Story:` line, or one naming a story Jira doesn't
   have, goes onto the quarter's triage story ("Which new issues still need a story?") until someone moves it, so leave
