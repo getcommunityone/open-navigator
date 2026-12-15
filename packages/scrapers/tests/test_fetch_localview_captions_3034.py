@@ -173,3 +173,49 @@ def test_cli_has_help(argv: list[str]) -> None:
     with pytest.raises(SystemExit) as e:
         fl.main(argv)
     assert e.value.code == 0
+
+
+def test_main_turns_webshare_off_before_any_fetch(monkeypatch: pytest.MonkeyPatch) -> None:
+    import sys
+    import types
+
+    monkeypatch.setenv("YOUTUBE_USE_WEBSHARE", "1")
+
+    class _Stop(Exception):
+        pass
+
+    def _connect(_url: str):
+        raise _Stop()
+
+    monkeypatch.setitem(sys.modules, "psycopg2", types.SimpleNamespace(connect=_connect))
+    bt = types.ModuleType("scrapers.youtube.backfill_transcripts")
+    bt._resolve_database_url = lambda: "postgresql://x"  # type: ignore[attr-defined]
+    bt.record_transcript_unavailable = lambda *a, **k: None  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "scrapers.youtube.backfill_transcripts", bt)
+    with pytest.raises(_Stop):
+        fl.main(["--list-only"])
+    import os
+
+    assert os.environ["YOUTUBE_USE_WEBSHARE"] == "0"
+
+
+def test_fetch_one_asks_the_client_for_no_retry_on_block(monkeypatch: pytest.MonkeyPatch) -> None:
+    import sys
+    import types
+
+    seen: dict[str, Any] = {}
+
+    def _fetch(video_id: str, **kw: Any) -> dict[str, Any]:
+        seen.update(kw)
+        return _seg(video_id)
+
+    errs = types.ModuleType("youtube_transcript_api._errors")
+    for name in ("NoTranscriptFound", "TranscriptsDisabled", "VideoUnavailable"):
+        setattr(errs, name, type(name, (Exception,), {}))
+    monkeypatch.setitem(sys.modules, "youtube_transcript_api", types.ModuleType("youtube_transcript_api"))
+    monkeypatch.setitem(sys.modules, "youtube_transcript_api._errors", errs)
+    client = types.ModuleType("scrapers.youtube.transcript_api_client")
+    client.fetch_transcript_from_api = _fetch  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "scrapers.youtube.transcript_api_client", client)
+    assert fl.fetch_one("AAAAAAAAAAA")["segments"]
+    assert seen["retry_on_block"] is False

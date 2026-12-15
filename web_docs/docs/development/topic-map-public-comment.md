@@ -131,7 +131,7 @@ YouTube `video_id`, so YouTube's own timed captions can be fetched for them.
   caption loaders, which work from YouTube event rows rather than LocalView documents). It lists LocalView meetings in
   `gold.event_documents` that have no timed transcript, puts tracked-topic meetings first (`--topic-first`, from
   `public.topic_transcript_link`), then the priority states (AL, GA, IN, MA, WA, WI), then the newest. It fetches one
-  video at a time with the shared transcript client, at least 6 seconds apart, and reports `fetched`, `no_captions`,
+  video at a time with the shared transcript client (Webshare forced off, no client-side retry), at least 6 seconds apart, and reports `fetched`, `no_captions`,
   `failed` and `blocked`, with LocalView coverage (timed meetings, meetings with comments) before and after.
 - **Storage.** A video with no transcript row gets a new row in `bronze.bronze_event_youtube_transcript`
   (`transcript_source = 'youtube_transcript_api'`). A video whose row already has text keeps its text and source, and

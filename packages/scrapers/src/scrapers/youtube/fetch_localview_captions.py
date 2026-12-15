@@ -16,7 +16,7 @@ up where the last run stopped.
 
 Scraping rules (AGENTS.md, YouTube): public captions only, one request at a time, slow (``--delay`` seconds between
 videos, default 6, plus jitter), identified as open-navigator by the shared client, the cookies file per the shared
-client, VPN guard on. A ``RequestBlocked`` / ``IpBlocked`` (YouTube's 429) backs off once (``--backoff`` seconds) and
+client, no Webshare or other proxy (forced off), VPN guard on, and no client-side retry. A ``RequestBlocked`` / ``IpBlocked`` (YouTube's 429) backs off once (``--backoff`` seconds) and
 retries that one video; a second block stops the run. Never the home-line VPN retry for YouTube (#2014). Never Gemini.
 
 After a run, split the newly timed meetings (new videos only, so no existing comment id changes, #2983)::
@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import random
 import time
 from collections.abc import Callable, Sequence
@@ -228,6 +229,24 @@ def run(
     return rep
 
 
+def fetch_one(video_id: str, *, cookies_file: str | None = None) -> dict[str, Any] | None:
+    """One caption request, with no client-side retry on a block: ``run`` alone decides to back off and retry.
+
+    ``None`` when the video has no caption track or is unavailable; a block propagates."""
+    from youtube_transcript_api._errors import (
+        NoTranscriptFound,
+        TranscriptsDisabled,
+        VideoUnavailable,
+    )
+
+    from scrapers.youtube.transcript_api_client import fetch_transcript_from_api
+
+    try:
+        return fetch_transcript_from_api(video_id, cookies_file=cookies_file, retry_on_block=False)
+    except (TranscriptsDisabled, NoTranscriptFound, VideoUnavailable):
+        return None
+
+
 def coverage(conn: Any, *, state: str = "") -> dict[str, int]:
     cur = conn.cursor()
     try:
@@ -252,11 +271,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     p.add_argument("--write-fetched", default="", help="write the newly timed video ids here, for the comment splitter")
     args = p.parse_args(argv)
 
+    # No proxy tricks (AGENTS.md: no rotating proxies): direct egress behind the VPN guard, with the cookies file.
+    os.environ["YOUTUBE_USE_WEBSHARE"] = "0"
     import psycopg2
 
     from scrapers.youtube.backfill_transcripts import (
         _resolve_database_url,
-        fetch_transcript_simple,
         record_transcript_unavailable,
     )
 
@@ -279,7 +299,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         rep = run(
             conn,
             [c.video_id for c in todo],
-            fetch=lambda v: fetch_transcript_simple(v, cookies_file=args.cookies or None),
+            fetch=lambda v: fetch_one(v, cookies_file=args.cookies or None),
             blocked=(RequestBlocked, IpBlocked),
             skippable=(CouldNotRetrieveTranscript,),
             record_unavailable=lambda c, v: record_transcript_unavailable(c, v, status="no_captions"),
