@@ -45,6 +45,7 @@ env/
 ENV/
 .venv
 .venv-dbt
+.venv-diarize
 .venv-intel
 
 # IDE

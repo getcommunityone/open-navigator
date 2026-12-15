@@ -71,9 +71,9 @@ def diarize_audio_whisperx(
         import whisperx
     except ImportError as exc:
         raise ImportError(
-            "WhisperX not installed. It needs a venv of its own: requirements-transcript-diarize.txt pins numpy<2, "
-            "which stops pyarrow from importing in the main .venv (#1632). GPU diarization runs on Colab: "
-            "web_docs/docs/deployment/colab-gpu-diarize.md"
+            "WhisperX not installed. It needs a venv of its own, .venv-diarize (it can't share the main .venv's "
+            "huggingface-hub): see 'WhisperX venv' in web_docs/docs/development/python-packaging.md (#1742). "
+            "GPU diarization runs on Colab: web_docs/docs/deployment/colab-gpu-diarize.md"
         ) from exc
 
     audio_path = Path(audio_path).expanduser().resolve()
