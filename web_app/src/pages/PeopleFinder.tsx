@@ -3,17 +3,21 @@ import { useQuery } from '@tanstack/react-query'
 import api from '../lib/api'
 import { MagnifyingGlassIcon, UserGroupIcon, AcademicCapIcon, UsersIcon, CodeBracketIcon } from '@heroicons/react/24/outline'
 import { useLocation } from '../contexts/LocationContext'
-import FollowButton from '../components/FollowButton'
+import FollowTargetButton from '../components/FollowTargetButton'
+import { useAuth } from '../contexts/AuthContext'
+import { fetchMyFollows, followKeys } from '../lib/follows'
 
 type PersonRole = 'decision-makers' | 'support' | 'public' | 'open-source'
 
 interface Person {
-  id: number
+  /** The official's stable id (contact_official.id = person_government.person_id, the /person/:id id); never a list position (#3569). */
+  id: string
   name: string
   role: PersonRole
   specificRole: string
   organization: string
   location: string
+  stateCode?: string
   contact?: string
 }
 
@@ -65,12 +69,61 @@ const roleCategories = {
   }
 }
 
+interface LeaderResult {
+  title?: string
+  metadata?: {
+    id?: unknown
+    name?: string
+    title?: string
+    role_type?: string
+    organization?: string
+    state?: string
+    state_code?: unknown
+    city?: string
+    email?: string
+  }
+}
+
+/**
+ * Leader search results -> cards. Each card keeps the official's own id from the API (`metadata.id`), so Follow and the
+ * card key name that person whatever the list order (#3569: it used to be the card's position). Results without an id
+ * are left out rather than given a made-up one.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function toPeople(results: LeaderResult[]): Person[] {
+  const people: Person[] = []
+  for (const r of results) {
+    const m = r?.metadata
+    if (!m || typeof m.id !== 'string' || m.id.trim() === '') continue
+    people.push({
+      id: m.id,
+      name: m.name || r.title || 'Unknown', // metadata.name canonical; title fallback
+      role: 'decision-makers',
+      specificRole: m.title || m.role_type || 'Official',
+      organization: m.organization || m.state || 'Government',
+      location: `${m.city || m.state || ''}`.trim(),
+      stateCode: typeof m.state_code === 'string' ? m.state_code : undefined,
+      contact: m.email || undefined,
+    })
+  }
+  return people
+}
+
 export default function PeopleFinder() {
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedRole, setSelectedRole] = useState<PersonRole | 'all'>('all')
   const [selectedCity, setSelectedCity] = useState<string>('all')
   const [currentPage, setCurrentPage] = useState(1)
   const { location } = useLocation()
+  const { isAuthenticated } = useAuth()
+
+  // The leaders this reader follows, loaded once for every card (not one call per card).
+  const { data: myLeaderIds } = useQuery({
+    queryKey: [...followKeys.list('leader'), 'ids'],
+    queryFn: async () => new Set((await fetchMyFollows('leader')).map((f) => f.target_id)),
+    enabled: isAuthenticated,
+    retry: false,
+  })
 
   // Default to Alabama if no location is set
   const defaultState = 'AL'
@@ -98,15 +151,7 @@ export default function PeopleFinder() {
 
   // Convert API leader (government official) results to Person format
   const personResults = contactsData?.results?.leaders ?? []
-  const people: Person[] = personResults.map((person: any, index: number) => ({
-    id: index + 1,
-    name: person.metadata?.name || person.title || 'Unknown',  // metadata.name canonical; title fallback
-    role: 'decision-makers' as PersonRole,
-    specificRole: person.metadata.title || person.metadata.role_type || 'Official',
-    organization: person.metadata.organization || person.metadata.state || 'Government',
-    location: `${person.metadata.city || person.metadata.state || ''}`.trim(),
-    contact: person.metadata.email || undefined,
-  }))
+  const people: Person[] = toPeople(personResults)
 
   // Get unique cities for filter dropdown
   const cities = Array.from(new Set(people.map(p => p.organization).filter(Boolean))).sort()
@@ -424,12 +469,15 @@ export default function PeopleFinder() {
 
                   {/* Follow button (LinkedIn/Facebook style) */}
                   <div className="pt-4 border-t border-gray-100">
-                    <FollowButton 
-                      type="leader" 
-                      id={person.id}
-                      initialFollowing={false}
-                      initialCount={Math.floor(Math.random() * 500)}
-                      compact={true}
+                    {/* The official's own id; the server's real follow state; no count on a card (#3569). */}
+                    <FollowTargetButton
+                      targetType="leader"
+                      targetId={person.id}
+                      name={person.name}
+                      stateCode={person.stateCode}
+                      showCount={false}
+                      following={isAuthenticated ? (myLeaderIds?.has(person.id) ?? false) : undefined}
+                      compact
                     />
                   </div>
                 </div>
