@@ -11,17 +11,44 @@
         pre_hook=[
           "{{ keyword_topic_scan_table() }}",
           "set local enable_bitmapscan = off",
-          "set local max_parallel_workers_per_gather = 4"
+          "set local max_parallel_workers_per_gather = 4",
+          "set local jit = off",
+          "set local work_mem = '128MB'"
         ],
         post_hook=["{{ keyword_topic_sync() }}"],
         tags=['intermediate', 'browse', 'transcripts', 'topic', 'keyword-fts', 'incremental']
     )
 }}
 {#- #2683: the SET LOCALs make the phrase match one parallel scan of the transcripts; a GIN bitmap per phrase rechecks
-    every candidate's positions and took hours. They last only for this model's transaction. -#}
+    every candidate's positions and took hours. They last only for this model's transaction. #3648: jit off and
+    work_mem 128MB, because the misestimated doc join turned on JIT (127 functions) and spilled its sort at 4 MB. -#}
 {#- #2510: an incremental run scans only new or re-fetched transcripts (against every topic) and every transcript for
     topics whose keyword fingerprint changed. --vars '{full_run: true}' scans everything without a table swap. -#}
 {%- set full_scan = (not is_incremental()) or var('full_run', false) -%}
+{#- #3648: the newest doc_created_at already scanned, read once when the model compiles and written into the SQL as a
+    literal. As a subquery inside the detoast-once subquery it became an InitPlan, and Postgres 16 won't run a
+    subquery with an InitPlan on parallel workers, so leg 1 went serial. -#}
+{%- set scanned_through = "'1900-01-01'::timestamp" -%}
+{%- if execute and not full_scan -%}
+  {%- set hw = run_query("select coalesce(max(doc_created_at), '1900-01-01'::timestamp)::text from " ~ this) -%}
+  {%- set scanned_through = "'" ~ hw.columns[0].values()[0] ~ "'::timestamp" -%}
+{%- endif -%}
+{#- #2660: topics whose hash differs from the one recorded at their last scan (the scan log), with no link carrying the
+    current hash. -#}
+{%- set changed_topics -%}
+array(
+          select h.topic_id::text
+          from {{ ref('int_topic_keyword_hash') }} h
+          where not exists (
+              select 1 from {{ this.schema }}.int_transcript_keyword_topic_scan l
+              where l.topic_id = h.topic_id::text and l.topic_keyword_hash = h.topic_keyword_hash
+          )
+            and not exists (
+              select 1 from {{ this }} t
+              where t.topic_id = h.topic_id and t.topic_keyword_hash = h.topic_keyword_hash
+          )
+      )
+{%- endset -%}
 
 /*
 int_transcript_keyword_topic — pure-SQL/dbt full-text TOPIC tagging of the FULL
@@ -90,8 +117,14 @@ PERFORMANCE (#2683): a 7-hour run on 2026-12-08 came from carrying every transcr
 DISTINCT ON sort and a CTE read three times, then matching phrases as a join filter over CTE scans, which are
 parallel-restricted (one core). Now `doc` dedupes on keys only, the phrases are a small table (int_topic_phrase), and the phrase
 match reads content_tsv straight from event_documents with no CTE in the join, so Postgres runs it as one parallel seq
-scan (about 6 ms a transcript, ~35 min for all 356k, against ~23 ms on one core before). A hit counts only when it comes
-from the video's chosen transcript (`doc`, the longest), as before.
+scan. A hit counts only when it comes from the video's chosen transcript (`doc`, the longest), as before.
+
+PERFORMANCE (#3648): content_tsv lives in TOAST (about 24 kB a transcript), and Postgres does not keep a detoasted value
+between calls, so `e.content_tsv @@ vp.q` read each transcript from TOAST once per phrase (about 1,090 times), about
+52 ms a transcript with the cache warm. Each raw_hit leg now detoasts it once in a subquery
+(`unnest(array[e.content_tsv])`), about 4 ms a transcript, with the same hits; the plan stays
+Gather > Nested Loop > ProjectSet > Parallel Seq Scan. Don't swap the unnest for OFFSET 0 or LATERAL: they detoast once
+too, but the plan goes serial.
 */
 
 with
@@ -150,14 +183,21 @@ raw_hit as materialized (
         vp.topic_name,
         vp.topic_source,
         vp.keyword
-    from {{ ref('event_documents') }} e
+    from (
+        -- #3648: one TOAST fetch per transcript. A bare e.content_tsv in the join filter is fetched again for every
+        -- phrase; ARRAY[] detoasts it once and the set-returning unnest keeps the subquery from being flattened.
+        select e.event_document_id, unnest(array[e.content_tsv]) as tsv
+        from {{ ref('event_documents') }} e
+        where e.document_type = 'transcript'
+          and e.video_id is not null
+        {% if not full_scan %}
+          -- #2660 leg 1: transcripts newer than the newest one already scanned, against every phrase.
+          and e.created_at > {{ scanned_through }}
+        {% endif %}
+    ) e
     join {{ ref('int_topic_phrase') }} vp
-        on e.content_tsv @@ vp.q
-    where e.document_type = 'transcript'
-      and e.video_id is not null
+        on e.tsv @@ vp.q
     {% if not full_scan %}
-      -- #2660 leg 1: transcripts newer than the newest one already scanned, against every phrase.
-      and e.created_at > (select coalesce(max(doc_created_at), '1900-01-01'::timestamp) from {{ this }})
 
     union all
 
@@ -169,25 +209,20 @@ raw_hit as materialized (
         vp.topic_name,
         vp.topic_source,
         vp.keyword
-    from {{ ref('event_documents') }} e
+    from (
+        -- #3648: one TOAST fetch per transcript, as in leg 1.
+        select e.event_document_id, unnest(array[e.content_tsv]) as tsv
+        from {{ ref('event_documents') }} e
+        where e.document_type = 'transcript'
+          and e.video_id is not null
+          and e.created_at <= {{ scanned_through }}
+          -- A one-time filter: with no changed topic, no transcript is read (the unnest would detoast every one).
+          and cardinality({{ changed_topics }}) > 0
+    ) e
     join {{ ref('int_topic_phrase') }} vp
-        on e.content_tsv @@ vp.q
-    where e.document_type = 'transcript'
-      and e.video_id is not null
-      and e.created_at <= (select coalesce(max(doc_created_at), '1900-01-01'::timestamp) from {{ this }})
-      -- An array computed once (an InitPlan), not an IN subquery, so the scan still runs on parallel workers.
-      and vp.topic_id::text = any (array(
-          select h.topic_id::text
-          from {{ ref('int_topic_keyword_hash') }} h
-          where not exists (
-              select 1 from {{ this.schema }}.int_transcript_keyword_topic_scan l
-              where l.topic_id = h.topic_id::text and l.topic_keyword_hash = h.topic_keyword_hash
-          )
-            and not exists (
-              select 1 from {{ this }} t
-              where t.topic_id = h.topic_id and t.topic_keyword_hash = h.topic_keyword_hash
-          )
-      ))
+        on e.tsv @@ vp.q
+    -- An array computed once (an InitPlan), not an IN subquery, so the scan still runs on parallel workers.
+    where vp.topic_id::text = any ({{ changed_topics }})
     {% endif %}
 ),
 
