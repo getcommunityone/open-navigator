@@ -6,7 +6,7 @@ author: jcbowyer
 reviewed_at: 2026-12-15
 reviewer: github-actions
 head_sha: ff2f660cc368b164ec5b1c28805d713da6fa2d87
-verdict: approve
+verdict: approve-with-nits
 ---
 
 # PR Review: perf(dbt): one dbt build at a time on the local warehouse
@@ -61,4 +61,19 @@ None from automated heuristics.
 
 ## Verdict
 
-**approve**
+**approve-with-nits**
+
+## Coordinator review
+
+Reviewed by the authoring session on 2026-12-15 against `.claude/review-rubric.md`; not an independent read.
+
+- **Tried with real dbt 1.11.9 on a throwaway Postgres:** a direct `dbt run` stopped before any model (0 tables created); `dbt compile` passed; the second of two guarded runs waited, named the first, then finished.
+- **Lock lifetime:** held by the dbt process itself (`flock` on an inherited file), so it ends when dbt does, `kill -9` included (tested).
+- **Scope:** only `build`, `run`, `seed` and `snapshot` on the `dev` target. The weekly edition workflow uses the target `editions`.
+- **Merges cleanly** with `main` and with #3750.
+
+🔵 Nit: setting `DBT_BUILD_GUARD=held` by hand bypasses the check. It is a guard against accidents, not a permission.
+🔵 Nit: the command is read as the first argument that is `build`, `run`, `seed` or `snapshot`, so a selector with that exact name on a read-only command would take the lock without needing it.
+🔵 Nit: `scripts/load_bronze.py` (frozen) still calls dbt directly; its dbt step will stop with the message.
+
+Verdict: **approve-with-nits**.
