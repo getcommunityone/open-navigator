@@ -20,4 +20,14 @@ describe('BasisLine', () => {
   it('hideLead still wins over foldLead, and with nothing left there is no line', () => {
     expect(renderToStaticMarkup(<BasisLine className="b" hideLead foldLead text="Most were against: 6 of 8. Of 71 read, 8 spoke." />)).toBe('')
   })
+  it('claims nothing while the counts are loading, and holds its line (#3687)', () => {
+    const html = renderToStaticMarkup(
+      <BasisLine className="b" pending text="Not enough recorded meetings in Georgia discuss data centers yet to say more.">
+        <p>Recordings</p>
+      </BasisLine>,
+    )
+    expect(html).not.toContain('Not enough')
+    expect(html).not.toContain('Recordings')
+    expect(html).toBe('<p class="b" aria-hidden="true">\u00a0</p>')
+  })
 })

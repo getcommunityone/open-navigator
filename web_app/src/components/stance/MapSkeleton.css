@@ -1,93 +1,91 @@
-/* The map's box while it loads (#1328): its final size and a soft shimmer; no text until the data is there. */
+/* The map's box while it loads (#1328, #3687): its final size, the real outline in the loading kit's grey, and the kit's sweep
+   (loading.css). No number, caption or key until the data is there. */
 .map-skeleton {
   position: relative;
+  box-sizing: border-box;
   width: 100%;
   max-height: min(60vh, 560px);
+  border: 1px solid var(--ld-line);
   border-radius: 12px;
   overflow: hidden;
-  background: #efedea;
+  background: #faf9f7;
 }
-.map-skeleton::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(100deg, transparent 20%, rgba(255, 255, 255, 0.55) 50%, transparent 80%);
-  transform: translateX(-100%);
-  animation: map-skeleton-shimmer 1.6s ease-in-out infinite;
-}
+/* A failed load is still: nothing is on its way. */
 .map-skeleton.is-stuck::after {
   content: none;
 }
-.map-skeleton.has-outline {
-  background: #faf9f7;
-}
+/* The outline is real content, so it fades in as soon as it is ready. */
 .map-skeleton-shapes {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
+  animation: ld-in 200ms ease-out both;
 }
-/* The plain no-data colour, breathing gently; the readings shade it when they arrive. */
+/* Stone, never teal: a pale teal is the first step of the meetings shading, and an unloaded map must not look read. */
 .map-skeleton-shapes path {
-  fill: #e7e5e4;
+  fill: var(--ld-fill);
   stroke: #fff;
   stroke-width: 0.6;
   vector-effect: non-scaling-stroke;
-  animation: map-skeleton-breathe 1.8s ease-in-out infinite;
 }
-.map-skeleton.has-outline::after {
-  content: none;
-}
-.map-skeleton-line {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 12px;
-  margin: 0;
-  text-align: center;
-  color: #57534e;
-  font-size: 14px;
-}
-.map-skeleton.has-outline .map-skeleton-msg {
-  inset: auto 0 12px 0;
-  background: rgba(250, 249, 247, 0.9);
-}
-@keyframes map-skeleton-breathe {
-  50% {
-    opacity: 0.55;
-  }
-}
+/* A solid card over the outline, so the words never sit on the shapes. */
 .map-skeleton-msg {
   position: absolute;
-  inset: 0;
-  display: grid;
-  place-content: center;
-  gap: 10px;
-  padding: 16px;
-  text-align: center;
-  color: #57534e;
-  font-size: 14px;
-}
-.map-skeleton-msg p {
-  margin: 0;
-}
-.map-skeleton-retry {
-  justify-self: center;
-  min-height: 40px;
-  padding: 8px 18px;
-  border: 1px solid #0f766e;
-  border-radius: 999px;
+  z-index: 1;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: max-content;
+  max-width: calc(100% - 24px);
+  box-sizing: border-box;
+  border: 1px solid var(--ld-line);
+  border-radius: 12px;
   background: #fff;
-  color: #0f766e;
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
 }
-@keyframes map-skeleton-shimmer {
-  to {
-    transform: translateX(100%);
+
+/* #3687: the home map's head (title, controls, key) and foot (notes), held while it loads. Measured on the finished page
+   (loading-states.md says how); the check is e2e/loading-states.check.mjs. */
+.map-skeleton-frame {
+  position: relative;
+  padding-top: var(--ld-head, 0px);
+  padding-bottom: var(--ld-foot, 0px);
+}
+.map-skeleton-head {
+  position: absolute;
+  inset: 0 0 auto;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  height: var(--ld-head, 0px);
+  /* The slow line's own room, under the bars and right above the map, so its arrival moves nothing. */
+  padding-bottom: 36px;
+}
+.map-skeleton-head .map-skeleton-line {
+  position: absolute;
+  left: 0;
+  bottom: 8px;
+}
+.map-skeleton-frame[data-reserve='home-national'] {
+  --ld-head: 166px;
+  --ld-foot: 64px;
+}
+.map-skeleton-frame[data-reserve='home-state'] {
+  --ld-head: 132px;
+  --ld-foot: 64px;
+}
+@media (max-width: 767px) {
+  .map-skeleton-frame[data-reserve='home-national'] {
+    --ld-head: 186px;
+    --ld-foot: 84px;
+  }
+  .map-skeleton-frame[data-reserve='home-state'] {
+    --ld-head: 170px;
+    --ld-foot: 105px;
   }
 }
+
 /* The map arriving (#1328): one short fade with its caption and legend, none under reduced motion. */
 .map-fade-in {
   animation: map-fade-in 200ms ease-out both;
@@ -101,16 +99,13 @@
   }
 }
 /* A flight already hides the boxes and fades them in at the landing. This fade on top of that flashes at the end (#1511). */
-[data-box-flight-hide] .map-fade-in,
-[data-box-flight-reveal] .map-fade-in {
+[data-box-flight-hide] :is(.map-fade-in, .map-skeleton-shapes),
+[data-box-flight-reveal] :is(.map-fade-in, .map-skeleton-shapes) {
   animation: none;
   opacity: 1;
 }
 @media (prefers-reduced-motion: reduce) {
-  .map-skeleton-shapes path {
-    animation: none;
-  }
-  .map-skeleton::after,
+  .map-skeleton-shapes,
   .map-fade-in {
     animation: none;
   }

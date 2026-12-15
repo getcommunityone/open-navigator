@@ -35,10 +35,10 @@ for (const [name, path, viewport, dsf, mobile] of views) {
   })
   const page = await ctx.newPage()
   await page.goto(base + path, { waitUntil: 'domcontentloaded', timeout: 120000 }).catch(() => {})
-  // Wait for the map to draw and every "Loading…" to clear, up to 60 s; a view still loading is graded as it stands.
+  // Wait for the map to draw and every loader (`data-loading`, #3687) and "Loading…" to clear, up to 60 s; a view still loading is graded as it stands.
   await page
     .waitForFunction(
-      () => !/Loading…|Loading\.\.\./.test(document.body.innerText) && document.querySelectorAll('svg path').length > 40,
+      () => !document.querySelector('[data-loading]') && !/Loading…|Loading\.\.\./.test(document.body.innerText) && document.querySelectorAll('svg path').length > 40,
       null,
       { timeout: 60000 },
     )
@@ -51,7 +51,7 @@ for (const [name, path, viewport, dsf, mobile] of views) {
     const tops = maps.map((s) => s.getBoundingClientRect().top)
     return {
       mapTop: tops.length ? Math.round(Math.min(...tops)) : null,
-      loading: /Loading…|Loading\.\.\./.test(document.body.innerText),
+      loading: Boolean(document.querySelector('[data-loading]')) || /Loading…|Loading\.\.\./.test(document.body.innerText),
     }
   })
   console.log(name, JSON.stringify(info), mobile ? `(phone target: mapTop < ${Math.round(PHONE.height * 0.45)})` : '')

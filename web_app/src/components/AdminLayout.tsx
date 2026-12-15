@@ -18,6 +18,7 @@ const ICONS: Record<string, LucideIcon> = {
   inbox: Inbox,
 }
 import { adminGuideHref } from '../utils/docsLinks'
+import PageSkeleton from './loading/PageSkeleton'
 
 function tabCls({ isActive }: { isActive: boolean }) {
   return [
@@ -38,8 +39,8 @@ export default function AdminLayout() {
   // yet auth-protected.
   if (isLoading) {
     return (
-      <div className="flex min-h-[calc(100dvh-4.25rem)] flex-1 items-center justify-center page-bg text-sm text-slate-600">
-        Loading…
+      <div className="min-h-[calc(100dvh-4.25rem)] flex-1 page-bg">
+        <PageSkeleton what="this page" />
       </div>
     )
   }

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import { renderToString } from 'react-dom/server'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -63,5 +64,29 @@ describe('MapSkeleton first paint (#3406)', () => {
     expect(h).toContain('The map could not be loaded right now.')
     expect(h).toContain('Try again')
     expect(pathCount(h)).toBe(2)
+  })
+
+  it('says what the caller names when the load is slow (#3687)', () => {
+    const h = html(<MapSkeleton aspect={1.6} stateCode="GA" label="Loading shelter locations in Georgia" slowAfterMs={0} />)
+    expect(h).toContain('Loading shelter locations in Georgia…')
+    expect(h).not.toContain('meetings')
+  })
+
+  it('stands still once it has failed (#3687)', () => {
+    const h = html(<MapSkeleton aspect={1.6} error />)
+    expect(h).toContain('is-stuck')
+    expect(h).toContain('role="alert"')
+    expect(h).not.toContain('data-loading')
+    expect(h).not.toContain('aria-busy')
+    const css = readFileSync(new URL('./MapSkeleton.css', import.meta.url), 'utf8')
+    expect(css).toMatch(/\.map-skeleton\.is-stuck::after \{\s*content: none;/)
+  })
+
+  it("holds the room above and below the home map only when asked, with no words in it until the load is slow (#3687)", () => {
+    const h = html(<MapSkeleton aspect={1.6} stateCode="GA" reserve="home-state" />)
+    expect(h).toContain('data-reserve="home-state"')
+    expect(h).not.toContain('Georgia')
+    expect(html(<MapSkeleton aspect={1.6} stateCode="GA" reserve="home-state" slowAfterMs={0} />)).toContain('Loading Georgia’s meetings…')
+    expect(html(<MapSkeleton aspect={1.6} />)).not.toContain('data-reserve')
   })
 })

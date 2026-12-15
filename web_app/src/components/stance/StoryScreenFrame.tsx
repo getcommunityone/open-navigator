@@ -144,10 +144,11 @@ export default function StoryScreenFrame(props: Props) {
                 <KineticText text={p.headline} />
               )}
             </h2>
-            {!(p.figureFirst && phone) && <p className="stance-lede">{p.context}</p>}
+            {/* #3687: while the headline loads, the figure beside it has the page's one loading line; this only holds its room. */}
+            {!(p.figureFirst && phone) && <p className="stance-lede">{p.headlineLoading ? null : p.context}</p>}
           </div>
           {/* Outside the head, the phone fit treats it as an extra: hidden until "More on this screen" (#1724). */}
-          {p.figureFirst && phone && <p className="stance-lede stance-lede--more">{p.context}</p>}
+          {p.figureFirst && phone && <p className="stance-lede stance-lede--more">{p.headlineLoading ? null : p.context}</p>}
           {p.children}
           {p.record && (
             <p className="stance-note stance-record-link">

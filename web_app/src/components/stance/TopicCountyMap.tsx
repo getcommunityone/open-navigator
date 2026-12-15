@@ -169,10 +169,10 @@ export default function TopicCountyMap({
     retry: 1,
   })
   // #2721: a first switch to the divergence compare keeps the drawn map (dimmed) while it loads, rather than a skeleton.
-  if (places.isPending || (isDc && dcPositions.isPending)) return <MapSkeleton fit aspect={aspect} label={`Loading the map of ${scopeLabel}`} />
+  if (places.isPending || (isDc && dcPositions.isPending)) return <MapSkeleton fit aspect={aspect} stateCode={stateCode} label={`Loading the map of ${scopeLabel}`} />
   // A failed place request is an error with a retry, never the outline with "not mapped yet" (#1971):
   // that note would be false when the places exist and the request only timed out.
-  if (places.isError) return <MapSkeleton fit aspect={aspect} label={`Loading the map of ${scopeLabel}`} error onRetry={() => void places.refetch()} />
+  if (places.isError) return <MapSkeleton fit aspect={aspect} stateCode={stateCode} label={`Loading the map of ${scopeLabel}`} error onRetry={() => void places.refetch()} />
   const data = places.data
   if (!data || !data.available || data.by_place.length === 0) {
     // #2229: a camera topic still has its camera locations where no meeting can be placed on a county.
