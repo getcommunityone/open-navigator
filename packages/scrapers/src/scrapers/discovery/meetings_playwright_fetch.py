@@ -306,6 +306,14 @@ async def fetch_html_via_playwright(
     """
     if not playwright_fallback_enabled():
         return None, "playwright_disabled", url
+    from scrapers.discovery.dead_hosts import host_is_dead
+    from scrapers.discovery.scrape_http import is_search_engine_url
+
+    if is_search_engine_url(url):
+        logger.warning("Refusing to render a search engine page: {}", url)
+        return None, "search_engine_refused", url
+    if host_is_dead(url):
+        return None, "host_dead_this_run", url
     try:
         from playwright.async_api import async_playwright
     except ImportError:

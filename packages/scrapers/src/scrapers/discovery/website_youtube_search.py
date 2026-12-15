@@ -1,19 +1,14 @@
 """
-Search for YouTube channels on jurisdiction websites using DuckDuckGo Instant Answer API.
+Find YouTube channels linked from a jurisdiction's own website by crawling its pages.
 
-DuckDuckGo's free API works better than Google for this use case:
-- No JavaScript rendering required
-- Not aggressively blocked
-- Returns structured results quickly
-- Supports site: queries for finding channels linked from the jurisdiction's website
+No search engine is requested (#3689): the site's own pages are the only source.
 """
 
 from __future__ import annotations
 
-import json
 import logging
 import re
-from typing import Any, Sequence
+from typing import Sequence
 from urllib.parse import urlparse
 
 import requests
@@ -28,7 +23,6 @@ except ImportError:
 logger = logging.getLogger(__name__)
 
 _TIMEOUT_S = 10
-_DUCKDUCKGO_API = "https://api.duckduckgo.com"
 
 # Common paths to try when looking for YouTube links (CivicPlus sites often use /youtube).
 _COMMON_PATHS = (
@@ -146,66 +140,6 @@ def _normalize_youtube_url(url: str) -> str | None:
     return None
 
 
-def search_duckduckgo_for_youtube(
-    website_url: str,
-    *,
-    session: requests.Session | None = None,
-) -> list[str]:
-    """
-    Search for YouTube links on jurisdiction website using DuckDuckGo.
-
-    Uses site: operator to find YouTube URLs linked from the jurisdiction's domain.
-    Returns list of unique YouTube channel URLs.
-    """
-    domain = _extract_domain(website_url)
-    if not domain:
-        logger.debug("Could not extract domain from %s", website_url)
-        return []
-
-    sess = session or requests.Session()
-    sess.headers["User-Agent"] = _USER_AGENT
-    sess.verify = False  # Skip SSL verification for government websites with cert issues
-
-    # Construct DuckDuckGo search query for YouTube links on this domain
-    query = f"site:{domain} youtube"
-
-    params = {
-        "q": query,
-        "format": "json",
-        "no_redirect": 1,
-    }
-
-    youtube_urls = []
-
-    try:
-        logger.debug("Searching DuckDuckGo for YouTube links: %s", query)
-        resp = sess.get(_DUCKDUCKGO_API, params=params, timeout=_TIMEOUT_S)
-
-        if resp.status_code == 200:
-            try:
-                data = resp.json()
-            except (json.JSONDecodeError, ValueError):
-                logger.debug("Failed to parse DuckDuckGo response as JSON")
-                return []
-
-            # Check Related Topics for relevant results
-            related = data.get("Related", [])
-            for topic in related:
-                text = topic.get("Text", "")
-                if "youtube.com" in text.lower():
-                    # Extract URLs from the text
-                    urls = _extract_youtube_urls_from_text(text)
-                    youtube_urls.extend(urls)
-
-            if youtube_urls:
-                logger.debug("Found %d YouTube URLs on %s via DuckDuckGo", len(youtube_urls), domain)
-
-    except requests.RequestException as exc:
-        logger.debug("DuckDuckGo search failed for %s: %s", query, exc)
-
-    return youtube_urls
-
-
 def _extract_youtube_urls_from_text(text: str) -> list[str]:
     """Extract YouTube URLs from text."""
     urls = []
@@ -292,9 +226,7 @@ def search_multiple_queries(
     """
     Search for YouTube channels on jurisdiction website.
 
-    Priority:
-    1. DuckDuckGo site: search (most reliable for finding linked content)
-    2. Direct website crawling (fallback)
+    Crawls the site's own pages only. No search engine is requested (#3689).
 
     Returns deduplicated list of YouTube URLs.
     """
@@ -302,10 +234,6 @@ def search_multiple_queries(
     sess.verify = False
 
     all_urls: dict[str, str] = {}
-
-    # DuckDuckGo often returns nothing for .gov sites; always crawl too.
-    for url in search_duckduckgo_for_youtube(website_url, session=sess):
-        all_urls[url] = url
 
     for url in crawl_website_for_youtube(website_url, session=sess):
         all_urls[url] = url
