@@ -33,6 +33,10 @@ This page documents all data sources, standards, and research contributions used
  <strong> Public meeting search &amp; transcript services</strong><br/>
  <span style={{fontSize: '0.9em', color: '#666'}}>OpenPublica, SeeGov, Civic Sunlight, Alabama Record (OpenCity)</span>
  </a>
+ <a href="#local-news-networks" className="card" style={{textDecoration: 'none', padding: '15px', borderLeft: '4px solid #5D4037'}}>
+ <strong> Local news networks</strong><br/>
+ <span style={{fontSize: '0.9em', color: '#666'}}>Documenters Network, Axios Local, City Cast, Chalkbeat, States Newsroom, 6AM City, The Common News, TAPinto, Patch, Cityside</span>
+ </a>
  <a href="#proprietary-competitors" className="card" style={{textDecoration: 'none', padding: '15px', borderLeft: '4px solid #E91E63'}}>
  <strong> Proprietary competitors</strong><br/>
  <span style={{fontSize: '0.9em', color: '#666'}}>American Sentiment, ProphecyGov, GroundVue, USLege, Hamlet, GovWell, Curate, CivicTally</span>
@@ -1136,6 +1140,217 @@ These services transcribe, summarize and index local government meetings, the sa
  title = {Alabama Record},
  url = {https://alabamarecord.org/},
  note = {Alabama city meeting transcripts and civic tracking; terms forbid scraping and bulk download; reference-only, never fetched by Open Navigator.}
+}
+```
+
+---
+
+## Local news networks
+
+**In this section:**
+- [Documenters Network (City Bureau)](#documenters-network-city-bureau)
+- [Axios Local](#axios-local)
+- [City Cast](#city-cast)
+- [Chalkbeat](#chalkbeat)
+- [States Newsroom](#states-newsroom)
+- [6AM City](#6am-city)
+- [The Common News](#the-common-news)
+- [TAPinto](#tapinto)
+- [Patch](#patch)
+- [Cityside](#cityside)
+
+These networks report on the same city councils, school boards and statehouses that Open Navigator follows. We credit them here and link to their work. We don't copy, scrape or republish it: each entry says what its terms allow, as read on **December 15, 2026**. "Not checked" means the site refuses automated visits or the page didn't load, so we haven't read its terms and treat the content as link-only.
+
+Coverage figures are the network's own unless another source is named.
+
+### Documenters Network (City Bureau)
+
+**Organization:** City Bureau (Chicago), with a local partner in each community
+**What they do:** Train and pay residents to attend local government meetings and publish notes on what happened.
+
+- **Website:** https://www.documenters.org/
+- **Coverage:** 25 communities, more than 6,000 Documenters and more than 14,000 meetings covered ([City Bureau, June 18, 2026](https://www.citybureau.org/notebook/celebrating-new-documenters-programs-in-new-mexico-and-north-carolina-and-relaunched-programs-in-minnesota-and-pennsylvania)). Programs include Chicago, Detroit, Cleveland, Atlanta ([City Bureau, 2022](https://www.citybureau.org/notebook/2022/6/21/the-documenters-network-expands-beyond-the-midwest)) and Philadelphia (relaunched in 2026).
+- **Can we use the content?** Not checked. Link and credit only.
+- **See also:** [City Scrapers / Documenters.org](#city-scrapers--documentersorg), the network's open-source meeting scrapers.
+
+**BibTeX:**
+```bibtex
+@misc{documenters_network,
+ author = {{City Bureau}},
+ title = {Documenters Network},
+ url = {https://www.documenters.org/},
+ note = {Residents trained and paid to document local public meetings; reference-only. Coverage figures from City Bureau, June 18, 2026. Accessed 2026-12-15.}
+}
+```
+
+### Axios Local
+
+**Organization:** Axios Media, [acquired by Cox Enterprises in 2022](https://www.coxenterprises.com/news/cox-enterprises-acquires-axios)
+**What they do:** Short morning newsletters on city news, local business, schools and development.
+
+- **Website:** https://www.axios.com/local
+- **Coverage:** 35 cities in May 2026, with 43 planned by the end of 2026 ([Press Gazette](https://pressgazette.co.uk/newsletters/axios-local-newsletters-scale-cities-profit/)). In December 2026 Axios announced [14 more markets](https://axios.com/2026/12/09/openai-axios-local-expansion-14-new-markets).
+- **Can we use the content?** Not checked. Link and credit only.
+
+**BibTeX:**
+```bibtex
+@misc{axios_local,
+ author = {{Axios Media}},
+ title = {Axios Local},
+ url = {https://www.axios.com/local},
+ note = {Local morning newsletters in U.S. cities; reference-only. Accessed 2026-12-15.}
+}
+```
+
+### City Cast
+
+**Organization:** City Cast, owned by [Graham Holdings Company](https://podnews.net/press-release/city-cast-mcdaniel)
+**What they do:** Local podcasts, newsletters and social posts about city news and life.
+
+- **Website:** https://citycast.fm/
+- **Coverage:** 13 cities: Austin, Chicago, Washington DC, Denver, Las Vegas, Madison, Nashville, Philadelphia, Pittsburgh, Portland, Salt Lake City, Seattle and the Twin Cities.
+- **Can we use the content?** No. The [terms](https://citycast.fm/terms-and-conditions) keep it "the exclusive property of the Company and its licensors." Link and credit only.
+
+**BibTeX:**
+```bibtex
+@misc{city_cast,
+ author = {{City Cast}},
+ title = {City Cast},
+ url = {https://citycast.fm/},
+ note = {Local podcasts and newsletters in 13 U.S. cities; reference-only. Accessed 2026-12-15.}
+}
+```
+
+### Chalkbeat
+
+**Organization:** Civic News Company (nonprofit)
+**What they do:** Report on public education: school boards, funding and district decisions.
+
+- **Website:** https://www.chalkbeat.org/
+- **Coverage:** eight local newsrooms (Chicago, Colorado, Detroit, Indiana, Newark, New York, Philadelphia and Tennessee) and a national desk.
+- **Can we use the content?** Yes, whole stories with credit. They are free to republish under [CC BY-NC-ND 4.0](https://www.chalkbeat.org/pages/republishing/) unless marked otherwise: no commercial use, and no edits beyond time, place and style. We link rather than republish.
+
+**BibTeX:**
+```bibtex
+@misc{chalkbeat,
+ author = {{Civic News Company}},
+ title = {Chalkbeat},
+ url = {https://www.chalkbeat.org/},
+ note = {Nonprofit public education news; stories CC BY-NC-ND 4.0 unless noted. Accessed 2026-12-15.}
+}
+```
+
+### States Newsroom
+
+**Organization:** States Newsroom (nonprofit)
+**What they do:** Nonpartisan reporting on state government: bills, budgets and how policy reaches people. Its newsrooms include [Alabama Reflector](https://alabamareflector.com/).
+
+- **Website:** https://statesnewsroom.com/
+- **Coverage:** all 50 states, some through partner outlets rather than its own newsrooms.
+- **Can we use the content?** Not checked. Its [republishing guidelines](https://www.newsfromthestates.com/node/314438) didn't load for us, so read them before republishing anything. Link and credit only.
+
+**BibTeX:**
+```bibtex
+@misc{states_newsroom,
+ author = {{States Newsroom}},
+ title = {States Newsroom},
+ url = {https://statesnewsroom.com/},
+ note = {Nonprofit, nonpartisan statehouse news in 50 states, some through partners; reference-only. Accessed 2026-12-15.}
+}
+```
+
+### 6AM City
+
+**Organization:** 6AM City, Inc.
+**What they do:** Free daily city newsletters on events, food, real estate, history and business. BizBrief is a separate Monday edition on local deals and development.
+
+- **Website:** https://6amcity.com/ (city list: https://6amcity.com/subscribe)
+- **Coverage:** 514 markets with a daily newsletter, 12 of them with BizBrief. Many are small cities whose "AI-empowered newsletters" came from [Good Daily, which 6AM City bought in 2025](https://6amcity.com/6am-city-scales-local-media-good-daily-new-markets-more-revenue).
+- **Can we use the content?** No. The [terms](https://6amcity.com/legal/terms-of-service) say no part may be "copied, reproduced, distributed, republished." Link and credit only.
+
+**BibTeX:**
+```bibtex
+@misc{six_am_city,
+ author = {{6AM City, Inc.}},
+ title = {6AM City},
+ url = {https://6amcity.com/},
+ note = {Daily city newsletters in 514 U.S. markets, some AI-assisted; terms forbid copying; reference-only. Accessed 2026-12-15.}
+}
+```
+
+### The Common News
+
+**Organization:** The Common News LLC
+**What they do:** AI summaries of city council meetings and local government news.
+
+- **Website:** https://thecommonnews.com/
+- **Coverage:** not confirmed. The makers said at launch in 2025 that they were "mainly focused on Chicago" and hoped to expand ([Product Hunt](https://www.producthunt.com/products/the-common-news)). We couldn't find a city list that loads.
+- **Can we use the content?** No. The [terms](https://thecommonnews.com/terms) forbid copying, republishing, and "any data mining, robots, or similar data gathering and extraction tools." Link and credit only. We don't fetch or copy its summaries.
+
+**BibTeX:**
+```bibtex
+@misc{the_common_news,
+ author = {{The Common News LLC}},
+ title = {The Common News},
+ url = {https://thecommonnews.com/},
+ note = {AI city council meeting summaries; terms forbid scraping and republishing; reference-only. Accessed 2026-12-15.}
+}
+```
+
+### TAPinto
+
+**Organization:** TAPinto, a franchise network: each site is locally owned
+**What they do:** Town-level news on councils, school boards, elections and community life.
+
+- **Website:** https://www.tapinto.net/
+- **Coverage:** 98 franchised sites, mostly in New Jersey, with others in New York, Pennsylvania and Florida ([Local Media Association, May 2024](https://localmedia.org/2024/05/empowering-local-journalism-how-tapinto-innovates-community-news-with-its-franchise-and-licensee-programs/)). This is the newest count we could confirm.
+- **Can we use the content?** Not checked. Link and credit only.
+
+**BibTeX:**
+```bibtex
+@misc{tapinto,
+ author = {{TAPinto}},
+ title = {TAPinto},
+ url = {https://www.tapinto.net/},
+ note = {Franchise network of local news sites, mostly in New Jersey; reference-only. Accessed 2026-12-15.}
+}
+```
+
+### Patch
+
+**Organization:** Planck, LLC, doing business as Patch Media
+**What they do:** Neighborhood news, alerts, events and community posts, by town.
+
+- **Website:** https://patch.com/ (community list: https://patch.com/map)
+- **Coverage:** Patch gives two figures. Its home page says "30,000 U.S. communities"; its community list says it is "currently in 17249 communities."
+- **Can we use the content?** No. The [terms](https://patch.com/terms) forbid "spiders, robots, data mining techniques" and using the content to train AI. Link and credit only: our news lists can show a Patch headline and link that the [GDELT](https://www.gdeltproject.org/) news index names, but we don't fetch or copy its articles.
+
+**BibTeX:**
+```bibtex
+@misc{patch_media,
+ author = {{Patch Media}},
+ title = {Patch},
+ url = {https://patch.com/},
+ note = {Town-level local news; terms forbid scraping and AI training; reference-only. Accessed 2026-12-15.}
+}
+```
+
+### Cityside
+
+**Organization:** Cityside (nonprofit)
+**What they do:** Local reporting in California's East Bay on city government, housing, public safety and community life.
+
+- **Website:** https://www.citysidejournalism.org/
+- **Coverage:** [Berkeleyside](https://www.berkeleyside.org/), [The Oaklandside](https://oaklandside.org/), [Richmondside](https://richmondside.org/) and [Nosh](https://www.berkeleyside.org/nosh), its food section.
+- **Can we use the content?** No reuse terms found in its [policies](https://citysidejournalism.org/policies/), so we don't assume permission. Link and credit only.
+
+**BibTeX:**
+```bibtex
+@misc{cityside,
+ author = {{Cityside}},
+ title = {Cityside: Berkeleyside, The Oaklandside, Richmondside and Nosh},
+ url = {https://www.citysidejournalism.org/},
+ note = {Nonprofit local news in California's East Bay; reference-only. Accessed 2026-12-15.}
 }
 ```
 
