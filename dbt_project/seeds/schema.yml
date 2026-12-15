@@ -591,6 +591,78 @@ seeds:
       - name: evidence
         description: "Why the name is right (the government's own name and when it merged)."
 
+  - name: nces_school_district_gap
+    description: >
+      School districts in the NCES CCD LEA directory that the Census unified gazetteer
+      (bronze_jurisdictions_school_districts) does not list (#3505). int_jurisdictions
+      adds one school_district row per seed row whose nces_id is not already a gazetteer
+      geoid. district_name is the directory's name, not a constructed label. The
+      directory has no latitude or FUNCSTAT, so those stay null.
+    config:
+      column_types:
+        nces_id: varchar(7)
+        district_name: text
+        state_code: varchar(2)
+        zip: varchar(5)
+        issue: integer
+        evidence: text
+    columns:
+      - name: nces_id
+        description: "NCES LEA id. Primary key. Becomes jurisdictions.geoid."
+        tests:
+          - unique
+          - not_null
+      - name: district_name
+        description: "district_name from the NCES directory row."
+        tests:
+          - not_null
+      - name: state_code
+        description: "Two-letter state code from the directory row."
+        tests:
+          - not_null
+      - name: zip
+        description: "District office ZIP from the directory row."
+      - name: issue
+        description: "GitHub issue that reviewed the row."
+      - name: evidence
+        description: "Where the directory row was read, and that the unified gazetteer lacks it."
+        tests:
+          - not_null
+
+  - name: jurisdiction_label_alias
+    description: >
+      Reviewed meeting-label keys that should resolve to one school district whose
+      directory name does not equal the label (#3505). label_key is the output of
+      meeting_jurisdiction_label_key. int_civic__decision_place matches it to the
+      school_district jurisdictions row with geoid = nces_id, in the meeting's state.
+      A label that says county, city, or town is not matched through this seed.
+    config:
+      column_types:
+        nces_id: varchar(7)
+        label_key: text
+        issue: integer
+        evidence: text
+    columns:
+      - name: nces_id
+        description: "NCES LEA id of the district the label names. FK to nces_school_district_gap."
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('nces_school_district_gap')
+                field: nces_id
+      - name: label_key
+        description: "meeting_jurisdiction_label_key of the meeting label. One district per key."
+        tests:
+          - not_null
+          - unique
+      - name: issue
+        description: "GitHub issue that reviewed the row."
+      - name: evidence
+        description: "The meeting label this key came from."
+        tests:
+          - not_null
+
   - name: jurisdiction_website_url_overrides
     description: >
       Manual canonical website per jurisdiction_id when bronze/GSA/NACo rows are missing or wrong.
