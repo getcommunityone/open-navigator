@@ -143,7 +143,7 @@ def push_cache_version(
     if not token:
         logger.debug("API_CACHE_ADMIN_SECRET not set; skipping cache-version push")
         return None
-    ver = (version or datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")).strip()
+    ver = (version or "").strip() or datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     url = base_url.rstrip("/") + "/api/admin/cache-version"
     body = json.dumps({"version": ver}).encode("utf-8")
     req = urllib.request.Request(

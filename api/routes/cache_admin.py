@@ -76,6 +76,7 @@ def clear_inner_caches() -> int:
         if sc.get("value") is not None:
             dropped += 1
         sc["at"] = 0.0
+        sc["retry_at"] = 0.0
         sc["value"] = None
 
     # 3-4. Sitemap & detail meta (api/seo_detail.py)
@@ -107,7 +108,16 @@ def clear_inner_caches() -> int:
     # 11. Stats (api/routes/stats_neon.py, api/routes/stats.py)
     dropped += _clear_dict_attr("api.routes.stats_neon", "STATS_CACHE")
     dropped += _clear_dict_attr("api.routes.stats_neon", "_REFERENCE_COUNTS_CACHE")
-    dropped += _clear_dict_attr("api.routes.stats", "STATS_CACHE")
+    stats_mod = sys.modules.get("api.routes.stats")
+    if stats_mod is not None and isinstance(getattr(stats_mod, "STATS_CACHE", None), dict):
+        lock = getattr(stats_mod, "_cache_lock", None)
+        if lock is not None:
+            with lock:
+                dropped += len(stats_mod.STATS_CACHE)
+                stats_mod.STATS_CACHE.clear()
+        else:
+            dropped += len(stats_mod.STATS_CACHE)
+            stats_mod.STATS_CACHE.clear()
 
     return dropped
 
@@ -133,7 +143,9 @@ async def set_cache_version(
             status_code=503,
             detail="API_CACHE_ADMIN_SECRET is not configured",
         )
-    if not x_cache_admin or not hmac.compare_digest(x_cache_admin, secret):
+    if not x_cache_admin or not hmac.compare_digest(
+        x_cache_admin.encode("utf-8"), secret.encode("utf-8")
+    ):
         raise HTTPException(status_code=403, detail="Invalid X-Cache-Admin header")
 
     version = payload.version.strip()

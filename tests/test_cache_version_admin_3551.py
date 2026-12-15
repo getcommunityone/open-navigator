@@ -84,6 +84,14 @@ def test_secret_check_503_when_unset_and_403_when_wrong(
         ).status_code
         == 403
     )
+    with pytest.raises(cache_admin.HTTPException) as exc_info:
+        asyncio.run(
+            cache_admin.set_cache_version(
+                cache_admin.CacheVersionRequest(version="v2"),
+                x_cache_admin="café",
+            )
+        )
+    assert exc_info.value.status_code == 403
     assert (
         client.post(
             "/api/admin/cache-version",
@@ -199,10 +207,17 @@ def test_sibling_worker_sees_pushed_version_via_stamp_file_without_db(tmp_path: 
         versioned_ttl_s=3600.0,
         shared_dir=str(tmp_path / "shared"),
     )
+    worker2_inner_clears = {"n": 0}
     worker1 = ResponseCacheMiddleware(backend, cfg, initial_version="v1", stamp_file=stamp)
-    worker2 = ResponseCacheMiddleware(backend, cfg, initial_version="v1", stamp_file=stamp)
+    worker2 = ResponseCacheMiddleware(
+        backend,
+        cfg,
+        initial_version="v1",
+        stamp_file=stamp,
+        on_version_change=lambda: worker2_inner_clears.__setitem__("n", worker2_inner_clears["n"] + 1),
+    )
 
-    async def _req(mw: ResponseCacheMiddleware) -> tuple[bytes, dict[str, int]]:
+    async def _req(mw: ResponseCacheMiddleware, path: str = "/api/topics/probe") -> tuple[bytes | None, dict[str, int]]:
         headers: dict[bytes, bytes] = {}
         chunks: list[bytes] = []
 
@@ -215,24 +230,32 @@ def test_sibling_worker_sees_pushed_version_via_stamp_file_without_db(tmp_path: 
         scope = {
             "type": "http",
             "method": "GET",
-            "path": "/api/topics/probe",
+            "path": path,
             "query_string": b"",
             "headers": [],
         }
         await mw(scope, lambda: None, send)  # type: ignore[arg-type]
-        return headers[b"x-cache"], json.loads(b"".join(chunks))
+        return headers.get(b"x-cache"), json.loads(b"".join(chunks))
 
     async def _run() -> None:
         assert await _req(worker1) == (b"MISS", {"n": 1})
         assert await _req(worker2) == (b"SHARED", {"n": 1})
         assert await _req(worker2) == (b"HIT", {"n": 1})
+        assert worker2_inner_clears["n"] == 0
 
         # Worker 1 receives push; writes stamp file + clears shared cache.
         worker1.set_version("v2")
 
-        # Worker 2 sees the stamp file change on its very next request — no DB call.
+        # Worker 2 sees the stamp file change on its very next request — no DB call — and clears inner caches.
         assert await _req(worker2) == (b"MISS", {"n": 2})
         assert worker2.current_version == "v2"
+        assert worker2_inner_clears["n"] == 1
+
+        # A non-cached route (e.g. /sitemap.xml) on Worker 2 also detects a subsequent version push.
+        worker1.set_version("v3")
+        assert await _req(worker2, path="/sitemap.xml") == (None, {"n": 3})
+        assert worker2.current_version == "v3"
+        assert worker2_inner_clears["n"] == 2
 
     asyncio.run(_run())
 

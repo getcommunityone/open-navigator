@@ -205,7 +205,7 @@ response_cache_config = ResponseCacheConfig.from_env(
 # #3551: on boot the data version comes from API_DATA_VERSION or the local stamp file (no DB call);
 # the publish step pushes a new version via POST /api/admin/cache-version to clear all caches immediately.
 from api.data_version import boot_data_version, version_stamp_file
-from api.routes.cache_admin import register_response_cache_middleware
+from api.routes.cache_admin import clear_inner_caches, register_response_cache_middleware
 
 _version_stamp = version_stamp_file(response_cache_config.shared_dir)
 app.add_middleware(
@@ -214,6 +214,7 @@ app.add_middleware(
     initial_version=boot_data_version(_version_stamp),
     stamp_file=_version_stamp,
     on_init=register_response_cache_middleware,
+    on_version_change=clear_inner_caches,
 )
 
 rate_limit_config = RateLimitConfig.from_env(

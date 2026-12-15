@@ -418,6 +418,7 @@ class ResponseCacheMiddleware:
         initial_version: Hashable | None = None,
         stamp_file: Path | None = None,
         on_init: Callable[[ResponseCacheMiddleware], None] | None = None,
+        on_version_change: Callable[[], Any] | None = None,
     ) -> None:
         self.app = app
         self.config = config
@@ -426,6 +427,7 @@ class ResponseCacheMiddleware:
         self.wall_clock = wall_clock
         self.version = version
         self.stamp_file = stamp_file
+        self.on_version_change = on_version_change
         shared_bytes = max(0, int(config.shared_max_mb * 1024 * 1024))
         self.shared: SharedDiskCache | None = (
             SharedDiskCache(Path(config.shared_dir), shared_bytes)
@@ -436,7 +438,7 @@ class ResponseCacheMiddleware:
         self._version: Hashable | None = initial_version
         self._version_known = initial_version is not None
         self._version_checked: float | None = None
-        self._stamp_mtime_ns: int | None = None
+        self._stamp_sig: tuple[int, int, int] | None = None
         if self.stamp_file is not None:
             self._sync_from_stamp_file(drop_on_change=False)
         if on_init is not None:
@@ -459,7 +461,8 @@ class ResponseCacheMiddleware:
                 fh.write(version.encode("utf-8"))
             os.replace(tmp_path, self.stamp_file)
             tmp_path = None
-            self._stamp_mtime_ns = self.stamp_file.stat().st_mtime_ns
+            st = self.stamp_file.stat()
+            self._stamp_sig = (st.st_mtime_ns, st.st_ino, st.st_size)
         except OSError as exc:
             logger.debug("response cache: stamp file write skipped ({})", exc)
             if tmp_path is not None:
@@ -473,17 +476,24 @@ class ResponseCacheMiddleware:
             st = self.stamp_file.stat()
         except OSError:
             return
-        if self._stamp_mtime_ns == st.st_mtime_ns:
+        sig = (st.st_mtime_ns, st.st_ino, st.st_size)
+        if self._stamp_sig == sig:
             return
         try:
             text = self.stamp_file.read_text(encoding="utf-8").strip()
         except OSError:
             return
-        self._stamp_mtime_ns = st.st_mtime_ns
+        self._stamp_sig = sig
         if not text:
             return
-        if drop_on_change and (not self._version_known or text != self._version):
+        changed = not self._version_known or text != self._version
+        if drop_on_change and changed:
             dropped = self.cache.clear()
+            if self.on_version_change is not None:
+                try:
+                    self.on_version_change()
+                except Exception as exc:  # noqa: BLE001 - never fail a request on cache-clear hook
+                    logger.warning("response cache: on_version_change failed ({})", exc)
             logger.info(
                 "response cache: stamp file version changed to {}; dropped {} memory answers",
                 text,
@@ -570,11 +580,11 @@ class ResponseCacheMiddleware:
         return _header(scope.get("headers") or [], b"authorization") is None
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if self.stamp_file is not None and scope.get("type") == "http":
+            self._sync_from_stamp_file(drop_on_change=True)
         if not self._cacheable_request(scope):
             await self.app(scope, receive, send)
             return
-        if self.stamp_file is not None:
-            self._sync_from_stamp_file(drop_on_change=True)
         key = cache_key(scope)
         # #3538: a HIT never asks the data version, so cached answers make no database call and a sleeping database
         # (Lakebase bills per awake hour) stays asleep. The version is checked only on a miss, below.
