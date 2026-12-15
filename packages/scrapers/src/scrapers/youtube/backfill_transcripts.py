@@ -333,7 +333,7 @@ JEV_META_TITLE_CUES: tuple[str, ...] = ("pre-council", "briefing", "meeting room
 
 
 def jev_meta_skip_clause(threshold: float) -> tuple[str, list[Any]]:
-    """The ``AND NOT EXISTS (...)`` clause that leaves out videos whose metadata keep-score is below ``threshold``.
+    """The ``AND (<title cue> OR NOT EXISTS (...))`` clause that leaves out videos whose metadata keep-score is below ``threshold``.
 
     Only a video with a meta screen row scoring under ``threshold`` is left out. A video with no row is always kept
     (a missing screen never skips a download), and so is one whose title carries a government-meeting cue."""
