@@ -4,7 +4,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, expect, it, vi } from 'vitest'
 import type { ReactElement } from 'react'
 import StoryStatesMap, { type StateMarker } from './StoryStatesMap'
-import TerritoryPills, { MAP_PILL_CODES, pillAction } from './TerritoryPills'
+import TerritoryPills, { MAP_PILL_CODES, pillAction, swatchBackground } from './TerritoryPills'
+import { NOT_CHECKED } from './readingKey'
 import { STATE_CODES, TERRITORY_CODES, TERRITORY_NAMES } from '../../lib/usStates'
 
 // #1137: DC and the territories as pills under the story box maps.
@@ -77,6 +78,17 @@ describe('pill colour and the 0-meeting state (#1137)', () => {
     expect(gu).toContain('0 meetings')
     expect(gu).not.toContain('<button')
     expect(gu).not.toContain('data-pill-fill')
+    expect(gu).toContain('role="img"')
+    expect(gu).not.toContain('sr-only') // "0 meetings" is visible on a phone too
+  })
+
+  it('paints the "not checked yet" hatch as a CSS stripe, never a blank swatch', () => {
+    expect(swatchBackground(NOT_CHECKED.fill)).toContain('repeating-linear-gradient')
+    expect(swatchBackground(NOT_CHECKED.fill)).toContain(NOT_CHECKED.stripe)
+    expect(swatchBackground('#0f766e')).toBe('#0f766e')
+    const html = renderToStaticMarkup(<TerritoryPills pills={[{ code: 'PR', name: 'Puerto Rico', meetings: 2, fill: NOT_CHECKED.fill }]} onPick={() => {}} />)
+    expect(html).toContain('repeating-linear-gradient')
+    expect(html).not.toContain('background:url(#')
   })
 
   it('can be turned off', () => {

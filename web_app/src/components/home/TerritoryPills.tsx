@@ -1,4 +1,5 @@
 import { TERRITORY_CODES } from '../../lib/usStates'
+import { NOT_CHECKED } from './readingKey'
 
 /** The places the story maps list as pills under the boxes (#1137): DC (a speck on the map) and the territories. */
 export const MAP_PILL_CODES: string[] = ['DC', ...TERRITORY_CODES]
@@ -30,6 +31,15 @@ export function pillAction(meetings: number, hasBox: boolean, isCurrentPlace: bo
   return isCurrentPlace ? 'none' : 'story'
 }
 
+/**
+ * A map fill as a CSS background. The "not checked yet" hatch is an SVG pattern (`url(#…)`), which CSS can't paint, so it
+ * becomes the same light base with diagonal stripes.
+ */
+export function swatchBackground(fill: string): string {
+  if (fill === NOT_CHECKED.fill) return `repeating-linear-gradient(135deg, ${NOT_CHECKED.base} 0 2px, ${NOT_CHECKED.stripe} 2px 3px)`
+  return fill
+}
+
 const fmt = (n: number) => n.toLocaleString('en-US')
 
 /**
@@ -48,15 +58,16 @@ export default function TerritoryPills({ pills, onPick, current = null }: Props)
           return (
             <li key={p.code}>
               <span
-                className="inline-flex items-center gap-1 rounded-full border border-stone-200 px-2 py-0.5 text-xs text-stone-400"
+                className="inline-flex min-h-[28px] items-center gap-1 rounded-full border border-stone-200 px-2.5 py-1 text-xs text-stone-500"
                 title={label}
+                role="img"
                 aria-label={label}
                 aria-disabled="true"
                 data-pill={p.code}
                 data-pill-empty=""
               >
                 {p.code}
-                <span className="sr-only md:not-sr-only">· 0 meetings</span>
+                <span aria-hidden="true">· 0 meetings</span>
               </span>
             </li>
           )
@@ -65,14 +76,14 @@ export default function TerritoryPills({ pills, onPick, current = null }: Props)
           <li key={p.code}>
             <button
               type="button"
-              className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs text-stone-800 hover:border-teal-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700 ${isCurrent ? 'border-stone-900 font-semibold' : 'border-stone-300'}`}
+              className={`inline-flex min-h-[28px] items-center gap-1 rounded-full border px-2.5 py-1 text-xs text-stone-800 hover:border-teal-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-700 ${isCurrent ? 'border-stone-900 font-semibold' : 'border-stone-300'}`}
               title={label}
               aria-label={label}
               aria-current={isCurrent ? 'true' : undefined}
               data-pill={p.code}
               onClick={() => onPick(p.code)}
             >
-              <span aria-hidden="true" className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: p.fill }} data-pill-fill={p.fill} />
+              <span aria-hidden="true" className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: swatchBackground(p.fill) }} data-pill-fill={p.fill} />
               {p.code}
             </button>
           </li>
