@@ -40,7 +40,6 @@ import SiteMarks, { StateSiteBubbles } from '../stance/SiteMarks'
 import SiteCard, { useSiteCard } from '../stance/SiteCard'
 import QuoteCard from '../stance/QuoteCard'
 import { MAP_CARD_EXCERPT_CHARS, resolveVideoId, startFromUrl } from '../stance/quoteCardUtils'
-import RankStrip from './RankStrip'
 import { useMapCardSlot } from '../stance/MapCardSlot'
 import { splitCountyKey, withNoSideMeetings } from '../stance/countyMapKey'
 import { layerNote, ownLayer, parseLayer, resolveLayer, type PickableLayer } from '../stance/mapLayer'
@@ -77,7 +76,6 @@ import {
   countyMeasures,
   fitFrame,
   rankOf,
-  rankStrip,
   sideRowWords,
   stateSided,
   stateSlotColours,
@@ -617,12 +615,6 @@ export default function HomeShapeMap(p: Props) {
   }
   const shown = hover ?? (mapState ? { kind: 'state' as const, id: mapState } : null)
   const callout = infoFor(shown)
-  // #2611: the strip's highlighted bar is labelled with the area's name and rank.
-  const strip = shown
-    ? shown.kind === 'county'
-      ? rankStrip(countySided, shown.id, { name: countyLabel(shown.id), among: 'counties' })
-      : rankStrip(stateSidedBy, shown.id, { name: stateName(shown.id), among: 'states' })
-    : null
 
   // The hover card in the page's slot: a real passage for the state (national) or for the county (drilled).
   // #2606: on a drilled map a neighbouring state shows no quote card; the column keeps its default until a county is hovered.
@@ -959,7 +951,6 @@ export default function HomeShapeMap(p: Props) {
               )}
             </>
   )
-  const stripNode = strip && callout?.rank ? <RankStrip strip={strip} /> : null
   const calloutNode = callout && (
             <aside
               className={calloutClass}
@@ -975,7 +966,6 @@ export default function HomeShapeMap(p: Props) {
                 <>
                   {readingNode}
                   {kpisShown}
-                  {stripNode}
                 </>
               )}
             </aside>
@@ -1164,12 +1154,7 @@ export default function HomeShapeMap(p: Props) {
       {calloutInColumn && cardSlotPortal(slot, calloutNode)}
       {cardSlotPortal(slot, cardShown)}
       {kpisInColumn && <MapKpisInColumn slot={p.kpiSlot} kpis={mapKpis} subject={subject} sides={sidesNow} />}
-      {/* #2518: the hover hint is not drawn (the card and the key say it); a touch screen keeps its one tap line. */}
-      {touch && (
-        <p className="mt-1 text-sm leading-snug text-stone-700" aria-live="off">
-          {mapState ? 'Tap a county to see its numbers.' : 'Tap a state to fly into its counties.'}
-        </p>
-      )}
+      {/* #2885: no phone "Tap a county" / "Tap a state" line. It sat between the colour key and "How to read this map". */}
       {!slot && cardShown}
       {/* #2499: the county-reading sentence below already says how the state's meetings are placed; the state sentence repeated the card. */}
       {stateNote && !sourceNote && <p className="stance-note" data-state-note="">{stateNote}</p>}

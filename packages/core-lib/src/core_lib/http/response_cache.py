@@ -16,7 +16,7 @@ What is cached, and only this:
 
 The key is the path plus the query string with its parameters sorted. Concurrent misses on one key make a single
 upstream call; the others wait for it and are served its answer. Memory is bounded by total bytes, least recently used
-first out. Responses carry `X-Cache: HIT|MISS`; a cacheable answer without its own `Cache-Control` gets
+first out. Responses carry `X-Cache: HIT|SHARED|MISS`; a cacheable answer without its own `Cache-Control` gets
 `public, max-age=60, s-maxage=<ttl>` so a CDN can cache it too.
 
 Configuration from environment variables with a prefix (API_ for the web API):
@@ -30,6 +30,8 @@ Configuration from environment variables with a prefix (API_ for the web API):
                                 replacing it, so a safety exclude can't be dropped by accident; a bad regex turns the
                                 cache off rather than cache more than intended)
   {P}_RESPONSE_CACHE_VERSIONED_TTL_S  seconds an answer is kept while a data version is known (default 21600)
+  {P}_RESPONSE_CACHE_SHARED_DIR       directory shared across workers on the host (default under tempdir; empty disables)
+  {P}_RESPONSE_CACHE_SHARED_MAX_MB    byte cap for the shared directory in MB (default 256)
 
 Data version (#3532). The app may pass `version`, an async callable returning a value that changes when the data does
 (for the web API, Postgres's write counters on the served tables). It is asked only on a miss, just before the request
@@ -44,12 +46,16 @@ they can't see the version.
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import json
 import os
 import re
+import tempfile
 import time
 from collections import OrderedDict
 from collections.abc import Awaitable, Callable, Hashable, Iterable, MutableMapping
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qsl, urlencode
 
@@ -78,6 +84,9 @@ class ResponseCacheConfig:
     # /api/stats vs /api/stats/search), and regexes searched against the path that veto a prefix or exact match.
     exact: tuple[str, ...] = ()
     exclude: tuple[str, ...] = ()
+    # #3537: second-level on-disk cache shared across worker processes on the same host (None turns it off).
+    shared_dir: str | None = None
+    shared_max_mb: float = 256.0
     _exclude_re: tuple[re.Pattern[str], ...] = field(init=False, repr=False, compare=False, default=())
 
     def __post_init__(self) -> None:
@@ -105,6 +114,7 @@ class ResponseCacheConfig:
         ttl_s: float = 300.0,
         max_mb: float = 128.0,
         versioned_ttl_s: float = 21600.0,
+        shared_max_mb: float = 256.0,
     ) -> ResponseCacheConfig:
         env = lambda name, dflt: os.getenv(f"{prefix}_RESPONSE_CACHE_{name}", dflt)
         enabled = str(env("ENABLED", "true")).strip().lower() in _TRUE
@@ -151,6 +161,24 @@ class ResponseCacheConfig:
                 enabled = False
             else:
                 good_exclude.append(pattern)
+        raw_shared_dir = os.getenv(f"{prefix}_RESPONSE_CACHE_SHARED_DIR")
+        if raw_shared_dir is None:
+            chosen_shared_dir: str | None = os.path.join(
+                tempfile.gettempdir(), f"open-navigator-response-cache-{prefix.lower()}"
+            )
+        elif raw_shared_dir.strip() == "":
+            chosen_shared_dir = None
+        else:
+            chosen_shared_dir = raw_shared_dir.strip()
+        try:
+            chosen_shared_mb = float(env("SHARED_MAX_MB", str(shared_max_mb)))
+        except ValueError:
+            logger.warning(
+                "response cache: bad {}_RESPONSE_CACHE_SHARED_MAX_MB; using {}",
+                prefix,
+                shared_max_mb,
+            )
+            chosen_shared_mb = shared_max_mb
         return cls(
             prefixes=chosen,
             ttl_s=max(0.0, ttl),
@@ -159,6 +187,8 @@ class ResponseCacheConfig:
             versioned_ttl_s=max(0.0, vttl),
             exact=chosen_exact,
             exclude=tuple(good_exclude),
+            shared_dir=chosen_shared_dir,
+            shared_max_mb=max(0.0, chosen_shared_mb),
         )
 
 
@@ -240,6 +270,141 @@ def _header(headers: Iterable[tuple[bytes, bytes]], name: bytes) -> bytes | None
     return None
 
 
+def _version_tag(version: Hashable | None, known: bool) -> str:
+    if not known:
+        return "unversioned"
+    return hashlib.sha256(repr(version).encode("utf-8")).hexdigest()[:16]
+
+
+class SharedDiskCache:
+    """Bounded on-disk response cache shared across worker processes on one machine (#3537).
+
+    Each entry is one atomic file ``<vtag>_<sha256(key)>.cache`` holding a JSON metadata header line
+    (status, headers, wall-clock expiry) followed by ``\\n`` and the raw JSON response body.
+    """
+
+    def __init__(self, directory: Path, max_bytes: int) -> None:
+        self.directory = directory
+        self.max_bytes = max_bytes
+
+    def _path(self, vtag: str, key: str) -> Path:
+        digest = hashlib.sha256(key.encode("utf-8")).hexdigest()
+        return self.directory / f"{vtag}_{digest}.cache"
+
+    def get(
+        self, vtag: str, key: str, *, now_wall: float, clock_now: float
+    ) -> _Entry | None:
+        path = self._path(vtag, key)
+        try:
+            raw = path.read_bytes()
+            head_b, sep, body = raw.partition(b"\n")
+            if not sep:
+                return None
+            meta = json.loads(head_b.decode("utf-8"))
+            expires_wall = float(meta["expires_wall"])
+            if expires_wall <= now_wall:
+                path.unlink(missing_ok=True)
+                return None
+            headers = [
+                (k.encode("latin-1"), v.encode("latin-1"))
+                for k, v in meta["headers"]
+            ]
+            return _Entry(
+                status=int(meta["status"]),
+                headers=headers,
+                body=body,
+                expires=clock_now + (expires_wall - now_wall),
+            )
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
+
+    def put(
+        self, vtag: str, key: str, entry: _Entry, *, ttl_s: float, now_wall: float
+    ) -> None:
+        if self.max_bytes <= 0 or len(entry.body) > self.max_bytes:
+            return
+        meta = json.dumps(
+            {
+                "status": entry.status,
+                "headers": [
+                    [k.decode("latin-1"), v.decode("latin-1")] for k, v in entry.headers
+                ],
+                "expires_wall": now_wall + ttl_s,
+            },
+            separators=(",", ":"),
+        ).encode("utf-8")
+        payload = meta + b"\n" + entry.body
+        if len(payload) > self.max_bytes:
+            return
+        tmp_path: Path | None = None
+        try:
+            self.directory.mkdir(parents=True, exist_ok=True)
+            with tempfile.NamedTemporaryFile(
+                dir=self.directory, prefix=".tmp-", delete=False
+            ) as fh:
+                tmp_path = Path(fh.name)
+                fh.write(payload)
+            os.replace(tmp_path, self._path(vtag, key))
+            tmp_path = None
+            self._prune_size()
+        except OSError as exc:
+            logger.debug("response cache: shared write skipped ({})", exc)
+            if tmp_path is not None:
+                tmp_path.unlink(missing_ok=True)
+
+    def clear(self) -> int:
+        """Remove every `.cache` file in this directory; returns how many were removed."""
+        removed = 0
+        try:
+            if not self.directory.exists():
+                return 0
+            for p in self.directory.iterdir():
+                if p.name.endswith(".cache"):
+                    p.unlink(missing_ok=True)
+                    removed += 1
+        except OSError:
+            return removed
+        return removed
+
+    def prune_other_versions(self, current_vtag: str) -> int:
+        prefix = f"{current_vtag}_"
+        removed = 0
+        try:
+            if not self.directory.exists():
+                return 0
+            for p in self.directory.iterdir():
+                if p.name.endswith(".cache") and not p.name.startswith(prefix):
+                    p.unlink(missing_ok=True)
+                    removed += 1
+        except OSError:
+            return removed
+        return removed
+
+    def _prune_size(self) -> None:
+        files: list[tuple[float, int, Path]] = []
+        total = 0
+        try:
+            for p in self.directory.iterdir():
+                if not p.name.endswith(".cache"):
+                    continue
+                try:
+                    st = p.stat()
+                except OSError:
+                    continue
+                files.append((st.st_mtime, st.st_size, p))
+                total += st.st_size
+            if total <= self.max_bytes:
+                return
+            files.sort(key=lambda item: item[0])
+            for _, size, p in files:
+                if total <= self.max_bytes:
+                    break
+                p.unlink(missing_ok=True)
+                total -= size
+        except OSError:
+            return
+
+
 class ResponseCacheMiddleware:
     """Serve stored copies of public JSON answers; see the module docstring for exactly what is cached."""
 
@@ -249,16 +414,113 @@ class ResponseCacheMiddleware:
         config: ResponseCacheConfig,
         clock: Callable[[], float] = time.monotonic,
         version: Callable[[], Awaitable[Hashable | None]] | None = None,
+        wall_clock: Callable[[], float] = time.time,
+        initial_version: Hashable | None = None,
+        stamp_file: Path | None = None,
+        on_init: Callable[[ResponseCacheMiddleware], None] | None = None,
+        on_version_change: Callable[[], Any] | None = None,
     ) -> None:
         self.app = app
         self.config = config
         self.cache = ResponseCache(config.max_bytes, clock)
         self.clock = clock
+        self.wall_clock = wall_clock
         self.version = version
+        self.stamp_file = stamp_file
+        self.on_version_change = on_version_change
+        shared_bytes = max(0, int(config.shared_max_mb * 1024 * 1024))
+        self.shared: SharedDiskCache | None = (
+            SharedDiskCache(Path(config.shared_dir), shared_bytes)
+            if config.shared_dir and shared_bytes > 0
+            else None
+        )
         self._inflight: dict[str, asyncio.Future[_Entry | None]] = {}
-        self._version: Hashable | None = None
-        self._version_known = False
+        self._version: Hashable | None = initial_version
+        self._version_known = initial_version is not None
         self._version_checked: float | None = None
+        self._stamp_sig: tuple[int, int, int] | None = None
+        if self.stamp_file is not None:
+            self._sync_from_stamp_file(drop_on_change=False)
+        if on_init is not None:
+            on_init(self)
+
+    @property
+    def current_version(self) -> Hashable | None:
+        return self._version if self._version_known else None
+
+    def _write_stamp_file(self, version: str) -> None:
+        if self.stamp_file is None:
+            return
+        tmp_path: Path | None = None
+        try:
+            self.stamp_file.parent.mkdir(parents=True, exist_ok=True)
+            with tempfile.NamedTemporaryFile(
+                dir=self.stamp_file.parent, prefix=".version-", delete=False
+            ) as fh:
+                tmp_path = Path(fh.name)
+                fh.write(version.encode("utf-8"))
+            os.replace(tmp_path, self.stamp_file)
+            tmp_path = None
+            st = self.stamp_file.stat()
+            self._stamp_sig = (st.st_mtime_ns, st.st_ino, st.st_size)
+        except OSError as exc:
+            logger.debug("response cache: stamp file write skipped ({})", exc)
+            if tmp_path is not None:
+                tmp_path.unlink(missing_ok=True)
+
+    def _sync_from_stamp_file(self, *, drop_on_change: bool = True) -> None:
+        """Check local stamp file (stat only, no DB call) so sibling workers see pushed versions (#3551)."""
+        if self.stamp_file is None:
+            return
+        try:
+            st = self.stamp_file.stat()
+        except OSError:
+            return
+        sig = (st.st_mtime_ns, st.st_ino, st.st_size)
+        if self._stamp_sig == sig:
+            return
+        try:
+            text = self.stamp_file.read_text(encoding="utf-8").strip()
+        except OSError:
+            return
+        self._stamp_sig = sig
+        if not text:
+            return
+        changed = not self._version_known or text != self._version
+        if drop_on_change and changed:
+            dropped = self.cache.clear()
+            if self.on_version_change is not None:
+                try:
+                    self.on_version_change()
+                except Exception as exc:  # noqa: BLE001 - never fail a request on cache-clear hook
+                    logger.warning("response cache: on_version_change failed ({})", exc)
+            logger.info(
+                "response cache: stamp file version changed to {}; dropped {} memory answers",
+                text,
+                dropped,
+            )
+        if not self._version_known or drop_on_change:
+            self._version, self._version_known = text, True
+
+    def set_version(self, version: Hashable | None) -> int:
+        """Set the data version directly (push invalidation, #3551) and drop all cached answers."""
+        dropped_mem = self.cache.clear()
+        dropped_shared = self.shared.clear() if self.shared is not None else 0
+        self._version = version
+        self._version_known = version is not None
+        self._version_checked = self.clock()
+        if version is not None:
+            self._write_stamp_file(str(version))
+        logger.info(
+            "response cache: version set to {!r}; dropped {} memory and {} shared answers",
+            version,
+            dropped_mem,
+            dropped_shared,
+        )
+        return dropped_mem + dropped_shared
+
+    def _vtag(self) -> str:
+        return _version_tag(self._version, self._version_known)
 
     async def _check_version(self) -> None:
         """#3532: ask the data version at most once per `version_check_s`; drop every answer when it changed.
@@ -290,8 +552,16 @@ class ResponseCacheMiddleware:
             self._version_known = False
             return
         if self._version_known and v != self._version:
+            dropped = self.cache.clear()
+            pruned = (
+                self.shared.prune_other_versions(_version_tag(v, True))
+                if self.shared is not None
+                else 0
+            )
             logger.info(
-                "response cache: data changed; dropped {} answers", self.cache.clear()
+                "response cache: data changed; dropped {} memory and {} shared answers",
+                dropped,
+                pruned,
             )
         self._version, self._version_known = v, True
 
@@ -310,6 +580,8 @@ class ResponseCacheMiddleware:
         return _header(scope.get("headers") or [], b"authorization") is None
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if self.stamp_file is not None and scope.get("type") == "http":
+            self._sync_from_stamp_file(drop_on_change=True)
         if not self._cacheable_request(scope):
             await self.app(scope, receive, send)
             return
@@ -335,11 +607,31 @@ class ResponseCacheMiddleware:
         )
         try:
             # A miss reads the database anyway: ask the version now (at most once per `version_check_s`), so a change
-            # drops the stale answers before this one is stored.
+            # drops the stale answers before this one is stored or read from the shared cache.
             await self._check_version()
+            if self.shared is not None:
+                shared_hit = self.shared.get(
+                    self._vtag(),
+                    key,
+                    now_wall=self.wall_clock(),
+                    clock_now=self.clock(),
+                )
+                if shared_hit is not None:
+                    self.cache.put(key, shared_hit)
+                    fut.set_result(shared_hit)
+                    await self._replay(shared_hit, send, b"SHARED")
+                    return
             entry = await self._fetch(scope, receive, send)
             if entry is not None:
                 self.cache.put(key, entry)
+                if self.shared is not None:
+                    self.shared.put(
+                        self._vtag(),
+                        key,
+                        entry,
+                        ttl_s=self._ttl(),
+                        now_wall=self.wall_clock(),
+                    )
             fut.set_result(entry)
         except BaseException:
             if not fut.done():

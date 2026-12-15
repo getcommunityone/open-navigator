@@ -9,6 +9,15 @@
 #   schedule:
 #     - cron: '0 12 * * 1'   # Mondays 12:00 UTC = 6 a.m. Central standard time (7 a.m. during daylight time)
 # Until then it runs only by hand, and a dry run (the default) previews the new editions and writes nothing.
+#
+# A second job, after the editions, sends the weekly place paper email (#3577; design:
+# web_docs/docs/development/weekly-email-and-alerts-design.md). It runs `python -m core_lib.notify.weekly_email`, which
+# counts the readers who would get an email and writes nothing unless email_dry_run is turned off. It needs the
+# secrets API_DATABASE_URL, EDITIONS_DATABASE_URL, SMTP_PASSWORD and EMAIL_TOKEN_SECRET (and SMTP_USER to send);
+# without them it says so and stops. The Monday schedule waits on the owner, as above.
+# Since #3578 the same email holds "Your topics this week": the job first records new topic alert matches (from
+# topic_upcoming in the serving database) and then sends them to readers who keep alerts weekly. Daily alerts run from
+# topic-alerts.yml.
 name: Weekly edition
 
 on:
@@ -18,6 +27,18 @@ on:
         description: Preview the editions that would be published and change nothing
         type: boolean
         default: true
+      email_dry_run:
+        description: "Weekly email: only count who would get it; send nothing and write nothing"
+        type: boolean
+        default: true
+      email_week:
+        description: "Weekly email: Monday of the edition week (YYYY-MM-DD); empty means the last full week"
+        type: string
+        default: ''
+      email_only_user:
+        description: "Weekly email: send to this one user id only (the owner's account, for a test); empty means everyone"
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -91,3 +112,62 @@ jobs:
           dbt build --profiles-dir "$RUNNER_TEMP/dbt" \
             --select place_county int_weekly_edition__member int_weekly_edition__source int_weekly_edition__spine weekly_edition weekly_edition_item
           dbt run-operation publish_public_serving --profiles-dir "$RUNNER_TEMP/dbt"
+
+  weekly-email:
+    name: Weekly place paper email
+    needs: publish-editions
+    if: github.repository == 'getcommunityone/open-navigator' && github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    env:
+      API_DATABASE_URL: ${{ secrets.API_DATABASE_URL }}
+      EDITIONS_DATABASE_URL: ${{ secrets.EDITIONS_DATABASE_URL }}
+      SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+      EMAIL_TOKEN_SECRET: ${{ secrets.EMAIL_TOKEN_SECRET }}
+      SMTP_USER: ${{ secrets.SMTP_USER }}
+      EMAIL_TRANSPORT: smtp
+      SMTP_HOST: smtp.azurecomm.net
+      SMTP_PORT: '587'
+      EMAIL_FROM: CommunityOne Navigator <support@communityone.com>
+      EMAIL_POSTAL_ADDRESS: 5617 Lakeridge Court, Tuscaloosa, AL 35406
+      PUBLIC_SITE_URL: https://www.communityone.com
+      # Azure Communication Services' starting limits for a custom domain; raise them here once Azure raises them.
+      EMAIL_RATE_PER_MINUTE: '30'
+      EMAIL_RATE_PER_HOUR: '100'
+      DRY_RUN: ${{ inputs.email_dry_run }}
+      WEEK: ${{ inputs.email_week }}
+    steps:
+      - name: Check the secrets are set
+        id: gate
+        run: |
+          missing=""
+          for name in API_DATABASE_URL EDITIONS_DATABASE_URL SMTP_PASSWORD EMAIL_TOKEN_SECRET; do
+            if [ -z "${!name}" ]; then missing="$missing $name"; fi
+          done
+          if [ "$DRY_RUN" != "true" ] && [ -z "$SMTP_USER" ]; then missing="$missing SMTP_USER"; fi
+          if [ -n "$missing" ]; then
+            echo "::warning title=Weekly email not run::Not set:$missing. No email was counted or sent (#3577)."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.run == 'true'
+      - uses: actions/setup-python@v5
+        if: steps.gate.outputs.run == 'true'
+        with:
+          python-version: '3.11'
+      - name: Install the email job
+        if: steps.gate.outputs.run == 'true'
+        run: pip install -e packages/core-lib
+      - name: Count or send the weekly email
+        if: steps.gate.outputs.run == 'true'
+        # Logs and prints counts only: never an address, a token, a user id or a connection string. ONLY_USER is set on
+        # this step alone, so the test reader's id isn't in every step's log header.
+        env:
+          ONLY_USER: ${{ inputs.email_only_user }}
+        run: |
+          args=()
+          if [ -n "$WEEK" ]; then args+=(--week "$WEEK"); fi
+          if [ -n "$ONLY_USER" ]; then args+=(--only-user "$ONLY_USER"); fi
+          if [ "$DRY_RUN" != "true" ]; then args+=(--send); fi
+          python -m core_lib.notify.weekly_email "${args[@]}"

@@ -202,10 +202,20 @@ response_cache_config = ResponseCacheConfig.from_env(
     # #3540: live reader votes and the reader's own answers. /api/stance is not a cached prefix (#3538); this guard stays.
     exclude=(r"^/api/stance/packs/[^/]+/(results|choice-results)$",),
 )
-# #3532: answers are kept for hours while the served data's version is known, and dropped the moment it changes.
-from api.data_version import served_data_version
+# #3551: on boot the data version comes from API_DATA_VERSION or the local stamp file (no DB call);
+# the publish step pushes a new version via POST /api/admin/cache-version to clear all caches immediately.
+from api.data_version import boot_data_version, version_stamp_file
+from api.routes.cache_admin import clear_inner_caches, register_response_cache_middleware
 
-app.add_middleware(ResponseCacheMiddleware, config=response_cache_config, version=served_data_version)
+_version_stamp = version_stamp_file(response_cache_config.shared_dir)
+app.add_middleware(
+    ResponseCacheMiddleware,
+    config=response_cache_config,
+    initial_version=boot_data_version(_version_stamp),
+    stamp_file=_version_stamp,
+    on_init=register_response_cache_middleware,
+    on_version_change=clear_inner_caches,
+)
 
 rate_limit_config = RateLimitConfig.from_env(
     "API",
@@ -434,6 +444,7 @@ from api.routes import auth as auth_routes
 from api.routes import social as social_routes
 from api.routes import follows as follows_routes
 from api.routes import unsubscribe as unsubscribe_routes
+from api.routes import email_prefs as email_prefs_routes
 from api.routes import search as search_routes
 from api.routes import people as people_routes
 from api.routes import decisions as decisions_routes
@@ -512,6 +523,8 @@ app.include_router(social_routes.router, prefix="/api")
 app.include_router(follows_routes.router, prefix="/api")
 # #3576: unsubscribe with a signed link; public, never cached (Cache-Control: no-store, not on the allowlist above).
 app.include_router(unsubscribe_routes.router, prefix="/api")
+# #3578: the signed-in reader's email settings (alert frequency, stop all); never cached (no-store, not on the allowlist).
+app.include_router(email_prefs_routes.router, prefix="/api")
 app.include_router(search_routes.router, prefix="/api")
 app.include_router(people_routes.router, prefix="/api")
 app.include_router(decisions_routes.router, prefix="/api")
@@ -674,6 +687,10 @@ app.include_router(facebook_meetings_routes.admin_router, prefix="/api")
 from api.routes import news_paste as news_paste_routes
 
 app.include_router(news_paste_routes.admin_router, prefix="/api")
+# Push cache-version invalidation after a publish (#3551).
+from api.routes import cache_admin as cache_admin_routes
+
+app.include_router(cache_admin_routes.router, prefix="/api")
 # Data requests to publishers (#2579).
 from api.routes import data_requests as data_requests_routes
 

@@ -924,6 +924,14 @@ def main(argv: Optional[List[str]] = None) -> int:
             f"{NEON_HARD_CAP_MB} MB)."
         ),
     )
+    parser.add_argument(
+        "--api-url",
+        default=os.getenv("API_BASE_URL", ""),
+        help=(
+            "API base URL to notify via POST /api/admin/cache-version after a lakebase publish "
+            "(default API_BASE_URL; requires API_CACHE_ADMIN_SECRET, #3551)."
+        ),
+    )
     args = parser.parse_args(argv)
 
     logger.info("📡 Connecting to local warehouse...")
@@ -1107,6 +1115,10 @@ def main(argv: Optional[List[str]] = None) -> int:
         "📊 Copied {} ok, {} failed, {} refused (shrink) in {:.1f}s",
         ok, failed, refused, time.perf_counter() - t_run,
     )
+    if args.target == "lakebase" and ok > 0 and failed == 0 and args.api_url.strip():
+        from hosting.warm_api import push_cache_version
+
+        push_cache_version(args.api_url.strip())
     if failed:
         return 1
     return 5 if refused else 0

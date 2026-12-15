@@ -1,6 +1,8 @@
 /**
  * Following lists (Leaders / Charities / Tags) — used under Settings → Person (#674).
  * Moved from Profile so following is managed in Settings tabs.
+ * Email (#3578): the reader's email settings sit above the tabs, and followed topics have their own tab, each with its
+ * alerts switch.
  */
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -10,11 +12,15 @@ import {
   BuildingLibraryIcon,
   HeartIcon,
   MapPinIcon,
+  BellIcon,
 } from '@heroicons/react/24/outline'
 import { Link } from 'react-router-dom'
 import api from '../../lib/api'
 import FollowButton from '../FollowButton'
 import FollowTargetButton from '../FollowTargetButton'
+import WeeklyEmailSwitch from '../WeeklyEmailSwitch'
+import TopicAlertSwitch, { FollowAPlaceHint } from '../TopicAlertSwitch'
+import EmailPrefsPanel from './EmailPrefsPanel'
 import { fetchMyFollows, followKeys, type FollowItem } from '../../lib/follows'
 
 interface Organization {
@@ -56,6 +62,11 @@ export default function SettingsFollowing() {
     queryFn: () => fetchMyFollows('place'),
   })
 
+  const { data: topicsFollowing } = useQuery<FollowItem[]>({
+    queryKey: followKeys.list('topic'),
+    queryFn: () => fetchMyFollows('topic'),
+  })
+
   const { data: orgsFollowing } = useQuery<Organization[]>({
     queryKey: ['following', 'organizations'],
     queryFn: async () => (await api.get('/social/following/organizations')).data,
@@ -78,8 +89,10 @@ export default function SettingsFollowing() {
     <div>
       <h2 className="text-lg font-semibold text-gray-900 mb-1">Following</h2>
       <p className="text-sm text-gray-500 mb-4">
-        Places, leaders, charities and tags you follow
+        Places, topics, leaders, charities and tags you follow
       </p>
+
+      <EmailPrefsPanel />
 
       <Tab.Group selectedIndex={selectedTab} onChange={setSelectedTab}>
         <Tab.List className="flex gap-1 border-b border-gray-200 mb-4 overflow-x-auto">
@@ -87,6 +100,12 @@ export default function SettingsFollowing() {
             <span className="inline-flex items-center gap-1.5">
               <MapPinIcon className="h-4 w-4" />
               Places ({placesFollowing?.length ?? 0})
+            </span>
+          </Tab>
+          <Tab className={tabCls}>
+            <span className="inline-flex items-center gap-1.5">
+              <BellIcon className="h-4 w-4" />
+              Topics ({topicsFollowing?.length ?? 0})
             </span>
           </Tab>
           <Tab className={tabCls}>
@@ -118,6 +137,18 @@ export default function SettingsFollowing() {
               message="You're not following any places yet"
               href="/jurisdictions"
               linkLabel="Find your place →"
+            />
+          </Tab.Panel>
+
+          <Tab.Panel>
+            {topicsFollowing?.some((t) => t.notify) && <FollowAPlaceHint />}
+            <FollowList
+              items={topicsFollowing}
+              targetType="topic"
+              icon={<BellIcon className="h-12 w-12 mx-auto text-gray-300 mb-3" />}
+              message="You're not following any topics yet"
+              href="/stories"
+              linkLabel="Find topics to follow →"
             />
           </Tab.Panel>
 
@@ -247,7 +278,9 @@ function Empty({
   )
 }
 
-/** Followed places or leaders (#3569): name, link, and an Unfollow button; no counts. */
+/** Followed places, topics or leaders (#3569): name, link, and an Unfollow button; no counts. A place also has its
+ * weekly email switch (#3577), and a topic its alerts switch (#3578), each with the setting from the list (off for a
+ * follow made before that email existed). */
 function FollowList({
   items,
   targetType,
@@ -257,7 +290,7 @@ function FollowList({
   linkLabel,
 }: {
   items: FollowItem[] | undefined
-  targetType: 'place' | 'leader'
+  targetType: 'place' | 'topic' | 'leader'
   icon: React.ReactNode
   message: string
   href: string
@@ -269,15 +302,19 @@ function FollowList({
       {items.map((item) => (
         <div
           key={`${item.target_type}:${item.target_id}`}
-          className="flex items-center justify-between gap-3 p-3 border border-gray-200 rounded-lg"
+          className="flex items-start justify-between gap-3 p-3 border border-gray-200 rounded-lg"
         >
-          <div className="min-w-0">
+          <div className="min-w-0 flex flex-col gap-2">
             {item.url ? (
               <Link to={item.url} className="font-semibold text-sm hover:underline" style={{ color: '#354F52' }}>
                 {item.label || item.target_id}
               </Link>
             ) : (
               <span className="font-semibold text-sm text-gray-500">{item.label || 'No longer listed'}</span>
+            )}
+            {targetType === 'place' && <WeeklyEmailSwitch targetId={item.target_id} name={item.label} on={item.notify} />}
+            {targetType === 'topic' && (
+              <TopicAlertSwitch targetId={item.target_id} name={item.label} on={item.notify} placeHint={false} />
             )}
           </div>
           <FollowTargetButton
@@ -287,6 +324,7 @@ function FollowList({
             following
             showCount={false}
             compact
+            emailSwitch={false}
           />
         </div>
       ))}

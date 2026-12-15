@@ -6,6 +6,8 @@ import type { TopicCaptionFacts } from '../api/topics'
 import TopicStory from './TopicStory'
 
 vi.mock('../contexts/LocationContext', () => ({ useLocation: () => ({ location: null }) }))
+// The Overview's topic follow button (#3578) reads the sign-in; signed out, it shows Follow and asks for no follow data.
+vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ isAuthenticated: false, isLoading: false, login: () => {} }) }))
 vi.mock('../hooks/useTopicStories', () => ({
   useTopicStories: () => ({
     stories: {

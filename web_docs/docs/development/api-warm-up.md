@@ -28,20 +28,35 @@ python -m hosting.warm_api --base-url http://localhost:8001 --timeout 120
   rebuild of served marts. The first run on 14 December took 161 s; one path (`/api/topics/access-to-health-care/outcomes`)
   is slow even when warm, tracked as its own issue.
 
-## Every worker (#3532)
+## Every worker (#3532, #3537)
 
-The API runs several worker processes (4 locally), and each keeps its own response cache, so one call warms one worker.
-`warm_api` calls every path `--passes` times (default 8, twice the workers, since requests don't spread evenly). The
-first pass reads the cold tables; the rest take a second or a few each and fill the other workers. Answers then stay
-until the data changes ([response cache](rate-limits.md#the-response-cache)). On 14 Dec 2026 the eight passes took
-about 4.5 minutes in all, nearly all of it the first; `/api/topics/access-to-health-care/outcomes` still took over 120 s
-cold, which #3533 fixes by precomputing the counts.
+The API runs several worker processes (4 locally). With the shared second-level disk cache
+(`API_RESPONSE_CACHE_SHARED_DIR`, [#3537](https://github.com/getcommunityone/open-navigator/issues/3537)), one pass of
+`warm_api` (`--passes` default 1) fills the shared store so every worker serves `X-Cache: SHARED` on its first request
+for a path and `X-Cache: HIT` from memory thereafter. Answers stay until the data version changes
+([response cache](rate-limits.md#the-response-cache)).
 
-## Warming makes hits, and hits don't check the data (#3538)
+## Pushing a new data version (#3551)
 
-A cached answer never asks the database whether the data changed: a worker checks the data version only on a miss, at
-most once a minute ([when the version is asked](rate-limits.md#the-response-cache)). So an idle site with every answer
-cached lets Lakebase sleep. The other side: after a rebuild, `warm_api` calls on a worker that already holds those
-answers are hits and serve the old ones until that worker misses some other key. Restart the API after a rebuild (a
-restart empties every worker's cache) and then run `warm_api`, so the warm reads are of the new tables.
+A cached answer never queries Postgres (`served_data_version` is no longer on the request path), so a sleeping
+database (Lakebase) stays asleep on every cache hit and on boot (where the version comes from `API_DATA_VERSION` or the
+local stamp file).
+
+Instead of restarting the API after a publish, the publish step tells the API that the data changed:
+
+```bash
+curl -X POST http://localhost:8001/api/admin/cache-version \
+  -H "X-Cache-Admin: $API_CACHE_ADMIN_SECRET" \
+  -H "Content-Type: application/json" \
+  -d '{"version": "2026-12-15T06:00:00Z"}'
+```
+
+`POST /api/admin/cache-version` updates the response cache version, clears both the in-memory and shared on-disk
+response caches (writing the stamp file so sibling workers drop their in-memory caches immediately without a DB call),
+and clears all inner in-memory caches (officials index, stories, sitemap, detail meta, `_places_cache`,
+`_contest_cache`, trending, ALPR, health centers, bills map, and stats).
+
+Both `python -m hosting.neon.sync_public_to_neon --target lakebase` (when `API_BASE_URL` and
+`API_CACHE_ADMIN_SECRET` are set) and `python -m hosting.warm_api` (before warming, when `API_CACHE_ADMIN_SECRET` is
+set) call it automatically, so no API restart is needed.
 

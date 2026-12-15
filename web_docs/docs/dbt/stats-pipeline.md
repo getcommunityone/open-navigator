@@ -34,16 +34,27 @@ dbt run --target bronze --select bronze_organizations_nonprofits
 
 ### 2. `jurisdiction_state_aggregate` (Marts)
 
-**Multi-level jurisdiction statistics with trending causes**
+**Multi-level jurisdiction statistics with trending causes and kind breakdowns**
 
-- **Levels**: national, state, **county** (NEW!), city, jurisdiction
-- **Nonprofit data**: Uses `bronze_organizations_nonprofits` (1.95M orgs with NCCS enrichment)
-- **Geographic coverage**: 8,561 counties, 62 states/territories, 147 cities
-- **Metrics**: Nonprofit counts, revenue, assets, event counts, contact counts, bill counts
+- **Levels**: `national`, `state`, `county`, `city`
+- **Primary key**: `(level, state_code, county, city)` (empty-string sentinels for coarser levels)
+- **Sources** (#3404, decision: [stats-aggregate-sources.md](../development/stats-aggregate-sources.md)):
+  - Nonprofits: `int_nonprofits_unified` (IRS BMF + NCCS enrichment)
+  - Recorded meetings (`events_count`): `gold.event_documents` (`document_type = 'transcript'`)
+  - OpenStates bills (`bills_count`): `gold.bills`
+  - Legislation by type (`legislation_by_type`): `gold.legislative_item` (`state_bill`, `state_resolution`, `ballot_measure`, `local_ordinance`, `local_resolution`)
+  - Organizations by type (`organizations_by_type`): `gold.mdm_organization` (`last_seen_year >= 2024`)
+  - Events by kind (`events_by_kind`): `gold.event_documents` (`meetings_with_transcript`), `gold.meeting_reading` (`meetings_read_in_full`), `gold.meeting_reading_vote` (`votes_recorded`), `gold.organization_event` (`organization_events`), `gold.venue_event` (`public_venue_events`)
+  - People / officials / board positions: `mdm_person`, `contact_official`, `mdm_bridge_person_organization`
+  - Policy decisions & trending causes: `event_policy_decision`, `int_trending_causes_by_jurisdiction`
 
-**Build and sync to production - see workflow below.**
+**Build:**
+```bash
+cd dbt_project
+dbt build --select jurisdiction_state_aggregate
+```
 
-**Output:** `open_navigator.bronze.jurisdiction_state_aggregate` (8,779 records)
+**Output:** `open_navigator.gold.jurisdiction_state_aggregate` (published to `public.jurisdiction_state_aggregate`)
 
 ## Pipeline Architecture
 
@@ -128,14 +139,20 @@ python packages/hosting/src/hosting/neon/migrate.py
 | `city` | VARCHAR(100) | City name (populated for `city` and `jurisdiction` levels) |
 | `jurisdictions_count` | INTEGER | Number of jurisdictions (currently 0 - placeholder) |
 | `school_districts_count` | INTEGER | Number of school districts (currently 0 - placeholder) |
-| `nonprofits_count` | INTEGER | **Number of nonprofits** (from `bronze_organizations_nonprofits`) |
-| `events_count` | INTEGER | **Number of events/meetings** (from `bronze_events`) |
-| `bills_count` | INTEGER | **Number of bills** (from `bronze_bills`) |
-| `contacts_count` | INTEGER | Number of contacts (from `bronze_contacts`) |
-| `total_revenue` | BIGINT | **Total nonprofit revenue** (IRS data) |
-| `total_assets` | BIGINT | **Total nonprofit assets** (IRS data) |
-| `trending_causes` | JSONB | **Array of trending policy causes** (jurisdiction/city levels only) |
-| `last_updated` | TIMESTAMP | Last update timestamp |
+| `nonprofits_count` | INTEGER | **Number of nonprofits** (from `int_nonprofits_unified`) |
+| `events_count` | INTEGER | **Number of recorded meetings with a transcript** (from `gold.event_documents`, `document_type = 'transcript'`) |
+| `bills_count` | INTEGER | **Number of OpenStates bills** (from `gold.bills`, national and state levels) |
+| `persons_count` | INTEGER | Number of people (from `mdm_person`) |
+| `leaders_count` | INTEGER | Number of civic/government officials (from `contact_official`) |
+| `nonprofit_leaders_count` | INTEGER | Number of nonprofit leadership positions (from `mdm_bridge_person_organization`) |
+| `decisions_count` | INTEGER | Number of policy decisions (from `event_policy_decision`) |
+| `total_revenue` | NUMERIC | **Total nonprofit revenue** (IRS data) |
+| `total_assets` | NUMERIC | **Total nonprofit assets** (IRS data) |
+| `trending_causes` | JSONB | **Array of trending policy causes** (last-90-day decisions; NULL at county level) |
+| `legislation_by_type` | JSONB | **Object of legislative_item kind → count** (`state_bill`, `state_resolution`, `ballot_measure`, `local_ordinance`, `local_resolution`; zero kinds omitted) |
+| `organizations_by_type` | JSONB | **Object of mdm_organization `org_type` → count** (seen 2024 or later; zero kinds omitted) |
+| `events_by_kind` | JSONB | **Object of event kind → count** (`meetings_with_transcript`, `meetings_read_in_full`, `votes_recorded`, `organization_events`, `public_venue_events`; zero kinds omitted) |
+| `last_updated` | TIMESTAMPTZ | Last build timestamp |
 
 **Data Coverage by Level:**
 

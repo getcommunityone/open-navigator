@@ -111,6 +111,7 @@ import '../styles/topic-story.css'
 import { HOUSE_STYLE } from '../utils/houseTheme'
 import ScreenBoxes from '../components/stance/ScreenBoxes'
 import UpcomingBoxes from '../components/stance/UpcomingBoxes'
+import FollowTargetButton from '../components/FollowTargetButton'
 import { actionsBoxes, billsBoxes, decidedBoxes, nonprofitsBoxes, recapBoxes, saidBoxes } from '../utils/screenBoxes'
 
 // Lazy: the panel pulls in leaflet, which needs `window` at import and is only wanted on the Conferences screen.
@@ -621,6 +622,10 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
               {lead.subhead && <p className="stance-title-subhead">{lead.subhead}</p>}
               {lead.lede && <p className="stance-title-subhead topic-story-lede">{lead.lede}</p>}
               {!captionQ.isPending && !COUNTED_FROM.test(basis ?? '') && basis != null && <p className="stance-note">{COUNTED_LINE}</p>}
+              {/* #3578: follow the topic for alerts when it is on an agenda in a place the reader follows. */}
+              <div className="mt-3">
+                <FollowTargetButton targetType="topic" targetId={def.slug} name={def.subject} showCount={false} compact />
+              </div>
             </div>
           ),
           right: (

@@ -13,6 +13,16 @@ Routes (prefix ``/api/follows``):
 * ``POST /api/follows`` and ``DELETE /api/follows`` follow and unfollow, ``GET /api/follows`` lists the reader's
   follows. Sign-in required (401 without it).
 * ``GET /api/follows/count`` is public: the real number of follows of one target, and nothing about who.
+* ``PUT /api/follows/notify`` turns one followed place's weekly email, or one followed topic's alerts, on or off
+  (#3577). Sign-in required; 404 when the reader doesn't follow that target.
+
+Weekly email (#3577, design: ``web_docs/docs/development/weekly-email-and-alerts-design.md``): a new place follow
+turns that place's weekly email on (``notify = true``) and says so (``weekly_email: true``); the follow button told the
+reader before the click. Topic alerts (#3578): a new topic follow turns that topic's alerts on the same way and says so
+(``topic_alerts: true``); the alerts go in the Monday email unless the reader chose daily (``/api/me/email-prefs``).
+Follows made before migration 120 (places) or before #3578 (topics) stay off: they are never backfilled. Turning it off from
+Settings records an ``email_unsubscribe_event`` with ``via='settings'``. These routes need migration 120 on the API
+database (``social_follows.notify``).
 
 None of these answers may be cached: every one changes the moment someone follows. They send
 ``Cache-Control: no-store`` (nginx stores an /api answer only when the API asks it to), and none is on the response
@@ -25,20 +35,22 @@ CASCADE). Design: ``web_docs/docs/development/follows-and-subscriptions.md``.
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Literal
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi.responses import JSONResponse
 from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel, Field
 from sqlalchemy import text
-from sqlalchemy.orm import Session
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session, undefer
 
 from api.auth import require_auth
 from api.database import get_db
-from api.models import SocialFollow, User
+from api.models import EmailUnsubscribeEvent, SocialFollow, User
 from api.routes.social import _commit_follow_idempotent, _commit_unfollow
 from api.topic_registry import CURATED_NAMES
 
@@ -47,6 +59,8 @@ tracer = trace.get_tracer(__name__)
 
 TargetType = Literal["place", "leader", "topic"]
 TARGET_TYPES: tuple[str, ...] = ("place", "leader", "topic")
+# Follows that can send email: a place's weekly email, a topic's alerts (CHECK ck_social_follows_notify_target).
+NotifyTargetType = Literal["place", "topic"]
 NO_STORE = "no-store"
 MAX_ID_LENGTH = 200
 
@@ -71,6 +85,12 @@ class FollowState(BaseModel):
     # True only when this call stored a new follow: the page fires GA `subscribe` on it, so a repeat click or a
     # follow that was already there is never counted twice.
     created: bool = False
+    # True when the reader gets this place's weekly email (#3577): a new place follow turns it on. Always false for a
+    # leader or a topic, and for a place followed before the weekly email existed until the reader turns it on.
+    weekly_email: bool = False
+    # True when the reader gets alerts for this topic (#3578): a new topic follow turns them on. Always false for a
+    # place or a leader, and for a topic followed before alerts existed until the reader turns them on.
+    topic_alerts: bool = False
 
 
 class FollowItem(BaseModel):
@@ -80,10 +100,29 @@ class FollowItem(BaseModel):
     label: str | None = None
     url: str | None = None
     created_at: datetime | None = None
+    # A place: its weekly email is on. A topic: its alerts are on. Always false for a leader (#3577).
+    notify: bool = False
 
 
 class FollowList(BaseModel):
     follows: list[FollowItem]
+
+
+class NotifyRequest(BaseModel):
+    target_type: NotifyTargetType
+    target_uid: str = Field(min_length=1, max_length=MAX_ID_LENGTH)
+    on: bool
+
+
+class NotifyState(BaseModel):
+    """One followed place's weekly email (or one topic's alerts) after ``PUT /api/follows/notify``."""
+
+    target_type: NotifyTargetType
+    target_uid: str
+    on: bool
+    # True only when this call turned it on or off: the page fires GA `subscribe` / `unsubscribe` on it, so a repeat
+    # click is never counted twice.
+    changed: bool
 
 
 class FollowCount(BaseModel):
@@ -171,6 +210,20 @@ def _count(db: Session, target_type: str, target_id: str) -> int:
         )
 
 
+def _notify_on(db: Session, user_id: int, target_type: str, target_id: str) -> bool:
+    """Whether the reader's follow of this place or topic has email on (False when there is no such follow)."""
+    on = (
+        db.query(SocialFollow.notify)
+        .filter(
+            SocialFollow.follower_id == user_id,
+            SocialFollow.target_type == target_type,
+            SocialFollow.target_uid == target_id,
+        )
+        .scalar()
+    )
+    return bool(on)
+
+
 def _get(
     db: Session, user_id: int, target_type: str, target_id: str
 ) -> SocialFollow | None:
@@ -202,16 +255,21 @@ async def follow(
     target_id = _clean_id(body.target_id)
     _require_target(db, body.target_type, target_id)
 
+    is_place = body.target_type == "place"
+    # Places (weekly email, #3577) and topics (alerts, #3578) are on by default, said out loud: the button told the
+    # reader before the click.
+    emails = body.target_type in ("place", "topic")
     created = False
     if _get(db, current_user.user_id, body.target_type, target_id) is None:
-        created = _commit_follow_idempotent(
-            db,
-            SocialFollow(
-                follower_id=current_user.user_id,
-                target_type=body.target_type,
-                target_uid=target_id,
-            ),
+        row = SocialFollow(
+            follower_id=current_user.user_id,
+            target_type=body.target_type,
+            target_uid=target_id,
         )
+        if emails:
+            row.notify = True
+            row.notify_changed_at = datetime.now(UTC)
+        created = _commit_follow_idempotent(db, row)
     if created:
         logger.info("follow stored: {}", body.target_type)
     return FollowState(
@@ -220,6 +278,11 @@ async def follow(
         following=True,
         follower_count=_count(db, body.target_type, target_id),
         created=created,
+        # The stored value, not an assumption: a place followed before the weekly email existed stays off.
+        weekly_email=is_place
+        and _notify_on(db, current_user.user_id, "place", target_id),
+        topic_alerts=body.target_type == "topic"
+        and _notify_on(db, current_user.user_id, "topic", target_id),
     )
 
 
@@ -269,7 +332,11 @@ async def list_follows(
     )
     if target_id is not None:
         q = q.filter(SocialFollow.target_uid == _clean_id(target_id))
-    rows = q.order_by(SocialFollow.created_at.desc(), SocialFollow.id.desc()).all()
+    rows = (
+        q.options(undefer(SocialFollow.notify))
+        .order_by(SocialFollow.created_at.desc(), SocialFollow.id.desc())
+        .all()
+    )
 
     labels: dict[str, dict[str, str]] = {}
     for t in TARGET_TYPES:
@@ -285,6 +352,7 @@ async def list_follows(
                 if r.target_uid in labels[r.target_type]
                 else None,
                 created_at=r.created_at,
+                notify=bool(r.notify),
             )
             for r in rows
         ]
@@ -309,4 +377,78 @@ async def follow_count(
         target_type=target_type,
         target_id=target_id,
         follower_count=_count(db, target_type, target_id),
+    )
+
+
+@router.put("/notify", response_model=NotifyState)
+async def set_notify(
+    body: NotifyRequest,
+    response: Response,
+    current_user: User = Depends(require_auth),
+    db: Session = Depends(get_db),
+):
+    """Turn one followed place's weekly email, or one followed topic's alerts, on or off (#3577).
+
+    404 when the reader doesn't follow that target (follow it first). Turning it off records an
+    ``email_unsubscribe_event`` with ``via='settings'``, only when that changed something. No target lookup: a reader
+    can always turn email off, even for a place the site no longer serves.
+    """
+    response.headers["Cache-Control"] = NO_STORE
+    target_uid = _clean_id(body.target_uid)
+    user_id = current_user.user_id
+    now = datetime.now(UTC)
+    # The span names the target type and the setting only, never the user or the target.
+    with tracer.start_as_current_span("follows.set-notify") as span:
+        span.set_attribute("follows.target_type", body.target_type)
+        span.set_attribute("follows.notify_on", body.on)
+        try:
+            changed = (
+                db.query(SocialFollow)
+                .filter(
+                    SocialFollow.follower_id == user_id,
+                    SocialFollow.target_type == body.target_type,
+                    SocialFollow.target_uid == target_uid,
+                    SocialFollow.notify.is_(not body.on),
+                )
+                .update(
+                    {SocialFollow.notify: body.on, SocialFollow.notify_changed_at: now},
+                    synchronize_session=False,
+                )
+                > 0
+            )
+            if not changed and _get(db, user_id, body.target_type, target_uid) is None:
+                db.rollback()
+                # Built here rather than raised: the app's HTTPException handler drops the no-store header.
+                return JSONResponse(
+                    status_code=404,
+                    content={"detail": f"You don't follow that {body.target_type}"},
+                    headers={"Cache-Control": NO_STORE},
+                )
+            if changed and not body.on:
+                db.add(
+                    EmailUnsubscribeEvent(
+                        user_id=user_id,
+                        scope=body.target_type,
+                        target_uid=target_uid,
+                        via="settings",
+                        created_at=now,
+                    )
+                )
+            db.commit()
+        except (
+            SQLAlchemyError
+        ) as exc:  # caught inside the span, so its text is not recorded there
+            db.rollback()
+            # The class name only: the error's text quotes the bound user id and target.
+            logger.error("follows notify: database error {}", type(exc).__name__)
+            raise HTTPException(
+                status_code=500, detail="Failed to change your email setting"
+            ) from None
+        span.set_attribute("follows.notify_changed", changed)
+    if changed:
+        logger.info(
+            "follows notify: {} turned {}", body.target_type, "on" if body.on else "off"
+        )
+    return NotifyState(
+        target_type=body.target_type, target_uid=target_uid, on=body.on, changed=changed
     )

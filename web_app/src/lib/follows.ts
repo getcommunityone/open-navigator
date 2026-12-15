@@ -7,6 +7,14 @@
  * Counts are the server's real numbers, fetched for signed-in readers only (anonymous views never wake the database).
  * When the count isn't fetched or can't be loaded (signed out, an error, or a target the API doesn't serve), `count`
  * stays null and nothing is shown: never a stand-in number (CLAUDE.md "No Fabricated Data").
+ *
+ * Weekly email (#3577): a new place follow turns that place's weekly email on (`weekly_email: true` in the answer), and
+ * `PUT /follows/notify` turns it off or on again. The reader's current setting is the `notify` of their follow; it is
+ * cached under `followKeys.notify` and comes only from the server, never assumed.
+ *
+ * Topic alerts (#3578): a new topic follow turns that topic's alerts on the same way (`topic_alerts: true`), and the
+ * same `PUT /follows/notify` turns them off or on. Alerts go only for confirmed agenda items in a place the reader
+ * follows; they land in the Monday email unless the reader chose daily (`lib/emailPrefs.ts`).
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import api from './api'
@@ -20,6 +28,10 @@ export interface FollowState {
   following: boolean
   follower_count: number
   created: boolean
+  /** True when the reader gets this place's weekly email (#3577); false for a leader or a topic. */
+  weekly_email: boolean
+  /** True when the reader gets alerts for this topic (#3578); false for a place or a leader. */
+  topic_alerts: boolean
 }
 
 export interface FollowItem {
@@ -28,6 +40,19 @@ export interface FollowItem {
   label: string | null
   url: string | null
   created_at: string | null
+  /** A place: its weekly email is on. A topic: its alerts are on (#3577). */
+  notify: boolean
+}
+
+/** Follows that can send email: a place's weekly email, a topic's alerts. */
+export type NotifyTargetType = 'place' | 'topic'
+
+export interface NotifyState {
+  target_type: NotifyTargetType
+  target_uid: string
+  on: boolean
+  /** True only when this call turned it on or off: GA fires on it, so a repeat click is never counted twice. */
+  changed: boolean
 }
 
 export interface FollowCount {
@@ -40,6 +65,8 @@ export const followKeys = {
   count: (t: FollowTargetType, id: string) => ['follows', 'count', t, id] as const,
   mine: (t: FollowTargetType, id: string) => ['follows', 'mine', t, id] as const,
   list: (t?: FollowTargetType) => ['follows', 'list', t ?? 'all'] as const,
+  /** Whether the reader's follow of a place (or topic) has email on: the server's `notify`. */
+  notify: (t: NotifyTargetType, id: string) => ['follows', 'notify', t, id] as const,
 }
 
 function query(t: FollowTargetType, id: string): string {
@@ -63,7 +90,16 @@ export async function unfollowTarget(t: FollowTargetType, id: string): Promise<F
   return (await api.delete<FollowState>(`/follows?${query(t, id)}`)).data
 }
 
-/** The GA `subscribe` event, only for a follow the server just stored. */
+/** Turn one followed place's weekly email (or one followed topic's alerts) on or off. 404 when not followed. */
+export async function setFollowNotify(t: NotifyTargetType, id: string, on: boolean): Promise<NotifyState> {
+  return (await api.put<NotifyState>('/follows/notify', { target_type: t, target_uid: id, on })).data
+}
+
+/**
+ * The GA `subscribe` event, only for a follow the server just stored. A new place follow that the server says turned
+ * the weekly email on also sends `subscribe` with `content_type=weekly_email` (no id, #3577); a new topic follow that
+ * turned its alerts on sends `subscribe` with `content_type=topic_alert` (no id, #3578).
+ */
 export function reportSubscribe(state: FollowState, stateCode?: string | null): void {
   if (!state.created) return
   track('subscribe', {
@@ -71,6 +107,16 @@ export function reportSubscribe(state: FollowState, stateCode?: string | null): 
     item_id: state.target_id,
     ...(stateCode ? { state_code: stateCode } : {}),
   })
+  if (state.target_type === 'place' && state.weekly_email) track('subscribe', { content_type: 'weekly_email' })
+  if (state.target_type === 'topic' && state.topic_alerts) track('subscribe', { content_type: 'topic_alert' })
+}
+
+const EMAIL_CONTENT: Record<NotifyTargetType, string> = { place: 'weekly_email', topic: 'topic_alert' }
+
+/** GA after the server changed an email setting: `subscribe` when turned on, `unsubscribe` when turned off. No id. */
+export function reportNotify(state: NotifyState): void {
+  if (!state.changed) return
+  track(state.on ? 'subscribe' : 'unsubscribe', { content_type: EMAIL_CONTENT[state.target_type] })
 }
 
 export interface UseFollow {
@@ -110,7 +156,12 @@ export function useFollow(
   })
   const mineQ = useQuery({
     queryKey: followKeys.mine(targetType, id),
-    queryFn: async () => (await fetchMyFollows(targetType, id)).length > 0,
+    queryFn: async () => {
+      const items = await fetchMyFollows(targetType, id)
+      // The same answer says whether a followed place's weekly email is on: one call for both.
+      if (targetType !== 'leader' && items[0]) qc.setQueryData(followKeys.notify(targetType, id), items[0].notify)
+      return items.length > 0
+    },
     enabled: enabled && opts.signedIn && opts.following === undefined,
     retry: false,
     staleTime: 30_000,
@@ -118,6 +169,8 @@ export function useFollow(
 
   const apply = (state: FollowState) => {
     qc.setQueryData(followKeys.mine(targetType, id), state.following)
+    if (targetType === 'place') qc.setQueryData(followKeys.notify('place', id), state.weekly_email)
+    if (targetType === 'topic') qc.setQueryData(followKeys.notify('topic', id), state.topic_alerts)
     qc.setQueryData<FollowCount>(followKeys.count(targetType, id), {
       target_type: targetType,
       target_id: id,
@@ -151,6 +204,54 @@ export function useFollow(
       if (!enabled) return
       if (following) unfollowM.mutate()
       else followM.mutate()
+    },
+  }
+}
+
+export interface UseFollowNotify {
+  /** The server's setting, or null while unknown (loading, or an error): the switch is then not shown. */
+  on: boolean | null
+  busy: boolean
+  error: boolean
+  set: (on: boolean) => void
+}
+
+/**
+ * A followed place's weekly email switch (#3577). `known` is the setting when the page already has it (Settings lists
+ * it); otherwise it is read from the reader's follow. GA fires only after the server says it changed.
+ */
+export function useFollowNotify(
+  targetType: NotifyTargetType,
+  targetId: string | null | undefined,
+  opts: { enabled: boolean; known?: boolean },
+): UseFollowNotify {
+  const qc = useQueryClient()
+  const id = (targetId ?? '').trim()
+  const key = followKeys.notify(targetType, id)
+  const q = useQuery({
+    queryKey: key,
+    queryFn: async () => (await fetchMyFollows(targetType, id))[0]?.notify ?? false,
+    enabled: opts.enabled && id.length > 0 && opts.known === undefined,
+    retry: false,
+    staleTime: 30_000,
+  })
+  const m = useMutation({
+    mutationFn: (on: boolean) => setFollowNotify(targetType, id, on),
+    onSuccess: (state) => {
+      qc.setQueryData(key, state.on)
+      qc.invalidateQueries({ queryKey: ['follows', 'list'] })
+      reportNotify(state)
+    },
+  })
+  // This switch's own click wins (the server's answer); then the page's value (Settings' list, refetched after every
+  // change, so fresher than a cache another page filled); then the reader's follow, read here.
+  const on = m.data ? m.data.on : opts.known !== undefined ? opts.known : (q.data ?? null)
+  return {
+    on,
+    busy: m.isPending,
+    error: m.isError,
+    set: (next: boolean) => {
+      if (id) m.mutate(next)
     },
   }
 }
