@@ -6,7 +6,7 @@ author: jcbowyer
 reviewed_at: 2026-12-15
 reviewer: coordinator (agent /pr-review), merged with the github-actions automated review
 head_sha: a5fe4137e4f4c93cb21190a35913ff2dd62e1206
-verdict: request-changes
+verdict: approve-with-nits
 ---
 
 # PR Review: perf(dbt): recorded_meeting_year reads int_recorded_meeting; staging tests text from a 256-char slice
@@ -161,3 +161,10 @@ no tables.
 Fixing the two docs (🟡 1 and 2) in the same push is recommended. The dbt change itself is correct and gives the same
 output, so once the block is fixed this can move to approve-with-nits. It then still waits for the owner, because it
 changes the nightly command.
+
+
+## Re-review (2026-12-15, after ce386b834)
+
+The blocking finding is fixed: the `int_recorded_meeting` build now runs in a subshell in its own block, so the
+`cd dbt_project && … tag:serving` / `cd ..` chain is unchanged and the serving build and check run as before. Verdict
+moves to approve-with-nits. The PR still waits for the owner because it changes the nightly command.
