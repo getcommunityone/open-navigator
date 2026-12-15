@@ -145,17 +145,20 @@ government) and `gold.local_legislation_action` (one row per time it came up at 
 
 - **Several numbers in one item:** the text is cut at each number, so each number gets its own action and tally
   ("Resolution 2025-74, Ordinance 4345, and Resolution 2025-73 passed 6-0" is three items; only the last has the 6-0).
-  A tally is shared with the item only when the item names one number.
+  A plural list ("Ordinances 4343 and 4344") is also one item per number, and those share the sentence's tally.
+  A tally is shared with the item only when the item names one number. A suffix such as `-7B` stays on the number.
 - **Action:** the first outcome word after the number wins (adopted, failed, postponed, referred). "First reading",
   "second reading" or "introduced" override an approval, because approval on a reading is not the adoption; "all three
-  readings", "third reading" and "final passage" are the adoption.
+  readings", "third reading" and "final passage" are the adoption. Where `local_legislation_final_reading` says second
+  reading is final, an adoption on second reading stays adopted (New Jersey ordinances, N.J.S.A. 40:49-2).
 - **Status:** the latest adopted or failed action decides (adopted is `passed`). Without one, a second reading,
   postponement or referral is `pending`; a first reading or introduction is `introduced`. `enacted` only when the
   source says signed, effective or in effect, and never for a resolution.
 - **Left out:** unnumbered mentions ("an ordinance amending chapter 5"); a number right after amending, repealing,
   replacing or "pursuant to" (the law being changed, not the item); a bare current year ("Resolution 2026-___"),
-  placeholders ("26-XX"), and a resolution "number" like 8.4 (an agenda item number); `event_bill` rows that aren't
-  legislation (Motion, Contract, Article, ...) or whose number isn't a number.
+  placeholders ("26-XX"), and a resolution "number" like 8.4 (an agenda item number); a short letter-and-digit label
+  (`SR1`) unless the text says "No."; `event_bill` rows that aren't legislation (Motion, Contract, Article, ...) or
+  whose number isn't a number. Titles drop markdown and a `)` glued to the number.
 
 | Measure (local warehouse, 2026-12-09) | Count |
 |---|---|

@@ -27,6 +27,8 @@ meeting first and matched by name only as a last resort. Precedence:
                     a geoid suffix ("municipality_0177256", "county_13227") or the
                     place name ("City of Vader, Washington", "Platteville, WI",
                     "sherborn_ma", "Dover-Sherborn Regional School District").
+                    jurisdiction_label_alias adds a reviewed key when the directory
+                    name is shorter than the meeting label (#3505).
 
 The most specific government wins; towns, townships and school districts are never
 rolled up to a county (owner, 2026-12-13):
@@ -297,6 +299,34 @@ label_candidates as (
       and (j.jurisdiction_type <> 'county' or lk.type_hint = 'county')
       and (lk.type_hint is distinct from 'county' or j.jurisdiction_type = 'county')
       and (lk.type_hint is distinct from 'school_district' or j.jurisdiction_type = 'school_district')
+
+    union all
+
+    -- A reviewed label key for one district (#3505). The directory name can be
+    -- shorter than the meeting label, or the meeting can misspell the place.
+    -- The seed stores the key meeting_jurisdiction_label_key already produced.
+    select lk.event_decision_id, lk.label_order, jg.government_id,
+           j.jurisdiction_type,
+           case
+               when lk.type_hint is not null and lk.type_hint = j.jurisdiction_type and j.is_government then 1
+               when lk.type_hint is not null and lk.type_hint = j.jurisdiction_type then 2
+               when j.is_government then 3
+               else 4
+           end as tier
+    from label_keys as lk
+    join {{ ref('jurisdiction_label_alias') }} as a
+      on a.label_key = lk.label_key
+    join juris as j
+      on j.geoid = a.nces_id
+     and j.jurisdiction_type = 'school_district'
+     and j.state_code = lk.match_state_code
+    join juris_government as jg on jg.jurisdiction_id = j.jurisdiction_id
+    where lk.label_key is not null
+      and lk.label_geoid is null
+      and not lk.is_state_conflict
+      and lk.type_hint is distinct from 'county'
+      and lk.type_hint is distinct from 'city'
+      and lk.type_hint is distinct from 'town'
 ),
 
 -- per label: its best tier; a label matches when that tier holds one government

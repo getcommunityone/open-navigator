@@ -92,12 +92,20 @@ def test_event_policy_decision_guards_future_and_pre1990_dates(seeded_db: str) -
                     state_code text,
                     state text
                 );
-                CREATE TEMP TABLE tmp_int_jurisdictions (
+                CREATE TEMP TABLE tmp_jurisdictions (
                     jurisdiction_id text,
                     name text,
+                    jurisdiction_category text,
+                    geoid text,
                     state_code text,
-                    state text
+                    state_name text
                 );
+                INSERT INTO tmp_jurisdictions VALUES
+                    ('dover_2517405', 'Dover', 'municipality', '2517405', 'MA', 'Massachusetts'),
+                    ('lee_13177', 'Lee County', 'county', '13177', 'GA', 'Georgia'),
+                    ('northport_0155200', 'Northport', 'municipality', '0155200', 'AL', 'Alabama'),
+                    ('auburn_5303180', 'Auburn', 'municipality', '5303180', 'WA', 'Washington'),
+                    ('granger_school_district_5303180', 'Granger School District', 'school_district', '5303180', 'WA', 'Washington');
                 CREATE TEMP TABLE tmp_int_youtube__attribution_override (
                     video_id text,
                     jurisdiction_id text,
@@ -149,7 +157,19 @@ def test_event_policy_decision_guards_future_and_pre1990_dates(seeded_db: str) -
                     (6, 'e6', 'pre1990_with_pub', DATE '1010-08-24',
                      'Lee County BoC Meeting August 24 1010 Part 2',
                      'lee_13177', 'Lee County', 'county', 'GA', 'Georgia', 'UC2',
-                     TIMESTAMPTZ '2010-08-25 12:00:00+00');
+                     TIMESTAMPTZ '2010-08-25 12:00:00+00'),
+                    (7, 'e7', 'legacy_city', DATE '2026-03-16',
+                     'Northport council',
+                     'municipality_0155200', 'Northport', 'municipality', 'AL', 'Alabama', 'UC3',
+                     TIMESTAMPTZ '2026-03-17 12:00:00+00'),
+                    (8, 'e8', 'legacy_shared', DATE '2026-03-16',
+                     'Auburn council',
+                     'municipality_5303180', 'Auburn', 'municipality', 'WA', 'Washington', 'UC4',
+                     TIMESTAMPTZ '2026-03-17 12:00:00+00'),
+                    (9, 'e9', 'legacy_unknown', DATE '2026-03-16',
+                     'Unknown place',
+                     'not_a_place', 'Nowhere', 'municipality', 'AL', 'Alabama', 'UC5',
+                     TIMESTAMPTZ '2026-03-17 12:00:00+00');
 
                 INSERT INTO tmp_stg_policy_decisions VALUES
                     ('k1', 's1', 'ZOemQ_WclcI', 'd1', NULL, 'Bylaw Revisions', 'approved', NULL, NULL, NULL, 'gemini', NOW()),
@@ -161,6 +181,21 @@ def test_event_policy_decision_guards_future_and_pre1990_dates(seeded_db: str) -
                 """
             )
             cur.execute(f"CREATE TEMP VIEW tmp_event_youtube_with_jurisdiction AS {eywj_sql}")
+            cur.execute(
+                """
+                SELECT video_id, jurisdiction_id
+                FROM tmp_event_youtube_with_jurisdiction
+                WHERE video_id IN ('legacy_city', 'legacy_shared', 'legacy_unknown')
+                ORDER BY video_id
+                """
+            )
+            # #2924: a legacy city id follows the census type, not a school district
+            # that happens to share the geoid. An id with no live row is null.
+            assert dict(cur.fetchall()) == {
+                "legacy_city": "northport_0155200",
+                "legacy_shared": "auburn_5303180",
+                "legacy_unknown": None,
+            }
             cur.execute(f"CREATE TEMP TABLE tmp_event_policy_decision AS {epd_sql}")
 
             cur.execute("SELECT video_id, event_date FROM tmp_event_policy_decision")

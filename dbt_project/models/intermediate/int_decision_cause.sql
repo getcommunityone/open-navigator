@@ -33,8 +33,9 @@ so we REQUIRE >= 2 DISTINCT keyword hits per (decision, cause). Decision text is
 much shorter than a transcript, so two distinct cause-vocabulary terms
 co-occurring in a single decision headline+statement is a strong signal.
 
-KEYWORD VOCABULARY: kept byte-for-byte in sync with int_transcript_keyword_cause
-(and int_meeting_cause). KEEP IN SYNC — if you edit one, edit all three.
+KEYWORD VOCABULARY: kept byte-for-byte in sync with int_cause_phrase (the
+vocabulary int_transcript_keyword_cause matches, #3648) and int_meeting_cause.
+KEEP IN SYNC — if you edit one, edit all three.
 
 INJECTION SAFETY: each keyword goes through plainto_tsquery / phraseto_tsquery
 ('english', <kw>); no raw keyword text becomes a tsquery operator.
@@ -45,7 +46,7 @@ TARGET : gold.int_decision_cause (consumed by meeting_cause_link).
 */
 
 -- Curated EveryOrg cause keyword vocabulary — KEEP IN SYNC with
--- int_transcript_keyword_cause and int_meeting_cause.
+-- int_cause_phrase and int_meeting_cause.
 with cause_keyword(cause_id, keyword) as (
     select * from (values
         ('animals', 'animal'), ('animals', 'animals'), ('animals', 'pet'),

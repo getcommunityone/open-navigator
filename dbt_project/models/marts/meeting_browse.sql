@@ -44,7 +44,15 @@ meeting as (
         m.city,
         m.jurisdiction_name
     from {{ ref('event_meeting') }} m
-    inner join publishable_analysis pa on pa.analysis_id = m.event_meeting_id
+    -- A publishable bronze analysis reaches this meeting through the video (#2695).
+    -- event_meeting_id is not bronze_events_analysis_ai.id.
+    where exists (
+        select 1
+        from {{ ref('int_event_meeting_key') }} k
+        inner join publishable_analysis pa
+            on pa.analysis_id = k.analysis_source_id
+        where k.event_meeting_id = m.event_meeting_id
+    )
 ),
 
 transcript as (

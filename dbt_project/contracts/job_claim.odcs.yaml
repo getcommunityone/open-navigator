@@ -46,7 +46,7 @@ schema:
     name: event_meeting_id
     logicalType: integer
     physicalType: integer
-    description: 'The meeting: event_meeting.event_meeting_id (= bronze_events_analysis_ai.id). Guaranteed by the inner join in the model and checked by a relationships test. Not a Postgres FK constraint: event_meeting is not contract-enforced in dbt, and its primary key exists only where the bootstrap_event_meeting macro created gold.event_meeting by hand, so a declared FK would fail on any build where that macro hasn''t run.'
+    description: 'The served meeting from int_event_meeting_key (bronze analysis id → video → event_meeting.event_meeting_id). Not the bronze analysis id (#2695). Guaranteed by the inner join in the model and checked by a relationships test. Not a Postgres FK constraint: event_meeting is not contract-enforced in dbt, and its primary key exists only where the bootstrap_event_meeting macro created gold.event_meeting by hand, so a declared FK would fail on any build where that macro hasn''t run.'
     required: true
     relationships:
     - type: foreignKey

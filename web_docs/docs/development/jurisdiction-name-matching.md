@@ -55,6 +55,22 @@ Whatever is still unresolved or disputed goes on `gold.decision_place_review`, o
 `assert_item_interestingness_jurisdiction_unmatched_share` fails if more than 5% of decisions have no government.
 On the local warehouse (2026-12-13) that share fell from 62% to 1.05% (132 of 12,532 decisions).
 
+A district that is only in the NCES LEA directory is still a government. The unified
+school-district gazetteer has no Dover-Sherborn row. The directory does: LEA `2504290`,
+name Dover-Sherborn, Massachusetts. `nces_school_district_gap` adds that row.
+`jurisdictions.name` stays the directory name. The display name is Dover-Sherborn
+Regional School District, which is what the district's meetings call it.
+`jurisdiction_label_alias` matches the meeting labels whose key is not the directory
+name: the regional-school-district form, the Sherburne misspelling, and the label that
+names Dover, Sherborn, and the regional district together. That last one is attached
+to the regional district, the government that had no row.
+
+Meetings with a blank place label stay on `decision_place_review` as `unmatched`. On
+the local warehouse (2026-12-15) that was 18 Massachusetts meetings and 41 decisions.
+Their channel is DoverSherborn Cable, which carries Dover, Sherborn, and the regional
+district, and `bronze_meeting_lookup_meeting` has no row for those videos. The place
+rule does not read the body title.
+
 Meeting labels use their own cleaner, `meeting_jurisdiction_label_key`. The shared
 `normalize_jurisdiction_label_for_match` writes its patterns with doubled backslashes, which Postgres reads as a
 literal backslash, so its "City of" and trailing "city / town / county" rules never fire. Fixing it would move the

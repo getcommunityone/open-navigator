@@ -1,0 +1,133 @@
+---
+title: dbt and warehouse performance
+description: Why dbt builds on the local warehouse took hours, the verified fixes, the Postgres settings for this machine and how to undo them.
+---
+
+# dbt and warehouse performance
+
+Issue: [#3642](https://github.com/getcommunityone/open-navigator/issues/3642). Related: slow home page calls,
+[#3637](https://github.com/getcommunityone/open-navigator/issues/3637).
+
+On 2026-12-14 the owner asked for the slowness to be diagnosed and fixed. Six read-only agents diagnosed the slowest models,
+the server settings and how dbt is run. Three adversarial reviewers then tried to refute each proposed fix. This page
+records what they found and what we changed.
+
+## What we measured
+
+- Longest model builds on record (from `run_results.json` across checkouts): `int_transcript_keyword_topic` 428 min
+  (failed), `event_documents` 140 min, `meeting_passage_speaker` 91 min (failed), `int_transcript_keyword_cause` 36 min,
+  `grant` 27 min and `recorded_meeting_year` 16 min. `jurisdiction_state_aggregate` passed 79 min while being measured.
+- Postgres (cluster `16 navigator`, port 5433) ran with factory-default memory: `shared_buffers` 128 MB, `work_mem` 4 MB,
+  `maintenance_work_mem` 64 MB and `effective_cache_size` 4 GB, on a 24 GB, 8-core WSL machine.
+- `pg_stat_database` counted 4,699 GB of temporary files since its last reset, and the buffer hit ratio was 75.8%.
+- Of 5,218 checkpoints, 823 were forced, and full-page images made up about 59% of 557 GB of WAL.
+- The host itself was full: 8 GB available, swap 8 of 8 GB used, and load about 27 on 8 cores. Two dbt builds from different
+  checkouts were running at the same time.
+
+## Root causes
+
+1. **Queries re-read a big input once per outer row.**
+   - `jurisdiction_state_aggregate` scanned the 13 GB `mdm_bridge_person_organization` once per state, because a CTE used
+     once was inlined into a correlated subquery.
+   - `int_event_documents__source` re-scanned a spilled CTE for every row through an OR-wrapped `EXISTS`.
+   - `meeting_comment` used a quadratic correlated `min()`.
+2. **Transcripts were pulled out of TOAST storage again and again.**
+   - `int_transcript_keyword_topic` read each transcript once per phrase pair (1,090 times), and the cause model 119 times.
+   - `meeting_passage_speaker` searched the full transcript once per fragment.
+   - `recorded_meeting_year` trimmed 12 GB of raw text just to list video IDs.
+3. **Default memory settings**, so sorts and hashes spilled to disk.
+4. **dbt sessions overlapped**, and nothing stops two builds from running at once.
+5. **WAL churn**: `max_wal_size` was too small, so checkpoints were forced.
+
+## Fixes
+
+Each SQL fix is its own pull request. It must produce identical output, checked with `EXCEPT` both ways on a sample in the
+`perf_scratch` schema, which is dropped afterwards.
+
+| Fix | Models | Expected gain |
+| --- | --- | --- |
+| Materialize the leader-board CTE, then one ROLLUP pass | `jurisdiction_state_aggregate` | 79+ min to a few minutes |
+| `AND NOT EXISTS` in place of an OR-wrapped `EXISTS` | `int_event_documents__source` | 3–8 min to about 1 |
+| ANALYZE only on large runs; md5 compare only on candidates | `event_documents` | 6–17 min per run |
+| Read each transcript once | `int_transcript_keyword_topic`, `int_transcript_keyword_cause` | cause 36 min to 3–10; topic about 1 h to about 5 min |
+| Locate all fragments against one copy of the transcript | `meeting_passage_speaker` | about 3–4 h to about 40 min |
+| Build on `int_recorded_meeting`; a cheap non-blank test | `recorded_meeting_year`, transcript staging | 8–16 min to under 1 |
+| Hash self-join in place of a correlated `min()` | `meeting_comment` | up to 8.6 min to about 1 |
+| Precomputed name join, materialized base CTEs | `int_jurisdiction_websites` | 4–9 min to 1–2 |
+| Materialized filter CTEs | `meeting_reading_side`, `meeting_reading_turn` | 2–9 min to under 1 |
+| Reuse `grant_id`; drop duplicate PK indexes | `grant`, `int_grants__line`, `weekly_edition*` | small |
+
+Gains are estimates from samples and plan costs; each PR records its measured before and after.
+
+The adversarial check refuted these, so we are **not** doing them: an incremental `meeting_passage_speaker`, an
+autovacuum cost limit of 2000, named selectors as a speed fix, `options:` in profiles.yml (dbt-postgres ignores it),
+`shared_buffers` of 6 GB on this host, `effective_io_concurrency` as a TOAST fix, and dropping either `event_documents`
+full-text index before the API stops using it.
+
+## Postgres settings for this machine (waiting on the owner)
+
+Change only cluster `16 navigator` (port 5433), never `16 main` (port 5432).
+
+**Reload only** (no restart, takes effect for new sessions):
+
+```sql
+ALTER SYSTEM SET max_wal_size = '4GB';
+ALTER SYSTEM SET min_wal_size = '1GB';
+ALTER SYSTEM SET checkpoint_timeout = '15min';
+ALTER SYSTEM SET wal_compression = 'lz4';
+ALTER SYSTEM SET work_mem = '32MB';
+ALTER SYSTEM SET maintenance_work_mem = '256MB';
+ALTER SYSTEM SET autovacuum_work_mem = '256MB';
+ALTER SYSTEM SET effective_cache_size = '8GB';
+ALTER SYSTEM SET effective_io_concurrency = 200;
+ALTER SYSTEM SET maintenance_io_concurrency = 100;
+ALTER SYSTEM SET log_temp_files = '100MB';
+ALTER SYSTEM SET track_io_timing = on;
+ALTER SYSTEM SET log_autovacuum_min_duration = '5min';
+SELECT pg_reload_conf();
+```
+
+Per process:
+- **dbt:** `PGOPTIONS='-c work_mem=64MB -c maintenance_work_mem=512MB -c jit=off'`.
+- **The crawler:** `PGOPTIONS='-c synchronous_commit=off'`.
+
+**Restart required.** First free memory on the host by closing unused IDE servers and dev servers, and make sure no dbt
+build is running:
+
+```sql
+ALTER SYSTEM SET shared_buffers = '2GB';
+ALTER SYSTEM SET wal_buffers = '64MB';
+ALTER SYSTEM SET shared_preload_libraries = 'pg_stat_statements,auto_explain';
+ALTER SYSTEM SET track_activity_query_size = 8192;
+```
+
+```bash
+sudo pg_ctlcluster 16 navigator restart
+```
+
+Then run `CREATE EXTENSION pg_stat_statements;` in `open_navigator`. `SELECT name FROM pg_settings WHERE pending_restart;`
+should return no rows.
+
+**Undo:**
+- Run `ALTER SYSTEM RESET <name>;` for each setting, then `SELECT pg_reload_conf();`. The four restart settings need
+  another restart.
+- Never run `ALTER SYSTEM RESET ALL`. It would also remove the `temp_file_limit = 5GB` guard that protects the C: drive.
+
+Disk note: WAL can grow to about `max_wal_size` (4 GB) on the C: drive, which had 56 GB free on 2026-12-14.
+
+## Later (owner decisions)
+
+- **One dbt build at a time:** a lock (`python -m hosting.dbt_guard`, using flock) that every build takes.
+- **The nightly builds only what changed:** `state:modified+` with source freshness, plus a `tag:daily` for models that
+  use `current_date`.
+- **Move API full-text search to the stored `content_tsv` column**, then drop the expression index on `event_documents`.
+
+## How we measure
+
+Measure each of these before and after one nightly build. Most of them are running totals, so compare the difference:
+
+- `pg_stat_database` `temp_files` and `temp_bytes`;
+- `checkpoints_req` and `checkpoints_timed`;
+- the buffer hit ratio;
+- each model's `execution_time` in `run_results.json`;
+- the four slow home page calls from #3637, timed with `curl` 5 times each.

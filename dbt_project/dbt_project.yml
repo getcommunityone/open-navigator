@@ -118,6 +118,15 @@ seeds:
         match_type: text
         raw_status: text
         status: text
+    local_legislation_final_reading:
+      # #2890: second reading is the final adoption for this state or city. Blank jurisdiction_id means the state.
+      # Blank item_type means ordinances and resolutions. A city row wins over the state row.
+      +column_types:
+        state_code: text
+        jurisdiction_id: text
+        item_type: text
+        final_reading: text
+        citation: text
     reason_family:
       # #3566: a PK so topic_question_reason can declare a foreign key to it (gold_pk_post_hook is idempotent).
       +post-hook: "{{ gold_pk_post_hook('family_slug') }}"

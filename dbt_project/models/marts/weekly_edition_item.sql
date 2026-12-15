@@ -1,3 +1,5 @@
+{# The PK weekly_edition_item_id comes from the enforced contract in _schema_weekly_edition.yml, so there is no
+   separate unique index entry for it here: it built a second, identical index (#3663). #}
 {{
     config(
         materialized='incremental',
@@ -7,7 +9,6 @@
         contract={'enforced': true},
         tags=['marts', 'serving', 'editions'],
         indexes=[
-            {'columns': ['weekly_edition_item_id'], 'unique': True},
             {'columns': ['jurisdiction_id', 'week_start', 'section', 'rank_in_section']},
             {'columns': ['from_jurisdiction_id', 'source_kind', 'source_id']},
         ]

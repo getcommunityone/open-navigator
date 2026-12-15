@@ -77,6 +77,35 @@ rewritten only when an md5 fingerprint of its text differs from the stored one. 
 every transcript it re-reads; on 8 December 2026 that made 15,816 unchanged transcripts look new and cost 40+ minutes
 of rewriting and re-indexing. An unchanged row keeps its `created_at`, so the topic links don't re-scan it either.
 
+**The text compare runs on candidates only (#3666).** The candidate ids, then their source rows, are built first in
+`MATERIALIZED` CTEs, and only those rows are compared with the stored text. Before this, the planner ran the md5 compare
+on every held transcript (about 356,000) before it joined them to the candidates, reading both texts out of TOAST for
+each. The byte lengths are compared before the md5: they come from the TOAST header without reading the text, and a
+different length means different text.
+
+**ANALYZE runs only after a big change (#3666).** `event_documents` ends with an ANALYZE so the models built after it in
+the same run are planned on fresh statistics (#533). It takes 6 to 17 minutes, because the expression index on
+`to_tsvector('english', content)` makes ANALYZE convert all 30,000 sampled transcripts again. The post-hook
+(`macros/event_documents_analyze.sql`) now runs it only:
+
+- on a full refresh, with `--vars '{full_run: true}'`, or with `--vars '{event_documents_analyze: true}'`;
+- on a table that was never analyzed;
+- when the rows changed since the last analyze (`pg_stat_user_tables.n_mod_since_analyze`) are more than 10% of the
+  table, the same threshold autoanalyze uses.
+
+On a quiet night it is skipped, and autoanalyze catches up on its own schedule. The STATISTICS target of the expression
+index is left as it is: lowering it would make every ANALYZE cheap, but the API's full-text search plans have to be
+checked first.
+
+**More than about 20% changed: ask the owner for a full refresh.** When a load adds or re-reads more than about 20% of
+`event_documents` (about 70,000 of 356,000 rows today), the incremental path rewrites that many rows one delete and
+insert at a time through three GIN indexes, which can cost more than building the table again (158,467 rows took
+140 minutes incrementally). Stop and ask the owner to run
+dbt's full-refresh flag on the named model only (`dbt build --select event_documents` with that flag). The owner runs
+it, since the destructive-operation guard keeps agents from starting it. The first full refresh also renumbers the
+roughly 135,000 rows that still carry pre-#1496 `event_document_id` values; check any table that holds
+`event_document_id` first (today only `meeting_digest`, which is empty).
+
 ## Quote start times (#2547)
 
 `topic_transcript_link.start_seconds` is the second in the recording where the topic first comes up. It is the start of

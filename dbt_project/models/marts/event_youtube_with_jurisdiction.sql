@@ -30,6 +30,13 @@ hand-reviewed jurisdictions for channels discovery filed under the wrong governm
 wins over BOTH the resolved model and bronze for all six geo columns — including a
 NULL jurisdiction for videos that name no government — so a re-crawl that writes
 the old attribution back into bronze cannot bring it back into the served feed.
+
+Retired place ids (#2924): bronze still stores legacy ids such as
+municipality_<geoid> and county_<geoid>. jurisdictions now keys places as
+{slug}_{geoid}, and a place and a school district can share a 7-digit geoid.
+jurisdiction_id stays when it already names a jurisdictions row. Otherwise it
+becomes the one jurisdictions row with that census type (jurisdiction_category)
+and geoid, or null when that pair is not exactly one row. No column is added.
 */
 
 with
@@ -63,14 +70,32 @@ resolved as (
     from {{ ref('int_event_youtube__jurisdiction_resolved') }}
 ),
 
--- Authoritative jurisdiction names, used to repair an id (`c-XX-NNNNN` county
--- code or `{slug}_{geoid}`) that some bronze rows carry in jurisdiction_name (#501). The row's
--- effective jurisdiction_id is still valid and joinable, so we resolve the real
--- name from here when the bronze/resolved name is the bogus code.
-juris as (
-    select jurisdiction_id, name as jurisdiction_name, state_code, state
-    from {{ ref('int_jurisdictions') }}
+-- Live governments (#2924). geoid is not unique: a place and a school district
+-- can share a 7-digit code. jurisdiction_category is the census type the legacy
+-- id prefix used (municipality, county, township, school_district, state).
+live_place as (
+    select
+        jurisdiction_id,
+        name as jurisdiction_name,
+        jurisdiction_category,
+        geoid,
+        state_code,
+        state_name as state
+    from {{ ref('jurisdictions') }}
     where jurisdiction_id is not null
+),
+
+-- One live id per legacy prefix and geoid. A shared geoid is left unmatched.
+legacy_place as (
+    select
+        jurisdiction_category,
+        geoid,
+        min(jurisdiction_id) as jurisdiction_id
+    from live_place
+    where geoid is not null
+      and jurisdiction_category is not null
+    group by jurisdiction_category, geoid
+    having count(*) = 1
 ),
 
 -- Hand-reviewed attribution (#514, #515): wins over resolved and bronze.
@@ -84,108 +109,180 @@ attribution as (
         state,
         city
     from {{ ref('int_youtube__attribution_override') }}
+),
+
+-- Geo columns after attribution / resolved / bronze, before the live-id repair.
+sourced as (
+    select
+        b.id,
+        b.event_id,
+        b.video_id,
+        b.event_date,
+        b.event_time,
+        b.title,
+        b.description,
+        b.meeting_type,
+        b.location,
+        b.location_description,
+        b.channel_id,
+        b.channel_url,
+        b.channel_type,
+        b.video_url,
+        b.view_count,
+        b.duration_minutes,
+        b.like_count,
+        b.language,
+        b.datasource,
+        b.datasource_id,
+        b.published_at,
+        b.loaded_at,
+        b.last_updated,
+        b.audio_downloaded_at,
+        b.audio_file_path,
+        b.audio_file_size_mb,
+        b.transcript_download_at,
+        b.transcript_file_path,
+        b.transcript_file_size,
+        b.transcript_file_error,
+        b.transcript_download_attempts,
+        b.policy_analysis_at,
+        b.policy_analysis_error,
+        b.policy_analysis_path,
+        b.policy_report_at,
+        b.policy_report_error,
+        b.policy_report_path,
+        case when a.video_id is not null then a.jurisdiction_id else
+            coalesce(nullif(r.jurisdiction_id, ''), nullif(b.jurisdiction_id, ''))
+        end as raw_jurisdiction_id,
+        case when a.video_id is not null then a.jurisdiction_name else
+            coalesce(nullif(r.jurisdiction_name, ''), nullif(b.jurisdiction_name, ''))
+        end as raw_jurisdiction_name,
+        case when a.video_id is not null then a.jurisdiction_type else
+            coalesce(nullif(r.jurisdiction_type, ''), nullif(b.jurisdiction_type, ''))
+        end as raw_jurisdiction_type,
+        case when a.video_id is not null then a.city else b.city end as raw_city,
+        case when a.video_id is not null then a.state_code else
+            coalesce(nullif(r.state_code, ''), nullif(b.state_code, ''))
+        end as raw_state_code,
+        case when a.video_id is not null then a.state else
+            coalesce(nullif(r.state, ''), nullif(b.state, ''))
+        end as raw_state,
+        a.video_id as attribution_video_id
+    from bronze b
+    left join resolved r on r.video_id = b.video_id
+    left join attribution a on a.video_id = b.video_id
+    left join junk_channels jc on jc.channel_id = nullif(trim(b.channel_id), '')
+    where jc.channel_id is null
 )
 
 select
     -- Primary key
-    b.id,
+    s.id,
 
     -- Event identification
-    b.event_id,
-    b.video_id,
+    s.event_id,
+    s.video_id,
 
     -- Event details
     -- A recorded video cannot be from the future or before 1990, so an out-of-range
     -- title date (2926 for 2026, 1010 for 2010, a two-digit year read as 2029) is
     -- replaced by the upload day when plausible, or by NULL (#564, #1998).
     case
-        when b.event_date > current_date + 1
-            or b.event_date < date '1990-01-01'
+        when s.event_date > current_date + 1
+            or s.event_date < date '1990-01-01'
             then case
-                when b.published_at::date between date '1990-01-01' and current_date + 1
-                    then b.published_at::date
+                when s.published_at::date between date '1990-01-01' and current_date + 1
+                    then s.published_at::date
             end
-        else b.event_date
+        else s.event_date
     end as event_date,
-    b.event_time,
-    b.title,
-    b.description,
+    s.event_time,
+    s.title,
+    s.description,
 
     -- Jurisdiction linkage — reviewed attribution wins, then the resolved value,
     -- then bronze. An attribution row with a NULL jurisdiction stays NULL.
-    case when a.video_id is not null then a.jurisdiction_id else
-    coalesce(nullif(r.jurisdiction_id, ''),   nullif(b.jurisdiction_id, ''))   end as jurisdiction_id,
+    -- A legacy id that jurisdictions no longer has is replaced by the one live
+    -- row of that census type and geoid, or null (#2924).
+    coalesce(known.jurisdiction_id, legacy.jurisdiction_id) as jurisdiction_id,
     -- Display-bug repair (#501): when the effective name is NULL, equals the
     -- jurisdiction_id, or is id-shaped (`chilton_01021`, `c-AL-01021`), substitute
-    -- the authoritative int_jurisdictions name (joined on the effective
-    -- jurisdiction_id). If the id isn't joinable, null the bogus name rather than
-    -- surfacing the id. Real names pass through unchanged.
-    case when a.video_id is not null then a.jurisdiction_name else
+    -- the authoritative jurisdictions name (joined on the id this view emits).
+    -- If the id isn't joinable, null the bogus name rather than surfacing the id.
+    -- Real names pass through unchanged.
+    case when s.attribution_video_id is not null then s.raw_jurisdiction_name else
     {{ heal_jurisdiction_name(
-        "coalesce(nullif(r.jurisdiction_name, ''), nullif(b.jurisdiction_name, ''))",
-        "coalesce(nullif(r.jurisdiction_id, ''), nullif(b.jurisdiction_id, ''))",
+        's.raw_jurisdiction_name',
+        's.raw_jurisdiction_id',
         'j.jurisdiction_name'
     ) }} end as jurisdiction_name,
-    case when a.video_id is not null then a.jurisdiction_type else
-    coalesce(nullif(r.jurisdiction_type, ''), nullif(b.jurisdiction_type, '')) end as jurisdiction_type,
-    (case when a.video_id is not null then a.city else b.city end)::varchar(100) as city,
-    case when a.video_id is not null then a.state_code else
-    coalesce(nullif(r.state_code, ''), nullif(b.state_code, ''), j.state_code)  end as state_code,
-    case when a.video_id is not null then a.state else
-    coalesce(nullif(r.state, ''),      nullif(b.state, ''),      j.state)       end as state,
+    s.raw_jurisdiction_type as jurisdiction_type,
+    s.raw_city::varchar(100) as city,
+    case when s.attribution_video_id is not null then s.raw_state_code else
+    coalesce(s.raw_state_code, j.state_code) end as state_code,
+    case when s.attribution_video_id is not null then s.raw_state else
+    coalesce(s.raw_state, j.state) end as state,
 
     -- Meeting details
-    b.meeting_type,
-    b.location,
-    b.location_description,
+    s.meeting_type,
+    s.location,
+    s.location_description,
 
     -- YouTube channel info
-    b.channel_id,
-    b.channel_url,
-    b.channel_type,
+    s.channel_id,
+    s.channel_url,
+    s.channel_type,
 
     -- Video metadata
-    b.video_url,
-    b.view_count,
-    b.duration_minutes,
-    b.like_count,
-    b.language,
+    s.video_url,
+    s.view_count,
+    s.duration_minutes,
+    s.like_count,
+    s.language,
 
     -- Data source tracking
-    b.datasource,
-    b.datasource_id,
+    s.datasource,
+    s.datasource_id,
 
     -- Publishing metadata
-    b.published_at,
+    s.published_at,
 
     -- Audit fields
-    b.loaded_at,
-    b.last_updated,
+    s.loaded_at,
+    s.last_updated,
 
     -- Audio pipeline
-    b.audio_downloaded_at,
-    b.audio_file_path,
-    b.audio_file_size_mb,
+    s.audio_downloaded_at,
+    s.audio_file_path,
+    s.audio_file_size_mb,
 
     -- Transcript pipeline
-    b.transcript_download_at,
-    b.transcript_file_path,
-    b.transcript_file_size,
-    b.transcript_file_error,
-    b.transcript_download_attempts,
+    s.transcript_download_at,
+    s.transcript_file_path,
+    s.transcript_file_size,
+    s.transcript_file_error,
+    s.transcript_download_attempts,
 
     -- Policy analysis pipeline
-    b.policy_analysis_at,
-    b.policy_analysis_error,
-    b.policy_analysis_path,
-    b.policy_report_at,
-    b.policy_report_error,
-    b.policy_report_path
+    s.policy_analysis_at,
+    s.policy_analysis_error,
+    s.policy_analysis_path,
+    s.policy_report_at,
+    s.policy_report_error,
+    s.policy_report_path
 
-from bronze b
-left join resolved r on r.video_id = b.video_id
-left join attribution a on a.video_id = b.video_id
-left join junk_channels jc on jc.channel_id = nullif(trim(b.channel_id), '')
-left join juris j
-    on j.jurisdiction_id = coalesce(nullif(r.jurisdiction_id, ''), nullif(b.jurisdiction_id, ''))
-where jc.channel_id is null
+from sourced s
+left join live_place known
+    on known.jurisdiction_id = s.raw_jurisdiction_id
+left join legacy_place legacy
+    on known.jurisdiction_id is null
+   and legacy.geoid = (regexp_match(s.raw_jurisdiction_id, '_([0-9]+)$'))[1]
+   and legacy.jurisdiction_category = case
+        when s.raw_jurisdiction_id ~* '^municipality_' then 'municipality'
+        when s.raw_jurisdiction_id ~* '^county_' then 'county'
+        when s.raw_jurisdiction_id ~* '^township_' then 'township'
+        when s.raw_jurisdiction_id ~* '^school_district_' then 'school_district'
+        when s.raw_jurisdiction_id ~* '^state_' then 'state'
+    end
+left join live_place j
+    on j.jurisdiction_id = coalesce(known.jurisdiction_id, legacy.jurisdiction_id)
