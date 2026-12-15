@@ -58,6 +58,11 @@ Example: 1,000 readers getting one text a week is about 4,300 texts a month, or 
 
 Host, port and user name are from [Resend's SMTP page](https://resend.com/docs/send-with-smtp).
 
+A unit test proves it: `test_resend_needs_settings_only` in `packages/core-lib/tests/test_email.py` builds the
+sender from these settings alone and checks it connects to `smtp.resend.com:587`, starts TLS, signs in as `resend`, sends
+from the subdomain and keeps the `Reply-To` and one-click unsubscribe headers. No code change is needed. What it can't
+show is a real sign-in: that waits for the owner's Resend key in February.
+
 - **Send from a subdomain.** [Resend recommends one](https://resend.com/docs/dashboard/domains/introduction). It also
   keeps the new DNS records apart from the ones Google Workspace uses.
 - **Unsubscribe stays the same.** Resend accepts our `List-Unsubscribe` headers over SMTP.
