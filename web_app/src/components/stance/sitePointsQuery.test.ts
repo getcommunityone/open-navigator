@@ -9,8 +9,13 @@ const rows = [
   { id: 'c', name: 'C', status: 'under_construction', latitude: 33.2, longitude: -87.5, state_code: 'AL' },
   { id: 'd', name: 'D', status: 'cancelled', latitude: 33.5, longitude: -86.8, state_code: 'AL' },
 ]
-const fetchDataCenterSitePoints = vi.fn(async () => ({ state_code: null, available: true, total: rows.length, items: rows }))
-vi.mock('../../api/dataCenters', () => ({ fetchDataCenterSitePoints: () => fetchDataCenterSitePoints() }))
+const stateFetched: string[] = []
+const fetchDataCenterSitePoints = vi.fn(async (params: { state?: string } = {}) => {
+  if (params.state) stateFetched.push(params.state)
+  const items = params.state ? rows.filter((r) => r.state_code === params.state) : rows
+  return { state_code: params.state ?? null, available: true, total: items.length, items }
+})
+vi.mock('../../api/dataCenters', () => ({ fetchDataCenterSitePoints: (params?: { state?: string }) => fetchDataCenterSitePoints(params) }))
 
 import { DATA_CENTER_SITE_POINTS_KEY, dataCenterSitePointsQuery, type SitePointsData } from './sitePointsQuery'
 import { drawableSites, stateSiteBubbles } from './siteMarkers'
@@ -62,5 +67,33 @@ describe('one definition of the site-points cache entry (#2784)', () => {
   it("only sitePointsQuery.ts declares ['data-centers', 'site-points', 'all']", () => {
     const declares = files.filter((f) => /['"]site-points['"]\s*,\s*['"]all['"]/.test(readFileSync(f, 'utf8'))).map((f) => relative(src, f))
     expect(declares).toEqual([join('components', 'stance', 'sitePointsQuery.ts')])
+  })
+})
+
+describe("a drilled state's own site query (#3408)", () => {
+  it('a direct drill fetches only that state', async () => {
+    const { stateSitePointsQuery } = await import('./sitePointsQuery')
+    const qc = new QueryClient()
+    fetchDataCenterSitePoints.mockClear()
+    await qc.fetchQuery(stateSitePointsQuery(qc, 'al'))
+    expect(fetchDataCenterSitePoints).toHaveBeenCalledTimes(1)
+    expect(stateFetched).toEqual(['AL'])
+  })
+
+  it('a drill from the national map reuses the national cache with no fetch', async () => {
+    const { stateSitePointsQuery } = await import('./sitePointsQuery')
+    const qc = new QueryClient()
+    await qc.fetchQuery(dataCenterSitePointsQuery())
+    fetchDataCenterSitePoints.mockClear()
+    const d = await qc.fetchQuery(stateSitePointsQuery(qc, 'TX'))
+    expect(fetchDataCenterSitePoints).not.toHaveBeenCalled()
+    expect(d.items.map((s) => s.id)).toEqual(['a', 'b'])
+  })
+
+  it('a state entry never fills the national entry', async () => {
+    const { stateSitePointsQuery } = await import('./sitePointsQuery')
+    const qc = new QueryClient()
+    await qc.fetchQuery(stateSitePointsQuery(qc, 'AL'))
+    expect(qc.getQueryData(DATA_CENTER_SITE_POINTS_KEY as unknown as string[])).toBeUndefined()
   })
 })
