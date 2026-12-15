@@ -72,8 +72,13 @@ From then on they go on `release/vX.Y`, and so does every patch `vX.Y.Z` with Z 
 - **New** (`feat`), **Fixes** (`fix`), **Faster** (`perf`), and **Reverted** (`revert`) if any. Each line is the PR
   title with a link to the PR.
 - `docs`, `chore`, `test`, `ci`, `build` and `refactor` are left out.
-- The notes cover the commits since the previous final release. `v1.0.0` has none before it, so its notes need
-  `--since <commit>` (for example the first commit of 2026-Q4), and its Highlights carry most of the story.
+- The notes cover the commits since the previous final release. `--since` is exclusive: the commit it names is left
+  out. `v1.0.0` has no release before it, so its notes need `--since <commit>`, for example the last commit before
+  2026-Q4 (or `<first 2026-Q4 sha>^`), and its Highlights carry most of the story.
+- A fix that already shipped in a patch or a post-freeze release candidate reached the release branch as a
+  cherry-pick with a new sha. The next release's notes leave it out: `notes` drops a commit whose patch matches one
+  in the previous release (`git log --cherry-pick`) or that a pick there names in its
+  `(cherry picked from commit <sha>)` line.
 - **Data:** the `data_version` that `/api/version` shows when the site runs the tag being published. When it can't be
   read, the notes say "not recorded", never a guess.
 
@@ -99,7 +104,11 @@ GitHub Releases are the changelog. [Release history](release-history.md) points 
   2. `python -m hosting.release patch v1.0.1 --pr <n> [--pr <n>] --issue <n> --apply` does the rest:
      - It cuts `release/v1.0` from the latest `v1.0.x` tag if that branch doesn't exist. It never cuts a branch for a
        release candidate: `freeze` does that.
-     - It refuses a PR that is not merged into main, or one already on the release branch.
+     - It refuses a PR that is not merged into main. It skips, with a warning, a PR already on the release branch,
+       including one carried there earlier as a cherry-pick (matched by its `-x` line or its patch), and refuses
+       when every PR is already there.
+     - If a pick conflicts (the fix needs an earlier change from main), it pushes nothing and removes its temporary
+       worktree and branch. Add the earlier PR with `--pr`, or pick by hand onto a branch off `origin/release/vX.Y`.
      - It cherry-picks those PRs' squash commits with `git cherry-pick -x`, in the order they landed on main.
      - It opens a PR from `chore/<issue>-release-v1-0-1` into `release/v1.0` (for an rc,
        `chore/<issue>-release-v1-0-0-rc-4`), with Refs to the release issue.
@@ -130,7 +139,8 @@ GitHub Releases are the changelog. [Release history](release-history.md) points 
 - **Epics:** each epic's fix version is the release that closes its PI.
   - The 2026-Q4 product epics get `v1.0.0`.
   - The 2027-Q1 epics get `v1.6.0`, "2027-Q1 complete".
-  - ADM and AN epics are admin and agile-navigator work, not product, so they get no product version.
+  - ADM, AN and SOC epics are admin, agile-navigator and SOC 2 work, not product, so they get no product version
+    (`tracker_sync.py releases` skips them).
 - **Stories:** a story's fix version follows its sprint. If a story moves sprint, its version moves with it.
 - **Subtasks (GitHub issues)** inherit through their story. If a patch fixes an issue whose story shipped earlier, its
   subtask gets the patch version where Jira allows that.
@@ -176,6 +186,7 @@ release for v1.0.0. After launch, one yes per release covers its deploy and its 
 | Dec 23 | Practice 2: `v1.0.0-rc.2`, then undo it: redeploy rc.1, check `/api/version` flips back, and roll back the data |
 | Dec 28 | Freeze: `freeze v1.0.0-rc.3` on main cuts `release/v1.0`; launch blockers only, by `patch v1.0.0-rc.4` and so on |
 | Dec 29 | Real deploy: `tag v1.0.0 --ref origin/release/v1.0`, back up, copy data, deploy, verify |
+| Jan 1 | Launch: publish the GitHub Release v1.0.0 and mark Jira v1.0.0 released |
 
 ### Freeze day, command by command
 
@@ -199,12 +210,16 @@ packages/hosting/scripts/huggingface/deploy-huggingface.sh --ref v1.0.0-rc.4
 python -m hosting.release tag v1.0.0 --ref origin/release/v1.0 --apply
 packages/hosting/scripts/huggingface/deploy-huggingface.sh --ref v1.0.0
 # 5. Jan 1 (owner yes): the GitHub Release, then the Jira release.
-python -m hosting.release publish v1.0.0 --since <first commit of 2026-Q4> --highlights highlights.md --apply
+python -m hosting.release publish v1.0.0 --since <last commit before 2026-Q4> --highlights highlights.md --apply
 ```
 
-Then, from the agile-navigator checkout:
-`Backend/venv/bin/python scripts/tracker_sync.py release --version v1.0.0 --released --github-url https://github.com/getcommunityone/open-navigator/releases/tag/v1.0.0 --apply`.
-| Jan 1 | Launch: publish the GitHub Release v1.0.0 and mark Jira v1.0.0 released |
+Then, from the agile-navigator checkout, mark the Jira release released and link its GitHub Release
+(`tracker_sync.py release --version vX.Y.Z --released --github-url <GitHub Release URL> --apply`):
+
+```bash
+Backend/venv/bin/python scripts/tracker_sync.py release --version v1.0.0 --released \
+  --github-url https://github.com/getcommunityone/open-navigator/releases/tag/v1.0.0 --apply
+```
 
 ## For the owner to decide
 

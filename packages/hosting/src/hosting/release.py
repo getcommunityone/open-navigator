@@ -294,9 +294,38 @@ def push_new_tag(v: Version, sha: str, *extra_refspecs: str) -> None:
         raise
 
 
+PICKED_RE = re.compile(r"\(cherry picked from commit ([0-9a-f]{7,40})\)")
+
+
+def picked_from(since: str, to: str) -> set[str]:
+    """The commits that ``since`` carries as ``git cherry-pick -x`` picks: shas named by a trailer on ``to..since``."""
+    return set(PICKED_RE.findall(git("log", "--format=%B", f"{to}..{since}")))
+
+
 def subjects_between(since: str, to: str) -> list[str]:
-    out = git("log", "--reverse", "--no-merges", "--format=%s", f"{since}..{to}")
-    return [s for s in out.splitlines() if s.strip()]
+    """Subjects of the commits on ``to`` that ``since`` doesn't already have, oldest first.
+
+    A fix shipped in a patch or a post-freeze rc reached ``since`` as a cherry-pick with a new sha, so ``since..to``
+    would list it again. It is left out when its patch matches a commit on ``since`` (``--cherry-pick``) or when a
+    pick on ``since`` names it in its ``(cherry picked from commit <sha>)`` trailer (a pick whose patch changed).
+    """
+    out = git("log", "--reverse", "--no-merges", "--cherry-pick", "--right-only", "--format=%H %s", f"{since}...{to}")
+    picked = picked_from(since, to)
+    subjects = []
+    for line in out.splitlines():
+        sha, _, subject = line.partition(" ")
+        if subject.strip() and not any(sha.startswith(p) for p in picked):
+            subjects.append(subject)
+    return subjects
+
+
+def already_picked(sha: str, ref: str) -> bool:
+    """Whether ``sha``'s change is on ``ref``: the commit itself, a ``-x`` pick naming it, or a pick with its patch-id."""
+    if is_ancestor(sha, ref):
+        return True
+    if git("log", "-1", "--format=%H", "-F", f"--grep=(cherry picked from commit {sha})", ref):
+        return True
+    return git("cherry", ref, sha, f"{sha}^").startswith("-")
 
 
 def deployed_version(api_url: str) -> dict | None:
@@ -386,15 +415,20 @@ def cmd_patch(args: argparse.Namespace) -> int:
     git("fetch", "-q", "origin", "--tags")
     has_branch = remote_branch_exists(branch)
     base = validate_patch_target(v, tags(), has_branch)
-    shas = []
+    shas: list[str] = []
+    prs: list[int] = []
     for pr in args.pr:
         info = json.loads(gh("pr", "view", str(pr), "--repo", REPO, "--json", "state,baseRefName,mergeCommit"))
         if info.get("state") != "MERGED" or info.get("baseRefName") != "main" or not info.get("mergeCommit"):
             raise ReleaseError(f"PR #{pr} is not merged into main; a fix lands on main first")
         sha = info["mergeCommit"]["oid"]
-        if is_ancestor(sha, f"origin/{branch}" if has_branch else str(base)):
-            raise ReleaseError(f"PR #{pr} ({sha[:7]}) is already on {branch}")
+        if already_picked(sha, f"origin/{branch}" if has_branch else str(base)):
+            logger.warning("PR #{} ({}) is already on {}; skipping it", pr, sha[:7], branch)
+            continue
         shas.append(sha)
+        prs.append(pr)
+    if not shas:
+        raise ReleaseError(f"every PR is already on {branch}; nothing to patch")
     shas.sort(key=lambda s: int(git("show", "-s", "--format=%ct", s)))  # the order they landed on main
     plan = f"{branch} ({'exists' if has_branch else f'cut from {base}'}), cherry-pick {', '.join(s[:7] for s in shas)}"
     then = f"python -m hosting.release tag {v} --ref origin/{branch} --apply"
@@ -407,20 +441,29 @@ def cmd_patch(args: argparse.Namespace) -> int:
     git("fetch", "-q", "origin", branch)
     work = Path(tempfile.mkdtemp(prefix=f"release-{v}-"))
     git("worktree", "add", "-b", head, str(work), f"origin/{branch}")
-    for sha in shas:
-        try:
-            git("cherry-pick", "-x", sha, cwd=work)
-        except ReleaseError:
-            raise ReleaseError(f"cherry-pick of {sha[:7]} conflicts; resolve it in {work}, then push {head}") from None
-    git("push", "-u", "origin", head, cwd=work)
-    body = (
-        f"Refs #{args.issue}\n\n{v}: cherry-picks onto `{branch}` (`git cherry-pick -x`) of "
-        + ", ".join(f"#{p}" for p in args.pr)
-        + ".\n\nRebase-merge once CI passes, so each fix keeps its own commit, then tag it:\n\n"
-        f"```\n{then}\n```\n\n(web_docs/docs/development/release-process.md)"
-    )
-    url = gh("pr", "create", "--repo", REPO, "--base", branch, "--head", head, "--title", f"chore(release): {v}", "--body", body)
-    git("worktree", "remove", str(work))
+    try:
+        for sha in shas:
+            try:
+                git("cherry-pick", "-x", sha, cwd=work)
+            except ReleaseError:
+                raise ReleaseError(
+                    f"cherry-pick of {sha[:7]} onto {branch} conflicts; nothing was pushed. It needs an earlier fix "
+                    f"from main: add that PR with --pr, or pick it by hand onto a branch off origin/{branch}"
+                ) from None
+        git("push", "-u", "origin", head, cwd=work)
+        body = (
+            f"Refs #{args.issue}\n\n{v}: cherry-picks onto `{branch}` (`git cherry-pick -x`) of "
+            + ", ".join(f"#{p}" for p in prs)
+            + ".\n\nRebase-merge once CI passes, so each fix keeps its own commit, then tag it:\n\n"
+            f"```\n{then}\n```\n\n(web_docs/docs/development/release-process.md)"
+        )
+        url = gh(
+            "pr", "create", "--repo", REPO, "--base", branch, "--head", head, "--title", f"chore(release): {v}", "--body", body
+        )
+    finally:
+        # The temp worktree and the local branch go either way: on success the branch lives on origin.
+        subprocess.run(["git", "worktree", "remove", "--force", str(work)], capture_output=True, check=False)
+        subprocess.run(["git", "branch", "-D", head], capture_output=True, check=False)
     logger.success("Opened {}. After it merges: {}", url, then)
     return 0
 
