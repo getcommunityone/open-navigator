@@ -389,7 +389,8 @@ give the same `public_against_meetings` and `public_against_states` at national,
 on Postgres by `tests/db/test_caption_positions_against_parity_2162.py` (#2162): meetings with no state, a low-confidence
 opposed lean, the county and school district beside a city, and a same-named city in another state are all handled the
 same way. Caption-facts also serves `public_for_meetings`, `public_mixed_meetings` and `public_spoke_meetings`, which no
-frontend surface reads. Keeping or dropping them is the owner's decision, still open on #2162.
+frontend surface reads. They are kept (2026-12-15, #2162): dropping them would save nothing, and the same names are used by other
+endpoints and the generated API types.
 
 **"Hates" only where "against" has one direction.** For data centers, Flock and plate readers, and pickleball, a public
 against is against the thing. ~~For guns, short-term rentals and fluoridation the public can be against the thing or

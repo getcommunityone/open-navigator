@@ -93,4 +93,10 @@ School board meetings discuss children more than any other body we read. Every r
 
 ## Decision
 
-Pending: the owner picks a direction on #1871.
+**Option B, a tab on the town page (owner, 2026-12-15).** Education appears as a "Schools" tab beside the town's own
+sections, for the school district or districts that serve the town. The header stays at three items, so the
+three-item decision (#1880, `top-navigation-decision.md`) stands. The route proposal for A above is not used. The tab
+reads its scope from the town page's own URL.
+
+Still open, to be answered before the first build: question 2 (one state first or national) and question 3
+(CivicSearch's school data: link out only, or ask permission to reuse).
