@@ -29,6 +29,7 @@ the site is a made-up number: when data is missing, it says so.
 
 These organizations already give us software or a nonprofit discount:
 
+- [Anthropic Claude for Nonprofits](https://claude.com/solutions/nonprofits) — Claude AI access
 - [Google Workspace for Nonprofits](https://www.google.com/nonprofits/) — email, Drive and Docs
 - [Adobe Express for Nonprofits](https://www.adobe.com/express/business/nonprofits) — graphics and outreach material
 - [Atlassian community license](https://www.atlassian.com/software/views/community-license-request) — Jira
