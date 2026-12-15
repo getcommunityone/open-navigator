@@ -2623,6 +2623,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/follows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Follows
+         * @description The signed-in reader's follows, newest first. ``target_type`` (and ``target_id``) narrow it, so a page can ask
+         *     whether the reader follows one target.
+         */
+        get: operations["list_follows_api_follows_get"];
+        put?: never;
+        /**
+         * Follow
+         * @description Follow a place, leader or topic. Following it again keeps the one row and answers ``created: false``.
+         */
+        post: operations["follow_api_follows_post"];
+        /**
+         * Unfollow
+         * @description Stop following. Unfollowing something not followed answers ``following: false`` and changes nothing.
+         *
+         *     No target lookup here: a reader can always drop a follow, even of a place or leader the site no longer serves.
+         */
+        delete: operations["unfollow_api_follows_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/follows/count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Follow Count
+         * @description How many readers follow one place, leader or topic: the real row count (0 when none), nothing about who.
+         *
+         *     404 for a target the site doesn't serve, so a page never shows a count for something that isn't there.
+         */
+        get: operations["follow_count_api_follows_count_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/funding/grants": {
         parameters: {
             query?: never;
@@ -9820,6 +9873,49 @@ export interface components {
             /** Url */
             url?: string | null;
         };
+        /** FollowCount */
+        FollowCount: {
+            /** Follower Count */
+            follower_count: number;
+            /** Target Id */
+            target_id: string;
+            /**
+             * Target Type
+             * @enum {string}
+             */
+            target_type: "place" | "leader" | "topic";
+        };
+        /** FollowItem */
+        FollowItem: {
+            /** Created At */
+            created_at?: string | null;
+            /** Label */
+            label?: string | null;
+            /** Target Id */
+            target_id: string;
+            /**
+             * Target Type
+             * @enum {string}
+             */
+            target_type: "place" | "leader" | "topic";
+            /** Url */
+            url?: string | null;
+        };
+        /** FollowList */
+        FollowList: {
+            /** Follows */
+            follows: components["schemas"]["FollowItem"][];
+        };
+        /** FollowRequest */
+        FollowRequest: {
+            /** Target Id */
+            target_id: string;
+            /**
+             * Target Type
+             * @enum {string}
+             */
+            target_type: "place" | "leader" | "topic";
+        };
         /**
          * FollowResponse
          * @description Response after follow/unfollow action
@@ -9833,6 +9929,28 @@ export interface components {
             message: string;
             /** Success */
             success: boolean;
+        };
+        /**
+         * FollowState
+         * @description The reader's follow of one target after a follow or unfollow.
+         */
+        FollowState: {
+            /**
+             * Created
+             * @default false
+             */
+            created: boolean;
+            /** Follower Count */
+            follower_count: number;
+            /** Following */
+            following: boolean;
+            /** Target Id */
+            target_id: string;
+            /**
+             * Target Type
+             * @enum {string}
+             */
+            target_type: "place" | "leader" | "topic";
         };
         /**
          * FollowerStats
@@ -22739,6 +22857,135 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlacesResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_follows_api_follows_get: {
+        parameters: {
+            query?: {
+                target_type?: ("place" | "leader" | "topic") | null;
+                target_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    follow_api_follows_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FollowRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unfollow_api_follows_delete: {
+        parameters: {
+            query: {
+                target_type: "place" | "leader" | "topic";
+                target_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    follow_count_api_follows_count_get: {
+        parameters: {
+            query: {
+                target_type: "place" | "leader" | "topic";
+                target_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowCount"];
                 };
             };
             /** @description Validation Error */

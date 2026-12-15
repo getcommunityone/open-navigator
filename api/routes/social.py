@@ -11,7 +11,8 @@ from pydantic import BaseModel, ConfigDict
 from datetime import datetime
 
 from api.database import get_db
-from api.auth import get_current_user
+# require_auth answers 401 when signed out; get_current_user returns None there, which made every route a 500 (#3569).
+from api.auth import require_auth
 from api.models import (
     User, SocialFollow
 )
@@ -202,7 +203,7 @@ def _commit_unfollow(db: Session, follow: SocialFollow) -> None:
 @router.post("/follow/user/{user_id}")
 async def follow_user(
     user_id: int,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_auth),
     db: Session = Depends(get_db)
 ) -> FollowResponse:
     """Follow another user"""
@@ -237,7 +238,7 @@ async def follow_user(
 @router.delete("/follow/user/{user_id}")
 async def unfollow_user(
     user_id: int,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_auth),
     db: Session = Depends(get_db)
 ) -> FollowResponse:
     """Unfollow a user"""
@@ -262,7 +263,7 @@ async def unfollow_user(
 @router.post("/follow/organization/{org_id}")
 async def follow_organization(
     org_id: str,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_auth),
     db: Session = Depends(get_db)
 ) -> FollowResponse:
     """Follow an organization (keyed by mdm_organization.master_org_id)."""
@@ -303,7 +304,7 @@ async def follow_organization(
 @router.delete("/follow/organization/{org_id}")
 async def unfollow_organization(
     org_id: str,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_auth),
     db: Session = Depends(get_db)
 ) -> FollowResponse:
     """Unfollow an organization (keyed by mdm_organization.master_org_id)."""
@@ -333,7 +334,7 @@ async def unfollow_organization(
 @router.post("/follow/tag/{tag_id:path}")
 async def follow_tag(
     tag_id: str,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_auth),
     db: Session = Depends(get_db)
 ) -> FollowResponse:
     """Follow a tag/cause/topic (keyed by tag.tag_id, e.g. 'ntee|E20')."""
@@ -370,7 +371,7 @@ async def follow_tag(
 @router.delete("/follow/tag/{tag_id:path}")
 async def unfollow_tag(
     tag_id: str,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_auth),
     db: Session = Depends(get_db)
 ) -> FollowResponse:
     """Unfollow a tag/cause/topic (keyed by tag.tag_id)."""
@@ -406,7 +407,7 @@ async def check_following_status(
     user_id: Optional[int] = None,
     org_id: Optional[str] = None,
     tag_id: Optional[str] = None,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_auth),
     db: Session = Depends(get_db)
 ) -> dict:
     """Check if current user is following various entities"""
@@ -434,7 +435,7 @@ async def check_following_status(
 @router.get("/stats")
 async def get_follower_stats(
     user_id: Optional[int] = None,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_auth),
     db: Session = Depends(get_db)
 ) -> FollowerStats:
     """Get follower/following statistics for a user"""
@@ -468,7 +469,7 @@ async def get_follower_stats(
 
 @router.get("/following/organizations")
 async def get_following_organizations(
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_auth),
     db: Session = Depends(get_db)
 ) -> List[OrganizationSummary]:
     """Get list of organizations the current user is following.
@@ -512,7 +513,7 @@ async def get_following_organizations(
 
 @router.get("/following/tags")
 async def get_following_tags(
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_auth),
     db: Session = Depends(get_db)
 ) -> List[TagSummary]:
     """Get list of tags/causes the current user is following.

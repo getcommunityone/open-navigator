@@ -1,0 +1,190 @@
+// #3569: Follow for places, leaders and topics. Real counts or nothing; GA `subscribe` only after the server confirms;
+// signed-out readers get a sign-in prompt that returns to the page.
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import type { ReactElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const auth = vi.hoisted(() => ({
+  value: { isAuthenticated: false, isLoading: false, login: (() => {}) as (p: string, r?: string) => void },
+}))
+vi.mock('../contexts/AuthContext', () => ({ useAuth: () => auth.value }))
+
+const calls = vi.hoisted(() => ({ list: [] as { method: string; url: string; body?: unknown; params?: unknown }[] }))
+vi.mock('../lib/api', () => ({
+  default: {
+    get: vi.fn(async (url: string, config?: { params?: unknown }) => {
+      calls.list.push({ method: 'GET', url, params: config?.params })
+      return { data: url === '/follows' ? { follows: [] } : { target_type: 'place', target_id: 'x', follower_count: 0 } }
+    }),
+    post: vi.fn(async (url: string, body?: unknown) => {
+      calls.list.push({ method: 'POST', url, body })
+      return { data: { ...(body as object), following: true, follower_count: 1, created: true } }
+    }),
+    delete: vi.fn(async (url: string) => {
+      calls.list.push({ method: 'DELETE', url })
+      return { data: { following: false, follower_count: 0, created: false } }
+    }),
+  },
+}))
+
+const ga = vi.hoisted(() => ({ events: [] as { name: string; params: unknown }[] }))
+vi.mock('../lib/analytics', () => ({
+  track: (name: string, params: unknown) => ga.events.push({ name, params }),
+}))
+
+import FollowTargetButton, { followClickAction, followerLabel, SignInToFollow } from './FollowTargetButton'
+import { followKeys, followTarget, reportSubscribe, unfollowTarget, type FollowState } from '../lib/follows'
+import { toPeople } from '../pages/PeopleFinder'
+
+function render(ui: ReactElement, seed?: (qc: QueryClient) => void): string {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  seed?.(qc)
+  return renderToStaticMarkup(<QueryClientProvider client={qc}>{ui}</QueryClientProvider>)
+}
+
+beforeEach(() => {
+  auth.value = { isAuthenticated: false, isLoading: false, login: () => {} }
+  calls.list.length = 0
+  ga.events.length = 0
+})
+
+describe('FollowTargetButton states', () => {
+  it('signed out: shows Follow and no count until the server gives one', () => {
+    const html = render(<FollowTargetButton targetType="place" targetId="test_place_al" name="Testville" />)
+    expect(html).toContain('>Follow<')
+    expect(html).toContain('aria-label="Follow Testville"')
+    expect(html).not.toContain('follower')
+  })
+
+  it('shows the real count from the server', () => {
+    const html = render(<FollowTargetButton targetType="place" targetId="test_place_al" />, (qc) =>
+      qc.setQueryData(followKeys.count('place', 'test_place_al'), {
+        target_type: 'place',
+        target_id: 'test_place_al',
+        follower_count: 3,
+      }),
+    )
+    expect(html).toContain('3 followers')
+  })
+
+  it('a real zero is shown as zero, and one reads "1 follower"', () => {
+    expect(followerLabel(0)).toBe('0 followers')
+    expect(followerLabel(1)).toBe('1 follower')
+    expect(followerLabel(1200)).toBe('1,200 followers')
+  })
+
+  it('signed in and following: shows Following, pressed', () => {
+    auth.value = { ...auth.value, isAuthenticated: true }
+    const html = render(<FollowTargetButton targetType="leader" targetId="ocd-person/test-0001" name="Pat T." />, (qc) =>
+      qc.setQueryData(followKeys.mine('leader', 'ocd-person/test-0001'), true),
+    )
+    expect(html).toContain('>Following<')
+    expect(html).toContain('aria-pressed="true"')
+    expect(html).toContain('aria-label="Unfollow Pat T."')
+  })
+
+  it('a list can say the reader follows it, with no count shown', () => {
+    auth.value = { ...auth.value, isAuthenticated: true }
+    const html = render(
+      <FollowTargetButton targetType="leader" targetId="ocd-person/test-0001" following showCount={false} compact />,
+    )
+    expect(html).toContain('>Following<')
+    expect(html).not.toContain('follower')
+  })
+
+  it('renders nothing without an id', () => {
+    expect(render(<FollowTargetButton targetType="place" targetId="" />)).toBe('')
+  })
+
+  it('is disabled while sign-in state loads', () => {
+    auth.value = { ...auth.value, isLoading: true }
+    expect(render(<FollowTargetButton targetType="topic" targetId="data-centers" />)).toContain('disabled=""')
+  })
+})
+
+describe('clicks', () => {
+  it('signed out opens the prompt; signed in follows or unfollows', () => {
+    expect(followClickAction(false, false)).toBe('prompt')
+    expect(followClickAction(false, true)).toBe('prompt')
+    expect(followClickAction(true, false)).toBe('follow')
+    expect(followClickAction(true, true)).toBe('unfollow')
+  })
+
+  it('the sign-in prompt returns to the page it was opened on', () => {
+    const login = vi.fn()
+    const back = 'https://navigator.example/jurisdiction/test_place_al/meetings'
+    const el = SignInToFollow({ who: ' Testville', login, returnTo: back }) as ReactElement<{ children: ReactElement[] }>
+    const html = renderToStaticMarkup(el)
+    expect(html).toContain('Sign in to follow Testville')
+    expect(html).toContain('Continue with Google')
+    const buttons = (el.props.children[1] as ReactElement<{ children: ReactElement<{ onClick: () => void }>[] }>).props
+      .children
+    buttons[0]!.props.onClick()
+    expect(login).toHaveBeenCalledWith('google', back)
+  })
+})
+
+describe('follows API calls', () => {
+  it('follow posts the stable id; unfollow sends it as a query', async () => {
+    await followTarget('leader', 'ocd-person/test-0001')
+    await unfollowTarget('leader', 'ocd-person/test-0001')
+    expect(calls.list[0]).toEqual({
+      method: 'POST',
+      url: '/follows',
+      body: { target_type: 'leader', target_id: 'ocd-person/test-0001' },
+    })
+    expect(calls.list[1]).toEqual({
+      method: 'DELETE',
+      url: '/follows?target_type=leader&target_id=ocd-person%2Ftest-0001',
+    })
+    expect(calls.list.some((c) => c.url.includes('/social/follow/leader'))).toBe(false)
+  })
+})
+
+describe('GA subscribe', () => {
+  const state = (created: boolean): FollowState => ({
+    target_type: 'place',
+    target_id: 'test_place_al',
+    following: true,
+    follower_count: 1,
+    created,
+  })
+
+  it('fires once the server confirms a new follow', () => {
+    reportSubscribe(state(true), 'AL')
+    expect(ga.events).toEqual([
+      { name: 'subscribe', params: { content_type: 'place', item_id: 'test_place_al', state_code: 'AL' } },
+    ])
+  })
+
+  it('does not fire for a follow that was already there', () => {
+    reportSubscribe(state(false), 'AL')
+    expect(ga.events).toEqual([])
+  })
+})
+
+describe('People Finder (#3569)', () => {
+  const result = (id: string | undefined, name: string) => ({ title: name, metadata: { id, name, state_code: 'AL' } })
+
+  it('keys each card by the official id, not its place in the list', () => {
+    const a = result('ocd-membership/a', 'Ann A.')
+    const b = result('ocd-membership/b', 'Bo B.')
+    expect(toPeople([a, b]).map((p) => p.id)).toEqual(['ocd-membership/a', 'ocd-membership/b'])
+    expect(toPeople([b, a]).map((p) => p.id)).toEqual(['ocd-membership/b', 'ocd-membership/a'])
+    expect(toPeople([a])[0]!.stateCode).toBe('AL')
+  })
+
+  it('leaves out a result with no id rather than inventing one', () => {
+    expect(toPeople([result(undefined, 'No Id'), result('  ', 'Blank')])).toEqual([])
+  })
+
+  it('has no random numbers and no list-position ids in the page source', () => {
+    const src = readFileSync(resolve(__dirname, '../pages/PeopleFinder.tsx'), 'utf8')
+    expect(src).not.toMatch(/Math\.random/)
+    expect(src).not.toMatch(/index \+ 1/)
+    expect(src).not.toMatch(/initialCount/)
+  })
+})

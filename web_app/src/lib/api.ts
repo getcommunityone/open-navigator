@@ -82,6 +82,7 @@ export const AUTH_PATH_PREFIXES: readonly string[] = [
   '/auth', // routes/auth.py: /me, /profile, /logout (sign-in itself is a redirect, not this client)
   '/feed', // routes/feed.py: /config
   '/social', // routes/social.py: follows and stats
+  '/follows', // routes/follows.py: follow places, leaders and topics (#3569); /follows/count is public and gets it too
   '/alerts', // routes/alerts.py: /proximity
   '/people/claim', // routes/person_claims.py (the rest of /people is public)
   '/admin', // application links, meeting kinds, read review, website lookup, Facebook meetings, news paste

@@ -46,6 +46,7 @@ describe('needsAuth', () => {
         '/deployments',
         '/donations',
         '/feed',
+        '/follows',
         '/people/claim',
         '/social',
       ].sort(),

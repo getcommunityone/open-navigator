@@ -104,6 +104,12 @@ def load_curated_ids(path: Path = _SEED) -> dict[int, str]:
         return {int(r["topic_id"]): r["query_id"].strip() for r in csv.DictReader(fh)}
 
 
+def load_curated_names(path: Path = _SEED) -> dict[str, str]:
+    """Curated topic slug (``query_id``) -> its display name, from the curated-topics seed (#3569, topic follows)."""
+    with path.open(newline="", encoding="utf-8") as fh:
+        return {r["query_id"].strip(): (r.get("name") or "").strip() for r in csv.DictReader(fh)}
+
+
 def load_activation(path: Path = _ACTIVATION_SEED) -> frozenset[str] | None:
     """Slugs listed ``active = true`` in ``topic_activation.csv`` (#2100); None if the file is missing."""
     try:
@@ -118,6 +124,7 @@ def load_activation(path: Path = _ACTIVATION_SEED) -> frozenset[str] | None:
 
 _SEED_MERGES, CURATED_SLUGS = load_seed_merges()
 CURATED_IDS: dict[int, str] = load_curated_ids()
+CURATED_NAMES: dict[str, str] = load_curated_names()
 ACTIVE_CURATED: frozenset[str] | None = load_activation()
 
 TOPIC_STATUS: dict[int, TopicStatus] = {}

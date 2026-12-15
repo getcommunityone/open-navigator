@@ -58,6 +58,7 @@ NEVER_GET = (
     "/api/deployments/{job_id}/result",
     "/api/feed/config",
     "/api/feed/places",
+    "/api/follows",  # #3569: the signed-in reader's own follows
     "/api/geocode/reverse",
     "/api/geocode/search",
     "/api/homeless-resources",
@@ -88,6 +89,7 @@ SHORT_GET = (
     "/api/document/proxy",
     "/api/efile990/{object_id}",
     "/api/efile990/{object_id}/raw",
+    "/api/follows/count",  # #3569: public, but changes with every follow (written at runtime)
     "/api/grandkid-outlook",
     "/api/jurisdiction-mapping/youtube-channel-coverage",
     "/api/jurisdiction-mapping/youtube-channel-diagnostics",

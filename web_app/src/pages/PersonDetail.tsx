@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom'
 import api from '../lib/api'
 import ClaimProfile from '../components/ClaimProfile'
+import FollowTargetButton from '../components/FollowTargetButton'
 import { isOfficialId } from '../api/personClaims'
 import { formatCityState, titleCaseCity } from '../utils/formatters'
 import {
@@ -30,6 +31,8 @@ interface PersonColleague {
 }
 
 interface Person {
+  /** The id this person resolved to: an official's person_government.person_id, or an mdm person_uid. */
+  person_uid: string
   master_person_id: string
   name: string
   state_code: string | null
@@ -187,6 +190,17 @@ export default function PersonDetail() {
 
             <div className="flex-1 min-w-0">
               <h1 className="text-3xl font-bold text-gray-900 mb-3">{person.name}</h1>
+
+              {/* Follow this leader (#3569): keyed by the official's own id; the button hides itself for anyone the
+                  follows API doesn't serve as a leader (its count answers 404). */}
+              <div className="mb-3">
+                <FollowTargetButton
+                  targetType="leader"
+                  targetId={person.person_uid}
+                  name={person.name}
+                  stateCode={person.state_code}
+                />
+              </div>
 
               {location && (
                 <div className="flex items-center gap-2 text-sm text-gray-600 mb-2">

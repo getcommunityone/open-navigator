@@ -1,0 +1,304 @@
+"""Follows: a signed-in reader follows a place, a local leader or a topic (#3569).
+
+One subscription model for the launch products (My Places, Data Stories), stored in ``public.social_follows`` (see
+``api/models.py`` ``SocialFollow``). All three targets are text keys in ``target_uid``:
+
+* ``place``  -> ``jurisdictions.jurisdiction_id``
+* ``leader`` -> ``person_government.person_id``, the official's stable id (the one ``/person/:id`` and the leader search
+  results use), never a position in a list
+* ``topic``  -> a curated topic slug (``curated_topics.csv`` ``query_id``), e.g. ``data-centers``
+
+Routes (prefix ``/api/follows``):
+
+* ``POST /api/follows`` and ``DELETE /api/follows`` follow and unfollow, ``GET /api/follows`` lists the reader's
+  follows. Sign-in required (401 without it).
+* ``GET /api/follows/count`` is public: the real number of follows of one target, and nothing about who.
+
+None of these answers may be cached: every one changes the moment someone follows. They send
+``Cache-Control: no-store`` (nginx stores an /api answer only when the API asks it to), and none is on the response
+cache allowlist in ``api/main.py`` (``tests/test_response_cache_allowlist_3540.py`` lists them as never/short).
+
+Privacy (AGENTS.md "Our users' data"): a follow row holds the user id, the target and the time, nothing more. Logs
+name the target type only, never the user or an email. Deleting the account deletes its follows (FK ON DELETE
+CASCADE). Design: ``web_docs/docs/development/follows-and-subscriptions.md``.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Literal
+from urllib.parse import quote
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from loguru import logger
+from pydantic import BaseModel, Field
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+from api.auth import require_auth
+from api.database import get_db
+from api.models import SocialFollow, User
+from api.routes.social import _commit_follow_idempotent, _commit_unfollow
+from api.topic_registry import CURATED_NAMES
+
+router = APIRouter(prefix="/follows", tags=["follows"])
+
+TargetType = Literal["place", "leader", "topic"]
+TARGET_TYPES: tuple[str, ...] = ("place", "leader", "topic")
+NO_STORE = "no-store"
+MAX_ID_LENGTH = 200
+
+
+# ============================================================================
+# MODELS
+# ============================================================================
+
+
+class FollowRequest(BaseModel):
+    target_type: TargetType
+    target_id: str = Field(min_length=1, max_length=MAX_ID_LENGTH)
+
+
+class FollowState(BaseModel):
+    """The reader's follow of one target after a follow or unfollow."""
+
+    target_type: TargetType
+    target_id: str
+    following: bool
+    follower_count: int
+    # True only when this call stored a new follow: the page fires GA `subscribe` on it, so a repeat click or a
+    # follow that was already there is never counted twice.
+    created: bool = False
+
+
+class FollowItem(BaseModel):
+    target_type: TargetType
+    target_id: str
+    # The target's name and page; None when the place, leader or topic is no longer served.
+    label: str | None = None
+    url: str | None = None
+    created_at: datetime | None = None
+
+
+class FollowList(BaseModel):
+    follows: list[FollowItem]
+
+
+class FollowCount(BaseModel):
+    target_type: TargetType
+    target_id: str
+    follower_count: int
+
+
+# ============================================================================
+# TARGETS
+# ============================================================================
+
+
+def _clean_id(value: str) -> str:
+    cleaned = (value or "").strip()
+    if not cleaned:
+        raise HTTPException(status_code=422, detail="target_id must not be blank")
+    if len(cleaned) > MAX_ID_LENGTH:
+        raise HTTPException(status_code=422, detail="target_id is too long")
+    return cleaned
+
+
+def _place_url(jurisdiction_id: str) -> str:
+    return f"/jurisdiction/{quote(jurisdiction_id, safe='')}/meetings"
+
+
+def _leader_url(person_id: str) -> str:
+    return f"/person/{quote(person_id, safe='')}"
+
+
+def _topic_url(slug: str) -> str:
+    return f"/stories/{quote(slug, safe='')}"
+
+
+def _labels(db: Session, target_type: str, ids: list[str]) -> dict[str, str]:
+    """Name of each served target among ``ids`` (missing ones are left out)."""
+    if not ids:
+        return {}
+    if target_type == "topic":
+        return {i: (CURATED_NAMES.get(i) or i) for i in ids if i in CURATED_NAMES}
+    if target_type == "place":
+        sql = text(
+            "SELECT jurisdiction_id AS id, COALESCE(display_name, name, jurisdiction_id) AS label "
+            "FROM jurisdictions WHERE jurisdiction_id = ANY(:ids)"
+        )
+    else:
+        sql = text(
+            "SELECT DISTINCT ON (person_id) person_id AS id, full_name AS label "
+            "FROM person_government WHERE person_id = ANY(:ids)"
+        )
+    rows = db.execute(sql, {"ids": ids}).mappings().all()
+    return {r["id"]: (r["label"] or r["id"]) for r in rows}
+
+
+def _require_target(db: Session, target_type: str, target_id: str) -> None:
+    """404 unless the place, leader or topic is one the site serves."""
+    if not _labels(db, target_type, [target_id]):
+        raise HTTPException(
+            status_code=404, detail=f"No {target_type} found for that id"
+        )
+
+
+def _url(target_type: str, target_id: str) -> str:
+    if target_type == "place":
+        return _place_url(target_id)
+    if target_type == "leader":
+        return _leader_url(target_id)
+    return _topic_url(target_id)
+
+
+def _count(db: Session, target_type: str, target_id: str) -> int:
+    return (
+        db.query(SocialFollow)
+        .filter(
+            SocialFollow.target_type == target_type,
+            SocialFollow.target_uid == target_id,
+        )
+        .count()
+    )
+
+
+def _get(
+    db: Session, user_id: int, target_type: str, target_id: str
+) -> SocialFollow | None:
+    return (
+        db.query(SocialFollow)
+        .filter(
+            SocialFollow.follower_id == user_id,
+            SocialFollow.target_type == target_type,
+            SocialFollow.target_uid == target_id,
+        )
+        .first()
+    )
+
+
+# ============================================================================
+# ROUTES
+# ============================================================================
+
+
+@router.post("", response_model=FollowState)
+async def follow(
+    body: FollowRequest,
+    response: Response,
+    current_user: User = Depends(require_auth),
+    db: Session = Depends(get_db),
+) -> FollowState:
+    """Follow a place, leader or topic. Following it again keeps the one row and answers ``created: false``."""
+    response.headers["Cache-Control"] = NO_STORE
+    target_id = _clean_id(body.target_id)
+    _require_target(db, body.target_type, target_id)
+
+    created = False
+    if _get(db, current_user.user_id, body.target_type, target_id) is None:
+        created = _commit_follow_idempotent(
+            db,
+            SocialFollow(
+                follower_id=current_user.user_id,
+                target_type=body.target_type,
+                target_uid=target_id,
+            ),
+        )
+    if created:
+        logger.info("follow stored: {}", body.target_type)
+    return FollowState(
+        target_type=body.target_type,
+        target_id=target_id,
+        following=True,
+        follower_count=_count(db, body.target_type, target_id),
+        created=created,
+    )
+
+
+@router.delete("", response_model=FollowState)
+async def unfollow(
+    response: Response,
+    target_type: TargetType = Query(...),
+    target_id: str = Query(..., min_length=1, max_length=MAX_ID_LENGTH),
+    current_user: User = Depends(require_auth),
+    db: Session = Depends(get_db),
+) -> FollowState:
+    """Stop following. Unfollowing something not followed answers ``following: false`` and changes nothing.
+
+    No target lookup here: a reader can always drop a follow, even of a place or leader the site no longer serves.
+    """
+    response.headers["Cache-Control"] = NO_STORE
+    target_id = _clean_id(target_id)
+    existing = _get(db, current_user.user_id, target_type, target_id)
+    if existing is not None:
+        _commit_unfollow(db, existing)
+        logger.info("follow removed: {}", target_type)
+    return FollowState(
+        target_type=target_type,
+        target_id=target_id,
+        following=False,
+        follower_count=_count(db, target_type, target_id),
+    )
+
+
+@router.get("", response_model=FollowList)
+async def list_follows(
+    response: Response,
+    target_type: TargetType | None = Query(None),
+    target_id: str | None = Query(None, min_length=1, max_length=MAX_ID_LENGTH),
+    current_user: User = Depends(require_auth),
+    db: Session = Depends(get_db),
+) -> FollowList:
+    """The signed-in reader's follows, newest first. ``target_type`` (and ``target_id``) narrow it, so a page can ask
+    whether the reader follows one target."""
+    response.headers["Cache-Control"] = NO_STORE
+    q = db.query(SocialFollow).filter(
+        SocialFollow.follower_id == current_user.user_id,
+        SocialFollow.target_type.in_(
+            [target_type] if target_type else list(TARGET_TYPES)
+        ),
+        SocialFollow.target_uid.isnot(None),
+    )
+    if target_id is not None:
+        q = q.filter(SocialFollow.target_uid == _clean_id(target_id))
+    rows = q.order_by(SocialFollow.created_at.desc(), SocialFollow.id.desc()).all()
+
+    labels: dict[str, dict[str, str]] = {}
+    for t in TARGET_TYPES:
+        ids = sorted({r.target_uid for r in rows if r.target_type == t})
+        labels[t] = _labels(db, t, ids)
+    return FollowList(
+        follows=[
+            FollowItem(
+                target_type=r.target_type,
+                target_id=r.target_uid,
+                label=labels[r.target_type].get(r.target_uid),
+                url=_url(r.target_type, r.target_uid)
+                if r.target_uid in labels[r.target_type]
+                else None,
+                created_at=r.created_at,
+            )
+            for r in rows
+        ]
+    )
+
+
+@router.get("/count", response_model=FollowCount)
+async def follow_count(
+    response: Response,
+    target_type: TargetType = Query(...),
+    target_id: str = Query(..., min_length=1, max_length=MAX_ID_LENGTH),
+    db: Session = Depends(get_db),
+) -> FollowCount:
+    """How many readers follow one place, leader or topic: the real row count (0 when none), nothing about who.
+
+    404 for a target the site doesn't serve, so a page never shows a count for something that isn't there.
+    """
+    response.headers["Cache-Control"] = NO_STORE
+    target_id = _clean_id(target_id)
+    _require_target(db, target_type, target_id)
+    return FollowCount(
+        target_type=target_type,
+        target_id=target_id,
+        follower_count=_count(db, target_type, target_id),
+    )
