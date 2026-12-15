@@ -31,7 +31,9 @@
                      concurrent resolution; appointments, nominations, proclamations, memorials and the rest are left
                      out, and so are the 106,657 bills with no state (Congress, DC, territories): level is "state".
                      status: latest_action_description through the ordered regexes of seed legislative_item_status_map;
-                     no match is null. A resolution is never enacted or vetoed (the decision page's table): signed
+                     no match is null, except "sine die" (#2898): a bill whose session ended with it and that never
+                     passed a chamber (no OpenStates latest_passage_date) is failed; one that passed a chamber stays
+                     null, because a resolution adopted by one chamber is complete and a bill may have passed one. A resolution is never enacted or vetoed (the decision page's table): signed
                      becomes passed, a veto stays null with the words in status_raw.
     ballot measures  status from passed / is_upcoming (seed): voters' result first, else qualified.
     local            local_legislation as built (status already the shared list).
@@ -71,9 +73,14 @@ bill as (
         b.jurisdiction_id,
         b.latest_action_date,
         b.latest_action_description,
-        d.status                                                 as raw_map
+        coalesce(
+            d.status,
+            case when lower(b.latest_action_description) ~ '\msine die\M' and sb.latest_passage_date is null
+                 then 'failed' end
+        )                                                        as raw_map
     from {{ ref('bills') }} b
     left join bill_desc d on d.description = lower(trim(b.latest_action_description))
+    left join {{ ref('stg_openstates__bill') }} sb on sb.ocd_bill_id = b.ocd_bill_id
     where b.classification ->> 0 in ('bill', 'proposed bill', 'constitutional amendment', 'resolution',
                                      'joint resolution', 'concurrent resolution')
       and b.state_code is not null

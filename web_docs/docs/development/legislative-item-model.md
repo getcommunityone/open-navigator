@@ -89,6 +89,27 @@ A CHECK constraint rejects any other pairing (no vetoed resolution, no enacted b
 and awaiting signature in others: adopted is `passed`, and `enacted` needs a source that says signed or in effect.
 When a source's words don't map without guessing, `status` stays null and `status_raw` keeps them.
 
+### Federal, Puerto Rico and DC bills, and "sine die" (#2898)
+
+Decision (cloud worker 3, 2026-12-15, a default the owner can reverse; [#2898](https://github.com/getcommunityone/open-navigator/issues/2898)):
+
+- **Federal bills stay out for now.** The 106,657 bills with no `state_code` include about 69k from Congress. A
+  `federal` level is a new reader-facing surface (whose bills a place sees, which topics they join, how a vote by a
+  state's delegation shows). That is a product choice for its own issue, not a mapping fix. `level` keeps two values,
+  `state` and `local`, and the CHECK in `_schema_legislative_item.yml` is unchanged.
+- **Puerto Rico (about 22k) and DC (about 14k) stay out for now too.** `jurisdiction_id` is a foreign key to
+  `jurisdictions`. Serving them as states needs their rows there, with `state_code` `PR` and `DC` and a `state` name,
+  and checks on every map and state list that assumes 50 states. That is its own change.
+- **"Session sine die" is `failed` only for a bill that never passed a chamber.** When the last action is the session
+  ending (`sine die`) and OpenStates records no passage vote (`stg_openstates__bill.latest_passage_date` is null), the
+  item died in its session: `failed`, with that action's date as `final_action_date`. When a passage vote is on record,
+  `status` stays null and `status_raw` keeps the words. A simple resolution adopted by one chamber is complete, so it
+  isn't `failed`. A bill that passed one chamber and then died isn't `passed` either (the other chamber never voted).
+  We don't guess between the two. `topic_legislation_bill` shows that case as `passed_chamber`.
+- Tested in the `legislative_item_from_bills` unit test: one sine-die bill with no passage gives `failed`, and one with
+  a passage date stays null. The null share before and after needs the local warehouse; it is recorded on #2898 after
+  the next build.
+
 ### Where each local item comes from
 
 - Open Publica vote items: a numbered ordinance or resolution in the item becomes an item, and the vote item becomes an
