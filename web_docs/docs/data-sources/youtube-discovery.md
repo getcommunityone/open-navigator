@@ -543,3 +543,33 @@ Rules that keep it from crying wolf:
   code (`pasadenatx.gov` is not Pasadena, CA).
 - **State agency hosts are ignored**: `oregon.gov`, `mass.gov`, `ny.gov`.
 - **Suggestions are reviewed by a person** before they go into the `youtube_channel_attribution_override` seed (#526).
+
+---
+
+## Run speed: quota, dead hosts and search engines (#3689)
+
+A discovery run over all places spent days on work that could not succeed (35 hours for 1,713 of 35.2k places). The
+rules below keep a run moving. They live in `scrapers.youtube.youtube_channel_discovery` and
+`scrapers.discovery.scrape_http`.
+
+- **A spent YouTube quota stops API searches until a key is back.** `search.list` has its own daily allowance, apart
+  from a key's other calls. A 429 whose message says "Search Queries per day" means today's searches on that key are
+  spent: no wait, no retry, and that key is set aside for searches only, in this process. The shared whole-key state is
+  never touched, so `channels.list`, `playlistItems` and every other job on the machine keep the key. Any other 429
+  waits once (`Retry-After`, up to 30 seconds) and retries; a longer `Retry-After`, or a second 429, moves on to the
+  next key. `quotaExceeded` / `dailyLimitExceeded` still set the whole key aside until midnight Pacific. When no key
+  can search, discovery skips the API searches, logs one warning, and resumes after the reset. A place whose API search
+  was skipped or failed is not stamped as checked, so a later run tries it again.
+- **A dead town website is skipped for 20 minutes** (`DEAD_HOST_TTL_SECONDS`). This is opt-in: only channel
+  discovery's fetches of a town's own site (`scrapers.discovery.dead_hosts.async_get_town_site`) use it. A host is
+  marked only after a DNS failure or connect timeout on both the VPN route and the one home-line retry (#2555), and only
+  when a check run at that moment shows a known-good host reachable with the VPN route up before and after. Concurrent
+  failures share one check, run in a worker thread. API and shared vendor hosts (googleapis, YouTube, Legistar, Vimeo,
+  Granicus and similar) are never marked, and the platform readers are unchanged. A 403 or 429 from a host stops
+  everything on that host, including its site-search URLs.
+- **No search engine is ever requested.** A page's search box can point at Google or Bing (a custom search form).
+  Discovery drops those URLs (`scrape_http.is_search_engine_url`), and the browser fetch refuses them. The DuckDuckGo
+  lookup in `website_youtube_search` was removed. A test (`tests/test_discover_speed_3689.py`) asserts no discovery
+  path builds one.
+- **Guessed site-search URLs are tried once**, for the first query only, and only on a host whose homepage loaded.
+  The site's own search forms found on that homepage are still used.
