@@ -1,4 +1,4 @@
-"""Tag, note, patch and publish a product release (#3594, web_docs/docs/development/release-process.md).
+"""Tag, freeze, note, patch and publish a product release (#3594, #3597, web_docs/docs/development/release-process.md).
 
 One product version covers what runs at communityone.com, and the git tag (``vMAJOR.MINOR.PATCH[-rc.N]``) is its single
 source of truth. Squash merges leave one Conventional Commit per PR on main, so the release notes are a grouped
@@ -9,9 +9,15 @@ steps wait for the owner's yes (the v1.0.0 tag and its GitHub Release among them
 
   python -m hosting.release status
   python -m hosting.release notes v1.1.0 [--since v1.0.0] [--highlights FILE]
-  python -m hosting.release tag v1.0.0-rc.1 [--apply]
-  python -m hosting.release patch v1.0.1 --pr 3601 [--pr 3610] --issue 3620 [--apply]
+  python -m hosting.release tag v1.0.0-rc.1 [--ref REF] [--apply]
+  python -m hosting.release freeze v1.0.0-rc.3 [--commit REF] [--apply]
+  python -m hosting.release patch v1.0.0-rc.4 --pr 3601 [--pr 3610] --issue 3620 [--apply]
+  python -m hosting.release tag v1.0.0 --ref origin/release/v1.0 [--apply]
   python -m hosting.release publish v1.0.0 [--highlights FILE] [--apply]
+
+Where a tag goes: ``vX.Y.0`` and its release candidates sit on main until ``freeze`` cuts ``release/vX.Y``; from then
+on, and for every ``vX.Y.Z`` with Z above 0, they sit on ``release/vX.Y``. Fixes reach the release branch only by
+``patch`` (cherry-picks of PRs already merged to main).
 """
 
 from __future__ import annotations
@@ -104,6 +110,70 @@ def latest_patch_tag(tags: list[str], major: int, minor: int) -> str | None:
     return str(max(vs, key=lambda v: v.sort_key)) if vs else None
 
 
+def _versions(tags: list[str]) -> list[Version]:
+    out = []
+    for tag in tags:
+        try:
+            out.append(Version.parse(tag))
+        except ReleaseError:
+            continue
+    return out
+
+
+def check_new_tag(target: Version, tags: list[str]) -> None:
+    """Refuse a tag that exists, an rc of a release already tagged, or an rc number not above the last one."""
+    if str(target) in tags:
+        raise ReleaseError(f"{target} already exists")
+    base = (target.major, target.minor, target.patch)
+    same = [v for v in _versions(tags) if (v.major, v.minor, v.patch) == base]
+    if target.is_rc:
+        if any(not v.is_rc for v in same):
+            raise ReleaseError(f"v{'.'.join(map(str, base))} is already tagged; a release candidate of it comes too late")
+        rcs = [v.rc for v in same if v.rc is not None]
+        if rcs and target.rc is not None and target.rc <= max(rcs):
+            raise ReleaseError(f"{target} must come after rc.{max(rcs)}; use rc.{max(rcs) + 1}")
+
+
+def tag_branch(target: Version, has_release_branch: bool) -> str:
+    """The branch a new tag must sit on: ``release/vX.Y`` once it exists (and always for a patch), else ``main``."""
+    if target.patch > 0 or has_release_branch:
+        return target.release_branch
+    return "main"
+
+
+def check_freeze(target: Version, tags: list[str], has_release_branch: bool) -> None:
+    """A freeze tags ``vX.Y.0-rc.N`` on main and cuts ``release/vX.Y`` from it, once per minor or major release."""
+    if not target.is_rc or target.patch != 0:
+        raise ReleaseError("a freeze tags a release candidate of a minor or major release: vX.Y.0-rc.N")
+    if has_release_branch:
+        raise ReleaseError(f"{target.release_branch} already exists; fixes after the freeze use patch")
+    check_new_tag(target, tags)
+
+
+def validate_patch_target(target: Version, tags: list[str], has_release_branch: bool) -> str | None:
+    """Check a patch target; return the final tag to cut ``release/vX.Y`` from, or None when the branch exists.
+
+    - ``vX.Y.Z-rc.N`` or ``vX.Y.0``: fixes after the freeze, before that release is tagged. The release branch must
+      exist (``freeze`` cuts it); a branch is never cut from a release candidate.
+    - ``vX.Y.Z`` with Z above 0: a patch to a shipped release. Cuts ``release/vX.Y`` from the latest ``vX.Y.x`` tag
+      when the branch doesn't exist yet.
+    """
+    check_new_tag(target, tags)
+    if target.is_rc or target.patch == 0:
+        if not has_release_branch:
+            raise ReleaseError(
+                f"no {target.release_branch}: cut it first with "
+                f"`python -m hosting.release freeze v{target.major}.{target.minor}.0-rc.N --apply`"
+            )
+        return None
+    if has_release_branch:
+        return None
+    base = latest_patch_tag(tags, target.major, target.minor)
+    if not base:
+        raise ReleaseError(f"no {target.release_branch} and no v{target.major}.{target.minor}.x tag to cut it from")
+    return base
+
+
 def group_commits(subjects: list[str]) -> dict[str, list[str]]:
     """Commit subjects grouped into the notes' sections, one markdown line each, oldest first."""
     out: dict[str, list[str]] = {title: [] for _, title in SECTIONS}
@@ -193,6 +263,37 @@ def tags() -> list[str]:
     return git("tag", "--list", "v*").splitlines()
 
 
+def is_ancestor(sha: str, ref: str) -> bool:
+    """Whether ``sha`` is on ``ref`` (git merge-base --is-ancestor)."""
+    return subprocess.run(["git", "merge-base", "--is-ancestor", sha, ref], capture_output=True, check=False).returncode == 0
+
+
+def remote_branch_exists(branch: str) -> bool:
+    return bool(git("ls-remote", "--heads", "origin", branch))
+
+
+def resolve(ref: str) -> str:
+    """The full sha of a commit-ish (a branch, tag or sha)."""
+    return git("rev-parse", "--verify", f"{ref}^{{commit}}")
+
+
+def require_green(sha: str) -> None:
+    runs = json.loads(gh("api", f"repos/{REPO}/commits/{sha}/check-runs?per_page=100")).get("check_runs", [])
+    ok, problems = checks_green(runs)
+    if not ok:
+        raise ReleaseError(f"CI is not green on {sha[:7]}: {'; '.join(problems)}")
+
+
+def push_new_tag(v: Version, sha: str, *extra_refspecs: str) -> None:
+    """Create the annotated tag and push it (with any extra refspecs) in one atomic push; undo the local tag on failure."""
+    git("tag", "-a", str(v), "-m", f"Release {v}", sha)
+    try:
+        git("push", "--atomic", "origin", f"refs/tags/{v}", *extra_refspecs)
+    except ReleaseError:
+        git("tag", "-d", str(v))
+        raise
+
+
 def subjects_between(since: str, to: str) -> list[str]:
     out = git("log", "--reverse", "--no-merges", "--format=%s", f"{since}..{to}")
     return [s for s in out.splitlines() if s.strip()]
@@ -243,54 +344,67 @@ def cmd_notes(args: argparse.Namespace) -> int:
 
 def cmd_tag(args: argparse.Namespace) -> int:
     v = Version.parse(args.tag)
-    if str(v) in tags():
-        raise ReleaseError(f"{v} already exists")
-    if git("status", "--porcelain"):
+    ref = getattr(args, "ref", None) or "HEAD"
+    if ref == "HEAD" and git("status", "--porcelain"):
         raise ReleaseError("the work tree has uncommitted changes")
-    git("fetch", "-q", "origin")
-    sha = git("rev-parse", "HEAD")
-    branches = git("branch", "-r", "--contains", sha, "--format=%(refname:short)").split()
-    if not any(b == "origin/main" or b.startswith("origin/release/") for b in branches):
-        raise ReleaseError(f"HEAD {sha[:7]} is not on origin/main or an origin/release/* branch")
-    runs = json.loads(gh("api", f"repos/{REPO}/commits/{sha}/check-runs?per_page=100")).get("check_runs", [])
-    ok, problems = checks_green(runs)
-    if not ok:
-        raise ReleaseError(f"CI is not green on {sha[:7]}: {'; '.join(problems)}")
+    git("fetch", "-q", "origin", "--tags")
+    check_new_tag(v, tags())
+    sha = resolve(ref)
+    branch = tag_branch(v, remote_branch_exists(v.release_branch))
+    if not is_ancestor(sha, f"origin/{branch}"):
+        raise ReleaseError(f"{ref} ({sha[:7]}) is not on origin/{branch}, where {v} belongs")
+    require_green(sha)
     if not args.apply:
-        logger.info("Dry run: would tag {} at {} and push it. Add --apply to do it.", v, sha[:7])
+        logger.info("Dry run: would tag {} at {} on {} and push it. Add --apply to do it.", v, sha[:7], branch)
         return 0
-    git("tag", "-a", str(v), "-m", f"Release {v}", sha)
-    git("push", "origin", str(v))
-    logger.success("Tagged {} at {} and pushed it", v, sha[:7])
+    push_new_tag(v, sha)
+    logger.success("Tagged {} at {} on {} and pushed it", v, sha[:7], branch)
+    return 0
+
+
+def cmd_freeze(args: argparse.Namespace) -> int:
+    v = Version.parse(args.tag)
+    git("fetch", "-q", "origin", "--tags")
+    branch = v.release_branch
+    check_freeze(v, tags(), remote_branch_exists(branch))
+    sha = resolve(args.commit)
+    if not is_ancestor(sha, "origin/main"):
+        raise ReleaseError(f"{args.commit} ({sha[:7]}) is not on origin/main; a freeze starts from main")
+    require_green(sha)
+    if not args.apply:
+        logger.info("Dry run: would tag {} at {} and cut {} from it. Add --apply to do it.", v, sha[:7], branch)
+        return 0
+    push_new_tag(v, sha, f"{sha}:refs/heads/{branch}")
+    logger.success("Froze {}: tagged {} at {} and cut {} from it", branch, v, sha[:7], branch)
     return 0
 
 
 def cmd_patch(args: argparse.Namespace) -> int:
     v = Version.parse(args.tag)
-    if v.is_rc or v.patch == 0:
-        raise ReleaseError("a patch is vMAJOR.MINOR.PATCH with PATCH above 0")
     branch = v.release_branch
-    head = f"chore/{args.issue}-release-v{v.major}-{v.minor}-{v.patch}"
+    head = f"chore/{args.issue}-release-{str(v).replace('.', '-')}"
     git("fetch", "-q", "origin", "--tags")
-    has_branch = bool(git("ls-remote", "--heads", "origin", branch))
-    base = None if has_branch else latest_patch_tag(tags(), v.major, v.minor)
-    if not has_branch and not base:
-        raise ReleaseError(f"no {branch} and no v{v.major}.{v.minor}.x tag to cut it from")
+    has_branch = remote_branch_exists(branch)
+    base = validate_patch_target(v, tags(), has_branch)
     shas = []
     for pr in args.pr:
         info = json.loads(gh("pr", "view", str(pr), "--repo", REPO, "--json", "state,baseRefName,mergeCommit"))
         if info.get("state") != "MERGED" or info.get("baseRefName") != "main" or not info.get("mergeCommit"):
-            raise ReleaseError(f"PR #{pr} is not merged into main; a patch fix lands on main first")
-        shas.append(info["mergeCommit"]["oid"])
+            raise ReleaseError(f"PR #{pr} is not merged into main; a fix lands on main first")
+        sha = info["mergeCommit"]["oid"]
+        if is_ancestor(sha, f"origin/{branch}" if has_branch else str(base)):
+            raise ReleaseError(f"PR #{pr} ({sha[:7]}) is already on {branch}")
+        shas.append(sha)
     shas.sort(key=lambda s: int(git("show", "-s", "--format=%ct", s)))  # the order they landed on main
     plan = f"{branch} ({'exists' if has_branch else f'cut from {base}'}), cherry-pick {', '.join(s[:7] for s in shas)}"
+    then = f"python -m hosting.release tag {v} --ref origin/{branch} --apply"
     if not args.apply:
-        logger.info("Dry run: {}, PR {} -> {}. Add --apply to do it.", plan, head, branch)
+        logger.info("Dry run: {}, PR {} -> {}. After it merges: {}. Add --apply to do it.", plan, head, branch, then)
         return 0
     if not has_branch:
         git("push", "origin", f"{base}^{{commit}}:refs/heads/{branch}")
-        git("fetch", "-q", "origin", branch)
         logger.success("Cut {} from {}", branch, base)
+    git("fetch", "-q", "origin", branch)
     work = Path(tempfile.mkdtemp(prefix=f"release-{v}-"))
     git("worktree", "add", "-b", head, str(work), f"origin/{branch}")
     for sha in shas:
@@ -300,14 +414,14 @@ def cmd_patch(args: argparse.Namespace) -> int:
             raise ReleaseError(f"cherry-pick of {sha[:7]} conflicts; resolve it in {work}, then push {head}") from None
     git("push", "-u", "origin", head, cwd=work)
     body = (
-        f"Refs #{args.issue}\n\nPatch {v}: cherry-picks onto `{branch}` (`git cherry-pick -x`) of "
+        f"Refs #{args.issue}\n\n{v}: cherry-picks onto `{branch}` (`git cherry-pick -x`) of "
         + ", ".join(f"#{p}" for p in args.pr)
-        + ".\n\nRebase-merge once CI passes, so each fix keeps its own commit "
-        "(web_docs/docs/development/release-process.md)."
+        + ".\n\nRebase-merge once CI passes, so each fix keeps its own commit, then tag it:\n\n"
+        f"```\n{then}\n```\n\n(web_docs/docs/development/release-process.md)"
     )
     url = gh("pr", "create", "--repo", REPO, "--base", branch, "--head", head, "--title", f"chore(release): {v}", "--body", body)
     git("worktree", "remove", str(work))
-    logger.success("Opened {}", url)
+    logger.success("Opened {}. After it merges: {}", url, then)
     return 0
 
 
@@ -323,10 +437,14 @@ def cmd_publish(args: argparse.Namespace) -> int:
         return 0
     with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False) as fh:
         fh.write(notes)
-    argv = ["release", "create", str(v), "--repo", REPO, "--verify-tag", "--title", str(v), "--notes-file", fh.name]
-    if v.is_rc:
-        argv.append("--prerelease")
-    logger.success("Published {}", gh(*argv))
+    notes_file = Path(fh.name)
+    try:
+        argv = ["release", "create", str(v), "--repo", REPO, "--verify-tag", "--title", str(v), "--notes-file", str(notes_file)]
+        if v.is_rc:
+            argv.append("--prerelease")
+        logger.success("Published {}", gh(*argv))
+    finally:
+        notes_file.unlink(missing_ok=True)
     return 0
 
 
@@ -341,11 +459,24 @@ def main(argv: list[str] | None = None) -> int:
     n.add_argument("--to", help="the commit to end at (default: the tag if it exists, else HEAD)")
     n.add_argument("--highlights", help="a file with 3-5 plain-language highlight lines")
     n.add_argument("--api-url", help="read data_version from this site's /api/version when it runs this tag")
-    t = sub.add_parser("tag", help="tag HEAD and push the tag (refuses a dirty tree, a commit off main/release, red CI)")
+    t = sub.add_parser(
+        "tag", help="tag a commit and push the tag (refuses a dirty tree, a commit off its branch, red CI)"
+    )
     t.add_argument("tag")
+    t.add_argument(
+        "--ref",
+        default="HEAD",
+        help="the commit to tag (default: HEAD); for example origin/release/v1.0 after a patch PR merges",
+    )
     t.add_argument("--apply", action="store_true", help="create and push the tag (default: dry run)")
-    p = sub.add_parser("patch", help="cherry-pick merged fixes onto release/vX.Y and open the patch PR")
-    p.add_argument("tag")
+    f = sub.add_parser("freeze", help="tag vX.Y.0-rc.N on a green main commit and cut release/vX.Y from it")
+    f.add_argument("tag", help="the release candidate, vX.Y.0-rc.N")
+    f.add_argument("--commit", default="origin/main", help="the main commit to freeze (default: origin/main)")
+    f.add_argument("--apply", action="store_true", help="push the tag and the release branch (default: dry run)")
+    p = sub.add_parser(
+        "patch", help="cherry-pick merged fixes onto release/vX.Y and open the PR (a patch, or the next rc before launch)"
+    )
+    p.add_argument("tag", help="vX.Y.Z (Z above 0), or vX.Y.Z-rc.N / vX.Y.0 after a freeze")
     p.add_argument("--pr", type=int, action="append", required=True, help="a merged PR into main; repeat for more")
     p.add_argument("--issue", type=int, required=True, help="the chore(release): vX.Y.Z tracking issue")
     p.add_argument("--apply", action="store_true", help="push the branch and open the PR (default: dry run)")
@@ -356,7 +487,14 @@ def main(argv: list[str] | None = None) -> int:
     u.add_argument("--api-url", default=PROD_URL)
     u.add_argument("--apply", action="store_true", help="create the GitHub Release (default: print the notes)")
     args = ap.parse_args(argv)
-    commands = {"status": cmd_status, "notes": cmd_notes, "tag": cmd_tag, "patch": cmd_patch, "publish": cmd_publish}
+    commands = {
+        "status": cmd_status,
+        "notes": cmd_notes,
+        "tag": cmd_tag,
+        "freeze": cmd_freeze,
+        "patch": cmd_patch,
+        "publish": cmd_publish,
+    }
     try:
         return commands[args.command](args)
     except ReleaseError as e:

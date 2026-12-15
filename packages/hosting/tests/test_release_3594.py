@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import argparse
-
 import pytest
 from hosting import release
 from hosting.release import ReleaseError, Version
@@ -93,57 +91,7 @@ def test_checks_green_requires_every_required_check() -> None:
     assert release.checks_green(running)[1] == ["Frontend Build: still running"]
 
 
-def _fake_git(responses: dict[tuple[str, ...], str]):
-    calls: list[tuple[str, ...]] = []
-
-    def fake(*args: str, cwd=None) -> str:
-        calls.append(args)
-        for prefix, out in responses.items():
-            if args[: len(prefix)] == prefix:
-                return out
-        return ""
-
-    return fake, calls
-
-
-def test_tag_refuses_dirty_tree(monkeypatch: pytest.MonkeyPatch) -> None:
-    fake, calls = _fake_git({("tag", "--list"): "", ("status", "--porcelain"): " M api/main.py"})
-    monkeypatch.setattr(release, "git", fake)
-    with pytest.raises(ReleaseError, match="uncommitted"):
-        release.cmd_tag(argparse.Namespace(tag="v1.0.0-rc.1", apply=True))
-    assert not any(c[0] == "push" for c in calls)
-
-
-def test_tag_refuses_commit_off_main(monkeypatch: pytest.MonkeyPatch) -> None:
-    fake, _ = _fake_git({("rev-parse", "HEAD"): "a" * 40, ("branch", "-r"): "origin/feat/1-x"})
-    monkeypatch.setattr(release, "git", fake)
-    with pytest.raises(ReleaseError, match="not on origin/main"):
-        release.cmd_tag(argparse.Namespace(tag="v1.0.0-rc.1", apply=True))
-
-
-def test_tag_refuses_red_ci_and_dry_run_pushes_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
-    fake, calls = _fake_git({("rev-parse", "HEAD"): "b" * 40, ("branch", "-r"): "origin/main"})
-    monkeypatch.setattr(release, "git", fake)
-    monkeypatch.setattr(release, "gh", lambda *a: '{"check_runs": []}')
-    with pytest.raises(ReleaseError, match="CI is not green"):
-        release.cmd_tag(argparse.Namespace(tag="v1.0.0-rc.1", apply=True))
-    green = [{"name": n, "status": "completed", "conclusion": "success"} for n in release.REQUIRED_CHECKS]
-    monkeypatch.setattr(release, "gh", lambda *a: __import__("json").dumps({"check_runs": green}))
-    assert release.cmd_tag(argparse.Namespace(tag="v1.0.0-rc.1", apply=False)) == 0
-    assert not any(c[0] in ("push", "tag") and c[:2] != ("tag", "--list") for c in calls)
-
-
-def test_tag_refuses_existing_tag(monkeypatch: pytest.MonkeyPatch) -> None:
-    fake, _ = _fake_git({("tag", "--list"): "v1.0.0-rc.1"})
-    monkeypatch.setattr(release, "git", fake)
-    with pytest.raises(ReleaseError, match="already exists"):
-        release.cmd_tag(argparse.Namespace(tag="v1.0.0-rc.1", apply=True))
-
-
-def test_patch_rejects_non_patch_versions() -> None:
-    for tag in ("v1.1.0", "v1.0.1-rc.1"):
-        with pytest.raises(ReleaseError, match="PATCH above 0"):
-            release.cmd_patch(argparse.Namespace(tag=tag, pr=[1], issue=2, apply=False))
+# The tag, freeze and patch guards run against a throwaway git repo in test_release_freeze_3597.py.
 
 
 def test_main_returns_1_on_a_refusal() -> None:
