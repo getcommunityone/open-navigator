@@ -565,7 +565,15 @@ The comparison transcripts are used to:
   at or under that reservation; `collect` exits 5 if a slice cost more or read more input tokens than reserved, and
   `submit` then refuses until `VIDEO_TOKENS_PER_SECOND` in `audio_extract` reaches the highest rate the job observed (stored
   as `observed_rate`, printed in the refusal). A reply or empty response that came back with no usage keeps its worst case
-  and `collect` exits 6. A slice still held by an unsettled job is not sent again. A meeting listed twice is sent once. The run records here whether YouTube URL input is accepted in batch and what it
+  and `collect` exits 6. A slice still held by an unsettled job is not sent again. A meeting listed twice is sent once. A slice billed for more output plus thinking tokens than its `max_output_tokens` is
+  `blocked_output_overrun` (#3146): `collect` exits 5 and `submit` stays refused whatever `VIDEO_TOKENS_PER_SECOND` is,
+  because a rate raise doesn't fix an output overrun. Once the operator has checked such a slice, or a kept reservation
+  (`failed_no_usage`, `saved_no_usage`, a slice missing from a partial result, a job that ended without results), in the
+  Google console, `python -m llm.gemini.audio_extract release --job <id> [--key <video_id>:<start>] [--dry-run]` lists
+  what the job holds and, without `--dry-run`, settles each reservation, clears each overrun and logs it in the manifest's
+  `release_log`. It refuses a job that isn't collected (exit 3: its requests may still be billed) and exits 2 for an
+  unknown job or slice. `submit` writes the manifest with every reservation and no job name before it creates the job, so
+  a crash in between leaves a job that `collect` names as lost (exit 3) and `release` can settle after a console check. The run records here whether YouTube URL input is accepted in batch and what it
   is billed. If accepted, `batch` switches to submit and collect by default; if not, this section says so and the code
   stays interactive.
 

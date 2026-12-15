@@ -493,7 +493,13 @@ def fetch_batch_plan_jurisdictions_cached(
     round_robin: bool = True,
     database_url: Optional[str] = None,
 ) -> List[JurisdictionRun]:
-    """Same as ``fetch_batch_plan_jurisdictions`` but deduped per process (dashboard load)."""
+    """Same as ``fetch_batch_plan_jurisdictions`` but deduped per process (dashboard load).
+
+    Intentionally not scoped by the dashboard's ``?cohort=`` (#678): this is the plan of a running batch, built from
+    that batch's own config (its states and round-robin order), and a batch carries no cohort. The expanded batch detail
+    therefore lists the batch's own places whatever Filter is selected; the page says its totals and batch plans are
+    national when a cohort is selected (``All metrics``). Only the stage report and its timing follow the cohort.
+    """
     url = (database_url or "").strip() or _batch_database_url()
     key = _batch_plan_cache_key(states, round_robin=round_robin)
     if not key or key == "|0":

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A sitemap index of the shape six of the twelve outlets probed on 2026-12-03 served (#1683). Example URLs. -->
+<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <sitemap><loc>https://news.example.com/sitemap-pages.xml</loc></sitemap>
+  <sitemap><loc>https://news.example.com/sitemap-news-1.xml</loc><lastmod>2026-12-03T15:00:00Z</lastmod></sitemap>
+</sitemapindex>

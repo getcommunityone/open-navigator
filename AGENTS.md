@@ -9,6 +9,11 @@ documentation and commit rules, and they apply to every agent.
 Every change starts from a GitHub issue, and agents open it themselves. Don't wait to be asked.
 
 1. **Search open issues first.** If one already covers the work, use it. If not, open one before the first commit.
+   - **Skip issues labelled `cloud-agent` (owner, 2026-12-15).** A cloud Claude session has claimed them. Every local
+     agent (Claude Code, Cursor, Antigravity and others) checks the label before it starts. If you already have work on
+     one, stop and tell the owner what you have and where.
+   - **Say when you claim an issue.** Comment on it with your branch name. A cloud session can't see local work until
+     it's pushed.
 2. **Title:** `<type>(<scope>): <what changes>`, in the Conventional Commit style used for commits
    (for example `fix(census): Connecticut counties render blank on the county map`).
 3. **Labels:** `bug`, `enhancement`, `documentation`, or the feedback labels (`ux-friction`, `copy/content`,
@@ -114,8 +119,11 @@ Lifecycle: [Development docs hygiene](web_docs/docs/development/development-docs
   - a PR that starts a run on limited or paid compute (GPU / Colab, WhisperX diarization, paid LLM endpoints);
   - one that publishes outside this repo (Hugging Face, production deploy, the public docs site beyond a normal merge);
   - one that deletes data, warehouse tables or branches, or changes these agent rules;
-  - one whose Terraform plan creates, changes, replaces or destroys a cloud resource (see Cloud infrastructure);
   - one the owner has said to hold.
+
+  A Terraform PR doesn't wait (owner, 2026-12-15, #3699): merging it changes nothing in Azure, because only the owner
+  applies. Its description lists, in plain words, every resource the plan creates, changes, replaces or destroys (see
+  Cloud infrastructure).
 
   Before merging, check open PRs and recent commits on `main` for the same work. If another session already did it,
   close yours and say so. Enforcing that the review file exists in CI is #648.
@@ -295,8 +303,8 @@ On 2026-12-14 an agent applied a saved Terraform plan that replaced 15 Azure res
 not seen the plan. Nothing of value was lost, but the same path could have deleted the Databricks workspace. So:
 
 - **Agents never apply.** No `terraform apply` or `destroy`, no `-replace`, no `state rm`, `state mv` or `import`, no
-  `make deploy-all`, `deploy-infra` or `deploy-bundles`, and no `databricks bundle deploy` to prod. The owner runs
-  these.
+  `make deploy-all`, `deploy-infra` or `deploy-bundles`, no `databricks bundle deploy` to prod, and no manual run of the
+  `azure-subscriptions.yml` workflow with `apply` ticked. The owner runs these. No workflow applies on a merge (#3699).
 - **Agents never delete a cloud resource** by any route: Azure (`az ... delete`, `purge`, `az rest` writes, portal),
   Databricks (workspaces, jobs, clusters, catalogs, bundles), Hugging Face (Spaces, datasets, repos) or Neon (projects,
   branches). Ask the owner, and say what it holds and how to get it back.

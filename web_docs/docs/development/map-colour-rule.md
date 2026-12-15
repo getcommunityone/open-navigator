@@ -237,7 +237,7 @@ Jev.
 - **Everything else is the meetings shading** of #2952: counties (states, on the national map) light to dark by the
   share of their recorded meetings on the topic (#3202, above); below 20 recorded or 3 topic meetings stays plain.
 - **The key names only what is drawn.** For and against rows show only when a county has that full colour, and the
-  lighter row names its side ("Lighter: 1–4 meetings took a side, all for") (`readsDrawnKey`).
+  lighter row names its side ("Lighter: 1–4 meetings took a side, mostly for") (`readsDrawnKey`).
 - **Plain words over the map** say what the reads show: a lean only with 5 or more sided meetings and a majority
   ("Most Alabama meetings where the public took a side were for it: 8 of 8"); below that the plain count and "Too few to
   say which way Alabama leans"; a split is called split. Hovering a county gives its own line and quotes, each opening

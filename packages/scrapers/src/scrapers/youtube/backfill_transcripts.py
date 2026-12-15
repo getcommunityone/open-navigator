@@ -322,6 +322,44 @@ def read_video_ids_file(path: str | Path) -> List[str]:
     return ids
 
 
+#: The Jev title/description screen (#660), read by the opt-in ``--skip-jev-meta-below`` gate (#662).
+JEV_META_TABLE = "bronze.bronze_video_meta_screen_jev"
+#: Keep-score = P(government_meeting) + P(town_hall). Mirrors ``llm.typesafe.screen_transcripts.MEETING_KEEP_KIND_KEYS``
+#: (scrapers does not depend on llm).
+JEV_META_KEEP_KIND_KEYS: tuple[str, ...] = ("government_meeting", "town_hall")
+#: Title cues that lift the metadata keep-score to the floor (#664). Mirrors
+#: ``llm.typesafe.keep_decision.META_GOV_MEETING_TITLE_CUES``: a title with one is never skipped by the gate.
+JEV_META_TITLE_CUES: tuple[str, ...] = ("pre-council", "briefing", "meeting room")
+
+
+def jev_meta_skip_clause(threshold: float) -> tuple[str, list[Any]]:
+    """The ``AND (<title cue> OR NOT EXISTS (...))`` clause that leaves out videos whose metadata keep-score is below ``threshold``.
+
+    Only a video with a meta screen row scoring under ``threshold`` is left out. A video with no row is always kept
+    (a missing screen never skips a download), and so is one whose title carries a government-meeting cue."""
+    keep = " + ".join(
+        f"COALESCE((m.meeting_kind_probabilities->>'{k}')::float, 0)" for k in JEV_META_KEEP_KIND_KEYS
+    )
+    cues = " OR ".join("lower(coalesce(u.event_title, '')) LIKE %s" for _ in JEV_META_TITLE_CUES)
+    clause = (
+        f" AND ({cues}"
+        f" OR NOT EXISTS (SELECT 1 FROM {JEV_META_TABLE} m"
+        f" WHERE m.video_id = u.video_id AND ({keep}) < %s))"
+    )
+    return clause, [f"%{c}%" for c in JEV_META_TITLE_CUES] + [float(threshold)]
+
+
+def jev_meta_table_exists(conn) -> bool:
+    """Whether the Jev metadata screen table exists (a fresh warehouse may not have it)."""
+    cursor = conn.cursor()
+    try:
+        cursor.execute("SELECT to_regclass(%s)", [JEV_META_TABLE])
+        row = cursor.fetchone()
+        return bool(row and row[0])
+    finally:
+        cursor.close()
+
+
 def get_events_missing_transcripts(
     conn,
     states: Optional[List[str]] = None,
@@ -331,8 +369,12 @@ def get_events_missing_transcripts(
     retry_failed: bool = False,
     data_center_jids: Optional[frozenset[str]] = None,
     video_ids: Optional[Sequence[str]] = None,
+    skip_jev_meta_below: float | None = None,
 ) -> List[Dict]:
     """Get YouTube events without transcripts yet, never-tried videos first.
+
+    ``skip_jev_meta_below`` (opt-in, #662) leaves out videos whose Jev title/description keep-score is below it
+    (:func:`jev_meta_skip_clause`); ``None`` (the default) skips nothing.
 
     Videos previously tried and found to have no transcript are recorded in
     bronze_transcript_fetch_attempts and skipped until ``retry_after_days`` has
@@ -391,6 +433,11 @@ def get_events_missing_transcripts(
             query += " AND u.video_id = ANY(%s)"
             params.append(list(video_ids))
 
+        if skip_jev_meta_below is not None:
+            clause, clause_params = jev_meta_skip_clause(skip_jev_meta_below)
+            query += clause
+            params.extend(clause_params)
+
         # Ordering, in priority order:
         #  1. Never-attempted videos first (FALSE < TRUE) — retries from the
         #     negative cache go dead last regardless of source.
@@ -429,11 +476,13 @@ def backfill_transcripts(
     *,
     cohort: Optional[str] = None,
     video_ids: Optional[Sequence[str]] = None,
+    skip_jev_meta_below: float | None = None,
 ):
     """Backfill missing transcripts for YouTube events.
 
     ``video_ids`` restricts the run to those YouTube ids (#1809); ordering, the
-    negative cache and ``limit`` still apply.
+    negative cache and ``limit`` still apply. ``skip_jev_meta_below`` is the
+    opt-in caption gate (#662); off by default.
     """
 
     # Connect to database
@@ -454,6 +503,17 @@ def backfill_transcripts(
                 logger.warning("data_centers cohort: no jurisdiction ids in warehouse")
                 return
 
+        if skip_jev_meta_below is not None and not jev_meta_table_exists(conn):
+            logger.warning(
+                "--skip-jev-meta-below: {} does not exist; skipping nothing", JEV_META_TABLE
+            )
+            skip_jev_meta_below = None
+        elif skip_jev_meta_below is not None:
+            logger.info(
+                "Leaving out videos whose Jev metadata keep-score is below {} (no screen row: still fetched)",
+                skip_jev_meta_below,
+            )
+
         # Get events missing transcripts
         logger.info("Finding YouTube events without transcripts...")
         events = get_events_missing_transcripts(
@@ -464,6 +524,7 @@ def backfill_transcripts(
             retry_failed=retry_failed,
             data_center_jids=data_center_jids,
             video_ids=video_ids,
+            skip_jev_meta_below=skip_jev_meta_below,
         )
         # Release the read transaction's AccessShareLock on int_events_union
         # immediately — otherwise the whole (potentially hours-long) fetch loop
@@ -749,7 +810,19 @@ def main():
         help='File of YouTube video ids, one per line: fetch only these (#1809)',
     )
 
+    parser.add_argument(
+        '--skip-jev-meta-below',
+        type=float,
+        default=None,
+        metavar='T',
+        help='Opt-in (#662): do not fetch captions for videos whose Jev title/description keep-score '
+             '(P(government_meeting)+P(town_hall) in bronze.bronze_video_meta_screen_jev) is below T, '
+             'e.g. 0.6. Default off. A video with no screen row is always fetched.',
+    )
+
     args = parser.parse_args()
+    if args.skip_jev_meta_below is not None and not 0 <= args.skip_jev_meta_below <= 1:
+        parser.error("--skip-jev-meta-below must be between 0 and 1")
 
     video_ids = None
     if args.video_ids_file:
@@ -776,6 +849,7 @@ def main():
         retry_failed=args.retry_failed,
         cohort=cohort,
         video_ids=video_ids,
+        skip_jev_meta_below=args.skip_jev_meta_below,
     )
 
 

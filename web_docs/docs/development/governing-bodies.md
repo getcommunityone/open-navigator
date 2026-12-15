@@ -187,6 +187,23 @@ and Richard Henry, across the council, its committees and Planning and Zoning.
   ended seats, officials heard and recent meetings; the Close comes from Layout like every sub-page. Empty states say
   "not on file" instead of showing a number. Checked at Pixel 7 and 1440 by `web_app/e2e/who-governs.check.mjs`.
 
+## Communities governed by a town or county (#2762)
+
+A Census community with no government of its own (Arlington, VA, governed by Arlington County) has no bodies, so its
+page used to show "No governing bodies on file". `jurisdictions.governing_jurisdiction_id` (#2753) names the town,
+township or county that governs it, and the place page now uses it:
+
+- `GET /api/jurisdictions/{id}/bodies` adds `governing_jurisdiction_id`, `governing_basis` (`town_or_township`,
+  `county` or `consolidated_city`) and `governing_name` (the governing place's `display_name`, else its name). All
+  three are null for a government. A served copy built before #2753 still answers, with them null.
+- The place page says, in plain words, "Arlington is part of Arlington County", with a link to that government's
+  page. The ⓘ explains that the Census Bureau treats Arlington as a community with no government of its own. A merged
+  city-county reads "Davidson County is governed by Nashville (...)".
+- Under that line, the page shows the governing place's "Who governs" section: its bodies, with their meetings on
+  file and links to each body's meetings. It goes only one level, so a governing place's own governing place is
+  never followed.
+- Search is unchanged and still finds the community by its own name.
+
 ## Coverage (local warehouse, 2026-11-28)
 
 Places are jurisdictions other than states. "Member with a role" = a current seat from a roster source (officials data,

@@ -418,7 +418,43 @@ def build_state_trends(acs_dir: Path, years: list[int]) -> dict[str, Any]:
             for m in METRICS:
                 slug = m["slug"]
                 block.setdefault(slug, {})[vy] = row.get(slug)
-    return {"geography": "state", "vintages": vintages, "by_state": by_state}
+    out: dict[str, Any] = {"geography": "state", "vintages": vintages, "by_state": by_state}
+    national = build_national_trends(acs_dir, years)
+    if national is not None:
+        out["national"] = national
+    return out
+
+
+def build_us_values(acs_dir: Path, year: int) -> dict[str, Optional[float]]:
+    """The published United States figure (Census ``for=us:1``) per metric slug for one vintage (#2267).
+
+    Read from the ``<table>_us_1_<year>.parquet`` Census response that ``--fetch`` saves, never computed from the
+    states: a median, the Gini index or a mean travel time can't be built from state figures. A metric whose national
+    table is missing is left out, not filled."""
+    out: dict[str, Optional[float]] = {}
+    for m in METRICS:
+        df = _read_metric_frame(acs_dir, m["table"], "us", "1", year)
+        if df is None or not len(df.index):
+            continue
+        col = _estimate_col_for_table(df, m["table"], m["estimate_col"])
+        if not col:
+            continue
+        out[m["slug"]] = _parse_stat(df.iloc[0][col])
+    return out
+
+
+def build_national_trends(acs_dir: Path, years: list[int]) -> Optional[dict[str, Any]]:
+    """``state_trends.json``'s ``national`` block: ``{"NAME": "United States", <slug>: {"<year>": value}}``.
+
+    Years are string keys, as in ``by_state``. ``None`` when no vintage has a national row, so readers fall back to
+    their own composite rather than see an empty block."""
+    block: dict[str, Any] = {"NAME": "United States"}
+    found = False
+    for y in years:
+        for slug, value in build_us_values(acs_dir, y).items():
+            block.setdefault(slug, {})[str(y)] = value
+            found = found or value is not None
+    return block if found else None
 
 
 def build_county_trends_for_state(acs_dir: Path, state_fips: str, years: list[int]) -> dict[str, Any]:

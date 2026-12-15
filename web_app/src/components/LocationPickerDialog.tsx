@@ -2,6 +2,10 @@ import { useEffect, useId, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import AddressLookup from './AddressLookup'
 import type { LocationData } from '../contexts/LocationContext'
+import { useAuth } from '../contexts/AuthContext'
+import { useFavoritePlaces, type FavoritePlace } from '../lib/favoritePlaces'
+import type { HeaderPlace } from '../utils/headerPlace'
+import SaveFavoritePlaceButton from './SaveFavoritePlaceButton'
 
 const TEAL_DARK = '#0f766e'
 
@@ -13,6 +17,39 @@ interface Props {
   onPicked: (loc: LocationData) => void
   /** The current place's weekly edition ("/this-week?state=&city="), or null when no town is set (#3514). */
   thisWeekHref?: string | null
+  /** The place the header shows (#2895), so a signed-in reader can save it; null when none or a whole state. */
+  currentPlace?: HeaderPlace | null
+}
+
+/** A saved place as the picker applies it (#2895): the same as picking that town in the geocoder. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function favoriteToLocation(p: FavoritePlace): LocationData {
+  return { address: p.state_code ? `${p.name}, ${p.state_code}` : p.name, state: p.state_code ?? '', county: '', city: p.name }
+}
+
+/** The reader's saved places, first in the picker (#2895). Nothing while signed out, loading or unavailable. */
+function SavedPlaces({ onPick }: { onPick: (loc: LocationData) => void }) {
+  const { isAuthenticated } = useAuth()
+  const fav = useFavoritePlaces(isAuthenticated)
+  if (!fav.places || fav.places.length === 0) return null
+  return (
+    <section aria-label="Your saved places" className="mb-6" data-testid="saved-places">
+      <h3 className="text-sm font-semibold text-gray-700 mb-2">Your saved places</h3>
+      <ul className="flex flex-wrap gap-2">
+        {fav.places.map((p) => (
+          <li key={p.jurisdiction_id}>
+            <button
+              type="button"
+              onClick={() => onPick(favoriteToLocation(p))}
+              className="min-h-[44px] rounded-full border border-gray-300 bg-white px-3 py-1.5 text-sm font-semibold text-gray-800 hover:bg-gray-50"
+            >
+              {p.state_code ? `${p.name}, ${p.state_code}` : p.name}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
 }
 
 /**
@@ -20,7 +57,7 @@ interface Props {
  * (AddressLookup → api/routes/geocode.py → Nominatim). Opened from the header's place control and the home page.
  * No place is suggested or hard-coded: any town the geocoder finds can be picked.
  */
-export default function LocationPickerDialog({ open, onClose, current, onPicked, thisWeekHref = null }: Props) {
+export default function LocationPickerDialog({ open, onClose, current, onPicked, thisWeekHref = null, currentPlace = null }: Props) {
   const titleId = useId()
   const panelRef = useRef<HTMLDivElement>(null)
 
@@ -107,6 +144,21 @@ export default function LocationPickerDialog({ open, onClose, current, onPicked,
             </Link>
           </p>
         )}
+        {currentPlace?.city && (
+          <div className="mb-4">
+            <SaveFavoritePlaceButton
+              target={{ state_code: currentPlace.stateCode, city: currentPlace.city }}
+              name={current}
+              compact
+            />
+          </div>
+        )}
+        <SavedPlaces
+          onPick={(loc) => {
+            onPicked(loc)
+            onClose()
+          }}
+        />
         <AddressLookup
           onLocationFound={(loc) => {
             onPicked(loc)

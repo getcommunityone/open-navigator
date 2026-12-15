@@ -25,6 +25,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -155,6 +156,23 @@ def _is_over(outcome: str) -> bool:
     return outcome == "saved_over_worst_case" or outcome.startswith("failed_over_worst_case")
 
 
+#: A slice billed for more output plus thinking tokens than its ``max_output_tokens`` (#3146). No token-rate raise fixes
+#: that, so it blocks submit until ``release`` clears it on purpose.
+OUTPUT_OVERRUN = "blocked_output_overrun"
+
+
+RELEASED_OVERRUN = "released_output_overrun"
+
+
+def _is_overrun(outcome: str) -> bool:
+    return outcome.startswith(OUTPUT_OVERRUN)
+
+
+def _was_overrun(outcome: str) -> bool:
+    """An overrun, held or released: either way its observed input rate still counts for the rate block."""
+    return _is_overrun(outcome) or outcome == RELEASED_OVERRUN
+
+
 def _is_no_usage(outcome: str) -> bool:
     return outcome == "saved_no_usage" or outcome.startswith("failed_no_usage")
 
@@ -175,17 +193,40 @@ def over_worst_case_requirements() -> dict[str, float]:
             continue
         if not isinstance(m, dict) or "slices" not in m:
             continue
-        over = any(_is_over(v) for v in (m.get("results") or {}).values())
-        if not over:
-            continue
+        outcomes = list((m.get("results") or {}).values())
         sent_at = float(m.get("video_tokens_per_second", 0))
         observed = float(m.get("observed_rate") or 0)
+        # an output overrun also read more input than reserved when the observed rate passed the one it was sent at
+        # (release clears only the overrun, never that rate requirement)
+        over = any(_is_over(v) for v in outcomes) or (any(_was_overrun(v) for v in outcomes) and observed > sent_at)
+        if not over:
+            continue
         if observed > sent_at:
             if ae.VIDEO_TOKENS_PER_SECOND < observed:
                 bad[f.stem] = observed
         elif ae.VIDEO_TOKENS_PER_SECOND <= sent_at:
             bad[f.stem] = sent_at + 1
     return bad
+
+
+def output_overrun_jobs() -> dict[str, list[str]]:
+    """``{job id: [slice keys]}`` with an output overrun not yet cleared by ``release`` (#3146).
+
+    The API billed a slice for more output plus thinking than the ``max_output_tokens`` it was sent with, so the worst
+    case behind ``--cap-usd`` was wrong for reasons ``VIDEO_TOKENS_PER_SECOND`` can't fix: submit stays refused until an
+    operator checks the slice and runs ``release`` for it."""
+    held: dict[str, list[str]] = {}
+    for f in sorted(jobs_dir().glob("*.json")):
+        try:
+            m = json.loads(f.read_text())
+        except (OSError, ValueError):
+            continue
+        if not isinstance(m, dict) or "slices" not in m:
+            continue
+        keys = [k for k, v in (m.get("results") or {}).items() if _is_overrun(v)]
+        if keys:
+            held[f.stem] = keys
+    return held
 
 
 def over_worst_case_jobs() -> list[str]:
@@ -279,6 +320,15 @@ def run_submit(ns: argparse.Namespace) -> int:
             ", ".join(bad), ae.VIDEO_TOKENS_PER_SECOND, max(bad.values()),
         )
         return 5
+    overrun = output_overrun_jobs()
+    if overrun:
+        logger.error(
+            "Refusing to submit: slice(s) {} were billed for more output plus thinking tokens than their "
+            "max_output_tokens, so the worst case behind --cap-usd does not hold. A token-rate raise does not fix this: "
+            "check the slices, then clear each with `release --job <id> --key <slice>`",
+            ", ".join(f"{j} {k}" for j, ks in overrun.items() for k in ks),
+        )
+        return 5
     meetings = dedupe_meetings(json.loads(Path(ns.meetings).read_text()))
     slice_len = int(ns.slice_minutes * 60)
     slices, left, totals = plan_requests(meetings, ns.cap_usd, slice_len)
@@ -311,23 +361,11 @@ def run_submit(ns: argparse.Namespace) -> int:
         pending.sent()
         s["pending_file"] = str(pending.path)
         reserved.append(pending)
-
-    def release() -> None:
-        for p in reserved:
-            p.settled()
-
-    try:
-        job = bb.create_job(client, requests_file, model=ae.MODEL, display_name=f"audio-pass1-{job_stamp}")
-    except Exception as err:
-        # A 4xx refusal queued nothing and bills nothing. Anything else (a dropped connection) may have created the
-        # job, so the reservations stay counted on disk.
-        code = getattr(err, "code", None)
-        if isinstance(code, int) and 400 <= code < 500:
-            release()
-        raise
+    manifest_path = jobs_dir() / f"{job_stamp}.json"
     manifest = {
         "job_id": job_stamp,
-        "job_name": job.name,
+        "job_name": None,
+        "provisional": True,
         "model": ae.MODEL,
         "api_mode": API_MODE,
         "key": ns.key,
@@ -350,7 +388,28 @@ def run_submit(ns: argparse.Namespace) -> int:
         },
         "left_out": left,
     }
-    (jobs_dir() / f"{job_stamp}.json").write_text(json.dumps(manifest, indent=1))
+    # written with the reservations and no job name before the job exists (#3146): a crash between create_job and the
+    # write below leaves a manifest that names every reservation, so an operator can find the job in the Google
+    # console and settle it with ``release``
+    manifest_path.write_text(json.dumps(manifest, indent=1))
+
+    def release() -> None:
+        for p in reserved:
+            p.settled()
+
+    try:
+        job = bb.create_job(client, requests_file, model=ae.MODEL, display_name=f"audio-pass1-{job_stamp}")
+    except Exception as err:
+        # A 4xx refusal queued nothing and bills nothing. Anything else (a dropped connection) may have created the
+        # job, so the reservations and the provisional manifest stay on disk.
+        code = getattr(err, "code", None)
+        if isinstance(code, int) and 400 <= code < 500:
+            release()
+            manifest_path.unlink(missing_ok=True)
+        raise
+    manifest["job_name"] = job.name
+    manifest.pop("provisional")
+    manifest_path.write_text(json.dumps(manifest, indent=1))
     logger.success("Batch job {} created: {} slices, worst case ${:.4f}", job.name, len(slices), worst_total)
     print(json.dumps({**summary, "job": job_stamp, "job_name": job.name}, indent=1))
     return 0
@@ -445,6 +504,14 @@ def collect_lines(manifest: dict[str, Any], lines: list[str], stamp: str) -> dic
         if _has_usage(usage):
             rate = max(rate, observed_rate(usage, seconds))
         over = _has_usage(usage) and (usage["total_input_tokens"] > reserved_in or cost > info["worst_usd"])
+        billed_out = usage["total_output_tokens"] + usage["total_thought_tokens"]
+        overrun = bool(response) and billed_out > max_out
+        if overrun:
+            logger.error(
+                "{} slice {}s was billed for {} output plus thinking tokens, past its max_output_tokens {}: "
+                "submit is refused until `release --job {} --key {}` clears it",
+                info["video_id"], start, billed_out, max_out, manifest["job_id"], key,
+            )
         if over:
             logger.error(
                 "{} slice {}s read {} input tokens (reserved {}) and cost ${:.4f} (worst case ${:.4f}): "
@@ -469,7 +536,7 @@ def collect_lines(manifest: dict[str, Any], lines: list[str], stamp: str) -> dic
                 )
             else:
                 _settle(info.get("pending_file"))
-                results[key] = "saved_over_worst_case" if over else "saved"
+                results[key] = OUTPUT_OVERRUN if overrun else "saved_over_worst_case" if over else "saved"
             if usage["total_output_tokens"] + usage["total_thought_tokens"] >= max_out:
                 logger.warning("{} slice {}s wrote the output cap: its transcript may be cut short", info["video_id"], start)
         else:
@@ -478,7 +545,10 @@ def collect_lines(manifest: dict[str, Any], lines: list[str], stamp: str) -> dic
                 ended = {"id": f"batch:{manifest['job_id']}:{key}", "status": "incomplete", "api_mode": API_MODE, "usage": usage}
                 (out_dir / f"transcribe-{stamp}-{start:05d}-ended.json").write_text(json.dumps(ended, indent=1))
                 _settle(info.get("pending_file"))
-                results[key] = f"failed_over_worst_case: {error}" if over else f"failed: {error}"
+                if overrun:
+                    results[key] = f"{OUTPUT_OVERRUN}: {error}"
+                else:
+                    results[key] = f"failed_over_worst_case: {error}" if over else f"failed: {error}"
             elif _explicit_error(line):
                 _settle(info.get("pending_file"))  # an errored request generated nothing and is not billed
                 results[key] = f"failed: {error}"
@@ -523,6 +593,14 @@ def run_collect(ns: argparse.Namespace) -> int:
     if manifest.get("collected"):
         logger.warning("Job {} was already collected", ns.job)
         return 0
+    if not manifest.get("job_name"):
+        logger.error(
+            "Job {} has no job name: submit stopped between creating the job and saving its name. Its reservations "
+            "stay counted. Find the job (display name audio-pass1-{}) in the Google console, then settle it with "
+            "`release --job {}`",
+            ns.job, ns.job, ns.job,
+        )
+        return 3
     client = _client(manifest["key"])
     job = client.batches.get(name=manifest["job_name"])
     state = bb._state_name(job)
@@ -559,10 +637,94 @@ def run_collect(ns: argparse.Namespace) -> int:
     logger.success("Job {}: {} of {} slices saved, {} meetings stitched", ns.job, saved, len(manifest["slices"]), len(stitched))
     print(json.dumps({"job": ns.job, "slices_saved": saved, "slices": len(manifest["slices"]),
                       "stitched": stitched, "spent_on_disk_usd": spent}, indent=1))
+    if any(_is_overrun(v) for v in manifest["results"].values()):
+        logger.error("Job {}: a slice was billed past its max_output_tokens; submit is refused until `release` clears it", ns.job)
+        return 5
     if any(_is_over(v) for v in manifest["results"].values()):
         logger.error("Job {}: a slice cost over its worst case; submit is refused until the token rate is raised", ns.job)
         return 5
     if any(_is_no_usage(v) for v in manifest["results"].values()):
         logger.error("Job {}: a reply came back with no usage; its worst case stays counted, check the Google console", ns.job)
         return 6
+    return 0
+
+
+def _releasable(manifest: dict[str, Any], key: str) -> tuple[bool, bool]:
+    """``(reservation kept, output overrun held)`` for one slice of a job."""
+    info = manifest["slices"][key]
+    kept = False
+    pending_file = info.get("pending_file")
+    if pending_file and Path(pending_file).is_file():
+        try:
+            kept = int(json.loads(Path(pending_file).read_text()).get("requests") or 0) > 0
+        except (OSError, ValueError, AttributeError):
+            kept = True  # unreadable: still counted by spent_on_disk, so it can be released
+    return kept, _is_overrun(str((manifest.get("results") or {}).get(key, "")))
+
+
+def run_release(ns: argparse.Namespace) -> int:
+    """Settle what a job still holds, after the operator has checked the Google console (#3146).
+
+    Lists every slice of the job (or the one ``--key``) that keeps a reservation (``failed_no_usage``,
+    ``saved_no_usage``, a slice missing from a partial result file, a job that ended without results or lost its name)
+    or holds an output overrun, then, unless ``--dry-run``, settles each reservation, clears each overrun and appends
+    ``{key, released_at, reason}`` to the manifest's ``release_log``. A job that may still be running is refused: its
+    requests can still be billed. Exit codes: 0 released (or listed); 2 no such job or slice; 3 the job may still be
+    running, nothing released."""
+    path = jobs_dir() / f"{ns.job}.json"
+    if not path.is_file():
+        logger.error("No manifest for job {}", ns.job)
+        return 2
+    manifest = json.loads(path.read_text())
+    if ns.key and ns.key not in manifest["slices"]:
+        logger.error("Job {} has no slice {}", ns.job, ns.key)
+        return 2
+    ended = manifest.get("collected") or manifest.get("state") in bb.ENDED_WITHOUT_RESULTS
+    if manifest.get("job_name") and not ended:
+        logger.error(
+            "Job {} is not collected and has not ended without results; its requests may still be billed. "
+            "Run `collect --job {}` first",
+            ns.job, ns.job,
+        )
+        return 3
+    results: dict[str, str] = dict(manifest.get("results") or {})
+    rows: list[dict[str, Any]] = []
+    for key in [ns.key] if ns.key else list(manifest["slices"]):
+        kept, overrun = _releasable(manifest, key)
+        if kept or overrun:
+            reason = results.get(key) or ("job name lost at submit" if not manifest.get("job_name") else "pending")
+            rows.append({"key": key, "reservation_kept": kept, "output_overrun": overrun,
+                         "worst_usd": manifest["slices"][key]["worst_usd"], "reason": reason})
+    print(json.dumps({"job": ns.job, "dry_run": bool(ns.dry_run), "slices": rows}, indent=1))
+    if not rows:
+        logger.info("Job {}: nothing to release", ns.job)
+        return 0
+    if ns.dry_run:
+        logger.info("Job {}: {} slice(s) would be released; check the Google console, then run again without --dry-run",
+                    ns.job, len(rows))
+        return 0
+    if not manifest.get("job_name"):
+        logger.warning(
+            "Job {} has no job name: release only after the Google console shows the job audio-pass1-{} ended "
+            "(or was never created)", ns.job, ns.job,
+        )
+    log: list[dict[str, Any]] = list(manifest.get("release_log") or [])
+    now = datetime.now(UTC).isoformat(timespec="seconds")
+    for row in rows:
+        if row["output_overrun"]:
+            results[row["key"]] = RELEASED_OVERRUN
+        log.append({"key": row["key"], "released_at": now, "reason": row["reason"]})
+    manifest["results"] = results
+    manifest["release_log"] = log
+    # the log is written before any reservation is settled: a crash in between leaves reservations counted, never lost
+    path.write_text(json.dumps(manifest, indent=1))
+    for row in rows:
+        info = manifest["slices"][row["key"]]
+        if row["reservation_kept"]:
+            pending = Path(info["pending_file"])
+            try:
+                ae.PendingRequests.load(pending).settled()
+            except (OSError, ValueError, AttributeError):
+                pending.unlink(missing_ok=True)
+    logger.success("Job {}: released {} slice(s)", ns.job, len(rows))
     return 0

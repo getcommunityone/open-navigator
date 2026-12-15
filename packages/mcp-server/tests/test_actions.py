@@ -102,3 +102,80 @@ def test_nothing_is_invented_when_there_is_no_official_or_meeting():
     assert out["to"] is None and out["call_url"] is None and out["next_meeting"] is None
     assert "the council" in out["script"]
     assert any("No official contact" in n for n in out["notes"]) and any("No upcoming meeting" in n for n in out["notes"])
+
+
+# --- Plan your trip (#2565) -------------------------------------------------------------------------------------------
+
+
+def test_trip_plan_gives_a_link_per_mode_labelled_see_travel_time():
+    t = a.trip_plan("City Hall", "2201 University Blvd", "Tuscaloosa", "AL")
+    assert list(t["directions"]) == ["driving", "transit", "walking"]
+    for mode, url in t["directions"].items():
+        q = parse_qs(urlparse(url).query)
+        assert q["travelmode"] == [mode] and q["destination"] == ["City Hall, 2201 University Blvd, Tuscaloosa, AL"]
+    assert t["label"] == "see travel time"
+    assert set(a.TRIP_MODES) <= set(a.TRAVEL_MODES)
+
+
+def test_trip_plan_never_puts_a_starting_point_in_a_url():
+    for t in (a.trip_plan(address="1 Main St", city="Tuscaloosa", state="AL"),
+              a.trip_plan(latitude=33.2, longitude=-87.5, kind="service")):
+        for url in t["directions"].values():
+            q = parse_qs(urlparse(url).query)
+            assert "origin" not in q and "origin" not in url and set(q) == {"api", "destination", "travelmode"}
+
+
+def test_trip_plan_quotes_parking_only_from_the_record():
+    t = a.trip_plan(address="1 Main St", parking_text="  Free parking in the  deck on 6th Street. ",
+                    parking_source_url="https://tuscaloosa.gov/agenda", office_phone="205-248-5311")
+    assert t["parking"] == {"text": "Free parking in the deck on 6th Street.",
+                            "source_url": "https://tuscaloosa.gov/agenda", "quoted": True}
+
+
+def test_trip_plan_falls_back_to_calling_the_office():
+    t = a.trip_plan(address="1 Main St", office_phone="205-248-5311")
+    assert t["parking"] == {"text": "Parking isn't listed. Call 205-248-5311 to ask.", "source_url": None,
+                            "quoted": False}
+
+
+def test_trip_plan_shows_nothing_it_does_not_hold():
+    t = a.trip_plan(name="City Hall", kind="service")  # a name alone isn't routed; no parking, no phone
+    assert t["directions"] == {} and t["parking"] is None and t["arrival_note"] is None
+    from navigator_mcp.scripts import getting_there
+    assert getting_there(t) == "" and getting_there(None) == ""
+
+
+def test_trip_plan_arrival_note_only_for_a_meeting_without_online_sign_up():
+    assert a.trip_plan(address="1 Main St")["arrival_note"] == a.ARRIVAL_NOTE
+    assert a.trip_plan(address="1 Main St", comment_signup_online=True)["arrival_note"] is None
+    assert a.trip_plan(address="1 Main St", kind="service")["arrival_note"] is None
+    with pytest.raises(a.ActionError):
+        a.trip_plan(address="1 Main St", kind="party")
+
+
+def test_local_issue_meetings_carry_a_trip_beside_the_old_link():
+    ctx, _ = ctx_for(_routes(**_upcoming_with_location()))
+    m = h.local_issue(ctx, "tuscaloosa_0177256", "traffic-safety")["next"]["items"][0]
+    assert m["directions_url"]  # the old field stays
+    assert _dest(m["trip"]["directions"]["transit"]) == "City Council, 2201 University Blvd, Tuscaloosa, AL"
+    assert m["trip"]["arrival_note"] == a.ARRIVAL_NOTE and m["trip"]["parking"] is None
+
+
+def test_help_items_trip_uses_the_place_phone_and_never_for_a_withheld_shelter():
+    item = h._item({"name": "Shelter A", "address": "10 Elm St", "city": "Tuscaloosa", "state_code": "AL",
+                    "phone": "205-555-0100"})
+    assert item["trip"]["parking"]["text"] == "Parking isn't listed. Call 205-555-0100 to ask."
+    assert item["trip"]["arrival_note"] is None
+    dv = h._item({"name": "Safe House", "address": "secret", "city": "Tuscaloosa", "location_withheld": True,
+                  "phone": "205-555-0199"})
+    assert dv["trip"] is None
+
+
+def test_call_script_returns_a_getting_there_line_outside_the_script():
+    out = a.contact_script(_issue(**_upcoming_with_location()), "call")
+    assert out["getting_there"].startswith("Getting there: Open the driving, transit, walking directions")
+    assert a.ARRIVAL_NOTE in out["getting_there"]
+    assert "Getting there" not in out["script"]
+    assert out["next_meeting"]["trip"]["directions"]
+    # No place to route to and no parking or phone: only the arrival note, no directions.
+    assert a.contact_script(_issue(), "call")["getting_there"] == "Getting there: " + a.ARRIVAL_NOTE

@@ -49,6 +49,11 @@
     The city, ZIP, county and jurisdiction are kept so the place can still be listed by area,
     with its phone number.
 
+    Faith-based providers (#2319): is_faith_based, faith_affiliation and faith_basis come from the
+    faith_based_org_rule seed through macro faith_based_flag (name rules for now, faith_basis = 'name_match').
+    is_faith_based is true or null, never false: a name no rule matches is unknown. The flag describes the
+    organization only, and nothing is ranked by it.
+
     where_inside (#2581): the suite, floor or building the source wrote into the address
     (macro address_where_inside); null when it names none, and for withheld locations.
 */
@@ -199,6 +204,10 @@ unioned as (
     select * from womenshelters
 ),
 
+faith as (
+    {{ faith_based_flag('unioned') }}
+),
+
 tagged as (
     select
         u.*,
@@ -301,6 +310,9 @@ select
     p.allows_pets::boolean                                     as allows_pets,
     p.has_health_care::boolean                                 as has_health_care,
     p.is_transitional_housing::boolean                         as is_transitional_housing,
+    fb.is_faith_based::boolean                                 as is_faith_based,
+    fb.faith_affiliation::text                                 as faith_affiliation,
+    fb.faith_basis::text                                       as faith_basis,
     array_remove(array[
         case when p.is_shelter then 'shelter' end,
         case when p.is_food_pantry then 'food_pantry' end,
@@ -333,6 +345,7 @@ select
     p.last_updated_at::timestamptz                             as last_updated_at,
     p.last_seen_at::timestamptz                                as last_seen_at
 from pt as p
+left join faith as fb on fb.resource_id = p.resource_id
 left join in_county as co on co.resource_id = p.resource_id
 left join county_j as cj on cj.geoid = co.geoid
 left join in_place as pl on pl.resource_id = p.resource_id

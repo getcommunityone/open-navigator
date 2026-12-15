@@ -16,6 +16,8 @@ profile: 'open_navigator'
 # marts on every run. Guarded: no-op until the partitioned parent is bootstrapped
 # (dbt run-operation bootstrap_event_people). See macros/event_extractions.sql.
 on-run-start:
+  # one build at a time on the local warehouse; stops before any model when the lock isn't held (#3751)
+  - "{{ require_build_guard() }}"
   # pg_trgm before any model builds: trigram indexes are declared in models' `indexes`
   # config, which dbt builds on the tmp table before the swap, ahead of any hook (#938).
   - "create extension if not exists pg_trgm"

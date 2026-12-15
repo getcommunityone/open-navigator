@@ -1462,8 +1462,25 @@ html.folio-snap {
 }
 
 @media (max-width: 767px) {
+  /* #920: on a phone a swipe lands on the next screen's top and stops there. A screen taller than the window scrolls freely
+     to its end first (the browser lets an oversized snap area scroll inside itself). The page's top and its footer are snap
+     points too, so the reader can still reach both. */
   html.folio-snap {
-    scroll-snap-type: none;
+    scroll-snap-type: y mandatory;
+  }
+  /* The page's top: the question heading, with a margin larger than the window so its snap position is the very top. (Not
+     body: one snap area the size of the page would make every position valid.) */
+  html.folio-snap #matrix-top {
+    scroll-snap-align: start;
+    scroll-margin-top: 100svh;
+  }
+  html.folio-snap footer {
+    scroll-snap-align: end;
+  }
+  /* Every section is a stop on a phone, a chapter's first one too: there it is taller than the room under its opener, and a
+     section that is a snap area of its own scrolls to its end before the next swipe moves on. */
+  .folio-section.has-opener {
+    scroll-snap-align: start;
   }
   .folio {
     --band-h: 44px;
@@ -1500,6 +1517,80 @@ html.folio-snap {
 @media (prefers-reduced-motion: reduce) {
   html.folio-snap {
     scroll-snap-type: none;
+  }
+}
+
+/* #920: each screen arrives and leaves. While under a quarter of it is in view its text and figure rest a little lower and
+   faded; as it comes into view they rise into place, and they sink back as it goes. Once a screen has left the window
+   completely (is-away) its figure's entrance is reset, so it plays again when the reader returns. Calm and editorial:
+   one 450 ms ease, no bounce. None of it under reduced motion (below). */
+.folio-section > .folio-spread {
+  transition:
+    opacity 450ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 450ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.folio-section:not(.is-live) > .folio-spread {
+  opacity: 0.25;
+  transform: translateY(14px);
+}
+.folio-section.is-away .folio-in,
+.folio-section.is-away .folio-grow,
+.folio-section.is-away .folio-pop,
+.folio-section.is-away .folio-fade,
+.folio-section.is-away .folio-spark-line,
+.folio-section.is-away .folio-spark-dot,
+.folio-section.is-away .folio-stackseg {
+  animation-name: none;
+}
+
+/* The floating Continue (FloatingNext, #915), drawn in the report's own type and colours. */
+.folio .stance-float {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 60;
+  display: flex;
+  gap: 8px;
+  padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+  background: var(--paper);
+  border-top: 1px solid var(--ink);
+  box-shadow: 0 -6px 18px color-mix(in srgb, var(--ink) 12%, transparent);
+  animation: folio-float-in 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.folio .stance-float-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 48px;
+  padding: 8px 14px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--on-violet, #fff);
+  background: var(--violet-ink);
+  border: 1px solid var(--violet-ink);
+  border-radius: 0;
+  cursor: pointer;
+}
+.folio .stance-float-arrow {
+  margin-left: 8px;
+  font-family: var(--font-mono);
+}
+@keyframes folio-float-in {
+  from {
+    opacity: 0;
+    transform: translateY(100%);
+  }
+}
+/* The scroll cue never sits on the floating bar: the page hides it while the bar shows. */
+@media (prefers-reduced-motion: reduce) {
+  .folio-section > .folio-spread,
+  .folio-section:not(.is-live) > .folio-spread {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .folio .stance-float {
+    animation: none;
   }
 }
 
