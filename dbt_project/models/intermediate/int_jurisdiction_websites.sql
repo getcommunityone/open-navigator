@@ -50,19 +50,27 @@ WITH domain_type_map AS (
 ),
 
 -- Normalized place name for GSA ↔ Census ``int_jurisdictions`` matching (see macro).
+-- #3671: every name-match leg (GSA, USCM, league, compact hint) reads ``name_norm`` / ``name_compact``
+-- from here, so the 6-regex macro runs once per jurisdiction, not once per (source row, place) pair.
+-- Referenced several times, so Postgres materializes it without an explicit hint.
 jurisdictions_name_normalized AS (
     SELECT
-        jurisdiction_id,
-        state_code,
-        jurisdiction_type,
-        -- #2577: cities and towns share one pool. GSA labels New England towns "City", and a
-        -- town's same-name census-designated place (funcstat S, no government) used to win.
-        CASE WHEN jurisdiction_type IN ('municipality', 'township') THEN 'local'
-             ELSE jurisdiction_type END                     AS pool_type,
-        COALESCE(funcstat IN ('A', 'B', 'C'), FALSE)        AS is_government,
-        area_sq_miles,
-        {{ normalize_jurisdiction_label_for_match('name') }} AS name_norm
-    FROM {{ ref('int_jurisdictions') }}
+        n.*,
+        REGEXP_REPLACE(n.name_norm, '[^a-z0-9]+', '', 'g') AS name_compact
+    FROM (
+        SELECT
+            jurisdiction_id,
+            state_code,
+            jurisdiction_type,
+            -- #2577: cities and towns share one pool. GSA labels New England towns "City", and a
+            -- town's same-name census-designated place (funcstat S, no government) used to win.
+            CASE WHEN jurisdiction_type IN ('municipality', 'township') THEN 'local'
+                 ELSE jurisdiction_type END                     AS pool_type,
+            COALESCE(funcstat IN ('A', 'B', 'C'), FALSE)        AS is_government,
+            area_sq_miles,
+            {{ normalize_jurisdiction_label_for_match('name') }} AS name_norm
+        FROM {{ ref('int_jurisdictions') }}
+    ) n
 ),
 
 state_ref AS (
@@ -299,7 +307,8 @@ jurisdiction_match AS (
           )
 ),
 
-uscm_base AS (
+-- #3671: MATERIALIZED so the source-side normalization runs once per row, not per join pair.
+uscm_base AS MATERIALIZED (
     SELECT
         UPPER(TRIM(state_code))                           AS state_code,
         TRIM(municipality_name)                           AS municipality_name,
@@ -325,14 +334,14 @@ uscm_ranked AS (
                      j.area_sq_miles DESC NULLS LAST
         ) AS match_rank
     FROM uscm_base u
-    LEFT JOIN {{ ref('int_jurisdictions') }} j
+    LEFT JOIN jurisdictions_name_normalized j
         ON j.jurisdiction_type = 'municipality'
        AND j.state_code = u.state_code
        AND u.name_normalized IS NOT NULL
        AND (
-           ({{ normalize_jurisdiction_label_for_match('j.name') }}) = u.name_normalized
-           OR ({{ normalize_jurisdiction_label_for_match('j.name') }}) LIKE u.name_normalized || ' %'
-           OR u.name_normalized LIKE ({{ normalize_jurisdiction_label_for_match('j.name') }}) || ' %'
+           j.name_norm = u.name_normalized
+           OR j.name_norm LIKE u.name_normalized || ' %'
+           OR u.name_normalized LIKE j.name_norm || ' %'
        )
 ),
 
@@ -379,7 +388,8 @@ uscm_rows AS (
     WHERE NOT {{ uscm_league_county_portal_blocked('u.organization_name', 'u.domain_name') }}
 ),
 
-league_base AS (
+-- #3671: MATERIALIZED so the source-side normalization runs once per row, not per join pair.
+league_base AS MATERIALIZED (
     SELECT
         TRIM(l.row_key)                                   AS row_key,
         UPPER(TRIM(l.state_code))                         AS state_code,
@@ -413,7 +423,8 @@ league_ranked AS (
             ORDER BY (COALESCE(j_bronze.jurisdiction_id, jg.jurisdiction_id, j.jurisdiction_id) IS NOT NULL) DESC,
                      j_bronze.jurisdiction_id IS NOT NULL DESC,
                      jg.jurisdiction_id IS NOT NULL DESC,
-                     COALESCE(j.funcstat IN ('A', 'B', 'C'), FALSE) DESC,
+                     -- is_government = COALESCE(funcstat IN ('A','B','C'), FALSE); FALSE when j is unmatched
+                     COALESCE(j.is_government, FALSE) DESC,
                      j.area_sq_miles DESC NULLS LAST
         ) AS match_rank
     FROM league_base l
@@ -426,16 +437,16 @@ league_ranked AS (
        AND jg.jurisdiction_type IN ('municipality', 'township')
        AND jg.state_code = l.state_code
        AND jg.geoid = l.bronze_census_geoid
-    LEFT JOIN {{ ref('int_jurisdictions') }} j
+    LEFT JOIN jurisdictions_name_normalized j
         ON j_bronze.jurisdiction_id IS NULL
        AND jg.jurisdiction_id IS NULL
        AND j.jurisdiction_type IN ('municipality', 'township')
        AND j.state_code = l.state_code
        AND l.name_normalized IS NOT NULL
        AND (
-           ({{ normalize_jurisdiction_label_for_match('j.name') }}) = l.name_normalized
-           OR ({{ normalize_jurisdiction_label_for_match('j.name') }}) LIKE l.name_normalized || ' %'
-           OR l.name_normalized LIKE ({{ normalize_jurisdiction_label_for_match('j.name') }}) || ' %'
+           j.name_norm = l.name_normalized
+           OR j.name_norm LIKE l.name_normalized || ' %'
+           OR l.name_normalized LIKE j.name_norm || ' %'
        )
 ),
 
@@ -780,7 +791,8 @@ gsa_domain_compact_hint AS (
             END AS stem_no_state
     ) sn
     WHERE LENGTH(sn.stem_no_state) >= 6
-      AND REGEXP_REPLACE(j.name_norm, '[^a-z0-9]+', '', 'g') = sn.stem_no_state
+      -- #3671: precomputed in jurisdictions_name_normalized, so this is a hashable equi-join
+      AND j.name_compact = sn.stem_no_state
 ),
 
 -- GSA ``State or territory`` (and election variant): attach to the single state-government row
@@ -1241,32 +1253,54 @@ tml_city_rows AS (
 -- #2872: the website the Census 2022 Government Units list gives a county, city or township, matched by FIPS
 -- (county = state+county, city = state+place, township = state+county+county subdivision). Shared, social and
 -- directory URLs are dropped in staging. Ranked last: it fills gaps only.
-census_cog_rows AS (
-    SELECT
-        'census_cog|' || g.census_gov_id                                 AS website_record_key,
-        'census_cog'                                                     AS website_source,
-        NULLIF(LOWER(TRIM((regexp_match(regexp_replace(g.website_url, '^https?://', '', 'i'), '^([^/?#]+)'))[1])), '')
-                                                                         AS domain_name,
-        g.website_url                                                    AS website_url,
-        CAST(NULL AS VARCHAR)                                            AS domain_type,
-        j.jurisdiction_type                                              AS jurisdiction_category,
-        j.name                                                           AS organization_name,
-        CAST(NULL AS VARCHAR)                                            AS agency,
-        CAST(NULL AS VARCHAR)                                            AS city,
-        j.state_code,
-        j.state,
-        j.jurisdiction_id,
-        CURRENT_TIMESTAMP                                                AS ingestion_date,
-        CURRENT_TIMESTAMP                                                AS transformed_at
+-- #3671: one equi-join per unit type, joined with UNION ALL, instead of an OR join that forced a nested loop.
+-- The branches are disjoint by unit_type_code, so no row appears twice.
+census_cog_gov_unit AS (
+    SELECT g.*
     FROM {{ ref('stg_census__government_unit') }} g
-    JOIN {{ ref('int_jurisdictions') }} j
-        ON (g.unit_type_code = '1' AND j.jurisdiction_type = 'county' AND j.geoid = g.fips_state || g.fips_county)
-        OR (g.unit_type_code = '2' AND j.jurisdiction_type = 'municipality' AND j.geoid = g.fips_state || g.fips_place)
-        OR (g.unit_type_code = '3' AND j.jurisdiction_type = 'township'
-            AND j.geoid = g.fips_state || g.fips_county || g.fips_place)
     WHERE g.sheet = 'general_purpose'
       AND g.is_active
       AND g.website_url IS NOT NULL
+),
+
+census_cog_matched AS (
+    SELECT g.census_gov_id, g.website_url, j.jurisdiction_type, j.name, j.state_code, j.state, j.jurisdiction_id
+    FROM census_cog_gov_unit g
+    JOIN {{ ref('int_jurisdictions') }} j
+        ON j.jurisdiction_type = 'county' AND j.geoid = g.fips_state || g.fips_county
+    WHERE g.unit_type_code = '1'
+    UNION ALL
+    SELECT g.census_gov_id, g.website_url, j.jurisdiction_type, j.name, j.state_code, j.state, j.jurisdiction_id
+    FROM census_cog_gov_unit g
+    JOIN {{ ref('int_jurisdictions') }} j
+        ON j.jurisdiction_type = 'municipality' AND j.geoid = g.fips_state || g.fips_place
+    WHERE g.unit_type_code = '2'
+    UNION ALL
+    SELECT g.census_gov_id, g.website_url, j.jurisdiction_type, j.name, j.state_code, j.state, j.jurisdiction_id
+    FROM census_cog_gov_unit g
+    JOIN {{ ref('int_jurisdictions') }} j
+        ON j.jurisdiction_type = 'township' AND j.geoid = g.fips_state || g.fips_county || g.fips_place
+    WHERE g.unit_type_code = '3'
+),
+
+census_cog_rows AS (
+    SELECT
+        'census_cog|' || m.census_gov_id                                 AS website_record_key,
+        'census_cog'                                                     AS website_source,
+        NULLIF(LOWER(TRIM((regexp_match(regexp_replace(m.website_url, '^https?://', '', 'i'), '^([^/?#]+)'))[1])), '')
+                                                                         AS domain_name,
+        m.website_url                                                    AS website_url,
+        CAST(NULL AS VARCHAR)                                            AS domain_type,
+        m.jurisdiction_type                                              AS jurisdiction_category,
+        m.name                                                           AS organization_name,
+        CAST(NULL AS VARCHAR)                                            AS agency,
+        CAST(NULL AS VARCHAR)                                            AS city,
+        m.state_code,
+        m.state,
+        m.jurisdiction_id,
+        CURRENT_TIMESTAMP                                                AS ingestion_date,
+        CURRENT_TIMESTAMP                                                AS transformed_at
+    FROM census_cog_matched m
 ),
 
 combined AS (

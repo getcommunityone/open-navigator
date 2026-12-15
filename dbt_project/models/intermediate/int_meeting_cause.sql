@@ -36,6 +36,8 @@ TARGET : gold.int_meeting_cause (intermediate; consumed by meeting_cause_link).
 -- (cause_id, keyword). Keywords are matched against meeting transcripts; they are
 -- editorial terms (real vocabulary), and every count downstream derives from a
 -- genuine transcript match — nothing is hard-coded.
+-- KEEP IN SYNC with int_cause_phrase (the vocabulary int_transcript_keyword_cause
+-- matches, #3648) and int_decision_cause: if you edit one, edit all three.
 with cause_keyword(cause_id, keyword) as (
     select * from (values
         ('animals', 'animal'), ('animals', 'animals'), ('animals', 'pet'),
