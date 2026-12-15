@@ -3514,7 +3514,7 @@ items:
   expected_label: no_stance
   case: reason_not_position
 - id: homelessness-and-shelters.p6-relocate-out:reason_not_position:01
-  passage: 'Mayor Lindqvist: I''ll open the floor for public comment. First speaker, please state your address for the record. Thanks for having me. I run a business a few blocks from here. My brother was homeless for a year in another state, so this one is personal for me.'
+  passage: 'Mayor Lindqvist: I''ll open the floor for public comment. First speaker, please state your address for the record. Thanks for having me. I run a business a few blocks from here. I read the staff report twice and I still have questions about it.'
   proposition: homelessness-and-shelters.p6-relocate-out
   axis: public_presence
   expected_label: no_stance

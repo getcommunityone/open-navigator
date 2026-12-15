@@ -28,6 +28,8 @@ PROPOSITION_VERSIONS_SHA = "574adf88137f8da1"
 DC_SCREEN_VERSION = "9ca6a89fe6e4"
 OPEN_PUBLICA_SCREEN_VERSION = "9f8ac73bdf64"
 TOPIC_LEAN_VERSIONS_SHA = "8c1d39ad87766d4a"  # every topic is also pinned one by one in test_topic_lean.py
+# Propositions added after the pin, each with its own version: they have no stored readings to protect (#2102).
+ADDED_SINCE_PIN = {"homelessness-and-shelters.p6-relocate-out": "6b56a72ba0b0"}
 
 
 def _no_public(keys) -> None:
@@ -84,8 +86,11 @@ def test_episode_requests_carry_no_public_question() -> None:
 
 def test_proposition_versions_do_not_move() -> None:
     vers = {p.slug: P.question_version(p) for p in sorted(_all_props(), key=lambda p: p.slug)}
+    added = {slug: vers.pop(slug) for slug in ADDED_SINCE_PIN}
+    assert len(vers) == 178
     got = hashlib.sha256(json.dumps(vers, sort_keys=True).encode()).hexdigest()[:16]
     assert got == PROPOSITION_VERSIONS_SHA
+    assert added == ADDED_SINCE_PIN
 
 
 def test_data_center_screen_sends_no_public_lean_and_keeps_its_version() -> None:
