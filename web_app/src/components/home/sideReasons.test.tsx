@@ -33,7 +33,7 @@ const data: ReasonsData = {
     r('against', 'data-sharing', 2),
     r('against', 'not-safer', 1),
     r('for', 'fights-crime', 1),
-    r('for', 'site-suits-it', 2, { voice: 'applicant', speaker_display: 'John S.', label: 'This site suits it' }),
+    r('for', 'site-suits-it', 1, { voice: 'applicant', speaker_display: 'John S.', label: 'This site suits it' }),
   ],
   no_reason_speakers: { for: 2, against: 4 },
   other_reason_speakers: { for: 0, against: 1 },

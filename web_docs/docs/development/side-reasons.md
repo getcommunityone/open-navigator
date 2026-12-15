@@ -121,7 +121,8 @@ On the topic page's left card and in the Divided county popup, under the for and
 - **Why people were against** (red swatch) and **Why people were for** (green swatch), against first;
 - the top 4 reasons per side, each only when 2 or more people gave it, with the plain count ("8 people"), one short quote,
   the speaker as "First L." and a Watch video link to the moment;
-- the applicant's reasons on their own line, "The applicant said: ...";
+- the applicant's reasons on their own line, "The applicant said: ..." (one speaker is enough, since the applicant is
+  usually one party);
 - behind the ⓘ: how many gave no reason or another reason, the list version, and that counts are speakers per meeting
   (a regular commenter counts once per meeting), not people;
 - nothing at all when the place isn't comparable under the [trend measures](trend-measures.md) rule, when the question has

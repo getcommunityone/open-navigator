@@ -38,7 +38,7 @@ export interface ReasonSide {
   color: string
   /** Residents' reasons, most people first, at most REASONS_SHOWN, each with 2 or more people. */
   lines: ReasonLine[]
-  /** The applicant and people speaking for them, on their own line (owner, 2026-12-14). */
+  /** The applicant and people speaking for them, on their own line (owner, 2026-12-14); one speaker is enough. */
   applicant: ReasonLine[]
   /** One plain sentence when no reason reaches 2 people; null when there are lines. */
   empty: string | null
@@ -60,9 +60,9 @@ export function reasonHref(r: Pick<ReadReason, 'video_id' | 'start_seconds'>): s
   return `/meetings/video/${encodeURIComponent(r.video_id)}${t}`
 }
 
-function lines(reasons: readonly ReadReason[]): ReasonLine[] {
+function lines(reasons: readonly ReadReason[], minSpeakers = REASON_MIN_SPEAKERS): ReasonLine[] {
   return reasons
-    .filter((r) => (r.speakers ?? 0) >= REASON_MIN_SPEAKERS)
+    .filter((r) => (r.speakers ?? 0) >= minSpeakers)
     .sort((a, b) => (b.speakers ?? 0) - (a.speakers ?? 0) || a.label.localeCompare(b.label))
     .slice(0, REASONS_SHOWN)
     .map((r) => ({
@@ -96,7 +96,8 @@ export function sideReasonsView(o: {
   const other = { for: d.other_reason_speakers?.for ?? 0, against: d.other_reason_speakers?.against ?? 0 }
   const sides: ReasonSide[] = (['against', 'for'] as const).map((side) => {
     const resident = lines(all.filter((r) => r.side === side && r.voice !== 'applicant'))
-    const applicant = lines(all.filter((r) => r.side === side && r.voice === 'applicant'))
+    // The applicant is usually one party, so their own line needs no 2-person minimum: it is labelled as theirs.
+    const applicant = lines(all.filter((r) => r.side === side && r.voice === 'applicant'), 1)
     const took = side === 'for' ? o.speakersFor : o.speakersAgainst
     const tagged = all.some((r) => r.side === side) || none[side] > 0 || other[side] > 0
     const empty =
