@@ -134,7 +134,14 @@ gsa_cleaned AS (
 ),
 
 -- GSA ``jurisdiction_id``: same state + mapped domain_type as ``int_jurisdictions`` type, then tie-break
--- name match on organization (registrant) > agency > city, then prefix matches, then land area.
+-- name match on organization (registrant) > agency, then prefix matches, then land area.
+-- #3452: ``city`` is the registrant's mailing city, not the government the domain belongs to
+-- (lakevillagear.gov is filed in North Little Rock and was served as that city's website).
+-- A mailing-city match, and a longer agency or organization name that merely starts with the
+-- place ("Des Moines Water Works" -> ciww.gov), is kept only when the domain itself contains
+-- a word of that place's name (4 letters or more). A governing-body role after the place name
+-- ("Jefferson County Commission") still is that government, so an abbreviated domain such as
+-- jeffcowv.gov stays.
 jurisdiction_match AS (
     SELECT
         c.domain_name,
@@ -144,7 +151,7 @@ jurisdiction_match AS (
             ORDER BY
                 -- exact name matches first, then a real government over a statistical place,
                 -- then the GSA label's own type (City -> municipality, Township -> township)
-                CASE WHEN j.name_norm IN (c.organization_normalized, c.agency_normalized, c.city_normalized)
+                CASE WHEN j.name_norm IN (c.organization_normalized, c.agency_normalized)
                      THEN 0 ELSE 1 END,
                 j.is_government DESC,
                 (j.jurisdiction_type = dtm.jur_type) DESC,
@@ -154,19 +161,35 @@ jurisdiction_match AS (
                     WHEN j.name_norm = c.agency_normalized
                          AND c.agency_normalized IS NOT NULL THEN 1
                     WHEN j.name_norm = c.city_normalized
-                         AND c.city_normalized IS NOT NULL THEN 2
+                         AND c.city_normalized IS NOT NULL
+                         AND sn.domain_names_place THEN 2
                     WHEN j.name_norm LIKE c.organization_normalized || ' %'
                          AND c.organization_normalized IS NOT NULL THEN 3
                     WHEN c.organization_normalized LIKE j.name_norm || ' %'
-                         AND c.organization_normalized IS NOT NULL THEN 4
+                         AND c.organization_normalized IS NOT NULL
+                         AND sn.domain_names_place THEN 4
                     WHEN j.name_norm LIKE c.agency_normalized || ' %'
                          AND c.agency_normalized IS NOT NULL THEN 5
                     WHEN c.agency_normalized LIKE j.name_norm || ' %'
-                         AND c.agency_normalized IS NOT NULL THEN 6
+                         AND c.agency_normalized IS NOT NULL
+                         AND (
+                            sn.domain_names_place
+                            OR rest.agency_rest IN (
+                                'commission', 'commissioners', 'council', 'board', 'government', 'supervisors',
+                                'county commission', 'county commissioners', 'county council', 'county board',
+                                'county government', 'county supervisors',
+                                'city commission', 'city council', 'city board', 'city government',
+                                'town council', 'town board', 'town government',
+                                'village board', 'village council',
+                                'board of commissioners', 'board of supervisors'
+                            )
+                         ) THEN 6
                     WHEN j.name_norm LIKE c.city_normalized || ' %'
-                         AND c.city_normalized IS NOT NULL THEN 7
+                         AND c.city_normalized IS NOT NULL
+                         AND sn.domain_names_place THEN 7
                     WHEN c.city_normalized LIKE j.name_norm || ' %'
-                         AND c.city_normalized IS NOT NULL THEN 8
+                         AND c.city_normalized IS NOT NULL
+                         AND sn.domain_names_place THEN 8
                     ELSE 9
                 END,
                 j.area_sq_miles DESC NULLS LAST
@@ -178,6 +201,42 @@ jurisdiction_match AS (
         ON j.pool_type = CASE WHEN dtm.jur_type IN ('municipality', 'township') THEN 'local'
                               ELSE dtm.jur_type END
        AND j.state_code = c.state_code
+    CROSS JOIN LATERAL (
+        SELECT regexp_replace(
+            regexp_replace(lower(trim(c.domain_name)), '\.(gov|us)$', '', 'i'),
+            '[^a-z0-9]+',
+            '',
+            'g'
+        ) AS stem_all
+    ) sa
+    CROSS JOIN LATERAL (
+        SELECT
+            CASE
+                WHEN length(sa.stem_all) > 2
+                     AND right(sa.stem_all, 2) = lower(trim(c.state_code))
+                THEN substring(sa.stem_all, 1, length(sa.stem_all) - 2)
+                ELSE sa.stem_all
+            END AS stem_no_state
+    ) stem
+    CROSS JOIN LATERAL (
+        SELECT EXISTS (
+            SELECT 1
+            FROM regexp_split_to_table(j.name_norm, ' ') AS w(word)
+            WHERE length(w.word) >= 4
+              AND position(w.word IN stem.stem_no_state) > 0
+        ) AS domain_names_place
+    ) sn
+    CROSS JOIN LATERAL (
+        SELECT
+            CASE
+                WHEN c.agency_normalized LIKE j.name_norm || ' %'
+                THEN lower(regexp_replace(c.agency_normalized, '^' || j.name_norm || ' ', ''))
+            END AS agency_rest,
+            CASE
+                WHEN c.organization_normalized LIKE j.name_norm || ' %'
+                THEN lower(regexp_replace(c.organization_normalized, '^' || j.name_norm || ' ', ''))
+            END AS org_rest
+    ) rest
     WHERE j.name_norm IS NOT NULL
       AND (
             c.organization_normalized IS NOT NULL
@@ -185,29 +244,57 @@ jurisdiction_match AS (
          OR c.city_normalized IS NOT NULL
           )
       AND (
+            -- The organization or agency is that government (exact, or the place name is longer).
             j.name_norm = c.organization_normalized
          OR j.name_norm = c.agency_normalized
-         OR j.name_norm = c.city_normalized
          OR (
                 c.organization_normalized IS NOT NULL
-            AND (
-                    j.name_norm LIKE c.organization_normalized || ' %'
-                 OR c.organization_normalized LIKE j.name_norm || ' %'
-                )
+            AND j.name_norm LIKE c.organization_normalized || ' %'
             )
          OR (
                 c.agency_normalized IS NOT NULL
-            AND (
-                    j.name_norm LIKE c.agency_normalized || ' %'
-                 OR c.agency_normalized LIKE j.name_norm || ' %'
-                )
+            AND j.name_norm LIKE c.agency_normalized || ' %'
             )
          OR (
-                c.city_normalized IS NOT NULL
+                -- Mailing city, or a longer body whose name merely starts with the place,
+                -- and only when the domain itself names the place.
+                sn.domain_names_place
             AND (
-                    j.name_norm LIKE c.city_normalized || ' %'
-                 OR c.city_normalized LIKE j.name_norm || ' %'
+                    j.name_norm = c.city_normalized
+                 OR (
+                        c.city_normalized IS NOT NULL
+                    AND (
+                            j.name_norm LIKE c.city_normalized || ' %'
+                         OR c.city_normalized LIKE j.name_norm || ' %'
+                        )
+                    )
+                 OR (
+                        c.organization_normalized IS NOT NULL
+                    AND c.organization_normalized LIKE j.name_norm || ' %'
+                    )
+                 OR (
+                        c.agency_normalized IS NOT NULL
+                    AND c.agency_normalized LIKE j.name_norm || ' %'
+                    )
                 )
+            )
+         OR rest.agency_rest IN (
+                'commission', 'commissioners', 'council', 'board', 'government', 'supervisors',
+                'county commission', 'county commissioners', 'county council', 'county board',
+                'county government', 'county supervisors',
+                'city commission', 'city council', 'city board', 'city government',
+                'town council', 'town board', 'town government',
+                'village board', 'village council',
+                'board of commissioners', 'board of supervisors'
+            )
+         OR rest.org_rest IN (
+                'commission', 'commissioners', 'council', 'board', 'government', 'supervisors',
+                'county commission', 'county commissioners', 'county council', 'county board',
+                'county government', 'county supervisors',
+                'city commission', 'city council', 'city board', 'city government',
+                'town council', 'town board', 'town government',
+                'village board', 'village council',
+                'board of commissioners', 'board of supervisors'
             )
           )
 ),

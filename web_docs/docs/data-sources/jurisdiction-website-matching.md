@@ -44,6 +44,12 @@ Since #2577 the model works like this:
 
 The CDP-to-town remap is skipped when more than one active town matches the name nearby.
 
+## The GSA city field is a mailing address (#3452)
+
+A `.gov` registry row's city is where the registrant receives mail, not the government the domain belongs to. `lakevillagear.gov` is filed in North Little Rock because the vendor's office is there. The same path gave Des Moines the Des Moines Water Works domain (`ciww.gov`) and gave Traverse City, Ashland, Downingtown, Coleman, Delevan and Silver Creek a neighbour's site.
+
+A GSA row is attached to a place when the organization or the agency **is** that government (the names match, or the place name is the longer one). A governing-body role after the place name still counts: "Jefferson County Commission" is Jefferson County, so `jeffcowv.gov` stays even though the domain is an abbreviation. A mailing-city match, and a longer name that is a different body ("Des Moines Water Works"), is kept only when the domain itself contains a word of the place's name (at least four letters).
+
 ## Counting coverage
 
 `jurisdictions.is_government` is true when the Census `funcstat` is A (active), B or C (consolidated). Census-designated places and statistical county subdivisions have no government and no website. They are not counted as missing a website.
