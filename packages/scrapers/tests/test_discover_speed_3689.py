@@ -5,6 +5,7 @@ No network: every HTTP call is a fake."""
 from __future__ import annotations
 
 import asyncio
+import itertools
 import re
 from pathlib import Path
 from typing import Any
@@ -12,6 +13,7 @@ from typing import Any
 import httpx
 import pytest
 from loguru import logger
+from scrapers.discovery import dead_hosts as dh
 from scrapers.discovery import scrape_http as sh
 from scrapers.youtube import youtube_api_keys as yk
 from scrapers.youtube import youtube_channel_discovery as ycd
@@ -28,9 +30,9 @@ def isolated(monkeypatch, tmp_path):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv(yk.STATE_FILE_ENV, str(tmp_path / "state.json"))
     monkeypatch.setattr(yk, "_DEFAULT_POOL", None)
-    sh.reset_dead_hosts()
+    dh.reset_dead_hosts()
     yield
-    sh.reset_dead_hosts()
+    dh.reset_dead_hosts()
 
 
 @pytest.fixture
@@ -55,13 +57,16 @@ class FakeResponse:
 
 
 # -- 1. the YouTube API ---------------------------------------------------------------------------------------
-def test_429_on_search_skips_every_later_search_and_logs_once(monkeypatch, warnings):
+QUOTA = {"error": {"code": 403, "message": "q", "errors": [{"reason": "dailyLimitExceeded"}]}}
+
+
+def test_429_on_every_key_skips_later_searches_and_logs_once(monkeypatch, warnings):
     monkeypatch.setenv(yk.KEY_ENV, "k0")
     calls: list[str] = []
 
     async def fake_get(client, url, **kw):
         calls.append(url)
-        return FakeResponse(429, {"error": {"code": 429, "message": "slow down"}})
+        return FakeResponse(429, QUOTA)
 
     monkeypatch.setattr(ycd, "async_get_with_vpn_bypass", fake_get)
     d = YouTubeChannelDiscovery()
@@ -69,101 +74,221 @@ def test_429_on_search_skips_every_later_search_and_logs_once(monkeypatch, warni
         assert run(d._search_youtube_api(f"Town{i}", "GA")) == []
     assert len(calls) == 1, "only the first search reaches the API"
     assert sum("API search stopped" in w for w in warnings) == 1
-    assert d.api_search_stopped
+    assert d.api_calls_skipped == 5, "every search counts as skipped, so the place is not stamped as checked"
 
 
-def test_all_keys_quota_exceeded_stops_search_once(monkeypatch, warnings):
+def test_429_tries_the_next_key_before_stopping(monkeypatch):
     monkeypatch.setenv(yk.KEY_ENV, "k0")
-    quota = {"error": {"code": 403, "message": "q", "errors": [{"reason": "dailyLimitExceeded"}]}}
+    monkeypatch.setenv(f"{yk.KEY_ENV}_2", "k2")
+    keys: list[str] = []
+
+    async def fake_get(client, url, params=None, **kw):
+        keys.append(params["key"])
+        if params["key"] == "k0":
+            return FakeResponse(429, QUOTA)
+        return FakeResponse(200, {"items": []})
+
+    monkeypatch.setattr(ycd, "async_get_with_vpn_bypass", fake_get)
+    d = YouTubeChannelDiscovery()
+    run(d._search_youtube_api("Town", "GA"))
+    assert keys == ["k0", "k2"]
+    assert not d.api_search_stopped
+
+
+def test_a_short_rate_limit_waits_once_then_sets_the_key_aside(monkeypatch):
+    monkeypatch.setenv(yk.KEY_ENV, "k0")
+    monkeypatch.setenv(f"{yk.KEY_ENV}_2", "k2")
+    keys: list[str] = []
+    slept: list[float] = []
+
+    async def fake_get(client, url, params=None, **kw):
+        keys.append(params["key"])
+        return FakeResponse(429) if params["key"] == "k0" else FakeResponse(200, {"items": []})
+
+    async def fake_sleep(s):
+        slept.append(s)
+
+    monkeypatch.setattr(ycd, "async_get_with_vpn_bypass", fake_get)
+    monkeypatch.setattr(ycd.asyncio, "sleep", fake_sleep)
+    d = YouTubeChannelDiscovery()
+    run(d._search_youtube_api("Town", "GA"))
+    assert keys == ["k0", "k0", "k2"] and len(slept) == 1
+
+
+def test_searches_resume_after_the_midnight_pacific_reset(monkeypatch):
+    from datetime import UTC, datetime, timedelta
+
+    monkeypatch.setenv(yk.KEY_ENV, "k0")
     calls: list[str] = []
 
     async def fake_get(client, url, **kw):
         calls.append(url)
-        return FakeResponse(403, quota)
+        return FakeResponse(429, QUOTA) if len(calls) == 1 else FakeResponse(200, {"items": []})
 
     monkeypatch.setattr(ycd, "async_get_with_vpn_bypass", fake_get)
     d = YouTubeChannelDiscovery()
-    for i in range(4):
-        run(d._search_youtube_by_domain(f"https://town{i}.gov"))
-    assert len(calls) == 1
-    assert sum("API search stopped" in w for w in warnings) == 1
+    run(d._search_youtube_api("A", "GA"))
+    run(d._search_youtube_api("B", "GA"))
+    assert len(calls) == 1 and d.api_search_stopped
+    later = datetime.now(UTC) + timedelta(days=1, hours=1)
+    monkeypatch.setattr(d.key_pool, "_clock", lambda: later)
+    run(d._search_youtube_api("C", "GA"))
+    assert len(calls) == 2 and not d.api_search_stopped
+
+
+def test_a_failed_api_search_counts_as_skipped(monkeypatch):
+    monkeypatch.setenv(yk.KEY_ENV, "k0")
+
+    async def fake_get(client, url, **kw):
+        return FakeResponse(500, text="<html>oops</html>")
+
+    monkeypatch.setattr(ycd, "async_get_with_vpn_bypass", fake_get)
+    d = YouTubeChannelDiscovery()
+    assert run(d._search_youtube_api("Town", "GA")) == []
+    assert d.api_calls_skipped >= 1
 
 
 # -- 2. dead hosts --------------------------------------------------------------------------------------------
-def _patch_failing_network(monkeypatch, exc_factory, route_up: bool):
-    attempts: list[str] = []
+class Net:
+    """A fake network: ``fail`` is the exception every town-site GET raises until ``up`` is set."""
 
-    async def failing(client, url, **kw):
-        attempts.append(url)
-        raise exc_factory()
+    def __init__(self, monkeypatch, exc_factory, healthy=False):
+        self.attempts: list[str] = []
+        self.up = False
+        self.healthy = healthy
+        self.checks = 0
+        self.clock = 1000.0
 
-    def failing_direct(client, url, kw, exc):
-        raise exc
+        async def get(client, url, **kw):
+            self.attempts.append(url)
+            if self.up:
+                return FakeResponse(200, text="ok")
+            raise exc_factory()
 
-    monkeypatch.setattr(sh, "_async_get_with_vpn_bypass", failing)
-    monkeypatch.setattr("scrapers.net.direct._retry_direct", failing_direct)
+        def route_is_healthy():
+            self.checks += 1
+            return self.healthy
 
-    def fake_require_vpn(**kw):
-        if not route_up:
-            raise RuntimeError("vpn flapping")
-
-    monkeypatch.setattr("scrapers.youtube.vpn_guard.require_vpn", fake_require_vpn)
-    return attempts
+        monkeypatch.setattr(dh, "async_get_with_vpn_bypass", get)
+        monkeypatch.setattr(dh, "route_is_healthy", route_is_healthy)
+        monkeypatch.setattr(dh, "_clock", lambda: self.clock)
 
 
-def test_connect_timeout_with_route_up_marks_host_dead_and_skips_it(monkeypatch):
-    attempts = _patch_failing_network(monkeypatch, lambda: httpx.ConnectTimeout("t"), route_up=True)
+def dns_err():
+    return httpx.ConnectError("[Errno -3] Temporary failure in name resolution")
+
+
+def test_twenty_hosts_fail_once_during_a_dns_blip_then_recover(monkeypatch):
+    net = Net(monkeypatch, dns_err, healthy=False)  # DNS is still down when the check runs
+
+    async def go():
+        for i in range(25):
+            with pytest.raises(httpx.ConnectError):
+                await dh.async_get_town_site(None, f"https://www.town{i}.gov/")
+        net.up = True
+        return [await dh.async_get_town_site(None, f"https://www.town{i}.gov/") for i in range(25)]
+
+    results = run(go())
+    assert all(r.status_code == 200 for r in results), "no good host was marked dead"
+    assert not any(dh.host_is_dead(f"https://www.town{i}.gov/") for i in range(25))
+
+
+def test_a_dead_host_is_marked_only_after_a_healthy_check_and_expires(monkeypatch):
+    net = Net(monkeypatch, lambda: httpx.ConnectTimeout("t"), healthy=True)
     with pytest.raises(httpx.ConnectTimeout):
-        run(sh.async_get_with_vpn_bypass(None, "https://www.deadtown.gov/"))
-    assert sh.host_is_dead("https://www.deadtown.gov/search?q=x")
-    with pytest.raises(sh.DeadHostSkipped):
-        run(sh.async_get_with_vpn_bypass(None, "https://www.deadtown.gov/search?q=youtube"))
-    assert len(attempts) == 1, "no retry reaches a dead host"
-    assert not sh.host_is_dead("https://www.other.gov/")
+        run(dh.async_get_town_site(None, "https://www.deadtown.gov/"))
+    assert dh.host_is_dead("https://www.deadtown.gov/search?q=x")
+    with pytest.raises(dh.DeadHostSkipped):
+        run(dh.async_get_town_site(None, "https://www.deadtown.gov/search?q=youtube"))
+    assert len(net.attempts) == 1, "no retry reaches a dead host"
+    assert not dh.host_is_dead("https://www.other.gov/")
+    net.clock += dh.DEFAULT_TTL_SECONDS + 1
+    assert not dh.host_is_dead("https://www.deadtown.gov/"), "the mark expires"
 
 
-def test_dns_failure_marks_host_dead(monkeypatch):
-    _patch_failing_network(
-        monkeypatch, lambda: httpx.ConnectError("[Errno -2] Name or service not known"), route_up=True
-    )
-    with pytest.raises(httpx.ConnectError):
-        run(sh.async_get_with_vpn_bypass(None, "https://nxdomain.example.gov/"))
-    assert sh.host_is_dead("https://nxdomain.example.gov/x")
+def test_concurrent_failures_share_one_route_check(monkeypatch):
+    net = Net(monkeypatch, lambda: httpx.ConnectTimeout("t"), healthy=True)
+    import time
+
+    def slow_check():
+        net.checks += 1
+        time.sleep(0.2)
+        return True
+
+    monkeypatch.setattr(dh, "route_is_healthy", slow_check)
+
+    async def go():
+        await asyncio.gather(
+            *(dh.async_get_town_site(None, f"https://www.t{i}.gov/") for i in range(10)),
+            return_exceptions=True,
+        )
+
+    run(go())
+    assert net.checks == 1
 
 
-def test_vpn_blip_does_not_mark_a_good_host_dead(monkeypatch):
-    attempts = _patch_failing_network(monkeypatch, lambda: httpx.ConnectTimeout("t"), route_up=False)
-    for _ in range(2):
-        with pytest.raises(httpx.ConnectTimeout):
-            run(sh.async_get_with_vpn_bypass(None, "https://www.goodtown.gov/"))
-    assert not sh.host_is_dead("https://www.goodtown.gov/")
-    assert len(attempts) == 2, "the host is tried again once the route is back"
+def test_the_route_check_does_not_block_the_event_loop(monkeypatch):
+    Net(monkeypatch, lambda: httpx.ConnectTimeout("t"))
+    import time
+
+    monkeypatch.setattr(dh, "route_is_healthy", lambda: (time.sleep(0.5), False)[1])
+    ticks: list[float] = []
+
+    async def go():
+        async def ticker():
+            for _ in range(4):
+                ticks.append(time.monotonic())
+                await asyncio.sleep(0.05)
+
+        await asyncio.gather(
+            ticker(), dh.async_get_town_site(None, "https://www.x.gov/"), return_exceptions=True
+        )
+
+    run(go())
+    assert max(b - a for a, b in itertools.pairwise(ticks)) < 0.3, "the loop kept ticking during the check"
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://www.googleapis.com/youtube/v3/search",
+        "https://www.youtube.com/@x",
+        "https://webapi.legistar.com/v1/x/events",
+        "https://vimeo.com/123",
+        "https://townname.granicus.com/ViewPublisher.php",
+    ],
+)
+def test_api_and_vendor_hosts_are_never_marked(monkeypatch, url):
+    net = Net(monkeypatch, lambda: httpx.ConnectTimeout("t"), healthy=True)
+    with pytest.raises(httpx.ConnectTimeout):
+        run(dh.async_get_town_site(None, url))
+    assert not dh.host_is_dead(url) and net.checks == 0
+
+
+def test_the_shared_fetch_helper_never_skips_hosts(monkeypatch):
+    """Platform readers use ``async_get_with_vpn_bypass`` and keep their behaviour: no registry there."""
+    assert not hasattr(sh, "host_is_dead") and not hasattr(sh, "mark_host_dead_if_route_up")
 
 
 def test_connection_reset_does_not_mark_host_dead(monkeypatch):
-    _patch_failing_network(monkeypatch, lambda: httpx.ConnectError("connection reset by peer"), route_up=True)
+    net = Net(monkeypatch, lambda: httpx.ConnectError("connection reset by peer"), healthy=True)
     with pytest.raises(httpx.ConnectError):
-        run(sh.async_get_with_vpn_bypass(None, "https://www.resettown.gov/"))
-    assert not sh.host_is_dead("https://www.resettown.gov/")
+        run(dh.async_get_town_site(None, "https://www.resettown.gov/"))
+    assert not dh.host_is_dead("https://www.resettown.gov/") and net.checks == 0
 
 
-def test_home_line_retry_still_runs_once_before_a_host_is_marked(monkeypatch):
-    retries: list[str] = []
+def test_a_failed_home_line_retry_of_another_kind_does_not_mark(monkeypatch):
+    net = Net(monkeypatch, lambda: httpx.ConnectTimeout("t"), healthy=True)
 
-    async def failing(client, url, **kw):
-        raise httpx.ConnectTimeout("t")
-
-    def direct(client, url, kw, exc):
-        retries.append(url)
+    async def get(client, url, **kw):
+        exc = httpx.ConnectTimeout("t")
+        exc.direct_failure = httpx.ConnectError("connection reset")
         raise exc
 
-    monkeypatch.setattr(sh, "_async_get_with_vpn_bypass", failing)
-    monkeypatch.setattr("scrapers.net.direct._retry_direct", direct)
-    monkeypatch.setattr("scrapers.youtube.vpn_guard.require_vpn", lambda **kw: None)
-    for _ in range(3):
-        with pytest.raises((httpx.ConnectError, httpx.ConnectTimeout)):
-            run(sh.async_get_with_vpn_bypass(None, "https://www.slow.gov/"))
-    assert retries == ["https://www.slow.gov/"], "one home-line retry, then the host is skipped"
+    monkeypatch.setattr(dh, "async_get_with_vpn_bypass", get)
+    with pytest.raises(httpx.ConnectTimeout):
+        run(dh.async_get_town_site(None, "https://www.mixed.gov/"))
+    assert not dh.host_is_dead("https://www.mixed.gov/") and net.checks == 0
 
 
 # -- 3. no search engine ----------------------------------------------------------------------------------------
@@ -184,7 +309,8 @@ def test_search_engine_urls_are_recognised(url):
 
 
 @pytest.mark.parametrize(
-    "url", ["https://www.cityofmidway.gov/search?q=x", "https://search.example.gov/?q=x", "https://ask.example.us/"]
+    "url", ["https://www.cityofmidway.gov/search?q=x", "https://search.example.gov/?q=x", "https://ask.example.us/",
+     "https://sites.google.com/view/town", "https://docs.google.com/document/d/x", "https://drive.google.com/x"]
 )
 def test_a_towns_own_search_is_not_a_search_engine(url):
     assert not sh.is_search_engine_url(url)
@@ -209,9 +335,8 @@ def test_discovery_never_requests_a_search_engine(monkeypatch):
 
     async def fake_playwright(self, url):
         requested.append(url)
-        return None
 
-    monkeypatch.setattr(ycd, "async_get_with_vpn_bypass", fake_get)
+    monkeypatch.setattr(ycd, "async_get_town_site", fake_get)
     monkeypatch.setattr(YouTubeChannelDiscovery, "_fetch_search_html_via_playwright", fake_playwright)
     d = YouTubeChannelDiscovery()
     channels, status = run(d.scrape_website_with_status("https://www.historicmidway.com"))
@@ -231,7 +356,7 @@ def test_playwright_refuses_a_search_engine_page(monkeypatch):
 
 def test_no_discovery_source_builds_a_search_engine_url():
     root = Path(ycd.__file__).resolve().parents[1]  # packages/scrapers/src/scrapers
-    pattern = re.compile(r"(google\.[a-z.]+/search|bing\.com/search|duckduckgo\.com|search\.yahoo\.com)", re.I)
+    pattern = re.compile(r"(google\.[a-z.]+/search|bing\.com/search|duckduckgo\.com|search\.yahoo\.com)", re.IGNORECASE)
     allowed = {"scrape_http.py"}  # holds the block list itself
     offenders = []
     for path in root.rglob("*.py"):
@@ -251,12 +376,10 @@ def test_no_guessed_search_urls_when_the_homepage_did_not_load(monkeypatch):
         requested.append(url)
         raise httpx.ConnectTimeout("t")
 
-    monkeypatch.setattr(ycd, "async_get_with_vpn_bypass", fake_get)
-    monkeypatch.setattr(sh, "_dead_hosts", sh._dead_hosts)
+    monkeypatch.setattr(ycd, "async_get_town_site", fake_get)
 
     async def no_pw(self, url):
         requested.append("PW " + url)
-        return None
 
     monkeypatch.setattr(YouTubeChannelDiscovery, "_fetch_search_html_via_playwright", no_pw)
     d = YouTubeChannelDiscovery()
@@ -277,10 +400,31 @@ def test_guessed_search_urls_are_tried_once_not_per_query(monkeypatch):
     async def no_pw(self, url):
         return None
 
-    monkeypatch.setattr(ycd, "async_get_with_vpn_bypass", fake_get)
+    monkeypatch.setattr(ycd, "async_get_town_site", fake_get)
     monkeypatch.setattr(YouTubeChannelDiscovery, "_fetch_search_html_via_playwright", no_pw)
     d = YouTubeChannelDiscovery()
     run(d.scrape_website_with_status("https://www.town.gov"))
     guessed = [u for u in requested if "/search" in u or "/?s=" in u]
     assert guessed, "guessed URLs are tried once on a host whose homepage loaded"
     assert len(guessed) == len(set(guessed)) and all("youtube+meeting" in u for u in guessed)
+
+
+def test_site_search_stops_on_the_first_403_or_429(monkeypatch):
+    requested: list[str] = []
+
+    async def fake_get(client, url, **kw):
+        requested.append(url)
+        if url.rstrip("/") == "https://www.casselberry.org":
+            return FakeResponse(200, text="<html><body>hello</body></html>")
+        return FakeResponse(429, text="slow down")
+
+    async def no_pw(self, url):
+        requested.append("PW " + url)
+
+    monkeypatch.setattr(ycd, "async_get_town_site", fake_get)
+    monkeypatch.setattr(YouTubeChannelDiscovery, "_fetch_search_html_via_playwright", no_pw)
+    d = YouTubeChannelDiscovery()
+    channels, _ = run(d.scrape_website_with_status("https://www.casselberry.org"))
+    assert channels == []
+    after_home = requested[1:]
+    assert len(after_home) == 1, f"one blocked request, then stop: {after_home}"

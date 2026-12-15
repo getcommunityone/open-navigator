@@ -1,11 +1,7 @@
 """
-Search for YouTube channels on jurisdiction websites using DuckDuckGo Instant Answer API.
+Find YouTube channels linked from a jurisdiction's own website by crawling its pages.
 
-DuckDuckGo's free API works better than Google for this use case:
-- No JavaScript rendering required
-- Not aggressively blocked
-- Returns structured results quickly
-- Supports site: queries for finding channels linked from the jurisdiction's website
+No search engine is requested (#3689): the site's own pages are the only source.
 """
 
 from __future__ import annotations

@@ -27,10 +27,11 @@ from scrapers.discovery.browser_block import (
 import os
 
 from scrapers.discovery.channel_government_mismatch import title_names_other_government
+from scrapers.discovery.dead_hosts import async_get_town_site, host_is_dead
 from scrapers.discovery.scrape_http import (
     async_get_with_vpn_bypass,
-    host_is_dead,
     is_search_engine_url,
+    retry_after_seconds,
     make_scrape_async_client,
 )
 from scrapers.youtube.vpn_guard import VpnRequiredError, exit_if_vpn_off, require_vpn_for_url
@@ -843,7 +844,7 @@ class YouTubeChannelDiscovery:
         **not** retried through the browser (issue #443): the caller moves on.
         """
         try:
-            response = await async_get_with_vpn_bypass(self.client, url)
+            response = await async_get_town_site(self.client, url)
             blk = _response_block(response)
             if blk:
                 logger.info(f"YouTube scrape: {url} is blocked ({blk}); skipping")
@@ -955,10 +956,11 @@ class YouTubeChannelDiscovery:
                 attempted_search_urls.append(search_url)
                 http_attempts += 1
                 try:
-                    search_resp = await async_get_with_vpn_bypass(self.client, search_url)
+                    search_resp = await async_get_town_site(self.client, search_url)
                     if _response_block(search_resp):
-                        # Never retried through the browser below (issue #443).
-                        blocked_search_urls.add(search_url)
+                        # A 403 or 429 means stop for this host: no more search URLs, no browser (#443, #3689).
+                        logger.info("YouTube scrape: {} is blocked; stopping site search on this host", search_url)
+                        return channels, home_status
                     elif search_resp.status_code == 200:
                         add_channels(
                             self._extract_youtube_links_from_html(
@@ -1204,8 +1206,12 @@ class YouTubeChannelDiscovery:
         """
         url = f"{YOUTUBE_API_BASE}/{endpoint}"
         if endpoint == "search" and self.api_search_stopped:
-            self.api_calls_skipped += 1
-            return None
+            if self.key_pool.current() is None:
+                self.api_calls_skipped += 1  # quiet skip: the one loud line was already logged
+                return None
+            self.api_search_stopped = False  # a key is back after the midnight Pacific reset
+            logger.info("YouTube API search resumes: a key is out of quota no longer")
+        waited_on: set[str] = set()
         while True:
             key = self.key_pool.current()
             if not key:
@@ -1215,23 +1221,32 @@ class YouTubeChannelDiscovery:
                     self._stop_api_search(f"every key is out of quota ({what})")
                 return None
             response = await async_get_with_vpn_bypass(self.client, url, params={**params, "key": key})
-            if getattr(response, "status_code", None) == 429 and endpoint == "search":
-                self._stop_api_search(f"HTTP 429 ({what})")
-                return None
             try:
                 data = response.json()
             except Exception:  # noqa: BLE001 - an HTML error page: report it, don't parse it
                 data = None
+            if getattr(response, "status_code", None) == 429 and not is_quota_error(data):
+                # A short rate limit: wait once as the API asks and retry the same key; a second 429 sets
+                # the key aside for the day and the next key is tried (#3689).
+                name = self.key_pool.label(key)
+                if name not in waited_on:
+                    waited_on.add(name)
+                    await asyncio.sleep(min(retry_after_seconds(response, 0), 30.0))
+                    continue
+                self.key_pool.mark_exhausted(key, f"{endpoint} HTTP 429 for {what}")
+                continue
             if is_quota_error(data) or (data is None and is_quota_error(response)):
                 self.key_pool.mark_exhausted(key, f"{endpoint} for {what}")
                 continue
             if not isinstance(data, dict):
+                self.api_calls_skipped += 1  # a failed call is never "searched, found nothing"
                 logger.error(
                     "YouTube API {} for {} answered HTTP {} with no JSON",
                     endpoint, what, getattr(response, "status_code", "?"),
                 )
                 return None
             if data.get("error"):
+                self.api_calls_skipped += 1
                 logger.error(
                     "YouTube API {} failed on {} for {}: {}",
                     endpoint, self.key_pool.label(key), what, api_error_summary(data),
@@ -1240,12 +1255,16 @@ class YouTubeChannelDiscovery:
             return data
 
     def _stop_api_search(self, reason: str) -> None:
-        """Skip every later YouTube API search this run; the warning is logged once (#3689)."""
-        self.api_calls_skipped += 1
+        """Skip YouTube API searches until a key comes back; the warning is logged once per stop (#3689)."""
         if self.api_search_stopped:
             return
         self.api_search_stopped = True
-        logger.warning("YouTube API search stopped for the rest of this run: {}", reason)
+        reset = self.key_pool.reset_time()
+        logger.warning(
+            "YouTube API search stopped until {}: {}",
+            reset.isoformat(timespec="minutes") if reset else "a key is back",
+            reason,
+        )
 
     async def _channel_stats(self, channel_ids: List[str], what: str) -> Dict[str, Dict[str, Any]]:
         """``channels.list`` for up to 50 ids in one call (1 unit), keyed by channel id."""
@@ -1313,6 +1332,7 @@ class YouTubeChannelDiscovery:
         except VpnRequiredError:
             raise
         except Exception as e:
+            self.api_calls_skipped += 1  # a failed search is not "searched, found nothing"
             logger.warning(f"YouTube API search failed: {e}")
 
         return channels
@@ -1377,6 +1397,7 @@ class YouTubeChannelDiscovery:
         except VpnRequiredError:
             raise
         except Exception as e:
+            self.api_calls_skipped += 1
             logger.warning(f"YouTube domain search failed for {host}: {e}")
 
         return channels
