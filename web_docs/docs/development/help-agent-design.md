@@ -46,7 +46,9 @@ Real places that help, near the person.
 
 Output: `{available, items[], note, version}`. Each item carries `name`, `kind`, `url`, `phone` (official only),
 `address` (organizations only; null when the location is withheld), `source`, `source_url`, `as_of` and
-`distance_miles` (nullable).
+`distance_miles` (nullable). Since version 1.1.0 (#2319) each item also carries `faith_based` (true, or null when
+unknown; never false), `faith_affiliation` (the named network, e.g. Catholic Charities) and `faith_label`, the neutral
+text shown next to the name ("Faith-based (Catholic Charities)"). Items are never ordered or filtered by it.
 
 | Need | Source behind it | Status |
 |---|---|---|

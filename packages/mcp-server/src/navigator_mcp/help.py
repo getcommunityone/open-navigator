@@ -18,7 +18,7 @@ from navigator_mcp.actions import directions_url
 from navigator_mcp.api import APIError
 from navigator_mcp.scripts import know_before_you_go
 
-FIND_HELP_VERSION = "1.0.0"
+FIND_HELP_VERSION = "1.1.0"
 
 # need -> the service tag in homeless_resource.service_tags
 NEED_TAGS: dict[str, str] = {
@@ -82,10 +82,24 @@ def _hotlines(need: str) -> list[dict[str, Any]]:
     return [LINE_988, LINE_CRISIS_TEXT, LINE_211] if need in CRISIS_NEEDS else [LINE_211]
 
 
+def faith_label(is_faith_based: Any, affiliation: Any) -> str | None:
+    """The neutral label shown next to a faith-based provider's name (#2319): "Faith-based (Catholic Charities)".
+
+    None when the flag isn't true (unknown is not "secular", and nothing is said). Describes the organization only.
+    """
+    if is_faith_based is not True:
+        return None
+    return f"Faith-based ({affiliation})" if affiliation else "Faith-based"
+
+
 def _item(row: dict[str, Any]) -> dict[str, Any]:
     withheld = bool(row.get("location_withheld"))
     return {
         "name": row.get("name"),
+        # #2319: the organization's faith-based flag (true, or null when unknown) and named network; never a ranking.
+        "faith_based": True if row.get("is_faith_based") is True else None,
+        "faith_affiliation": row.get("faith_affiliation") if row.get("is_faith_based") is True else None,
+        "faith_label": faith_label(row.get("is_faith_based"), row.get("faith_affiliation")),
         "kind": row.get("resource_type"),
         "url": row.get("website_url"),
         "phone": row.get("phone"),

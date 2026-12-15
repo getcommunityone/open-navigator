@@ -120,6 +120,37 @@ or to ask at the main entrance or information desk when there is none.
 
 Hospitals aren't in this table yet. A building's own floor maps are a follow-up (#2581).
 
+## Faith-based providers (#2319)
+
+Churches and other faith-based organizations run many shelters, food pantries, clinics and recovery programs. They are
+listed like any other provider, and the site and the `find_help` MCP tool show a neutral label next to the name:
+"Faith-based (Catholic Charities)", or just "Faith-based" when no network is named. Nothing is ranked, coloured or
+filtered by it, and we make no claim about who a provider serves unless its source says so.
+
+Three columns on `homeless_resource` carry it:
+
+| Column | Meaning |
+|---|---|
+| `is_faith_based` | `true` when a rule matches the organization's name; `null` when unknown. Never `false`: a name that matches nothing tells us nothing. |
+| `faith_affiliation` | The named network the name matched (Catholic Charities, The Salvation Army, Society of St. Vincent de Paul, Jewish Family Services ...); `null` when none is named. |
+| `faith_basis` | How we know. Today always `name_match`. `source_category`, `irs_church_or_religious` and `owner_reviewed` are reserved for a source's own category, the IRS church or religious code, and a reviewed list. |
+
+The rules are the seed `faith_based_org_rule` (macro `faith_based_flag`), one row per rule:
+
+- **network**: a named network, which sets the affiliation (`\mcatholic charities\M`).
+- **word**: an unambiguous word (church, parish, ministries, synagogue, mosque or masjid, Catholic, diocese,
+  gospel), with no affiliation.
+- **exclude**: cut out of the name before matching, to drop false positives: a street ("Church St", "Church Road"),
+  a place ("Falls Church", "Churchill County"), and "parish" in Louisiana, where a parish is a county.
+
+Ambiguous words such as "mission", "temple", "grace" or "faith" are not rules: "Mission St" and "Mission Viejo" are
+places, so a name like that stays `null` until it is reviewed. The dbt test
+`tests/assert_faith_based_org_rule_cases.sql` checks known positives and known false positives; add a case there with
+every new rule.
+
+This flags organizations, which are public. It never infers or tags any person's religion (AGENTS.md, "Privacy and
+data ethics").
+
 ## API
 
 `GET /api/homeless-resources` serves `public.homeless_resource` (#2289). It's the lookup the help agent (#2294)
@@ -133,7 +164,8 @@ uses. Give exactly one place:
 | `tag` | Narrows to a service: `shelter`, `food_pantry`, `women`, `pets_allowed`, `health_care`, `benefits_help` and the other `service_tags`. Repeat it to require several. |
 | `limit` | At most 200 (default 50) |
 
-Each item has `where_inside` (above). A served copy built before #2581 lacks the column; the API then returns it as null.
+Each item has `where_inside` (above), and `is_faith_based` and `faith_affiliation` (#2319, above). A served copy
+built before a column (#2581, #2319) lacks it; the API then returns it as null.
 
 Each item gives its `source`, `source_url` and the `attribution` to show with it.
 
