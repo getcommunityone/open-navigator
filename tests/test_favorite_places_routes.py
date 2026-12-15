@@ -203,3 +203,26 @@ def test_a_place_is_required(session):
     assert _call(app, "POST", "/api/me/places", json={}).status_code == 422
     assert _call(app, "POST", "/api/me/places", json={"city": "Tuscaloosa"}).status_code == 422
     assert _call(app, "POST", "/api/me/places", json={"state_code": "Alabama", "city": "X"}).status_code == 422
+
+
+def test_a_place_followed_at_another_level_becomes_the_favorite(session):
+    session.add(UserLocation(user_id=1, name="Place 0", shared_level="county", jurisdiction_id=JURISDICTIONS[0][0]))
+    session.commit()
+    app = _app(session)
+    assert _save(app, JURISDICTIONS[0][0]).status_code == 201
+    session.expire_all()
+    rows = session.query(UserLocation).filter(UserLocation.user_id == 1).all()
+    assert [(r.jurisdiction_id, r.shared_level) for r in rows] == [(JURISDICTIONS[0][0], "city")]
+
+
+def test_unknown_place_is_404_even_at_the_limit(session):
+    app = _app(session)
+    for jid, *_ in JURISDICTIONS[:MAX_FAVORITE_PLACES]:
+        _save(app, jid)
+    assert _save(app, "nowhere__0000000").status_code == 404
+
+
+def test_the_plain_name_is_stored_not_the_display_name(session):
+    app = _app(session)
+    r = _call(app, "POST", "/api/me/places", json={"jurisdiction_id": "tuscaloosa_county__01125"})
+    assert r.json()["name"] == "Tuscaloosa"

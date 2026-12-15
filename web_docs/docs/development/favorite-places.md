@@ -41,8 +41,12 @@ Code: `api/routes/favorite_places.py`, `web_app/src/lib/favoritePlaces.ts`,
 ## Storage and privacy
 
 - A favorite is a `user_locations` row with `shared_level = 'city'` and a `jurisdiction_id`, so the feed
-  (`/api/feed/config`, `/feed-setup`) follows the same places. The limit, `MAX_FAVORITE_PLACES = 10`, is enforced in
-  the API.
+  (`/api/feed/config`, `/feed-setup`) follows the same places. Each place has one row per user, so saving a place the
+  reader already follows at another level (a county) turns that row into the favorite. The limit,
+  `MAX_FAVORITE_PLACES = 10`, is enforced in the API. It's checked before the insert, not under a lock, so two saves
+  sent at the same moment at 9 places could both land. A double click on the same place answers 200 the second time.
+- `name` is the jurisdiction's own name (`jurisdictions.name`, "Tuscaloosa"), the same form the header keeps for a
+  city, so picking a saved place rescopes to it and the header's Save button knows the place is saved.
 - The unique index `uq_user_locations_user_jurisdiction (user_id, jurisdiction_id)` is created with the table on a new
   database. On a database whose `user_locations` table already exists, the API's duplicate check does the same job. The
   owner can add the index there once no user has the same place twice. The feed's full-replace save drops a repeated

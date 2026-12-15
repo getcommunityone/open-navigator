@@ -30,6 +30,7 @@ from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel, field_validator, model_validator
 from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from api.auth import require_auth
@@ -91,7 +92,7 @@ def lookup_jurisdiction(db: Session, jurisdiction_id: str) -> dict | None:
     row = (
         db.execute(
             text(
-                "select jurisdiction_id, coalesce(display_name, name) as name, state_code, state_name "
+                "select jurisdiction_id, name, state_code, state_name "
                 "from jurisdictions where jurisdiction_id = :jid limit 1"
             ),
             {"jid": jurisdiction_id},
@@ -160,8 +161,10 @@ def add_place(body: FavoritePlaceIn, user: User = Depends(require_auth), db: Ses
     """Save a place. Saving one already saved is a no-op (200); an 11th is refused (422), never dropped."""
     with tracer.start_as_current_span("favorite_places.add") as span:
         jid = body.jurisdiction_id or resolve_city(db, body.state_code or "", body.city or "")
-        if jid is None:
+        jur = lookup_jurisdiction(db, jid) if jid else None
+        if jur is None:
             raise HTTPException(status_code=404, detail="Unknown place.")
+        jid = jur["jurisdiction_id"]
         existing = _favorites_query(db, user.user_id).filter(UserLocation.jurisdiction_id == jid).first()
         if existing is not None:
             span.set_attribute("favorites.duplicate", True)
@@ -172,23 +175,36 @@ def add_place(body: FavoritePlaceIn, user: User = Depends(require_auth), db: Ses
         if count >= MAX_FAVORITE_PLACES:
             raise HTTPException(status_code=422, detail=LIMIT_MESSAGE)
 
-        jur = lookup_jurisdiction(db, jid)
-        if jur is None:
-            raise HTTPException(status_code=404, detail="Unknown place.")
-
-        loc = UserLocation(
-            user_id=user.user_id,
-            name=jur["name"],
-            shared_level=FAVORITE_LEVEL,
-            # The first place a reader saves leads their feed only when they follow nothing else yet.
-            is_primary=db.query(UserLocation).filter(UserLocation.user_id == user.user_id).count() == 0,
-            state_code=jur.get("state_code"),
-            state=jur.get("state_name"),
-            jurisdiction_id=jur["jurisdiction_id"],
+        # The reader may already follow this place in the feed at another level (county, state): one row per place
+        # (uq_user_locations_user_jurisdiction), so saving it makes that row a favorite instead of adding a second one.
+        loc = (
+            db.query(UserLocation)
+            .filter(UserLocation.user_id == user.user_id, UserLocation.jurisdiction_id == jid)
+            .first()
         )
-        try:
+        if loc is not None:
+            loc.shared_level = FAVORITE_LEVEL
+        else:
+            loc = UserLocation(
+                user_id=user.user_id,
+                name=jur["name"],
+                shared_level=FAVORITE_LEVEL,
+                # The first place a reader saves leads their feed only when they follow nothing else yet.
+                is_primary=db.query(UserLocation).filter(UserLocation.user_id == user.user_id).count() == 0,
+                state_code=jur.get("state_code"),
+                state=jur.get("state_name"),
+                jurisdiction_id=jid,
+            )
             db.add(loc)
+        try:
             db.commit()
+        except IntegrityError:
+            # A second request for the same place (a double click) won the race: answer as a repeat save.
+            db.rollback()
+            again = _favorites_query(db, user.user_id).filter(UserLocation.jurisdiction_id == jid).first()
+            if again is not None:
+                return _json(_out(again), status.HTTP_200_OK)
+            raise HTTPException(status_code=500, detail="Failed to save the place") from None
         except Exception as exc:  # roll back, surface a clean 500
             db.rollback()
             span.record_exception(exc)
