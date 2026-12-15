@@ -151,6 +151,18 @@ every new rule.
 This flags organizations, which are public. It never infers or tags any person's religion (AGENTS.md, "Privacy and
 data ethics").
 
+## Health centers near a ZIP code (#2375)
+
+`GET /api/health-centers/nearby?zip=&limit=&radius_miles=` (`api/routes/health_centers_nearby.py`) returns the nearest
+listings tagged `health_care`, nearest first, in the same shape as `/api/homeless-resources` with `distance_miles`
+(defaults: 10 results within 25 miles). The search point is the ZIP's centroid from `public.zip_centroid` (one row per
+Census ZCTA, PK `zip`, from the Census gazetteer, public domain). A ZIP is an area, not the reader's location, and it is
+used for that query only: it is not stored, logged or put on a trace span.
+
+- A ZIP the gazetteer doesn't list: no results and a note. We never search around a guessed point.
+- Until `zip_centroid` is published the route answers `available: false`. The `load_` loader for the gazetteer and the
+  dbt model come next on #2375, then the "Book a health appointment" action at the end of health stories.
+
 ## API
 
 `GET /api/homeless-resources` serves `public.homeless_resource` (#2289). It's the lookup the help agent (#2294)
