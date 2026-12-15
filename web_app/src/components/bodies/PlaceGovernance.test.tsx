@@ -41,4 +41,11 @@ describe('community pages say who governs them (#2762)', () => {
   it('a town or township reads as such behind the ⓘ', () => {
     expect(governedBy({ ...community, governing_basis: 'town_or_township', governing_name: 'Hempstead' })!.how).toContain('the town or township')
   })
+
+  it('says a county with no government is governed by the city with the same area (#2763)', () => {
+    const g = governedBy({ ...community, jurisdiction_name: 'Manassas', governing_basis: 'same_area_city', governing_name: 'Manassas city' })!
+    expect(g.headline).toBe('Manassas is governed by Manassas city.')
+    expect(g.how).toContain('same area')
+    expect(g.how).not.toContain('the county that holds')
+  })
 })

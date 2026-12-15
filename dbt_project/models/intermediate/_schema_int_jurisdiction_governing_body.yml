@@ -9,7 +9,9 @@ models:
       balance place, pointing to that place (consolidated_city, #2777). The balance place itself
       (Nashville, Louisville) gets no row: it is the government's home. A place goes to the
       active town or township holding at least half its area, else to the active county holding
-      most of it; a county subdivision goes to its county. Built from Census 1:500k boundaries
+      most of it; a county subdivision goes to its county; a county with no government goes to the
+      active city or town with the same area (same_area_city), else has basis none (#2763). Built from
+      Census 1:500k boundaries
       (stg_census_boundary). Feeds jurisdictions.governing_jurisdiction_id. Rule:
       web_docs/docs/development/community-governing-body.md.
     columns:
@@ -24,19 +26,23 @@ models:
                 field: jurisdiction_id
       - name: governing_jurisdiction_id
         description: >
-          The town, township or county that governs it. Null only where neither exists (Alaska's
-          unorganized borough).
+          The town, township, county or same-area city that governs it. Null where none exists (Alaska's
+          unorganized borough, and counties governed by their towns and the state: basis none).
         tests:
           - relationships:
               arguments:
                 to: ref('int_jurisdictions')
                 field: jurisdiction_id
       - name: governing_basis
-        description: "town_or_township, county, or consolidated_city (a consolidated county pointing to its balance place, #2777); null when governing_jurisdiction_id is null."
+        description: >
+          town_or_township, county, consolidated_city (a consolidated county pointing to its balance place, #2777),
+          same_area_city (a county with no government pointing to the city or town with the same area, #2763), or
+          none (a county with no government and no same-area city: governed by its towns and the state, #2763).
+          Otherwise null when governing_jurisdiction_id is null.
         tests:
           - accepted_values:
               arguments:
-                values: ['town_or_township', 'county', 'consolidated_city']
+                values: ['town_or_township', 'county', 'consolidated_city', 'same_area_city', 'none']
       - name: county_jurisdiction_id
         description: "The active county holding most of its area, whichever body governs. Null where there is none."
         tests:

@@ -47,7 +47,7 @@ export interface JurisdictionBodies {
   state: string | null
   /** #2762: the town, township or county that governs a place with no government of its own; null for a government. */
   governing_jurisdiction_id?: string | null
-  governing_basis?: 'town_or_township' | 'county' | 'consolidated_city' | string | null
+  governing_basis?: 'town_or_township' | 'county' | 'consolidated_city' | 'same_area_city' | 'none' | string | null
   governing_name?: string | null
   bodies: GoverningBody[]
 }
@@ -67,6 +67,19 @@ export function governedBy(
       lead: `${data.jurisdiction_name} is governed by `,
       headline: `${data.jurisdiction_name} is governed by ${name}.`,
       how: `${data.jurisdiction_name} and ${name} are one merged city-county government. Its meetings are filed under ${name}.`,
+      governingId: id,
+      governingName: name,
+    }
+  }
+  if (data.governing_basis === 'same_area_city') {
+    // #2763: a county with no government of its own whose area is one city or town (Virginia's independent cities,
+    // Nantucket County).
+    return {
+      lead: `${data.jurisdiction_name} is governed by `,
+      headline: `${data.jurisdiction_name} is governed by ${name}.`,
+      how:
+        `The Census Bureau lists ${data.jurisdiction_name} as a county with no government of its own. ` +
+        `It covers the same area as ${name}, which governs it, so its meetings are filed under ${name}.`,
       governingId: id,
       governingName: name,
     }
