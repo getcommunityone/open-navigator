@@ -11,9 +11,10 @@ source recording. A fact the run did not record is left out, never filled in. Th
 machine-generated and should be checked against the recording, and says so when the meeting had several analyses and this
 one was chosen (see [analysis model preference](./analysis-model-preference.md)).
 
-On the meeting page the facts come from `GET /api/meeting/{event_meeting_id}` (`provenance`). It uses the same
-`build_provenance` lookup by `analysis_id` (= the meeting's `event_meeting_id`). If the lookup fails, the meeting page
-still loads, without the footer.
+On the meeting page the facts come from `GET /api/meeting/{event_meeting_id}` (`provenance`). The meeting's
+`event_meeting_id` is not the bronze analysis id ([Stable meeting ids](./event-meeting-stable-ids.md)), so the
+lookup is `event_analysis_provenance.video_id` for that meeting's video, preferred analysis first. If the lookup
+fails, the meeting page still loads, without the footer.
 
 ## Where each fact comes from
 

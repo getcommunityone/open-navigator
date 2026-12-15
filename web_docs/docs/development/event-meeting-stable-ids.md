@@ -38,9 +38,11 @@ dropped 2,232 served meetings and cascaded into about 30 tables that depend on t
   primary key is `analysis_source_id`. The children take `analysis_id` from it and never copy a bronze id.
 - Rows from before 2026-12-08 keep their old ids. They are consistent with their own child rows.
 
-## Not covered yet
+## Readers
 
-Other models still assume `event_meeting_id` equals the bronze analysis id, for example `public_comment`,
-`meeting_browse`, `job_claim`, `data_center_decision`, `data_center_meeting_position`, `decision_company_mention`,
-`mdm_bridge_event_analysis`, and the API's meeting provenance lookup ([Analysis provenance](analysis-provenance.md)).
-They are tracked in [#2695](https://github.com/getcommunityone/open-navigator/issues/2695).
+`public_comment`, `meeting_browse`, `job_claim`, `stg_job_claim_ai`, `data_center_decision`,
+`data_center_meeting_position`, and `decision_company_mention` take the meeting from
+`int_event_meeting_key` (bronze analysis id → video → `event_meeting_id`). `mdm_bridge_event_analysis`
+joins the meeting to the master event on `video_id`. Meeting provenance
+(`GET /api/meeting/{event_meeting_id}`) loads `event_analysis_provenance` for that video, preferred
+analysis first ([#2695](https://github.com/getcommunityone/open-navigator/issues/2695)).

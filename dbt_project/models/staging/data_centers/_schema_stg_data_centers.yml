@@ -15,7 +15,7 @@ models:
       - name: job_claim_id
         description: "md5(analysis id | start_seconds | phase | quote)."
       - name: event_meeting_id
-        description: "The analysis id (bronze_events_analysis_ai.id) = event_meeting.event_meeting_id."
+        description: "The served meeting (int_event_meeting_key: bronze analysis id → video → event_meeting_id). Null when that analysis video has no meeting. Not the bronze analysis id (#2695)."
         tests:
           - relationships:
               to: ref('event_meeting')
@@ -153,3 +153,27 @@ models:
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [data_center_site_id, structure_uuid]
+
+unit_tests:
+  # #2695: event_meeting_id is the meeting the analysis video names. An analysis with
+  # no meeting stays null. The claim id still hashes the bronze analysis id.
+  - name: stg_job_claim_meeting_comes_from_the_key
+    model: stg_job_claim_ai
+    given:
+      - input: source('bronze', 'bronze_events_analysis_ai')
+        format: sql
+        rows: |
+          select 9000::integer as id, 'gemini'::text as ai_model, '2026-06-01 00:00:00+00'::timestamptz as created_at,
+                 '{"job_claims":[{"phase":"construction","quote":"two hundred jobs","start_seconds":"12"}]}'::jsonb as structured_analysis
+          union all
+          select 8000, 'gemini', '2026-06-01 00:00:00+00'::timestamptz,
+                 '{"job_claims":[{"phase":"operations","quote":"fifty jobs","start_seconds":"3"}]}'::jsonb
+      - input: ref('int_event_meeting_key')
+        format: sql
+        rows: |
+          select 9000::integer as analysis_source_id, 'goodvid'::text as video_id, 50::integer as event_meeting_id
+    expect:
+      rows:
+        - {event_meeting_id: 50, quote: 'two hundred jobs', phase: construction}
+        - {event_meeting_id: null, quote: 'fifty jobs', phase: operations}
+

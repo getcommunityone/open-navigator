@@ -181,12 +181,16 @@ text_rows as (
 ),
 
 -- ── #525: the decision's own meeting ───────────────────────────────────────────────
--- A decision's meeting is its analysis (event_meeting_id = event_decision.analysis_id);
--- the recording is event_meeting.video_id.
+-- event_decision.analysis_id is the stable meeting id (#2691). The bronze analysis
+-- that holds the discussion window is the preferred one for that meeting's video (#2695).
 decision_meetings as (
-    select d.event_decision_id, d.state_code, d.analysis_id, d.decision_id, m.video_id
+    select d.event_decision_id, d.state_code, k.analysis_source_id, d.decision_id, m.video_id
     from decisions as d
     inner join {{ ref('event_meeting') }} as m on m.event_meeting_id = d.analysis_id
+    inner join {{ ref('int_event_meeting_key') }} as k
+        on k.event_meeting_id = m.event_meeting_id
+    inner join {{ ref('int_preferred_event_analysis') }} as p
+        on p.analysis_id = k.analysis_source_id
     where nullif(btrim(m.video_id), '') is not null
 ),
 
@@ -203,7 +207,7 @@ anchor_raw as (
         case when jsonb_typeof(a.structured_analysis -> 'decisions') = 'array'
              then a.structured_analysis -> 'decisions' else '[]'::jsonb end
     ) as x(decision)
-    where a.id in (select analysis_id from decision_meetings)
+    where a.id in (select analysis_source_id from decision_meetings)
 ),
 
 -- A decision_id can repeat inside one analysis. Each bound is then taken across all of
@@ -242,7 +246,7 @@ decision_passages as (
         p.body
     from decision_meetings as dm
     inner join passages as p on p.video_id = dm.video_id
-    left join windows as w on w.analysis_id = dm.analysis_id and w.decision_id = dm.decision_id
+    left join windows as w on w.analysis_id = dm.analysis_source_id and w.decision_id = dm.decision_id
     where w.window_start is null
        or (p.start_seconds is not null
            and p.passage_index * 180 <= w.window_end
