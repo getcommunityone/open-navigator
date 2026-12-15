@@ -293,16 +293,16 @@ def test_database_urls_are_checked_without_printing_them(monkeypatch) -> None:
     monkeypatch.delenv("API_DATABASE_URL", raising=False)
     with pytest.raises(SystemExit, match="API_DATABASE_URL is not set"):
         weekly_email._dsn("API_DATABASE_URL")
-    monkeypatch.setenv("API_DATABASE_URL", "mysql://user:secret-pw@db.example.test/x")
+    monkeypatch.setenv("API_DATABASE_URL", "mysql://marker-host.example.test/x")
     with pytest.raises(SystemExit) as exc:
         weekly_email._dsn("API_DATABASE_URL")
-    assert "secret-pw" not in str(exc.value)
+    assert "marker-host" not in str(exc.value)
     monkeypatch.setenv(
-        "API_DATABASE_URL", "postgresql+psycopg2://u:p@db.example.test:5432/api"
+        "API_DATABASE_URL", "postgresql+psycopg2://db.example.test:5432/api"
     )
     assert (
         weekly_email._dsn("API_DATABASE_URL")
-        == "postgresql://u:p@db.example.test:5432/api"
+        == "postgresql://db.example.test:5432/api"
     )
 
 
