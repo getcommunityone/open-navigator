@@ -154,7 +154,7 @@ set -a && source .env && set +a
 make azure-plan        # from repo root, or: terraform plan
 ```
 
-A clean plan listing the `opennav-*` subscriptions means everything is wired. Then `make azure-apply` (or merge the PR — CI applies on `main`).
+A clean plan listing the `opennav-*` subscriptions means everything is wired. Then the owner runs `make azure-apply`. Merging a PR never applies anything ([#3699](https://github.com/getcommunityone/open-navigator/issues/3699)).
 
 ## Reference
 
