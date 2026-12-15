@@ -5,7 +5,7 @@ title: "fix(web_app): say 'agendas or minutes on file' not '0 meetings' on place
 author: jcbowyer
 reviewed_at: 2026-12-15
 reviewer: github-actions
-head_sha: 30f7a98de294dc1add5696ef3c139ec3fa1f75ae
+head_sha: ce7bd7413ecaa62abcddbf5b4c9f219f1450d7b8
 verdict: approve
 ---
 
@@ -18,12 +18,14 @@ Automated review (#648) for PR #3615 on `fix/3558-meeting-documents-wording`. He
 
 ## Scope of Change
 
+- `pull_requests/pr-3615-review.md`
 - `web_app/src/pages/MeetingDocuments.test.ts`
 - `web_app/src/pages/MeetingDocuments.tsx`
+- `web_app/src/pages/meetingDocumentsSummary.ts`
 
 ## CI Status
 
-See the PR checks on `30f7a98de294`.
+See the PR checks on `ce7bd7413eca`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
