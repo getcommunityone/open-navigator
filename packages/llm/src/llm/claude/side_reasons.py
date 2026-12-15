@@ -387,7 +387,10 @@ def check_answer(
         if data.get("speaker_check") in SPEAKER_CHECKS
         else "unclear"
     )
-    cause, moral = frame_text(data.get("cause")), frame_text(data.get("moral_evaluation"))
+    cause, moral = (
+        frame_text(data.get("cause")),
+        frame_text(data.get("moral_evaluation")),
+    )
     main = kept[0]
     if (cause or moral) and not (
         main["kind"] in ("reason", "other") and main["evidence_quote"]

@@ -138,7 +138,7 @@ class _Conn:
                 )
             if self.no_card_columns:
                 raise asyncpg.exceptions.UndefinedColumnError(
-                    'column p.moral_evaluation does not exist'
+                    "column p.moral_evaluation does not exist"
                 )
             return self.reasons
         if sql is tqr._REASONS_SQL_V1:
@@ -799,10 +799,29 @@ def test_no_reasons_under_all_or_before_publish(get) -> None:
 # --- #3595: problem statement and For / Against cards -------------------------------------------------------------
 
 
-def _card(level: str, key: str, side: str, reason_key: str, speakers: int, card_id: str, **kw: Any) -> dict[str, Any]:
-    row = _reason(level, key, side, reason_key, speakers, **{k: v for k, v in kw.items() if k not in ("moral", "cause", "frame")})
-    row.update(topic_place_reason_id=card_id, moral_evaluation=kw.get("moral"), cause=kw.get("cause"),
-               everyday_frame=kw.get("frame"))
+def _card(
+    level: str,
+    key: str,
+    side: str,
+    reason_key: str,
+    speakers: int,
+    card_id: str,
+    **kw: Any,
+) -> dict[str, Any]:
+    row = _reason(
+        level,
+        key,
+        side,
+        reason_key,
+        speakers,
+        **{k: v for k, v in kw.items() if k not in ("moral", "cause", "frame")},
+    )
+    row.update(
+        topic_place_reason_id=card_id,
+        moral_evaluation=kw.get("moral"),
+        cause=kw.get("cause"),
+        everyday_frame=kw.get("frame"),
+    )
     return row  # fmt: skip
 
 
@@ -840,8 +859,13 @@ def test_cards_carry_moral_cause_frame_and_people(get) -> None:
     body = get(conn, "license-plate-readers", state="AL", question=q).json()
     assert body["problem_statement"].startswith("Police want to solve more crimes")
     against, for_ = body["reasons"]
-    assert against["moral_evaluation"] == "Tracking everyone who drives through town is wrong."
-    assert against["cause"] == "The cameras keep a record of everyone, not just suspects."
+    assert (
+        against["moral_evaluation"]
+        == "Tracking everyone who drives through town is wrong."
+    )
+    assert (
+        against["cause"] == "The cameras keep a record of everyone, not just suspects."
+    )
     assert against["everyday_frame"] == "Privacy, rights and the law"
     assert against["people_count"] == 5 and len(against["people"]) == 2
     assert against["people"][0] == {
@@ -868,7 +892,10 @@ def test_cards_fall_back_when_the_serving_copy_predates_them(get) -> None:
     body = get(old, question=q).json()
     assert body["problem_statement"] is None
     assert body["reasons"][0]["label"] == "Residents had no say"
-    assert body["reasons"][0]["moral_evaluation"] is None and body["reasons"][0]["people"] == []
+    assert (
+        body["reasons"][0]["moral_evaluation"] is None
+        and body["reasons"][0]["people"] == []
+    )
     assert any(c[0] is tqr._REASONS_SQL_V1 for c in old.calls)
     no_people = _Conn(
         sided=[{"proposition_slug": q, "sided": 1, "divided": 0}],
@@ -881,7 +908,9 @@ def test_cards_fall_back_when_the_serving_copy_predates_them(get) -> None:
     clear_ttl_cache()  # the same request again, on a new serving copy
     body = get(no_people, question=q).json()
     assert body["reasons"][0]["moral_evaluation"] == "They should ask us first."
-    assert body["reasons"][0]["people"] == [] and body["reasons"][0]["people_count"] == 3
+    assert (
+        body["reasons"][0]["people"] == [] and body["reasons"][0]["people_count"] == 3
+    )
 
 
 def test_people_are_capped_per_card() -> None:

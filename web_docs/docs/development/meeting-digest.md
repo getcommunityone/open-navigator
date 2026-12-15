@@ -19,7 +19,10 @@ returns:
    meeting is never paid for twice when the active topics grow (owner rule, "pay once", #3099);
 4. for each question of the 7 active topics (`pass2_question.csv`) that the meeting discusses, up to 2 FOR and 2 AGAINST
    statements, each with a verbatim quote, the speaker, the speaker's role and a reason from the one reason list, `question_reason.csv`
-   ([Side reasons](side-reasons.md), #3566).
+   ([Side reasons](side-reasons.md), #3566);
+5. (prompt file version 2, #3595) on each statement, the speaker's `cause` (what they say causes the problem, or what
+   the policy will cause) and `moral_evaluation` (their judgment, in their direction): steps 2 and 3 of a frame
+   ([Frame analysis](frame-analysis.md)), one short plain sentence each, empty when the speaker gave none.
 
 ## Why
 
@@ -37,6 +40,18 @@ map meetings whose resident sides are checked; this job covers the rest from tex
 Prices are the batch rates in `packages/llm/src/llm/usage/prices.yaml` for `claude-haiku-5-5`: $0.05 per million input
 tokens, $0.25 per million output tokens, cache reads $0.005 and cache writes $0.0625 (half the live rates, for prompts
 of 100,000 tokens or fewer).
+
+**Prompt version 2 (#3595, 14 December 2026).** Adding the cause and moral evaluation grew the system prompt and schema
+from 9,577 to 9,890 tokens, and the projection now assumes 1,200 output tokens per meeting until answers are measured
+(1,000 before). `estimate` (free) gives, before and after:
+
+| | Version 1 | Version 2 |
+|---|---|---|
+| 500 meetings (the pilot): likely, cap basis, worst case | $0.70, $0.97, $1.36 | $0.72, $1.01, $1.37 |
+| 230,000 meetings: likely, cap basis, worst case | $298.83, $425.49, $603.51 | $310.69, $441.49, $608.01 |
+| Per meeting, likely and cap basis | $0.00130, $0.00185 | $0.00135, $0.00192 |
+
+No meeting was read under version 1, so nothing is paid twice. The table below is the first measurement, of version 1.
 
 Measured with `estimate` on 2026-12-14 (token counts from `messages.count_tokens`, which is free):
 
@@ -93,6 +108,9 @@ Code checks each answer before it is stored (`clean_digest`):
 - Off-topic and passing mentions get no statements (the prompt's rule; only substantive discussion counts).
 - At most 2 statements per question and side are kept; a reason not on that question's list for that side becomes
   `other`.
+- (#3595) A statement dropped for its quote takes its cause and moral evaluation with it. An empty one is stored as
+  null, and one holding a bracket (a `[name]` mark) is dropped and counted in `frame_text_dropped` (the same rule as
+  the side reasons, `frame_text`). Each is cut to 20 words.
 - `start_seconds` is found from the caption timestamps when the transcript has them (YouTube captions); otherwise it is
   null.
 - Counts of everything the checks changed are kept in the row's `checks`.
@@ -120,7 +138,7 @@ AGENTS.md, "Privacy and data ethics":
 | `staging.stg_meeting_digest` | one ok digest per meeting and prompt version; `is_latest` marks the newest | |
 | `staging.stg_meeting_digest_statement` | one statement per digest and ordinal | |
 | `gold.meeting_digest` | one meeting (the newest ok digest) | PK `event_document_id`; FK to `event_documents` |
-| `gold.meeting_digest_statement` | one statement of that digest | PK `meeting_digest_statement_id`; FK to `meeting_digest` and `(topic_id, proposition_slug)` to `topic_question` |
+| `gold.meeting_digest_statement` | one statement of that digest, with `cause` and `moral_evaluation` (#3595, gold only) | PK `meeting_digest_statement_id`; FK to `meeting_digest` and `(topic_id, proposition_slug)` to `topic_question` |
 
 Bronze statuses: `ok`, `invalid`, `refused`, `max_tokens`, `no_transcript` (billed, never re-sent under the same
 prompt version) and `errored`, `expired`, `canceled` (not billed; the next `submit` sends them again).

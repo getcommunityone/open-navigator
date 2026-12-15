@@ -661,7 +661,10 @@ def clean_digest(
         cause, moral = frame_text(s.get("cause")), frame_text(s.get("moral_evaluation"))
         checks["frame_text_dropped"] += sum(
             1
-            for raw, kept in ((s.get("cause"), cause), (s.get("moral_evaluation"), moral))
+            for raw, kept in (
+                (s.get("cause"), cause),
+                (s.get("moral_evaluation"), moral),
+            )
             if str(raw or "").strip() and kept is None
         )
         statements.append(

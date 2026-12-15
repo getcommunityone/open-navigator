@@ -143,3 +143,15 @@ schema:
     physicalType: boolean
     description: True while the classifier may use the reason (retired_on is null).
     required: true
+  - id: policy_frame_id
+    name: policy_frame_id
+    logicalType: string
+    physicalType: text
+    description: 'The research frame the reason rolls up to, through its family (FK to the policy_frame seed, #3595).'
+    required: true
+  - id: everyday_frame
+    name: everyday_frame
+    logicalType: string
+    physicalType: text
+    description: That frame in everyday words (policy_frame.everyday_label), the tag the site shows (#3595).
+    required: true

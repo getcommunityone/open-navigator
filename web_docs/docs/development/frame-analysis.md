@@ -5,7 +5,7 @@ description: How we group what people say for and against a local issue into a f
 
 # Frame analysis in everyday words
 
-Issue: [#3583](https://github.com/getcommunityone/open-navigator/issues/3583). Related design: the side-reasons
+Issues: [#3583](https://github.com/getcommunityone/open-navigator/issues/3583) (this page), [#3595](https://github.com/getcommunityone/open-navigator/issues/3595) (the build). Related design: the side-reasons
 classifier (curated reason list per question, `data/cache/side_reasons_design_20261214.md`), the frame seed
 `dbt_project/seeds/policy_frame.csv` and `public.canonical_argument`.
 
@@ -45,7 +45,7 @@ So steps 1 and 4 are fixed and written by us. When people speak at a meeting the
 what we extract, is **step 2 (the cause)** and **step 3 (the moral judgment)**.
 
 **Problem statements.** Every topic gets one neutral sentence that both sides would accept, stored with the topic
-(proposed: a `problem_statement` column on the topic seed). Examples of the form:
+(the `problem_statement` column on `curated_topics`, #3595). Examples of the form:
 
 - Licence plate cameras: "Police want to solve more crimes; cameras record every car that passes."
 - Data centers: "Data centers bring jobs and tax money, and they use a lot of power, water and land."
@@ -74,8 +74,7 @@ Watch video button that starts at that moment.
 
 ## The 15 frames in everyday words
 
-The proposed everyday names. They would go into `policy_frame.csv` as a new `everyday_label` column in the PR that
-builds the reasons (not this one).
+The everyday names, stored in `policy_frame.csv` as the `everyday_label` column (#3595).
 
 | Research frame (`frame_id`) | Everyday name | The question a neighbour would ask |
 | --- | --- | --- |
@@ -202,10 +201,28 @@ The sentence follows from the data or it is not shown:
 
 | Step | State |
 | --- | --- |
-| Problem statement per topic (`problem_statement` on the topic seed) | Proposed here |
-| `cause` and `moral_evaluation` per speaker, beside the reason tag | Proposed here, for the side-reasons build |
+| Problem statement per topic (`problem_statement` on `curated_topics`, served on `topic_question` and the question-readings API) | Built for the 7 active topics (#3595) |
+| `cause` and `moral_evaluation` per speaker, beside the reason tag (`side-reasons-v2`) and on each meeting digest statement (prompt version 2) | Built (#3595); the paid pilots wait for the owner |
 | 15-frame seed and `canonical_argument.frame_id` | Built |
-| Curated reason list per question, `reason_family`, side-reason tags | Designed; the build is in progress |
-| `everyday_label` on `policy_frame` | Proposed here |
-| "Why people were against / for" block on the Data Stories | Planned with the side-reason build |
-| Frame summary sentence and cross-topic roll-up | Planned after the block ships |
+| Curated reason list per question, `reason_family`, side-reason tags | Built (#3566); the tagging pilot waits for the owner |
+| `everyday_label` on `policy_frame`, carried to `topic_question_reason.everyday_frame` and `topic_place_reason.everyday_frame` | Built (#3595) |
+| For / Against cards on the Data Stories (`topic_place_reason` as the card, `topic_place_reason_person` as its people) | Built (#3595); they fill in once tags are loaded |
+| Frame summary sentence and cross-topic roll-up | Planned after the cards ship |
+
+**How a card is built (#3595).** Speakers on the same question, place, side and voice who give the same listed reason
+are one card (`topic_place_reason`). Its sentence is one speaker's moral evaluation, picked with no extra model call: the
+speaker whose served evidence quote is shortest, then the shortest judgment, then the side id. The cause under it is
+that same speaker's. The people (`topic_place_reason_person`) list each speaker once per meeting, the card's own speaker
+first, with their own checked quote. A judgment or cause is kept only beside a main evidence quote that passed the
+word-for-word check and is served; a card without one shows the reason list's words. The problem statements, written by
+hand from what each topic is, with no facts or numbers:
+
+| Topic | Problem statement |
+| --- | --- |
+| Data centers | Data centers bring jobs and tax money, and they use a lot of power, water and land. |
+| Flock and license plate readers | Police want to solve more crimes, and license plate cameras record every car that passes. |
+| Short-term rentals | Short-term rentals bring visitors and income to owners, and they change who stays on a street and how it feels. |
+| Homelessness and shelters | People without a home need a safe place to stay, and towns have to decide where help goes, who pays and what is allowed in public places. |
+| Traffic safety | People want to get where they are going, and fast or dangerous streets put drivers, walkers and cyclists at risk. |
+| Access to health care | People need care for their health, minds and addictions close to home, and towns have to decide what care to allow, where, and who pays. |
+| Jobs and workforce | Towns want good jobs for the people who live there, and they have to decide what to offer employers and what to ask in return. |

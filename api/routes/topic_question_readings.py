@@ -176,7 +176,8 @@ class ReadReason(BaseModel):
         description="What the same speaker said causes the problem, or what the policy will cause; null when none.",
     )
     everyday_frame: str | None = Field(
-        None, description="The reason's frame in everyday words (policy_frame.everyday_label)."
+        None,
+        description="The reason's frame in everyday words (policy_frame.everyday_label).",
     )
     people_count: int = Field(
         0, description="People who gave this reason (= speakers), for 'and N others'."
@@ -972,7 +973,9 @@ async def _problem_statement(conn: Any, topic_id: int) -> str | None:
     try:
         value = await conn.fetchval(_PROBLEM_SQL, topic_id)
     except _NOT_PUBLISHED as e:
-        logger.warning("topic question readings: problem statement not published ({})", e)
+        logger.warning(
+            "topic question readings: problem statement not published ({})", e
+        )
         return None
     text = str(value or "").strip()
     return text or None
@@ -992,7 +995,9 @@ async def _reason_rows(
                 dict(r) for r in await conn.fetch(_REASONS_SQL_V1, chosen, state_code)
             ]
         except _NOT_PUBLISHED as e2:
-            logger.warning("topic question readings: side reasons not published ({})", e2)
+            logger.warning(
+                "topic question readings: side reasons not published ({})", e2
+            )
             return []
     except asyncpg.exceptions.UndefinedTableError as e:
         # #3566: the side-reason tags are not in this serving copy yet; the counts and quotes stand.

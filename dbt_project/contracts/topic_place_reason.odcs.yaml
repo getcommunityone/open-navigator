@@ -168,3 +168,31 @@ schema:
     logicalType: integer
     physicalType: integer
     description: The newest reason list version among the tags counted.
+  - id: moral_evaluation
+    name: moral_evaluation
+    logicalType: string
+    physicalType: text
+    description: 'The card''s text (#3595): one speaker''s moral evaluation for the group, picked by a fixed rule (shortest served evidence quote, then shortest judgment, then side id). Null on other and no_reason_given rows and where no judgment is served.'
+  - id: cause
+    name: cause
+    logicalType: string
+    physicalType: text
+    description: The cause that same speaker gave (step 2 of a frame), shown under the card's text; null when none.
+  - id: card_side_id
+    name: card_side_id
+    logicalType: string
+    physicalType: text
+    description: The side whose moral evaluation and cause are the card's text (FK to meeting_reading_side); null without one.
+    relationships:
+    - type: foreignKey
+      to: meeting_reading_side.odcs.yaml#/schema/meeting_reading_side/properties/meeting_reading_side_id
+  - id: policy_frame_id
+    name: policy_frame_id
+    logicalType: string
+    physicalType: text
+    description: The reason's research frame (topic_question_reason.policy_frame_id); null on other and no_reason_given rows.
+  - id: everyday_frame
+    name: everyday_frame
+    logicalType: string
+    physicalType: text
+    description: That frame in everyday words (topic_question_reason.everyday_frame).

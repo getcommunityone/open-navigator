@@ -89,3 +89,8 @@ schema:
     physicalType: text
     description: The plain name of the side that is against the question (for example Not here), shown in place of Against (#3346).
     required: true
+  - id: problem_statement
+    name: problem_statement
+    logicalType: string
+    physicalType: text
+    description: 'The topic''s problem statement (step 1 of a frame, #3595): one neutral sentence from the curated_topics seed, the same on every question of the topic; null where none is written (only active topics have one).'

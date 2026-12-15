@@ -320,8 +320,14 @@ def test_cause_and_judgment_are_kept_with_a_checked_quote_only(ctx):
     by_side = {s["side"]: s for s in cleaned["statements"]}
     assert len(cleaned["statements"]) == 2
     assert by_side["for"]["cause"] == "The cameras help police find stolen cars."
-    assert by_side["for"]["moral_evaluation"] == "Catching people who commit crimes keeps us safe."
-    assert by_side["against"]["cause"] is None and by_side["against"]["moral_evaluation"] is None
+    assert (
+        by_side["for"]["moral_evaluation"]
+        == "Catching people who commit crimes keeps us safe."
+    )
+    assert (
+        by_side["against"]["cause"] is None
+        and by_side["against"]["moral_evaluation"] is None
+    )
     assert checks["frame_text_dropped"] == 1 and checks["quote_not_verbatim"] == 1
 
 

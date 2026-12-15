@@ -178,7 +178,9 @@ def test_cause_and_judgment_kept_with_verbatim_main_evidence() -> None:
         w,
     )
     assert tag["cause"] == "The cameras keep a record of everyone, not just suspects."
-    assert tag["moral_evaluation"] == "Tracking everyone who drives through town is wrong."
+    assert (
+        tag["moral_evaluation"] == "Tracking everyone who drives through town is wrong."
+    )
     assert not tag["dropped"]
 
 
@@ -424,7 +426,9 @@ def test_a_paid_answer_is_checked_and_written(tmp_path: Path, monkeypatch) -> No
     assert row["tag"]["moral_evaluation"] == "Spying without a vote is unfair."
     loaded = loader.row_from_line(json.dumps(row), files[0].name)
     assert json.loads(loaded["tag"])["speaker_check"] == "resident"
-    assert json.loads(loaded["tag"])["cause"] == "The contract was signed without a vote."
+    assert (
+        json.loads(loaded["tag"])["cause"] == "The contract was signed without a vote."
+    )
 
 
 def test_cli_needs_a_cap_unless_dry_run() -> None:
