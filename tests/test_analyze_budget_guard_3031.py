@@ -125,7 +125,7 @@ def test_a_broken_check_also_stops(tmp_path: Path) -> None:
     proc, seen, _models = _run(tmp_path, budget_exit=1)
     assert proc.returncode == 0
     assert seen == []
-    assert "exit 1" in proc.stderr
+    assert "STOP: budget: check failed:" in proc.stderr and "exit 1" in proc.stderr
 
 
 def test_dry_run_skips_the_check(tmp_path: Path) -> None:
@@ -147,3 +147,10 @@ def test_full_tier_asks_about_the_gemini_model(tmp_path: Path) -> None:
 def test_light_model_override_is_what_the_budget_checks(tmp_path: Path) -> None:
     _proc, _seen, models = _run(tmp_path, budget_exit=0, env_lines="LIGHT_MODEL=claude-sonnet-5-5")
     assert set(models) == {"claude-sonnet-5-5"}
+
+
+def test_full_tier_falls_back_to_the_governance_model_like_the_worker(tmp_path: Path) -> None:
+    _proc, _seen, models = _run(
+        tmp_path, budget_exit=0, env_lines="ANALYZE_TIER=full\nGOVERNANCE_GENAI_MODEL=gemini-3.1-flash-lite"
+    )
+    assert set(models) == {"gemini-3.1-flash-lite"}

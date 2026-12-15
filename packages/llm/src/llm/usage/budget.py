@@ -374,14 +374,30 @@ def budget_summary(
     spend = _tally(rows, prices, now)
     d_limit, _scope = daily_limit(None)
     lines = month_to_date(rows, prices, now=now)
+    total = next(r for r in lines if r["model"] == "total")
+    blocked_by: list[str] = []
+    if d_limit <= 0 or spend.today_total >= d_limit:
+        blocked_by.append("daily")
+    if total["limit_usd"] is not None and (total["limit_usd"] <= 0 or total["spent_usd"] >= total["limit_usd"]):
+        blocked_by.append("monthly")
+    # A model over its own monthly limit blocks only that model's jobs; it is named so the page can say which.
+    over_models = [
+        r["model"]
+        for r in lines
+        if r["model"] != "total" and r["limit_usd"] is not None and r["call_count"] > 0
+        and r["spent_usd"] >= r["limit_usd"]
+    ]
+    blocked_by += [f"monthly {m}" for m in over_models]
     return {
         "month": now.astimezone(UTC).strftime("%Y-%m"),
         "day": now.astimezone(UTC).strftime("%Y-%m-%d"),
         "daily_limit_usd": d_limit,
         "daily_spent_usd": round(spend.today_total, 4),
-        "paid_jobs_blocked": d_limit <= 0 or spend.today_total >= d_limit,
+        # Every paid job is refused when the daily or monthly total is reached (a model's own limit stops only it).
+        "paid_jobs_blocked": "daily" in blocked_by or "monthly" in blocked_by,
+        "blocked_by": blocked_by,
         "lines": [r for r in lines if r["model"] != "total"],
-        "total": next(r for r in lines if r["model"] == "total"),
+        "total": total,
     }
 
 

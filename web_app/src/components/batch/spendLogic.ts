@@ -27,11 +27,16 @@ export function budgetLineLabel(model: string): string {
   return model
 }
 
-/** The plain sentence above the table: whether paid jobs may run today, and why not. */
+/** The plain sentence above the table: whether paid jobs may run, and why not. */
 export function dailyBudgetSentence(data: BudgetResponse): string {
   if (data.daily_limit_usd <= 0) {
     return 'Daily budget is $0, so paid jobs refuse to start. Set LLM_DAILY_BUDGET_USD to allow them.'
   }
   const used = `${formatUsd(data.daily_spent_usd)} of ${formatUsd(data.daily_limit_usd)} spent today`
-  return data.paid_jobs_blocked ? `${used}: the daily budget is reached, so paid jobs stop.` : `${used}.`
+  const blocked = data.blocked_by ?? []
+  if (blocked.includes('daily')) return `${used}: the daily budget is reached, so paid jobs stop.`
+  if (blocked.includes('monthly')) return `${used}, but the monthly budget is reached, so paid jobs stop.`
+  const models = blocked.filter((b) => b.startsWith('monthly ')).map((b) => budgetLineLabel(b.slice(8)))
+  if (models.length) return `${used}. Over its monthly limit, so its jobs stop: ${models.join(', ')}.`
+  return `${used}.`
 }

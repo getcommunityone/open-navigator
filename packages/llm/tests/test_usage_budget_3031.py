@@ -337,3 +337,19 @@ def test_budget_summary_blocks_when_today_reaches_the_limit(monkeypatch: pytest.
     monkeypatch.setenv("LLM_DAILY_BUDGET_USD", "1")
     s = budget.budget_summary([_row("claude-haiku-5-5", 1.0)], NO_PRICES, now=NOW)
     assert s["paid_jobs_blocked"] is True
+
+
+def test_budget_summary_blocks_when_the_month_is_spent(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Review of #3849: a spent month must show as blocked even with daily room left.
+    monkeypatch.setenv("LLM_DAILY_BUDGET_USD", "10")
+    s = budget.budget_summary([_row("claude-haiku-5-5", 210.0, day="2026-12-02")], NO_PRICES, now=NOW)
+    assert s["daily_spent_usd"] == 0
+    assert s["paid_jobs_blocked"] is True
+    assert "monthly" in s["blocked_by"] and "monthly claude-haiku-5-5" in s["blocked_by"]
+
+
+def test_budget_summary_one_model_over_its_limit_names_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LLM_DAILY_BUDGET_USD", "10")
+    s = budget.budget_summary([_row("claude-sonnet-5-5", 25.0, day="2026-12-02")], NO_PRICES, now=NOW)
+    assert s["paid_jobs_blocked"] is False
+    assert s["blocked_by"] == ["monthly claude-sonnet-5-5"]

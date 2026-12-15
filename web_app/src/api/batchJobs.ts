@@ -918,7 +918,10 @@ export type BudgetResponse = {
   /** 0 (the default) means paid jobs refuse to start. */
   daily_limit_usd: number
   daily_spent_usd: number
+  /** Every paid job is refused (the daily or monthly total is reached). */
   paid_jobs_blocked: boolean
+  /** Limits reached: "daily", "monthly", or "monthly <model>" (that model's jobs only). */
+  blocked_by: string[]
   lines: BudgetLine[]
   total: BudgetLine
 }

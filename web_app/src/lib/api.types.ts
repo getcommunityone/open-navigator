@@ -6781,6 +6781,11 @@ export interface components {
         };
         /** BudgetResponse */
         BudgetResponse: {
+            /**
+             * Blocked By
+             * @default []
+             */
+            blocked_by: string[];
             /** Daily Limit Usd */
             daily_limit_usd: number;
             /** Daily Spent Usd */

@@ -77,7 +77,7 @@ python -m llm.usage.budget --model <the step's model>
 ```
 
 - The model is the one the step calls: `LIGHT_MODEL` (default `claude-haiku-5-5`) on the light tier, else
-  `GEMINI_FLASH_LITE_MODEL` (default `gemini-2.5-flash-lite`).
+  `GEMINI_FLASH_LITE_MODEL`, then `GOVERNANCE_GENAI_MODEL`, then `gemini-2.5-flash-lite`, the worker's own fallback.
 - It checks the daily limit for all steps and the monthly limits. The per-step `LLM_BUDGET_USD_<STEP>` is not used
   here yet: usage rows are labelled by prompt stage (`part1`, `part2`, `report`), not by launcher step, so a step's
   own spend can't be told apart until the rows carry the step.
@@ -85,7 +85,8 @@ python -m llm.usage.budget --model <the step's model>
   `STOP: budget: skipped: daily budget 0 (claude-haiku-5-5, exit 3); skipping the remaining jurisdictions`, then
   the spend against each limit. No later jurisdiction starts, and the step exits 0. The day's budget running out in the
   middle of a run stops it the same way, before the next jurisdiction.
-- If the check itself fails (any exit other than 0 or 3), the step stops the same way: no proof of budget, no paid call.
+- If the check itself fails (any exit other than 0 or 3), the step stops the same way, with `check failed:` and the
+  last line of the error: no proof of budget, no paid call.
 - A dry run (`DRY_RUN=1`) makes no paid call and skips the check.
 
 **At the default `LLM_DAILY_BUDGET_USD=0`, the nightly analyze and reports steps call no paid model.** Captions and
@@ -101,13 +102,14 @@ refused) and this month's spend per model against its limit, with the total. It 
 ```json
 {
   "month": "2026-12", "day": "2026-12-15",
-  "daily_limit_usd": 0, "daily_spent_usd": 0, "paid_jobs_blocked": true,
+  "daily_limit_usd": 0, "daily_spent_usd": 0, "paid_jobs_blocked": true, "blocked_by": ["daily"],
   "lines": [{"model": "claude-haiku-5-5", "call_count": 0, "unpriced_call_count": 0, "spent_usd": 0, "limit_usd": 45}],
   "total": {"model": "total", "call_count": 0, "unpriced_call_count": 0, "spent_usd": 0, "limit_usd": 200}
 }
 ```
 
-`limit_usd` is `null` for a model with no limit of its own, and the page shows a dash, never $0. Today's and the last
+`paid_jobs_blocked` is true when the daily or the monthly total is reached; `blocked_by` names each limit reached
+(`daily`, `monthly`, or `monthly <model>`, which stops only that model's jobs). `limit_usd` is `null` for a model with no limit of its own, and the page shows a dash, never $0. Today's and the last
 7 days' spend per stage stay in the Spend panel (`GET /api/batch-jobs/spend`, from `gold.llm_cost_daily`).
 
 ## Where it stands

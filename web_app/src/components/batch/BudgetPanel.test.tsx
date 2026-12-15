@@ -18,6 +18,7 @@ const base: BudgetResponse = {
   daily_limit_usd: 0,
   daily_spent_usd: 0,
   paid_jobs_blocked: true,
+  blocked_by: ['daily'],
   lines: [line('claude-haiku-5-5', 0, 45), line('jev-', 0, 20), line('gemini-2.5-flash-lite', 0, null)],
   total: line('total', 0, 200),
 }
@@ -35,10 +36,16 @@ describe('dailyBudgetSentence', () => {
     expect(dailyBudgetSentence(base)).toContain('paid jobs refuse to start')
   })
   it('says how much of the day is spent, and when it is reached', () => {
-    const open = { ...base, daily_limit_usd: 5, daily_spent_usd: 1.25, paid_jobs_blocked: false }
+    const open = { ...base, daily_limit_usd: 5, daily_spent_usd: 1.25, paid_jobs_blocked: false, blocked_by: [] }
     expect(dailyBudgetSentence(open)).toBe('$1.25 of $5.00 spent today.')
-    const reached = { ...open, daily_spent_usd: 5, paid_jobs_blocked: true }
+    const reached = { ...open, daily_spent_usd: 5, paid_jobs_blocked: true, blocked_by: ['daily'] }
     expect(dailyBudgetSentence(reached)).toContain('the daily budget is reached')
+  })
+  it('says when the month is spent though the day has room', () => {
+    const month = { ...base, daily_limit_usd: 5, paid_jobs_blocked: true, blocked_by: ['monthly', 'monthly jev-'] }
+    expect(dailyBudgetSentence(month)).toContain('the monthly budget is reached')
+    const oneModel = { ...base, daily_limit_usd: 5, paid_jobs_blocked: false, blocked_by: ['monthly jev-'] }
+    expect(dailyBudgetSentence(oneModel)).toContain('Jev (all versions)')
   })
 })
 

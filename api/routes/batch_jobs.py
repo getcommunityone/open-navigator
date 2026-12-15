@@ -2214,6 +2214,7 @@ class BudgetResponse(BaseModel):
     daily_limit_usd: float
     daily_spent_usd: float
     paid_jobs_blocked: bool
+    blocked_by: List[str] = []
     lines: List[BudgetLine]
     total: BudgetLine
 
