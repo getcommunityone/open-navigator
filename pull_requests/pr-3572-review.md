@@ -4,8 +4,7 @@ branch: fix/3561-one-open-navigator-user-agent
 title: "fix(scrapers): one open-navigator User-Agent for every fetcher, and the survey's home-line retry for a 403"
 author: jcbowyer
 reviewed_at: 2026-12-14
-reviewer: github-actions
-head_sha: 046d3348e88eaea10dd39029555509f46ea7c804
+reviewer: coordinator (claude-code; no subagent tool in this session), over the CI bot's heuristic pass
 verdict: approve-with-nits
 ---
 
@@ -13,65 +12,49 @@ verdict: approve-with-nits
 
 ## Summary
 
-Automated review (#648) for PR #3572 on `fix/3561-one-open-navigator-user-agent`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Closes #3561 and refs #3375. The PR adds `core_lib.http.USER_AGENT = "open-navigator/1.0 (communityone.com/about)"` and
+points every fetcher in `packages/scrapers`, `packages/ingestion` and `packages/core-lib` at it. That includes YouTube
+Discover, which said `OralHealthPolicyBot`, and the website survey, whose web-address string Legistar answers with 403.
+`BaseAsyncClient` now defaults to the same constant. The survey gets the owner's one home-line retry for a 403 or a
+challenge page, per host. There is no retry for a 429, for a vendor probe, or for Google or YouTube hosts. The named
+exceptions are documented, and a package-wide guard test enforces the rule. CI is green and the local suites pass.
+Verdict: approve-with-nits.
 
 ## Scope of Change
 
-- `packages/core-lib/src/core_lib/http/__init__.py`
-- `packages/core-lib/src/core_lib/http/client.py`
-- `packages/core-lib/src/core_lib/http/user_agent.py`
-- `packages/ingestion/src/ingestion/bls/qcew.py`
-- `packages/ingestion/src/ingestion/cdc/places.py`
-- `packages/ingestion/src/ingestion/census/government_units.py`
-- `packages/ingestion/src/ingestion/census/household_pulse.py`
-- `packages/ingestion/src/ingestion/census/load_aspep.py`
-- `packages/ingestion/src/ingestion/conferences/cocalliance.py`
-- `packages/ingestion/src/ingestion/data_centers/application_links.py`
-- `packages/ingestion/src/ingestion/data_centers/community_events.py`
-- `packages/ingestion/src/ingestion/deflock/cameras.py`
-- `packages/ingestion/src/ingestion/dot/download.py`
-- `packages/ingestion/src/ingestion/fec/bulk.py`
-- `packages/ingestion/src/ingestion/geocode/census_batch.py`
-- `packages/ingestion/src/ingestion/givingtuesday/download.py`
-- `packages/ingestion/src/ingestion/hud/load_cdbg.py`
-- `packages/ingestion/src/ingestion/jurisdiction_urls/check.py`
-- `packages/ingestion/src/ingestion/localview/dataverse.py`
-- `packages/ingestion/src/ingestion/localview/download.py`
-- `packages/ingestion/src/ingestion/municipal_generic.py`
-- `packages/ingestion/src/ingestion/nccs/download.py`
-- `packages/ingestion/src/ingestion/news/__init__.py`
-- `packages/ingestion/src/ingestion/openpublica/client.py`
-- `packages/ingestion/src/ingestion/openstates/bill_documents.py`
-- `packages/ingestion/src/ingestion/openstates/download.py`
-- `packages/ingestion/src/ingestion/opioid_settlement/michigan.py`
-- `packages/ingestion/src/ingestion/opportunity_atlas/download.py`
-- `packages/ingestion/src/ingestion/org_events/fetch.py`
-- `packages/ingestion/src/ingestion/osf/download.py`
-- `packages/ingestion/src/ingestion/shelters/directory.py`
-- `packages/ingestion/src/ingestion/usagov/directories.py`
-- `packages/ingestion/src/ingestion/usaspending/client.py`
-- `packages/ingestion/src/ingestion/wikicommons/download.py`
-- `packages/ingestion/src/ingestion/wikimedia/download.py`
-- `packages/scrapers/src/scrapers/al_sos/lookup.py`
-- `packages/scrapers/src/scrapers/ballotpedia/ballotpedia_integration.py`
-- `packages/scrapers/src/scrapers/civicsearch/client.py`
-- `packages/scrapers/src/scrapers/discovery/http_fetch.py`
-- `packages/scrapers/src/scrapers/discovery/scrape_http.py`
-- …and 31 more
+- Files changed: 71 (+570 / -162, without this review file)
+- Areas touched: packages (core-lib, scrapers, ingestion), web_docs
+- Commits: 046d3348e fix(scrapers): one open-navigator User-Agent for every fetcher, and the survey's home-line retry for a 403
+- Range reviewed: `cbb66b528..046d3348e`
 
 ## CI Status
 
-See the PR checks on `046d3348e88e`.
+| Check | Status |
+|---|---|
+| Backend Tests (Python) | pass |
+| Frontend Build | pass |
+| Documentation Build | pass |
+| API Types | pass |
+| PR conventions | pass |
+| CodeQL | pass |
+| Docker Build Test | skipped (no Docker changes) |
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
+- Secrets: clean. No keys and no `.env` values. The contact email stays in the environment and isn't in the constant.
+- Fabricated data in a served path: n/a. No `api/` or `web_app/` change.
+- Personal data and privacy: clean. The PR removes disguised identities and adds none. The new retry follows the
+  owner's 2026-12-08 rule: one try per host, after the host's gap, never for a 429, and never on Google or YouTube hosts.
+- Destructive data changes: none.
 
 ## Strengths
 
-- Automated scans found no secret/credential patterns in added lines.
+- Evidence-led: a single live request each showed that Legistar returns 403 for the old survey string and 200 for the
+  new one.
+- The guard test fails on any new browser string or unnamed User-Agent literal in the three packages. It already
+  caught one the sweep missed (`youtube_channel_enrich.py`).
+- The retry tests mock both routes, so they make no network calls. The existing survey tests disable the home line
+  with an autouse fixture, so they can't reach the real one.
 
 ## Findings
 
@@ -79,14 +62,46 @@ See the PR checks on `046d3348e88e`.
 
 None.
 
-### 🟡 Should fix (Important)
+### 🟡 Should fix (Important, non-blocking)
 
-None from automated heuristics.
+None.
 
-### 🔵 Nit (Minor)
+### 🔵 Nits / suggestions (Minor)
 
-None from automated heuristics.
+1. `packages/scrapers/src/scrapers/youtube/youtube_channel_discovery.py:99`: Discover's channel checks now send the
+   honest string to youtube.com. Not live-checked against YouTube. The old value was also a non-browser bot string,
+   so behaviour should match, but watch the `not_found` rate on the first run after a restart.
+2. Ruff re-sorted the import blocks in about 25 touched files where the new `core_lib.http` import landed out of
+   order. This is cosmetic churn and was limited to the files this PR disturbed.
+3. `api/routes/openpublica_meetings.py:45` still sends its own `open-navigator (… https://github.com/…)` string. It is
+   honest but outside the shared constant, and `api/` was out of this PR's scope.
+4. Operational: `--retry-failed` never re-reads `blocked` sites. Re-surveying the 4,365 blocked sites with the new
+   string needs `--resurvey` on a chosen set.
+
+## Repo-Rule Compliance
+
+| Rule | Pass? | Notes |
+|---|---|---|
+| Issue first | yes | #3561 has all four parts and Story line; filed in Jira (SCRUM-2343, triage story) |
+| Conventional Commits | yes | co-author trailer present |
+| No fabricated data | yes | n/a |
+| New Python in `packages/` | yes | nothing added to `scripts/` |
+| dbt for transformations | n/a | |
+| Naming / Keys / Calendar years | n/a | |
+| Docs | yes | `jurisdiction-website-matching.md` ("One User-Agent (#3561)"), `data-center-meeting-sources.md` |
+| Telemetry and logging | yes | loguru in the new retry |
+| Tests | yes | guard test and 9 retry tests would fail on main |
+| Shared libraries | yes | core-lib, scrapers and ingestion suites run, plus the root tests that import touched modules |
+
+## Test Coverage
+
+- Local: `pytest packages/core-lib/tests packages/scrapers/tests packages/ingestion/tests` gave 2452 passed and 1 failed.
+  The failure is `test_youtube_vpn_guard.py::test_cli_prints_masked_status_and_exits_5`, which depends on test order.
+  It fails the same way on origin/main, passes alone and in the scrapers suite, and is filed as #3573.
+- The 19 root `tests/` files that import touched modules: 123 passed, 12 skipped.
+- `ruff check`: same findings as main on the touched files.
+- Not tested: live YouTube or government sites with the new string, beyond the one Legistar check.
 
 ## Verdict
 
-**approve-with-nits**
+approve-with-nits. Nothing blocks the merge. The nits are follow-up observations, not changes.
