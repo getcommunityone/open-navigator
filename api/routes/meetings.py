@@ -393,6 +393,11 @@ _HEADLINE_BY_VIDEO_SQL = f"""
     {headline_join('v.video_id')}
 """
 
+# The recording's place, so its headline is redacted with the place's rules (a school board's stricter ones, #2602).
+_PLACE_BY_VIDEO_SQL = """
+    SELECT state_code, jurisdiction_name FROM recent_transcribed_meeting WHERE video_id = $1 LIMIT 1
+"""
+
 _MEETING_KEY_SQL = """
     SELECT meeting_key FROM meeting_source_map WHERE source_id = $1
 """
@@ -707,12 +712,18 @@ async def get_meeting_by_video(
                     logger.warning("meeting_source_map lookup failed for {}: {}", video_id, k_err)
                 emid = await conn.fetchval(_MEETING_BY_VIDEO_SQL, key) if _VIDEO_ID_RE.match(key) else None
                 headline: dict[str, Any] = {}
+                place_row: Any = None
                 if emid is None and _VIDEO_ID_RE.match(key):
                     try:
                         row = await conn.fetchrow(_HEADLINE_BY_VIDEO_SQL, key)
                         headline = headline_fields(row) if row is not None else {}
                     except Exception as h_err:  # noqa: BLE001 - no headline table: the page shows "No summary yet"
                         logger.warning("meeting_headline lookup failed for {}: {}", key, h_err)
+                if headline:
+                    try:
+                        place_row = await conn.fetchrow(_PLACE_BY_VIDEO_SQL, key)
+                    except Exception as p_err:  # noqa: BLE001 - redacted with no place: the default rules
+                        logger.warning("place lookup failed for {}: {}", key, p_err)
         except Exception as e:  # noqa: BLE001
             span.record_exception(e)
             logger.error("Meeting by-video lookup failed for {}: {}", video_id, e)
@@ -721,5 +732,9 @@ async def get_meeting_by_video(
         return MeetingByVideo(video_id=key, event_meeting_id=int(emid))
     if headline or (key != video_id and _VIDEO_ID_RE.match(key)):
         # AI text is redacted like every other served headline (privacy: speaker names as "First L.")
-        return await redact_response(MeetingByVideo(video_id=key, event_meeting_id=None, **headline))
+        return await redact_response(
+            MeetingByVideo(video_id=key, event_meeting_id=None, **headline),
+            state_code=place_row["state_code"] if place_row is not None else None,
+            jurisdiction=place_row["jurisdiction_name"] if place_row is not None else None,
+        )
     raise HTTPException(status_code=404, detail="No meeting page for this recording")

@@ -35,6 +35,8 @@ class _Conn:
     async def fetchrow(self, sql: str, *params: Any):
         self.calls.append(sql)
         assert params == (VID,)
+        if "recent_transcribed_meeting" in sql:
+            return _Row(state_code="AL", jurisdiction_name="Tuscaloosa City Schools")
         return _Row(self.headline) if self.headline is not None else None
 
 
@@ -110,3 +112,16 @@ def test_the_headline_text_is_redacted_like_every_served_headline(monkeypatch) -
     private = "Johnathan Pemberton of 4127 Elmwood Street asked for a variance."
     body = _get(monkeypatch, _Conn(None, _headline(headline_summary=private))).json()
     assert "4127 Elmwood" not in body["headline_summary"]
+
+
+def test_the_headline_is_redacted_with_its_place(monkeypatch) -> None:
+    seen: list[tuple[Any, Any]] = []
+    real = meetings.redact_response
+
+    async def spy(payload, *a, **kw):
+        seen.append((kw.get("state_code"), kw.get("jurisdiction")))
+        return await real(payload, *a, **kw)
+
+    monkeypatch.setattr(meetings, "redact_response", spy)
+    assert _get(monkeypatch, _Conn(None, _headline())).status_code == 200
+    assert seen == [("AL", "Tuscaloosa City Schools")]
