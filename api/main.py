@@ -500,6 +500,7 @@ from api.routes import topic_local_groups as topic_local_groups_routes
 from api.routes import topic_organizations as topic_organizations_routes
 from api.routes import topic_outcomes as topic_outcomes_routes
 from api.routes import meeting_bill_links as meeting_bill_links_routes
+from api.routes import meeting_calendar as meeting_calendar_routes
 from api.routes import topic_caption_facts as topic_caption_facts_routes
 from api.routes import organizations as organizations_routes
 from api.routes import money_and_talk as money_and_talk_routes
@@ -596,6 +597,7 @@ app.include_router(topic_organizations_routes.router)
 app.include_router(topic_outcomes_routes.router)
 # Meetings <-> the state bills they name (#1072); prefix /api baked in.
 app.include_router(meeting_bill_links_routes.router)
+app.include_router(meeting_calendar_routes.router)
 # Prefix ("/api/topics") baked into the router (#1125): the facts behind a topic caption.
 app.include_router(topic_caption_facts_routes.router)
 # Prefix ("/api/organizations") baked into the router (#1015): the organization page.
