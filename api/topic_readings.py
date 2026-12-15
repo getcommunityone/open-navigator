@@ -81,6 +81,7 @@ PROPOSITION_DIRECTION: dict[str, str] = {
     "homelessness-and-shelters.p3-camping-rules": "restrict",
     "homelessness-and-shelters.p4-clear-encampment": "restrict",
     "homelessness-and-shelters.p5-site": "support",
+    "homelessness-and-shelters.p6-relocate-out": "restrict",  # #2102, proposed for the owner to confirm
     "homeless-encampments.p1-camping-rules": "restrict",
     "homeless-encampments.p2-clear-encampment": "restrict",
     "homeless-encampments.p3-site": "support",

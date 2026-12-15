@@ -291,3 +291,25 @@ def test_build_state_marks_turns_and_the_version_covers_it() -> None:
         "Next speaker. I object.", [prop]
     )
     assert pr.PASSAGE_FORMAT == "turns-v1"
+
+
+def test_homelessness_p6_is_added_without_moving_p1_to_p5_2102() -> None:
+    """#2102: p6 joins the topic after p5; p1-p5 keep their question_versions, and encampments still reuse P3-P5 only."""
+    props = pr.PROPOSITIONS["homelessness-and-shelters"]
+    assert [p.slug.split(".", 1)[1] for p in props][-1] == "p6-relocate-out"
+    p6 = props[-1]
+    assert p6.kind == "policy" and p6.item == "homeless relocation program"
+    assert "out of the jurisdiction" in p6.verb_phrase and "local residents" in p6.verb_phrase
+    pinned = {
+        "p1-continue-existing": "9bba3021e353",
+        "p2-add-new-capacity": "b3511d226215",
+        "p3-camping-rules": "cbe9a79b9e05",
+        "p4-clear-encampment": "b98f65ec52d4",
+        "p5-site": "15b56bfe5c52",
+    }
+    assert {p.slug.split(".", 1)[1]: pr.question_version(p) for p in props[:5]} == pinned
+    assert [p.slug for p in pr.PROPOSITIONS["homeless-encampments"]] == [
+        "homeless-encampments.p1-camping-rules",
+        "homeless-encampments.p2-clear-encampment",
+        "homeless-encampments.p3-site",
+    ]
