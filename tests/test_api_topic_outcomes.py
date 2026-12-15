@@ -149,8 +149,8 @@ def test_public_lean_is_counted_by_the_caption_facts_definition(monkeypatch) -> 
     for dc in (False, True):
         sql = to.public_counts_sql(dc)
         assert tcf.PUBLIC_STANCE_SQL in sql
-        # caption-facts counts every meeting read, keyword false hits included; no private filter or P threshold here.
-        assert "excluded_no_item" not in sql and "dc_outcome" not in sql
+        # #1717: both leave keyword false hits out through the one shared fragment; no private filter or P threshold.
+        assert tcf.LEAN_COUNTED_SQL in sql and "dc_outcome" not in sql
         assert "public_lean_p" in tcf.PUBLIC_STANCE_SQL
     # The same fixture rows, as the shared SQL labels them, give both endpoints' counts.
     rows = [{"stance": "against", "n": 283}, {"stance": "for", "n": 14}, {"stance": "split", "n": 44},

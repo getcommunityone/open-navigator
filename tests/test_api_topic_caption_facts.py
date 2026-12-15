@@ -261,6 +261,17 @@ def test_lean_sql_scopes():
     assert "topic_meeting_lean" in sql and params == [100005]
 
 
+def test_lean_sql_leaves_keyword_false_hits_out():
+    """#1717: a meeting the reading flagged ``excluded_no_item`` (no item on the topic) is not a meeting read and has no
+    position, for data centers and every other topic, at every scope."""
+    for args in ((tcf.DATA_CENTERS_TOPIC_ID, None, None), (tcf.DATA_CENTERS_TOPIC_ID, "AL", "tuscaloosa"),
+                 (100005, None, None), (100005, "GA", None)):
+        sql, _ = tcf.build_lean_sql(*args)
+        where = sql.split(" WHERE ", 1)[1]
+        assert tcf.LEAN_COUNTED_SQL in where
+    assert tcf.LEAN_COUNTED_SQL == "NOT coalesce(l.excluded_no_item, false)"
+
+
 def _lean_by_scope(params):
     """Data-center lean rows that depend on the scope params: (state, city) -> canned counts (test stand-ins)."""
     if not params:
