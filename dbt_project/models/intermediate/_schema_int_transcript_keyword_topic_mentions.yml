@@ -1,0 +1,76 @@
+version: 2
+
+# #2559: mentions per meeting, the second trend measure (web_docs/docs/development/trend-measures.md).
+
+models:
+  - name: int_transcript_keyword_topic_mentions
+    description: >
+      How many times a curated topic's phrases are said in a meeting's transcript, one row per (video_id, topic_id) for
+      every curated topic link in int_transcript_keyword_topic. A mention nested in a longer one (data center inside
+      hyperscale data center) counts once. Counted from the transcript's tsvector positions, so in a very long
+      transcript a very frequent phrase is under-counted (Postgres keeps 256 positions per lexeme): the count is a floor.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [video_id, topic_id]
+    columns:
+      - name: video_id
+        description: "The meeting's video (with topic_id, the key)."
+        tests: [not_null]
+      - name: topic_id
+        description: "The curated topic (civicsearch_topic.topic_id as text, as in int_transcript_keyword_topic)."
+        tests: [not_null]
+      - name: n_mentions
+        description: "Mentions of the topic's phrases in the meeting's chosen transcript; at least 1."
+        tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 1
+      - name: link_scanned_at
+        description: "The link's _scanned_at when it was counted; the incremental high-water mark."
+      - name: _counted_at
+        description: "When this run counted it."
+
+unit_tests:
+  - name: int_transcript_keyword_topic_mentions_counts_known_answers
+    description: >
+      #2559 known answers: case doesn't matter (lexemes), a phrase inside a longer phrase is one mention (hyperscale data
+      center), two phrases on the same words count once (data center / Data Centers), a stop-word gap is kept (center of
+      the data), only the longest transcript counts, and non-curated topics get no row.
+    model: int_transcript_keyword_topic_mentions
+    overrides:
+      macros:
+        is_incremental: false
+    given:
+      - input: ref('civicsearch_topic')
+        rows:
+          - {topic_id: 1, source: curated}
+          - {topic_id: 2, source: civicsearch}
+      - input: ref('int_topic_phrase')
+        rows:
+          - {topic_id: 1, topic_source: curated, keyword: "data center"}
+          - {topic_id: 1, topic_source: curated, keyword: "hyperscale data center"}
+          - {topic_id: 1, topic_source: curated, keyword: "Data Centers"}
+          - {topic_id: 1, topic_source: curated, keyword: "center of the data"}
+          - {topic_id: 2, topic_source: civicsearch, keyword: "data center"}
+      - input: ref('int_transcript_keyword_topic')
+        rows:
+          - {video_id: v1, topic_id: "1", _scanned_at: "2026-12-15 00:00:00+00"}
+          - {video_id: v2, topic_id: "1", _scanned_at: "2026-12-15 00:00:00+00"}
+          - {video_id: v1, topic_id: "2", _scanned_at: "2026-12-15 00:00:00+00"}
+      - input: ref('event_documents')
+        rows:
+          # "The DATA CENTER plan. A hyperscale data center is proposed. Another data center? The center of the data is
+          # here. center data center" as to_tsvector('english', ...) gives it
+          - {event_document_id: 10, video_id: v1, document_type: transcript, content_length: 100,
+             content_tsv: "'anoth':11 'center':3,8,13,15,21,23 'data':2,7,12,18,22 'hyperscal':6 'plan':4 'propos':10"}
+          - {event_document_id: 11, video_id: v1, document_type: transcript, content_length: 5,
+             content_tsv: "'center':2 'data':1"}
+          # "We talked about the budget and a data   center once."
+          - {event_document_id: 20, video_id: v2, document_type: transcript, content_length: 50,
+             content_tsv: "'budget':5 'center':9 'data':8 'talk':2"}
+    expect:
+      rows:
+        - {video_id: v1, topic_id: "1", n_mentions: 5}
+        - {video_id: v2, topic_id: "1", n_mentions: 1}
