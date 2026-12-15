@@ -25,13 +25,15 @@ yes and a `--max-usd` cap. Jev never produces a value.
   `mailto:` anchors next to a name. Its rows then pass through the same name clean-up and de-duplication.
   `extractor` is `cms:<rule>` (for example `cms:json_ld_person`).
 - **Verbatim check:**
-  - The name must appear in the page's visible text, not only in its markup. A row without one is dropped.
-  - The email must appear in the page.
-  - The phone's last ten digits must appear in the page's text.
-  - A title or office not shown on the page is left empty.
+  - The name, title and office must appear as whole words in the page's visible text. Scripts, styles and templates
+    are removed first, and "Ann Lee" doesn't count inside "Joann Leeds". A row whose name fails is dropped. A title or
+    office that fails is left empty.
+  - The email must be shown in that text or in a `mailto:` link.
+  - The phone must be a whole number shown in the text or in a `tel:` link.
 - **Official contacts only (AGENTS.md "Privacy and data ethics"):**
-  - An email at a free consumer mail provider (Gmail, Yahoo, Outlook.com, Comcast and others in `FREE_MAIL_DOMAINS`)
-    is personal and is dropped, even when the page lists it. The official's row stays without it.
+  - An email is kept only on a government domain (`.gov`, `.mil`, `.us`) or on the page's own site's domain
+    (`is_official_email`). A free mail provider, a council member's business or a personal domain is dropped, even
+    when the page lists it. The official's row stays without it.
   - Generic mailboxes (`info@`, `noreply@`) are not a person's contact and are dropped.
   - Department and office lines are left out, and so is a bare name left with no title, office, email or phone.
 - **One row per name per page**, the primary key. When a page names someone twice, the row with more contact details

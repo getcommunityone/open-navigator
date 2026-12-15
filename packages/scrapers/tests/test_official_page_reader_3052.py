@@ -90,3 +90,33 @@ def test_personal_email_rule():
 
 def test_empty_page_gives_no_rows():
     assert rp.page_people("", URL, JID, AT) == []
+
+
+def test_names_titles_and_contacts_hidden_in_scripts_do_not_count():
+    page = """<html><body><p>Council Member Bo Diaz</p>
+    <script>var staff = {"name": "Cy Hidden", "email": "bo@sampleton.gov", "phone": "205-555-0177"};</script>
+    <script type="application/ld+json">{"@type":"Person","name":"Bo Diaz","jobTitle":"Council Member",
+      "email":"bo@sampleton.gov","telephone":"205-555-0177"}</script></body></html>"""
+    rows = _rows(page)
+    assert "Cy Hidden" not in rows
+    assert rows["Bo Diaz"]["email"] is None
+    assert rows["Bo Diaz"]["phone"] is None
+
+
+def test_a_name_inside_a_longer_word_does_not_count():
+    page = """<html><body><p>Mayor Joann Leeds</p>
+    <script type="application/ld+json">{"@type":"Person","name":"Ann Lee","jobTitle":"Mayor"}</script></body></html>"""
+    assert "Ann Lee" not in _rows(page)
+
+
+def test_only_government_or_own_site_emails_are_kept():
+    assert rp.is_official_email("clerk@sampleton.gov", URL)
+    assert rp.is_official_email("clerk@ci.sampleton.al.us", URL)
+    assert rp.is_official_email(
+        "mayor@cityofsampleton.org", "https://www.cityofsampleton.org/council"
+    )
+    assert not rp.is_official_email(
+        "mayor@reedlaw.com", "https://www.cityofsampleton.org/council"
+    )
+    assert not rp.is_official_email("someone@gmx.com", URL)
+    assert not rp.is_official_email("someone@yahoo.co.uk", URL)
