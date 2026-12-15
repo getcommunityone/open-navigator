@@ -54,11 +54,13 @@ logger.add(
     format="{time:YYYY-MM-DD HH:mm:ss} | {level: <8} | {name}:{function} - {message}"
 )
 
+from api.version import app_version
+
 # Initialize FastAPI app
 app = FastAPI(
     title="CommunityOne Navigator API",
     description="Multi-agent system for analyzing local government oral health policy discussions",
-    version="1.0.0",
+    version=app_version(),  # the release tag the deploy baked in, or "dev" (#3594)
     docs_url=None,  # Disable default docs to use custom
     redoc_url="/redoc",  # Keep ReDoc at /redoc
     openapi_tags=[
@@ -627,6 +629,10 @@ from api.routes import public_services as public_services_routes
 
 app.include_router(public_services_routes.router, prefix="/api")
 app.include_router(recorded_coverage_routes.router, prefix="/api")
+# Which release is running (#3594): GET /api/version.
+from api.routes import version as version_routes
+
+app.include_router(version_routes.router, prefix="/api")
 app.include_router(editions_routes.router, prefix="/api")
 # Data-center job-application links (#248): public list + admin screen.
 from api.routes import application_links as application_links_routes
@@ -1639,7 +1645,7 @@ async def health_check():
     return {
         "status": "healthy",
         "timestamp": datetime.utcnow().isoformat(),
-        "version": "1.0.0"
+        "version": app_version(),
     }
 
 
@@ -1649,7 +1655,7 @@ async def api_health_check():
     return {
         "status": "healthy",
         "timestamp": datetime.utcnow().isoformat(),
-        "version": "1.0.0"
+        "version": app_version(),
     }
 
 

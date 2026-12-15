@@ -11,10 +11,12 @@ on:
       - main
       - develop
       - huggingface-deploy  # Test deploy branch before HF build
+      - 'release/**'  # patch releases cherry-pick onto release/vX.Y (#3594)
   pull_request:
     branches:
       - main
       - develop
+      - 'release/**'  # a patch PR into release/vX.Y must pass CI before it merges (#3594)
 
 jobs:
   # Test 1: Frontend TypeScript Build
