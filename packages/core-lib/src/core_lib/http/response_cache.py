@@ -16,7 +16,7 @@ What is cached, and only this:
 
 The key is the path plus the query string with its parameters sorted. Concurrent misses on one key make a single
 upstream call; the others wait for it and are served its answer. Memory is bounded by total bytes, least recently used
-first out. Responses carry `X-Cache: HIT|MISS`; a cacheable answer without its own `Cache-Control` gets
+first out. Responses carry `X-Cache: HIT|SHARED|MISS`; a cacheable answer without its own `Cache-Control` gets
 `public, max-age=60, s-maxage=<ttl>` so a CDN can cache it too.
 
 Configuration from environment variables with a prefix (API_ for the web API):
@@ -30,6 +30,8 @@ Configuration from environment variables with a prefix (API_ for the web API):
                                 replacing it, so a safety exclude can't be dropped by accident; a bad regex turns the
                                 cache off rather than cache more than intended)
   {P}_RESPONSE_CACHE_VERSIONED_TTL_S  seconds an answer is kept while a data version is known (default 21600)
+  {P}_RESPONSE_CACHE_SHARED_DIR       directory shared across workers on the host (default under tempdir; empty disables)
+  {P}_RESPONSE_CACHE_SHARED_MAX_MB    byte cap for the shared directory in MB (default 256)
 
 Data version (#3532). The app may pass `version`, an async callable returning a value that changes when the data does
 (for the web API, Postgres's write counters on the served tables). It is asked only on a miss, just before the request
