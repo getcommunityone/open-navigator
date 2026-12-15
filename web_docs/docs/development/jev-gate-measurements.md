@@ -144,11 +144,10 @@ minor check, and none had been sent.
 
 "Unclear" is large by design: a meeting is unclear when no unit reached 0.8 and not every unit was at 0.2
 or below. It is never guessed. Most meetings are confirmed by a window alone — that is why windows have
-their own gate (see topic-unit-readings.md for per-topic window/speech-unit breakdown).
+their own gate. The window and speech-unit counts for each topic are in the tables above.
 
 ## Related pages
 
-- [Topic unit readings](./topic-unit-readings.md) — full context for the Alabama six-topic build (from
-  branch `feat/3025-al-topic-unit-readings`, closed as superseded).
-- [Data center unit readings](./data-center-unit-readings.md) — the original data center gate measurements.
+The source pages `topic-unit-readings.md` and `data-center-unit-readings.md` were not merged.
+
 - [Trend measures](./trend-measures.md) — how the site uses topic shares, and coverage requirements.
