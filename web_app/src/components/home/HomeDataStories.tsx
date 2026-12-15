@@ -382,7 +382,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
             </>}
             map={
           <div className="home-story-map">
-            {national.isError || topicStates.isError ? (
+            {(!mapState && national.isError) || topicStates.isError ? (
               <p className="text-sm text-stone-500">The map could not be loaded right now.</p>
             ) : (
               <>
