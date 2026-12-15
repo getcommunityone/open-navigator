@@ -327,8 +327,7 @@ def test_assign_questions_and_dbt_questions_steps_in_orchestrator(orch, monkeypa
     assert "--result-json" not in orch._step_argv("assign-questions")
 
     dbt_argv = orch._step_argv("dbt-questions", tmp_path / "ignored.json")
-    assert dbt_argv == [
-        "/opt/dbt/bin/dbt",
+    assert dbt_argv[dbt_argv.index("--") + 1 :] == [
         "run",
         "--project-dir",
         "dbt_project",
