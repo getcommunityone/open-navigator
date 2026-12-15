@@ -28,7 +28,9 @@ function check(view: JSX.Element, selector: string) {
   const frame = html.split('data-chart-frame')[1]
   expect(frame).toContain(selector)
   expect(frame).toMatch(/data-chart-title[^>]*>[^<]+/)
-  const key = frame?.split('data-chart-legend')[1]?.split(selector)[0]?.replace(/<[^>]*>/g, '')
+  const legend = frame?.split('data-chart-legend')[1]?.split(selector)[0] ?? ''
+  // Read text runs from React's static output without rewriting markup.
+  const key = Array.from(legend.matchAll(/>([^<]+)</g), match => match[1]).join(' ')
   expect(key).toMatch(/[a-z]/i)
   return key
 }
