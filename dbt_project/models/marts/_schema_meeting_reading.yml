@@ -444,6 +444,15 @@ models:
         data_type: boolean
         constraints:
           - type: not_null
+      - name: speakers_source
+        description: "Where the row's public speaker counts come from (#3294): 'reads' (Claude Pass 2), 'openpublica' (Open Publica comments), or 'both'."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['reads', 'openpublica', 'both']
       - name: loaded_at
         description: "When the newest report at the place reached bronze (freshness)."
         data_type: timestamptz

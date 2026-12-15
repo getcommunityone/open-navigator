@@ -106,3 +106,18 @@ line above the map gives (for example "6 of 76 meetings were on data centers; th
 Previous and Next appear only when the county has more than one quote, and Sound only with video. A county with no
 meetings gets no card, and nothing is made up. The ✕ hides the card for that county's resting point only; resting on
 another county shows it again (`cardKey`). The national map's card is unchanged.
+
+## OpenPublica comment sides in `topic_place_reading` (#3294)
+
+For the `data-centers` topic (`proposition_slug = 'all'`), `topic_place_reading` combines public speaker counts from
+two sources:
+
+- **`reads`** — Claude Pass 2 meeting reads (`meeting_reading_side`).
+- **`openpublica`** — Open Publica public comments with a clear side (`for` or `against` in
+  `data_center_openpublica_comment`; `concerns_only` and `unclear` are never counted as a side).
+- **`both`** — places that have both Claude Pass 2 reads and non-overlapping Open Publica comments.
+
+Each row carries `speakers_source` (`'reads'`, `'openpublica'`, or `'both'`). A meeting covered by both sources
+(matched by `'openpublica:' || meeting_id`, `meeting_openpublica.video_id`, or `(jurisdiction_id, meeting_date)`) is
+counted once from the Claude read, never double counted (enforced by
+`assert_topic_place_reading_no_double_count_openpublica`).
