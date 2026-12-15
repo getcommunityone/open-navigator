@@ -15,6 +15,7 @@ import os
 import re
 import signal
 import subprocess
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -731,6 +732,52 @@ def _dashboard_runtime() -> "tuple[int, str]":
         return running, freshest
     except Exception:
         return 0, ""
+
+
+# Shared, short-lived copy of ``_dashboard_runtime`` (#3695). The totals query
+# took 3-30 s on a loaded machine, and the page polls ``GET /launch`` every 4 s,
+# so polls piled up and the page's 10 s timeout hid every Run button.
+_RUNTIME_TTL_SECONDS = 15.0
+_runtime_cache: dict[str, Any] = {"value": None, "at": 0.0}
+_runtime_task: asyncio.Task[tuple[int, str]] | None = None
+
+
+def _reset_runtime_cache() -> None:
+    """Forget the cached totals so the next poll asks the database again."""
+    global _runtime_task
+    _runtime_cache["value"] = None
+    _runtime_cache["at"] = 0.0
+    _runtime_task = None
+
+
+async def _refresh_runtime() -> tuple[int, str]:
+    value = await asyncio.to_thread(_dashboard_runtime)
+    _runtime_cache["value"] = value
+    _runtime_cache["at"] = time.monotonic()
+    return value
+
+
+async def _shared_dashboard_runtime(*, wait: bool) -> tuple[int, str]:
+    """``_dashboard_runtime`` with one computation shared by overlapping calls.
+
+    A fresh cached value (under ``_RUNTIME_TTL_SECONDS``) is returned at once.
+    Otherwise one refresh runs and every caller that needs it awaits that same
+    task. With ``wait=False`` a caller that already has a (stale) value gets it
+    back straight away while the refresh runs in the background; with nothing
+    cached yet it still waits, so ``running``/``busy`` are never guessed.
+    """
+    global _runtime_task
+    cached = _runtime_cache.get("value")
+    if cached is not None and time.monotonic() - float(_runtime_cache["at"]) < _RUNTIME_TTL_SECONDS:
+        return cached
+    loop = asyncio.get_running_loop()
+    task = _runtime_task
+    if task is None or task.done() or task.get_loop() is not loop:
+        task = loop.create_task(_refresh_runtime())
+        _runtime_task = task
+    if cached is not None and not wait:
+        return cached
+    return await asyncio.shield(task)
 
 
 def _iso_age_seconds(iso: str) -> Optional[float]:
@@ -1480,7 +1527,10 @@ def _replace_steps_locked(
 @router.get("/launch", response_model=LaunchStatusResponse)
 async def launch_status() -> LaunchStatusResponse:
     """Per-step running/stalled state for the dashboard's Run buttons."""
-    running_rows, freshest = await asyncio.to_thread(_dashboard_runtime)
+    # The freshest-activity time only matters to judge a live launch stalled.
+    # With none alive, answer from the last totals and refresh behind (#3695).
+    live = await asyncio.to_thread(_any_launch_pid_alive)
+    running_rows, freshest = await _shared_dashboard_runtime(wait=live)
     resumed_steps, resume_note = await asyncio.to_thread(
         _maybe_auto_resume_launches, freshest
     )
@@ -1561,7 +1611,7 @@ async def launch_pipeline(req: LaunchRequest) -> LaunchResponse:
 
     # Per-step guard: different steps may run concurrently; the same step (or a
     # full-pipeline run) may not overlap. Reap dead/stalled launches first.
-    _, freshest = await asyncio.to_thread(_dashboard_runtime)
+    _, freshest = await _shared_dashboard_runtime(wait=True)
     kept: List[Dict[str, Any]] = []
     for m in _read_launches():
         if not _pid_alive(m.get("pid")):
@@ -1838,6 +1888,8 @@ async def stop_pipeline(req: StopRequest) -> StopResponse:
         reason="operator Stop all (#742)",
         step=step or None,
     )
+    # The next poll must see the cleared rows, not the cached totals (#3695).
+    _reset_runtime_cache()
 
     if not stopped_pids and not steps and cancelled_rows == 0:
         scope = f"step '{step}'" if step else "any step"
