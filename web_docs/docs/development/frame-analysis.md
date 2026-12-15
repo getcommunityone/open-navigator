@@ -28,6 +28,39 @@ We already use it: it is `policy_frame.csv`, and every canonical argument carrie
 every topic and every state, which is what lets us compare. Its names are written for researchers ("capacity and
 resources", "external regulation and reputation"), so we never show them as the headline.
 
+## The four steps of a frame, and where each one lives
+
+A frame does four things (Entman, 1993): it **defines a problem**, **names a cause**, **makes a moral judgment** and
+**recommends a fix**. Our data already splits along those four steps (owner, 2026-12-14):
+
+| Step | Plain words | Where it lives in our data | Who writes it |
+| --- | --- | --- | --- |
+| 1. Problem definition | What's wrong? | The **topic**. Each topic gets one neutral problem statement. | Us, once per topic |
+| 2. Causal attribution | Why is it happening, or what will it cause? | The speaker's comment | Extracted from what the speaker said |
+| 3. Moral evaluation | Is that good or bad, fair or unfair? | The speaker's comment | Extracted from what the speaker said |
+| 4. Treatment recommendation | What should we do? | The **question**, for example "Should the city keep its licence plate cameras?" | Us, once per question |
+
+So steps 1 and 4 are fixed and written by us. When people speak at a meeting they are mostly responding to step 4
+(the question) and taking steps 1 and 3 for granted, or arguing about them. What varies from speaker to speaker, and
+what we extract, is **step 2 (the cause)** and **step 3 (the moral judgment)**.
+
+**Problem statements.** Every topic gets one neutral sentence that both sides would accept, stored with the topic
+(proposed: a `problem_statement` column on the topic seed). Examples of the form:
+
+- Licence plate cameras: "Police want to solve more crimes; cameras record every car that passes."
+- Data centers: "Data centers bring jobs and tax money, and they use a lot of power, water and land."
+
+**What we extract from each speaker**, for the side the meeting read already gave them:
+
+- `cause`: what the speaker says is causing the problem, or what the policy will cause ("the cameras keep a record
+  of everyone, not just suspects").
+- `moral_evaluation`: the judgment, in one short plain sentence in the speaker's direction ("Tracking everyone who
+  drives through town is wrong").
+- `evidence_quote`: the speaker's own words that support both, checked word for word against the transcript.
+
+The moral evaluation is what the reader sees first. It is the most readable part of any argument, and it is what
+people who agree with each other share, even when they put it in different words.
+
 ## Three layers, from plain to precise
 
 | Layer | What it is | Example | Where the reader sees it |
@@ -71,40 +104,68 @@ builds the reasons (not this one).
 3. **Pick from the list.** A cheap text model (Haiku, text only, no audio) picks at most two reasons for the speaker
    from that question's list for that side. It can also answer "gave no reason" or "off topic". It may not invent a
    reason: a slug that isn't on the list is rejected.
-4. **Prove it.** The model returns the words that give the reason. If those words are not in the speaker's turns
+4. **Cause and moral judgment.** In the same call, the model writes the speaker's cause and moral evaluation (step 2
+   and step 3 above), each one short plain sentence in the speaker's direction. It never adds a judgment the speaker
+   didn't make; if the speaker gave none, the field is empty.
+5. **Prove it.** The model returns the words that give the reason. If those words are not in the speaker's turns
    exactly as said, the tag is dropped.
-5. **Roll up.** Each reason belongs to one family (`reason_family`), and each family points to one frame
+6. **Roll up.** Each reason belongs to one family (`reason_family`), and each family points to one frame
    (`policy_frame_id`). So a reason always has an everyday frame and a research frame, with no second model call.
 
 ```mermaid
-flowchart LR
+flowchart TB
+  subgraph Fixed["Written by us, once"]
+    P["1. Problem statement<br/>(the topic)"]
+    Q["4. Recommendation<br/>(the question: should we...?)"]
+    P --> Q
+  end
   subgraph Meeting["In the meeting"]
     A["Public meeting<br/>video and transcript"] --> B["One speaker's<br/>full turns"]
   end
-  subgraph Read["What we work out"]
-    B --> C{"For or against?<br/>(meeting read)"}
-    C --> D["Reason, picked from<br/>this question's list<br/>(at most 2)"]
-    D --> E["Reason family"]
-    E --> F["Research frame<br/>(15-frame codebook)"]
+  Q --> C
+  B --> C{"For or against?<br/>(meeting read)"}
+  subgraph Extract["Extracted from each speaker"]
+    C --> D["2. Cause<br/>what is causing it, or what it will cause"]
+    C --> E["3. Moral evaluation<br/>one short plain sentence"]
+    B --> V["Evidence quote<br/>checked word for word"]
   end
+  E --> R["Reason from this question's list<br/>(groups speakers who make the same point)"]
+  D --> R
+  R --> F["Frame: everyday name<br/>and research name"]
   subgraph Site["What the reader sees"]
-    D --> G["Why people were against:<br/>Records everyone, not just suspects<br/>8 people"]
-    F --> H["Everyday tag:<br/>Privacy, rights and the law"]
-    B --> I["One short quote<br/>from First L.<br/>and Watch video"]
-    F -.-> J["Behind the ⓘ: frame name,<br/>method, counts, coverage"]
+    R --> G["For / Against card:<br/>the moral evaluation, in plain words"]
+    G --> H["Who said it: names and places,<br/>and how many people"]
+    V --> I["Their words and Watch video,<br/>one tap away"]
+    F -.-> J["Behind the ⓘ: frame, method,<br/>counts, coverage"]
   end
 ```
 
 ## Grouping people who make the same point
 
-Speakers who give the same reason form one group. The site shows the group, not each person:
+Speakers who make the same moral argument form one group. The site shows each group as one card under **For** or
+**Against**: the moral evaluation in plain words first, the cause after it, then the people who made it. It replaces
+today's long quotes.
 
-> **Why people were against** (in [place], on [question])
-> - Records everyone, not just suspects · *Privacy, rights and the law* · N people · one quote · Watch
-> - No public vote before buying them · *Politics and process* · N people · one quote · Watch
-> - Cost to taxpayers · *Money and taxes* · N people · one quote · Watch
+> **Problem:** Police want to solve more crimes; cameras record every car that passes.
+> **Question:** Should the city keep its licence plate cameras?
 >
-> N people against gave no reason.
+> **Against**
+>
+> | Tracking everyone who drives through town is wrong. |
+> | --- |
+> | The cameras keep a record of everyone, not just suspects. |
+> | [Official name], [role] · [Place] · and N residents → |
+>
+> **For**
+>
+> | Catching people who commit crimes keeps us safe. |
+> | --- |
+> | The cameras helped police find stolen cars and suspects. |
+> | [Official name], [role] · [Place] · and N residents → |
+
+The arrow opens the people in the group, each with their own short quote and a Watch video button. Public officials
+are named; residents are "First L.". A card is only as strong as its evidence: the moral sentence is ours, written in
+the speaker's direction, but every person listed under it has a verbatim quote that supports it.
 
 The rules for this list:
 
@@ -141,6 +202,8 @@ The sentence follows from the data or it is not shown:
 
 | Step | State |
 | --- | --- |
+| Problem statement per topic (`problem_statement` on the topic seed) | Proposed here |
+| `cause` and `moral_evaluation` per speaker, beside the reason tag | Proposed here, for the side-reasons build |
 | 15-frame seed and `canonical_argument.frame_id` | Built |
 | Curated reason list per question, `reason_family`, side-reason tags | Designed; the build is in progress |
 | `everyday_label` on `policy_frame` | Proposed here |
