@@ -6,7 +6,7 @@ description: How sponsors, grants and in-kind discounts are listed on the About 
 # Sponsors and supporters
 
 Issue: [#3580](https://github.com/getcommunityone/open-navigator/issues/3580). The About page (`/about#sponsors`)
-thanks the organizations that give CommunityOne their services free or at a discount.
+thanks the Gold sponsor. The root README and the list below name that sponsor and the software grants.
 
 ## Tiers
 
@@ -18,6 +18,21 @@ thanks the organizations that give CommunityOne their services free or at a disc
 | In-kind | A discount or free plan that isn't a named sponsorship. |
 
 The owner sets each sponsor's tier. A tier with no sponsors is not shown.
+
+## Listed sponsors
+
+The root README (`## Sponsors`) and this page name the same organizations ([#3612](https://github.com/getcommunityone/open-navigator/issues/3612)). Dollar amounts are not shown. The About page lists the Gold sponsor from `SPONSORS`. The in-kind software grants are linked from the README.
+
+| Organization | Tier | Gives | URL |
+| --- | --- | --- | --- |
+| VidNavigator | Gold | Video transcription and extraction credits (enterprise account) | [vidnavigator.com](https://vidnavigator.com) · [GitHub](https://github.com/vidnavigator/vidnavigator-python) |
+| Google | In-kind | Google Workspace for Nonprofits: email, Drive and Docs (#2860) | [google.com/nonprofits](https://www.google.com/nonprofits/) |
+| Adobe | In-kind | Adobe Express for Nonprofits: graphics and outreach material (#2861) | [Adobe Express for Nonprofits](https://www.adobe.com/express/business/nonprofits) |
+| Atlassian | In-kind | Jira, on a community license (#2862) | [Atlassian community license](https://www.atlassian.com/software/views/community-license-request) |
+| Microsoft | In-kind | Azure for Nonprofits: cloud credit (#2863) | [Azure for Nonprofits](https://www.microsoft.com/en-us/nonprofits/azure) |
+| Intuit (through TechSoup) | In-kind | QuickBooks bookkeeping discount (#2864) | [TechSoup: Intuit QuickBooks](https://www.techsoup.org/intuit) |
+
+The owner reported each in-kind grant as approved on 2026-12-09 (`request: granted`). Esri's Nonprofit Program (#2859) is still drafted, so it is not listed.
 
 ## Add a sponsor
 
