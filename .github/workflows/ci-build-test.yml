@@ -168,6 +168,11 @@ jobs:
           REQUIRE_DB_TESTS: '1'
         run: python -m pytest -q -p no:cacheprovider
 
+      - name: MCP server tests and script template docs
+        run: |
+          pip install -e packages/mcp-server
+          python -m pytest -q -p no:cacheprovider packages/mcp-server/tests
+
   # Test 5: API contract types (OpenAPI -> TypeScript)
   # Regenerates web_app/src/lib/api.types.ts from the live FastAPI schema
   # (api.main:app) and type-checks the *regenerated* file against the frontend
