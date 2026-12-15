@@ -15,11 +15,12 @@
     date in a meeting context (macros/spoken_meeting_date.sql).
 
     INCREMENTAL (#2276): reading every transcript's opening took about 8 minutes a build. A normal build reads only
-    the transcripts landed or replaced since the newest one already read (`transcript_last_updated`), and replaces
-    those videos' rows. The newest row of a video is always newer than the mark when it changed, so filtering before
+    the transcripts landed or replaced since a day before the newest one already read (`transcript_last_updated`),
+    and replaces those videos' rows. The mark moves only with transcripts that state a date, so a run of new
+    transcripts with none is read again until one does; that stays far below a full read. The newest row of a video is always newer than the mark when it changed, so filtering before
     `distinct on` still picks the video's latest transcript. A replaced transcript that no longer states a date leaves
     no new row; the post_hook drops its old one. `dbt run --full-refresh -s int_event_meeting__spoken_date` rebuilds
-    everything and gives the same rows.
+    everything; it also drops rows whose transcript was deleted from bronze, which an incremental build keeps.
 */
 
 {#- The table built before #2276 has no transcript_last_updated: read every transcript once, and dbt adds the
@@ -39,8 +40,11 @@ t as (
     from {{ source('bronze', 'bronze_event_youtube_transcript') }}
     where raw_text is not null and video_id is not null
     {% if is_incremental() and has_mark %}
-      -- >= : rows that share the mark are read again; delete+insert keeps one row per video.
-      and last_updated >= (select coalesce(max(transcript_last_updated), '1900-01-01'::timestamp) from {{ this }})
+      -- A day back from the mark: last_updated is the loader's transaction start, so a row committed during the
+      -- last build can carry an earlier time. delete+insert keeps one row per video when a row is read again.
+      and last_updated >= (
+          select coalesce(max(transcript_last_updated), '1900-01-01'::timestamp) - interval '1 day' from {{ this }}
+      )
     {% endif %}
     order by video_id, last_updated desc nulls last, id desc
 ),

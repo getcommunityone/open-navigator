@@ -16,7 +16,12 @@
         group by 1
     ) b
     where b.video_id = s.video_id
-      and b.latest > s.transcript_last_updated
+      and (
+          b.latest > s.transcript_last_updated
+          -- rows from the table built before #2276 have no mark; one the upgrade run didn't rewrite no longer
+          -- states a date
+          or (s.transcript_last_updated is null and b.latest is not null)
+      )
   {% else %}
     select 1
   {% endif %}
