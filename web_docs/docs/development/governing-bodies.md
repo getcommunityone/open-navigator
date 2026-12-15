@@ -72,6 +72,45 @@ text.
 - `meeting_body`: one row per matched meeting, with FKs to `governing_body`, `jurisdictions`, `platform_meeting` and
   `event_meeting`, the title, date, recording URL and which text and pattern matched.
 
+## Kinds of body (body_group, body_subtype)
+
+`governing_body` sorts each body into the owner's kinds of local body (#3092, 2026-12-10). The seed
+`seeds/body_type_group.csv` (PK `body_type`) gives every `body_type` a `body_group` and a default `body_subtype`. Name
+rules in `governing_body.sql` then refine it. The first rule that matches wins:
+
+| body_group | What it holds | body_subtype values |
+|---|---|---|
+| `governing` | City or town council, board of county commissioners or supervisors, select board or aldermen, town meeting | `council`, `county_commission`, `select_board`, `town_meeting`, `representative_town_meeting` |
+| `committee` | Standing or special committees, and advisory committees | `standing`, `advisory`, `committee_of_the_whole` |
+| `board_commission` | Planning commissions, zoning boards and boards of adjustment, regulatory and oversight bodies | `planning`, `planning_zoning`, `zoning_adjustment`, `historic_preservation`, `commission`, `board`, `advisory`, `oversight` |
+| `special_district` | School boards, authorities and district boards | `school_board`, `authority`, `water_sewer`, `fire`, `transit`, `parks`, `industrial_development` |
+| `state` | A state legislative chamber, outside the local groups | `legislature_chamber` |
+| `unknown` | A `body_type` the seed doesn't list (add it to the seed) | null |
+
+The name rules, matched case-insensitively on `body_name` at word edges:
+
+1. **Town meeting first** (the owner's top priority): "Representative Town Meeting", then "Town Meeting", on any type but
+   a state chamber. "Town Council Meeting" doesn't match.
+2. **Governing names on a board, commission or committee:** selectmen, select board, selectboard or aldermen go to
+   `select_board`. Board of (county) commissioners or supervisors, county board or commission, fiscal court,
+   commissioners court, quorum court or police jury go to `county_commission`.
+3. **Special districts among boards and authorities:** water, sewer, wastewater, sanitation, utilities or stormwater go to
+   `water_sewer`. Fire or emergency services go to `fire`. Transit, transportation authority, airport or port authority
+   go to `transit`. Park district goes to `parks`. Industrial development, or an economic development authority or
+   corporation (a commission too), goes to `industrial_development`. A council's "Water Committee" stays a committee.
+4. **Advisory:** "advisory" or "task force" on a committee (group `committee`), board or commission (group
+   `board_commission`).
+5. "Committee of the whole" goes to `committee_of_the_whole`.
+6. **Oversight boards and commissions:** ethics, civil service, police review or oversight, civilian review,
+   conservation or library go to `oversight`.
+
+Counts by group, from the `body_type` counts of 2026-12-10, before the name rules move any body: governing 1,590
+(council 1,411, county commission 179), committee 2,406, board_commission 3,899 (board 2,729, commission 359, planning
+commission 351, board of adjustment 220, planning and zoning 160, historic preservation 80), special_district 1,392
+(school board 1,214, authority 178), state 100. The name rules move some boards and committees into governing and
+special_district. The counts after them come from the next rebuild:
+`select body_group, body_subtype, count(*) from public.governing_body group by 1, 2 order by 1, 3 desc`.
+
 ## Members and roles (body_membership)
 
 `body_membership` has one row per body × member × role (a council member who is also president pro tem has two

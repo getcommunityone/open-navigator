@@ -99,6 +99,67 @@ schema:
       mustBe: 0
       dimension: conformity
       severity: error
+  - id: body_group
+    name: body_group
+    logicalType: string
+    physicalType: text
+    description: 'The owner''s kind of local body (#3092): governing (council, county commission, select board, town meeting), committee, board_commission (planning, zoning, regulatory and oversight boards), special_district (school boards, authorities, water and sewer, fire, transit, parks, industrial development), state (a state legislative chamber) or unknown (a body_type the seed body_type_group doesn''t list).'
+    required: true
+    quality:
+    - type: library
+      metric: nullValues
+      mustBe: 0
+      dimension: completeness
+      severity: error
+    - type: library
+      metric: invalidValues
+      arguments:
+        validValues:
+        - governing
+        - committee
+        - board_commission
+        - special_district
+        - state
+        - unknown
+      mustBe: 0
+      dimension: conformity
+      severity: error
+  - id: body_subtype
+    name: body_subtype
+    logicalType: string
+    physicalType: text
+    description: 'The finer kind (#3092): the seed''s default for the body_type, or a name rule (town_meeting, representative_town_meeting, select_board, county_commission, water_sewer, fire, transit, parks, industrial_development, advisory, committee_of_the_whole, oversight). Null only for an unknown body_type.'
+    quality:
+    - type: library
+      metric: invalidValues
+      arguments:
+        validValues:
+        - council
+        - county_commission
+        - legislature_chamber
+        - standing
+        - planning
+        - planning_zoning
+        - zoning_adjustment
+        - historic_preservation
+        - commission
+        - board
+        - authority
+        - school_board
+        - town_meeting
+        - representative_town_meeting
+        - select_board
+        - water_sewer
+        - fire
+        - transit
+        - parks
+        - industrial_development
+        - advisory
+        - committee_of_the_whole
+        - oversight
+      mustBe: 0
+      dimension: conformity
+      severity: error
   - id: is_primary
     name: is_primary
     logicalType: boolean
