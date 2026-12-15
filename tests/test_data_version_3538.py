@@ -266,8 +266,12 @@ def test_stance_answers_with_a_player_id_are_never_stored(api_main, path):
     async def version():
         return "v1"
 
+    from dataclasses import replace
+
     mw = ResponseCacheMiddleware(
-        app, config=api_main.response_cache_config, version=version
+        app,
+        config=replace(api_main.response_cache_config, shared_dir=None),
+        version=version,
     )
     q = b"player_id=00000000-0000-4000-8000-000000000001"
     for _ in range(2):
@@ -295,8 +299,12 @@ def test_a_cached_prefix_is_still_stored(api_main):
     async def version():
         return "v1"
 
+    from dataclasses import replace
+
     mw = ResponseCacheMiddleware(
-        app, config=api_main.response_cache_config, version=version
+        app,
+        config=replace(api_main.response_cache_config, shared_dir=None),
+        version=version,
     )
     assert _call(mw, "/api/topics")[b"x-cache"] == b"MISS"
     assert _call(mw, "/api/topics")[b"x-cache"] == b"HIT"
