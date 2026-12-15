@@ -41,6 +41,7 @@ import { topicPositions } from '../../utils/topicPositions'
 import CoverageLine from '../stance/CoverageLine'
 import { track } from '../../lib/analytics'
 import HomeNonprofitGrants from './HomeNonprofitGrants'
+import { storyHref } from '../../utils/storyPath'
 
 
 interface Props {
@@ -384,7 +385,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
                 topicId={topicId}
                 mapState={mapState ?? null}
                 onMapState={(code) => (code ? mapDrill.open(code) : mapToCountry())}
-                bar={mapState ? <MapDrillBar stateCode={mapState} onCountry={mapToCountry} storyHref={mapOnly ? `/stories/data-centers?state=${encodeURIComponent(mapState)}&screen=overview` : null} /> : null}
+                bar={mapState ? <MapDrillBar stateCode={mapState} onCountry={mapToCountry} storyHref={mapOnly ? storyHref('data-centers', mapState, 'screen=overview') : null} /> : null}
                 {...buildTopicMapProps({
                   slug: 'data-centers',
                   subject: dcTopic,
@@ -396,7 +397,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
                   quotes,
                   cardSlot,
                   kpiSlot,
-                  href: (code) => `/stories/data-centers?state=${encodeURIComponent(code)}&screen=overview`,
+                  href: (code) => storyHref('data-centers', code, 'screen=overview'),
                   strongVerbNote: strongVerbNote('data-centers'),
                   reads,
                   positions,

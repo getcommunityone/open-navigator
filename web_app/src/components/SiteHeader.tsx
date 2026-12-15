@@ -2,6 +2,7 @@ import { ChevronDown, ChevronLeft, ChevronRight, Search, SlidersHorizontal, User
 import HeaderPlaceScope from './HeaderPlaceScope'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import { Link, useLocation, useMatch, useNavigate } from 'react-router-dom'
+import { queryFormLocation } from '../utils/storyPath'
 import { useAuth } from '../contexts/AuthContext'
 import { useLocation as useLocationContext } from '../contexts/LocationContext'
 import { useHotTopics } from '../hooks/useHotTopics'
@@ -19,6 +20,7 @@ import { LIVE_STORIES, type LiveStory } from '../utils/storyNav'
 import { SOUND_EVENT, readSoundSetting, writeSoundSetting } from '../utils/stanceSound'
 import LocationPickerDialog from './LocationPickerDialog'
 import { OPEN_FIND_TOWN_EVENT } from '../utils/nextSteps'
+import { storyHref } from '../utils/storyPath'
 
 const DATA_EXPLORER_ENTRY = `${DATA_EXPLORER_MAP_BASE}/us/2024/median_household_income`
 /** Between PHONE_BREAKPOINT and this width the place toggle takes its own row under the brand, links and account (#1566). */
@@ -185,7 +187,8 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
   // after a click and as the user scrolls through it.
   const [activeSection, setActiveSection] = useState('')
   const { user, isAuthenticated, login, logout, isLoading: authLoading } = useAuth()
-  const searchParams = useMemo(() => new URLSearchParams(location.search), [location.search])
+  // A story's path URL (/stories/guns/alabama, #2216) reads as ?state=, so the header names the story's place.
+  const searchParams = useMemo(() => queryFormLocation(location.pathname, location.search).search, [location.pathname, location.search])
   // The place the header names (#1191): the URL's ?state=&city=, else the saved location. Never a hard-coded place.
   // On a scope-aware page it names the page's actual scope (#1205): the URL's place, or National (offering the saved town
   // in one click). On home and other pages it names the reader's town.
@@ -202,7 +205,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
   // Every topic, not only the rising or heated ones (#1800): the row ranks them all by national meetings.
   // Stories only, so every chip opens a story; education is left for a section of its own.
   const trendPills = useMemo(() => storyRow(allTopicPills(storyList, nationalYoy)), [storyList, nationalYoy])
-  const storyRoute = useMatch('/stories/:storyId')
+  const storyRoute = useMatch('/stories/:storyId/:stateSlug?')
   const currentTopic = homeTopics ? askedStory(searchParams) || DEFAULT_STORY : storyRoute?.params.storyId
   const rowPills = useMemo(() => headerRowPills(trendPills, DEFAULT_STORY, currentTopic), [trendPills, currentTopic])
   const trendScroll = useRef<HTMLDivElement>(null)
@@ -632,7 +635,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
               {rowPills.map((pill) => {
                 const href = homeTopics
                   ? { pathname: '/', search: withStory(searchParams, pill.id).toString() }
-                  : pill.live ? `/stories/${pill.id}${carried}` : searchHref(pill.title)
+                  : pill.live ? storyHref(pill.id, null, carried) : searchHref(pill.title)
                 return (
                   <Link
                     key={pill.id}
