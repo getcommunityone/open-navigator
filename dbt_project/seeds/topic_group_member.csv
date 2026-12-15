@@ -1,0 +1,9 @@
+group_id,query_id,sort_order
+entertainment,public-libraries,1
+entertainment,events-and-celebrations,2
+entertainment,public-art,3
+education,public-libraries,1
+education,children-youth-childcare,2
+environment,waste-management,1
+environment,climate-sustainability,2
+environment,tree-management,3

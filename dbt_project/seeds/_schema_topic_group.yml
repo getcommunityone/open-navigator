@@ -1,0 +1,58 @@
+version: 2
+
+seeds:
+  - name: topic_group
+    config:
+      column_types:
+        group_id: text
+        name: text
+        sort_order: integer
+    description: >
+      Topic groups (#3131): one row per group, such as entertainment, education or environment. A curated topic can
+      sit in several groups (public libraries are in entertainment and education), through topic_group_member.
+      Groups only arrange topics; they switch nothing on. Whether a topic is published is still
+      topic_activation.csv, which the owner sets.
+    columns:
+      - name: group_id
+        description: Primary key, a lowercase slug.
+        data_tests: [unique, not_null]
+      - name: name
+        description: Display name.
+        data_tests: [not_null]
+      - name: sort_order
+        description: Order of the groups in a list.
+        data_tests: [not_null]
+
+  - name: topic_group_member
+    config:
+      column_types:
+        group_id: text
+        query_id: text
+        sort_order: integer
+    description: >
+      Which curated topics sit in which group (#3131): one row per group and topic, many to many. The first member
+      by sort_order leads the group (waste management leads environment). Primary key (group_id, query_id).
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [group_id, query_id]
+    columns:
+      - name: group_id
+        description: Foreign key to topic_group.group_id.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('topic_group')
+                field: group_id
+      - name: query_id
+        description: Foreign key to curated_topics.query_id (the topic's slug).
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('curated_topics')
+                field: query_id
+      - name: sort_order
+        description: Order of the topic within its group.
+        data_tests: [not_null]

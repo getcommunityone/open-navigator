@@ -25,6 +25,8 @@ Status = Literal["active", "merged", "retired", "inactive"]
 
 _SEED = Path(__file__).resolve().parent.parent / "dbt_project" / "seeds" / "curated_topics.csv"
 _ACTIVATION_SEED = _SEED.with_name("topic_activation.csv")
+_GROUP_SEED = _SEED.with_name("topic_group.csv")
+_GROUP_MEMBER_SEED = _SEED.with_name("topic_group_member.csv")
 CURATED_MIN_ID = 100000
 
 logger = logging.getLogger(__name__)
@@ -122,7 +124,27 @@ def load_activation(path: Path = _ACTIVATION_SEED) -> frozenset[str] | None:
         return None
 
 
+def load_topic_groups(
+    groups_path: Path = _GROUP_SEED,
+    members_path: Path = _GROUP_MEMBER_SEED,
+) -> dict[str, list[str]]:
+    """Curated topic slug -> the groups it sits in, in group order (#3131); {} if the seeds are missing."""
+    try:
+        with groups_path.open(newline="", encoding="utf-8") as fh:
+            order = {r["group_id"].strip(): int(r["sort_order"]) for r in csv.DictReader(fh)}
+        with members_path.open(newline="", encoding="utf-8") as fh:
+            members = [(r["query_id"].strip(), r["group_id"].strip()) for r in csv.DictReader(fh)]
+    except FileNotFoundError:
+        return {}
+    out: dict[str, list[str]] = {}
+    for slug, group in sorted(members, key=lambda m: (order.get(m[1], 1 << 30), m[1])):
+        if group in order:
+            out.setdefault(slug, []).append(group)
+    return out
+
+
 _SEED_MERGES, CURATED_SLUGS = load_seed_merges()
+TOPIC_GROUPS: dict[str, list[str]] = load_topic_groups()
 CURATED_IDS: dict[int, str] = load_curated_ids()
 CURATED_NAMES: dict[str, str] = load_curated_names()
 ACTIVE_CURATED: frozenset[str] | None = load_activation()
