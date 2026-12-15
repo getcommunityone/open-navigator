@@ -688,7 +688,7 @@ async def get_meeting_turns(event_meeting_id: int = Path(..., ge=1)) -> list[Mee
     return turns
 
 
-@router.get("/by-video/{video_id}", response_model=MeetingByVideo)
+@router.get("/by-video/{video_id}", response_model=MeetingByVideo, response_model_exclude_unset=True)
 async def get_meeting_by_video(
     video_id: str = Path(..., description="YouTube video id, or 'openpublica:<id>', of a meeting recording"),
 ) -> MeetingByVideo:
