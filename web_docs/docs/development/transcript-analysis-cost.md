@@ -248,6 +248,12 @@ bronze row (`event_youtube_with_jurisdiction`), so the analysis file is named by
 `unknown-date_untitled.json`. A flag you pass wins over the bronze value. If the lookup fails (no database, or no row
 for that video), the run logs a warning and goes on with the flags it has.
 
+## Meeting digest on Haiku batches (#3556)
+
+A one-pass Haiku 5.5 digest of every text transcript (summary, decisions, topics, for and against statements with
+reasons), sent through the Message Batches API at half price under a hard `--cap-usd`. Measured cost, the cap rule and
+how to run it: [Meeting digest](meeting-digest.md).
+
 ## Not done
 
 - Gemma 4 has no paid price: Google offers it on the free tier only. DeepSeek's prices are filled in, by peak and off-peak hours (#328), but no DeepSeek run has been measured.

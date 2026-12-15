@@ -6,16 +6,18 @@ archive.org (``bronze.bronze_openpublica_meeting.video_url``). For such a meetin
 ``media_url`` and this module:
 
 1. downloads the audio only, politely: the smallest MP3 derivative archive.org lists for the item (its metadata API),
-   else the recording itself through ffmpeg with the video dropped. The government's own page (Granicus, CivicClerk,
-   ``fallback_url``) is read only when archive.org has no copy (AGENTS.md "Public meeting platforms");
+   else the recording file itself, whose audio is then extracted locally and the video deleted (#3552); only a stream
+   (HLS ``.m3u8``) or a host that gives no file is read through ffmpeg remotely. The government's own page (Granicus,
+   CivicClerk, ``fallback_url``) is read only when archive.org has no copy (AGENTS.md "Public meeting platforms");
 2. cuts it into the same slices Pass 1 sends for YouTube (ffmpeg, mono 16 kHz MP3);
 3. uploads each slice to the Gemini Files API, which the Interactions request names by ``uri``, and deletes the upload
    once the slice's reply is in;
 4. deletes the local audio when the meeting is done.
 
 Requests identify as ``open-navigator``, go one at a time, and a 403 or a second 429 stops the download (AGENTS.md
-"Scraping"). Nothing here is paid: uploads are free, and the paid request, its cap and its accounting stay in
-``audio_extract.run_transcribe``.
+"Scraping"). A 5xx (a gateway or server blip) is tried again a few times with growing waits, and a download never takes
+the disk below :data:`MIN_FREE_BYTES` (#3552). Nothing here is paid: uploads are free, and the paid request, its cap
+and its accounting stay in ``audio_extract.run_transcribe``.
 
 It also holds the batch's duplicate rule: an OpenPublica meeting with a YouTube copy on the same place and date, read
 already or in the same list, is skipped, so a meeting is read once and from YouTube first.
@@ -58,8 +60,59 @@ FILE_ACTIVE_WAIT_S = 300
 UPLOAD_RETRIES = 2
 
 
+#: A 5xx from archive.org or a government host (a gateway or server blip, #3552) is tried again after each of these
+#: waits in turn, one request at a time; after the last one the error fails the meeting.
+SERVER_ERROR_STATUSES = frozenset({500, 502, 503, 504})
+SERVER_ERROR_WAITS_S = (30, 90, 180)
+SERVER_ERROR_RETRIES = len(SERVER_ERROR_WAITS_S)
+#: A download never leaves less than this free on the work dir's disk (#3552: the machine's C: is nearly full).
+MIN_FREE_BYTES = 20 * 10**9
+#: A URL whose path ends in one of these is a file: it is downloaded (with resume) and its audio extracted locally.
+MEDIA_FILE_SUFFIXES = (
+    ".mp4",
+    ".m4v",
+    ".mov",
+    ".webm",
+    ".mkv",
+    ".mpg",
+    ".mpeg",
+    ".mp3",
+    ".m4a",
+    ".wav",
+    ".ogg",
+)
+
+
 class DownloadRefused(RuntimeError):
     """The host said no (403, or 429 twice): stop, never retry harder (AGENTS.md "Scraping")."""
+
+
+class DiskSpaceLow(RuntimeError):
+    """A download would leave less than :data:`MIN_FREE_BYTES` free: the meeting fails, nothing is written."""
+
+
+def free_bytes(path: Path) -> int:
+    """Free bytes on the filesystem that holds ``path``."""
+    return shutil.disk_usage(path).free
+
+
+def check_disk_space(dest_dir: Path, need_bytes: int | None) -> None:
+    """Raise :class:`DiskSpaceLow` when writing ``need_bytes`` more into ``dest_dir`` would leave less than
+    :data:`MIN_FREE_BYTES` free (an unknown size counts as 0: the disk must already have the margin)."""
+    free = free_bytes(dest_dir)
+    need = max(int(need_bytes or 0), 0)
+    if free - need < MIN_FREE_BYTES:
+        raise DiskSpaceLow(
+            f"not downloading {need / 1e9:.1f} GB into {dest_dir}: {free / 1e9:.1f} GB free, "
+            f"and at least {MIN_FREE_BYTES / 1e9:.0f} GB must stay free"
+        )
+
+
+def is_direct_media_url(url: str | None) -> bool:
+    """True for a link to a recording file (``.mp4``, ``.mp3``, ...), False for a stream (``.m3u8``) or a page."""
+    if not url:
+        return False
+    return Path(urlparse(url).path).suffix.lower() in MEDIA_FILE_SUFFIXES
 
 
 def is_openpublica(video_id: str | None) -> bool:
@@ -117,16 +170,64 @@ def _refusal(resp: httpx.Response, url: str, attempt: int) -> float | None:
     return wait
 
 
+class _Tries:
+    """The 429s and 5xx answers one request has had so far (requests go one at a time, so this is per call)."""
+
+    def __init__(self) -> None:
+        self.refusal_attempt = 1
+        self.server_errors = 0
+
+
+def _wait_before_retry(resp: httpx.Response, url: str, tries: _Tries) -> float | None:
+    """Seconds to wait before asking for ``url`` again, or ``None`` to go on with ``resp`` (a success, or an error with
+    no try left, which the caller raises). A 403 or a second 429 raises :class:`DownloadRefused`; a 5xx is tried again
+    after each of :data:`SERVER_ERROR_WAITS_S` (longer if the host's Retry-After asks for it)."""
+    wait = _refusal(resp, url, tries.refusal_attempt)
+    if wait is not None:
+        tries.refusal_attempt += 1
+        return wait
+    if (
+        resp.status_code not in SERVER_ERROR_STATUSES
+        or tries.server_errors >= SERVER_ERROR_RETRIES
+    ):
+        return None
+    wait = float(SERVER_ERROR_WAITS_S[tries.server_errors])
+    if resp.headers.get("retry-after"):
+        wait = max(wait, _retry_wait(resp))
+    tries.server_errors += 1
+    logger.warning(
+        "{} from {}: waiting {:.0f}s, then trying again ({} of {})",
+        resp.status_code,
+        urlparse(url).hostname,
+        wait,
+        tries.server_errors,
+        SERVER_ERROR_RETRIES,
+    )
+    return wait
+
+
+def _raise_for_status(resp: httpx.Response) -> None:
+    """``raise_for_status`` with the body read first, so whoever handles the error can read ``.text`` of a streamed
+    response (#3552: an unread 502 raised ``ResponseNotRead`` in the batch's error handler and ended the batch)."""
+    if resp.is_error:
+        try:
+            resp.read()
+        except httpx.HTTPError:
+            pass  # the body is lost; the status code still says what happened
+        resp.raise_for_status()
+
+
 def _get(client: httpx.Client, url: str, **kw: Any) -> httpx.Response:
     """One polite GET: a 429 waits (Retry-After, at most :data:`MAX_429_WAIT_S`) and is tried once more; a 403 or a
-    second 429 raises :class:`DownloadRefused`."""
-    for attempt in (1, 2):
+    second 429 raises :class:`DownloadRefused`; a 5xx is tried again after growing waits (#3552), and the last 5xx is
+    returned for the caller to raise."""
+    tries = _Tries()
+    while True:
         resp = client.get(url, **kw)
-        wait = _refusal(resp, url, attempt)
+        wait = _wait_before_retry(resp, url, tries)
         if wait is None:
             return resp
         time.sleep(wait)
-    raise AssertionError("unreachable")
 
 
 #: A download archive.org drops part way resumes from the byte it reached, at most this many times (#3231).
@@ -139,25 +240,26 @@ MIN_LISTED_SHARE = 0.8
 
 
 def _stream_to(client: httpx.Client, url: str, dest: Path) -> Path:
-    """Stream ``url`` to ``dest``: one request at a time, 403/429 handled as in :func:`_get`. A connection the host drops
-    part way is resumed from the last byte with an HTTP Range request, after a wait, at most :data:`MAX_RESUMES` times;
-    the file must end at the size the host announced."""
+    """Stream ``url`` to ``dest``: one request at a time, 403/429/5xx handled as in :func:`_get`. A connection the host
+    drops part way is resumed from the last byte with an HTTP Range request, after a wait, at most :data:`MAX_RESUMES`
+    times; the file must end at the size the host announced. Once the size is known, a file that would leave less than
+    :data:`MIN_FREE_BYTES` free is refused (:class:`DiskSpaceLow`) before a byte is written."""
     written = 0
     total: int | None = None
     resumes = 0
-    attempt = 1
+    tries = _Tries()
     fh = dest.open("wb")
     try:
         while True:
             headers = {"Range": f"bytes={written}-"} if written else {}
             try:
                 with client.stream("GET", url, headers=headers) as resp:
-                    wait = _refusal(resp, url, attempt)
+                    wait = _wait_before_retry(resp, url, tries)
                     if wait is not None:
-                        attempt += 1
+                        resp.close()  # never hold the connection open while waiting
                         time.sleep(wait)
                         continue
-                    resp.raise_for_status()
+                    _raise_for_status(resp)
                     if written and resp.status_code != 206:
                         fh.close()  # the host ignored the range: start the file over
                         fh = dest.open("wb")
@@ -165,6 +267,7 @@ def _stream_to(client: httpx.Client, url: str, dest: Path) -> Path:
                     if total is None and not written:
                         length = resp.headers.get("content-length")
                         total = int(length) if length and length.isdigit() else None
+                        check_disk_space(dest.parent, total)
                     for chunk in (
                         resp.iter_bytes()
                     ):  # as received, so a drop loses nothing already sent
@@ -231,25 +334,31 @@ def check_media_url(client: httpx.Client, url: str) -> None:
     """Before ffmpeg reads a remote recording: one GET of its headers only (closed before the body), under the same
     403/429 rule, refusing anything that is not audio or video (a meeting's HTML page, a JSON listing). ffmpeg then
     reads the file itself, one connection at a time."""
-    for attempt in (1, 2):
+    tries = _Tries()
+    while True:
         with client.stream("GET", url) as resp:
-            wait = _refusal(resp, url, attempt)
+            wait = _wait_before_retry(resp, url, tries)
             if wait is None:
-                resp.raise_for_status()
+                _raise_for_status(resp)
                 kind = (
                     resp.headers.get("content-type", "").split(";")[0].strip().lower()
                 )
-                if not kind.startswith(("audio/", "video/")) and kind not in (
-                    "application/octet-stream",
-                    "application/mp4",
-                    "binary/octet-stream",
+                if (
+                    not kind.startswith(("audio/", "video/"))
+                    and kind
+                    not in (
+                        "application/octet-stream",
+                        "application/mp4",
+                        "binary/octet-stream",
+                        "application/vnd.apple.mpegurl",  # an HLS stream (.m3u8), read by ffmpeg (#3552)
+                        "application/x-mpegurl",
+                    )
                 ):
                     raise RuntimeError(
                         f"{url} is {kind or 'of no type'}, not a recording"
                     )
                 return
         time.sleep(wait)
-    raise AssertionError("unreachable")
 
 
 def _ffmpeg() -> str:
@@ -335,6 +444,38 @@ def local_audio(src: Path, dest: Path) -> Path:
     return dest
 
 
+def download_and_extract(
+    client: httpx.Client, url: str, dest_dir: Path, *, size: int | None = None
+) -> Path:
+    """Download the recording file at ``url`` into ``dest_dir`` (:func:`_stream_to`, which resumes a dropped connection
+    with Range), extract its audio locally (:func:`local_audio`) and delete the downloaded file (#3552). An mp3 is kept
+    as it is. Refused before any request when ``size`` (the host's listed bytes) would take the disk below
+    :data:`MIN_FREE_BYTES`; :func:`_stream_to` checks again once the host announces the length."""
+    check_disk_space(dest_dir, size)
+    suffix = Path(urlparse(url).path).suffix.lower() or ".bin"
+    src = dest_dir / ("download" + suffix)
+    logger.info(
+        "Downloading {} ({} bytes) to extract its audio locally",
+        url,
+        "unknown" if size is None else f"{size:,}",
+    )
+    try:
+        _stream_to(client, url, src)
+        if suffix == ".mp3":
+            return src.rename(dest_dir / "audio.mp3")
+        return local_audio(src, dest_dir / "audio.mp3")
+    finally:
+        # the video (or a partial download) never stays on disk
+        src.unlink(missing_ok=True)
+
+
+def _listed_size(entry: dict[str, Any] | None) -> int | None:
+    try:
+        return int((entry or {}).get("size"))
+    except (TypeError, ValueError):
+        return None
+
+
 def download_audio(
     media_url: str,
     dest_dir: Path,
@@ -344,10 +485,11 @@ def download_audio(
 ) -> Path:
     """Download the meeting's audio into ``dest_dir`` and return its path.
 
-    An archive.org ``media_url``: the item's smallest audio derivative, else the recording itself through ffmpeg with
-    the video dropped. Only when archive.org has no copy (404, or an item with no files) is ``fallback_url`` (the
-    government's own recording) read, the same way; any other archive.org error raises. Any other ``media_url`` is
-    read through ffmpeg. Every remote file ffmpeg reads is checked first (:func:`check_media_url`)."""
+    An archive.org ``media_url``: the item's smallest audio derivative, else the recording file itself, downloaded and
+    its audio extracted locally (:func:`download_and_extract`, #3552). Only when archive.org has no copy (404, or an item
+    with no files) is ``fallback_url`` (the government's own recording) read, the same way; any other archive.org error
+    raises. Any other ``media_url`` that names a file (``.mp4``, ``.mp3``, ...) is downloaded the same way; a stream
+    (``.m3u8``) or a page that gives no file is read through ffmpeg, checked first (:func:`check_media_url`)."""
     dest_dir.mkdir(parents=True, exist_ok=True)
     local = local_media_path(media_url)
     if local is not None:  # a recording a person saved by hand (#3465): no fetch at all
@@ -357,10 +499,19 @@ def download_audio(
         headers={"User-Agent": USER_AGENT}, follow_redirects=True, timeout=120
     )
 
-    def through_ffmpeg(url: str, expected: float | None = None) -> Path:
-        check_media_url(client, url)
-        logger.info("Reading the audio track of {}", url)
-        out = audio_from_url(url, dest_dir / "audio.mp3")
+    def read_recording(
+        url: str,
+        expected: float | None = None,
+        size: int | None = None,
+        *,
+        is_file: bool = False,
+    ) -> Path:
+        if is_file or is_direct_media_url(url):
+            out = download_and_extract(client, url, dest_dir, size=size)
+        else:
+            check_media_url(client, url)
+            logger.info("Reading the audio track of {} (a stream, not a file)", url)
+            out = audio_from_url(url, dest_dir / "audio.mp3")
         check_complete(
             out, expected, MIN_LENGTH_SHARE, "archive.org's length for the recording"
         )
@@ -369,7 +520,7 @@ def download_audio(
     try:
         item = archive_identifier(media_url)
         if item is None:
-            return through_ffmpeg(media_url)
+            return read_recording(media_url)
         meta = _get(client, f"https://archive.org/metadata/{item}")
         if meta.status_code != 404:
             meta.raise_for_status()
@@ -383,6 +534,7 @@ def download_audio(
                     pick["name"],
                     pick.get("size"),
                 )
+                check_disk_space(dest_dir, _listed_size(pick))
                 out = _stream_to(
                     client, url, dest_dir / ("source" + Path(pick["name"]).suffix)
                 )
@@ -394,7 +546,7 @@ def download_audio(
                 )
                 return out
             logger.info(
-                "archive.org item {} has no audio derivative: reading the recording's audio track",
+                "archive.org item {} has no audio derivative: downloading the recording to extract its audio",
                 item,
             )
             original = next(
@@ -405,8 +557,12 @@ def download_audio(
                 ),
                 None,
             )
-            return through_ffmpeg(
-                media_url, archive_length_seconds((original or {}).get("length"))
+            return read_recording(
+                media_url,
+                archive_length_seconds((original or {}).get("length")),
+                _listed_size(original),
+                # archive.org lists it: a file, not a stream
+                is_file=original is not None,
             )
         if not fallback_url:
             raise RuntimeError(
@@ -417,7 +573,7 @@ def download_audio(
             item,
             fallback_url,
         )
-        return through_ffmpeg(fallback_url)
+        return read_recording(fallback_url)
     finally:
         if own:
             client.close()

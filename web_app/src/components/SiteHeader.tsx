@@ -381,7 +381,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
   const filtersLink = searchFiltersTarget(location.pathname, location.search, location.state, carried)
   const navItems: { key: NavKey; label: string; href: string; onClick: () => void }[] = [
     { key: 'stories', label: 'Data Stories', href: `/stories${carried}`, onClick: () => goSection('data-stories') },
-    { key: 'places', label: 'Places', href: `/${carried}#places`, onClick: () => goSection('places') },
+    { key: 'places', label: 'My Places', href: `/${carried}#places`, onClick: () => goSection('places') },
     { key: 'how', label: 'How It Works', href: `/${carried}#how-it-works`, onClick: () => goSection('how-it-works') },
   ]
   /** A plain left click runs `run` in place; a modified or middle click opens the link's href as the browser would. */

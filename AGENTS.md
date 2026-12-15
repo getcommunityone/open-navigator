@@ -191,6 +191,11 @@ conflict, the rule wins: stop and ask the owner.
   immigration status, sexual orientation, disability, criminal history, finances and precise home location. We aren't
   a HIPAA covered entity, but health details are treated as protected: a speaker who mentions an illness is not tagged
   with it. Aggregates with no one identifiable are fine.
+- **Voice fingerprints: public officials only (owner, 2026-12-14, #3559).** A voiceprint is biometric data. We make
+  voiceprints only of public officials (elected and appointed), never of residents, public speakers, other staff or
+  minors. No voiceprint is made in a state until that state's law is confirmed and recorded in
+  [Voice fingerprints and biometric law](web_docs/docs/development/voice-fingerprints-and-biometric-law.md) (#3560).
+  Storing meeting audio is not a voiceprint and is allowed.
 - **Minors and students.** Never name, quote or tag a child or student identified in a meeting or document (school
   board meetings, FERPA). No accounts under 13 (COPPA).
 - **AI tagging and extraction.** Prompts and classifiers (Gemini, Jev, Claude) may tag what was said, the topic,

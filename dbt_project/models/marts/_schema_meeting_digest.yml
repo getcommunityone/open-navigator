@@ -1,0 +1,198 @@
+version: 2
+
+# #3556: the Haiku meeting digests of text transcripts, built by python -m llm.claude.meeting_digest.
+# Gold only: not in the public publish list yet. Docs: web_docs/docs/development/meeting-digest.md
+
+models:
+  - name: meeting_digest
+    description: >
+      One Haiku digest per meeting transcript (#3556): the newest digest whose code checks passed, with the
+      transcript's date, place and recording link from event_documents. Summary (at most 80 words, names no resident),
+      decisions, whether it is a public meeting and the body heard, and the curated topics discussed.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+      tags: ['marts', 'meetings', 'meeting_digest']
+    constraints:
+      - type: primary_key
+        columns: [event_document_id]
+      - type: foreign_key
+        columns: [event_document_id]
+        to: ref('event_documents')
+        to_columns: [event_document_id]
+    columns:
+      - name: event_document_id
+        description: "The transcript's document id (PK; FK to event_documents)."
+        data_type: bigint
+        constraints:
+          - type: not_null
+        tests: [unique, not_null]
+      - name: video_id
+        description: "Recording id (YouTube id, openpublica:<id>, granicus:...)."
+        data_type: text
+      - name: prompt_version
+        description: "Digest prompt version (digest-v<N>-<hash of prompt, seeds, schema and model>)."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [not_null]
+      - name: model
+        description: "Model that wrote the digest."
+        data_type: text
+      - name: summary
+        description: "What the meeting dealt with and decided, at most 80 words. Names no member of the public."
+        data_type: text
+      - name: is_public_meeting
+        description: "Whether the model judged it a meeting of a public body."
+        data_type: boolean
+      - name: body_heard
+        description: "The public body as heard in the transcript; null when not said."
+        data_type: text
+      - name: decisions
+        description: "jsonb list of {title, outcome (passed, failed, tabled, unknown), vote}; at most 12."
+        data_type: jsonb
+      - name: decision_count
+        description: "Decisions listed."
+        data_type: integer
+      - name: topics
+        description: "jsonb list of curated topic query_ids the meeting substantively discussed."
+        data_type: jsonb
+      - name: statement_count
+        description: "FOR and AGAINST statements kept (rows in meeting_digest_statement)."
+        data_type: integer
+      - name: truncated
+        description: "True when only the first ~90,000 tokens of a very long transcript were sent."
+        data_type: boolean
+      - name: event_title
+        description: "The transcript's meeting title (event_documents)."
+        data_type: text
+      - name: event_date
+        description: "Meeting date (event_documents)."
+        data_type: date
+      - name: jurisdiction_name
+        description: "Place name event_documents gives the transcript."
+        data_type: text
+      - name: jurisdiction_type
+        description: "Place type event_documents gives the transcript."
+        data_type: text
+      - name: city
+        description: "City event_documents gives the transcript."
+        data_type: text
+      - name: state_code
+        description: "2-letter state code."
+        data_type: text
+      - name: state
+        description: "Full state name."
+        data_type: text
+      - name: video_url
+        description: "Link to the source recording."
+        data_type: text
+      - name: cost_usd
+        description: "What the digest cost in US dollars (batch rates)."
+        data_type: numeric(10,6)
+      - name: read_at
+        description: "When the digest was stored."
+        data_type: timestamptz
+  - name: meeting_digest_statement
+    description: >
+      A FOR or AGAINST statement from a meeting digest (#3556), at most 2 per question and side per meeting. The
+      quote is verbatim from the transcript (checked by code) and stays in gold; speaker_display is an official's role
+      and name, or "First L." / "a resident" for anyone else.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+      tags: ['marts', 'meetings', 'meeting_digest']
+    constraints:
+      - type: primary_key
+        columns: [meeting_digest_statement_id]
+      - type: foreign_key
+        columns: [event_document_id]
+        to: ref('meeting_digest')
+        to_columns: [event_document_id]
+      - type: foreign_key
+        columns: [topic_id, proposition_slug]
+        to: ref('topic_question')
+        to_columns: [topic_id, proposition_slug]
+    columns:
+      - name: meeting_digest_statement_id
+        description: "md5(event_document_id|proposition_slug|side|ordinal). Primary key."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [unique, not_null]
+      - name: event_document_id
+        description: "The meeting's transcript (FK to meeting_digest)."
+        data_type: bigint
+        constraints:
+          - type: not_null
+        tests: [not_null]
+      - name: video_id
+        description: "Recording id."
+        data_type: text
+      - name: topic_id
+        description: "Curated topic the question is asked under (with proposition_slug, FK to topic_question)."
+        data_type: integer
+        constraints:
+          - type: not_null
+        tests: [not_null]
+      - name: proposition_slug
+        description: "The question (pass2_question seed)."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('pass2_question')
+                field: proposition_slug
+      - name: topic_query_id
+        description: "The question's topic query_id."
+        data_type: text
+      - name: side
+        description: "for or against what the question says."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [not_null, {accepted_values: {values: ['for', 'against']}}]
+      - name: quote
+        description: "Verbatim words of the speaker, at most 280 characters (gold only)."
+        data_type: text
+      - name: speaker_display
+        description: "An official's or staff member's role and name as heard; anyone else 'First L.' or 'a resident'."
+        data_type: text
+      - name: speaker_role
+        description: "official, staff, resident or unknown, as the model judged it."
+        data_type: text
+        tests: [{accepted_values: {values: ['official', 'staff', 'resident', 'unknown']}}]
+      - name: reason_slug
+        description: "Reason from the argument_reason seed for this question and side, or 'other'."
+        data_type: text
+      - name: start_seconds
+        description: "Second of the recording where the quote starts, from caption timestamps; null without them."
+        data_type: integer
+      - name: ordinal
+        description: "Place of the statement in the digest's list, from 1."
+        data_type: integer
+      - name: event_date
+        description: "Meeting date."
+        data_type: date
+      - name: jurisdiction_name
+        description: "Place name event_documents gives the transcript."
+        data_type: text
+      - name: city
+        description: "City event_documents gives the transcript."
+        data_type: text
+      - name: state_code
+        description: "2-letter state code."
+        data_type: text
+      - name: state
+        description: "Full state name."
+        data_type: text
+      - name: video_url
+        description: "Link to the source recording."
+        data_type: text

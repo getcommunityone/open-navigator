@@ -11,6 +11,9 @@ Pass 2 (`python -m llm.gemini.audio_extract analyze`, #3042; its sides are re-re
 home maps and topic pages can use them. Plan: [topic sentiment and diarization](topic-sentiment-diarization-plan.md)
 section 7.
 
+The cheap text read of every other meeting (summary, decisions, topics, and up to two for and two against statements per
+question, on Claude Haiku from the transcripts we already hold) is the [meeting digest](meeting-digest.md) (#3556).
+
 ## Load
 
 ```bash

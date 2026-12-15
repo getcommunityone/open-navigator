@@ -17,13 +17,28 @@ import subprocess
 import sys
 from pathlib import Path
 
+# Same defaults as load_youtube_for_jurisdiction: the last few meetings, not the channel's history (#3563).
+DEFAULT_MAX_VIDEOS = 5
+DEFAULT_DAYS = 30
+
 
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--input", required=True, help="Path to candidates CSV")
     p.add_argument("--state", default="GA", help="State code for load_youtube_for_jurisdiction")
     p.add_argument("--jurisdiction-type", default="county")
-    p.add_argument("--max-videos", type=int, default=100)
+    p.add_argument(
+        "--max-videos",
+        type=int,
+        default=DEFAULT_MAX_VIDEOS,
+        help=f"Most recent videos to catalog per channel (default: {DEFAULT_MAX_VIDEOS}; #3563)",
+    )
+    p.add_argument(
+        "--days",
+        type=int,
+        default=DEFAULT_DAYS,
+        help=f"Only videos published in the last N days (default: {DEFAULT_DAYS}; 0 = no date limit; #3563)",
+    )
     p.add_argument(
         "--min-duration-seconds",
         type=int,
@@ -115,6 +130,8 @@ def main() -> int:
             str(args.max_videos),
             "--min-duration-seconds",
             str(args.min_duration_seconds),
+            "--days",
+            str(max(0, int(args.days))),
             "--force",
         ] + confidence_args
 

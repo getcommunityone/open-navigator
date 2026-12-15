@@ -48,15 +48,20 @@ def _line(section, kind, rank, source_id, *, frm="sherborn_2501761380", frm_name
 
 
 class FakeConn:
-    def __init__(self, *, editions=None, edition=None, lines=None, resolved=None):
+    def __init__(self, *, editions=None, edition=None, lines=None, resolved=None, place=None):
         self.editions, self.edition, self.lines, self.resolved = editions or [], edition, lines or [], resolved
+        self.place = place  # what the id/geoid lookup (#3555) finds; None: no jurisdiction matches
         self.calls: list[tuple[str, tuple]] = []
+        self.place_calls: list[tuple] = []
 
     async def fetchval(self, sql, *a):
         self.calls.append((sql, a))
         return self.resolved
 
     async def fetchrow(self, sql, *a):
+        if sql == ed.RESOLVE_ID_SQL:
+            self.place_calls.append(a)
+            return self.place
         self.calls.append((sql, a))
         return self.edition
 
@@ -202,3 +207,43 @@ def test_unknown_week_is_404(monkeypatch) -> None:
 
 def test_week_must_be_a_date(monkeypatch) -> None:
     assert _get(monkeypatch, FakeConn(), "/api/editions/sherborn_2501761380/last-week").status_code == 422
+
+
+# #3555: the Places list links a place by its census geoid; the place paper needs the name even with no editions.
+
+
+def test_list_takes_the_census_geoid_and_answers_the_canonical_id(monkeypatch) -> None:
+    conn = FakeConn(
+        editions=[_edition(date(2026, 12, 7), name="Tuscaloosa, Alabama")],
+        place={"jurisdiction_id": "tuscaloosa_0177256", "display_name": "Tuscaloosa, Alabama"},
+    )
+    body = _get(monkeypatch, conn, "/api/editions", params={"jurisdiction_id": "0177256"}).json()
+    assert conn.place_calls == [("0177256",)]
+    assert body["jurisdiction_id"] == "tuscaloosa_0177256" and body["display_name"] == "Tuscaloosa, Alabama"
+    assert conn.calls[0][1] == ("tuscaloosa_0177256",)
+
+
+def test_place_with_no_editions_still_has_its_name(monkeypatch) -> None:
+    conn = FakeConn(editions=[], place={"jurisdiction_id": "bucyrus_3910030", "display_name": "Bucyrus, Ohio"})
+    body = _get(monkeypatch, conn, "/api/editions", params={"jurisdiction_id": "3910030"}).json()
+    assert body == {
+        "jurisdiction_id": "bucyrus_3910030", "display_name": "Bucyrus, Ohio", "edition_kind": None, "editions": [],
+        "reason": "no editions yet for this place",
+    }
+
+
+def test_edition_takes_the_census_geoid(monkeypatch) -> None:
+    conn = FakeConn(
+        edition=_edition(date(2026, 12, 7), name="Tuscaloosa, Alabama"), lines=[],
+        place={"jurisdiction_id": "tuscaloosa_0177256", "display_name": "Tuscaloosa, Alabama"},
+    )
+    r = _get(monkeypatch, conn, "/api/editions/0177256/2026-12-07")
+    assert r.status_code == 200 and r.json()["jurisdiction_id"] == "tuscaloosa_0177256"
+    assert conn.calls[0][1] == ("tuscaloosa_0177256", date(2026, 12, 7))
+
+
+def test_geoid_lookup_prefers_an_exact_id_then_a_government_with_editions() -> None:
+    sql = ed.RESOLVE_ID_SQL
+    assert "j.jurisdiction_id = $1 OR j.geoid = $1" in sql
+    assert sql.index("(j.jurisdiction_id = $1) DESC") < sql.index("EXISTS (SELECT 1 FROM weekly_edition e")
+    assert sql.index("EXISTS (SELECT 1 FROM weekly_edition e") < sql.index("array_position(ARRAY['city'")

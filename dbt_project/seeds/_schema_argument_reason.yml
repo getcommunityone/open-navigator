@@ -1,0 +1,40 @@
+version: 2
+
+seeds:
+  - name: argument_reason
+    config:
+      column_types:
+        proposition_slug: text
+        side: text
+        reason_slug: text
+        label: text
+        description: text
+    description: >
+      The reasons people give FOR and AGAINST each topic question (#3556), a small starter list: plain words, 3 to 5 per
+      side, plus 'other'. The meeting digest prompt (python -m llm.claude.meeting_digest) reads it at run time and files
+      each statement under one reason, so the city card can group them ("Why people opposed: privacy (12) ...").
+      Easy to replace: a better list from the reason design work drops in here (a new list makes a new prompt version).
+      Grain: one row per (proposition_slug, side, reason_slug).
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [proposition_slug, side, reason_slug]
+    columns:
+      - name: proposition_slug
+        description: "The question (pass2_question seed)."
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('pass2_question')
+                field: proposition_slug
+      - name: side
+        description: "for or against."
+        tests: [not_null, {accepted_values: {values: ['for', 'against']}}]
+      - name: reason_slug
+        description: "Short id of the reason; the same slug may serve several questions."
+        tests: [not_null]
+      - name: label
+        description: "The reason in plain words, as the card shows it."
+        tests: [not_null]
+      - name: description
+        description: "One line on what the reason covers."

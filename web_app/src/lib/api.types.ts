@@ -22593,7 +22593,7 @@ export interface operations {
     list_editions_api_editions_get: {
         parameters: {
             query?: {
-                /** @description The place's jurisdiction_id. */
+                /** @description The place's jurisdiction_id, or its census geoid. */
                 jurisdiction_id?: string | null;
                 /** @description 2-letter state code, with city, when jurisdiction_id is not known. */
                 state?: string | null;
@@ -22631,7 +22631,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The place's jurisdiction_id. */
+                /** @description The place's jurisdiction_id, or its census geoid. */
                 jurisdiction_id: string;
                 /** @description Monday of the week, ISO date (yyyy-mm-dd). */
                 week_start: string;
