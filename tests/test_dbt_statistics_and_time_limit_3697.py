@@ -13,11 +13,20 @@ import yaml
 DBT = Path(__file__).resolve().parents[1] / "dbt_project"
 PROJECT = yaml.safe_load((DBT / "dbt_project.yml").read_text())
 MACROS = DBT / "macros"
-# "not exists (... where x.col in (a.b, coalesce(...)))": the planner can't hash this and guesses how many rows survive.
-NOT_EXISTS_IN_COLUMNS = re.compile(
-    r"not\s+exists\s*\(\s*select\s+1\s+from\s+\S+(?:\s*\}\}|[^()]|\([^()]*\))*?where\s+\w+\.\w+\s+in\s*\(\s*\w+\.\w+\s*,",
-    re.IGNORECASE,
-)
+NOT_EXISTS = re.compile(r"\bnot\s+exists\s*\(", re.IGNORECASE)
+IN_COLUMNS = re.compile(r"\bin\s*\(\s*\w+\.\w+\s*,", re.IGNORECASE)
+
+
+def _excludes_with_in_columns(sql: str) -> bool:
+    """A "not exists (... where x.col in (a.b, ...))": the planner can't hash it, so it guesses how many rows survive."""
+    for match in NOT_EXISTS.finditer(sql):
+        depth, end = 1, match.end()
+        while end < len(sql) and depth:
+            depth += {"(": 1, ")": -1}.get(sql[end], 0)
+            end += 1
+        if IN_COLUMNS.search(sql[match.end() : end]):
+            return True
+    return False
 
 
 def test_every_model_has_the_time_limit() -> None:
@@ -34,7 +43,7 @@ def test_models_and_seeds_collect_statistics_after_commit() -> None:
 
 def test_no_model_excludes_rows_with_not_exists_in_two_columns() -> None:
     offenders = [
-        str(p.relative_to(DBT)) for p in (DBT / "models").rglob("*.sql") if NOT_EXISTS_IN_COLUMNS.search(p.read_text())
+        str(p.relative_to(DBT)) for p in (DBT / "models").rglob("*.sql") if _excludes_with_in_columns(p.read_text())
     ]
     assert not offenders, "write two plain NOT EXISTS instead of IN (a, b): " + ", ".join(offenders)
 
@@ -45,5 +54,5 @@ def test_the_pattern_catches_the_old_form() -> None:
         where sv.video_id in (m.video_id, coalesce(k.meeting_key, m.video_id))
     )"""
     new = "where not exists (select 1 from {{ ref('student_event_video') }} as sv where sv.video_id = m.video_id)"
-    assert NOT_EXISTS_IN_COLUMNS.search(old)
-    assert not NOT_EXISTS_IN_COLUMNS.search(new)
+    assert _excludes_with_in_columns(old)
+    assert not _excludes_with_in_columns(new)
