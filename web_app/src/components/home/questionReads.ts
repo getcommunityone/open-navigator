@@ -347,7 +347,12 @@ function headlineText(o: { place: string; subject: string; counts: ReadCounts | 
   // Question labels are verb phrases ("allow a data center at …"), so they read as "whether to …".
   const q = o.questionLabel?.trim() ? `whether to ${lowerFirst(o.questionLabel.trim())}` : 'this question'
   const minority = minoritySide(c)
-  if (minority && minority.share < DISAGREEMENT_FLOOR) return `hardly anyone disagreed about ${q} ${inRead}.`
+  if (minority && minority.share < DISAGREEMENT_FLOOR) {
+    // #3747: the counts say which way they agreed (33 for and 211 against reads as agreement only once the sides are named).
+    const [f, a] = [c.public_speakers_for ?? 0, c.public_speakers_against ?? 0]
+    const which = minority.basis === 'residents' ? `: ${f > a ? `${fmt(f)} for and ${fmt(a)} against` : `${fmt(a)} against and ${fmt(f)} for`}` : ''
+    return `hardly anyone disagreed about ${q} ${inRead}${which}.`
+  }
   // #3747 (owner, 2026-12-15): from 20% up to 30% the place is not Divided, but someone did disagree: name the larger side.
   if (minority && minority.share < DIVIDED_FLOOR) {
     const larger = minority.basis === 'residents' ? ((c.public_speakers_for ?? 0) > (c.public_speakers_against ?? 0) ? 'for' : 'against') : ((c.public_for ?? 0) > (c.public_against ?? 0) ? 'for' : 'against')

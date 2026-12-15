@@ -259,8 +259,8 @@ export const READING_WORDS = {
   against: 'Spoke against',
   for: 'Spoke for',
   neutral: 'Spoke, no side',
-  leanAgainst: `Lighter: ${LEAN_FLOOR}–${POSITION_FLOOR - 1} meetings took a side, all against`,
-  leanFor: `Lighter: ${LEAN_FLOOR}–${POSITION_FLOOR - 1} meetings took a side, all for`,
+  leanAgainst: `Lighter: ${LEAN_FLOOR}–${POSITION_FLOOR - 1} meetings took a side, mostly against`,
+  leanFor: `Lighter: ${LEAN_FLOOR}–${POSITION_FLOOR - 1} meetings took a side, mostly for`,
   unread: 'Came up, but the meetings have not been read for positions yet (darker = more meetings)',
   /** The same grey while "Exclude neutral" is ticked (#2042): it also holds the areas that were read but took no clear side. */
   unreadOrNoSide: 'Came up, but not read for positions yet, or no clear side (darker = more meetings)',

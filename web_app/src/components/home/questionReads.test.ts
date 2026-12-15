@@ -376,7 +376,7 @@ describe('Divided is on residents, not meetings (#3747)', () => {
   })
   it('the headline and the ⓘ use the same line: hardly anyone disagreed, in residents', () => {
     const c = counts({ meetings_read: 9, public_for: 1, public_against: 3, public_both: 2, public_speakers_for: 1, public_speakers_against: 14 })
-    expect(readsHeadline({ place: 'Texas', subject: 'data centers', counts: c, comparable: true })).toBe('Hardly anyone disagreed about this question in the meetings we read in Texas.')
+    expect(readsHeadline({ place: 'Texas', subject: 'data centers', counts: c, comparable: true })).toBe('Hardly anyone disagreed about this question in the meetings we read in Texas: 14 against and 1 for.')
     const basis = readsBasis({ place: 'Texas', subject: 'data centers', counts: c, comparable: true })
     expect(basis).toContain('15 residents took a side: 1 for and 14 against')
     expect(basis).toContain('under 20% of the residents who took a side')
