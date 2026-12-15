@@ -69,6 +69,27 @@ describe('MeetingByVideo redirect (#3090)', () => {
     expect(html).not.toContain('meeting-page')
   })
 
+  it('shows the light AI summary, labelled, for a recording with no meeting page (#2602)', () => {
+    const html = render('/meetings/video/abcdefghijk', (qc) => {
+      qc.setQueryData(['meeting-by-video', 'abcdefghijk'], {
+        video_id: 'abcdefghijk',
+        event_meeting_id: null,
+        headline_title: 'Council weighs the rezoning',
+        headline_summary: 'The council heard the rezoning request and set a vote for next month.',
+        headline_decisions: [{ headline: 'Set the vote date', outcome: 'approved' }],
+        headline_source: 'ai_headline',
+      })
+      qc.setQueryData(['openpublica-by-video', 'abcdefghijk'], null)
+    })
+    expect(html).toContain('data-testid="player"')
+    expect(html).toContain('data-testid="light-summary"')
+    expect(html).toContain('AI summary')
+    expect(html).toContain('set a vote for next month')
+    expect(html).toContain('Council weighs the rezoning')
+    expect(html).not.toContain('No summary yet')
+    expect(html).not.toContain('meeting-page')
+  })
+
   it('draws no recording page while it is redirecting', () => {
     const html = render('/meetings/video/lyDaKVSvZD8?t=12', (qc) => {
       qc.setQueryData(['meeting-by-video', 'lyDaKVSvZD8'], { video_id: 'lyDaKVSvZD8', event_meeting_id: 3765 })
