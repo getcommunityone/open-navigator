@@ -33,6 +33,17 @@ models:
         columns: [organization_event_id]
         to: ref('organization_event')
         to_columns: [organization_event_id]
+    data_tests:
+      - dbt_utils.recency:
+          # Freshness (#1311): the API shows only item_date >= today, so a stale build drops passed items without
+          # adding newly scheduled ones. The nightly tag:serving build rebuilds it; warn when it hasn't run in 2 days.
+          arguments:
+            datepart: day
+            field: built_at
+            interval: 2
+          config:
+            severity: warn
+            tags: ['freshness']
     columns:
       - name: topic_upcoming_id
         description: 'Primary key: md5(topic_id | item_key).'

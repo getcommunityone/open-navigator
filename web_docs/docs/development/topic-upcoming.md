@@ -37,7 +37,9 @@ when the meeting starts).
 
 Freshness: each row has `source_updated_at` (when the source row was last fetched) and `built_at`. The table keeps rows
 from its build date on; the API shows only `item_date >= today`, so an item that passes between builds is never shown as
-upcoming. PK `topic_upcoming_id` = md5(topic_id | item_key); FKs to `civicsearch_topic`, `platform_meeting`,
+upcoming. The nightly `tag:serving` build rebuilds it (`.claude/commands/nightly-crawl.md`, step 4), and a
+`dbt_utils.recency` test (tag `freshness`, warn) names it when the newest `built_at` is more than 2 days old (#1311).
+PK `topic_upcoming_id` = md5(topic_id | item_key); FKs to `civicsearch_topic`, `platform_meeting`,
 `event_meeting_document` and `data_center_hearing`, enforced.
 
 ## Still-open state bills
