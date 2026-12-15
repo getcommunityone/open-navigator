@@ -274,6 +274,8 @@ class RouteMeta:
     breadcrumbs: list[Breadcrumb] = field(default_factory=list)
     # Escaped HTML for the fallback body under the description: a detail page's summary, decisions and links (#2206).
     body_html_extra: str = ""
+    # Extra JSON-LD objects (schema.org), rendered after the breadcrumbs, one <script> each (#2217: a meeting's Event).
+    jsonld: list[dict[str, Any]] = field(default_factory=list)
     # The path (and query) these tags were rendered for; set by render_spa_page.
     rendered_for: str = ""
 
@@ -486,7 +488,7 @@ def render_body(meta: RouteMeta) -> str:
 
 def render_index(doc: str, meta: RouteMeta) -> str:
     """``index.html`` with this route's title, description, canonical, robots and OpenGraph/Twitter tags, plus a
-    BreadcrumbList JSON-LD block when the route has breadcrumbs, and the route's text in ``#root`` (``render_body``)."""
+    BreadcrumbList JSON-LD block when the route has breadcrumbs, then any other JSON-LD (``meta.jsonld``), and the route's text in ``#root`` (``render_body``)."""
     body = render_body(meta)
     doc, n = re.subn(
         r'<div id="root">\s*</div>',
@@ -537,6 +539,16 @@ def render_index(doc: str, meta: RouteMeta) -> str:
         doc = re.sub(
             r"</head>",
             lambda _m: f"    {block}\n  </head>",
+            doc,
+            count=1,
+            flags=re.IGNORECASE,
+        )
+    for obj in meta.jsonld:
+        payload = json.dumps(obj, ensure_ascii=False).replace("</", "<\\/")
+        block = f'<script type="application/ld+json" data-seo="jsonld">{payload}</script>'
+        doc = re.sub(
+            r"</head>",
+            lambda _m, b=block: f"    {b}\n  </head>",
             doc,
             count=1,
             flags=re.IGNORECASE,

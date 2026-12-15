@@ -711,6 +711,67 @@ def test_student_event_meeting_is_noindex():
     assert m.robots == "noindex, follow"
 
 
+def _jsonld_blocks(out: str, kind: str) -> list[dict]:
+    pat = rf'<script type="application/ld\+json" data-seo="{kind}">(.*?)</script>'
+    return [json.loads(m) for m in re.findall(pat, out, flags=re.DOTALL)]
+
+
+def test_meeting_page_carries_an_event_jsonld_block_from_the_row():
+    """#2217: the meeting's server HTML has a schema.org Event built only from warehouse values."""
+    m = seo_detail.meeting_meta(MEETING_ROW)
+    out = seo.render_index(INDEX_HTML.read_text(encoding="utf-8"), m)
+    head = out[: out.index("</head>")]
+    assert head.index('data-seo="breadcrumbs"') < head.index('data-seo="jsonld"')
+    [event] = _jsonld_blocks(out, "jsonld")
+    assert event == {
+        "@context": "https://schema.org",
+        "@type": "Event",
+        "name": "Short Term Rental Working Group meeting",
+        "startDate": "2026-10-13",
+        "url": f"{BASE}/meetings/4242",
+        "location": {
+            "@type": "Place",
+            "name": "Nashville, Tennessee",
+            "address": {
+                "@type": "PostalAddress",
+                "addressLocality": "Nashville",
+                "addressRegion": "TN",
+                "addressCountry": "US",
+            },
+        },
+        "organizer": {
+            "@type": "GovernmentOrganization",
+            "name": "Short Term Rental Working Group",
+            "url": f"{BASE}/bodies/tn-nashville-str-wg",
+        },
+    }
+    # No warehouse column says how people attended, so the mode is left out rather than guessed.
+    assert "eventAttendanceMode" not in event
+
+
+def test_meeting_event_jsonld_escapes_closing_tags():
+    row = {**MEETING_ROW, "body_name": "Board</script><script>alert(1)</script>"}
+    out = seo.render_index(INDEX_HTML.read_text(encoding="utf-8"), seo_detail.meeting_meta(row))
+    block = re.search(r'data-seo="jsonld">(.*?)</script>', out, flags=re.DOTALL).group(1)
+    assert "</" not in block and "<\\/script>" in block
+    assert json.loads(block)["organizer"]["name"] == "Board</script><script>alert(1)</script>"
+
+
+def test_meeting_event_jsonld_leaves_missing_values_out():
+    row = {**MEETING_ROW, "body_name": None, "governing_body_id": None, "jurisdiction_name": None,
+           "city": None, "state": None, "state_code": None}
+    [event] = seo_detail.meeting_meta(row).jsonld
+    assert event["name"] == "Public meeting"
+    assert "organizer" not in event and "location" not in event
+    # No date: an Event needs a startDate, so no block at all; nor for a student event.
+    assert seo_detail.meeting_meta({**MEETING_ROW, "meeting_date": None}).jsonld == []
+    assert seo_detail.meeting_meta({**MEETING_ROW, "is_public_meeting": False}).jsonld == []
+    out = seo.render_index(
+        INDEX_HTML.read_text(encoding="utf-8"), seo_detail.meeting_meta({**MEETING_ROW, "meeting_date": None})
+    )
+    assert 'data-seo="jsonld"' not in out
+
+
 def test_meeting_without_summary_describes_its_decisions():
     m = seo_detail.meeting_meta({**MEETING_ROW, "meeting_summary": None})
     assert m.description.startswith(
