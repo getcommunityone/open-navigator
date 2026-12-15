@@ -1148,6 +1148,7 @@ These services transcribe, summarize and index local government meetings, the sa
 ## Local news networks
 
 **In this section:**
+- [Sample newsletters](#sample-newsletters)
 - [Documenters Network (City Bureau)](#documenters-network-city-bureau)
 - [Axios Local](#axios-local)
 - [City Cast](#city-cast)
@@ -1162,6 +1163,37 @@ These services transcribe, summarize and index local government meetings, the sa
 These networks report on the same city councils, school boards and statehouses that Open Navigator follows. We credit them here and link to their work. We don't copy, scrape or republish it: each entry says what its terms allow, as read on **December 15, 2026**. "Not checked" means the site refuses automated visits or the page didn't load, so we haven't read its terms and treat the content as link-only.
 
 Coverage figures are the network's own unless another source is named.
+
+### Sample newsletters
+
+One public back issue from each, so you can see what a subscriber gets. "Email copy" is the browser version of the email itself. "Web copy" is the same or a similar issue on the publisher's site. Links were opened on December 15, 2026 unless marked †, which we found by search and did not open because the site refuses automated visits or its terms forbid them.
+
+| Network | How often | Email copy | Web copy |
+|---|---|---|---|
+| Documenters Network | Weekly (Chicago) | none found | [Chicago Newswire, Dec 9, 2026](https://www.citybureau.org/newswire/2026/12/09/newswire-chicago-has-thousands-of-vacant-jobs-why) ([back issues](https://www.citybureau.org/newswire)); [Detroit Documenters in Outlier's newsletter, Sep 23, 2026](https://outliermedia.org/newsletter/detroit-documenters-unleashed/) |
+| Axios Local | Daily | [Axios Nashville](https://link.axios.com/public/32757038)† | [Axios Nashville, first-anniversary issue](https://www.axios.com/newsletters/axios-nashville-48cdb458-f202-4e03-ab67-efdefb8d4474.html)† |
+| City Cast | Daily | none found | [City Cast Chicago, Dec 15, 2026](https://chicago.citycast.fm/newsletters/city-cast-chicago/2026-12-15) ([back issues](https://chicago.citycast.fm/newsletters/city-cast-chicago)) |
+| Chalkbeat | Weekly or more, by city | [Chalkbeat Colorado, Mar 27, 2026](https://newsletters.chalkbeat.org/newsletter/this-colorado-school-district-is-losing-students-will-new-preschool-options-help/) | [Chalkbeat Newark, Dec 9, 2026](https://cbnewsletters.chalkbeat.org/p/school-supply-inequities) ([back issues](https://cbnewsletters.chalkbeat.org/)) |
+| States Newsroom | Weekly (This Week In Commentary) | none found | [This Week In Commentary, Dec 13, 2026](https://newsletters.newsfromthestates.com/p/opinion-you-don-t-want-to-miss-f79cda05a5a284a4) ([back issues](https://newsletters.newsfromthestates.com/)) |
+| 6AM City | Weekly (BizBrief), daily (city editions) | [BizBrief Raleigh, Dec 14, 2026](https://link.6amcity.com/public/48876165); [RALtoday, Dec 15, 2026](https://link.6amcity.com/public/48902002) | [RALtoday back issues](https://6amcity.com/nc/raleigh/newsletter-archive) |
+| The Common News | Weekly | none found | [Chicago newsletter page](https://thecommonnews.com/newsletters/chicago)†, not a dated issue |
+| TAPinto | Weekly (The Weekend), daily | none found | [TAPinto's description of both](https://www.tapinto.net/towns/union/columns/tapinto-insider/articles/tapinto-announces-redesigned-daily-and-weekly-newsletters-24f2f1bf-0549-4446-a577-0cce7d07b490)†, not a dated issue |
+| Patch | Daily (Patch AM) | none found | [Patch AM for Copperhill, Tennessee](https://patch.com/tennessee/copperhill-tn)†, a page that changes, not a dated issue |
+| Cityside | Weekly (Oaklandside Weekly), daily | [Your weekly Oakland news](https://cityside.bluelena.io/index.php?action=social&chash=8a3363abe792db2d8761d6403605aeb7.995&s=bad97c655476f96a390a72c05a742011) (no date shown) | [Past issues](https://oaklandside.org/newsletters/) |
+
+**Meeting search services.** These have their own entries elsewhere on this page:
+
+| Service | How often | Sample |
+|---|---|---|
+| [CivicSearch](#civicsearch-school-board-meeting-platform) | Weekly recaps in spring 2025, occasional since | [May 2, 2025: Narcan, opioid settlement funds, fentanyl](https://civicsearch.org/feature/2025-05-02) ([all issues](https://civicsearch.org/feature/all)) |
+| [Hamlet](#hamlet) | No newsletter found | Its publication, [The District](https://www.myhamlet.com/district/articles/piedmonts-deliberation)†, has articles |
+| [Citizen Portal](#citizen-portal) | Offers a free email newsletter; how often is not confirmed | No public sample found. Its articles† carry the sign-up offer |
+
+**Similar services with newsletters:**
+
+- [CivicIndex](https://www.civicindex.io/): a free weekly digest of town votes, hearings and decisions, in English, Spanish or Portuguese. Nantucket, Massachusetts only so far. No public sample found.
+- [Data Center Watch](https://datacenterwatch.substack.com/archive): briefings on local and state fights over data centers. It calls them weekly, but its 2026 back issues are weeks apart. Sample: [August 12, 2026](https://datacenterwatch.substack.com/p/briefing-08122026).
+- [Civic Sunlight](#civic-sunlight): emails summaries of town meetings, mostly in Maine. No public sample found.
 
 ### Documenters Network (City Bureau)
 
@@ -1284,7 +1316,7 @@ Coverage figures are the network's own unless another source is named.
 **What they do:** AI summaries of city council meetings and local government news.
 
 - **Website:** https://thecommonnews.com/
-- **Coverage:** not confirmed. The makers said at launch in 2025 that they were "mainly focused on Chicago" and hoped to expand ([Product Hunt](https://www.producthunt.com/products/the-common-news)). We couldn't find a city list that loads.
+- **Coverage:** its [city newsletter directory](https://thecommonnews.com/newsletters) is reported to span more than 1,000 cities. We saw that figure in search results and did not open the directory, so we haven't checked how many cities have regular summaries. At launch in 2025 the makers were "mainly focused on Chicago" ([Product Hunt](https://www.producthunt.com/products/the-common-news)).
 - **Can we use the content?** No. The [terms](https://thecommonnews.com/terms) forbid copying, republishing, and "any data mining, robots, or similar data gathering and extraction tools." Link and credit only. We don't fetch or copy its summaries.
 
 **BibTeX:**
