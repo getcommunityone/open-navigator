@@ -21,7 +21,7 @@ The owner sets each sponsor's tier. A tier with no sponsors is not shown.
 
 ## Listed sponsors
 
-The root README (`## Sponsors`) and this page name the same organizations ([#3612](https://github.com/getcommunityone/open-navigator/issues/3612)). Dollar amounts are not shown. The About page lists the Gold sponsor from `SPONSORS`. The in-kind software grants are linked from the README.
+The root README (`## Sponsors`) and this page name the same organizations ([#3612](https://github.com/getcommunityone/open-navigator/issues/3612), [#3620](https://github.com/getcommunityone/open-navigator/issues/3620)). Dollar amounts are not shown. The About page lists the Gold sponsor from `SPONSORS`. The in-kind software grants are linked from the README.
 
 | Organization | Tier | Gives | URL |
 | --- | --- | --- | --- |
@@ -31,8 +31,9 @@ The root README (`## Sponsors`) and this page name the same organizations ([#361
 | Atlassian | In-kind | Jira, on a community license (#2862) | [Atlassian community license](https://www.atlassian.com/software/views/community-license-request) |
 | Microsoft | In-kind | Azure for Nonprofits: cloud credit (#2863) | [Azure for Nonprofits](https://www.microsoft.com/en-us/nonprofits/azure) |
 | Intuit (through TechSoup) | In-kind | QuickBooks bookkeeping discount (#2864) | [TechSoup: Intuit QuickBooks](https://www.techsoup.org/intuit) |
+| Anthropic | In-kind | Claude for Nonprofits (owner, 2026-12-14) | [Claude for Nonprofits](https://claude.com/solutions/nonprofits) |
 
-The owner reported each in-kind grant as approved on 2026-12-09 (`request: granted`). Esri's Nonprofit Program (#2859) is still drafted, so it is not listed.
+The owner reported the first five in-kind grants as approved on 2026-12-09 (`request: granted`). On 2026-12-14 the owner said CommunityOne is also in Anthropic's nonprofit program. Esri's Nonprofit Program (#2859) is still drafted, so it is not listed.
 
 ## Add a sponsor
 

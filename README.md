@@ -34,6 +34,7 @@ These organizations already give us software or a nonprofit discount:
 - [Atlassian community license](https://www.atlassian.com/software/views/community-license-request) — Jira
 - [Microsoft Azure for Nonprofits](https://www.microsoft.com/en-us/nonprofits/azure) — cloud credit
 - [TechSoup: Intuit QuickBooks](https://www.techsoup.org/intuit) — bookkeeping discount
+- [Anthropic: Claude for Nonprofits](https://claude.com/solutions/nonprofits) — Anthropic's nonprofit program
 
 <a href="web_docs/docs/pitch/full-text-and-notes.md"><img src="web_docs/static/img/deck-cover.png" alt="Local decisions shape daily life. Most people never see them." width="480"></a>
 
