@@ -73,6 +73,12 @@ clean-targets:         # directories to be removed by `dbt clean`
 
 models:
   open_navigator_dbt:
+    # #3697: cancel a query whose plan went wrong (60 min by default; a model raises it in its own pre_hook), and give
+    # every new table planner statistics before the next model reads it.
+    +pre-hook: "{{ build_time_limit() }}"
+    +post-hook:
+      - sql: "{{ ensure_table_statistics() }}"
+        transaction: false
     # Staging models - bronze data cleaning
     staging:
       +materialized: view
@@ -100,6 +106,10 @@ models:
 seeds:
   open_navigator_dbt:
     +schema: seeds
+    # #3697: small seeds never reach autovacuum's 50-row threshold, so analyze them here.
+    +post-hook:
+      - sql: "{{ ensure_table_statistics() }}"
+        transaction: false
     llm_model_price:
       # #2072: generated from prices.yaml by `python -m llm.usage.price_seed --write`.
       +column_types:
