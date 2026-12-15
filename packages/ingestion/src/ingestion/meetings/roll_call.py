@@ -196,8 +196,8 @@ _SPOKEN_TITLE = (
 _SPOKEN_INLINE_RE = re.compile(
     r"(?P<title>"
     + _SPOKEN_TITLE
-    + r")\s+(?P<name>[A-Z][A-Za-z'’\-]+(?:\s+[A-Z][A-Za-z'’\-]+)?)\s*[?.,:]\s*"
-    r"(?P<ans>" + _ANSWER_ALT + r")\b",
+    + r")\s+(?P<name>[A-Z][A-Za-z'’\-]+(?:\s+[A-Z][A-Za-z'’\-]+)?)\s*[?.:]\s*"
+    r"(?P<ans>" + _ANSWER_ALT + r")\s*[.!]?\s*(?=$|" + _SPOKEN_TITLE + r"\s)",
     re.IGNORECASE,
 )
 # A clerk's turn that is only a title and a name ("Councilor Williams?").
@@ -207,8 +207,62 @@ _CALL_RE = re.compile(
     + r")\s+(?P<name>[A-Z][A-Za-z'’\-]+(?:\s+[A-Z][A-Za-z'’\-]+)?)\s*[?.,:]?\s*$",
     re.IGNORECASE,
 )
-_HONORIFIC_DOT_RE = re.compile(r"\b(Mr|Mrs|Ms|Dr|Hon|Jr|Sr|St)\.")
-_ANSWER_START_RE = re.compile(r"^\s*(?P<ans>" + _ANSWER_ALT + r")\b", re.IGNORECASE)
+# An honorific's or an initial's full stop ("Mr. Park", "J. Smith", "Lee, Jr.") doesn't end a list.
+_HONORIFIC_DOT_RE = re.compile(r"\b(Mr|Mrs|Ms|Dr|Hon|Jr|Sr|St|[A-Z])\.")
+# An answer turn is only the answer ("Yes." "Aye, sir."), never a sentence that starts with one ("No, I disagree").
+_ANSWER_TURN_RE = re.compile(
+    r"^\s*(?P<ans>"
+    + _ANSWER_ALT
+    + r")\s*(?:,?\s*(?:sir|ma'?am|madam clerk|mr\.? clerk))?\s*[.!]?\s*$",
+    re.IGNORECASE,
+)
+_SUFFIX_RE = re.compile(r"^(?:Jr|Sr|II|III|IV)\.?$")
+# Words that make a line an agenda or attendance line, never an official's name ("Public Comment: No").
+_NOT_A_NAME = {
+    "motion",
+    "second",
+    "seconded",
+    "public",
+    "comment",
+    "comments",
+    "item",
+    "items",
+    "agenda",
+    "consent",
+    "vote",
+    "votes",
+    "roll",
+    "call",
+    "resolution",
+    "ordinance",
+    "minutes",
+    "approved",
+    "approval",
+    "carried",
+    "failed",
+    "total",
+    "council",
+    "city",
+    "county",
+    "board",
+    "commission",
+    "action",
+    "adjourn",
+    "adjourned",
+    "quorum",
+    "present",
+    "staff",
+    "attorney",
+    "clerk",
+    "manager",
+    "budget",
+    "report",
+    "discussion",
+    "hearing",
+    "amendment",
+}
+# A list label counts only where a record starts one: a line start, or after a sentence's end.
+_LABEL_START_RE = re.compile(r"(?:^|[\n.;:)]\s*|\d\.\s*)$")
 
 
 @dataclass(frozen=True)
@@ -227,6 +281,8 @@ def clean_name(raw: str) -> str | None:
         return None
     if s.lower() in _ANSWERS or any(s.lower() == lbl for lbl, _ in _LABELS):
         return None
+    if any(w.lower().strip(".") in _NOT_A_NAME for w in s.split()):
+        return None
     return s
 
 
@@ -236,9 +292,18 @@ def split_names(block: str) -> list[str]:
     if not block or _NONE_RE.match(block.strip(" .")):
         return []
     parts = re.split(r"\s*(?:,|;|\band\b|&|\n)\s*", block)
-    names: list[str] = []
+    joined: list[str] = []
     for p in parts:
-        n = clean_name(p)
+        if joined and _SUFFIX_RE.match(p.strip(" .")):
+            joined[-1] = f"{joined[-1]}, {p.strip()}"  # "Lee, Jr." is one official
+        else:
+            joined.append(p)
+    names: list[str] = []
+    for p in joined:
+        base, _, suffix = p.partition(", ")
+        n = clean_name(base)
+        if n and suffix:
+            n = f"{n}, {suffix.strip(' .')}"
         if n and n not in names:
             names.append(n)
     return names
@@ -253,26 +318,37 @@ def _label_vote(label: str) -> str:
 
 
 def _dedupe(votes: Iterable[RollCallVote]) -> list[RollCallVote]:
-    """One vote per official; the first one read wins (a name listed twice in a garbled record is not counted twice)."""
-    seen: set[str] = set()
-    out: list[RollCallVote] = []
+    """One vote per official. A name listed twice with the same vote counts once; a name with two different votes is
+    dropped (the record contradicts itself, so neither vote is shown)."""
+    first: dict[str, RollCallVote] = {}
+    conflicted: set[str] = set()
     for v in votes:
         key = v.official_name.lower()
-        if key not in seen:
-            seen.add(key)
-            out.append(v)
-    return out
+        if key in first and first[key].vote != v.vote:
+            conflicted.add(key)
+        first.setdefault(key, v)
+    return [v for k, v in first.items() if k not in conflicted]
 
 
 def parse_minutes_roll_call(text: str) -> list[RollCallVote]:
     """Votes in one item's roll call in clerk minutes. Labelled lists first; if none, one name per line."""
     votes: list[RollCallVote] = []
-    for m in _LIST_RE.finditer(text or ""):
+    text = text or ""
+    for m in _LIST_RE.finditer(text):
+        if not _LABEL_START_RE.search(text[: m.start()]):
+            continue  # "voted in favor: ..." in prose is not a roll-call list
         vote = _label_vote(m.group(1))
-        # An honorific's full stop ("Mr. Park") is not the end of the list; any other full stop is.
-        body = _HONORIFIC_DOT_RE.sub(r"\1", m.group(2))
-        body = body.split(".")[0] if "\n" not in body.strip() else body
-        for name in split_names(body):
+        # Keep an honorific's or initial's full stop out of the sentence split, then put it back in the name.
+        body = _HONORIFIC_DOT_RE.sub("\\1\u2024", m.group(2))
+        body = body.split(".")[0].replace("\u2024", ".")
+        lines = body.split("\n")
+        kept = lines[0]
+        for nxt in lines[1:]:
+            if re.search(r"(?:,|\band|&)\s*$", kept):
+                kept = f"{kept} {nxt}"
+            else:
+                break
+        for name in split_names(kept):
             votes.append(RollCallVote(name, vote, "minutes_list"))
     if votes:
         return _dedupe(votes)
@@ -303,7 +379,7 @@ def parse_spoken_roll_call(turns: Sequence[str]) -> list[RollCallVote]:
             continue
         call = _CALL_RE.match(text or "")
         if call and i + 1 < len(turns):
-            ans = _ANSWER_START_RE.match(turns[i + 1] or "")
+            ans = _ANSWER_TURN_RE.match(turns[i + 1] or "")
             name = clean_name(call.group("name"))
             if ans and name:
                 votes.append(

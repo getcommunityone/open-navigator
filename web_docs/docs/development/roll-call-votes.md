@@ -26,6 +26,17 @@ It uses code rules only, with no paid model (owner: "rules, then a Jev gate").
   ("Councilor Williams? No.") or as a call turn followed by an answer turn. An answer that isn't a vote ("I'm not sure
   yet") is not counted.
 
+**It errs toward missing a vote rather than inventing one.**
+
+- A list label counts only where a record starts one: at the start of a line or after a sentence ends. "voted in favor:"
+  inside prose is not a list.
+- A list ends at its sentence's full stop, or at a line break, unless the line ends with a comma or "and". The full stop
+  of an honorific or an initial ("Mr. Park", "J. Smith", "Lee, Jr.") doesn't end it, and a suffix stays with its name.
+- Agenda and attendance words (Motion, Public Comment, Item, Present and others) are never read as a name.
+- A spoken answer counts only when it closes the call ("Councilor Lee? No.") or is the whole next turn ("Yes."). "Mayor
+  Smith, yes we can" and "No, I disagree with that" are not votes.
+- A name read with two different votes is dropped, because the record contradicts itself.
+
 Each vote is one row: the official's name as printed, without the title words in front ("Councilor Williams" becomes
 "Williams"), and the vote, which is one of `yes`, `no`, `abstain`, `absent` or `recused`. A name listed twice counts
 once. `matches_tally()` checks a parsed roll call against the tally the record states, so a roll call that doesn't add

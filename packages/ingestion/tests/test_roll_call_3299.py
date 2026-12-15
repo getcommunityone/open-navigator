@@ -82,10 +82,8 @@ def test_spoken_roll_call_across_turns() -> None:
         "I'm not sure yet.",
     ]
     votes = rc.parse_spoken_roll_call(turns)
-    assert _by_name(votes) == {
-        "Smith": "yes",
-        "Lee": "no",
-    }  # an answer that isn't a vote is not counted
+    # Only a turn that is the answer alone counts: "No, and I want to explain why." is a sentence, not a vote.
+    assert _by_name(votes) == {"Smith": "yes"}
     assert {v.basis for v in votes} == {"spoken_turns"}
 
 
@@ -178,3 +176,56 @@ def test_write_roll_call_refuses_an_unknown_vote() -> None:
             source_url=None,
             fetched_at=datetime.now(timezone.utc),
         )
+
+
+@pytest.mark.parametrize(
+    "turns",
+    [
+        ["Mayor Smith, yes we can do that."],
+        ["Councilor Jones, no problem, we will handle it."],
+        ["Chair Lee, yeah I think so"],
+        ["Mayor Smith?", "Yes we can."],
+        ["Member Jones?", "No, I disagree with that."],
+    ],
+)
+def test_ordinary_speech_is_not_a_vote(turns: list[str]) -> None:
+    assert rc.parse_spoken_roll_call(turns) == []
+
+
+def test_suffixes_and_initials_stay_with_their_name() -> None:
+    got = _by_name(
+        rc.parse_minutes_roll_call("AYES: J. Smith, Baker and Lee, Jr. NAYS: None")
+    )
+    assert got == {"J. Smith": "yes", "Baker": "yes", "Lee, Jr": "yes"}
+
+
+def test_a_list_stops_at_the_line_break_unless_it_continues() -> None:
+    got = _by_name(
+        rc.parse_minutes_roll_call(
+            "AYES: Adams, Baker, Lee\nMotion carried\nNAYS: None"
+        )
+    )
+    assert got == {"Adams": "yes", "Baker": "yes", "Lee": "yes"}
+    got = _by_name(
+        rc.parse_minutes_roll_call(
+            "AYES: Adams, Baker,\nLee and Cruz\nThe motion carried."
+        )
+    )
+    assert got == {"Adams": "yes", "Baker": "yes", "Lee": "yes", "Cruz": "yes"}
+
+
+def test_a_label_word_inside_prose_is_not_a_list() -> None:
+    assert (
+        rc.parse_minutes_roll_call(
+            "The council voted in favor: Adams and Baker, with Lee against: Cruz."
+        )
+        == []
+    )
+
+
+def test_agenda_lines_are_not_officials() -> None:
+    assert rc.parse_minutes_roll_call("Public Comment: No\nMotion: Yes\n") == []
+
+
+def test_a_name_with_two_different_votes_is_dropped() -> None:
+    assert rc.parse_spoken_roll_call(["Mayor Smith? Yes.", "Mayor Smith? No."]) == []
