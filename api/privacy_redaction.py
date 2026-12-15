@@ -49,6 +49,8 @@ TEXT_FIELDS: frozenset[str] = frozenset(
         "company_evidence",
         "headline_title",
         "headline_summary",
+        # #2457: a speaker's own words showing their side, verbatim from the transcript.
+        "stance_evidence",
     }
 )
 # Fields that hold one person's name taken from a transcript (not a roster): shortened to "First L." unless an

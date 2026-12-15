@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A Google News sitemap of the shape the probed outlets served (#1683). Example URLs and headlines. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">
+  <url>
+    <loc>https://news.example.com/2026/12/03/council-delays-vote-on-data-center-rezoning/</loc>
+    <news:news>
+      <news:publication><news:name>Example News</news:name><news:language>en</news:language></news:publication>
+      <news:publication_date>2026-12-03T14:05:00-06:00</news:publication_date>
+      <news:title>Council delays vote on data center rezoning</news:title>
+      <news:keywords>data centers, zoning</news:keywords>
+    </news:news>
+  </url>
+  <url>
+    <loc>https://news.example.com/2026/12/03/high-school-football-roundup/</loc>
+    <news:news>
+      <news:publication><news:name>Example News</news:name><news:language>en</news:language></news:publication>
+      <news:publication_date>2026-12-03</news:publication_date>
+      <news:title>High school football roundup</news:title>
+    </news:news>
+  </url>
+  <url>
+    <loc>https://news.example.com/about/</loc>
+  </url>
+</urlset>

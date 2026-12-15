@@ -10,6 +10,9 @@ Regional CSV files (eo1.csv .. eo4.csv) are downloaded and cached as parquet und
 data/cache/irs_bmf/ (e.g. all_regions_combined.parquet, region*.parquet,
 state_*.parquet). This provides all 1.9M+ U.S. tax-exempt organizations.
 
+For a current list use ``python -m ingestion.irs.bmf_refresh --download`` (#3789). This loader reads the cached
+parquet and sets no list date.
+
 Usage:
     python -m ingestion.irs.bmf
     python -m ingestion.irs.bmf --truncate
@@ -23,18 +26,16 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+from collections.abc import AsyncIterator
 from pathlib import Path
-from typing import AsyncIterator
 
 import pandas as pd
-from pydantic import Field
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from core_lib.db import async_session
 from core_lib.logging import setup_logging
 from core_lib.pipeline import DataSourcePipeline, PipelineContext, RawRow
-
+from pydantic import Field
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 CACHE_DIR = Path("data/cache/irs_bmf")
 
@@ -152,6 +153,7 @@ _CREATE_TABLE_SQL = text(
         sort_name VARCHAR(255),
         country VARCHAR(20),
         loaded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        irs_list_date DATE,
 
         UNIQUE(ein)
     )

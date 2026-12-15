@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { ReadCounts, TopicQuestionReadings } from '../../api/questionReadings'
 import {
+  drilledStateStance,
+  withDrilledState,
   readsAreaLine,
+  readsAreaReading,
   readsBasis,
   readsCountyReadings,
   readsDrawnKey,
@@ -70,14 +73,14 @@ describe('the colour rule on the reads (#3077)', () => {
   it('draws an area where the public took both sides Divided, whole, in the plum constant (#3346)', () => {
     // 'neutral' is the plum of DIVIDED_COLOR on every map: a meeting with both sides, or one for and one against.
     expect(readsFill(counts({ meetings_read: 4, public_for: 1, public_against: 1 }), true)).toBe('neutral')
-    expect(readsFill(counts({ meetings_read: 9, public_for: 4, public_against: 1 }), true)).toBe('neutral')
+    expect(readsFill(counts({ meetings_read: 9, public_for: 7, public_against: 3 }), true)).toBe('neutral') // exactly 30% (was 4 and 1 at 20%, changed by #3747)
     expect(readsFill(counts({ meetings_read: 9, public_for: 2, public_both: 1 }), true)).toBe('neutral')
     // one side only keeps its own colour; no sides keeps the meetings shading; All questions draws no side at all
     expect(readsFill(counts({ meetings_read: 9, public_for: 4 }), true)).toBe('for')
     expect(readsFill(counts({ meetings_read: 9 }), true)).toBeNull()
     expect(readsFill(counts({ meetings_read: 9, public_for: 1, public_against: 1 }), false)).toBeNull()
-    const m = readsMeasure({ read: 9, for: 4, against: 1, split: 0, silent: 4, publishable: true })
-    expect(m).toMatchObject({ fill: 'neutral', divided: true, squares: null, thin: false, sided: 5 })
+    const m = readsMeasure({ read: 10, for: 7, against: 3, split: 0, silent: 0, publishable: true }) // 30% (was 4 and 1 at 20%, #3747)
+    expect(m).toMatchObject({ fill: 'neutral', divided: true, squares: null, thin: false, sided: 10 })
     expect(areaSlotColours(m, false).every((c) => c === DIVIDED_COLOR)).toBe(true)
     expect(countySolid(areaSlotColours(m, false), false)).toBe(DIVIDED_COLOR)
     expect(readsMeasure({ read: 9, for: 4, against: 0, split: 0, silent: 5, publishable: true }).divided).toBeUndefined()
@@ -175,8 +178,8 @@ describe('the plain words', () => {
     expect(readsHeadline({ place: 'Alabama', subject: 'data centers', counts: c, comparable: true, questionLabel: 'Allow it at this site', sideWords: { for: 'Wants it here', against: 'Not here' } })).toBe(
       'Alabama was divided on whether to allow it at this site: 5 meetings not here, 3 both, 1 want it here.',
     )
-    // exactly 20% (2 of 10) is real disagreement
-    expect(readsHeadline({ place: 'Alabama', subject: 'x', counts: counts({ meetings_read: 30, public_against: 8, public_for: 2 }), comparable: true })).toBe('Alabama was divided on this question: 8 meetings against it, 2 for it.')
+    // exactly 30% (3 of 10) is divided (was 20% before #3747)
+    expect(readsHeadline({ place: 'Alabama', subject: 'x', counts: counts({ meetings_read: 30, public_against: 7, public_for: 3 }), comparable: true })).toBe('Alabama was divided on this question: 7 meetings against it, 3 for it.')
     // no sides at all keeps the empty state
     expect(readsHeadline({ place: 'Alabama', subject: 'x', counts: counts({ meetings_read: 30 }), comparable: true })).toBe('In the meetings we read in Alabama, the public took no side on this question.')
   })
@@ -354,5 +357,98 @@ describe('the Question menu lists only questions residents took a side on (#3400
     expect(sidesKpi({ place: 'T', counts: { meetings_read: 4 }, comparable: true, restrict: false })?.noSide).toBe(true)
     expect(sidesKpi({ place: 'T', counts: { meetings_read: 4, public_for: 1 }, comparable: true, restrict: false })?.noSide).toBeUndefined()
     expect(sidesKpi({ place: 'T', counts: { meetings_read: 0 }, comparable: true, restrict: false })?.noSide).toBeUndefined()
+  })
+})
+
+describe('Divided is on residents, not meetings (#3747)', () => {
+  // Texas on the data-centers question: meetings for 0, against 2, both 1; residents 1 for, 14 against.
+  const texas = counts({ meetings_read: 3, public_for: 0, public_against: 2, public_both: 1, public_speakers_for: 1, public_speakers_against: 14 })
+  it('Texas is not Divided and is drawn light against, on every path', () => {
+    expect(readsFill(texas, true)).toBe('against')
+    const m = readsMeasure(readsAreaReading(texas))
+    expect(m).toMatchObject({ fill: 'against', thin: true })
+    expect(m.divided).toBeUndefined()
+    const area = { ...texas, area_id: 'TX', name: 'Texas', governments: [], quotes: [] }
+    const st = readsStance(resp({ area_level: 'state', areas: [area] }), 'data centers')!
+    expect(st[0]).toMatchObject({ readingFill: 'against', readingThin: true })
+  })
+  it('North Dakota (0/0/1, 1 and 14) takes the residents\' side, not grey', () => {
+    const nd = counts({ meetings_read: 2, public_both: 1, public_speakers_for: 1, public_speakers_against: 14 })
+    expect(readsFill(nd, true)).toBe('against')
+  })
+  it('the headline and the ⓘ use the same line: hardly anyone disagreed, in residents', () => {
+    const c = counts({ meetings_read: 9, public_for: 1, public_against: 3, public_both: 2, public_speakers_for: 1, public_speakers_against: 14 })
+    expect(readsHeadline({ place: 'Texas', subject: 'data centers', counts: c, comparable: true })).toBe('Hardly anyone disagreed about this question in the meetings we read in Texas: 14 against and 1 for.')
+    const basis = readsBasis({ place: 'Texas', subject: 'data centers', counts: c, comparable: true })
+    expect(basis).toContain('15 residents took a side: 1 for and 14 against')
+    expect(basis).toContain('under 20% of the residents who took a side')
+    expect(basis).toContain('divided when it is 30% or more')
+  })
+  it('headline: 2 and 7 (22%) is not Divided and not "hardly anyone"; 1 and 14 is hardly anyone; 3 and 7 is divided (30%)', () => {
+    const h = (f: number, a: number) => readsHeadline({ place: 'Texas', subject: 'x', counts: counts({ meetings_read: 9, public_both: 6, public_speakers_for: f, public_speakers_against: a }), comparable: true })
+    expect(h(2, 7)).toBe('On this question, most residents spoke against it in the meetings we read in Texas: 7 against and 2 for.')
+    expect(h(2, 7)).not.toMatch(/hardly anyone/i)
+    expect(h(1, 14)).toMatch(/^Hardly anyone disagreed/)
+    expect(h(3, 7)).toMatch(/^Texas was divided/)
+    expect(readsFill(counts({ meetings_read: 9, public_both: 6, public_speakers_for: 2, public_speakers_against: 7 }), true)).toBe('against')
+    expect(readsFill(counts({ meetings_read: 9, public_both: 6, public_speakers_for: 3, public_speakers_against: 7 }), true)).toBe('neutral')
+  })
+  it('still Divided where residents split 30% or more; meetings are the fallback without people counts', () => {
+    expect(readsFill(counts({ meetings_read: 9, public_for: 1, public_against: 3, public_speakers_for: 4, public_speakers_against: 9 }), true)).toBe('neutral')
+    expect(readsFill(counts({ meetings_read: 3, public_against: 2, public_both: 1 }), true)).toBe('neutral')
+  })
+})
+
+describe('Divided needs 5 residents, headline and map (#3747)', () => {
+  const c = (f: number, a: number) => counts({ meetings_read: 9, public_for: 3, public_against: 3, public_speakers_for: f, public_speakers_against: a })
+  it('1 and 1: no side colour, "too few" headline; 2 and 3: Divided; 1 and 3: light larger side', () => {
+    expect(readsFill(c(1, 1), true)).toBeNull()
+    expect(readsHeadline({ place: 'Kentucky', subject: 'x', counts: c(1, 1), comparable: true })).toMatch(/Too few to say which way Kentucky leans/)
+    expect(readsFill(c(2, 3), true)).toBe('neutral')
+    expect(readsHeadline({ place: 'Louisiana', subject: 'x', counts: c(2, 3), comparable: true })).toMatch(/^Louisiana was divided/)
+    const utah = counts({ meetings_read: 3, public_against: 3, public_speakers_for: 1, public_speakers_against: 3 })
+    expect(readsFill(utah, true)).toBe('against')
+    expect(readsMeasure(readsAreaReading(utah))).toMatchObject({ fill: 'against', thin: true })
+  })
+})
+
+describe('the drilled state colours from its own read (#3408)', () => {
+  const al = resp({ state_code: 'AL', state: 'Alabama', area_level: 'county', totals: counts({ meetings_read: 8, meetings_found: 20, public_against: 6 }) })
+  it("builds the drilled state's row from the state's totals alone", () => {
+    const row = drilledStateStance(al, 'AL')
+    expect(row?.state_code).toBe('AL')
+    expect(row?.readingFill).toBe('against')
+    expect(row?.speakers_against).toBe(6)
+    expect(row?.meetings).toBe(20)
+  })
+  it("is null for another state's read, a national read, an incomparable question or nothing read", () => {
+    expect(drilledStateStance(al, 'GA')).toBeNull()
+    expect(drilledStateStance(resp({ state_code: null, area_level: 'state' }), 'AL')).toBeNull()
+    expect(drilledStateStance({ ...al, sides_comparable: false }, 'AL')).toBeNull()
+    expect(drilledStateStance({ ...al, totals: counts({}) }, 'AL')).toBeNull()
+    expect(drilledStateStance(undefined, 'AL')).toBeNull()
+    // Read, but nobody took a side: no row, so the map shades the state by its meetings as before.
+    expect(drilledStateStance({ ...al, totals: counts({ meetings_read: 8 }) }, 'AL')).toBeNull()
+  })
+  it('never takes the national colour for the drilled state, and needs no national read to colour it', () => {
+    const own = drilledStateStance(al, 'AL')
+    // Before the national read is in: the drilled state's own row alone.
+    expect(withDrilledState(undefined, own, 'AL')).toEqual([own])
+    // After: the national row for AL (a stale "for") is replaced; its hover words are kept; other states stay.
+    const national = [
+      { ...own!, readingFill: 'for' as const, speakers_for: 9, speakers_against: 0, readingNote: 'Alabama: national words' },
+      { ...own!, state_code: 'GA', readingFill: 'for' as const },
+    ]
+    const out = withDrilledState(national, own, 'AL')!
+    const drilled = out.find((s) => s.state_code === 'AL')!
+    expect(drilled.readingFill).toBe('against')
+    expect(drilled.speakers_for).toBe(0)
+    expect(drilled.readingNote).toBe('Alabama: national words')
+    expect(out.find((s) => s.state_code === 'GA')?.readingFill).toBe('for')
+  })
+  it('leaves the national rows alone nationally or with no own row', () => {
+    const national = [{ ...drilledStateStance(al, 'AL')!, readingFill: 'for' as const }]
+    expect(withDrilledState(national, null, 'AL')).toBe(national)
+    expect(withDrilledState(national, drilledStateStance(al, 'AL'), null)).toBe(national)
   })
 })

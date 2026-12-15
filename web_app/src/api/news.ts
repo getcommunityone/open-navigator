@@ -24,6 +24,9 @@ export interface NewsResponse {
   items: NewsItem[]
   total: number
   checked_through: string | null
+  /** #2674: whether news is tagged for this topic at all, in any place. False means 0 is "not tracked yet", not "no
+   * news". Null (or absent, from an older API) when unknown. */
+  topic_tracked?: boolean | null
 }
 
 export async function fetchNews(topic: string, stateCode?: string | null, city?: string | null, limit = 5): Promise<NewsResponse> {

@@ -4,7 +4,7 @@ import { clockTime, youtubeEmbedUrl, youtubeHoverEmbedUrl } from '../../lib/yout
 import { isYoutubePlaceholder } from '../../lib/youtubeThumbnail'
 import type { Stance } from '../../utils/boxSplit'
 import { speakerRole, type SpeakerRoleKind } from '../../utils/speakerRole'
-import { aiSummary, dateBesideTitle, playLabel, POSITION_CHIP_LABEL, positionChipColors, quoteDate } from './quoteCardUtils'
+import { aiSummary, dateBesideTitle, playLabel, POSITION_CHIP_LABEL, positionChipColors, quoteDate, stanceReason } from './quoteCardUtils'
 import './QuoteCard.css'
 
 /** A state bill on the story's subject matched to the meeting (#1136): from the record, never guessed. */
@@ -45,6 +45,9 @@ export interface QuoteCardProps {
   quote: string
   /** The speaker's recorded side; absent for a meeting passage. */
   side?: Stance | null
+  /** #2457: the speaker's own words that show `side` (served `stance_evidence`, verbatim). Shown under the quote as
+   *  "Against, because: “…”" only with a for/against side; none → no line, never a made-up reason. */
+  stanceEvidence?: string | null
   /** The name as served ("Rob D."), never more than the record gives. */
   speakerName?: string | null
   /** The real role on record ("Resident"). */
@@ -156,11 +159,23 @@ function VideoOffGlyph() {
  * the real role or item). Only what the record holds is shown: no photo of anyone, no invented line; a missing field is left
  * out. Wide cards (560px and up) put the image on the left; narrower ones stack.
  */
+/** #2457: "Against, because: “<the speaker's own words>”", or nothing. */
+function StanceReason({ side, evidence }: { side?: Stance | null; evidence?: string | null }) {
+  const reason = stanceReason(side, evidence)
+  if (!reason) return null
+  return (
+    <p className="qcard-reason" data-reason={side ?? ''}>
+      <span className="qcard-reason-lead">{reason.lead}</span> “{reason.words}”
+    </p>
+  )
+}
+
 export default function QuoteCard({
   place,
   date,
   quote,
   side,
+  stanceEvidence,
   speakerName,
   role,
   item,
@@ -366,9 +381,18 @@ export default function QuoteCard({
             <span className="qcard-mmq-speaker" data-lead={leadLabel ? '' : 'none'}>
               {leadLabel ? `${leadLabel}:` : 'Speaker not named in the record:'}
             </span>{' '}
+            {/* #2457: the recorded side, in words, beside the speaker, so the reason line below has its chip here too. */}
+            {side && (
+              <>
+                <span className="qcard-side qcard-mmq-side" data-side={side} style={positionChipColors(side)}>
+                  {POSITION_CHIP_LABEL[side]}
+                </span>{' '}
+              </>
+            )}
             {highlightSnippet(quote)}
           </blockquote>
         )}
+        <StanceReason side={side} evidence={stanceEvidence} />
       </figure>
     )
   }
@@ -433,6 +457,7 @@ export default function QuoteCard({
                   </span>
                 )}
               </span>
+              <StanceReason side={side} evidence={stanceEvidence} />
               {speakerFirst ? (
                 !headFirst && leadPlace && (
                   <p className="qcard-where qcard-attrib">{leadPlace}</p>

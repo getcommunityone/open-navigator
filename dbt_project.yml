@@ -35,8 +35,6 @@ clean-targets:
 
 models:
   open_navigator_dbt:
-    +pre-hook:
-      - "{% if target.name == 'dev' %}set statement_timeout = '{{ var('statement_timeout', '3h') }}'{% endif %}"
     staging:
       +materialized: view
       +schema: staging

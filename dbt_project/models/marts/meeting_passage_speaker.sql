@@ -7,6 +7,7 @@
     on_schema_change='fail',
     tags=['marts', 'transcripts', 'speakers', 'serving'],
     contract={'enforced': true},
+    pre_hook=["set local statement_timeout = '2h'"],
     post_hook=[
         "{% if is_incremental() %}delete from {{ this }} t where t.video_id in (select video_id from {{ ref('int_school_board_recording') }}) or not exists (select 1 from {{ ref('meeting_speaker_intro') }} i where i.meeting_speaker_intro_id = t.meeting_speaker_intro_id) or (t.topic_transcript_link_id is not null and not exists (select 1 from {{ ref('topic_transcript_link') }} l where l.topic_transcript_link_id = t.topic_transcript_link_id and l.evidence_passage is not null)) or (t.data_center_meeting_mention_id is not null and not exists (select 1 from {{ ref('data_center_meeting_mention') }} m where m.data_center_meeting_mention_id = t.data_center_meeting_mention_id and m.evidence is not null)){% endif %}"
     ]

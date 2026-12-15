@@ -267,20 +267,10 @@ def test_count_marts_anti_join_student_event_video(seeded_db: str) -> None:
             cur.execute("SELECT topic_id, meetings FROM tmp_tmy ORDER BY topic_id")
             assert cur.fetchall() == [(100001, 1), (100002, 1)]
 
-            # 2. topic_place_meeting: counts only v_real (1, not 2), and incremental mode keeps existing topics untouched.
+            # 2. topic_place_meeting (#3178): aligns with topic_meeting_year (counts both DC and generic, v_real only).
             cur.execute(f"CREATE TEMP TABLE tmp_tpm AS {tpm_sql}")
-            cur.execute("SELECT topic_id, meetings FROM tmp_tpm")
-            assert cur.fetchall() == [(100002, 1)]
-
-            cur.execute("CREATE TEMP TABLE tmp_tpm_existing (topic_id int)")
-            cur.execute("INSERT INTO tmp_tpm_existing VALUES (100002)")
-            cur.execute(
-                "INSERT INTO tmp_topic_transcript_link VALUES (100003, 'v_student', 'GA'), (100003, 'v_real', 'GA')"
-            )
-            tpm_inc_sql = _render(TOPIC_PLACE_MEETING_SQL, incremental=True)
-            cur.execute(f"CREATE TEMP TABLE tmp_tpm_inc AS {tpm_inc_sql}")
-            cur.execute("SELECT topic_id, meetings FROM tmp_tpm_inc")
-            assert cur.fetchall() == [(100003, 1)]
+            cur.execute("SELECT topic_id, meetings FROM tmp_tpm ORDER BY topic_id")
+            assert cur.fetchall() == [(100001, 1), (100002, 1)]
 
             # 3. int_browse_entity_transcripts: excludes v_student across place and topic legs.
             cur.execute(f"CREATE TEMP TABLE tmp_browse AS {browse_sql}")

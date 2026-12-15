@@ -445,6 +445,7 @@ from api.routes import social as social_routes
 from api.routes import follows as follows_routes
 from api.routes import unsubscribe as unsubscribe_routes
 from api.routes import email_prefs as email_prefs_routes
+from api.routes import favorite_places as favorite_places_routes
 from api.routes import search as search_routes
 from api.routes import people as people_routes
 from api.routes import decisions as decisions_routes
@@ -499,6 +500,7 @@ from api.routes import topic_local_groups as topic_local_groups_routes
 from api.routes import topic_organizations as topic_organizations_routes
 from api.routes import topic_outcomes as topic_outcomes_routes
 from api.routes import meeting_bill_links as meeting_bill_links_routes
+from api.routes import meeting_calendar as meeting_calendar_routes
 from api.routes import topic_caption_facts as topic_caption_facts_routes
 from api.routes import organizations as organizations_routes
 from api.routes import money_and_talk as money_and_talk_routes
@@ -525,6 +527,7 @@ app.include_router(follows_routes.router, prefix="/api")
 app.include_router(unsubscribe_routes.router, prefix="/api")
 # #3578: the signed-in reader's email settings (alert frequency, stop all); never cached (no-store, not on the allowlist).
 app.include_router(email_prefs_routes.router, prefix="/api")
+app.include_router(favorite_places_routes.router, prefix="/api")  # #2895
 app.include_router(search_routes.router, prefix="/api")
 app.include_router(people_routes.router, prefix="/api")
 app.include_router(decisions_routes.router, prefix="/api")
@@ -594,6 +597,7 @@ app.include_router(topic_organizations_routes.router)
 app.include_router(topic_outcomes_routes.router)
 # Meetings <-> the state bills they name (#1072); prefix /api baked in.
 app.include_router(meeting_bill_links_routes.router)
+app.include_router(meeting_calendar_routes.router)
 # Prefix ("/api/topics") baked into the router (#1125): the facts behind a topic caption.
 app.include_router(topic_caption_facts_routes.router)
 # Prefix ("/api/organizations") baked into the router (#1015): the organization page.

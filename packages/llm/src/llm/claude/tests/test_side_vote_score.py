@@ -318,3 +318,70 @@ def test_candidates_read_one_copy_per_meeting() -> None:
     assert "where k2.meeting_key = l.meeting_key" in sql
     assert "y.video_id = l.meeting_key and y.topic_id = l.topic_id" in sql
     assert sql.count("%s") == 4
+
+
+def test_screen_report_scores_v2_sides_and_votes_on_their_own_labels_3212():
+    lab = {k: set() for k in svs.LABEL_KINDS}
+    m_label = {
+        "side": {"m1": True, "m2": False, "m3": False},
+        "vote": {"m1": False, "m2": True, "m3": False},
+        "either": {"m1": True, "m2": True, "m3": False},
+    }
+    m_label.update({k: dict(m_label["either"]) for k in ("vote_any", "either_any")})
+    screens = {
+        "m1": {
+            "decision": "read",
+            "prompt_version": "topic-screen-v2",
+            "topics": [{"topic_id": "traffic-safety", "kind": "public_side"}],
+        },
+        "m2": {
+            "decision": "read",
+            "prompt_version": "topic-screen-v2",
+            "topics": [{"topic_id": "traffic-safety", "kind": "public_side"}],
+        },
+        "m3": {"decision": "skip", "prompt_version": "topic-screen-v2", "topics": []},
+    }
+    rep = svs.screen_report(
+        screens,
+        ["m1", "m2", "m3"],
+        [],
+        lab,
+        m_label,
+        {"m1": True, "m2": True, "m3": True},
+    )
+    by = rep["meeting_by_kind"]
+    assert by["side"]["precision"] == 0.5 and by["side"]["recall"] == 1.0
+    assert by["vote"]["recall"] == 0.0
+    assert by["either"]["precision"] == 1.0 and by["either"]["recall"] == 1.0
+
+
+def test_load_screen_rows_reads_one_version_only_3212(tmp_path):
+    for vid, ver, decision in [
+        ("a", "topic-screen-v1", "read"),
+        ("b", "topic-screen-v2", "skip"),
+    ]:
+        d = tmp_path / vid
+        d.mkdir()
+        (d / f"{ver}-claude-haiku-5-5-row.json").write_text(
+            json.dumps({"video_id": vid, "decision": decision})
+        )
+    (tmp_path / "al2026-rest-screen.json").write_text(
+        json.dumps([{"video_id": "c", "decision": "read"}])
+    )
+    assert set(svs.load_screen_rows(tmp_path)) == {"a", "c"}
+    assert set(svs.load_screen_rows(tmp_path, "topic-screen-v2")) == {"b"}
+
+
+def test_screen_report_gives_v1_rows_no_meeting_by_kind_3212():
+    lab = {k: set() for k in svs.LABEL_KINDS}
+    m_label = {k: {"m1": True} for k in svs.LABEL_KINDS}
+    screens = {
+        "m1": {
+            "decision": "read",
+            "prompt_version": "topic-screen-v1",
+            "topics": [{"topic_id": "t", "kind": "vote"}],
+        }
+    }
+    assert "meeting_by_kind" not in svs.screen_report(
+        screens, ["m1"], [], lab, m_label, {"m1": True}
+    )

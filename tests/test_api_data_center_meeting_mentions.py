@@ -355,6 +355,50 @@ def test_card_two_speakers_matching_is_no_speaker(get) -> None:
     assert item["speaker_display_name"] is None and item["speaker_role"] is None
 
 
+def test_card_carries_the_speakers_side_and_own_words_2457(get) -> None:
+    conn = _Conn(rows=[_item()], counts=_COUNTS, speakers=[
+        {"data_center_meeting_mention_id": "m1", "speaker_display_name": "Test Person", "speaker_role": "Resident",
+         "speakers": 1, "stances": 1, "stance_bucket": "against",
+         "stance_evidence": "  we do not want   this data center here  "},
+    ])
+    (item,) = get(conn).json()["items"]
+    assert item["speaker_stance"] == "against"
+    # Verbatim, only whitespace tidied: the record's words, never paraphrased.
+    assert item["stance_evidence"] == "we do not want this data center here"
+    sql, _ = next(c for c in conn.calls if "JOIN data_center_public_comment c" in c[0])
+    assert "c.stance_bucket" in sql and "AS stance_evidence" in sql
+
+
+def test_card_side_without_words_has_no_evidence_2457(get) -> None:
+    conn = _Conn(rows=[_item()], counts=_COUNTS, speakers=[
+        {"data_center_meeting_mention_id": "m1", "speaker_display_name": "A B.", "speaker_role": "Resident",
+         "speakers": 1, "stances": 1, "stance_bucket": "for", "stance_evidence": "   "},
+    ])
+    (item,) = get(conn).json()["items"]
+    assert item["speaker_stance"] == "for" and item["stance_evidence"] is None
+
+
+@pytest.mark.parametrize("sp", [
+    {"stances": 2, "stance_bucket": "against", "stance_evidence": "no to this"},  # the speaker's comments disagree
+    {"stances": 0, "stance_bucket": None, "stance_evidence": None},  # side unknown
+    {"stances": 1, "stance_bucket": "bogus", "stance_evidence": "words"},  # not a known side
+    {},  # an older serving copy without the columns
+])
+def test_card_no_side_no_reason_2457(get, sp) -> None:
+    conn = _Conn(rows=[_item()], counts=_COUNTS, speakers=[
+        {"data_center_meeting_mention_id": "m1", "speaker_display_name": "A B.", "speaker_role": "Resident",
+         "speakers": 1, **sp},
+    ])
+    (item,) = get(conn).json()["items"]
+    assert item["speaker_display_name"] == "A B."
+    assert item["speaker_stance"] is None and item["stance_evidence"] is None
+
+
+def test_card_unattributed_passage_has_no_side_2457(get) -> None:
+    (item,) = get(_Conn(rows=[_item()], counts=_COUNTS)).json()["items"]
+    assert item["speaker_stance"] is None and item["stance_evidence"] is None
+
+
 def test_card_extras_missing_tables_still_answer(get) -> None:
     err = asyncpg.exceptions.UndefinedColumnError("column \"meeting_summary\" does not exist")
     resp = get(_Conn(rows=[_item()], counts=_COUNTS, extras_error=err))

@@ -30,6 +30,8 @@ export const PROPOSITION_DIRECTION: Readonly<Record<string, Entry>> = {
   'homelessness-and-shelters.p3-camping-rules': restrict('camping rules are enforcement against people experiencing homelessness, even when worded as "adopt"'),
   'homelessness-and-shelters.p4-clear-encampment': restrict('clearing an encampment removes people experiencing homelessness, even when worded as an action to take'),
   'homelessness-and-shelters.p5-site': support('approving a shelter, service or housing site adds help for people experiencing homelessness'),
+  // #2102: proposed for the owner to confirm.
+  'homelessness-and-shelters.p6-relocate-out': restrict('sending people out of town or limiting help to local residents removes people experiencing homelessness', true),
   'homeless-encampments.p1-camping-rules': restrict('camping rules are enforcement against people experiencing homelessness, even when worded as "adopt"'),
   'homeless-encampments.p2-clear-encampment': restrict('clearing an encampment removes people experiencing homelessness'),
   'homeless-encampments.p3-site': support('approving a shelter, service or housing site adds help for people experiencing homelessness'),

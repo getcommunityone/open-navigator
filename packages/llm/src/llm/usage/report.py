@@ -4,6 +4,7 @@
     python -m llm.usage.report --since 2026-11-01   # from a date
     python -m llm.usage.report --by stage           # group calls by stage as well
     python -m llm.usage.report --json               # the same rows as JSON
+    python -m llm.usage.report --month              # this month's spend per model against its limit (#3031)
 
 Model calls are grouped by day, model and API mode; GPU steps by day, step and
 GPU. ``cost_usd`` is the list price; ``billed_usd`` is what was billed (0 for calls on a free-tier Gemini key, #3412) and
@@ -16,6 +17,7 @@ from __future__ import annotations
 import argparse
 import json
 from collections.abc import Iterable, Sequence
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -27,6 +29,7 @@ CALL_COLUMNS = [
     "day", "model", "api_mode", "call_count", "failed_call_count", "retried_call_count",
     *TOKEN_COLUMNS, "avg_latency_seconds", "max_latency_seconds", "cost_usd", "billed_usd", "free_call_count",
 ]  # fmt: skip
+MONTH_COLUMNS = ["month", "model", "call_count", "unpriced_call_count", "spent_usd", "limit_usd"]
 GPU_COLUMNS = [
     "day", "step_name", "gpu_name", "run_count", "wall_seconds", "gpu_hours",
     "avg_gpu_utilization_pct", "max_gpu_memory_used_mb", "energy_wh", "estimated_cost_usd",
@@ -170,10 +173,29 @@ def main() -> None:
     )
     parser.add_argument("--prices", default=None, help="Prices file (default: the package's prices.yaml)")
     parser.add_argument("--json", action="store_true", help="Print JSON instead of tables")
+    parser.add_argument(
+        "--month",
+        action="store_true",
+        help="This UTC month's spend per model against its monthly limit (llm.usage.budget, #3031)",
+    )
     args = parser.parse_args()
 
     log_dir = Path(args.log_dir).expanduser() if args.log_dir else usage_log_dir()
     prices = load_prices(Path(args.prices) if args.prices else None)
+    if args.month:
+        from llm.usage.budget import month_rows, month_to_date
+
+        now = datetime.now(UTC)
+        rows = month_to_date(month_rows(log_dir, now), prices, now=now)
+        if args.json:
+            print(json.dumps({"month_to_date": rows}, indent=2))
+            return
+        print(f"Month to date ({log_dir})")
+        print(format_table(rows, MONTH_COLUMNS))
+        if any(r["unpriced_call_count"] for r in rows):
+            print()
+            print("Calls with no sourced price in prices.yaml are counted but add nothing to spent_usd.")
+        return
     calls = summarize_calls(
         read_rows(log_dir, "llm_calls"), prices, since=args.since, extra_keys=args.by
     )

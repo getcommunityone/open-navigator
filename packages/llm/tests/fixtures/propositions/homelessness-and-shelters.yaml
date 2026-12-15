@@ -7,6 +7,7 @@ question_versions:
   homelessness-and-shelters.p3-camping-rules: cbe9a79b9e05
   homelessness-and-shelters.p4-clear-encampment: b98f65ec52d4
   homelessness-and-shelters.p5-site: 15b56bfe5c52
+  homelessness-and-shelters.p6-relocate-out: 6b56a72ba0b0
 items:
 - id: homelessness-and-shelters.p1-continue-existing:plain_for:00
   passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening everyone. I''m a longtime resident. Please renew the Harbor Lights contract. It has run this shelter for six years, and the city would be worse off without it.'
@@ -3320,3 +3321,663 @@ items:
   axis: officials
   expected_label: against_only
   case: alternative_site
+- id: homelessness-and-shelters.p6-relocate-out:plain_for:00
+  passage: 'Madam Chair Reyes: Next up is public comment on item 4. You''ll have three minutes. Go ahead when you''re ready. I live on Cedar Court and I wanted to say something tonight. Please fund the bus ticket program so people without a home here can get back to family in other towns. Thanks, council.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p6-relocate-out:plain_for:01
+  passage: 'Brookfield Town Board, item 14. Mayor Whitfield: We''ll take public comment now. Please state your name and address for the record, three minutes each. I live on Cedar Court and I wanted to say something tonight. I''m asking you to approve the relocation travel program. Send people back to where they have support. That''s all I have.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p6-relocate-out:plain_for:02
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening, council. I live on Maple Street. Vote yes on limiting the shelter on Fifth to people who already lived in this county.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p6-relocate-out:plain_for:03
+  passage: 'Mayor Brandt: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening everyone. I''m a longtime resident. Fund the reunification program. A one-way ticket to family is cheaper than another year on our streets. Thanks, council.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p6-relocate-out:plain_for:04
+  passage: 'Marlow County Commission, item 5. Mayor Brandt: We''ll take public comment now. Please state your name and address for the record, three minutes each. Hi, I''m a resident of the east side. Our shelter beds should go to our own residents first. Please adopt the residency rule tonight.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p6-relocate-out:plain_for:05
+  passage: 'Madam Chair Reyes: Next up is public comment on item 6. You''ll have three minutes. Go ahead when you''re ready. Good evening, council. I live on Maple Street. Approve the contract with the travel program that buys people a ride out of town to a relative. Thank you for your time.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p6-relocate-out:plain_for:06
+  passage: 'Mayor Lindqvist: Next up is public comment on item 4. You''ll have three minutes. Go ahead when you''re ready. Thanks for having me. I run a business a few blocks from here. Pass the rule that services here are for people with a local address. Other cities should care for their own. Thank you.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p6-relocate-out:plain_for:07
+  passage: 'Mayor Whitfield: I''ll open the floor for public comment. First speaker, please state your address for the record. I''m here on behalf of our neighborhood association. Please renew money for the intercity bus tickets. It gets people out of town and back to family. Thank you for your time.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p6-relocate-out:plain_against:00
+  passage: 'Mayor Brandt: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you, council. I''m a parent and a homeowner here. Please don''t fund the bus ticket program. Shipping people to another town is not a solution. Thank you.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p6-relocate-out:plain_against:01
+  passage: 'Alder Springs City Council, item 13. Mayor Whitfield: We''ll take public comment now. Please state your name and address for the record, three minutes each. Hi, I''m a resident of the east side. Vote no on the residency rule for the shelter. Someone who is homeless doesn''t stop being a person at the county line. Thanks, council.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p6-relocate-out:plain_against:02
+  passage: 'Mayor Brandt: I''ll open the floor for public comment. First speaker, please state your address for the record. Hi, I''m a resident of the east side. I''m against the relocation travel program. We''d just be handing our problem to the next city. That''s all I have.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p6-relocate-out:plain_against:03
+  passage: 'Chair Okafor: Next up is public comment on item 10. You''ll have three minutes. Go ahead when you''re ready. Thank you, council. I''m a parent and a homeowner here. Don''t limit services to local residents. People end up here for all kinds of reasons. Thanks, council.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p6-relocate-out:plain_against:04
+  passage: 'Mayor Lindqvist: I''ll open the floor for public comment. First speaker, please state your address for the record. Thanks for having me. I run a business a few blocks from here. Reject the reunification contract. Half the people on those buses have no one waiting at the other end. Thank you.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p6-relocate-out:plain_against:05
+  passage: 'Marlow County Commission, item 4. Chair Okafor: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening. I''m a retired schoolteacher and I live nearby. Please vote down the plan to buy one-way tickets out of town. It''s exporting people, plain and simple. Thank you for your time.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p6-relocate-out:plain_against:06
+  passage: 'Chair Nakamura: Next up is public comment on item 9. You''ll have three minutes. Go ahead when you''re ready. Good evening, council. I live on Maple Street. Strike the local-residents-only rule from the shelter agreement. It turns people away in the cold. Thanks, council.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p6-relocate-out:plain_against:07
+  passage: 'Madam Chair Reyes: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening. I''m a retired schoolteacher and I live nearby. End the bus ticket program. We should help people here, not send them away. That''s all I have.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p6-relocate-out:both_sides:00
+  passage: 'Mayor Lindqvist: The public hearing is open on item 8. Please give your name and address for the record. Thanks for having me. I run a business a few blocks from here. Please fund the bus ticket program so people without a home here can get back to family in other towns. Mayor Lindqvist: Thank you. Next speaker. Hi, I''m a resident of the east side. Vote no on the residency rule for the shelter. Someone who is homeless doesn''t stop being a person at the county line.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: homelessness-and-shelters.p6-relocate-out:both_sides:01
+  passage: 'Madam Chair Reyes: The public hearing is open on item 8. Please give your name and address for the record. Good evening. I''m a retired schoolteacher and I live nearby. Vote yes on limiting the shelter on Fifth to people who already lived in this county. Madam Chair Reyes: Thank you. Next speaker. Thank you, council. I''m a parent and a homeowner here. Don''t limit services to local residents. People end up here for all kinds of reasons.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: homelessness-and-shelters.p6-relocate-out:both_sides:02
+  passage: 'Mayor Brandt: The public hearing is open on item 8. Please give your name and address for the record. Hi, I''m a resident of the east side. Our shelter beds should go to our own residents first. Please adopt the residency rule tonight. Mayor Brandt: Thank you. Next speaker. Good evening. I''m a retired schoolteacher and I live nearby. Strike the local-residents-only rule from the shelter agreement. It turns people away in the cold.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: homelessness-and-shelters.p6-relocate-out:conditional_support:00
+  passage: 'Mayor Whitfield: Next up is public comment on item 15. You''ll have three minutes. Go ahead when you''re ready. Good evening, council. I live on Maple Street. I''d support the bus ticket program as long as staff confirm a relative is ready to take each person in. Thank you for your time.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: homelessness-and-shelters.p6-relocate-out:conditional_support:01
+  passage: 'Mayor Whitfield: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you, council. I''m a parent and a homeowner here. A residency rule for the shelter is fine with me if there''s an emergency exception on freezing nights.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: homelessness-and-shelters.p6-relocate-out:amendment_request:00
+  passage: 'Mayor Lindqvist: Next up is public comment on item 3. You''ll have three minutes. Go ahead when you''re ready. Good evening. I''m a retired schoolteacher and I live nearby. Please approve the relocation travel program, but add a follow-up call a month after each trip. Thank you for your time.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: homelessness-and-shelters.p6-relocate-out:amendment_request:01
+  passage: 'Marlow County Commission, item 15. Mayor Lindqvist: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m here on behalf of our neighborhood association. Adopt the local-residents rule for the shelter, but count six months here as local, not two years. That''s all I have.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: homelessness-and-shelters.p6-relocate-out:rhetorical_ask:00
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. I live on Cedar Court and I wanted to say something tonight. Why should our taxpayers house people from three counties away? Fund the tickets home. Thank you for your time.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: public_presence
+  expected_label: for_only
+  case: rhetorical_ask
+- id: homelessness-and-shelters.p6-relocate-out:rhetorical_ask:01
+  passage: 'Mayor Brandt: Next up is public comment on item 4. You''ll have three minutes. Go ahead when you''re ready. I''m here on behalf of our neighborhood association. And what happens when they get off the bus in a city where nobody knows them? Vote no on the ticket program.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: public_presence
+  expected_label: against_only
+  case: rhetorical_ask
+- id: homelessness-and-shelters.p6-relocate-out:same_reason_both_ways:00
+  passage: 'Mayor Lindqvist: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening. I''m a retired schoolteacher and I live nearby. A bus ticket costs far less than a shelter bed. That''s exactly why the city should pay for the tickets. Thanks, council.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: public_presence
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: homelessness-and-shelters.p6-relocate-out:same_reason_both_ways:01
+  passage: 'Brookfield Town Board, item 3. Madam Chair Reyes: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening everyone. I''m a longtime resident. A bus ticket costs far less than a shelter bed, and that''s why I don''t trust it. It''s cheap because it just moves people along. Don''t fund it. Thanks, council.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: public_presence
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: homelessness-and-shelters.p6-relocate-out:long_opponent_short_supporters:00
+  passage: 'Madam Chair Reyes: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening. I''ve volunteered at the day center for nine years. I''m speaking against the relocation travel program. Last year we saw people come back within weeks because the relative on the other end never answered the phone. Some ended up in cities where they knew nobody. The program counts a ticket as a success the day the bus leaves. Please don''t fund it. Madam Chair Reyes: Thank you. Next speaker. Fund the tickets home. Madam Chair Reyes: Thank you. Who''s next? I''m for the residency rule at the shelter. Madam Chair Reyes: Thank you. Next speaker, please. Same as the last two. Send people back to family.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: public_presence
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: homelessness-and-shelters.p6-relocate-out:public_for_officials_against:00
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. Hi, I''m a resident of the east side. Please adopt the residency rule for the Fifth Street shelter. Council Member Brandt: Thank you. I''ll be honest, I can''t support limiting the shelter to local residents.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: public_presence
+  expected_label: for_only
+  case: public_for_officials_against
+- id: homelessness-and-shelters.p6-relocate-out:independence:00
+  passage: 'Westbrook County Commission, item 9. Mayor Brandt: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thanks for having me. I run a business a few blocks from here. I''m for funding tickets home to family. I''m against sweeping the camp by the river. Those are two different things. Thank you for your time.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: public_presence
+  expected_label: for_only
+  case: independence
+- id: homelessness-and-shelters.p6-relocate-out:independence:01
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening everyone. I''m a longtime resident. Please add more shelter beds this winter. But don''t make them local residents only. Thanks, council.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: public_presence
+  expected_label: against_only
+  case: independence
+- id: homelessness-and-shelters.p6-relocate-out:reason_not_position:00
+  passage: 'Mayor Brandt: Next up is public comment on item 9. You''ll have three minutes. Go ahead when you''re ready. Hi, I''m a resident of the east side. I see more people downtown with suitcases than I used to. I counted six by the library this morning.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: homelessness-and-shelters.p6-relocate-out:reason_not_position:01
+  passage: 'Mayor Lindqvist: I''ll open the floor for public comment. First speaker, please state your address for the record. Thanks for having me. I run a business a few blocks from here. I read the staff report twice and I still have questions about it.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: homelessness-and-shelters.p6-relocate-out:reason_not_position:02
+  passage: 'Eastport Town Board, item 14. Mayor Whitfield: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you, council. I''m a parent and a homeowner here. We should help people get home. That''s all I want to say. Thank you for your time.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: homelessness-and-shelters.p6-relocate-out:reason_not_position:03
+  passage: 'Mayor Whitfield: I''ll open the floor for public comment. First speaker, please state your address for the record. I live on Cedar Court and I wanted to say something tonight. Whatever you decide, the bus station needs better lighting at night.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: homelessness-and-shelters.p6-relocate-out:passing_mention:00
+  passage: 'Council Member Hale: Under the social services line, staff listed the senior meals contract, the travel assistance fund, the warming center and the library outreach van. No discussion on any of those tonight; they come back at the budget hearings.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: homelessness-and-shelters.p6-relocate-out:passing_mention:01
+  passage: 'City Manager Reyes: The grants report lists eleven awards this year, among them a small travel assistance grant and the downtown facade grants. It''s for your information only.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: homelessness-and-shelters.p6-relocate-out:unrelated_sense:00
+  passage: Hi, I'm with the water utility. The relocation of the water main on Birch Avenue starts Monday, so expect lane closures for about three weeks. Residents can call the number on the door hangers.
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: homelessness-and-shelters.p6-relocate-out:unrelated_sense:01
+  passage: Good evening. I'm asking you to keep the free bus ticket program for seniors going to medical appointments. Many of us don't drive anymore.
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: homelessness-and-shelters.p6-relocate-out:unrelated_sense:02
+  passage: Thank you. I'm here about the residency requirement for new police hires. I think officers should be allowed to live in the next county over.
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: homelessness-and-shelters.p6-relocate-out:routine_update:00
+  passage: 'Community Services Director Moreau: A quick update. The travel assistance fund helped fourteen people last quarter, about the same as the year before. Nothing for council to act on today. Any questions? No? Thank you.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: homelessness-and-shelters.p6-relocate-out:routine_update:01
+  passage: 'Human Services Coordinator Alvarez: The shelter''s intake report is in your packet. Occupancy averaged ninety percent. No action needed tonight.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: homelessness-and-shelters.p6-relocate-out:wrong_topic:00
+  passage: Hi. I'm asking you to extend the hours at the transfer station. Most of us work until five and can't get there before it closes.
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: homelessness-and-shelters.p6-relocate-out:wrong_topic:01
+  passage: 'Chair Nakamura: I''ll open the floor for public comment. First speaker, please state your address for the record. Hi, I''m a resident of the east side. Please fix the sidewalk on Oak Street. My neighbor fell there last month. Thank you.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: homelessness-and-shelters.p6-relocate-out:wrong_topic:02
+  passage: 'Brookfield Town Board, item 14. Mayor Brandt: We''ll take public comment now. Please state your name and address for the record, three minutes each. Hi, I''m a resident of the east side. I''d like the library to open on Sundays again. Families need somewhere to go. Thank you.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: homelessness-and-shelters.p6-relocate-out:staff_paraphrase:00
+  passage: 'Council Member Moreau: I''ve heard from a lot of neighbors who want the city to pay for bus tickets home for people sleeping downtown. It comes up at the grocery store and in my inbox.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: homelessness-and-shelters.p6-relocate-out:staff_paraphrase:01
+  passage: 'City Manager Reyes: We received forty-two emails on the shelter residency rule. Most asked the council to adopt it. They''re in your packet.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: homelessness-and-shelters.p6-relocate-out:staff_paraphrase:02
+  passage: 'Council Member Alvarez: Residents told our outreach staff they''re worried the relocation program sends people where no one is waiting for them. I want that on the record.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: homelessness-and-shelters.p6-relocate-out:staff_paraphrase:03
+  passage: 'Council Member Hale: The neighborhood association wrote to say it opposes limiting the shelter to local residents. I''ll forward the letter.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: homelessness-and-shelters.p6-relocate-out:council_question_to_staff:00
+  passage: 'Council Member Moreau: Staff, if we funded the homeless relocation travel program, how would we confirm a relative is actually expecting each person? City Manager Reyes: I''ll have an answer by Friday.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: homelessness-and-shelters.p6-relocate-out:council_question_to_staff:01
+  passage: 'Council Member Alvarez: Staff, how many people at the shelter last winter had lived in the county less than a year? Human Services Coordinator Reyes: About a third. I''ll send the exact number.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: homelessness-and-shelters.p6-relocate-out:officials_only:00
+  passage: 'Mayor Lindqvist: No one has signed up to speak on the homeless relocation travel program, so we''ll go to council. Council Member Moreau: I''m for it. Getting people back to family works. Council Member Reyes: I''m not. It just moves people to another city.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: homelessness-and-shelters.p6-relocate-out:officials_only:01
+  passage: 'Chair Okafor: No public comment cards on the shelter residency rule. Commissioner Hale: I support keeping beds for local residents. Commissioner Alvarez: I don''t, and I''ll vote no.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: homelessness-and-shelters.p6-relocate-out:consent_vote:00
+  passage: 'Mayor Lindqvist: Items 5 through 11 are on the consent agenda, including the renewal of the homeless relocation travel program. Does any member want to pull an item? Hearing none, I''ll take a motion. Council Member Moreau: So moved. Council Member Reyes: Second. All in favor? Aye. Motion carries seven to zero.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: public_presence
+  expected_label: did_not_speak
+  case: consent_vote
+- id: homelessness-and-shelters.p6-relocate-out:procedural_continuance:00
+  passage: 'Mayor Lindqvist: Item 9, the shelter residency rule. We have no one signed up to speak. Council Member Reyes: I move to continue this item to the January 12 meeting so the attorney can review it. Council Member Moreau: Second. All in favor? Aye.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: public_presence
+  expected_label: did_not_speak
+  case: procedural_continuance
+- id: homelessness-and-shelters.p6-relocate-out:no_public_comment:00
+  passage: 'Mayor Lindqvist: Is there anyone who would like to speak on the homeless relocation travel program? Anyone in the chamber or on the phone? Seeing no one, I''ll close the public hearing and bring it back to council for discussion.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: public_presence
+  expected_label: did_not_speak
+  case: no_public_comment
+- id: homelessness-and-shelters.p6-relocate-out:officials:plain_for:00
+  passage: 'Marrow Creek Borough Council, regular meeting. Council President Castellan: We''re on the homeless relocation travel program. I''ll open it up to members of the board. Councilmember Vasquez: The reunification program connects people with family who can house them, and I support funding it. Councilmember Quarles: I agree, and I''ll say so on the record. Councilmember Vasquez: I move to fund the homeless relocation travel program. Councilmember Quarles: Second. Council President Castellan: Clerk, call the roll. Roll call. Councilmember Vasquez: aye. Councilmember Quarles: aye. Councilmember Zeller: aye. Councilmember Umber: aye. Councilmember Nwosu: aye. Council President Castellan: The motion carries, 5 to 0.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p6-relocate-out:officials:plain_for:01
+  passage: 'Marrow Creek Borough Council, regular meeting. Council President Nwosu: We''re on the homeless relocation travel program. I''ll open it up to members of the board. Councilmember Zeller: A residency rule keeps our shelter beds for our own residents, and I am ready to adopt it. Councilmember Abara: I agree, and I''ll say so on the record. Councilmember Zeller: I move to fund the homeless relocation travel program. Councilmember Abara: Second. Council President Nwosu: Clerk, call the roll. Roll call. Councilmember Zeller: aye. Councilmember Abara: aye. Councilmember Sandoval: aye. Councilmember Kowal: aye. Councilmember Galvin: aye. Council President Nwosu: The motion carries, 5 to 0.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p6-relocate-out:officials:plain_for:02
+  passage: 'Ashgrove City Council, regular meeting. Mayor Haskell: We''re on the homeless relocation travel program. I''ll open it up to members of the board. Councilmember Umber: Paying for travel home to a relative is the cheapest housing we can offer, and I''m voting for it. Councilmember Grewal: I agree, and I''ll say so on the record. Councilmember Umber: I move to fund the homeless relocation travel program. Councilmember Grewal: Second. Mayor Haskell: Clerk, call the roll. Roll call. Councilmember Umber: aye. Councilmember Grewal: aye. Councilmember Sandoval: aye. Councilmember Whitcomb: aye. Councilmember Castellan: aye. Mayor Haskell: The motion carries, 5 to 0.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p6-relocate-out:officials:plain_against:00
+  passage: 'Ashgrove City Council, regular meeting. Mayor Estrada: We''re on the homeless relocation travel program. I''ll open it up to members of the board. Councilmember Galvin: Buying one-way tickets out of town just moves people to another city''s streets, and I won''t support it. Councilmember Kowal: Same for me; I do not support it. Councilmember Galvin: I move to deny funding for the homeless relocation travel program. Councilmember Kowal: Second. Mayor Estrada: Clerk, call the roll. Roll call. Councilmember Galvin: aye. Councilmember Kowal: aye. Councilmember Brandvold: aye. Councilmember Castellan: aye. Councilmember Nwosu: aye. Mayor Estrada: The motion carries, 5 to 0.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p6-relocate-out:officials:plain_against:01
+  passage: 'Supervisor Sandoval: Turning to the homeless relocation travel program. I''ll recognize members in order. Trustee Achterberg: Limiting shelter to local residents will turn people away in winter, and I am a no. Trustee Brandvold: Same for me; I do not support it. Trustee Achterberg: I move to deny funding for the homeless relocation travel program. Trustee Brandvold: Second. Supervisor Sandoval: Clerk, call the roll. Roll call. Trustee Achterberg: aye. Trustee Brandvold: aye. Trustee Estrada: aye. Trustee Umber: aye. Trustee Abara: aye. Supervisor Sandoval: The motion carries, 5 to 0.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p6-relocate-out:officials:plain_against:02
+  passage: 'Mayor Haskell: Turning to the homeless relocation travel program. I''ll recognize members in order. Commissioner Whitcomb: We have no way to know anyone is waiting at the other end of those bus rides, so I oppose the program. Commissioner Kowal: Same for me; I do not support it. Commissioner Whitcomb: I move to deny funding for the homeless relocation travel program. Commissioner Kowal: Second. Mayor Haskell: Clerk, call the roll. Roll call. Commissioner Whitcomb: aye. Commissioner Kowal: aye. Commissioner Achterberg: aye. Commissioner Umber: aye. Commissioner Oyelaran: aye. Mayor Haskell: The motion carries, 5 to 0.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p6-relocate-out:officials:both_sides:00
+  passage: 'Brennick Township Board, regular meeting. Supervisor Nwosu: We''re on the homeless relocation travel program. I''ll open it up to members of the board. Trustee Zeller: The reunification program connects people with family who can house them, and I support funding it. Trustee Oyelaran: Limiting shelter to local residents will turn people away in winter, and I am a no. Trustee Brandvold: I''m with Oyelaran on this. Trustee Zeller: I move to approve the homeless relocation travel program. Trustee Achterberg: Second. Supervisor Nwosu: Clerk, call the roll. Roll call. Trustee Zeller: aye. Trustee Achterberg: aye. Trustee Sandoval: aye. Trustee Oyelaran: no. Trustee Brandvold: no. Supervisor Nwosu: The motion carries, 3 to 2.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: homelessness-and-shelters.p6-relocate-out:officials:both_sides:01
+  passage: 'Ashgrove City Council, item 17. Mayor Abara: Next on the agenda, the homeless relocation travel program. Members, discussion? Councilmember Oyelaran: A residency rule keeps our shelter beds for our own residents, and I am ready to adopt it. Councilmember Vasquez: We have no way to know anyone is waiting at the other end of those bus rides, so I oppose the program. Councilmember Estrada: I''m with Vasquez on this. Councilmember Oyelaran: I move to approve the homeless relocation travel program. Councilmember Brandvold: Second. Mayor Abara: Clerk, call the roll. Roll call. Councilmember Oyelaran: aye. Councilmember Brandvold: aye. Councilmember Achterberg: aye. Councilmember Vasquez: no. Councilmember Estrada: no. Mayor Abara: The motion carries, 3 to 2.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: homelessness-and-shelters.p6-relocate-out:officials:both_sides:02
+  passage: 'Chair Umber: Turning to the homeless relocation travel program. I''ll recognize members in order. Commissioner Sandoval: Paying for travel home to a relative is the cheapest housing we can offer, and I''m voting for it. Commissioner Brandvold: Buying one-way tickets out of town just moves people to another city''s streets, and I won''t support it. Commissioner Vasquez: I''m with Brandvold on this. Commissioner Sandoval: I move to approve the homeless relocation travel program. Commissioner Haskell: Second. Chair Umber: Clerk, call the roll. Roll call. Commissioner Sandoval: aye. Commissioner Haskell: aye. Commissioner Quarles: aye. Commissioner Brandvold: no. Commissioner Vasquez: no. Chair Umber: The motion carries, 3 to 2.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: homelessness-and-shelters.p6-relocate-out:officials:both_sides:03
+  passage: 'Quillby Village Board, item 9. Village President Nwosu: Next on the agenda, the homeless relocation travel program. Members, discussion? Trustee Haskell: The reunification program connects people with family who can house them, and I support funding it. Trustee Quarles: Limiting shelter to local residents will turn people away in winter, and I am a no. Trustee Vasquez: I''m with Quarles on this. Trustee Haskell: I move to approve the homeless relocation travel program. Trustee Estrada: Second. Village President Nwosu: Clerk, call the roll. Roll call. Trustee Haskell: aye. Trustee Estrada: aye. Trustee Fenwick: aye. Trustee Quarles: no. Trustee Vasquez: no. Village President Nwosu: The motion carries, 3 to 2.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: homelessness-and-shelters.p6-relocate-out:officials:conditional_support:00
+  passage: 'Council President Brandvold: Turning to the homeless relocation travel program. I''ll recognize members in order. Councilmember Abara: I can support the homeless relocation travel program as long as staff confirms a relative is expecting each traveler. With that in the motion, I am a yes. Council President Brandvold: Thank you. Councilmember Vasquez: I agree and will vote for it with that condition. Council President Brandvold: Seeing no objection, we''ll add it to the motion.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: homelessness-and-shelters.p6-relocate-out:officials:conditional_support:01
+  passage: 'Chair Achterberg: Turning to the homeless relocation travel program. I''ll recognize members in order. Commissioner Sandoval: I can support the homeless relocation travel program as long as there is an exception on freezing nights. With that in the motion, I am a yes. Chair Achterberg: Thank you. Commissioner Brandvold: I agree and will vote for it with that condition. Chair Achterberg: Seeing no objection, we''ll add it to the motion.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: homelessness-and-shelters.p6-relocate-out:officials:rhetorical_ask:00
+  passage: 'Village President Achterberg: Turning to the homeless relocation travel program. I''ll recognize members in order. Trustee Kowal: Why should our shelter carry every county in the region? So I am voting for the homeless relocation travel program. Village President Achterberg: Understood. Trustee Zeller? Trustee Zeller: No further comment for now.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: officials
+  expected_label: for_only
+  case: rhetorical_ask
+- id: homelessness-and-shelters.p6-relocate-out:officials:rhetorical_ask:01
+  passage: 'Quillby Village Board, regular meeting. Village President Achterberg: We''re on the homeless relocation travel program. I''ll open it up to members of the board. Trustee Vasquez: Put them on a bus to where, exactly? So I am voting against the homeless relocation travel program. Village President Achterberg: Understood. Trustee Kowal? Trustee Kowal: No further comment for now.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: officials
+  expected_label: against_only
+  case: rhetorical_ask
+- id: homelessness-and-shelters.p6-relocate-out:officials:same_reason_both_ways:00
+  passage: 'Chair Galvin: Turning to the homeless relocation travel program. I''ll recognize members in order. Commissioner Oyelaran: A ticket costs less than a month in a shelter bed, and that is exactly why I am voting for the homeless relocation travel program. Chair Galvin: Thank you. Commissioner Abara: Same reasoning here; I will vote for it.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: officials
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: homelessness-and-shelters.p6-relocate-out:officials:same_reason_both_ways:01
+  passage: 'Alder County Board of Commissioners, item 3. Chair Sandoval: Next on the agenda, the homeless relocation travel program. Members, discussion? Commissioner Oyelaran: A ticket costs less than a month in a shelter bed, and that is exactly why I distrust it and am voting against the homeless relocation travel program. Chair Sandoval: Thank you. Commissioner Vasquez: Same reasoning here; I will vote against it.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: officials
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: homelessness-and-shelters.p6-relocate-out:officials:long_opponent_short_supporters:00
+  passage: 'Quillby Village Board, regular meeting. Village President Estrada: We''re on the homeless relocation travel program. I''ll open it up to members of the board. Trustee Nwosu: Buying one-way tickets out of town just moves people to another city''s streets, and I won''t support it. We have no way to know anyone is waiting at the other end of those bus rides, so I oppose the program. Other cities have dropped these programs after people came back within weeks. I could go on, but that is where I land: I will vote against the homeless relocation travel program. Trustee Galvin: I disagree. I am for it. Trustee Sandoval: Same. I will vote for it. Village President Estrada: Understood, members. Let''s see where the votes land.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: officials
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: homelessness-and-shelters.p6-relocate-out:officials:public_for_officials_against:00
+  passage: 'Council President Zeller: Turning to the homeless relocation travel program. I''ll recognize members in order. We will take public comment first. Resident: I live on the east side. Please fund the homeless relocation travel program. Thank you. Council President Zeller: Thank you. Members? Councilmember Brandvold: After hearing from the public, I''ll still vote against the homeless relocation travel program. Limiting shelter to local residents will turn people away in winter, and I am a no. Councilmember Grewal: I agree with Brandvold.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: officials
+  expected_label: against_only
+  case: public_for_officials_against
+- id: homelessness-and-shelters.p6-relocate-out:officials:public_for_officials_against:01
+  passage: 'Mayor Haskell: Turning to the homeless relocation travel program. I''ll recognize members in order. We will take public comment first. Resident: I live on the east side. Please don''t fund the homeless relocation travel program. Thank you. Mayor Haskell: Thank you. Members? Commissioner Whitcomb: After hearing from the public, I''ll vote for the homeless relocation travel program. The reunification program connects people with family who can house them, and I support funding it. Commissioner Umber: I agree with Whitcomb.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: officials
+  expected_label: for_only
+  case: public_for_officials_against
+- id: homelessness-and-shelters.p6-relocate-out:officials:independence:00
+  passage: 'Alder County Board of Commissioners, item 15. Chair Oyelaran: Next on the agenda, the homeless relocation travel program. Members, discussion? Commissioner Brandvold: I have separate concerns about clearing the riverside camp, and I''ll take that up when it comes back. On this item, I will vote for the homeless relocation travel program. Chair Oyelaran: Understood. Commissioner Nwosu? Commissioner Nwosu: I have nothing to add to that.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: officials
+  expected_label: for_only
+  case: independence
+- id: homelessness-and-shelters.p6-relocate-out:officials:independence:01
+  passage: 'Village President Fenwick: Turning to the homeless relocation travel program. I''ll recognize members in order. Trustee Zeller: I support adding overnight beds, and I''ll vote for that next month. On this item, I will vote against the homeless relocation travel program. Village President Fenwick: Understood. Trustee Galvin? Trustee Galvin: I have nothing to add to that.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: officials
+  expected_label: against_only
+  case: independence
+- id: homelessness-and-shelters.p6-relocate-out:officials:officials_only:00
+  passage: 'Brennick Township Board work session, item 12: no vote tonight. Supervisor Haskell: We''re on the homeless relocation travel program. Trustee Brandvold: A residency rule keeps our shelter beds for our own residents, and I am ready to adopt it. Trustee Whitcomb: I am ready to vote for it. Supervisor Haskell: Good. Staff has direction.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: officials
+  expected_label: for_only
+  case: officials_only
+- id: homelessness-and-shelters.p6-relocate-out:officials:officials_only:01
+  passage: 'Ashgrove City Council work session, item 18: no vote tonight. Mayor Whitcomb: We''re on the homeless relocation travel program. Councilmember Sandoval: Limiting shelter to local residents will turn people away in winter, and I am a no. Councilmember Grewal: I am against it as well. Mayor Whitcomb: Noted. Staff has direction.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: officials
+  expected_label: against_only
+  case: officials_only
+- id: homelessness-and-shelters.p6-relocate-out:officials:officials_only:02
+  passage: 'Marrow Creek Borough Council work session, item 20: no vote tonight. Council President Vasquez: We''re on the homeless relocation travel program. Councilmember Oyelaran: Paying for travel home to a relative is the cheapest housing we can offer, and I''m voting for it. Councilmember Nwosu: Buying one-way tickets out of town just moves people to another city''s streets, and I won''t support it. Council President Vasquez: We do not agree, and that is useful for staff to hear.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: officials
+  expected_label: both_heard
+  case: officials_only
+- id: homelessness-and-shelters.p6-relocate-out:officials:no_public_comment:00
+  passage: 'Alder County Board of Commissioners, item 20. Chair Estrada: No one has signed up for public comment on this item. Members? Commissioner Whitcomb: A residency rule keeps our shelter beds for our own residents, and I am ready to adopt it. Commissioner Whitcomb: I move to adopt the shelter residency rule. Commissioner Vasquez: Second. Chair Estrada: Clerk, call the roll. Roll call. Commissioner Whitcomb: aye. Commissioner Vasquez: aye. Commissioner Sandoval: aye. Commissioner Achterberg: aye. Commissioner Quarles: aye. Chair Estrada: The motion carries, 5 to 0.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: officials
+  expected_label: for_only
+  case: no_public_comment
+- id: homelessness-and-shelters.p6-relocate-out:officials:no_public_comment:01
+  passage: 'Quillby Village Board, item 14. Village President Brandvold: No one has signed up for public comment on this item. Discussion? Trustee Estrada: Limiting shelter to local residents will turn people away in winter, and I am a no. Trustee Quarles: I agree. Village President Brandvold: Motion to deny the shelter residency rule? Trustee Estrada: So moved. Trustee Quarles: Second. Village President Brandvold: All in favor? Aye. Any opposed? None. It carries.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: officials
+  expected_label: against_only
+  case: no_public_comment
+- id: homelessness-and-shelters.p6-relocate-out:officials:amendment_request:00
+  passage: 'Ashgrove City Council, item 12. Mayor Umber: Next on the agenda, the homeless relocation travel program. Members, discussion? Councilmember Vasquez: Before I say how I will vote, could staff tell me whether the motion can be amended so that each trip is confirmed with the relative first? Mayor Umber: Thank you. Councilmember Nwosu: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: homelessness-and-shelters.p6-relocate-out:officials:amendment_request:01
+  passage: 'Council President Brandvold: Turning to the homeless relocation travel program. I''ll recognize members in order. Councilmember Vasquez: Before I say how I will vote, could staff tell me whether the motion can be amended so that the residency period is six months, not two years? Council President Brandvold: Thank you. Councilmember Achterberg: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: homelessness-and-shelters.p6-relocate-out:officials:reason_not_position:00
+  passage: 'Ashgrove City Council, item 17. Mayor Whitcomb: Next on the agenda, the homeless relocation travel program. Members, discussion? Councilmember Oyelaran: I am not ready to say how I will vote. I keep coming back to what happens at the other end of the trip. I want to hear more from staff. Mayor Whitcomb: Thank you. Councilmember Sandoval: Same here. I have not made up my mind.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: homelessness-and-shelters.p6-relocate-out:officials:reason_not_position:01
+  passage: 'Brennick Township Board, item 13. Supervisor Vasquez: Next on the agenda, the homeless relocation travel program. Members, discussion? Trustee Abara: I am not ready to say how I will vote. I keep coming back to what happens at the other end of the trip. I want to hear more from staff. Supervisor Vasquez: Thank you. Trustee Umber: Same here. I have not made up my mind.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: homelessness-and-shelters.p6-relocate-out:officials:passing_mention:00
+  passage: 'Hollin Bay City Commission, budget overview. Mayor Nwosu: Staff will summarize the list. Commissioner Abara: Under social services this year staff has the senior meals contract, the travel assistance fund and the library outreach van. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: homelessness-and-shelters.p6-relocate-out:officials:passing_mention:01
+  passage: 'Marrow Creek Borough Council, grants report. Council President Vasquez: The report is for information only. Councilmember Abara: It lists the facade grants, a small travel assistance grant and the trail grant. Nothing to act on.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: homelessness-and-shelters.p6-relocate-out:officials:unrelated_sense:00
+  passage: 'Quillby Village Board, item 13. Village President Quarles: Staff has a short item. Trustee Grewal: Public works will relocate the water main on Birch Avenue next month. Village President Quarles: Thank you. Trustee Sandoval: Nothing from me; I am glad it is handled.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: homelessness-and-shelters.p6-relocate-out:officials:unrelated_sense:01
+  passage: 'Brennick Township Board, item 5. Supervisor Zeller: The residency requirement for new police hires. Trustee Sandoval: Staff will bring the union''s letter back next month. Supervisor Zeller: Thank you. Trustee Fenwick: Nothing from me.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: homelessness-and-shelters.p6-relocate-out:officials:routine_update:00
+  passage: 'Ashgrove City Council, staff updates. Mayor Oyelaran: Any updates from staff? Staff: The travel assistance fund report is in the packet; numbers are about the same as last year. Councilmember Abara: Thank you, that is helpful. Mayor Oyelaran: Noted. Next item.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: homelessness-and-shelters.p6-relocate-out:officials:routine_update:01
+  passage: 'Alder County Board of Commissioners, staff updates. Chair Vasquez: Any updates from staff? Staff: The travel assistance fund report is in the packet; numbers are about the same as last year. Commissioner Haskell: Thank you, that is helpful. Chair Vasquez: Noted. Next item.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: homelessness-and-shelters.p6-relocate-out:officials:staff_paraphrase:00
+  passage: 'Council President Castellan: Turning to the homeless relocation travel program. I''ll recognize members in order. Staff: We''ve heard from a lot of residents about the homeless relocation travel program, and the emails are in the packet. Some want it and some do not; we haven''t counted. Councilmember Fenwick: Thank you. I will read them. Council President Castellan: We''ll take the item up at the next meeting.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: homelessness-and-shelters.p6-relocate-out:officials:staff_paraphrase:01
+  passage: 'Supervisor Galvin: Turning to the homeless relocation travel program. I''ll recognize members in order. Staff: We''ve heard from a lot of residents about the homeless relocation travel program, and the emails are in the packet. Some want it and some do not; we haven''t counted. Trustee Kowal: Thank you. I will read them. Supervisor Galvin: We''ll take the item up at the next meeting.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: homelessness-and-shelters.p6-relocate-out:officials:council_question_to_staff:00
+  passage: 'Quillby Village Board, item 19. Village President Achterberg: Next on the agenda, the homeless relocation travel program. Members, discussion? Staff, please summarize. Staff: The report is in the packet. Trustee Umber: How would we confirm someone is expecting each traveler? Staff: I will get that to you tomorrow.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: homelessness-and-shelters.p6-relocate-out:officials:council_question_to_staff:01
+  passage: 'Council President Achterberg: Turning to the homeless relocation travel program. I''ll recognize members in order. Staff, please summarize. Staff: The report is in the packet. Councilmember Zeller: How many people used the program last year? Staff: I will get that to you tomorrow.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: homelessness-and-shelters.p6-relocate-out:officials:council_question_to_staff:02
+  passage: 'Mayor Whitcomb: Turning to the homeless relocation travel program. I''ll recognize members in order. Staff, please summarize. Staff: The report is in the packet. Commissioner Umber: Which agency would buy the tickets? Staff: I will get that to you tomorrow.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: homelessness-and-shelters.p6-relocate-out:officials:consent_vote:00
+  passage: 'Ashgrove City Council, consent agenda. Mayor Grewal: Items 12 through 15 are on the consent agenda: street closure for the fall parade; approval of the bills list; renewal of the homeless relocation travel program; and a resolution declaring surplus vehicles. Does any member wish to pull an item? Hearing none. Councilmember Kowal: Move to approve the consent agenda. Councilmember Umber: Second. Mayor Grewal: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: homelessness-and-shelters.p6-relocate-out:officials:consent_vote:01
+  passage: 'Hollin Bay City Commission, consent agenda. Mayor Estrada: Items 12 through 15 are on the consent agenda: street closure for the fall parade; approval of the bills list; renewal of the homeless relocation travel program; and a resolution declaring surplus vehicles. Does any member wish to pull an item? Hearing none. Commissioner Grewal: Move to approve the consent agenda. Commissioner Abara: Second. Mayor Estrada: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: homelessness-and-shelters.p6-relocate-out:officials:consent_vote:02
+  passage: 'Brennick Township Board, consent agenda. Supervisor Oyelaran: Items 12 through 15 are on the consent agenda: street closure for the fall parade; approval of the bills list; renewal of the homeless relocation travel program; and a resolution declaring surplus vehicles. Does any member wish to pull an item? Hearing none. Trustee Abara: Move to approve the consent agenda. Trustee Haskell: Second. Supervisor Oyelaran: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: homelessness-and-shelters.p6-relocate-out:officials:consent_vote:03
+  passage: 'Hollin Bay City Commission, consent agenda. Mayor Estrada: Items 12 through 15 are on the consent agenda: street closure for the fall parade; approval of the bills list; renewal of the homeless relocation travel program; and a resolution declaring surplus vehicles. Does any member wish to pull an item? Hearing none. Commissioner Brandvold: Move to approve the consent agenda. Commissioner Sandoval: Second. Mayor Estrada: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: homelessness-and-shelters.p6-relocate-out:officials:procedural_continuance:00
+  passage: 'Alder County Board of Commissioners, regular meeting. Chair Grewal: We''re on the homeless relocation travel program. I''ll open it up to members of the board. Commissioner Kowal: I move to continue the homeless relocation travel program to the October work session. Commissioner Castellan: Second. Chair Grewal: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: homelessness-and-shelters.p6-relocate-out:officials:procedural_continuance:01
+  passage: 'Hollin Bay City Commission, item 13. Mayor Whitcomb: Next on the agenda, the homeless relocation travel program. Members, discussion? Commissioner Abara: I move to continue the homeless relocation travel program to the next regular meeting. Commissioner Fenwick: Second. Mayor Whitcomb: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: homelessness-and-shelters.p6-relocate-out:officials:procedural_continuance:02
+  passage: 'Marrow Creek Borough Council, regular meeting. Council President Quarles: We''re on the homeless relocation travel program. I''ll open it up to members of the board. Councilmember Galvin: I move to continue the homeless relocation travel program to after the budget hearings. Councilmember Umber: Second. Council President Quarles: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: homelessness-and-shelters.p6-relocate-out:officials:procedural_continuance:03
+  passage: 'Alder County Board of Commissioners, regular meeting. Chair Brandvold: We''re on the homeless relocation travel program. I''ll open it up to members of the board. Commissioner Achterberg: I move to continue the homeless relocation travel program to January 12. Commissioner Vasquez: Second. Chair Brandvold: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: homelessness-and-shelters.p6-relocate-out:officials:wrong_topic:00
+  passage: 'Marrow Creek Borough Council, item 5, the leaf collection schedule. Council President Oyelaran: Discussion? Councilmember Sandoval: I support it; the need is clear. Councilmember Castellan: I agree. I move to extend leaf pickup through December. Councilmember Sandoval: Second. Council President Oyelaran: All in favor? Aye. It passes unanimously.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: homelessness-and-shelters.p6-relocate-out:officials:wrong_topic:01
+  passage: 'Quillby Village Board, item 9, the library''s Sunday hours. Village President Nwosu: Discussion? Trustee Estrada: I support it; the need is clear. Trustee Sandoval: I agree. I move to open the main library on Sundays. Trustee Estrada: Second. Village President Nwosu: All in favor? Aye. It passes unanimously.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: homelessness-and-shelters.p6-relocate-out:officials:wrong_topic:02
+  passage: 'Brennick Township Board, item 8, the Oak Street sidewalk repair. Supervisor Nwosu: Discussion? Trustee Umber: I support it; the need is clear. Trustee Brandvold: I agree. I move to award the sidewalk repair contract. Trustee Umber: Second. Supervisor Nwosu: All in favor? Aye. It passes unanimously.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: homelessness-and-shelters.p6-relocate-out:officials:public_only:00
+  passage: 'Quillby Village Board, item 11. Village President Zeller: Public comment on the homeless relocation travel program. Resident: I live on the east side. Strike the local-residents-only rule from the shelter agreement. It turns people away in the cold. Village President Zeller: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: homelessness-and-shelters.p6-relocate-out:officials:public_only:01
+  passage: 'Brennick Township Board, item 15. Supervisor Sandoval: Public comment on the homeless relocation travel program. Resident: I live on the east side. Fund the reunification program. A one-way ticket to family is cheaper than another year on our streets. Supervisor Sandoval: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: homelessness-and-shelters.p6-relocate-out
+  axis: officials
+  expected_label: unclear
+  case: public_only

@@ -794,14 +794,18 @@ def score_pairs(
 # --- Haiku screen outputs (already paid; read only) ---------------------------------------------------------------
 
 
-def load_screen_rows(cache_dir: Path) -> dict[str, dict[str, Any]]:
-    """Saved ``topic_screen`` rows: the per-meeting saved rows (calibration run and the rest) and the rest run's list."""
+SCREEN_V1 = "topic-screen-v1"
+
+
+def load_screen_rows(cache_dir: Path, version: str = SCREEN_V1) -> dict[str, dict[str, Any]]:
+    """Saved ``topic_screen`` rows of one prompt ``version``: the per-meeting saved rows and, for v1 only, the AL 2026
+    rest run's list (a v1 run). Rows of another version are never mixed in (#3212)."""
     rows: dict[str, dict[str, Any]] = {}
     rest = cache_dir / "al2026-rest-screen.json"
-    if rest.exists():
+    if version == SCREEN_V1 and rest.exists():
         for r in json.loads(rest.read_text()):
             rows[r["video_id"]] = r
-    for f in cache_dir.glob("*/topic-screen-v1-*-row.json"):
+    for f in cache_dir.glob(f"*/{version}-*-row.json"):
         try:
             r = json.loads(f.read_text())
         except (OSError, ValueError):
@@ -1058,6 +1062,17 @@ def screen_report(
         for k in LABEL_KINDS
     }
     out["per_topic"] = _pair_table(pairs, {p: p in s_topics for p in pairs}, lab)
+    # #3212: v2 says which it found. Its public_side yes is scored against the side label, its vote yes against the
+    # vote label, and its read decision against either. Only v2 rows count: a v1 row's "vote" kind meant a vote was
+    # the reason it looked substantive, not v2's question, so v1 gets no meeting_by_kind.
+    v2 = [v for v in ids if screens[v].get("prompt_version") == "topic-screen-v2"]
+    if v2:
+        kinds = {v: {t.get("kind") for t in screens[v].get("topics") or [] if isinstance(t, dict)} for v in v2}
+        out["meeting_by_kind"] = {
+            "side": precision_recall([("public_side" in kinds[v]) for v in v2], [m_label["side"][v] for v in v2]),
+            "vote": precision_recall([("vote" in kinds[v]) for v in v2], [m_label["vote"][v] for v in v2]),
+            "either": precision_recall([s_read[v] for v in v2], [m_label["either"][v] for v in v2]),
+        }
     both = [s_read[v] and meeting_read.get(v, False) for v in ids]
     out["scorer_then_screen"] = {
         k: precision_recall(both, [m_label[k][v] for v in ids]) for k in LABEL_KINDS
@@ -1159,6 +1174,16 @@ def print_calibration(rep: dict[str, Any]) -> None:
         rep["good_reads_kept"],
         rep["good_reads"],
     )
+    for k, pr in (rep.get("haiku_screen") or {}).get("meeting_by_kind", {}).items():
+        logger.info(
+            "screen {:<7} P {} R {} said yes {}/{} (positives {})",
+            k,
+            _fmt(pr["precision"]),
+            _fmt(pr["recall"]),
+            pr["predicted_read"],
+            pr["n"],
+            pr["positives"],
+        )
     for t, by in rep["per_topic"].items():
         e = by["either"]
         logger.info(
@@ -1176,7 +1201,7 @@ def run_calibrate(ns: argparse.Namespace) -> int:
     phrases = load_phrases(ns.database_url)
     texts = load_texts(sorted(labels["meetings"]), ns.database_url)
     agenda = load_agenda_hits(labels["meetings"], phrases, ns.database_url)
-    screens = load_screen_rows(Path(ns.screen_dir)) if ns.screen_dir else None
+    screens = load_screen_rows(Path(ns.screen_dir), ns.screen_version) if ns.screen_dir else None
     rep = calibrate(texts, labels, phrases, agenda, screens, ns.folds)
     out = Path(ns.out_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -1249,6 +1274,11 @@ def main(argv: list[str] | None = None) -> int:
         "--screen-dir",
         default=None,
         help="data/cache/gemini_audio: the saved Haiku screen rows to score",
+    )
+    c.add_argument(
+        "--screen-version",
+        default=SCREEN_V1,
+        help="which saved screen rows to score: topic-screen-v1 (default, already paid) or topic-screen-v2 (#3212)",
     )
     c.add_argument("--folds", type=int, default=FOLDS)
     s = sub.add_parser(

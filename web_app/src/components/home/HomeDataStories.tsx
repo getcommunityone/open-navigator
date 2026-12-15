@@ -11,7 +11,7 @@ import { fetchTopicCaptionFacts, fetchTopicStates } from '../../api/topics'
 import { useQuestionReads } from '../../hooks/useQuestionReads'
 import { withoutJevReadings } from './questionReads'
 import { DEFAULT_SIDE } from './readingKey'
-import { CAPTION_COPY, captionSubhead, captionText, isLongTitle, pickCaption, storyStartLabel, strongVerbNote, withoutHeadlineCount } from '../../utils/storyCaption'
+import { CAPTION_COPY, captionSubhead, pickCaption, storyStartLabel, strongVerbNote, withoutHeadlineCount } from '../../utils/storyCaption'
 import '../../styles/story-actions.css'
 import { askedStory as askedStoryOf, showsOtherStory, withStory } from '../../utils/homeTopic'
 import { storyTopicOptions } from '../../utils/storyNav'
@@ -41,6 +41,7 @@ import { topicPositions } from '../../utils/topicPositions'
 import CoverageLine from '../stance/CoverageLine'
 import { track } from '../../lib/analytics'
 import HomeNonprofitGrants from './HomeNonprofitGrants'
+import { storyHref } from '../../utils/storyPath'
 
 
 interface Props {
@@ -134,7 +135,6 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
     const counts = splitBasis(basis).lead.match(/\d[\d,]*(?= meetings?)/g)
     return Boolean(sub && counts && counts.length > 0 && counts.every((n) => sub.includes(`${n} meeting`)))
   }
-  const dcTitle = captionText(dcCaptionShown, dcTopic)
   // Which story the card shows (#1025): Data centers by default; Browse topics switches it, carried as ?story= so a
   // refresh, a deep link or Back keeps it (CLAUDE.md, scope via the URL).
   // How the topic pills are ordered (#1498): URL so refresh / deep-link keep the user's sort.
@@ -343,7 +343,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
             head={<>
             <StepUpScopeLine resolved={placeScope.resolved} countOnStrip={!phone && placeScope.resolved.level === 'state'} />
             {/* While the record loads, the headline's place is held (invisible) so the question doesn't flash first. */}
-            <h1 id="home-story-dc" className={`font-display home-story-headline${isLongTitle(dcTitle) ? ' is-long' : ''}`} aria-busy={pending || undefined} style={pending ? { visibility: 'hidden' } : undefined}>
+            <h1 id="home-story-dc" className="font-display home-story-headline" aria-busy={pending || undefined} style={pending ? { visibility: 'hidden' } : undefined}>
               {/* The place in the title is the place control (#1206): "[America ▾] hates data centers." */}
               <HomeStoryTitle caption={dcCaptionShown} topic={dcTopic} scope={scope} onPlaceApply={applyPlace} topicControl={topicControl} />
             </h1>
@@ -385,7 +385,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
                 topicId={topicId}
                 mapState={mapState ?? null}
                 onMapState={(code) => (code ? mapDrill.open(code) : mapToCountry())}
-                bar={mapState ? <MapDrillBar stateCode={mapState} onCountry={mapToCountry} storyHref={mapOnly ? `/stories/data-centers?state=${encodeURIComponent(mapState)}&screen=overview` : null} /> : null}
+                bar={mapState ? <MapDrillBar stateCode={mapState} onCountry={mapToCountry} storyHref={mapOnly ? storyHref('data-centers', mapState, 'screen=overview') : null} /> : null}
                 {...buildTopicMapProps({
                   slug: 'data-centers',
                   subject: dcTopic,
@@ -397,7 +397,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
                   quotes,
                   cardSlot,
                   kpiSlot,
-                  href: (code) => `/stories/data-centers?state=${encodeURIComponent(code)}&screen=overview`,
+                  href: (code) => storyHref('data-centers', code, 'screen=overview'),
                   strongVerbNote: strongVerbNote('data-centers'),
                   reads,
                   positions,

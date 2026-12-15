@@ -441,3 +441,46 @@ describe('QuoteCard still image (#3494)', () => {
   })
 })
 
+
+// #2457: the reason line under a side, in the speaker's own words. Test-only wording.
+describe('QuoteCard stance reason (#2457)', () => {
+  const base = { place: 'Testville, MO', date: '2026-05-07', quote: 'a <mark>data center</mark> passage', speakerName: 'Test P.' }
+
+  it('shows "Against, because" with the verbatim words under the side', () => {
+    const html = renderToStaticMarkup(<QuoteCard {...base} side="against" stanceEvidence="we   do not want it here" />)
+    expect(html).toContain('data-reason="against"')
+    expect(html).toContain('Against, because:</span> “we do not want it here”')
+  })
+
+  it('shows it in the map card and the wide column layout too', () => {
+    const compact = renderToStaticMarkup(<QuoteCard {...base} compact speakerFirst side="for" stanceEvidence="jobs for our town" />)
+    expect(compact).toContain('For, because:</span> “jobs for our town”')
+    const wide = renderToStaticMarkup(
+      <QuoteCard {...base} compact speakerFirst layout="media-meta-quote" videoId="7VghnjHd_1w" side="against" stanceEvidence="too much water" />,
+    )
+    expect(wide).toContain('Against, because:</span> “too much water”')
+  })
+
+  it('puts the side chip beside the speaker in the wide column layout', () => {
+    const wide = renderToStaticMarkup(
+      <QuoteCard {...base} compact speakerFirst layout="media-meta-quote" videoId="7VghnjHd_1w" side="against" stanceEvidence="too much water" />,
+    )
+    expect(wide).toMatch(/qcard-mmq-speaker[^>]*>[^<]*<\/span> <span class="qcard-side qcard-mmq-side" data-side="against"/)
+    const none = renderToStaticMarkup(<QuoteCard {...base} compact speakerFirst layout="media-meta-quote" videoId="7VghnjHd_1w" />)
+    expect(none).not.toContain('qcard-mmq-side')
+  })
+
+  it('leaves the line out with no words, no side, or a side that is not for or against', () => {
+    for (const props of [
+      { side: 'against' as const, stanceEvidence: '   ' },
+      { side: 'against' as const, stanceEvidence: null },
+      { side: null, stanceEvidence: 'some words' },
+      { side: 'question' as const, stanceEvidence: 'what about noise' },
+      { side: 'neutral' as const, stanceEvidence: 'some words' },
+    ]) {
+      const html = renderToStaticMarkup(<QuoteCard {...base} {...props} />)
+      expect(html).not.toContain('qcard-reason')
+      expect(html).not.toContain('because:')
+    }
+  })
+})

@@ -71,3 +71,6 @@ latest `fetched_at` (ISO string, or `null` when the table is empty).
 The keyword seed (`dbt_project/seeds/grants_workforce_keyword.csv`, primary key `keyword`) is deliberately specific: a bare
 "career" or "training" pulls research fellowships. It is built into `gold` and served as a public view by
 `publish_public_serving`. Add a phrase only after checking it against real open titles.
+In production, both tables are on the mirror's allow-list (`CIVIC_SERVING` in
+`packages/hosting/src/hosting/neon/sync_public_to_neon.py`, #2884), so the next publish copies them with the rest. Only the owner
+runs that publish.

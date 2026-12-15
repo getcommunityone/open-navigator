@@ -383,6 +383,15 @@ shows no basis) is prefixed **AI reading**.
 ([Data center meeting lean](data-center-meeting-lean.md)), so they are never counted and never used in a ratio, and (a) is
 a count of confident against-meetings, not a share of meetings read.
 
+The caption and the Positions screen count the same confident-against meetings. Caption-facts
+(`topic_caption_facts.build_lean_sql`) and positions `scope_lean_totals` (`data_centers.build_scope_lean_totals_query`)
+give the same `public_against_meetings` and `public_against_states` at national, state and city level. This is checked
+on Postgres by `tests/db/test_caption_positions_against_parity_2162.py` (#2162): meetings with no state, a low-confidence
+opposed lean, the county and school district beside a city, and a same-named city in another state are all handled the
+same way. Caption-facts also serves `public_for_meetings`, `public_mixed_meetings` and `public_spoke_meetings`, which no
+frontend surface reads. They are kept (2026-12-15, #2162): dropping them would save nothing, and the same names are used by other
+endpoints and the generated API types.
+
 **"Hates" only where "against" has one direction.** For data centers, Flock and plate readers, and pickleball, a public
 against is against the thing. ~~For guns, short-term rentals and fluoridation the public can be against the thing or
 against limits on it, so (a) is skipped for them~~ (superseded 26 Nov 2026, #1182, below); (b) still applies, because
@@ -411,6 +420,14 @@ talked about data centers in 2 meetings." beside an almost all red national map 
 - **API.** `GET /api/topics/{topic}/caption-facts` adds `wider` (`CaptionWiderLean[]`: `level`, `state_code`, `state`,
   `lean_meetings`, `public_against_meetings`, `public_against_states`, `disagreement_meetings`), read with the same lean
   SQL at the broader scope; a scope with no reading loaded is left out, and national scope has `wider: null`.
+- **Keyword false hits are never read (15 Dec 2026, #1717).** A meeting the lean mart flags `excluded_no_item` (the
+  reading found no item on the topic: `outcome_group = 'no_item'` at P >= 0.7, #1136) is not a meeting read and carries
+  no public or official position. One fragment, `LEAN_COUNTED_SQL` (`api/routes/topic_caption_facts.py`), applies the
+  rule in caption-facts (`build_lean_sql`: `lean_meetings` and every position count) and in the public step of
+  `/outcomes`; the meeting list already left those meetings out (`LEAN_NOT_EXCLUDED_SQL`, `api/routes/data_centers.py`).
+  Before this, caption-facts counted them, so "meetings read" (and any of them with a public position) was a little
+  higher than the meeting list. How many rows carry the flag, and how many of those had a position, is a read-only
+  warehouse count still to be recorded on #1717.
 - **Start button.** `storyStartLabel(topic, label)` names the topic and the place: "Start the data center story for
   Tuscaloosa, Alabama", "Start the Flock and license plate readers story" nationally.
 

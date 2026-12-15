@@ -1184,7 +1184,7 @@ Basic nonprofit registration data (name, EIN, address, NTEE code).
 - Source: https://www.irs.gov/charities-non-profits/exempt-organizations-business-master-file-extract-eo-bmf
 - Download: https://www.irs.gov/pub/irs-soi/ (4 regional CSV files)
 - Format: CSV (basic organizational data: name, EIN, address, NTEE code, etc.)
-- Update frequency: Monthly
+- Update frequency: Monthly. Loaded with `python -m ingestion.irs.bmf_refresh --download`
 - License: Public Domain (U.S. Government data)
 - Coverage: All registered tax-exempt organizations under sections 501(c)(3), 501(c)(4), etc.
 - Used for: Nonprofit discovery, organization matching, NTEE categorization

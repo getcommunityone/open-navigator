@@ -102,6 +102,24 @@ export const POSITION_CHIP_LABEL: Record<Stance, string> = {
   neutral: 'Took no side',
 }
 
+/** #2457: the lead of the reason line under a side ("Against, because:"). Only a side someone took has a reason; asking a
+ *  question or taking no side gets no line. */
+const STANCE_REASON_LEAD: Partial<Record<Stance, string>> = {
+  for: 'For, because:',
+  against: 'Against, because:',
+}
+
+/** #2457: the reason line's parts, or null. The words are the speaker's own (served `stance_evidence`, verbatim from the
+ *  transcript); with no side, a side that has no reason, or no words on record, there is no line and nothing is made up. */
+export function stanceReason(
+  side: Stance | null | undefined,
+  evidence: string | null | undefined,
+): { lead: string; words: string } | null {
+  const lead = side ? STANCE_REASON_LEAD[side] : undefined
+  const words = (evidence ?? '').replace(/\s+/g, ' ').trim()
+  return lead && words ? { lead, words } : null
+}
+
 /** The position chip's fill (the reserved stance colour, from `stanceGroupColor`) and the text colour that reads on it. */
 export function positionChipColors(side: Stance): { background: string; color: string } {
   const background = stanceGroupColor(POSITION_CHIP_LABEL[side])!

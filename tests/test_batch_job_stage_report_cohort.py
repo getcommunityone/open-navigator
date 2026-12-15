@@ -327,3 +327,57 @@ def test_speaker_labelled_step_honours_the_filter(monkeypatch: pytest.MonkeyPatc
         pipeline_stage_report(conn, cohort="data_centers")
     sql, params = next(c for c in cur.calls if "-- transcripts_diarized" in c[0])
     assert params[0] == ["county_01001"] or set(params[0]) == {"county_01001"}, sql
+
+
+# --- #678: stage timing follows the cohort ---------------------------------------------------------------------------
+
+
+def _timing_calls(cur: _RecordingCursor) -> list:
+    return [c for c in cur.calls if "percentile_cont" in c[0]]
+
+
+def test_stage_timing_is_national_without_a_cohort():
+    cur = _RecordingCursor(filtered_yt_ok=0, national_yt_ok=10)
+    with _mock_conn(cur) as conn:
+        report = pipeline_stage_report(conn, cohort=None)
+    calls = _timing_calls(cur)
+    assert calls and all(params is None for _sql, params in calls)
+    assert report["scope"] == "all"
+
+
+def test_stage_timing_follows_the_data_centers_cohort(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr("api.batch_jobs.cohorts.data_center_jurisdiction_ids", lambda _conn: {"county_01001"})
+    cur = _RecordingCursor(filtered_yt_ok=3, national_yt_ok=10)
+    with _mock_conn(cur) as conn:
+        report = pipeline_stage_report(conn, cohort="data_centers")
+    calls = _timing_calls(cur)
+    # videos, transcripts, light and full analyses and reports: every stage's pace is read over the cohort's videos
+    assert len(calls) == 6
+    for sql, params in calls:
+        assert params is not None and list(params[0]) == ["county_01001"] and params[2] is None, sql
+        assert sql.count("%s") == 4
+    tx_sql = next(sql for sql, _ in calls if "bronze_event_youtube_transcript" in sql)
+    assert "t.video_id IN (SELECT y.video_id FROM bronze.bronze_event_youtube y" in tx_sql
+    assert report["scope"] == "data_centers"
+
+
+def test_stage_timing_follows_the_priority_states():
+    cur = _RecordingCursor(filtered_yt_ok=3, national_yt_ok=10)
+    with _mock_conn(cur) as conn:
+        pipeline_stage_report(conn, cohort="priority")
+    for sql, params in _timing_calls(cur):
+        assert params[0] is None and set(params[2]) == set(PRIORITY_STATE_CODES), sql
+
+
+def test_plan_cache_key_is_the_batch_config_not_the_cohort():
+    """#678: a running batch's plan comes from its own states; the dashboard cohort is documented as not applying."""
+    import inspect
+
+    from api.batch_jobs.batch_job_status import (
+        _batch_plan_cache_key,
+        fetch_batch_plan_jurisdictions_cached,
+    )
+
+    assert "cohort" not in inspect.signature(fetch_batch_plan_jurisdictions_cached).parameters
+    assert "#678" in (fetch_batch_plan_jurisdictions_cached.__doc__ or "")
+    assert _batch_plan_cache_key(["AL"], round_robin=True) == _batch_plan_cache_key(["AL"], round_robin=True)

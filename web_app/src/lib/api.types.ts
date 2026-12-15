@@ -256,6 +256,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/cache-version": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set Cache Version
+         * @description Update the response cache version and drop all response + inner caches (#3551).
+         */
+        post: operations["set_cache_version_api_admin_cache_version_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/facebook-meetings": {
         parameters: {
             query?: never;
@@ -3359,6 +3379,50 @@ export interface paths {
         put: operations["put_email_prefs_api_me_email_prefs_put"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/places": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Places
+         * @description The reader's saved places, oldest first.
+         */
+        get: operations["list_places_api_me_places_get"];
+        put?: never;
+        /**
+         * Add Place
+         * @description Save a place. Saving one already saved is a no-op (200); an 11th is refused (422), never dropped.
+         */
+        post: operations["add_place_api_me_places_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/places/{jurisdiction_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Place
+         * @description Remove a saved place: 204, or 404 when the reader hasn't saved it.
+         */
+        delete: operations["remove_place_api_me_places__jurisdiction_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -6657,6 +6721,21 @@ export interface components {
             /** Items */
             items: components["schemas"]["BrowseTopItem"][];
         };
+        /** CacheVersionRequest */
+        CacheVersionRequest: {
+            /**
+             * Version
+             * @description New served data version identifier.
+             */
+            version: string;
+        };
+        /** CacheVersionResponse */
+        CacheVersionResponse: {
+            /** Dropped */
+            dropped: number;
+            /** Version */
+            version: string;
+        };
         /** CameraClusters */
         CameraClusters: {
             /**
@@ -6679,6 +6758,11 @@ export interface components {
              * @default false
              */
             individual: boolean;
+            /**
+             * Individual Zoom
+             * @default 17
+             */
+            individual_zoom: number;
             /**
              * License
              * @default ODbL
@@ -7821,6 +7905,11 @@ export interface components {
             /** Items */
             items: components["schemas"]["DataCenterAgendaItem"][];
             scope: components["schemas"]["JobClaimScope"];
+            /**
+             * Total
+             * @description #1292: rows the list holds for these filters (every page, before limit and offset), so a drill-down list adds up to its tile. Null when the table isn't here.
+             */
+            total?: number | null;
         };
         /**
          * DataCenterDecision
@@ -8096,6 +8185,16 @@ export interface components {
              * @description That speaker's role as recorded; null with no speaker.
              */
             speaker_role?: string | null;
+            /**
+             * Speaker Stance
+             * @description #2457: that speaker's side on the record (data_center_public_comment.stance_bucket of the matched comment). Null with no attributed speaker, an unknown side, or matched comments that disagree.
+             */
+            speaker_stance?: ("for" | "against" | "question" | "neutral") | null;
+            /**
+             * Stance Evidence
+             * @description #2457: the speaker's own words that show the side, verbatim from the transcript (public_comment.stance_evidence, 25 words or fewer). Null whenever speaker_stance is null or the record has no such words; never paraphrased or generated.
+             */
+            stance_evidence?: string | null;
             /**
              * Start Seconds
              * @description Seconds into the recording; null when untimed.
@@ -8528,6 +8627,11 @@ export interface components {
             /** Items */
             items: components["schemas"]["DataCenterSite"][];
             scope: components["schemas"]["JobClaimScope"];
+            /**
+             * Total
+             * @description #1292: rows the list holds for these filters (every page, before limit and offset), so a drill-down list adds up to its tile. Null when the table isn't here.
+             */
+            total?: number | null;
         };
         /**
          * DataDeletionResponse
@@ -9888,6 +9992,38 @@ export interface components {
              */
             total: number;
         };
+        /** FavoritePlace */
+        FavoritePlace: {
+            /** Created At */
+            created_at?: string | null;
+            /** Jurisdiction Id */
+            jurisdiction_id: string;
+            /** Name */
+            name: string;
+            /** State */
+            state?: string | null;
+            /** State Code */
+            state_code?: string | null;
+        };
+        /** FavoritePlaceIn */
+        FavoritePlaceIn: {
+            /** City */
+            city?: string | null;
+            /** Jurisdiction Id */
+            jurisdiction_id?: string | null;
+            /** State Code */
+            state_code?: string | null;
+        };
+        /** FavoritePlaces */
+        FavoritePlaces: {
+            /**
+             * Limit
+             * @default 10
+             */
+            limit: number;
+            /** Places */
+            places: components["schemas"]["FavoritePlace"][];
+        };
         /**
          * FeedConfigIn
          * @description Full feed config submitted on save (full replace).
@@ -10784,6 +10920,11 @@ export interface components {
             scope: components["schemas"]["JobClaimScope"];
             /** Sources */
             sources?: components["schemas"]["JobSource"][];
+            /**
+             * Total
+             * @description #1292: rows the list holds for these filters (every page, before limit and offset), so a drill-down list adds up to its tile. Null when the table isn't here.
+             */
+            total?: number | null;
             totals?: components["schemas"]["JobClaimTotals"];
         };
         /** JobResourcePoint */
@@ -10893,6 +11034,12 @@ export interface components {
         JurisdictionBodies: {
             /** Bodies */
             bodies: components["schemas"]["Body"][];
+            /** Governing Basis */
+            governing_basis?: string | null;
+            /** Governing Jurisdiction Id */
+            governing_jurisdiction_id?: string | null;
+            /** Governing Name */
+            governing_name?: string | null;
             /** Jurisdiction Id */
             jurisdiction_id: string;
             /** Jurisdiction Name */
@@ -11862,11 +12009,20 @@ export interface components {
          *
          *     ``video_id`` is the meeting's main copy (#3218): for an Open Publica id merged onto a YouTube meeting, that YouTube
          *     id. ``event_meeting_id`` is null when the main copy has no analysed meeting page; the link then goes to
-         *     ``/meetings/video/<video_id>``.
+         *     ``/meetings/video/<video_id>``. With no meeting page, the recording's light AI headline (``headline_*``, #1846,
+         *     #2602) comes back when ``meeting_headline`` holds one, so the video page can show it below the player, labelled.
          */
         MeetingByVideo: {
             /** Event Meeting Id */
             event_meeting_id?: number | null;
+            /** Headline Decisions */
+            headline_decisions?: components["schemas"]["HeadlineDecision"][] | null;
+            /** Headline Source */
+            headline_source?: "ai_headline" | null;
+            /** Headline Summary */
+            headline_summary?: string | null;
+            /** Headline Title */
+            headline_title?: string | null;
             /** Video Id */
             video_id: string;
         };
@@ -14878,6 +15034,10 @@ export interface components {
             city?: string | null;
             /** Distance Miles */
             distance_miles?: number | null;
+            /** Faith Affiliation */
+            faith_affiliation?: string | null;
+            /** Is Faith Based */
+            is_faith_based?: boolean | null;
             /** Jurisdiction Id */
             jurisdiction_id?: string | null;
             /** Latitude */
@@ -17969,6 +18129,11 @@ export interface components {
         /** TopicSummary */
         TopicSummary: {
             /**
+             * Groups
+             * @default []
+             */
+            groups: string[];
+            /**
              * Keywords
              * @default []
              */
@@ -19560,6 +19725,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminApplicationLink"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_cache_version_api_admin_cache_version_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Cache-Admin"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CacheVersionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CacheVersionResponse"];
                 };
             };
             /** @description Validation Error */
@@ -21679,6 +21879,8 @@ export interface operations {
                 /** @description upcoming (today or later), past, or all. */
                 when?: "upcoming" | "past" | "all";
                 limit?: number;
+                /** @description #1292: rows to skip, so a drill-down list can page up to `total`. */
+                offset?: number;
             };
             header?: never;
             path?: never;
@@ -22012,6 +22214,8 @@ export interface operations {
                 jurisdiction_id?: string | null;
                 /** @description Max rows (1..500). */
                 limit?: number;
+                /** @description #1292: rows to skip, so a drill-down list can page up to `total`. */
+                offset?: number;
             };
             header?: never;
             path?: never;
@@ -22130,6 +22334,8 @@ export interface operations {
                 /** @description curated (announcements/news) or epoch. */
                 source?: ("curated" | "epoch") | null;
                 limit?: number;
+                /** @description #1292: rows to skip, so a drill-down list can page up to `total`. */
+                offset?: number;
             };
             header?: never;
             path?: never;
@@ -22199,6 +22405,8 @@ export interface operations {
                 /** @description Only sites with this status. */
                 status?: ("planned" | "under_construction" | "operating" | "cancelled" | "no_longer_listed") | null;
                 limit?: number;
+                /** @description #1292: rows to skip, so a drill-down list can page up to `total`. */
+                offset?: number;
             };
             header?: never;
             path?: never;
@@ -24496,6 +24704,102 @@ export interface operations {
             };
         };
     };
+    list_places_api_me_places_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FavoritePlaces"];
+                };
+            };
+        };
+    };
+    add_place_api_me_places_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FavoritePlaceIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FavoritePlace"];
+                };
+            };
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FavoritePlace"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    remove_place_api_me_places__jurisdiction_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jurisdiction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_meeting_by_video_api_meeting_by_video__video_id__get: {
         parameters: {
             query?: never;
@@ -25782,6 +26086,8 @@ export interface operations {
                 page?: number;
                 /** @description Enable API enrichment (slower - fetches logos, causes from Every.org) */
                 enrich?: boolean;
+                /** @description Counts only (#1225): skip every row search (and its snippets) and return type_totals holding only the types a count query actually counted. A type with no count query here (e.g. jurisdictions, or leaders/persons/grants with no query or place) is omitted, never estimated from a capped row fetch; results stay empty. For the home 'Search in' picker badges. */
+                counts_only?: boolean;
                 /** @description Sort order: relevance, name-asc, name-desc, revenue-asc, revenue-desc, assets-asc, assets-desc */
                 sort?: string;
             };

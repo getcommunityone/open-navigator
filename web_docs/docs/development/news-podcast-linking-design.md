@@ -12,7 +12,9 @@ and approved by the owner the same day, with two additions
 ourselves ([Podcast transcripts](#podcast-transcripts)), and we keep the YouTube and government links found inside
 items ([Links as leads](#links-as-leads)). Built so far: the GDELT bulk loader of step 1
 ([#1672](https://github.com/getcommunityone/open-navigator/issues/1672)), which now runs every night
-([#1682](https://github.com/getcommunityone/open-navigator/issues/1682)). Nothing on this page is served yet.
+([#1682](https://github.com/getcommunityone/open-navigator/issues/1682)), and the news sitemap loader with the
+`news_outlet` seed ([#1683](https://github.com/getcommunityone/open-navigator/issues/1683), see
+[News sitemap loader](#news-sitemap-loader)). Nothing on this page is served yet.
 
 Local news and podcasts say which civic questions matter in a place, and they name the meetings, companies, bills
 and officials involved. Today only the data center pages read news, through a loader and tables built for that one
@@ -467,6 +469,10 @@ Each step is its own issue and pull request.
    look for bare surnames, so a surname with no other cue can pass. `GET /api/news?topic=&state=&city=&limit=` runs the
    same rules again with the place's own officials, plus `NameRedactor`. On the 178 candidates of December 4, 2026, 135
    rows (119 distinct headlines) are served. The passage, bill, official and decision parts of this design are not served yet.
+   **Coverage flag (#2674, 2026-12-15).** The response carries `topic_tracked`: true when `news_story` holds any story
+   for the topic in any place, false when none ever has, and null when no topic was asked or the mart isn't published.
+   The home News card shows "Not tracked for this topic yet." with no number when it is false, so a 0 never reads as
+   "no news exists" for a topic whose news isn't tagged yet.
 7. Later: Media Cloud; lawsuits confirmed in CourtListener; company facts confirmed in SEC EDGAR full-text search
    (its User-Agent needs a contact email, read from `OPEN_NAVIGATOR_CONTACT_EMAIL` in the environment and never
    committed or logged).
@@ -505,6 +511,32 @@ Read once on December 3, 2026, identified as `open-navigator` (#1672).
 - All 39 served robots.txt. 37 list a sitemap, and 21 list one with "news" in its URL.
 - Of 12 of those read, 6 held headline entries directly and 6 were indexes that point to further sitemaps. The
   sitemap loader has to follow an index one level down.
+
+## News sitemap loader
+
+Built in #1683: `python -m ingestion.news.sitemaps` (`--dry-run`, `--outlet <outlet_key>`, `--max-outlets N`).
+
+- **Which outlets.** Rows of the seed `news_outlet.csv` with a `website_url` and at least one enabled feed in
+  `local_news_feeds.csv`. The seed has one row per outlet of the feed seed (47 outlets), keyed by `outlet_key`, a slug of
+  the outlet name. `website_url` is the scheme and host of the outlet's feed. Columns nobody has checked yet are left
+  blank: `outlet_type`, `home_jurisdiction_id`, `license`, the outlet-level robots check and the rights check.
+  `transcribe` is `false`. `local_news_feeds.csv` gained `outlet_key` (a dbt `relationships` test to `news_outlet`)
+  and `feed_kind` (`rss` on every row today). The RSS loader reads only `rss` rows.
+- **What it reads.** The `Sitemap:` lines of the host's robots.txt, news ones first, at most 5. Then one level of
+  sitemap index, at most 5 children, news ones first; an index inside an index is not followed. Gzipped sitemaps are
+  read too. Only Google News entries (`news:title`) count.
+- **Politeness.** Every request goes through `PoliteFetcher`: it names `open-navigator`, checks robots.txt (and
+  honours its Crawl-delay) for every sitemap URL on any host, and spaces requests 3 seconds apart per host. A 403 or 429
+  stops that host for the rest of the run, with no retry.
+- **What it keeps.** An entry whose title says a curated topic keyword as a whole word, the GDELT rule. It lands in
+  `bronze.bronze_news_item` with `source = 'news_sitemap'`, `media_type = 'article'`, `outlet_key`, `publisher` (the
+  outlet name), `language`, and `published_at` from `news:publication_date`. A time with no zone is read as UTC, and a
+  bare date as that day at 00:00 UTC. `raw` holds `sitemap_url`, `news_keywords` and `topic_query_ids`. No article
+  text is read.
+- **Tests.** `packages/ingestion/tests/test_news_sitemaps.py`, on fixtures in the recorded shape, with no network or
+  database.
+- **Not yet run against the outlets.** The first `--dry-run` happens on the owner's machine. It is a crawl, so it
+  doesn't run from a cloud session.
 
 ## Not yet verified
 

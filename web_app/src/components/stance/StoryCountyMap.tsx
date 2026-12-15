@@ -620,6 +620,8 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
           url={passage.jump_url ?? passage.video_url}
           speakerName={passage.speaker_display_name ?? null}
           role={passage.speaker_role ?? null}
+          side={passage.speaker_stance ?? null}
+          stanceEvidence={passage.stance_evidence ?? null}
         >
           {passageEvidence && <p className="stance-note">{passageEvidence}</p>}
           {onDrill && hover && (

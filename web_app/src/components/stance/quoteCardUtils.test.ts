@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { aiSummary, dateBesideTitle, playLabel, quoteDate, resolveVideoId, scopedMeetingHref, startFromUrl, titleHasDate } from './quoteCardUtils'
+import { aiSummary, dateBesideTitle, playLabel, quoteDate, resolveVideoId, scopedMeetingHref, stanceReason, startFromUrl, titleHasDate } from './quoteCardUtils'
 
 describe('resolveVideoId (#1108)', () => {
   it('keeps a given id', () => {
@@ -112,5 +112,19 @@ describe('scopedMeetingHref (#1124)', () => {
     expect(scopedMeetingHref('https://example.com/x', { state: 'GA' })).toBeNull()
     expect(scopedMeetingHref('//example.com/x')).toBeNull()
     expect(scopedMeetingHref('javascript:alert(1)')).toBeNull()
+  })
+})
+
+describe('stanceReason (#2457)', () => {
+  it('pairs a for/against side with the words, tidied only for whitespace', () => {
+    expect(stanceReason('against', '  no  more ')).toEqual({ lead: 'Against, because:', words: 'no more' })
+    expect(stanceReason('for', 'yes')).toEqual({ lead: 'For, because:', words: 'yes' })
+  })
+  it('is null without a side that has a reason, or without words', () => {
+    expect(stanceReason(null, 'words')).toBeNull()
+    expect(stanceReason('question', 'words')).toBeNull()
+    expect(stanceReason('neutral', 'words')).toBeNull()
+    expect(stanceReason('for', '')).toBeNull()
+    expect(stanceReason('against', undefined)).toBeNull()
   })
 })
