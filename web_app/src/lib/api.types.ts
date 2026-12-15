@@ -7905,6 +7905,11 @@ export interface components {
             /** Items */
             items: components["schemas"]["DataCenterAgendaItem"][];
             scope: components["schemas"]["JobClaimScope"];
+            /**
+             * Total
+             * @description #1292: rows the list holds for these filters (every page, before limit and offset), so a drill-down list adds up to its tile. Null when the table isn't here.
+             */
+            total?: number | null;
         };
         /**
          * DataCenterDecision
@@ -8612,6 +8617,11 @@ export interface components {
             /** Items */
             items: components["schemas"]["DataCenterSite"][];
             scope: components["schemas"]["JobClaimScope"];
+            /**
+             * Total
+             * @description #1292: rows the list holds for these filters (every page, before limit and offset), so a drill-down list adds up to its tile. Null when the table isn't here.
+             */
+            total?: number | null;
         };
         /**
          * DataDeletionResponse
@@ -10900,6 +10910,11 @@ export interface components {
             scope: components["schemas"]["JobClaimScope"];
             /** Sources */
             sources?: components["schemas"]["JobSource"][];
+            /**
+             * Total
+             * @description #1292: rows the list holds for these filters (every page, before limit and offset), so a drill-down list adds up to its tile. Null when the table isn't here.
+             */
+            total?: number | null;
             totals?: components["schemas"]["JobClaimTotals"];
         };
         /** JobResourcePoint */
@@ -21854,6 +21869,8 @@ export interface operations {
                 /** @description upcoming (today or later), past, or all. */
                 when?: "upcoming" | "past" | "all";
                 limit?: number;
+                /** @description #1292: rows to skip, so a drill-down list can page up to `total`. */
+                offset?: number;
             };
             header?: never;
             path?: never;
@@ -22187,6 +22204,8 @@ export interface operations {
                 jurisdiction_id?: string | null;
                 /** @description Max rows (1..500). */
                 limit?: number;
+                /** @description #1292: rows to skip, so a drill-down list can page up to `total`. */
+                offset?: number;
             };
             header?: never;
             path?: never;
@@ -22305,6 +22324,8 @@ export interface operations {
                 /** @description curated (announcements/news) or epoch. */
                 source?: ("curated" | "epoch") | null;
                 limit?: number;
+                /** @description #1292: rows to skip, so a drill-down list can page up to `total`. */
+                offset?: number;
             };
             header?: never;
             path?: never;
@@ -22374,6 +22395,8 @@ export interface operations {
                 /** @description Only sites with this status. */
                 status?: ("planned" | "under_construction" | "operating" | "cancelled" | "no_longer_listed") | null;
                 limit?: number;
+                /** @description #1292: rows to skip, so a drill-down list can page up to `total`. */
+                offset?: number;
             };
             header?: never;
             path?: never;
