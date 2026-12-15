@@ -67,7 +67,6 @@ def test_every_discovery_request_names_open_navigator(sent: list[str], session_f
     mud.discover_seed_urls(home, jurisdiction_type="city")
     cmw.discover_county_municipalities_page_url(home, session=session_factory())
     http_fetch.fetch_page_html(home, session_factory(), try_playwright=False)
-    wys.search_duckduckgo_for_youtube(home, session=session_factory())
     wys.crawl_website_for_youtube(home, session=session_factory(), max_pages=1)
 
     assert sent, "expected the discovery helpers to make requests"

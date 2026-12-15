@@ -48,6 +48,7 @@ from typing import Any, Dict, Mapping, Optional, Union
 from urllib.parse import urlsplit
 
 import httpx
+
 from loguru import logger
 
 _PROXY_ENV_KEYS = (
@@ -196,6 +197,94 @@ def interface_bound_transport(iface: str) -> httpx.AsyncHTTPTransport:
     # httpx has no public hook for the network backend; the pool's is swapped.
     transport._pool._network_backend = _InterfaceBoundBackend(iface)  # type: ignore[attr-defined]
     return transport
+
+
+class DeadHostSkipped(httpx.ConnectError):
+    """Raised instead of a request to a host that already failed DNS or connect this run (#3689)."""
+
+
+_DNS_NEEDLES = (
+    "name or service not known",
+    "temporary failure in name resolution",
+    "nodename nor servname",
+    "getaddrinfo failed",
+    "no address associated",
+)
+_dead_hosts: set[str] = set()
+
+
+def is_dead_host_failure(exc: BaseException) -> bool:
+    """True for a DNS failure or a connect timeout (not a reset, a refusal, a TLS cut or a read timeout)."""
+    import socket
+
+    seen: set[int] = set()
+    cur: BaseException | None = exc
+    while cur is not None and id(cur) not in seen:
+        seen.add(id(cur))
+        if isinstance(cur, httpx.ConnectTimeout) and not isinstance(cur, DeadHostSkipped):
+            return True
+        if isinstance(cur, socket.gaierror):
+            return True
+        if (
+            isinstance(cur, httpx.ConnectError)
+            and not isinstance(cur, DeadHostSkipped)
+            and any(n in str(cur).lower() for n in _DNS_NEEDLES)
+        ):
+            return True
+        cur = cur.__cause__ or cur.__context__
+    return False
+
+
+# A site's own search only. A page's search box can point at Google or Bing (a custom search form): discovery
+# never fetches a search engine (#3689, AGENTS.md "Scraping").
+_SEARCH_ENGINE_HOSTS = (
+    "google", "bing.com", "duckduckgo.com", "yahoo.com", "baidu.com", "yandex", "ecosia.org",
+    "startpage.com", "ask.com",
+)
+
+
+def is_search_engine_url(url: str) -> bool:
+    host = (urlsplit(url).hostname or "").lower()
+    if not host:
+        return False
+    labels = host.split(".")
+    for h in _SEARCH_ENGINE_HOSTS:
+        if "." in h:
+            if host == h or host.endswith("." + h):
+                return True
+        elif h in labels[:-1] or (len(labels) > 1 and labels[-2] == h):
+            return True
+    return False
+
+
+def host_is_dead(url: str) -> bool:
+    return _host(url) in _dead_hosts
+
+
+def reset_dead_hosts() -> None:
+    """Forget every dead host (tests, a new run)."""
+    _dead_hosts.clear()
+
+
+def mark_host_dead_if_route_up(url: str, exc: BaseException) -> bool:
+    """Mark ``url``'s host dead for this run, but only when the VPN route is confirmed up.
+
+    A VPN flap makes good hosts fail DNS and connect too, so ``require_vpn`` (which re-checks through a flap)
+    must pass first. When it raises, nothing is marked and the next request tries the host again.
+    """
+    host = _host(url)
+    if not host or host in _dead_hosts:
+        return False
+    from scrapers.youtube.vpn_guard import require_vpn
+
+    try:
+        require_vpn()
+    except Exception as route_exc:  # noqa: BLE001 - route down or unknown: do not blame the host
+        logger.info("dead_host_not_marked host={} route_unconfirmed={!r}", host, route_exc)
+        return False
+    _dead_hosts.add(host)
+    logger.info("dead_host_marked host={} after {!r}; skipped for the rest of this run", host, exc)
+    return True
 
 
 def _host(url: str) -> str:
@@ -507,6 +596,8 @@ async def async_get_with_vpn_bypass(
     from scrapers.net.direct import _retry_direct, is_connection_failure
     from scrapers.youtube.vpn_guard import is_youtube_url
 
+    if not is_youtube_url(url) and host_is_dead(url):
+        raise DeadHostSkipped(f"host {_host(url)} failed DNS or connect earlier in this run; skipped")
     try:
         return await _async_get_with_vpn_bypass(client, url, **kwargs)
     except Exception as exc:  # noqa: BLE001
@@ -514,7 +605,14 @@ async def async_get_with_vpn_bypass(
             raise
         import asyncio
 
-        return await asyncio.to_thread(_retry_direct, client, url, kwargs, exc)
+        try:
+            return await asyncio.to_thread(_retry_direct, client, url, kwargs, exc)
+        except Exception as final_exc:  # noqa: BLE001
+            # The one home-line retry failed too. Only a DNS failure or connect timeout, with the
+            # route confirmed up, marks the host dead for the run (#3689).
+            if is_dead_host_failure(exc) or is_dead_host_failure(final_exc):
+                mark_host_dead_if_route_up(url, final_exc)
+            raise
 
 
 async def _async_get_with_vpn_bypass(

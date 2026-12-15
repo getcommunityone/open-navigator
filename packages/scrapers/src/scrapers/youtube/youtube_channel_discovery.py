@@ -27,7 +27,12 @@ from scrapers.discovery.browser_block import (
 import os
 
 from scrapers.discovery.channel_government_mismatch import title_names_other_government
-from scrapers.discovery.scrape_http import async_get_with_vpn_bypass, make_scrape_async_client
+from scrapers.discovery.scrape_http import (
+    async_get_with_vpn_bypass,
+    host_is_dead,
+    is_search_engine_url,
+    make_scrape_async_client,
+)
 from scrapers.youtube.vpn_guard import VpnRequiredError, exit_if_vpn_off, require_vpn_for_url
 from core_lib.http import USER_AGENT as SHARED_USER_AGENT
 from scrapers.youtube.youtube_api_keys import (
@@ -101,6 +106,8 @@ class YouTubeChannelDiscovery:
         self.key_pool = YouTubeKeyPool.from_env(preferred=youtube_api_key)
         self.api_key = youtube_api_key or (KEY_ENV if self.key_pool.has_keys else None)
         self.api_calls_skipped = 0
+        # Set once the API answers 429 or every key is out of quota: later searches are skipped for the run (#3689).
+        self.api_search_stopped = False
         # Each dict: channel_url, checked_at (UTC ISO), discovery_method,
         # outcome in found | not_found | error | skipped_invalid_url,
         # http_status?, reason?, channel_title? when found.
@@ -847,6 +854,8 @@ class YouTubeChannelDiscovery:
             raise  # never fall back to a browser on the home IP (#488)
         except Exception as exc:
             logger.debug(f"httpx fetch failed for {url}: {exc}")
+            if host_is_dead(url):
+                return None, "fetch_failed"  # DNS / connect failed: no browser probe either (#3689)
 
         html = await self._fetch_search_html_via_playwright(url)
         if html:
@@ -926,14 +935,19 @@ class YouTubeChannelDiscovery:
         blocked_search_urls: set[str] = set()
         http_attempts = 0
 
+        if not homepage_html:
+            # Never guess search URLs on a host whose homepage did not load (#3689).
+            return channels, home_status
+
+        guessed_tried = False
         for query in self._SITE_SEARCH_QUERIES:
-            discovered_urls = (
-                self._discover_site_search_urls(homepage_html, base_url=url, query=query)
-                if homepage_html
-                else []
-            )
-            guessed_urls = self._build_site_search_urls(url, query=query)
+            discovered_urls = self._discover_site_search_urls(homepage_html, base_url=url, query=query)
+            # Guessed URLs are tried at most once per site, for the first query only (#3689).
+            guessed_urls = [] if guessed_tried else self._build_site_search_urls(url, query=query)
+            guessed_tried = True
             for search_url in (*discovered_urls, *guessed_urls):
+                if self._is_search_engine_url(search_url):
+                    continue
                 if search_url in attempted_search_urls:
                     continue
                 if http_attempts >= search_http_max:
@@ -958,7 +972,10 @@ class YouTubeChannelDiscovery:
             if http_attempts >= search_http_max:
                 break
 
-        renderable = [u for u in attempted_search_urls if u not in blocked_search_urls]
+        renderable = [
+            u for u in attempted_search_urls
+            if u not in blocked_search_urls and not self._is_search_engine_url(u)
+        ]
         for search_url in renderable[:search_pw_max]:
             html = await self._fetch_search_html_via_playwright(search_url)
             if not html:
@@ -968,6 +985,11 @@ class YouTubeChannelDiscovery:
                 break
 
         return channels, home_status
+
+    @staticmethod
+    def _is_search_engine_url(url: str) -> bool:
+        """A search engine page (Google, Bing, ...) is never fetched (#3689)."""
+        return is_search_engine_url(url)
 
     def _build_site_search_urls(self, homepage_url: str, query: str) -> list[str]:
         parsed = urlparse(homepage_url)
@@ -1084,6 +1106,9 @@ class YouTubeChannelDiscovery:
         municipal sites (CivicPlus, Granicus) render search results via
         JavaScript so the link list is invisible without a browser.
         """
+        if self._is_search_engine_url(url):
+            logger.warning("Refusing to fetch a search engine page: {}", url)
+            return None
         require_vpn_for_url(url)  # a YouTube page only through the VPN (#488)
         try:
             from scrapers.discovery.meetings_playwright_fetch import (
@@ -1178,13 +1203,21 @@ class YouTubeChannelDiscovery:
         is out, the call is logged as SKIPPED and ``None`` is returned, never an empty result.
         """
         url = f"{YOUTUBE_API_BASE}/{endpoint}"
+        if endpoint == "search" and self.api_search_stopped:
+            self.api_calls_skipped += 1
+            return None
         while True:
             key = self.key_pool.current()
             if not key:
                 self.api_calls_skipped += 1
-                self.key_pool.note_skipped(what)
+                self.key_pool.note_skipped(what)  # the one loud error line; later searches skip silently
+                if endpoint == "search":
+                    self._stop_api_search(f"every key is out of quota ({what})")
                 return None
             response = await async_get_with_vpn_bypass(self.client, url, params={**params, "key": key})
+            if getattr(response, "status_code", None) == 429 and endpoint == "search":
+                self._stop_api_search(f"HTTP 429 ({what})")
+                return None
             try:
                 data = response.json()
             except Exception:  # noqa: BLE001 - an HTML error page: report it, don't parse it
@@ -1205,6 +1238,14 @@ class YouTubeChannelDiscovery:
                 )
                 return None
             return data
+
+    def _stop_api_search(self, reason: str) -> None:
+        """Skip every later YouTube API search this run; the warning is logged once (#3689)."""
+        self.api_calls_skipped += 1
+        if self.api_search_stopped:
+            return
+        self.api_search_stopped = True
+        logger.warning("YouTube API search stopped for the rest of this run: {}", reason)
 
     async def _channel_stats(self, channel_ids: List[str], what: str) -> Dict[str, Dict[str, Any]]:
         """``channels.list`` for up to 50 ids in one call (1 unit), keyed by channel id."""

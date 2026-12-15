@@ -28,7 +28,6 @@ from scripts.datasources.jurisdiction_pilot.google_civic_youtube import (  # noq
 )
 from scrapers.discovery.website_youtube_search import (  # noqa: E402
     crawl_website_for_youtube,
-    search_duckduckgo_for_youtube,
     search_multiple_queries,
 )
 from scrapers.youtube.youtube_channel_enrich import (  # noqa: E402
@@ -69,11 +68,6 @@ def main() -> int:
     civic = get_youtube_from_civic_api(args.name, args.state)
     print(f"[civic_api] {len(civic)} url(s)")
     for u in civic:
-        print(f"  {u}")
-
-    ddg = search_duckduckgo_for_youtube(args.website, session=sess)
-    print(f"\n[duckduckgo site:search] {len(ddg)} url(s)")
-    for u in ddg:
         print(f"  {u}")
 
     crawl = crawl_website_for_youtube(args.website, session=sess)

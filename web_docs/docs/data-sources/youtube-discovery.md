@@ -543,3 +543,26 @@ Rules that keep it from crying wolf:
   code (`pasadenatx.gov` is not Pasadena, CA).
 - **State agency hosts are ignored**: `oregon.gov`, `mass.gov`, `ny.gov`.
 - **Suggestions are reviewed by a person** before they go into the `youtube_channel_attribution_override` seed (#526).
+
+---
+
+## Run speed: quota, dead hosts and search engines (#3689)
+
+A discovery run over all places spent days on work that could not succeed (35 hours for 1,713 of 35.2k places). The
+rules below keep a run moving. They live in `scrapers.youtube.youtube_channel_discovery` and
+`scrapers.discovery.scrape_http`.
+
+- **A spent YouTube quota stops API searches for the run.** When `search.list` answers HTTP 429, or every key is out of
+  quota (`quotaExceeded`, `dailyLimitExceeded`), discovery skips every later API search in that run and logs one warning
+  ("YouTube API search stopped for the rest of this run"). Handle patterns and the site scrape carry on.
+- **A dead host is skipped for the run.** A DNS failure or a connect timeout on a host, after the one home-line retry
+  (#2555) also failed, marks the host dead: later requests to it (including its guessed search URLs and the browser
+  fallback) raise `DeadHostSkipped` at once. The host is marked only when `vpn_guard.require_vpn()` confirms the route
+  is up, so one VPN flap does not mark good hosts dead. A reset, a refusal or a read timeout does not mark a host.
+  A 403 or 429 from a host still means stop for that host.
+- **No search engine is ever requested.** A page's search box can point at Google or Bing (a custom search form).
+  Discovery drops those URLs (`scrape_http.is_search_engine_url`), and the browser fetch refuses them. The DuckDuckGo
+  lookup in `website_youtube_search` was removed. A test (`tests/test_discover_speed_3689.py`) asserts no discovery
+  path builds one.
+- **Guessed site-search URLs are tried once**, for the first query only, and only on a host whose homepage loaded.
+  The site's own search forms found on that homepage are still used.
