@@ -336,6 +336,39 @@ school_districts AS (
     LEFT JOIN jurisdiction_zip   jz ON sd.geoid = jz.geoid
 ),
 
+-- Districts the unified gazetteer does not list (#3505). The bronze school-district
+-- table is the Census unified layer, so a regional district that is only in the
+-- NCES LEA directory never becomes a jurisdictions row. The seed carries that
+-- directory row (LEA id, directory name, state, office zip). A geoid the gazetteer
+-- already has is skipped, so this cannot rename an existing district. No latitude
+-- or FUNCSTAT: the directory does not carry them.
+nces_school_district_gap AS (
+    SELECT
+        bronze.jurisdiction_id_from_place(s.district_name, s.nces_id) AS jurisdiction_id,
+        s.nces_id                                                       AS geoid,
+        s.nces_id                                                       AS fips_code,
+        LEFT(s.nces_id, 2)                                              AS state_fips_code,
+        UPPER(s.state_code)                                             AS state_code,
+        s.district_name                                                 AS name,
+        'school_district'                                               AS jurisdiction_type,
+        NULL::VARCHAR(8)                                                AS ansicode,
+        NULL::VARCHAR(5)                                                AS lsad,
+        NULL::VARCHAR(1)                                                AS funcstat,
+        NULL::VARCHAR(5)                                                AS lograde,
+        NULL::VARCHAR(5)                                                AS higrade,
+        NULL::NUMERIC                                                   AS area_sq_miles,
+        NULL::NUMERIC                                                   AS latitude,
+        NULL::NUMERIC                                                   AS longitude,
+        NULLIF(btrim(s.zip), '')::VARCHAR(5)                           AS zip,
+        NULL::TIMESTAMP                                                 AS ingestion_date
+    FROM {{ ref('nces_school_district_gap') }} AS s
+    WHERE NOT EXISTS (
+        SELECT 1
+        FROM {{ source('bronze', 'bronze_jurisdictions_school_districts') }} AS sd
+        WHERE sd.geoid = s.nces_id
+    )
+),
+
 -- ── Townships ───────────────────────────────────────────────────────────────
 -- GEOID = state_fips(2) + county_fips(3) + cousub_fips(5) = 10 chars
 townships AS (
@@ -398,6 +431,8 @@ unioned AS (
     SELECT * FROM municipalities
     UNION ALL
     SELECT * FROM school_districts
+    UNION ALL
+    SELECT * FROM nces_school_district_gap
     UNION ALL
     SELECT * FROM townships
     UNION ALL
