@@ -298,6 +298,9 @@ def history_targets(
     by_portal: dict[tuple[str, str], dict[str, Any]] = {}
     unread: list[dict[str, Any]] = []
     for r in rows:
+        if r["platform"] in public_portals.DROPPED:
+            # A dropped host is not probed. One GET would be the same connection failure (#3237).
+            continue
         if r["platform"] not in READABLE_PLATFORMS:
             unread.append(r)
             continue
