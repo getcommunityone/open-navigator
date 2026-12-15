@@ -1,6 +1,6 @@
-"""#3576: migration 119 on Postgres: keys, CHECKs, the no-identity view, unsubscribe, and the account-deletion cascade.
+"""#3576: migration 120 on Postgres: keys, CHECKs, the no-identity view, unsubscribe, and the account-deletion cascade.
 
-Runs the real social_follows migrations (085, 093, 099, 118) and then 119 on a fresh database inside the throwaway
+Runs the real social_follows migrations (085, 093, 099, 118) and then 120 on a fresh database inside the throwaway
 cluster (``email_test``; the shared seed database is not touched), with synthetic users and follows. No email is sent.
 """
 
@@ -68,7 +68,7 @@ def _rows(dsn: str, sql: str) -> list[dict]:
     return asyncio.run(_fetch(dsn, sql))
 
 
-# Only the columns the migrations read. Synthetic rows; user 1 follows a place and a topic from before 119.
+# Only the columns the migrations read. Synthetic rows; user 1 follows a place and a topic from before 120.
 BASE = """
 CREATE TABLE "user" (user_id SERIAL PRIMARY KEY, username TEXT);
 CREATE TABLE tag (
@@ -88,7 +88,7 @@ INSERT INTO social_follows (follower_id, target_type, target_uid, created_at) VA
 
 @pytest.fixture()
 def email_db(seeded_db):
-    """A new database with the follows migrations, pre-119 follows, then 119."""
+    """A new database with the follows migrations, pre-120 follows, then 120."""
     asyncio.run(
         _run(
             seeded_db,
@@ -106,7 +106,7 @@ def email_db(seeded_db):
             _migration("099"),
             _migration("118"),
             OLD_FOLLOWS,
-            _migration("119"),
+            _migration("120"),
         )
     )
     try:
@@ -145,8 +145,8 @@ async def _rejected(dsn: str, sql: str) -> bool:
     return False
 
 
-def test_119_runs_twice_and_follows_from_before_it_stay_off(email_db):
-    asyncio.run(_run(email_db, _migration("119")))
+def test_120_runs_twice_and_follows_from_before_it_stay_off(email_db):
+    asyncio.run(_run(email_db, _migration("120")))
     rows = _rows(
         email_db,
         "SELECT target_type, notify, notify_changed_at FROM social_follows ORDER BY id",

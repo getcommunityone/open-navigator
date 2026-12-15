@@ -152,10 +152,10 @@ class SocialFollow(Base):
               unique=True, postgresql_where=text('target_uid IS NULL')),
         Index('uq_social_follow_uid', 'follower_id', 'target_type', 'target_uid',
               unique=True, postgresql_where=text('target_uid IS NOT NULL')),
-        # Migration 119 (#3576): the weekly job reads the places and topics each reader has on.
+        # Migration 120 (#3576): the weekly job reads the places and topics each reader has on.
         Index('idx_social_follows_notify_on', 'follower_id', 'target_type',
               postgresql_where=text('notify')),
-        # Migration 119 (#3576): only a place or a topic can have email on.
+        # Migration 120 (#3576): only a place or a topic can have email on.
         CheckConstraint("notify = false OR target_type IN ('place', 'topic')",
                         name="ck_social_follows_notify_target"),
     )
@@ -175,9 +175,9 @@ class SocialFollow(Base):
     target_id = Column(Integer, nullable=True, index=True)
     target_uid = Column(String, nullable=True, index=True)
     created_at = Column(DateTime, default=datetime.utcnow)
-    # Migration 119 (#3576): for a place, it is in the weekly email; for a topic, it alerts. Off by default, so follows
-    # made before 119 stay off. Deferred and server-defaulted, so the follow routes neither select nor insert them and
-    # keep working on a database that hasn't run 119 yet (tests/db/test_follows_db.py runs them without 119); the
+    # Migration 120 (#3576): for a place, it is in the weekly email; for a topic, it alerts. Off by default, so follows
+    # made before 120 stay off. Deferred and server-defaulted, so the follow routes neither select nor insert them and
+    # keep working on a database that hasn't run 120 yet (tests/db/test_follows_db.py runs them without 120); the
     # unsubscribe route and the email jobs read them.
     notify = deferred(Column(Boolean, nullable=False, server_default=text("false")))
     notify_changed_at = deferred(Column(DateTime(timezone=True), nullable=True, server_default=FetchedValue()))
@@ -410,7 +410,7 @@ class PersonProfileEdit(Base):
 # ============================================================================
 # EMAIL: WEEKLY EMAIL, ALERTS AND UNSUBSCRIBE (#3576)
 # ============================================================================
-# Migration packages/hosting/scripts/neon/migrations/119_email_and_alerts.sql creates the same tables with the same
+# Migration packages/hosting/scripts/neon/migrations/120_email_and_alerts.sql creates the same tables with the same
 # constraint names (Base.metadata.create_all builds them too). No email address is stored in any of them: the jobs
 # read user.email at send time. Every row cascades with its user, so deleting the account deletes them all.
 # Design: web_docs/docs/development/weekly-email-and-alerts-design.md ("Data").

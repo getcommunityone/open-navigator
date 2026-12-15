@@ -24,7 +24,7 @@
 -- default <table>_pkey), so Base.metadata.create_all and this file build the same tables.
 --
 -- Safe to run more than once. Dev and local only:
---   psql "$NEON_DATABASE_URL_DEV" -v ON_ERROR_STOP=1 -f packages/hosting/scripts/neon/migrations/119_email_and_alerts.sql
+--   psql "$NEON_DATABASE_URL_DEV" -v ON_ERROR_STOP=1 -f packages/hosting/scripts/neon/migrations/120_email_and_alerts.sql
 -- Applying it to production is the owner's call.
 
 BEGIN;

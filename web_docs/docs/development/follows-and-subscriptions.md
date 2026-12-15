@@ -118,7 +118,7 @@ the weekly job is #3577 and alerts are #3578. Design:
   `email_unsubscribe_event`. A bad token gets a 400 and "This link isn't valid; sign in to change your email settings".
   Public, `Cache-Control: no-store`, never on the response cache allowlist. The page is `/unsubscribe?token=`
   (`web_app/src/pages/Unsubscribe.tsx`): what stops, one button, then a confirmation.
-- **Data.** Migration `119_email_and_alerts.sql` adds `social_follows.notify` (off by default, so follows made before it
+- **Data.** Migration `120_email_and_alerts.sql` adds `social_follows.notify` (off by default, so follows made before it
   stay off; only a place or topic can be on) and `notify_changed_at`, the tables `user_email_pref`, `email_send`,
   `alert_match` and `email_unsubscribe_event`, and the view `public.email_subscription_daily_count` (readers with email
   on, by kind and day; no ids, targets or addresses). Every row cascades with its user. No email address is copied:

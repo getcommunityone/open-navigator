@@ -94,7 +94,7 @@ link work for at least 30 days, and a link that stops working is worse.
 
 ## Data
 
-One migration, `packages/hosting/scripts/neon/migrations/119_email_and_alerts.sql`, on the API database.
+One migration, `packages/hosting/scripts/neon/migrations/120_email_and_alerts.sql`, on the API database.
 
 | Table or column | What it holds |
 | --- | --- |
@@ -162,7 +162,7 @@ Both run on GitHub Actions (free), never on paid compute.
 
 | Pull request | Issue | Holds |
 | --- | --- | --- |
-| 1 | #3576 | `core_lib.email`, tokens, unsubscribe routes and page, migration 119, Terraform for the sender name, domain link and SMTP app (applied by the owner). |
+| 1 | #3576 | `core_lib.email`, tokens, unsubscribe routes and page, migration 120, Terraform for the sender name, domain link and SMTP app (applied by the owner). |
 | 2 | #3577 | Weekly email job, `notify` on follow, `PUT /api/follows/notify`, the follow button line, Settings → Following switches, the workflow job. |
 | 3 | #3578 | Alert matching, daily alerts, `email-prefs`, "Your topics this week", the topic follow button. |
 
@@ -170,7 +170,7 @@ Both run on GitHub Actions (free), never on paid compute.
 
 - Fake transport: the headers, the footer, the postal address, and refusal to send without them.
 - Tokens: round trip, a changed byte fails, scope `all` stops everything.
-- Opt-in: a new place follow is on; a follow from before migration 119 stays off; turning off stops the next send.
+- Opt-in: a new place follow is on; a follow from before migration 120 stays off; turning off stops the next send.
 - No email in a quiet week; no second email for the same week after a rerun.
 - Alerts: `agenda_text` matches; `place_discussed_before` never does; a topic in a place the reader doesn't follow
   doesn't match; a match is never sent twice.
