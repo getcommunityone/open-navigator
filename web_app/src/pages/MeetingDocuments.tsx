@@ -55,6 +55,20 @@ interface MeetingDocumentsResponse {
   meetings: MeetingDocumentGroup[]
 }
 
+/**
+ * Plain-language label for the agendas/minutes count on the place page.
+ *
+ * The API's `meeting_count` only counts meetings that have at least one scraped
+ * document (agenda or minutes). It does NOT count recorded meetings. To avoid
+ * misleading residents who can see recordings in the edition (issue #3558), the
+ * header says "agendas or minutes on file" and uses document_count — the total
+ * number of documents — as the primary number.
+ */
+export function agendaOrMinutesSummary(documentCount: number): string {
+  if (documentCount === 1) return '1 agenda or minutes on file'
+  return `${documentCount.toLocaleString()} agendas or minutes on file`
+}
+
 /** Derive the 4-digit calendar year (string) from an ISO-ish date. */
 function yearOf(docDate: string): string {
   // doc_date is "YYYY-MM-DD"; the year is the leading 4 chars.
@@ -254,10 +268,10 @@ function MeetingDocumentsInner({ jurisdictionId }: { jurisdictionId: string }) {
           </div>
           {data && (
             <p className="mt-2 text-sm font-medium text-gray-500">
-              {data.meeting_count.toLocaleString()} meeting
-              {data.meeting_count === 1 ? '' : 's'} ·{' '}
-              {data.document_count.toLocaleString()} document
-              {data.document_count === 1 ? '' : 's'}
+              {/* meeting_count counts only meetings with scraped documents, not recordings.
+                  Use document_count with honest wording so residents with recordings
+                  don't see "0 meetings" (#3558). */}
+              {agendaOrMinutesSummary(data.document_count)}
             </p>
           )}
         </div>
