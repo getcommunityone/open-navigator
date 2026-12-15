@@ -5,7 +5,7 @@ title: "feat(topics): make Entertainment an active launch topic"
 author: jcbowyer
 reviewed_at: 2026-12-15
 reviewer: github-actions
-head_sha: 12b60948f51942538b93644fe518f666abe1e167
+head_sha: dc783311b532a52613007a78a5fb0412cd4de75d
 verdict: approve
 ---
 
@@ -33,16 +33,19 @@ Automated review (#648) for PR #3772 on `feat/3770-entertainment-topic`. Heurist
 - `packages/llm/tests/test_propositions.py`
 - `packages/llm/tests/test_question_seed.py`
 - `packages/mcp-server/src/navigator_mcp/help.py`
+- `pull_requests/pr-3772-review.md`
+- `tests/test_api_news_paste.py`
 - `tests/test_topic_registry.py`
 - `web_app/src/utils/homeTopicTiles.ts`
 - `web_docs/docs/development/meeting-digest.md`
 - `web_docs/docs/development/meeting-reading-tables.md`
+- `web_docs/docs/development/news-paste-refresh.md`
 - `web_docs/docs/development/topic-activation.md`
 - `web_docs/docs/development/topic-questions-rule.md`
 
 ## CI Status
 
-See the PR checks on `12b60948f519`.
+See the PR checks on `dc783311b532`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
