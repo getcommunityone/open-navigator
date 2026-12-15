@@ -34,39 +34,62 @@ from loguru import logger
 OPEN = "open"
 REPRESENTATIVE = "representative"
 
+_TM = r"town\s+meeting"
+# Representative: "Representative Town Meeting", "Rep. Town Meeting", an upper-case "RTM", "Town Meeting Members".
+_REP_RE = re.compile(
+    r"\b(?:representative|rep\.?)\s+" + _TM + r"\b|\b" + _TM + r"\s+members?\b",
+    re.IGNORECASE,
+)
 _RTM_RE = re.compile(
     r"\bRTM\b"
-)  # case-sensitive: "rtm" in a URL slug or word is not one
-# "Annual Town Meeting", "Special Town Meeting", "Fall Town Meeting", "Town Meeting 2025", "Adjourned Town Meeting".
-_OPEN_RE = re.compile(r"\btown\s+meeting\b", re.IGNORECASE)
-# Titles that say "town meeting" but are about something else.
-_NOT_RE = re.compile(
-    r"\btown\s+hall\b(?!\s+streams?)"  # a town hall (but "Town Hall Streams" is the vendor, not the meeting)
-    r"|\btown\s+meeting\s+(?:room|hall|house|center|centre|chamber|chambers)\b"  # the room, not the meeting
-    r"|\b(?:pre|post)[-\s]?town\s+meeting\b"  # a "pre-town meeting" hearing or briefing
-    r"|\btown\s+meeting\s+(?:warrant\s+)?(?:review|preview|forum|hearing|briefing|information(?:al)?|info)\b"
-    r"|\b(?:warrant|finance|advisory|appropriations?)\s+committee\b"  # a committee preparing for town meeting
-    r"|\bvirtual\s+town\s+meeting\b"  # a politician's "virtual town meeting" (a town hall by another name)
-    r"|\b(?:briefing|forum|information\s+session|preview|association|orientation|training)\b"  # about it, not it
-    r"|\b(?:senator|congressman|congresswoman|representative\s+(?!town)\w+|rep\.|governor|mayor)\b",
+)  # case-sensitive: "rtm" inside a slug or word is not one
+# A qualified town meeting: "Annual Town Meeting", "Special Town Meeting", "Adjourned ...", "Fall ...", "Spring ...".
+_STRONG_RE = re.compile(
+    r"\b(?:annual|special|adjourned|fall|spring|regular|open)\s+" + _TM + r"\b",
+    re.IGNORECASE,
+)
+_TM_RE = re.compile(r"\b" + _TM + r"\b", re.IGNORECASE)
+# Next to the words "town meeting", these make it something else, however the title is qualified.
+_ADJACENT_NOT_RE = re.compile(
+    r"\b"
+    + _TM
+    + r"\s+(?:room|hall|house|center|centre|chambers?|tv|television|channel|association|day\s+budget)\b"
+    r"|\b"
+    + _TM
+    + r"\s+(?:warrant\s+)?(?:review|preview|forum|hearing|briefing|information(?:al)?|info|"
+    r"orientation|training|workshop|prep(?:aration)?)\b"
+    r"|\b" + _TM + r"\s+members?\s+association\b"
+    r"|\b(?:pre|post)[-\s]?" + _TM + r"\b"
+    r"|\bvirtual\s+" + _TM + r"\b"
+    # a politician's "town meeting": "Senator Markey Town Meeting", "Rep. Smith's town meeting"
+    r"|\b(?:senator|sen\.|congressman|congresswoman|rep\.|representative|governor|gov\.|mayor)\s+"
+    r"(?!town\b)[A-Z][\w'’.-]*(?:\s+[A-Z][\w'’.-]*)?(?:'s|’s)?\s+(?:virtual\s+)?"
+    + _TM
+    + r"\b",
+    re.IGNORECASE,
+)
+# For a bare "town meeting" only (no qualifier): words that say the video is a different body or event.
+_WEAK_NOT_RE = re.compile(
+    r"\btown\s+hall\b(?!\s+streams?)|\bcommittee\b|\bforum\b|\bbriefing\b|\bhearing\b|\bcouncil\b"
+    r"|\bsenator\b|\bcongress(?:man|woman)\b|\bgovernor\b|\bmayor\b",
     re.IGNORECASE,
 )
 
 
 def town_meeting_form(title: str | None) -> str | None:
-    """``open``, ``representative`` or ``None`` for a recording's title."""
+    """``open``, ``representative`` or ``None`` for a recording's title.
+
+    A qualified title ("Annual Town Meeting", "Representative Town Meeting", "RTM") is a town meeting unless the words
+    right next to "town meeting" make it a room, a channel, a briefing or a politician's event. A bare "town meeting"
+    also needs the rest of the title to name no other body or event (a town hall, a committee, a forum, a council)."""
     text = re.sub(r"\s+", " ", str(title or "")).strip()
-    if not text:
+    if not text or _ADJACENT_NOT_RE.search(text):
         return None
-    if _NOT_RE.search(text):
-        return None
-    if re.search(
-        r"\brepresentative\s+town\s+meeting\b|\btown\s+meeting\s+members?\b",
-        text,
-        re.IGNORECASE,
-    ) or _RTM_RE.search(text):
+    if _REP_RE.search(text) or _RTM_RE.search(text):
         return REPRESENTATIVE
-    if _OPEN_RE.search(text):
+    if _STRONG_RE.search(text):
+        return OPEN
+    if _TM_RE.search(text) and not _WEAK_NOT_RE.search(text):
         return OPEN
     return None
 

@@ -21,12 +21,18 @@ YouTube or Vimeo).
 - `open`: an annual, special, adjourned or plain town meeting, where every voter may attend and vote.
 - `representative`: a representative town meeting ("Representative Town Meeting", an upper-case "RTM", "Town Meeting
   Members").
-- `None`: anything else. The rules err toward None:
-  - a town hall, including a politician's "virtual town meeting";
-  - the town meeting room;
-  - a pre-town-meeting hearing, briefing, forum or warrant review;
-  - a finance or warrant committee;
-  - a town council or board meeting.
+- `None`: anything else.
+
+The rules err toward None, and they check the words next to "town meeting" first:
+
+- **Never a town meeting**, however it is qualified:
+  - the room, hall, TV channel or association ("Town Meeting Room", "Town Meeting TV");
+  - a warrant review, preview, hearing, briefing or forum about it, or a pre-town-meeting session;
+  - a politician's "town meeting" ("Senator Markey Town Meeting", "Rep. Smith's town meeting", "virtual town meeting").
+- **A qualified title is one** even when it mentions a venue, a committee report or an official: "Annual Town Meeting at
+  Town Hall", "Special Town Meeting - Governor Healey remarks".
+- **A bare "town meeting"** counts only when the rest of the title names no other body or event (a town hall, a committee,
+  a forum, a hearing, a council or an official): "School Committee - Town Meeting Article 12" is not one.
 
 A title can't prove the form. An "Annual Town Meeting" in a town that has a representative town meeting reads as
 `open`, so the seed of town meeting towns decides the form.
