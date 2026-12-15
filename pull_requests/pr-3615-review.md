@@ -5,7 +5,7 @@ title: "fix(web_app): say 'agendas or minutes on file' not '0 meetings' on place
 author: jcbowyer
 reviewed_at: 2026-12-15
 reviewer: github-actions
-head_sha: ce7bd7413ecaa62abcddbf5b4c9f219f1450d7b8
+head_sha: 9be1010d05cd86e5f6acf3ceebdffed662624af5
 verdict: approve
 ---
 
@@ -25,7 +25,7 @@ Automated review (#648) for PR #3615 on `fix/3558-meeting-documents-wording`. He
 
 ## CI Status
 
-See the PR checks on `ce7bd7413eca`.
+See the PR checks on `9be1010d05cd`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
