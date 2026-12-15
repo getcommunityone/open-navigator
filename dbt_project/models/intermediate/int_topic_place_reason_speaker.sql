@@ -1,0 +1,76 @@
+{{ config(materialized='view') }}
+
+/*
+    intermediate.int_topic_place_reason_speaker — the side-reason tags placed at each level a topic map shows (#3566,
+    #3595). Grain: one row per (meeting_reading_side_id, reason_rank, place_level). Shared by topic_place_reason (the
+    counts and the card per reason) and topic_place_reason_person (the people behind each card), so both count the same
+    speakers.
+
+      * place_level: national (place_key 'US'), state (place_key = state_code) or county (place_key = the county's 5-digit
+        geoid: a county government by its own geoid, a city or town by jurisdiction_county_crosswalk, as the
+        question-readings API places them; a government with no county has no county row).
+      * voice: resident (speaker_check resident or unclear) or applicant (applicant_or_agent: the applicant, the developer or
+        someone speaking for them, shown on their own line, owner 2026-12-14). A public side the classifier says is an
+        official or staff member is left out.
+      * reason_key: the reason_id, or 'other' (a reason not on the list), or 'no_reason_given' (the speaker took the side
+        in that meeting and none of their tagged sides on the question gave a reason). Off-topic tags are left out.
+
+    cause and moral_evaluation (#3595) come from meeting_reading_side_reason, already limited there to sides whose main
+    evidence quote is served. Only public speakers' for and against sides on topic_question questions.
+*/
+
+with places as (
+    select distinct p.jurisdiction_id, p.jurisdiction_type, p.geoid, p.state_code, p.jurisdiction_name
+    from {{ ref('topic_place_reading') }} as p
+),
+
+side as (
+    select
+        s.meeting_reading_side_id, s.video_id, s.speaker_label, s.speaker_display, s.video_url, s.proposition_slug,
+        s.side, s.state_code, pl.jurisdiction_name,
+        case
+            when pl.jurisdiction_type = 'county' then pl.geoid
+            when pl.jurisdiction_type in ('city', 'town', 'municipality') then x.county_fips
+        end as county_key
+    from {{ ref('meeting_reading_side') }} as s
+    join {{ ref('topic_question') }} as q on q.proposition_slug = s.proposition_slug
+    left join places as pl on pl.jurisdiction_id = s.jurisdiction_id
+    left join {{ ref('jurisdiction_county_crosswalk') }} as x on x.geoid = pl.geoid and x.state_code = pl.state_code
+    where s.speaker_group = 'public' and s.side in ('for', 'against')
+),
+
+tagged as (
+    select
+        s.*,
+        r.reason_rank, r.reason_kind, r.reason_id, r.evidence_quote_served, r.evidence_start_seconds, r.list_version,
+        r.cause, r.moral_evaluation,
+        case when r.speaker_check = 'applicant_or_agent' then 'applicant' else 'resident' end as voice
+    from side as s
+    join {{ ref('meeting_reading_side_reason') }} as r on r.meeting_reading_side_id = s.meeting_reading_side_id
+    where r.speaker_check <> 'official_or_staff' and r.reason_kind <> 'off_topic'
+),
+
+-- a speaker in a meeting is "no reason given" on a question and side only when none of their tagged sides gave one
+speaker_gave as (
+    select video_id, speaker_label, proposition_slug, side, voice,
+           bool_or(reason_kind in ('reason', 'other')) as gave
+    from tagged
+    group by 1, 2, 3, 4, 5
+),
+
+keyed as (
+    select
+        t.*,
+        case when t.reason_kind = 'reason' then t.reason_id else t.reason_kind end as reason_key
+    from tagged as t
+    join speaker_gave as g
+        on g.video_id = t.video_id and g.speaker_label = t.speaker_label and g.proposition_slug = t.proposition_slug
+       and g.side = t.side and g.voice = t.voice
+    where t.reason_kind in ('reason', 'other') or not g.gave
+)
+
+select k.*, 'national'::text as place_level, 'US'::text as place_key, null::text as place_state from keyed as k
+union all
+select k.*, 'state', k.state_code, k.state_code from keyed as k where k.state_code is not null
+union all
+select k.*, 'county', k.county_key, k.state_code from keyed as k where k.county_key is not null

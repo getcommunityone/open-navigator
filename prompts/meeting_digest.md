@@ -1,4 +1,4 @@
-version: 1
+version: 2
 
 ## Task
 You read the transcript of one local government meeting (a council, county commission, school board, planning board or
@@ -37,6 +37,14 @@ names and terms are often misspelled, and speakers are not labelled.
     presenting for the government), `resident` (a member of the public, including business owners and advocates
     speaking in public comment), or `unknown`.
   - `reason_slug`: the reason from that question's list, for that side, that best fits the quote, or `other`.
+  - `cause`: what THIS speaker says is causing the problem, or what the policy will cause, in one short plain sentence
+    (at most 20 words), in their own direction ("The cameras keep a record of everyone, not just suspects."). "" when
+    the speaker names no cause.
+  - `moral_evaluation`: THIS speaker's judgment of it, good or bad, fair or unfair, in one short plain sentence (at
+    most 20 words), in their direction ("Tracking everyone who drives through town is wrong."). "" when the speaker
+    makes no judgment.
+  - `cause` and `moral_evaluation` must follow from the quote and what the speaker said around it. Never add a judgment,
+    cause, fact or number the speaker did not give, and never name anyone in them.
 
 ## Rules
 - Use only what the transcript says. Never invent a decision, a vote, a quote, a name or a number.

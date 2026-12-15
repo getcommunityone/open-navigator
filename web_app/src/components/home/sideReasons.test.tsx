@@ -16,6 +16,7 @@ const r = (side: 'for' | 'against', slug: string, speakers: number, extra: Parti
   reason_id: `${Q}:${side}:${slug}`,
   label: slug.replace(/-/g, ' '),
   speakers,
+  people_count: speakers,
   meetings: 1,
   quote: `${slug} quote words here`,
   speaker_display: 'Jane D.',
@@ -48,7 +49,7 @@ describe('sideReasonsView', () => {
     const v = view()!
     expect(v.sides.map((s) => s.side)).toEqual(['against', 'for'])
     const against = v.sides[0]!
-    expect(against.heading).toBe('Why people were against')
+    expect(against.heading).toBe('Against')
     expect(against.lines.map((l) => l.speakers)).toEqual([8, 6, 4, 3])
     expect(against.lines).toHaveLength(REASONS_SHOWN)
     expect(against.lines[0]).toMatchObject({ quote: 'records-everyone quote words here', speaker: 'Jane D.', href: '/meetings/video/vid1?t=75' })
@@ -74,7 +75,8 @@ describe('sideReasonsView', () => {
     const basis = view()!.basis
     expect(basis).toContain('list version 1')
     expect(basis).toContain('Against: 4 people gave no reason and 1 person gave one not on the list.')
-    expect(basis).toContain('own line')
+    expect(basis).toContain('own card')
+    expect(basis).toContain('fixed rule')
   })
 
   it('links to our meeting page only when there is a recording', () => {
@@ -84,16 +86,17 @@ describe('sideReasonsView', () => {
 })
 
 describe('SideReasons', () => {
-  it('renders plain counts, "First L.", the quote and a Watch video link', () => {
+  it('renders the cards with "First L.", the quote and a Watch video link', () => {
     const html = renderToStaticMarkup(<SideReasons view={view()} />)
-    expect(html).toContain('Why people were against')
-    expect(html).toContain('Why people were for')
+    expect(html).toContain('>Against<')
+    expect(html).toContain('>For<')
     expect(html).toContain('records everyone')
-    expect(html).toContain('8 people')
-    expect(html).toContain('Jane D.')
+    // a serving copy without people: the reason's one example quote stands in, as itself
+    expect(html).toContain('Jane D. · and 7 others')
     expect(html).toContain('href="/meetings/video/vid1?t=75"')
     expect(html).toContain('Watch video')
-    expect(html).toContain('The applicant said: this site suits it')
+    expect(html).toContain('This site suits it')
+    expect(html).toContain('The applicant')
     expect(html).not.toContain('John S.')
     expect(html).not.toContain('not safer') // 1 person: not shown
     expect(html).toContain(`data-swatch="${STANCE_GREEN}"`)
@@ -132,7 +135,7 @@ describe('the left card and the Divided popup', () => {
       />,
     )
     expect(html).toContain('data-map-meeting-reasons')
-    expect(html).toContain('Why people were against')
+    expect(html).toContain('>Against<')
   })
 })
 
@@ -143,5 +146,84 @@ describe('meaningful red and green (owner, 2026-12-14)', () => {
     const [rr, gg, bb] = [1, 3, 5].map((i) => parseInt(STANCE_GREEN.slice(i, i + 2), 16))
     expect(gg).toBeGreaterThan(rr! + 60)
     expect(gg).toBeGreaterThan(bb! + 40)
+  })
+})
+
+
+// #3595: For / Against cards (frame-analysis.md). Test stand-ins shaped like the API, not warehouse figures.
+describe('For / Against cards', () => {
+  const card = (extra: Partial<ReadReason> = {}) =>
+    r('against', 'records-everyone', 5, {
+      moral_evaluation: 'Tracking everyone who drives through town is wrong.',
+      cause: 'The cameras keep a record of everyone, not just suspects.',
+      everyday_frame: 'Privacy, rights and the law',
+      people: [
+        { display: 'Pat R.', role: 'resident', place: 'Tuscaloosa', quote: 'they track everyone who drives by', video_id: 'v9', start_seconds: 125 },
+        { display: null, role: 'resident', place: 'Northport', quote: null, video_id: 'v8', start_seconds: null },
+      ],
+      ...extra,
+    })
+  const cards = (reasons: ReadReason[], more: Record<string, unknown> = {}) =>
+    sideReasonsView({
+      data: { reasons, no_reason_speakers: { for: 0, against: 3 }, other_reason_speakers: { for: 0, against: 0 }, reason_list_version: 1 },
+      comparable: true,
+      forColor: BOX_COLORS.for,
+      againstColor: BOX_COLORS.against,
+      ...more,
+    })
+
+  it('leads with the moral judgment, the cause under it, then who said it', () => {
+    const line = cards([card()])!.sides[0]!.lines[0]!
+    expect(line).toMatchObject({ text: 'Tracking everyone who drives through town is wrong.', isJudgment: true, cause: 'The cameras keep a record of everyone, not just suspects.', frame: 'Privacy, rights and the law' })
+    expect(line.who).toBe('Pat R. · Tuscaloosa · and 4 others')
+    expect(line.people.map((p) => p.name)).toEqual(['Pat R.', 'A resident'])
+    expect(line.people[0]!.href).toBe('/meetings/video/v9?t=125')
+    expect(line.people[1]!.href).toBe('/meetings/video/v8')
+  })
+
+  it('makes nothing up: no judgment served shows the reason list words, no cause shows none', () => {
+    const line = cards([card({ moral_evaluation: null, cause: null })])!.sides[0]!.lines[0]!
+    expect(line.text).toBe('records everyone')
+    expect(line.isJudgment).toBe(false)
+    expect(line.cause).toBeNull()
+    const html = renderToStaticMarkup(<SideReasons view={cards([card({ moral_evaluation: null, cause: null })])} />)
+    expect(html).not.toContain('data-reason-cause')
+    expect(html).not.toContain('data-judgment')
+  })
+
+  it('renders red Against and green For headings, the problem and the question above, and the people behind the arrow', () => {
+    const v = cards([card(), r('for', 'fights-crime', 2, { moral_evaluation: 'Catching people who commit crimes keeps us safe.', people: [] , quote: null })], {
+      problem: 'Police want to solve more crimes, and license plate cameras record every car that passes.',
+      question: 'keep the cameras',
+    })
+    const html = renderToStaticMarkup(<SideReasons view={v} />)
+    expect(html).toContain('Police want to solve more crimes')
+    expect(html).toContain('Keep the cameras?')
+    expect(html).toContain(`data-swatch="${BOX_COLORS.against}"`)
+    expect(html).toContain(`data-swatch="${STANCE_GREEN}"`)
+    expect(html.indexOf('data-reasons-problem')).toBeLessThan(html.indexOf('data-reason-side="against"'))
+    expect(html).toContain('Tracking everyone who drives through town is wrong.')
+    expect(html).toContain('The cameras keep a record of everyone, not just suspects.')
+    expect(html).toContain('<details')
+    expect(html).toContain('Pat R. · Tuscaloosa · and 4 others')
+    expect(html).toContain('they track everyone who drives by')
+    expect(html).toContain('href="/meetings/video/v9?t=125"')
+    // a card with no people served says how many, with no names made up
+    expect(html).toContain('Catching people who commit crimes keeps us safe.')
+    expect(html).toContain('>2 people<')
+    expect(html).toContain('3 people gave no reason.')
+  })
+
+  it('shows no problem line when none is written, and no question line where the place shows it', () => {
+    const html = renderToStaticMarkup(<SideReasons view={cards([card()])} />)
+    expect(html).not.toContain('data-reasons-problem')
+    expect(html).not.toContain('data-reasons-question')
+  })
+
+  it('the applicant has their own card and is never named', () => {
+    const v = cards([card({ voice: 'applicant', speakers: 1, people_count: 1, people: [{ display: 'John S.', role: 'applicant', place: 'Tuscaloosa', quote: null, video_id: 'v1', start_seconds: 3 }] })])!
+    const html = renderToStaticMarkup(<SideReasons view={v} />)
+    expect(v.sides[0]!.applicant[0]!.who).toBe('The applicant · Tuscaloosa')
+    expect(html).not.toContain('John S.')
   })
 })

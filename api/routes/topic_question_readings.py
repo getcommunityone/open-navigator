@@ -55,6 +55,14 @@ What the checked Claude meeting reads found on a topic's questions, per county o
     ``other_reason_speakers`` (residents who took the side without a reason, or with one not on the list) and
     ``reason_list_version``. Empty under ``all`` and until the tags are published. Plain counts, never a trend.
 
+    For / Against cards (#3595, ``web_docs/docs/development/frame-analysis.md``): ``problem_statement`` is the topic's
+    neutral problem statement (step 1 of a frame, ``topic_question.problem_statement``; null where none is written).
+    Each reason is one card: ``moral_evaluation`` (the group's judgment, step 3, picked in dbt by a fixed rule with no
+    model call), ``cause`` (step 2), ``everyday_frame`` (the reason's frame in plain words), ``people_count`` (the
+    speakers who gave it) and ``people`` (``public.topic_place_reason_person``, at most ``PEOPLE_PER_REASON``: "First L."
+    or null for a resident, the place, their own served quote and the second to start the video at). A serving copy
+    without these columns or the person table still serves the reasons without them.
+
     Never Jev: nothing here reads the Jev readings (#3044). Built only from our own meetings. Counts belong to one load
     of the reads, not a period (CLAUDE.md, "Trends Are Shares"): they are never compared across places as a trend.
 """
@@ -84,6 +92,8 @@ QUOTES_PER_AREA = 5
 VOTES_PER_AREA = 10
 #: Reasons returned per side and voice (#3566); the block shows the top 4 with 2 or more speakers.
 REASONS_PER_SIDE = 8
+#: People returned per reason card (#3595); the card says "and N others" for the rest.
+PEOPLE_PER_REASON = 12
 
 _COUNT_FIELDS = (
     "meetings_read", "meetings_found", "public_for", "public_against", "public_both", "public_speakers_for",
@@ -115,6 +125,26 @@ class ReadQuote(BaseModel):
     jurisdiction_name: str | None = None
 
 
+class ReasonPerson(BaseModel):
+    """One person behind a For / Against card (#3595): how they are shown, their own served quote and where to watch it."""
+
+    display: str | None = Field(
+        None,
+        description='"First L." for a resident as heard; null when no name was heard (the site says "A resident").',
+    )
+    role: Literal["resident", "applicant"] = Field(
+        "resident",
+        description="resident, or applicant (the applicant, developer or someone speaking for them).",
+    )
+    place: str | None = Field(None, description="The government whose meeting it was.")
+    quote: str | None = Field(
+        None, description="Their own words, checked word for word, or null."
+    )
+    video_id: str | None = None
+    video_url: str | None = None
+    start_seconds: int | None = None
+
+
 class ReadReason(BaseModel):
     """One reason people gave on one side of the question (#3566), from the side-reason tags: the reason list's words,
     how many speakers gave it (a (meeting, speaker) pair, so a regular counts once per meeting) at how many meetings, and
@@ -137,6 +167,24 @@ class ReadReason(BaseModel):
     video_id: str | None = None
     video_url: str | None = None
     start_seconds: int | None = None
+    moral_evaluation: str | None = Field(
+        None,
+        description="The card's text (#3595): the group's moral judgment in one plain sentence, in the speakers' direction; null when none is served.",
+    )
+    cause: str | None = Field(
+        None,
+        description="What the same speaker said causes the problem, or what the policy will cause; null when none.",
+    )
+    everyday_frame: str | None = Field(
+        None, description="The reason's frame in everyday words (policy_frame.everyday_label)."
+    )
+    people_count: int = Field(
+        0, description="People who gave this reason (= speakers), for 'and N others'."
+    )
+    people: list[ReasonPerson] = Field(
+        default_factory=list,
+        description="The people behind the card, the card's own speaker first, at most PEOPLE_PER_REASON.",
+    )
 
 
 class SideCounts(BaseModel):
@@ -301,6 +349,10 @@ class TopicQuestionReadings(ReadReasons):
     available: bool = False
     question: str = ALL
     question_label: str | None = None
+    problem_statement: str | None = Field(
+        None,
+        description="The topic's neutral problem statement (step 1 of a frame, #3595); null where none is written.",
+    )
     default_reason: Literal["explicit", "most_divided", "most_sides", "no_sides"] = (
         "explicit"
     )
@@ -448,16 +500,41 @@ _QUOTES_SQL = (
 
 # #3566: why people were for or against the question ($1), from the side-reason tags rolled up per place: nationally the
 # national row (the scope) and each state's (the areas); with a state ($2), the state's row and its counties'.
-_REASONS_SQL = """
-    SELECT p.place_level, p.place_key, p.side, p.voice, p.reason_key, p.reason_kind, p.reason_id, p.speakers, p.meetings,
-           p.example_quote, p.example_speaker_display, p.example_video_id, p.example_video_url, p.example_start_seconds,
-           p.list_version, r.label, r.family_label, r.display_order
+_REASONS_COLUMNS_V1 = """p.place_level, p.place_key, p.side, p.voice, p.reason_key, p.reason_kind, p.reason_id,
+           p.speakers, p.meetings, p.example_quote, p.example_speaker_display, p.example_video_id, p.example_video_url,
+           p.example_start_seconds, p.list_version, r.label, r.family_label, r.display_order"""
+# #3595: the card's text and frame, added to the same rows.
+_REASONS_COLUMNS = (
+    _REASONS_COLUMNS_V1
+    + ", p.topic_place_reason_id, p.moral_evaluation, p.cause, p.everyday_frame"
+)
+_REASONS_SQL_TEMPLATE = """
+    SELECT {columns}
     FROM topic_place_reason p
     LEFT JOIN topic_question_reason r ON r.reason_id = p.reason_id
     WHERE p.proposition_slug = $1
       AND (($2::text IS NULL AND p.place_level IN ('national', 'state'))
            OR ($2::text IS NOT NULL AND ((p.place_level = 'state' AND p.place_key = $2::text)
                                          OR (p.place_level = 'county' AND p.state_code = $2::text))))
+"""
+_REASONS_SQL = _REASONS_SQL_TEMPLATE.format(columns=_REASONS_COLUMNS)
+#: A serving copy published before #3595 has no card columns: the reasons still show, without cards.
+_REASONS_SQL_V1 = _REASONS_SQL_TEMPLATE.format(columns=_REASONS_COLUMNS_V1)
+
+# #3595: the people behind the cards ($1 card ids), the card's own speaker first, at most $2 per card.
+_REASON_PEOPLE_SQL = """
+    SELECT topic_place_reason_id, voice, person_rank, speaker_display, jurisdiction_name, quote, video_id, video_url,
+           start_seconds
+    FROM topic_place_reason_person
+    WHERE topic_place_reason_id = ANY($1::text[]) AND person_rank <= $2
+    ORDER BY topic_place_reason_id, person_rank
+"""
+
+# #3595: the topic's problem statement (the same on each of its questions).
+_PROBLEM_SQL = """
+    SELECT problem_statement FROM topic_question
+    WHERE topic_id = $1 AND problem_statement IS NOT NULL
+    ORDER BY display_order LIMIT 1
 """
 
 
@@ -732,10 +809,24 @@ def shape_area(
     )
 
 
+def _person(p: dict[str, Any]) -> ReasonPerson:
+    return ReasonPerson(
+        display=p.get("speaker_display"),
+        role="applicant" if p.get("voice") == "applicant" else "resident",
+        place=p.get("jurisdiction_name"),
+        quote=p.get("quote"),
+        video_id=p.get("video_id"),
+        video_url=p.get("video_url"),
+        start_seconds=p.get("start_seconds"),
+    )
+
+
 def shape_reasons(rows: list[dict[str, Any]]) -> dict[str, Any]:
     """One place's reason rows as the ReadReasons fields: listed reasons most speakers first (then the list's order), at
     most REASONS_PER_SIDE per side and voice, each with its one served quote; the residents who gave no reason or one off
-    the list, per side; the list version. Nothing here is made up: no rows gives empty lists and null."""
+    the list, per side; the list version. Each listed reason carries its card (#3595): moral_evaluation, cause,
+    everyday_frame, people_count and the ``people`` rows attached to it. Nothing here is made up: no rows gives empty
+    lists and null."""
     reasons: list[ReadReason] = []
     none = {"for": 0, "against": 0}
     other = {"for": 0, "against": 0}
@@ -759,6 +850,7 @@ def shape_reasons(rows: list[dict[str, Any]]) -> dict[str, Any]:
         if taken.get(key, 0) >= REASONS_PER_SIDE:
             continue
         taken[key] = taken.get(key, 0) + 1
+        speakers = int(r.get("speakers") or 0)
         reasons.append(
             ReadReason(
                 side=r["side"],
@@ -766,13 +858,20 @@ def shape_reasons(rows: list[dict[str, Any]]) -> dict[str, Any]:
                 reason_id=r["reason_id"],
                 label=r["label"],
                 family=r.get("family_label"),
-                speakers=int(r.get("speakers") or 0),
+                speakers=speakers,
                 meetings=int(r.get("meetings") or 0),
                 quote=r.get("example_quote"),
                 speaker_display=r.get("example_speaker_display"),
                 video_id=r.get("example_video_id"),
                 video_url=r.get("example_video_url"),
                 start_seconds=r.get("example_start_seconds"),
+                moral_evaluation=r.get("moral_evaluation"),
+                cause=r.get("cause"),
+                everyday_frame=r.get("everyday_frame"),
+                people_count=speakers,
+                people=[_person(p) for p in (r.get("people") or [])][
+                    :PEOPLE_PER_REASON
+                ],
             )
         )
     for r in rows:
@@ -860,6 +959,63 @@ def _by_area(rows: list[dict[str, Any]]) -> dict[str | None, list[dict[str, Any]
 
 
 READINGS_CACHE_TTL_S = 60.0
+
+
+_NOT_PUBLISHED = (
+    asyncpg.exceptions.UndefinedTableError,
+    asyncpg.exceptions.UndefinedColumnError,
+)
+
+
+async def _problem_statement(conn: Any, topic_id: int) -> str | None:
+    """The topic's problem statement (#3595), or null when none is written or the serving copy predates it."""
+    try:
+        value = await conn.fetchval(_PROBLEM_SQL, topic_id)
+    except _NOT_PUBLISHED as e:
+        logger.warning("topic question readings: problem statement not published ({})", e)
+        return None
+    text = str(value or "").strip()
+    return text or None
+
+
+async def _reason_rows(
+    conn: Any, chosen: str, state_code: str | None
+) -> list[dict[str, Any]]:
+    """The question's reason rows in scope (#3566), each listed reason with its card's people attached (#3595). A
+    serving copy without the card columns falls back to the plain reasons; one without the tags gives none."""
+    try:
+        rows = [dict(r) for r in await conn.fetch(_REASONS_SQL, chosen, state_code)]
+    except asyncpg.exceptions.UndefinedColumnError as e:
+        logger.warning("topic question readings: reason cards not published ({})", e)
+        try:
+            return [
+                dict(r) for r in await conn.fetch(_REASONS_SQL_V1, chosen, state_code)
+            ]
+        except _NOT_PUBLISHED as e2:
+            logger.warning("topic question readings: side reasons not published ({})", e2)
+            return []
+    except asyncpg.exceptions.UndefinedTableError as e:
+        # #3566: the side-reason tags are not in this serving copy yet; the counts and quotes stand.
+        logger.warning("topic question readings: side reasons not published ({})", e)
+        return []
+    ids = [
+        r["topic_place_reason_id"]
+        for r in rows
+        if r.get("reason_kind") == "reason" and r.get("topic_place_reason_id")
+    ]
+    if not ids:
+        return rows
+    try:
+        people = await conn.fetch(_REASON_PEOPLE_SQL, ids, PEOPLE_PER_REASON)
+    except _NOT_PUBLISHED as e:
+        logger.warning("topic question readings: reason people not published ({})", e)
+        return rows
+    by_card: dict[str, list[dict[str, Any]]] = {}
+    for p in people:
+        by_card.setdefault(p["topic_place_reason_id"], []).append(dict(p))
+    for r in rows:
+        r["people"] = by_card.get(r.get("topic_place_reason_id") or "", [])
+    return rows
 
 
 @router.get("/{topic}/question-readings", response_model=TopicQuestionReadings)
@@ -985,22 +1141,10 @@ async def _topic_question_readings_uncached(
                         _DIVERGENCE_QUOTES_SQL, topic_id, state_code, chosen, slugs
                     )
                 ]
+                problem_statement = await _problem_statement(conn, topic_id)
                 reason_rows: list[dict[str, Any]] = []
                 if chosen != ALL:
-                    try:
-                        reason_rows = [
-                            dict(r)
-                            for r in await conn.fetch(_REASONS_SQL, chosen, state_code)
-                        ]
-                    except (
-                        asyncpg.exceptions.UndefinedTableError,
-                        asyncpg.exceptions.UndefinedColumnError,
-                    ) as e:
-                        # #3566: the side-reason tags are not in this serving copy yet; the counts and quotes stand.
-                        logger.warning(
-                            "topic question readings: side reasons not published ({})",
-                            e,
-                        )
+                    reason_rows = await _reason_rows(conn, chosen, state_code)
         except HTTPException:
             raise
         except (
@@ -1104,6 +1248,7 @@ async def _topic_question_readings_uncached(
             available=True,
             question=chosen,
             question_label=next((q.label for q in questions if q.slug == chosen), None),
+            problem_statement=problem_statement,
             default_reason=reason,  # type: ignore[arg-type]
             sides_comparable=chosen != ALL,
             questions=questions,

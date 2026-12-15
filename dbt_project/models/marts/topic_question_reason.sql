@@ -5,8 +5,12 @@
     reason stays (retired_on set) so older tags keep a valid key; is_active says which rows the classifier may use.
 
     PK : reason_id = <proposition_slug>:<side>:<reason_slug>
-    FK : proposition_slug -> topic_question (unique there); family_slug -> reason_family; replaced_by_id -> topic_question_reason
-         (the self key is added by the post_hook: dbt can't declare it without a cycle)
+    FK : proposition_slug -> topic_question (unique there); family_slug -> reason_family; policy_frame_id -> policy_frame;
+         replaced_by_id -> topic_question_reason (the self key is added by the post_hook: dbt can't declare it without a
+         cycle)
+
+    #3595: each reason carries its frame, through its family: policy_frame_id (the research frame, behind the ⓘ) and
+    everyday_frame (policy_frame.everyday_label, the plain name the site shows). Docs: frame-analysis.md.
     Docs: web_docs/docs/development/side-reasons.md
 */
 
@@ -28,7 +32,10 @@ select
     r.added_on::date                      as added_on,
     r.retired_on::date                    as retired_on,
     nullif(trim(r.replaced_by_id), '')::text as replaced_by_id,
-    (r.retired_on is null)::boolean       as is_active
+    (r.retired_on is null)::boolean       as is_active,
+    f.policy_frame_id::text               as policy_frame_id,
+    pf.everyday_label::text               as everyday_frame
 from {{ ref('question_reason') }} as r
 join {{ ref('reason_family') }} as f on f.family_slug = r.family_slug
+join {{ ref('policy_frame') }} as pf on pf.frame_id = f.policy_frame_id
 where r.proposition_slug in (select proposition_slug from {{ ref('topic_question') }})

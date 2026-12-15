@@ -3,6 +3,30 @@ version: 2
 # #3566: why residents were for or against a question. Docs: web_docs/docs/development/side-reasons.md
 
 seeds:
+
+  - name: policy_frame
+    config:
+      column_types:
+        frame_id: text
+        label: text
+        definition: text
+        cues: text
+        everyday_label: text
+    description: >
+      The 15 frames of the Policy Frames Codebook (Boydstun and others), the research layer of frame analysis
+      (web_docs/docs/development/frame-analysis.md). everyday_label is the plain-words name the site shows (#3595);
+      label is the research name, kept behind the ⓘ. Edited by hand. Its PK (post-hook in dbt_project.yml) lets
+      topic_question_reason declare a foreign key to it.
+    columns:
+      - name: frame_id
+        description: "The frame key (PK)."
+        tests: [unique, not_null]
+      - name: label
+        description: "The research name of the frame."
+        tests: [not_null]
+      - name: everyday_label
+        description: "The frame in everyday words, as the site shows it (frame-analysis.md, #3595)."
+        tests: [unique, not_null]
   - name: reason_family
     config:
       column_types:

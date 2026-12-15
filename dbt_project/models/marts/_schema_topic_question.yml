@@ -64,3 +64,6 @@ models:
         data_type: text
         constraints:
           - type: not_null
+      - name: problem_statement
+        description: "The topic's problem statement (step 1 of a frame, #3595): one neutral sentence from the curated_topics seed, the same on every question of the topic; null where none is written (only active topics have one)."
+        data_type: text

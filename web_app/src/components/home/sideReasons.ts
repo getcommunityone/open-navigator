@@ -1,10 +1,14 @@
 // #3566: "Why people were against / for" — the reasons residents gave for each side of the question shown, from the
 // side-reason tags (`question-readings` `reasons`, `no_reason_speakers`, `other_reason_speakers`, `reason_list_version`).
 // Plain counts of people, the reason list's own words, one checked quote per reason. Nothing is made up: no tags, no block.
+// #3595: each reason is a For / Against card (web_docs/docs/development/frame-analysis.md): the group's moral judgment in
+// plain words (the reason list's words when none is served), the cause under it, then "Name · Place · and N others →",
+// which opens the people with their own checked quotes and Watch video. The topic's problem statement sits above.
 import type { components } from '../../lib/api.types'
 import type { SideWords } from './readingKey'
 
 export type ReadReason = components['schemas']['ReadReason']
+type ReasonPerson = components['schemas']['ReasonPerson']
 type SideCounts = components['schemas']['SideCounts']
 
 /** The reasons fields an area or the whole scope carries. */
@@ -20,9 +24,29 @@ export const REASONS_SHOWN = 4
 /** A reason shows only when at least this many people gave it: one person's reason is a quote, not a reason people gave. */
 export const REASON_MIN_SPEAKERS = 2
 
+/** One person behind a card (#3595). */
+export interface PersonLine {
+  key: string
+  /** "First L.", "A resident" when no name was heard, or "The applicant". */
+  name: string
+  place: string | null
+  quote: string | null
+  href: string | null
+}
+
 export interface ReasonLine {
   key: string
   label: string
+  /** #3595: the card's sentence: the group's moral judgment, or the reason list's words when none is served. */
+  text: string
+  /** True when `text` is a speaker's judgment, false when it is the reason list's words. */
+  isJudgment: boolean
+  cause: string | null
+  /** The reason's frame in everyday words, a small tag. */
+  frame: string | null
+  /** "Pat R. · Tuscaloosa · and 4 others", or "8 people" when the people aren't served. */
+  who: string
+  people: PersonLine[]
   /** People who gave it (once per meeting each). */
   speakers: number
   quote: string | null
@@ -42,16 +66,22 @@ export interface ReasonSide {
   applicant: ReasonLine[]
   /** One plain sentence when no reason reaches 2 people; null when there are lines. */
   empty: string | null
+  /** "4 people gave no reason." — counted and shown, never hidden (frame-analysis.md); null when none. */
+  noReason: string | null
 }
 
 export interface SideReasonsView {
+  /** #3595: the topic's neutral problem statement (step 1 of a frame), or null when none is written. */
+  problem: string | null
+  /** The question shown (step 4), as a question, or null when the place already shows it. */
+  question: string | null
   sides: ReasonSide[]
   /** The ⓘ text: how the reasons are tagged, what is left out, the list version. */
   basis: string
 }
 
 const fmt = (n: number) => n.toLocaleString('en-US')
-const people = (n: number) => `${fmt(n)} ${n === 1 ? 'person' : 'people'}`
+const peopleWord = (n: number) => `${fmt(n)} ${n === 1 ? 'person' : 'people'}`
 
 /** Our meeting page at the quoted second (the same link the quote cards use). */
 export function reasonHref(r: Pick<ReadReason, 'video_id' | 'start_seconds'>): string | null {
@@ -60,19 +90,61 @@ export function reasonHref(r: Pick<ReadReason, 'video_id' | 'start_seconds'>): s
   return `/meetings/video/${encodeURIComponent(r.video_id)}${t}`
 }
 
+function personName(p: Pick<ReasonPerson, 'display' | 'role'>): string {
+  if (p.role === 'applicant') return 'The applicant'
+  return p.display?.trim() || 'A resident'
+}
+
+function personLine(p: ReasonPerson, i: number): PersonLine {
+  return { key: `${p.video_id ?? 'v'}-${i}`, name: personName(p), place: p.place ?? null, quote: p.quote ?? null, href: reasonHref(p) }
+}
+
+/** "Pat R. · Tuscaloosa · and 4 others" from the card's first person and its count; "8 people" with no people served. */
+export function whoLine(people: readonly PersonLine[], count: number): string {
+  const first = people[0]
+  if (!first) return count > 0 ? peopleWord(count) : ''
+  const others = Math.max(count - 1, 0)
+  return [first.name, first.place, others ? `and ${fmt(others)} ${others === 1 ? 'other' : 'others'}` : null].filter(Boolean).join(' · ')
+}
+
+/** A question phrase ("keep the cameras") as a question ("Keep the cameras?"). */
+function asQuestion(label: string | null | undefined): string | null {
+  const t = label?.trim()
+  if (!t) return null
+  const q = t.charAt(0).toUpperCase() + t.slice(1)
+  return /[?.!]$/.test(q) ? q : `${q}?`
+}
+
 function lines(reasons: readonly ReadReason[], minSpeakers = REASON_MIN_SPEAKERS): ReasonLine[] {
   return reasons
     .filter((r) => (r.speakers ?? 0) >= minSpeakers)
     .sort((a, b) => (b.speakers ?? 0) - (a.speakers ?? 0) || a.label.localeCompare(b.label))
     .slice(0, REASONS_SHOWN)
-    .map((r) => ({
+    .map((r) => {
+      // A serving copy from before the cards has no people: the reason's one example quote stands in, as itself.
+      const served = r.people?.length
+        ? r.people
+        : r.quote
+          ? [{ display: r.voice === 'applicant' ? null : r.speaker_display, role: r.voice, place: null, quote: r.quote, video_id: r.video_id, start_seconds: r.start_seconds }]
+          : []
+      const people = served.map((p, i) => personLine(p as ReasonPerson, i))
+      const count = r.people_count || r.speakers || 0
+      const moral = r.moral_evaluation?.trim() || null
+      return {
       key: r.reason_id,
       label: r.label,
+      text: moral ?? r.label,
+      isJudgment: moral != null,
+      cause: r.cause?.trim() || null,
+      frame: r.everyday_frame ?? null,
+      who: whoLine(people, count),
+      people,
       speakers: r.speakers ?? 0,
       quote: r.quote ?? null,
       speaker: r.voice === 'applicant' ? null : (r.speaker_display ?? null),
       href: reasonHref(r),
-    }))
+      }
+    })
 }
 
 /**
@@ -88,6 +160,10 @@ export function sideReasonsView(o: {
   sideWords?: SideWords | null
   speakersFor?: number | null
   speakersAgainst?: number | null
+  /** #3595: the topic's problem statement (`problem_statement`), shown above the cards. */
+  problem?: string | null
+  /** The question phrase (`question_label`), shown above the cards where the place doesn't show it already. */
+  question?: string | null
 }): SideReasonsView | null {
   const d = o.data
   if (!o.comparable || !d || d.reason_list_version == null) return null
@@ -106,14 +182,18 @@ export function sideReasonsView(o: {
         : tagged || (took ?? 0) > 0
           ? `No reason was given by ${REASON_MIN_SPEAKERS} or more people on this side.`
           : 'No one we read took this side.'
-    return { side, heading: `Why people were ${side}`, color: side === 'for' ? o.forColor : o.againstColor, lines: resident, applicant, empty }
+    const noReason = none[side] > 0 ? `${peopleWord(none[side])} gave no reason.` : null
+    return { side, heading: side === 'for' ? 'For' : 'Against', color: side === 'for' ? o.forColor : o.againstColor, lines: resident, applicant, empty, noReason }
   })
   const words = o.sideWords ? ` ("${o.sideWords.against}" and "${o.sideWords.for}")` : ''
   const basis =
     `We tag each resident's reason from their own words in the meeting, using a fixed list of reasons for this question${words} ` +
     `(list version ${d.reason_list_version}). A reason shows when ${REASON_MIN_SPEAKERS} or more people gave it, and a person counts once per meeting. ` +
-    `Against: ${people(none.against)} gave no reason and ${people(other.against)} gave one not on the list. ` +
-    `For: ${people(none.for)} gave no reason and ${people(other.for)} gave one not on the list. ` +
-    'The applicant, and people speaking for them, are shown on their own line, not as residents. Every quote is checked word for word against the transcript.'
-  return { sides, basis }
+    `Against: ${peopleWord(none.against)} gave no reason and ${peopleWord(other.against)} gave one not on the list. ` +
+    `For: ${peopleWord(none.for)} gave no reason and ${peopleWord(other.for)} gave one not on the list. ` +
+    'The applicant, and people speaking for them, are shown on their own card, not as residents. ' +
+    "Each card's sentence is one speaker's own judgment, put in plain words and picked by a fixed rule from the people who gave that reason; " +
+    "where no judgment is served it shows the reason list's words. The line under it is what that speaker said causes the problem. " +
+    'Every person listed has their own quote, checked word for word against the transcript.'
+  return { problem: o.problem?.trim() || null, question: asQuestion(o.question), sides, basis }
 }

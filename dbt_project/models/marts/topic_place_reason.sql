@@ -18,66 +18,23 @@
 
     The example quote is one served evidence quote for the reason (a "First L." name where one was heard): the one with a
     name first, then by meeting and second. Only public speakers' for and against sides on topic_question questions.
+    The placing of each tag (levels, voice, reason_key) is int_topic_place_reason_speaker, shared with
+    topic_place_reason_person.
+
+    #3595, the For / Against card: speakers on the same question, place, side and voice who give the same listed reason
+    are one card. moral_evaluation and cause are the card's text: the group's moral evaluation (step 3 of a frame) from
+    one speaker, picked by a fixed rule with no extra model call (the speaker whose served evidence quote is shortest,
+    then the shortest moral evaluation, then the side id), and that speaker's cause (step 2). card_side_id is that side.
+    policy_frame_id and everyday_frame are the reason's frame (topic_question_reason). The people behind each card are
+    topic_place_reason_person. Null on other and no_reason_given rows, and wherever no speaker's judgment is served.
 
     PK : topic_place_reason_id = md5(proposition_slug|place_level|place_key|side|voice|reason_key)
-    FK : reason_id -> topic_question_reason (null for other and no_reason_given); example_side_id -> meeting_reading_side
+    FK : reason_id -> topic_question_reason (null for other and no_reason_given); example_side_id, card_side_id ->
+         meeting_reading_side
 */
 
-with places as (
-    select distinct p.jurisdiction_id, p.jurisdiction_type, p.geoid, p.state_code
-    from {{ ref('topic_place_reading') }} as p
-),
-
-side as (
-    select
-        s.meeting_reading_side_id, s.video_id, s.speaker_label, s.speaker_display, s.video_url, s.proposition_slug,
-        s.side, s.state_code,
-        case
-            when pl.jurisdiction_type = 'county' then pl.geoid
-            when pl.jurisdiction_type in ('city', 'town', 'municipality') then x.county_fips
-        end as county_key
-    from {{ ref('meeting_reading_side') }} as s
-    join {{ ref('topic_question') }} as q on q.proposition_slug = s.proposition_slug
-    left join places as pl on pl.jurisdiction_id = s.jurisdiction_id
-    left join {{ ref('jurisdiction_county_crosswalk') }} as x on x.geoid = pl.geoid and x.state_code = pl.state_code
-    where s.speaker_group = 'public' and s.side in ('for', 'against')
-),
-
-tagged as (
-    select
-        s.*,
-        r.reason_rank, r.reason_kind, r.reason_id, r.evidence_quote_served, r.evidence_start_seconds, r.list_version,
-        case when r.speaker_check = 'applicant_or_agent' then 'applicant' else 'resident' end as voice
-    from side as s
-    join {{ ref('meeting_reading_side_reason') }} as r on r.meeting_reading_side_id = s.meeting_reading_side_id
-    where r.speaker_check <> 'official_or_staff' and r.reason_kind <> 'off_topic'
-),
-
--- a speaker in a meeting is "no reason given" on a question and side only when none of their tagged sides gave one
-speaker_gave as (
-    select video_id, speaker_label, proposition_slug, side, voice,
-           bool_or(reason_kind in ('reason', 'other')) as gave
-    from tagged
-    group by 1, 2, 3, 4, 5
-),
-
-keyed as (
-    select
-        t.*,
-        case when t.reason_kind = 'reason' then t.reason_id else t.reason_kind end as reason_key
-    from tagged as t
-    join speaker_gave as g
-        on g.video_id = t.video_id and g.speaker_label = t.speaker_label and g.proposition_slug = t.proposition_slug
-       and g.side = t.side and g.voice = t.voice
-    where t.reason_kind in ('reason', 'other') or not g.gave
-),
-
-leveled as (
-    select k.*, 'national'::text as place_level, 'US'::text as place_key, null::text as place_state from keyed as k
-    union all
-    select k.*, 'state', k.state_code, k.state_code from keyed as k where k.state_code is not null
-    union all
-    select k.*, 'county', k.county_key, k.state_code from keyed as k where k.county_key is not null
+with leveled as (
+    select * from {{ ref('int_topic_place_reason_speaker') }}
 ),
 
 counted as (
@@ -106,6 +63,21 @@ example as (
         where l.evidence_quote_served is not null and l.reason_kind = 'reason'
     ) as e
     where e.n = 1
+),
+
+card as (
+    select * from (
+        select
+            l.proposition_slug, l.place_level, l.place_key, l.side, l.voice, l.reason_key,
+            l.meeting_reading_side_id, l.moral_evaluation, l.cause,
+            row_number() over (
+                partition by l.proposition_slug, l.place_level, l.place_key, l.side, l.voice, l.reason_key
+                order by length(l.evidence_quote_served) nulls last, length(l.moral_evaluation), l.meeting_reading_side_id
+            ) as n
+        from leveled as l
+        where l.moral_evaluation is not null and l.reason_kind = 'reason'
+    ) as m
+    where m.n = 1
 )
 
 select
@@ -128,8 +100,17 @@ select
     e.video_id::text                                            as example_video_id,
     e.video_url::text                                           as example_video_url,
     e.evidence_start_seconds::integer                           as example_start_seconds,
-    c.list_version::integer                                     as list_version
+    c.list_version::integer                                     as list_version,
+    m.moral_evaluation::text                                    as moral_evaluation,
+    m.cause::text                                               as cause,
+    m.meeting_reading_side_id::text                             as card_side_id,
+    r.policy_frame_id::text                                     as policy_frame_id,
+    r.everyday_frame::text                                      as everyday_frame
 from counted as c
 left join example as e
     on e.proposition_slug = c.proposition_slug and e.place_level = c.place_level and e.place_key = c.place_key
    and e.side = c.side and e.voice = c.voice and e.reason_key = c.reason_key
+left join card as m
+    on m.proposition_slug = c.proposition_slug and m.place_level = c.place_level and m.place_key = c.place_key
+   and m.side = c.side and m.voice = c.voice and m.reason_key = c.reason_key
+left join {{ ref('topic_question_reason') }} as r on r.reason_id = c.reason_id

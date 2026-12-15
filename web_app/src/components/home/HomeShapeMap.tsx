@@ -701,7 +701,7 @@ export default function HomeShapeMap(p: Props) {
   const popupArea = popupMeeting && p.reads && readsLayer === 'public' && readsComparable && !spoke && cardCounty ? readsArea.get(cardCounty) : undefined
   const popupReasons =
     popupArea && readingDivided({ for: popupArea.public_for ?? 0, against: popupArea.public_against ?? 0, split: popupArea.public_both ?? 0 })
-      ? sideReasonsView({ data: popupArea, comparable: true, forColor: readingColor('for', false, restrict), againstColor: readingColor('against', false, restrict), sideWords: p.reads?.sideWords, speakersFor: popupArea.public_speakers_for, speakersAgainst: popupArea.public_speakers_against })
+      ? sideReasonsView({ data: popupArea, comparable: true, forColor: readingColor('for', false, restrict), againstColor: readingColor('against', false, restrict), sideWords: p.reads?.sideWords, speakersFor: popupArea.public_speakers_for, speakersAgainst: popupArea.public_speakers_against, problem: readsData?.problem_statement, question: readsData?.question_label })
       : null
   const quotePill = (pillFeat || sheetOn) && cardCounty ? (
     <MapQuoteControls
@@ -867,7 +867,7 @@ export default function HomeShapeMap(p: Props) {
           // #3497: the row names the question it counts.
           withQuestion(
             withSpokeControl(
-              sidesKpi({ place: readCountyId ? countyLabel(readCountyId) : stateName(mapState), counts: readCountyCounts ?? readsData.totals, comparable: readsComparable, restrict, sideWords: p.reads.sideWords, reasons: readCountyId ? (readCountyArea ?? null) : readsData }),
+              sidesKpi({ place: readCountyId ? countyLabel(readCountyId) : stateName(mapState), counts: readCountyCounts ?? readsData.totals, comparable: readsComparable, restrict, sideWords: p.reads.sideWords, reasons: readCountyId ? (readCountyArea ?? null) : readsData, problem: readsData.problem_statement }),
               readsComparable && readsLayer === 'public' ? { spoke, onSpoke: p.reads.onSpoke, quotes: [...spokeQuotes(sidesScope, 'against'), ...spokeQuotes(sidesScope, 'for')] } : null,
             ),
             readsComparable ? readsData.question_label : null,

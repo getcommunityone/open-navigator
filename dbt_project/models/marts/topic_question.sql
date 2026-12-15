@@ -9,6 +9,9 @@
 
     PK : (topic_id, proposition_slug); proposition_slug is also unique on its own
     FK : topic_id -> civicsearch_topic
+
+    problem_statement (#3595) is the topic's own problem statement from the curated_topics seed (step 1 of a frame,
+    web_docs/docs/development/frame-analysis.md): the same on every question of the topic, null where none is written.
 */
 
 select
@@ -18,7 +21,10 @@ select
     q.label::text                       as label,
     q.display_order::integer            as display_order,
     q.for_label::text                   as for_label,
-    q.against_label::text               as against_label
+    q.against_label::text               as against_label,
+    nullif(trim(c.problem_statement), '')::text as problem_statement
 from {{ ref('pass2_question') }} as q
 join {{ ref('civicsearch_topic') }} as t
     on t.query_id = q.topic_query_id and t.source = 'curated'
+left join {{ ref('curated_topics') }} as c
+    on c.query_id = q.topic_query_id

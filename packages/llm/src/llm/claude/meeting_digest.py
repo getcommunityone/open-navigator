@@ -9,13 +9,16 @@ One request per meeting returns, as structured JSON (``output_config.format``): 
 decisions, whether it is a public meeting and the body heard, the curated topics it substantively discusses (all of
 them, the broad gate: pay once), and for each active topic question it discusses up to 2 FOR and 2 AGAINST statements,
 each with a verbatim quote, the speaker as heard, the speaker's role and a reason from the one reason list,
-``question_reason.csv`` (the side reasons' list, #3566).
+``question_reason.csv`` (the side reasons' list, #3566), and (prompt file version 2, #3595) the speaker's ``cause`` and
+``moral_evaluation``: steps 2 and 3 of a frame (``web_docs/docs/development/frame-analysis.md``), one short plain
+sentence each in the speaker's direction, empty when the speaker gave none.
 
 Code checks every answer before it is stored (``clean_digest``): each quote must be a verbatim substring of the
 transcript after whitespace normalisation (else it is dropped), residents are stored as "First L." or "a resident",
 a statement whose speaker is a child or student, or whose quote holds a house number, email or phone number, is
 dropped, a reason that isn't on that question's list becomes ``other``, and ``start_seconds`` comes from the caption
-timestamps when we have them.
+timestamps when we have them. A statement dropped for its quote takes its cause and moral evaluation with it; either is
+stored as null when empty, and dropped when it holds a bracket (``frame_text`` of the side reasons, the same rule).
 
 Commands (none of them runs unless a person runs it; ``estimate`` is free)::
 
@@ -51,6 +54,8 @@ from typing import Any
 
 from loguru import logger
 
+from llm.claude.side_reasons import frame_text
+
 MODEL = "claude-haiku-5-5"
 EFFORT = "low"
 #: Output cap per request. Thinking is off, so this is the JSON alone; a cut-off answer is stored as ``max_tokens``.
@@ -71,8 +76,10 @@ CHARS_PER_TOKEN = 3.1
 SAFE_CHARS = int(TRANSCRIPT_TOKEN_BUDGET * 2.6)
 #: Tokens the meeting header and the user-turn framing add.
 HEADER_TOKENS = 80
-#: Output tokens the projection assumes per meeting until collected answers of this prompt version give a mean.
-DEFAULT_OUTPUT_TOKENS = 1_000
+#: Output tokens the projection assumes per meeting until collected answers of this prompt version give a mean. 1,000
+#: for version 1; version 2 (#3595) adds a cause and a moral evaluation of at most 20 words to each statement, about 60
+#: tokens each, and a meeting with statements usually has two to four of them, hence 1,200 (an assumption until measured).
+DEFAULT_OUTPUT_TOKENS = 1_200
 
 SUMMARY_MAX_WORDS = 80
 MAX_DECISIONS = 12
@@ -315,6 +322,8 @@ def response_schema(seeds: Seeds) -> dict[str, Any]:
                         "speaker": {"type": "string"},
                         "speaker_role": {"type": "string", "enum": list(ROLES)},
                         "reason_slug": {"type": "string", "enum": seeds.reason_slugs},
+                        "cause": {"type": "string"},
+                        "moral_evaluation": {"type": "string"},
                     }
                 ),
             },
@@ -577,6 +586,7 @@ def clean_digest(
         "speaker_shortened": 0,
         "reason_set_to_other": 0,
         "statement_over_limit": 0,
+        "frame_text_dropped": 0,
     }
     words = str(data.get("summary") or "").split()
     if len(words) > SUMMARY_MAX_WORDS:
@@ -648,6 +658,12 @@ def clean_digest(
             checks["reason_set_to_other"] += 1
             reason = "other"
         per_side[key] = per_side.get(key, 0) + 1
+        cause, moral = frame_text(s.get("cause")), frame_text(s.get("moral_evaluation"))
+        checks["frame_text_dropped"] += sum(
+            1
+            for raw, kept in ((s.get("cause"), cause), (s.get("moral_evaluation"), moral))
+            if str(raw or "").strip() and kept is None
+        )
         statements.append(
             {
                 "proposition_slug": slug,
@@ -658,6 +674,8 @@ def clean_digest(
                 "speaker_role": role,
                 "reason_slug": reason,
                 "start_seconds": index.find(quote) if index is not None else None,
+                "cause": cause,
+                "moral_evaluation": moral,
             }
         )
         if question_topic[slug] not in topics:

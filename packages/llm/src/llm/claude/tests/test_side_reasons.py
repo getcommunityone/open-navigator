@@ -156,6 +156,93 @@ def test_check_answer_rejects_off_list_slugs_and_unverified_quotes() -> None:
     assert tag["speaker_check"] == "resident"
 
 
+def test_cause_and_judgment_kept_with_verbatim_main_evidence() -> None:
+    """#3595: cause and moral_evaluation are kept when the main reason's evidence is verbatim in the turns."""
+    rl = _lists()[(Q, "against")]
+    w = sr.speech_window(_turns(), "T3", "S2")
+    tag = sr.check_answer(
+        {
+            "reasons": [
+                {
+                    "kind": "reason",
+                    "slug": "records-everyone",
+                    "evidence_quote": "They track everyone who drives by",
+                    "evidence_turn_id": "T3",
+                }
+            ],
+            "cause": "  The cameras keep a record of everyone,\n not just suspects. ",
+            "moral_evaluation": "Tracking everyone who drives through town is wrong.",
+            "speaker_check": "resident",
+        },
+        rl,
+        w,
+    )
+    assert tag["cause"] == "The cameras keep a record of everyone, not just suspects."
+    assert tag["moral_evaluation"] == "Tracking everyone who drives through town is wrong."
+    assert not tag["dropped"]
+
+
+def test_cause_and_judgment_dropped_when_evidence_fails() -> None:
+    """#3595: a quote the speaker never said drops the cause and the judgment with it; none given stays None."""
+    rl = _lists()[(Q, "against")]
+    w = sr.speech_window(_turns(), "T3", "S2")
+    tag = sr.check_answer(
+        {
+            "reasons": [
+                {
+                    "kind": "reason",
+                    "slug": "records-everyone",
+                    "evidence_quote": "words the speaker never said at all",
+                }
+            ],
+            "cause": "The cameras keep a record of everyone.",
+            "moral_evaluation": "That is wrong.",
+            "speaker_check": "resident",
+        },
+        rl,
+        w,
+    )
+    assert tag["cause"] is None and tag["moral_evaluation"] is None
+    assert "cause and judgment without a verbatim evidence quote" in [
+        d["why"] for d in tag["dropped"]
+    ]
+    none_given = sr.check_answer(
+        {"reasons": [{"kind": "no_reason_given"}], "moral_evaluation": "Cameras are bad.", "speaker_check": "resident"},
+        rl,
+        w,
+    )  # fmt: skip
+    assert none_given["moral_evaluation"] is None and none_given["cause"] is None
+    missing = sr.check_answer(
+        {"reasons": [{"kind": "reason", "slug": "records-everyone", "evidence_quote": "They track everyone who drives by"}],
+         "speaker_check": "resident"},
+        rl,
+        w,
+    )  # fmt: skip
+    assert missing["cause"] is None and missing["moral_evaluation"] is None
+    assert not missing["dropped"]
+
+
+def test_frame_text_is_short_one_line_and_never_shows_a_redaction() -> None:
+    assert sr.frame_text(None) is None and sr.frame_text("   ") is None
+    assert sr.frame_text(42) is None
+    assert sr.frame_text("[name] says the cameras are wrong.") is None
+    long = " ".join(f"w{i}" for i in range(30))
+    out = sr.frame_text(long)
+    assert out is not None and out.endswith("...")
+    assert len(out.split()) == sr.FRAME_TEXT_MAX_WORDS
+
+
+def test_system_prompt_asks_for_cause_and_judgment_never_invented() -> None:
+    lists = _lists()
+    text = sr.build_system(
+        "keep the cameras", "Wants the cameras", "Against the cameras",
+        [lists[(Q, "for")], lists[(Q, "against")]],
+    )  # fmt: skip
+    assert '"cause": str|null' in text and '"moral_evaluation": str|null' in text
+    assert "Never add a judgment, cause or fact the speaker did not give" in text
+    assert sr.CLASSIFIER_VERSION == "side-reasons-v2"
+
+
 def test_check_answer_never_uses_the_other_sides_list() -> None:
     rl = _lists()[(Q, "against")]
     tag = sr.check_answer(
@@ -306,6 +393,7 @@ def test_a_tagged_side_is_never_sent_again(tmp_path: Path) -> None:
 def test_a_paid_answer_is_checked_and_written(tmp_path: Path, monkeypatch) -> None:
     reply = json.dumps(
         {"reasons": [{"kind": "reason", "slug": "no-oversight", "evidence_quote": "nobody ever voted on this contract", "evidence_turn_id": "T5"}],
+         "cause": "The contract was signed without a vote.", "moral_evaluation": "Spying without a vote is unfair.",
          "speaker_check": "resident"}
     )  # fmt: skip
     monkeypatch.setattr(
@@ -333,8 +421,10 @@ def test_a_paid_answer_is_checked_and_written(tmp_path: Path, monkeypatch) -> No
         == "nobody ever voted on this contract"
     )
     # the loader takes the line as written
+    assert row["tag"]["moral_evaluation"] == "Spying without a vote is unfair."
     loaded = loader.row_from_line(json.dumps(row), files[0].name)
     assert json.loads(loaded["tag"])["speaker_check"] == "resident"
+    assert json.loads(loaded["tag"])["cause"] == "The contract was signed without a vote."
 
 
 def test_cli_needs_a_cap_unless_dry_run() -> None:
