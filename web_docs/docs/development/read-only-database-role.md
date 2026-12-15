@@ -13,8 +13,11 @@ prompt.
 
 ## In short
 
-- **`public_reader`** is a group role with no login. It can read every table and view in `public`, including ones dbt
-  creates later, and nothing in `bronze`, `staging`, `intermediate`, `gold` or `seeds`.
+- **`public_reader`** is a group role with no login. It can read the serving tables and views in `public`, and nothing
+  in `bronze`, `staging`, `intermediate`, `gold` or `seeds`. It cannot read the API's runtime tables in `public`
+  (`user`, `contact_oauth_state`, `contact_submission`, `social_follows`, `user_locations`, `user_lens_prefs`,
+  `user_signal_prefs`, `proximity_alerts`, `job_application_link`, `person_claim`, `person_profile_edit`). An
+  aggregate such as `follow_daily_count` stays readable. Migration 119 (#3588).
 - **Logins join the group.** Their passwords stay out of git.
 - **Use a reader login for anything that only reads served data:** agents, MCP tools, notebooks, and the public API
   once it's switched over. Pipelines that write (`dbt`, loaders) keep their own login.
@@ -27,6 +30,8 @@ prompt.
 # 1. The group role (idempotent)
 psql -h localhost -p 5433 -U postgres open_navigator \
   -f packages/hosting/scripts/neon/migrations/112_create_public_reader_role.sql
+psql -h localhost -p 5433 -U postgres open_navigator \
+  -f packages/hosting/scripts/neon/migrations/119_revoke_public_reader_runtime_tables.sql
 
 # 2. A login in the group, with a password you generate
 psql -h localhost -p 5433 -U postgres open_navigator \
@@ -45,8 +50,9 @@ Check it: as `agent_reader`, `SELECT 1 FROM public.jurisdictions LIMIT 1` works 
 
 - **A group role plus logins.** Each tool gets its own login, so one can be revoked without touching the others, and
   the grants live in one place.
-- **Default privileges.** dbt rebuilds tables and views in `public`; default privileges grant `SELECT` on each new one,
-  so the role doesn't lose access after a build. Run the migration as the role that runs dbt.
+- **No blanket default privilege.** Migration 112 granted `SELECT` on every future table in `public`, which included
+  accounts and follows. Migration 119 revokes that default. `publish_public_serving` grants `SELECT` on each serving
+  relation it builds. A table the API creates is not granted. Run both migrations as the role that runs dbt.
 - **No grant on `gold`.** A view in `public` reads `gold` with its owner's rights, so readers see what the view exposes
   (including the PII-light projections) and nothing more.
 - **`PUBLIC` must stay empty on the private schemas.** Members also get anything granted to `PUBLIC`, and revoking

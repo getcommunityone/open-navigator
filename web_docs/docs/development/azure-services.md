@@ -26,13 +26,13 @@ Details: `infra/azure/README.md`.
 
 | Service | Name | Why |
 | --- | --- | --- |
-| Storage account (StorageV2, LRS) | `stopennavproden8vh` | Meeting audio as Opus, and crawl results. |
+| Storage account (StorageV2, LRS) | `stopennavprodeus001` | Meeting audio as Opus, and crawl results. |
 | Container `meeting-audio` | | Audio of every non-YouTube meeting is uploaded here before the local copy is deleted; YouTube audio is a backup copy made in parallel (owner, 2026-12-14). |
 | Container `crawl-results` | | Output of discovery and crawl jobs. |
-| Key Vault (standard, RBAC) | `kv-opennav-prod-en8vh` | Secrets for cloud jobs. Nothing secret lives in the repository. |
-| Communication Services + Email | `acs-opennav-prod-en8vh`, `ecs-opennav-prod-en8vh` | Sends the weekly place paper and alerts. |
-| Log Analytics (30 days, 0.5 GB/day cap) | `log-opennav-prod-en8vh` | Logs for Container Apps. |
-| Container Apps environment (Consumption) | `cae-opennav-prod-en8vh` | Base for crawl jobs. No jobs yet. |
+| Key Vault (standard, RBAC) | `kv-opennav-prod-eus-001` | Secrets for cloud jobs. Nothing secret lives in the repository. |
+| Communication Services + Email | `acs-opennav-prod-eastus-001`, `ecs-opennav-prod-eastus-001` | Sends the weekly place paper and alerts. |
+| Log Analytics (30 days, 0.5 GB/day cap) | `log-opennav-prod-eastus-001` | Logs for Container Apps. |
+| Container Apps environment (Consumption) | `cae-opennav-prod-eastus-001` | Base for crawl jobs. No jobs yet. |
 
 Rules the Terraform sets:
 
@@ -81,7 +81,7 @@ alerts from `communityone.com`, add the records below.
 
 | # | Type | Name (GoDaddy "Name") | Value | TTL |
 | --- | --- | --- | --- | --- |
-| 1 | TXT | `@` | `ms-domain-verification=1e154fd3-bb44-4c8b-a15b-32b182ce7520` | 1 hour |
+| 1 | TXT | `@` | `ms-domain-verification=548d9b14-e21a-4686-9b22-d696178227f6` | 1 hour |
 | 2 | TXT (**edit** the existing SPF) | `@` | `v=spf1 include:dc-aa8e722993._spfm.communityone.com include:spf.protection.outlook.com ~all` | 1 hour |
 | 3 | CNAME | `selector1-azurecomm-prod-net._domainkey` | `selector1-azurecomm-prod-net._domainkey.azurecomm.net` | 1 hour |
 | 4 | CNAME | `selector2-azurecomm-prod-net._domainkey` | `selector2-azurecomm-prod-net._domainkey.azurecomm.net` | 1 hour |
@@ -91,12 +91,13 @@ alerts from `communityone.com`, add the records below.
   SPF for every sender, Google Workspace included. Keep the GoDaddy include and add the Azure one before `~all`.
 - **Row 5, DMARC,** starts at `p=none`: it only reports, it never blocks mail. Gmail and Yahoo expect a DMARC record
   from bulk senders. After a few weeks of clean reports, raise it to `p=quarantine`.
-- The values in rows 1, 3 and 4 come from Terraform: `terraform output email_custom_domain_verification_records` in
-  `infra/azure/services`. If the domain is ever re-created, read them again.
+- The values in rows 1, 3 and 4 come from Terraform: `terraform output services` in `infra/azure`
+  (`email_custom_domain_verification_records`). If the domain is ever re-created, read them again: on 2026-12-14 the
+  services were re-created under standard names (#3613) and row 1 changed.
 
 ### Click by click in GoDaddy
 
-1. Sign in at godaddy.com → **My Products** → next to communityone.com, **DNS** (or **Manage DNS**).
+1. Open https://dcc.godaddy.com/control/dnsmanagement?domainName=communityone.com (sign in if asked).
 2. **Add New Record** → Type **TXT**, Name `@`, Value from row 1, TTL 1 hour → **Save**.
 3. Find the TXT record whose value starts `v=spf1` → the pencil (**Edit**) → replace the value with row 2 → **Save**.
    If GoDaddy shows an SPF "wizard" instead, choose to edit the record by hand.
@@ -115,7 +116,7 @@ dig +short TXT _dmarc.communityone.com @ns33.domaincontrol.com
 
 ### Verify the domain in Azure
 
-Azure portal → **Email Communication Service** `ecs-opennav-prod-en8vh` → **Provision domains** →
+Azure portal → **Email Communication Service** `ecs-opennav-prod-eastus-001` → **Provision domains** →
 `communityone.com` → **Verify** for Domain, SPF, DKIM and DKIM2. Each turns to "Verified". Then the custom domain is
 linked to the Communication Service (a Terraform change: a second
 `azurerm_communication_service_email_domain_association` for `communityone.com`, added after verification because
@@ -123,7 +124,7 @@ Azure refuses to link an unverified domain).
 
 ### Google Workspace DKIM (separate, recommended)
 
-Google Workspace mail has no DKIM today. In Google Admin → **Apps → Google Workspace → Gmail → Authenticate email**,
+Google Workspace mail has no DKIM today. At https://admin.google.com/ac/apps/gmail/authenticateemail,
 generate a key for communityone.com, add the TXT record Google shows (name `google._domainkey`) in GoDaddy the same
 way, then press **Start authentication** in Google Admin.
 

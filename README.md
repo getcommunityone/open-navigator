@@ -23,6 +23,19 @@ the site is a made-up number: when data is missing, it says so.
 **Live:** [communityone.com](https://www.communityone.com) · [docs](https://www.communityone.com/docs) ·
 [API](https://www.communityone.com/api) · MIT License
 
+## Sponsors
+
+**Gold** ★ [VidNavigator](https://vidnavigator.com) ([GitHub](https://github.com/vidnavigator/vidnavigator-python)) gives us video transcription and extraction credits (enterprise account).
+
+These organizations already give us software or a nonprofit discount:
+
+- [Anthropic Claude for Nonprofits](https://claude.com/solutions/nonprofits) — Claude AI access
+- [Google Workspace for Nonprofits](https://www.google.com/nonprofits/) — email, Drive and Docs
+- [Adobe Express for Nonprofits](https://www.adobe.com/express/business/nonprofits) — graphics and outreach material
+- [Atlassian community license](https://www.atlassian.com/software/views/community-license-request) — Jira
+- [Microsoft Azure for Nonprofits](https://www.microsoft.com/en-us/nonprofits/azure) — cloud credit
+- [TechSoup: Intuit QuickBooks](https://www.techsoup.org/intuit) — bookkeeping discount
+
 <a href="web_docs/docs/pitch/full-text-and-notes.md"><img src="web_docs/static/img/deck-cover.png" alt="Local decisions shape daily life. Most people never see them." width="480"></a>
 
 | For | Go to |

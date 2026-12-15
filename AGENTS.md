@@ -114,6 +114,7 @@ Lifecycle: [Development docs hygiene](web_docs/docs/development/development-docs
   - a PR that starts a run on limited or paid compute (GPU / Colab, WhisperX diarization, paid LLM endpoints);
   - one that publishes outside this repo (Hugging Face, production deploy, the public docs site beyond a normal merge);
   - one that deletes data, warehouse tables or branches, or changes these agent rules;
+  - one whose Terraform plan creates, changes, replaces or destroys a cloud resource (see Cloud infrastructure);
   - one the owner has said to hold.
 
   Before merging, check open PRs and recent commits on `main` for the same work. If another session already did it,
@@ -287,6 +288,27 @@ code. The six principles and where each applies: [Context engineering](web_docs/
 - **Say how current it is.** A table a model or the site reads has a freshness target and a last-updated date.
 - **Version and test it.** Prompts, output schemas and tool definitions live in git with a version that changes when
   they do, and are checked against known answers, not by asking another model whether the result looks right.
+
+## Cloud infrastructure: only the owner changes it
+
+On 2026-12-14 an agent applied a saved Terraform plan that replaced 15 Azure resources (#3613, #3627). The owner had
+not seen the plan. Nothing of value was lost, but the same path could have deleted the Databricks workspace. So:
+
+- **Agents never apply.** No `terraform apply` or `destroy`, no `-replace`, no `state rm`, `state mv` or `import`, no
+  `make deploy-all`, `deploy-infra` or `deploy-bundles`, and no `databricks bundle deploy` to prod. The owner runs
+  these.
+- **Agents never delete a cloud resource** by any route: Azure (`az ... delete`, `purge`, `az rest` writes, portal),
+  Databricks (workspaces, jobs, clusters, catalogs, bundles), Hugging Face (Spaces, datasets, repos) or Neon (projects,
+  branches). Ask the owner, and say what it holds and how to get it back.
+- **Plan, then explain.** An agent may run `terraform plan`, `show`, `validate`, `fmt` and `output`. Before the owner
+  applies, the agent lists every resource the plan creates, changes, replaces or destroys, in plain words, and says
+  what each replace or destroy loses (data, a verified domain, DNS values, secrets). "Replace" means delete and create:
+  say so.
+- **`prevent_destroy` stays.** The Databricks workspace and its resource group, and the launch services that hold data
+  or a verified domain, have `lifecycle { prevent_destroy = true }`. Never remove it to get a plan through; a plan
+  that needs it removed goes to the owner first.
+- The owner's Claude Code guard hook blocks these commands on this machine. A block is not a puzzle to work around
+  (another tool, a script, a wrapper): stop and ask.
 
 ## GPU and paid compute
 

@@ -131,7 +131,7 @@ the weekly job is #3577 and alerts are #3578. Design:
 
 | What | Issue | Why not yet |
 |---|---|---|
-| Weekly place paper email sign-up and the Monday send | #3577 | Sending is built (above). Needs the weekly job and rebuilt local editions (#3555). |
+| Weekly place paper email sign-up and the Monday send | #3577 | Design: [Weekly email and alerts](weekly-email-and-alerts-design.md). Sending is built (above). Needs the weekly job and rebuilt local editions (#3555). |
 | Topic and place alerts on this model | #3578 (see also #2896) | Sending is built (above). Needs alert matching. Alerts go only for confirmed agenda items, not guesses. |
 | Follow button on story pages (topic follows) | #3578 | The API accepts `topic` today. The button comes with alerts, so a topic follow does something. |
 | Limits: follows per reader, emails per week | owner decision | Listed in the audit's owner decisions. |

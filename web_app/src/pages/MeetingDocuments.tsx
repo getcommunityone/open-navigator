@@ -55,6 +55,9 @@ interface MeetingDocumentsResponse {
   meetings: MeetingDocumentGroup[]
 }
 
+import { agendaOrMinutesSummary } from './meetingDocumentsSummary'
+export { agendaOrMinutesSummary }
+
 /** Derive the 4-digit calendar year (string) from an ISO-ish date. */
 function yearOf(docDate: string): string {
   // doc_date is "YYYY-MM-DD"; the year is the leading 4 chars.
@@ -254,10 +257,10 @@ function MeetingDocumentsInner({ jurisdictionId }: { jurisdictionId: string }) {
           </div>
           {data && (
             <p className="mt-2 text-sm font-medium text-gray-500">
-              {data.meeting_count.toLocaleString()} meeting
-              {data.meeting_count === 1 ? '' : 's'} ·{' '}
-              {data.document_count.toLocaleString()} document
-              {data.document_count === 1 ? '' : 's'}
+              {/* meeting_count counts only meetings with scraped documents, not recordings.
+                  Use document_count with honest wording so residents with recordings
+                  don't see "0 meetings" (#3558). */}
+              {agendaOrMinutesSummary(data.document_count)}
             </p>
           )}
         </div>
