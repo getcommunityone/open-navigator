@@ -12,11 +12,11 @@ from __future__ import annotations
 
 from typing import Any
 
-from navigator_mcp.actions import directions_url
+from navigator_mcp.actions import directions_url, trip_plan
 from navigator_mcp.api import APIError
 from navigator_mcp.scripts import know_before_you_go
 
-FIND_HELP_VERSION = "1.0.0"
+FIND_HELP_VERSION = "1.1.0"
 
 # need -> the service tag in homeless_resource.service_tags
 NEED_TAGS: dict[str, str] = {
@@ -95,6 +95,12 @@ def _item(row: dict[str, Any]) -> dict[str, Any]:
         "directions_url": None if withheld else directions_url(
             row.get("name"), row.get("address"), row.get("city"), row.get("state_code"),
             row.get("latitude"), row.get("longitude"),
+        ),
+        # #2565: "Plan your trip": a link per travel mode, and the place's own phone to ask about parking. Never for a
+        # withheld (domestic violence) location.
+        "trip": None if withheld else trip_plan(
+            row.get("name"), row.get("address"), row.get("city"), row.get("state_code"),
+            row.get("latitude"), row.get("longitude"), office_phone=row.get("phone"), kind="service",
         ),
         "city": row.get("city"),
         "state_code": row.get("state_code"),
@@ -175,7 +181,7 @@ def find_help(
 
 # --- local_issue (#2294, step 2) -------------------------------------------------------------------------------------
 
-LOCAL_ISSUE_VERSION = "1.0.0"
+LOCAL_ISSUE_VERSION = "1.1.0"
 # The active curated topics (dbt_project/seeds/topic_activation.csv). A test keeps this list in step with the seed.
 ACTIVE_TOPICS: tuple[str, ...] = (
     "data-centers",
@@ -309,6 +315,10 @@ def local_issue(ctx, place: str, topic: str, limit: int = 5) -> dict[str, Any]:
     for m in out["next"]["items"]:  # #2522: directions to the meeting place, when the source gives one
         m["directions_url"] = directions_url(m.get("body"), m.get("location"), m.get("government") or where.name,
                                              where.state_code)
+        # #2565: "Plan your trip" beside the old link. The upcoming record carries no parking sentence, office phone
+        # or online sign-up flag yet, so parking is left out and the arrival note shows.
+        m["trip"] = trip_plan(m.get("body"), m.get("location"), m.get("government") or where.name, where.state_code,
+                              kind="meeting" if (m.get("kind") or "meeting") == "meeting" else "service")
     out["groups"] = _section(lambda: get(f"/api/topics/{slug}/local-groups", scope), _groups)
     out["who_decides"] = _section(
         lambda: get("/api/officials/contacts", {**scope, "limit": limit}) if where.state_code else {}, _officials
