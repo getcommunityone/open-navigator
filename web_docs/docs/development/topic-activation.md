@@ -66,6 +66,9 @@ arena), "concert" (it also matches "concerted effort" and "in concert with"), "p
 held), and "library board" and "arts commission" (lists of appointments). With an almost identical list (it still had
 "public library"), 862 of the 5,201 counted.
 
+The Entertainment **topic** is the one button readers see. The Entertainment **group** (Topic groups, below) lists the
+separate topics it draws its phrases from, and those stay inactive.
+
 Entertainment has no readings yet, so its map shows where it came up, not who was for or against, until a paid read is
 approved. The ranking that picks which meetings to read first (`llm.claude.side_vote_score`) is fitted on past readings,
 so it leaves entertainment out until there are some.
