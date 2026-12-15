@@ -969,15 +969,16 @@ def parse_clock(value: str) -> int | None:
     return hours * 3600 + int(m.group(2)) * 60 + int(m.group(3))
 
 
-def slice_time_base(times: list[int], slice_start: int, slice_len: int) -> int:
+def slice_time_base(times: list[int], slice_start: int, slice_len: int, margin: int = 60) -> int:
     """The offset to add to a slice's written times: ``slice_start`` if Gemini wrote clip times, 0 if video times.
 
     Asked for clip times, gemini-3.1-flash-lite writes video times for every slice after the first (Athens, 12-10:
     slice 2 starts at 34:41, slice 3 at 60:00). The two readings don't overlap after the first slice, so the slice is
-    read the way most of its times fit: inside [start, start + length] means video time."""
+    read the way most of its times fit: inside [start, start + length] means video time. A short dropout retry
+    (#3257) near the start of the meeting passes ``margin=0``: its two readings can overlap, and the tighter window
+    still tells them apart by which one puts more times inside the slice (a tie reads as clip times)."""
     if slice_start <= 0 or not times:
         return slice_start
-    margin = 60
     as_video = sum(
         1
         for t in times
@@ -988,7 +989,7 @@ def slice_time_base(times: list[int], slice_start: int, slice_len: int) -> int:
 
 
 def absolute_lines(
-    text: str, slice_start: int, *, slice_no: int, slice_len: int = 1800
+    text: str, slice_start: int, *, slice_no: int, slice_len: int = 1800, margin: int = 60
 ) -> list[str]:
     """Rewrite a slice's 'MM:SS | S1 | role | name | text' lines with absolute seconds and slice-local speaker labels.
 
@@ -1003,7 +1004,7 @@ def absolute_lines(
         written = parse_clock(parts[0])
         if written is not None:
             rows.append((written, parts))
-    base = slice_time_base([w for w, _ in rows], slice_start, slice_len)
+    base = slice_time_base([w for w, _ in rows], slice_start, slice_len, margin)
     return [
         f"{base + w} | s{slice_no}:{p[1]} | {p[2]} | {p[3]} | {p[4]}" for w, p in rows
     ]
@@ -1234,6 +1235,16 @@ def find_dropouts(
     ]
 
 
+_NON_SPEECH = re.compile(r"^\W*(\[[^\]]*\]|\([^)]*\)|♪+)\W*$")
+
+
+def _is_speech(text: str) -> bool:
+    """A cue with words: ``[Music]``, ``(applause)`` or ``♪`` alone is not speech, so a recess with music isn't a
+    dropout."""
+    t = text.strip()
+    return bool(t) and not _NON_SPEECH.match(t)
+
+
 def reference_intervals(segments: Iterable[dict[str, Any]]) -> list[tuple[float, float]]:
     """Speech intervals from transcript segments (``start``, optional ``end`` or ``duration``, ``text``).
 
@@ -1241,7 +1252,7 @@ def reference_intervals(segments: Iterable[dict[str, Any]]) -> list[tuple[float,
     rows = sorted(
         (float(c["start"]), c)
         for c in segments
-        if isinstance(c, dict) and c.get("start") is not None and str(c.get("text") or "").strip()
+        if isinstance(c, dict) and c.get("start") is not None and _is_speech(str(c.get("text") or ""))
     )
     out = []
     for i, (start, c) in enumerate(rows):
@@ -1298,6 +1309,19 @@ def sort_lines(lines: Sequence[str]) -> list[str]:
         return int(head) if head.isdigit() else 0
 
     return sorted(lines, key=at)
+
+
+def dropout_lines(text: str, start: int, end: int, retry_no: int, stretch: tuple[int, int]) -> list[str]:
+    """A dropout retry's turns, in video seconds, kept only inside the stretch itself: the padding overlaps turns the
+    main slice already has."""
+    a, b = stretch
+    got = absolute_lines(
+        text, start, slice_no=DROPOUT_SLICE_NO + retry_no + 1, slice_len=end - start, margin=0
+    )
+    return [ln for ln in got if a <= int(ln.split("|", 1)[0]) < b]
+
+
+_DROPOUT_TAG = re.compile(r"-dropout(\d{5})to(\d{5})-raw\.json$")
 
 
 def slice_tag(start: int, end: int, dropout: bool = False) -> str:
@@ -1431,6 +1455,7 @@ def _transcribe(ns: argparse.Namespace, media: dict[str, Any]) -> int:
     if reference is None and not getattr(ns, "no_dropout_check", False):
         reference = dropout_reference(ns.video_id)
     dropouts_found: list[tuple[int, int]] = []
+    check = {"ran": False}
 
     def windows() -> Iterator[tuple[int, int, int | None]]:
         """The main slices, then (only once every one of them is read) one retry per dropout (#3257)."""
@@ -1438,6 +1463,7 @@ def _transcribe(ns: argparse.Namespace, media: dict[str, Any]) -> int:
             yield s, min(s + slice_len, seconds), None
         if not reference:
             return
+        check["ran"] = True
         starts, ends = turn_spans(lines)
         dropouts_found.extend(find_dropouts(starts, reference, turn_ends=ends))
         for i, (a, b) in enumerate(dropouts_found):
@@ -1722,14 +1748,7 @@ def _transcribe(ns: argparse.Namespace, media: dict[str, Any]) -> int:
                 )
             )
         else:
-            # only the turns inside the stretch: the padding overlaps turns the main slice already has
-            a, b = dropouts_found[retry_no]
-            got = absolute_lines(
-                text, start, slice_no=DROPOUT_SLICE_NO + retry_no + 1, slice_len=end - start
-            )
-            lines.extend(
-                ln for ln in got if a <= int(ln.split("|", 1)[0]) < b
-            )
+            lines.extend(dropout_lines(text, start, end, retry_no, dropouts_found[retry_no]))
         if over_worst_at is not None:
             if end < seconds:
                 stopped_at = end
@@ -1737,6 +1756,13 @@ def _transcribe(ns: argparse.Namespace, media: dict[str, Any]) -> int:
     cost = round(run_list, 4)  # list price; ``billed_usd`` below is what the key tier bills
     billed = round(run_cost, 4)
     lines = sort_lines(lines)
+    dropout_check = "skipped: no reference transcript" if not reference else "ran"
+    if reference and not check["ran"]:
+        # the run stopped on its last main slice (the cap, a refused slice past the video's end, a slice over its
+        # worst case): measure what is missing anyway, with no retry, so nothing passes unchecked
+        starts, ends = turn_spans(lines)
+        dropouts_found.extend(find_dropouts(starts, reference, turn_ends=ends))
+        dropout_check = "ran without retries: the run stopped before they could be sent"
     dropouts_left: list[tuple[int, int]] = []
     if dropouts_found:
         starts, ends = turn_spans(lines)
@@ -1790,7 +1816,7 @@ def _transcribe(ns: argparse.Namespace, media: dict[str, Any]) -> int:
         "complete": stopped_at is None and not dropouts_left,
         "stopped_at_cap_before_second": stopped_at,
         # the dropout check (#3257): stretches with reference speech and no Pass 1 turn, and those a retry filled
-        "dropout_check": "skipped: no reference transcript" if not reference else "ran",
+        "dropout_check": dropout_check,
         "dropouts_found": [list(d) for d in dropouts_found],
         "dropouts_filled": [list(d) for d in dropouts_filled],
         "dropouts_left": [list(d) for d in dropouts_left],
@@ -1838,6 +1864,24 @@ def run_restitch(ns: argparse.Namespace) -> int:
         return 2
     slice_len = int(ns.slice_minutes * 60)
     lines: list[str] = []
+    retries = sorted(out_dir.glob(f"transcribe-{ns.stamp}-dropout*-raw.json"))
+    found: list[list[int]] = []
+    if retries:
+        try:
+            found = json.loads((out_dir / f"transcribe-{ns.stamp}.json").read_text()).get("dropouts_found") or []
+        except (OSError, ValueError):
+            logger.warning("No run report for {}: its {} dropout retries are left out", ns.stamp, len(retries))
+    for raw_path in retries:
+        m = _DROPOUT_TAG.search(raw_path.name)
+        if not m:
+            continue
+        start, end = int(m.group(1)), int(m.group(2))
+        match = [i for i, (a, b) in enumerate(found) if start <= a and b <= end]
+        if not match:
+            continue
+        i = match[0]
+        text = _find_text(json.loads(raw_path.read_text()))
+        lines.extend(dropout_lines(text, start, end, i, (found[i][0], found[i][1])))
     for raw_path in raws:
         start = int(raw_path.name.split("-")[-2])
         text = _find_text(json.loads(raw_path.read_text()))
@@ -1851,6 +1895,7 @@ def run_restitch(ns: argparse.Namespace) -> int:
             part[0].split(" | ")[0] if part else "-",
         )
         lines.extend(part)
+    lines = sort_lines(lines)
     path = out_dir / f"transcribe-{ns.stamp}.txt"
     path.write_text("\n".join(lines))
     print(

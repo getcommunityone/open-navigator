@@ -391,7 +391,7 @@ run against a reference transcript.
 
 - **Reference.** The timed segments of the meeting's longest transcript in `gold.event_documents`: the YouTube captions,
   or OpenPublica's own transcript for an `openpublica:` meeting (`audio_extract.dropout_reference`). A segment with no end
-  counts as speech until the next one starts, at most 10 s. With no reference (or no warehouse), the check is skipped and
+  counts as speech until the next one starts, at most 10 s; a cue that is only `[Music]`, `(applause)` or `♪` is not speech. With no reference (or no warehouse), the check is skipped and
   the run report says `"dropout_check": "skipped: no reference transcript"`. `--no-dropout-check` skips it on purpose.
 - **What counts as a dropout.** `find_dropouts(turn_seconds, reference, min_gap_s=60)`: reference speech is joined across
   pauses of up to 15 s, each Pass 1 turn is taken out of it (a turn covers at least 5 s, and as long as its words take at
@@ -403,8 +403,11 @@ run against a reference transcript.
   slice, and a rerun reuses a saved retry reply.
 - **Report.** The run report (`transcribe-*.json`) has `dropouts_found`, `dropouts_filled` and `dropouts_left` (each a list
   of `[start, end]` seconds). A stretch still empty after its one retry keeps `complete` false and is never passed
-  silently; a batch progress row carries `complete` and `dropouts_left`. The Batch API path (`llm.gemini.audio_batch`)
-  and `restitch` don't run the check yet.
+  silently; a batch progress row carries `complete` and `dropouts_left`. A run that stops on its last main slice (the
+  cap, a refused slice past the video's end) still measures its dropouts, with no retry
+  (`"dropout_check": "ran without retries: ..."`), so they land in `dropouts_left`. `restitch` keeps the filled stretches
+  (it reads the retry replies and the run report). The Batch API path (`llm.gemini.audio_batch`) doesn't run the check
+  yet.
 
 ## Failures and cost by key tier in the Gemini meeting read (#3412)
 

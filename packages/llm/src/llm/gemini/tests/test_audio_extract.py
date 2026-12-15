@@ -920,3 +920,47 @@ def test_a_retry_reply_is_never_reused_as_a_main_slice(tmp_path):
     )
     assert ae.saved_slice(tmp_path, 1800) is None
     assert ae.saved_slice(tmp_path, ae.slice_tag(1790, 1800, True)) is not None
+
+
+def test_a_run_stopped_on_its_last_main_slice_still_measures_the_dropouts(tmp_path, monkeypatch):
+    fake = DropoutGemini()
+    fake.out = None  # each slice writes to its output cap, so the cap stops before the second one
+    _fake_env(monkeypatch, tmp_path, fake)
+    worst = ae.slice_worst_usd(1800, ae.slice_max_output_tokens(1800))
+    ns = _transcribe_ns(60, 1.5 * worst)
+    ns.dropout_reference = _speech(0, 3600)
+    assert ae.run_transcribe(ns) == 4 and len(fake.posts) == 1
+    r = ns.result
+    assert r["dropout_check"].startswith("ran without retries")
+    assert r["dropouts_found"] and r["dropouts_left"] and r["complete"] is False
+
+
+def test_a_retry_near_the_start_reads_its_times_the_right_way():
+    # a stretch at 45-145 s: video times 50..140 and clip times 5..95 overlap under the 60 s margin
+    video = "\n".join(f"{t // 60:02d}:{t % 60:02d} | S1 | public | - | w" for t in range(50, 141, 10))
+    clip = "\n".join(f"{t // 60:02d}:{t % 60:02d} | S1 | public | - | w" for t in range(5, 96, 10))
+    as_video = [int(ln.split("|")[0]) for ln in ae.dropout_lines(video, 45, 145, 0, (45, 145))]
+    as_clip = [int(ln.split("|")[0]) for ln in ae.dropout_lines(clip, 45, 145, 0, (45, 145))]
+    assert as_video == list(range(50, 141, 10))
+    assert as_clip == list(range(50, 141, 10))
+
+
+def test_music_cues_are_not_speech():
+    segs = [{"start": 0, "text": "[Music]"}, {"start": 5, "text": "(applause)"}, {"start": 9, "text": "♪♪"},
+            {"start": 12, "text": "Call to order."}]
+    assert ae.reference_intervals(segs) == [(12.0, 22.0)]
+
+
+def test_restitch_keeps_the_filled_stretches(tmp_path, monkeypatch):
+    import argparse
+
+    fake = DropoutGemini(fill=True)
+    _fake_env(monkeypatch, tmp_path, fake)
+    ns = _transcribe_ns(20, 10)
+    ns.dropout_reference = _speech(0, 1200)
+    assert ae.run_transcribe(ns) == 0
+    first = Path(ns.result["file"]).read_text()
+    stamp = Path(ns.result["file"]).stem[len("transcribe-"):]
+    Path(ns.result["file"]).unlink()
+    assert ae.run_restitch(argparse.Namespace(video_id="v1", stamp=stamp, slice_minutes=30)) == 0
+    assert Path(ns.result["file"]).read_text() == first
