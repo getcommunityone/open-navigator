@@ -95,12 +95,12 @@ models:
     - not_null
   - name: events_count
     data_type: integer
-    description: Number of meetings/events in the geography.
+    description: Number of recorded meetings with a transcript (from event_documents where document_type = 'transcript', #3404).
     tests:
     - not_null
   - name: bills_count
     data_type: integer
-    description: Number of legislative bills (populated at national/state level; 0 at county/city).
+    description: Number of OpenStates legislative bills (from gold.bills, #3404; populated at national/state level, 0 at county/city).
     tests:
     - not_null
   - name: persons_count
@@ -147,6 +147,25 @@ models:
     data_type: jsonb
     description: JSONB array of trending causes for the geography (last-90-day decisions). NULL at county
       level.
+  - name: legislation_by_type
+    data_type: jsonb
+    description: JSONB object mapping legislative_item kind (state_bill, state_resolution, ballot_measure,
+      local_ordinance, local_resolution) to integer count (#3404). Kinds with 0 rows are omitted.
+    tests:
+    - not_null
+  - name: organizations_by_type
+    data_type: jsonb
+    description: JSONB object mapping mdm_organization org_type (seen in 2024 or later) to integer count
+      (#3404). Kinds with 0 rows are omitted.
+    tests:
+    - not_null
+  - name: events_by_kind
+    data_type: jsonb
+    description: JSONB object mapping event kind (meetings_with_transcript, meetings_read_in_full,
+      votes_recorded, organization_events, public_venue_events) to integer count (#3404). Kinds with 0
+      rows are omitted.
+    tests:
+    - not_null
   - name: last_updated
     data_type: timestamptz
     description: Build timestamp for this row.
