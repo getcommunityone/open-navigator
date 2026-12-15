@@ -4,7 +4,7 @@ models:
   - name: data_center_decision
     description: >
       One row per decision a local meeting took on a data center item (#933): contested
-      decisions from event_decision (headline or statement says a data center word) and
+      decisions from event_decision (headline names a data center action) and
       uncontested items from event_uncontested_item (headline says one). votes_for and
       votes_against come only from a contested decision's tally when both sides are whole
       numbers; an uncontested item's vote is text as said, in vote_text.
@@ -209,4 +209,69 @@ unit_tests:
       rows:
         - {data_center_decision_id: d-meeting, event_meeting_id: 50, video_id: goodvid, votes_for: 4, votes_against: 1, source: youtube}
 
-
+  - name: dc_decision_counts_actions_only
+    model: data_center_decision
+    given:
+      - input: ref('int_preferred_event_analysis')
+        format: sql
+        rows: |
+          select 9000::integer as analysis_id
+      - input: ref('int_event_meeting_key')
+        format: sql
+        rows: |
+          select 9000::integer as analysis_source_id, 'goodvid'::text as video_id, 50::integer as event_meeting_id
+      - input: ref('event_meeting')
+        format: sql
+        rows: |
+          select 50::integer as event_meeting_id, 'goodvid'::text as video_id,
+                 '2026-06-01'::text as meeting_date, '2026-06-01'::text as event_date,
+                 'Mobile'::text as jurisdiction_name, 'AL'::text as state_code,
+                 'Alabama'::text as state, '2026-06-02 00:00:00'::timestamp as extracted_at
+          union all
+          select 9000, 'wrongvid', '2026-06-01', '2026-06-01', 'Mobile', 'AL', 'Alabama',
+                 '2026-06-02 00:00:00'::timestamp
+      - input: ref('event_decision')
+        format: sql
+        rows: |
+          select id as event_decision_id, 50 as analysis_id, id as decision_id, headline, decision_statement, outcome,
+                 null::jsonb as vote_tally, '2026-06-02'::timestamp as extracted_at
+          from (values
+            ('d1', 'Candidate Rose on Representing', 'Data center proposal', 'Approved'),
+            ('d2', 'Water Commission Advocates', 'Data centers use water', 'Approved'),
+            ('d3', 'Public Comment: Data Centers and Taxes', null, 'Noted'),
+            ('d4', 'Data center policy', null, 'Discussion'),
+            ('d5', 'Data center zoning', null, 'Public Comment'),
+            ('d6', 'Data center rezoning', null, 'Approved'),
+            ('d7', 'Data center ordinance', null, 'Rejected'),
+            ('d8', 'Amend data center ordinance on consent agenda', null, 'Passed'),
+            ('d9', 'Approve contract with developer to build data center', null, 'Approved'),
+            ('d10', 'Public comment rules for data centers', null, 'Adopted'),
+            ('d11', 'Public Comment: Data Centers and Taxes', null, null),
+            ('d12', 'Purchase land for facility with Acme Data Center', null, 'Approved')
+          ) as d(id, headline, decision_statement, outcome)
+      - input: ref('event_uncontested_item')
+        format: sql
+        rows: |
+          select id as event_uncontested_item_id, 50 as event_meeting_id, id as item_id,
+                 headline, outcome, null::text as vote
+          from (values
+            ('u1', 'Procure Off-site Data Backup System from Cspire Data Center', 'Approved'),
+            ('u2', 'Agenda order changed: data center and accessory structure items swapped', 'Approved'),
+            ('u3', 'Hyperscale moratorium', 'Adopted')
+          ) as u(id, headline, outcome)
+      - input: ref('int_data_center_openpublica__vote')
+        format: sql
+        rows: |
+          select null::text as openpublica_meeting_vote_id, null::text as meeting_id, null::text as meeting_key,
+                 null::text as item_label, null::text as outcome, null::integer as votes_for,
+                 null::integer as votes_against, null::date as meeting_date, null::text as jurisdiction_name,
+                 null::text as state_code, null::text as video_url where false
+    expect:
+      rows:
+        - {data_center_decision_id: d6}
+        - {data_center_decision_id: d7}
+        - {data_center_decision_id: d8}
+        - {data_center_decision_id: d9}
+        - {data_center_decision_id: d10}
+        - {data_center_decision_id: d12}
+        - {data_center_decision_id: u3}
