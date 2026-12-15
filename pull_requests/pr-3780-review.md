@@ -5,7 +5,7 @@ title: "docs(readme): refresh the coverage figures and add Microsoft 365 to the 
 author: jcbowyer
 reviewed_at: 2026-12-15
 reviewer: github-actions
-head_sha: f2c8ebbd11a59162ea471c3c076cbda02f413597
+head_sha: 70c76e500b9b45ce112ee04339928e7eb44f70fa
 verdict: approve
 ---
 
@@ -19,11 +19,12 @@ Automated review (#648) for PR #3780 on `docs/3779-readme-stats-sponsors`. Heuri
 ## Scope of Change
 
 - `README.md`
+- `pull_requests/pr-3780-review.md`
 - `web_docs/docs/development/sponsors.md`
 
 ## CI Status
 
-See the PR checks on `f2c8ebbd11a5`.
+See the PR checks on `70c76e500b9b`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
