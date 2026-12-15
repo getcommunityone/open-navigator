@@ -7,9 +7,9 @@ from dataclasses import dataclass
 import httpx
 from loguru import logger
 
-from core_lib.text.message import OutgoingText
-from core_lib.text.settings import TextSettings
-from core_lib.text.transports import Transport, get_transport
+from core_lib.sms.message import OutgoingText
+from core_lib.sms.settings import TextSettings
+from core_lib.sms.transports import Transport, get_transport
 
 
 @dataclass(frozen=True)

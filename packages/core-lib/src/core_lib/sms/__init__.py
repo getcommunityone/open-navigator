@@ -7,17 +7,17 @@ Design: ``web_docs/docs/development/weekly-email-and-alerts-design.md`` ("Texts"
 message body.
 """
 
-from core_lib.text.message import (
+from core_lib.sms.message import (
     MAX_SEGMENTS,
     OutgoingText,
     TextRefused,
     is_e164,
     segment_count,
 )
-from core_lib.text.sender import SendResult, send
-from core_lib.text.settings import TextConfigError, TextSettings
-from core_lib.text.signature import compute_signature, is_valid_signature
-from core_lib.text.transports import (
+from core_lib.sms.sender import SendResult, send
+from core_lib.sms.settings import TextConfigError, TextSettings
+from core_lib.sms.signature import compute_signature, is_valid_signature
+from core_lib.sms.transports import (
     ConsoleTransport,
     FakeTransport,
     Transport,

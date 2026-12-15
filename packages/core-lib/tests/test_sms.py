@@ -7,9 +7,7 @@ from __future__ import annotations
 
 import httpx
 import pytest
-from loguru import logger
-
-from core_lib.text import (
+from core_lib.sms import (
     ConsoleTransport,
     FakeTransport,
     OutgoingText,
@@ -24,6 +22,7 @@ from core_lib.text import (
     segment_count,
     send,
 )
+from loguru import logger
 
 PHONE = "+12055550123"
 BODY = "Tuscaloosa City Council meets Tue 6pm: rezoning on the agenda. https://site.example.test/m/1 Reply STOP to stop."

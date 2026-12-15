@@ -6,7 +6,7 @@ values live in Key Vault; nothing secret has a default here.
 * ``TEXT_TRANSPORT``: ``console`` (default: logs, sends nothing), ``fake`` (in memory, for tests) or ``twilio``.
 * ``TWILIO_ACCOUNT_SID``: the account the messages are sent under (``AC…``).
 * ``TWILIO_API_KEY_SID`` / ``TWILIO_API_KEY_SECRET``: a Twilio API key; the REST calls authenticate with it.
-* ``TWILIO_AUTH_TOKEN``: only checks the signature on incoming requests (``core_lib.text.signature``).
+* ``TWILIO_AUTH_TOKEN``: only checks the signature on incoming requests (``core_lib.sms.signature``).
 * ``TWILIO_MESSAGING_SERVICE_SID``: the Messaging Service (``MG…``) that holds the registered sender number.
 * ``TEXT_MONTHLY_LIMIT``: the most texts the alert job may send in a calendar month. Unset means the job sends none.
 """

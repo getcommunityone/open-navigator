@@ -11,8 +11,8 @@ from typing import Protocol
 import httpx
 from loguru import logger
 
-from core_lib.text.message import OutgoingText
-from core_lib.text.settings import TextConfigError, TextSettings
+from core_lib.sms.message import OutgoingText
+from core_lib.sms.settings import TextConfigError, TextSettings
 
 TWILIO_API = "https://api.twilio.com/2010-04-01"
 
