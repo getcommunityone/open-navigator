@@ -15,6 +15,7 @@ from scrapers.discovery.channel_government_mismatch import (
 from scrapers.youtube.pattern_match_gate import (
     has_meeting_signal,
     is_pattern_match_discovery,
+    looks_like_creator_gaming_videos,
     passes_pattern_match_gate,
 )
 
@@ -223,6 +224,11 @@ def rejection_reason_for_channel(
     if title in _JUNK_CHANNEL_TITLES and conf < min_confidence:
         return "junk_channel_title"
 
+    if looks_like_creator_gaming_videos(
+        row.get("sample_video_titles") or row.get("video_titles")
+    ):
+        return "creator_gaming_videos"
+
     if _names_other_government_without_proof(
         row,
         jurisdiction_type=jurisdiction_type,
@@ -321,6 +327,11 @@ def qualifies_for_bronze_jurisdiction_youtube(
         return False
 
     if title in _JUNK_CHANNEL_TITLES and not backlink and conf < 0.7:
+        return False
+
+    if looks_like_creator_gaming_videos(
+        row.get("sample_video_titles") or row.get("video_titles")
+    ):
         return False
 
     if _names_other_government_without_proof(
