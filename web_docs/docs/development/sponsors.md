@@ -26,13 +26,14 @@ The root README (`## Sponsors`) and this page name the same organizations ([#361
 | Organization | Tier | Gives | URL |
 | --- | --- | --- | --- |
 | VidNavigator | Gold | Video transcription and extraction credits (enterprise account) | [vidnavigator.com](https://vidnavigator.com) · [GitHub](https://github.com/vidnavigator/vidnavigator-python) |
+| Anthropic | In-kind | Claude for Nonprofits: Claude AI access (#3620) | [claude.com/solutions/nonprofits](https://claude.com/solutions/nonprofits) |
 | Google | In-kind | Google Workspace for Nonprofits: email, Drive and Docs (#2860) | [google.com/nonprofits](https://www.google.com/nonprofits/) |
 | Adobe | In-kind | Adobe Express for Nonprofits: graphics and outreach material (#2861) | [Adobe Express for Nonprofits](https://www.adobe.com/express/business/nonprofits) |
 | Atlassian | In-kind | Jira, on a community license (#2862) | [Atlassian community license](https://www.atlassian.com/software/views/community-license-request) |
 | Microsoft | In-kind | Azure for Nonprofits: cloud credit (#2863) | [Azure for Nonprofits](https://www.microsoft.com/en-us/nonprofits/azure) |
 | Intuit (through TechSoup) | In-kind | QuickBooks bookkeeping discount (#2864) | [TechSoup: Intuit QuickBooks](https://www.techsoup.org/intuit) |
 
-The owner reported each in-kind grant as approved on 2026-12-09 (`request: granted`). Esri's Nonprofit Program (#2859) is still drafted, so it is not listed.
+The owner reported the original in-kind grants as approved on 2026-12-09 (`request: granted`), and Anthropic's Claude for Nonprofits as approved on 2026-12-14. Esri's Nonprofit Program (#2859) is still drafted, so it is not listed.
 
 ## Add a sponsor
 
