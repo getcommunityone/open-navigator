@@ -5,16 +5,86 @@ title: "fix(scrapers): channel discovery skips a spent YouTube quota, dead hosts
 author: jcbowyer
 reviewed_at: 2026-12-15
 reviewer: agent review (Claude Opus 5.5, did not write the code); replaces the automated github-actions scan
-head_sha: 10f3c2fb98a9bdc1d4bd208df11e115973c9ee69
+head_sha: 471945e4b723da095b8b2a6bd0b2cec97d6405ca
 re_reviewed_at: 2026-12-15
-verdict: request-changes
+verdict: approve-with-nits
 ---
 
 # PR Review: fix(scrapers): channel discovery skips a spent YouTube quota, dead hosts and search engines (#3689)
 
+## Third review, 2026-12-15: commit 471945e4b
+
+**Verdict: approve-with-nits.** R1 and R2 are fixed, with nothing else broken. R3 stays open as a follow-up: it records
+nothing false, but it makes a restarted Discover run repeat work that `origin/main` skips, so track it before the next
+long run. Reviewed: `7419c623e..471945e4b` and the code it could affect.
+
+### R1: fixed
+Reproduced with the real error body (HTTP 429, `rateLimitExceeded`, "Search Queries per day"), both keys refused, 50
+places with two searches each:
+- 2 search calls in all, one per key, with no wait. All 100 searches count as skipped.
+- `channels.list` still answers on key 0. `youtube_api_key()` returns that key in this process and in a separate one.
+- No shared state file is written.
+- The same running instance searches again after the reset time.
+- A 429 without "per day", or with a body that isn't JSON, waits 5 s once per key, then rests that key for at least a
+  minute, for searches only.
+
+The search set-aside lives in the pool object, so each state's run spends one refused search per key to learn it again.
+That is cheap.
+
+### R2: fixed
+| Case | Result |
+|---|---|
+| Only caller cancelled | The check finishes and the slot clears. A caller joining meanwhile gets the result |
+| All five callers cancelled | One check ran. The next dead host returned at once |
+| First of three cancelled | The other two finished on one shared check |
+| `asyncio.run` ends mid-check | It waits for the check's thread (1.5 s for a 1.5 s check). The next loop works |
+| `loop.close()` with no cleanup | Python warns about pending tasks. The old slot is ignored and the next loop works |
+
+### Why the new tests fail on the old code
+Run against `7419c623e` in a separate copy: 4 failed, 36 passed.
+
+| Test | Old failure | Right reason? |
+|---|---|---|
+| `test_search_per_day_429_leaves_the_key_usable_for_other_calls` | Stops at the "no wait, no retry" assertion (it waited 5 s) | Partly. It never reaches the assertions that matter, so I checked those on the old code: `channels.list` returned nothing, the shared key was `None` and the state file was written. Each would have failed |
+| `test_search_allowance_is_per_key` | Calls were k0, k0, k2, k2: the needless retry | Partly, for the same reason |
+| `test_retry_after_longer_than_the_cap_goes_to_the_next_key` | Retried k0 after the capped wait | Yes |
+| `test_cancelling_the_first_caller_does_not_hang_later_dead_hosts` | `TimeoutError`, with the second caller stuck on the shared future | Yes, this is the R2 hang |
+
+### 🟡 Should fix (follow-up, not blocking)
+
+**R3. A restarted Discover run repeats places it already tried.**
+`packages/scrapers/src/scrapers/youtube/load_missing_county_channels.py:597-603`, selection at `:174-183`.
+- *Better than `origin/main`:* a place whose search was refused is no longer recorded as "checked, no channel" for 60
+  days.
+- *Worse than `origin/main`:* those stamps are also what lets a restart pick up where the last run stopped. The launches
+  of 13 and 15 December both found 0 places left in Alabama, Alaska, Arizona and Arkansas. With this PR, most places
+  without a channel stay unstamped once searches run out, so a restart begins again at the first state and fetches those
+  town sites again. There have been at least 15 Discover launches since 29 November, and auto-resume also relaunches with the same
+  state list. A run that keeps restarting may not reach the later states.
+- A run that isn't interrupted is not affected, and the stall check reads the log, not the stamps, so it won't kill a
+  run for this.
+- Until it is fixed, relaunch with only the remaining states. I found no open issue for it. `AGENTS.md` asks for one
+  (`action-item`), with the new column in its Contract.
+
+### 🔵 Nits
+- `youtube_channel_discovery.py:118`: the comment still says later searches are skipped "for the run".
+- `web_docs/docs/data-sources/youtube-discovery.md:552-553`: the list of where the rules live leaves out `dead_hosts`
+  and `youtube_api_keys`. "Any other 429" should say "any other search 429"; a 429 on `channels.list` is logged and
+  skipped, not retried.
+- In the per-day test, put the shared-key assertions before the wait assertion, so a regression names the real problem.
+
+### Description, docs and checks
+- The PR description matches the code, including the 40 tests and what is left out. The doc page matches apart from the
+  nit above.
+- `packages/scrapers`: 979 passed, 2 skipped. Six related root test files: 56 passed, 2 skipped.
+- `ruff check` against `origin/main`: no new findings in any changed file.
+- Scans on the new commit: clean.
+- CI on `471945e4b`: Frontend Build, Documentation Build, Backend Tests, API Types, PR conventions and CodeQL pass. Docker
+  Build was skipped (not required).
+
 ## Re-review, 2026-12-15: commit 10f3c2fb9
 
-**Verdict: request-changes.** Findings 1, 3 and 4 below are fixed. Finding 2 is fixed for searches, but the fix now
+**Verdict at that commit: request-changes** (superseded by the third review above). Findings 1, 3 and 4 below are fixed. Finding 2 is fixed for searches, but the fix now
 switches off the whole YouTube key, for every job, once its small daily search allowance is used. The new route check
 also has a hang. Both fixes are small. Reviewed: `c282bc35e..10f3c2fb9`, then the PR against `origin/main`.
 
@@ -265,5 +335,5 @@ follow-up page paths do stop. Fix: return when `_response_block` is set, and add
 
 ## Verdict
 
-**request-changes** (first review; the current verdict is in the re-review section above). Fix finding 1 before merge. Finding 2 should go in the same PR, since it decides whether the next
+**request-changes** (first review; the current verdict is in the third review at the top). Fix finding 1 before merge. Finding 2 should go in the same PR, since it decides whether the next
 Discover run finds as many channels as the last one. Findings 3 and 4 are small and touch the same lines.
