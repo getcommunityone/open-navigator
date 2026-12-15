@@ -85,6 +85,7 @@ import { useStoryScope, type StoryScopeState } from '../hooks/useStoryScope'
 import { useTopicStories } from '../hooks/useTopicStories'
 import { foldPlacePossessive, placeWithPossessive, scopePlaceName, splitCaptionAtPlace, splitTextAtPlace } from '../utils/captionPlace'
 import { MAP_STATE_PARAM } from '../utils/mapDrill'
+import FollowTargetButton from '../components/FollowTargetButton'
 
 
 /** How long a first answer stays on screen, locked, before the story moves on. */
@@ -537,6 +538,10 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
       <BasisLine text={title.basis} className="stance-title-basis">
         <CoverageLine scope={scope} />
       </BasisLine>
+      {/* #3578: follow the topic for alerts when it is on an agenda in a place the reader follows. */}
+      <div className="mt-3">
+        <FollowTargetButton targetType="topic" targetId={storyId} name={story.topic} showCount={false} compact />
+      </div>
       {/* #1330: where officials sided against the public, with a tap through to those meetings. */}
       {storyId === 'data-centers' && <PositionsSummary scope={scope} only="disagreement" />}
       {/* #1708: a state's list holds only the state's numbers; a point that fell back to the country is set apart. */}

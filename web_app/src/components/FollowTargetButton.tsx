@@ -9,6 +9,8 @@
  * - GA `subscribe` fires from `useFollow` only after the server confirms a new follow.
  * - A place (#3577): before the click the button says the follow brings the weekly email ("Follow · you'll get This
  *   week in [place] by email on Mondays"); once followed, the weekly email switch shows beside it (`emailSwitch`).
+ * - A topic (#3578): the same, for its alerts ("Follow · you'll get an email when [topic] is on an agenda in a place you
+ *   follow"); once followed, the alerts switch, and "Follow a place…" when the reader follows no place.
  */
 import { useState } from 'react'
 import { CheckIcon } from '@heroicons/react/24/solid'
@@ -16,6 +18,7 @@ import { UserPlusIcon, UserMinusIcon } from '@heroicons/react/24/outline'
 import { useAuth } from '../contexts/AuthContext'
 import { useFollow, type FollowTargetType } from '../lib/follows'
 import WeeklyEmailSwitch from './WeeklyEmailSwitch'
+import TopicAlertSwitch from './TopicAlertSwitch'
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const SIGN_IN_PROVIDERS: { id: string; name: string }[] = [
@@ -40,8 +43,8 @@ export interface FollowTargetButtonProps {
   compact?: boolean
   /** Whether the reader follows it, when the page already loaded their follows (lists); otherwise asked per target. */
   following?: boolean
-  /** A place: show the weekly email line before following and the switch after (#3577). Lists that show their own
-   * switch turn it off. */
+  /** A place or a topic: show the email line before following and the switch after (#3577, #3578). Lists that show
+   * their own switch turn it off. */
   emailSwitch?: boolean
 }
 
@@ -49,6 +52,12 @@ export interface FollowTargetButtonProps {
 // eslint-disable-next-line react-refresh/only-export-components
 export function weeklyEmailPromise(name?: string | null): string {
   return `you'll get This week in ${name || 'this place'} by email on Mondays`
+}
+
+/** What a topic's follow button says before the click (#3578): following it brings alerts, from the places you follow. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function topicAlertPromise(name?: string | null): string {
+  return `you'll get an email when ${name || 'this topic'} is on an agenda in a place you follow`
 }
 
 /** What a click does: signed out opens the sign-in prompt; signed in follows or unfollows. */
@@ -125,6 +134,8 @@ export default function FollowTargetButton({
 
   const following = f.following
   const weekly = targetType === 'place' && emailSwitch
+  const alerts = targetType === 'topic' && emailSwitch
+  const promise = weekly ? weeklyEmailPromise(name) : alerts ? topicAlertPromise(name) : null
   const promiseId = `follow-email-${targetType}-${targetId}`
   const word = following ? (hover ? 'Unfollow' : 'Following') : 'Follow'
   const Icon = following ? (hover ? UserMinusIcon : CheckIcon) : UserPlusIcon
@@ -145,7 +156,7 @@ export default function FollowTargetButton({
           aria-pressed={isAuthenticated ? following : undefined}
           aria-label={`${following ? 'Unfollow' : 'Follow'}${who}`}
           aria-expanded={!isAuthenticated ? prompt : undefined}
-          aria-describedby={weekly && !following ? promiseId : undefined}
+          aria-describedby={promise && !following ? promiseId : undefined}
           onMouseEnter={() => setHover(true)}
           onMouseLeave={() => setHover(false)}
           onFocus={() => setHover(true)}
@@ -159,9 +170,9 @@ export default function FollowTargetButton({
           )}
           <span>{word}</span>
         </button>
-        {weekly && !following && (
+        {promise && !following && (
           <span id={promiseId} className="text-sm text-gray-600" data-testid="follow-email-promise">
-            · {weeklyEmailPromise(name)}
+            · {promise}
           </span>
         )}
         {showCount && f.count !== null && (
@@ -171,6 +182,7 @@ export default function FollowTargetButton({
         )}
       </div>
       {weekly && following && <WeeklyEmailSwitch targetId={targetId} name={name} />}
+      {alerts && following && <TopicAlertSwitch targetId={targetId} name={name} />}
       {f.error && (
         <p role="alert" className="text-sm text-red-700">
           That didn&apos;t save. Please try again.
