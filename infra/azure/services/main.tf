@@ -8,6 +8,11 @@ resource "azurerm_resource_group" "services" {
   name     = "rg-opennav-services-prod-eastus-001"
   location = var.location
   tags     = var.tags
+
+  # Holds data or a verified domain: never destroyed or replaced by Terraform (#3627).
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 # ---------------------------------------------------------------- storage: meeting audio and crawl results
@@ -23,18 +28,33 @@ resource "azurerm_storage_account" "data" {
   shared_access_key_enabled       = false
   default_to_oauth_authentication = true
   tags                            = var.tags
+
+  # Holds data or a verified domain: never destroyed or replaced by Terraform (#3627).
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 resource "azurerm_storage_container" "meeting_audio" {
   name                  = "meeting-audio"
   storage_account_id    = azurerm_storage_account.data.id
   container_access_type = "private"
+
+  # Holds data or a verified domain: never destroyed or replaced by Terraform (#3627).
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 resource "azurerm_storage_container" "crawl_results" {
   name                  = "crawl-results"
   storage_account_id    = azurerm_storage_account.data.id
   container_access_type = "private"
+
+  # Holds data or a verified domain: never destroyed or replaced by Terraform (#3627).
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 # Audio is written once and rarely read: Cool from day 1, Cold after 30 days.
@@ -73,6 +93,11 @@ resource "azurerm_key_vault" "main" {
   soft_delete_retention_days = 7
   purge_protection_enabled   = false
   tags                       = var.tags
+
+  # Holds data or a verified domain: never destroyed or replaced by Terraform (#3627).
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 resource "azurerm_role_assignment" "me_secrets" {
@@ -87,6 +112,11 @@ resource "azurerm_communication_service" "main" {
   resource_group_name = azurerm_resource_group.services.name
   data_location       = "United States"
   tags                = var.tags
+
+  # Holds data or a verified domain: never destroyed or replaced by Terraform (#3627).
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 resource "azurerm_email_communication_service" "main" {
@@ -94,6 +124,11 @@ resource "azurerm_email_communication_service" "main" {
   resource_group_name = azurerm_resource_group.services.name
   data_location       = "United States"
   tags                = var.tags
+
+  # Holds data or a verified domain: never destroyed or replaced by Terraform (#3627).
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 # For testing now: an Azure-managed sending domain (xxxx.azurecomm.net).
@@ -110,6 +145,11 @@ resource "azurerm_email_communication_service_domain" "custom" {
   email_service_id  = azurerm_email_communication_service.main.id
   domain_management = "CustomerManaged"
   tags              = var.tags
+
+  # Holds data or a verified domain: never destroyed or replaced by Terraform (#3627).
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 resource "azurerm_communication_service_email_domain_association" "azure_managed" {
