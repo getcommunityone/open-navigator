@@ -90,16 +90,19 @@ rules in `governing_body.sql` then refine it. The first rule that matches wins:
 The name rules, matched case-insensitively on `body_name` at word edges:
 
 1. **Town meeting first** (the owner's top priority): "Representative Town Meeting", then "Town Meeting", on any type but
-   a state chamber. "Town Council Meeting" doesn't match.
-2. **Governing names on a board, commission or committee:** selectmen, select board, selectboard or aldermen go to
-   `select_board`. Board of (county) commissioners or supervisors, county board or commission, fiscal court,
-   commissioners court, quorum court or police jury go to `county_commission`.
-3. **Special districts among boards and authorities:** water, sewer, wastewater, sanitation, utilities or stormwater go to
+   a committee or a state chamber, and not when the name also says committee, association or study ("Town Meeting
+   Study Committee" stays a committee). "Town Council Meeting" doesn't match.
+2. **Governing names on a board, commission or committee:** selectmen, selectwomen, select board, selectboard,
+   alderman or aldermen go to `select_board`. Board of (county) commissioners or supervisors, county board or
+   commission (of) commissioners or supervisors, county commissioners, fiscal court, commissioners court, quorum court
+   or police jury go to `county_commission`. "County Board of Health" stays a board.
+3. **Advisory:** "advisory" or "task force" on a committee (group `committee`), board or commission (group
+   `board_commission`), before the special-district words, so "Water Quality Advisory Board" is advisory.
+4. **Special districts among boards and authorities:** water, sewer, wastewater, sanitation, utilities or stormwater go to
    `water_sewer`. Fire or emergency services go to `fire`. Transit, transportation authority, airport or port authority
-   go to `transit`. Park district goes to `parks`. Industrial development, or an economic development authority or
-   corporation (a commission too), goes to `industrial_development`. A council's "Water Committee" stays a committee.
-4. **Advisory:** "advisory" or "task force" on a committee (group `committee`), board or commission (group
-   `board_commission`).
+   go to `transit`. Park or parks (and recreation) district goes to `parks`. Industrial development, or an economic
+   development authority or corporation (a commission too), goes to `industrial_development`. A council's "Water
+   Committee" stays a committee.
 5. "Committee of the whole" goes to `committee_of_the_whole`.
 6. **Oversight boards and commissions:** ethics, civil service, police review or oversight, civilian review,
    conservation or library go to `oversight`.

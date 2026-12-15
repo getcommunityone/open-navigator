@@ -140,15 +140,21 @@ classified as (
     select
         t.*,
         case
-            when t.body_type <> 'legislature_chamber' and t.body_name ~* '\mrepresentative town meeting\M'
+            when t.body_type not in ('legislature_chamber', 'committee')
+                 and t.body_name ~* '\mrepresentative town meeting\M'
+                 and t.body_name !~* '\m(committee|association|study)\M'
                 then 'representative_town_meeting'
-            when t.body_type <> 'legislature_chamber' and t.body_name ~* '\mtown meeting\M' then 'town_meeting'
+            when t.body_type not in ('legislature_chamber', 'committee') and t.body_name ~* '\mtown meeting\M'
+                 and t.body_name !~* '\m(committee|association|study)\M'
+                then 'town_meeting'
             when t.body_type in ('board', 'commission', 'committee')
-                 and t.body_name ~* '\m(select ?(men|board|persons)|selectboard|aldermen|board of alderm[ae]n)\M'
+                 and t.body_name ~* '\m(select ?(men|women|man|woman|board|persons?)|selectboard|alderm[ae]n|alderpersons?)\M'
                 then 'select_board'
             when t.body_type in ('board', 'commission')
-                 and t.body_name ~* '\m(board of (county )?(commissioners|supervisors)|county (board|commission(ers)?)( of)?|fiscal court|commissioners court|quorum court|police jury)\M'
+                 and t.body_name ~* '\m(board of (county )?(commissioners|supervisors)|county (board|commission)( of)? (commissioners|supervisors)|county commissioners|fiscal court|commissioners court|quorum court|police jury)\M'
                 then 'county_commission'
+            when t.body_type in ('committee', 'board', 'commission') and t.body_name ~* '\m(advisory|task force)\M'
+                then 'advisory'
             when t.body_type in ('board', 'authority')
                  and t.body_name ~* '\m(water|sewer|wastewater|sanitation|sanitary|utilit(y|ies)|stormwater)\M'
                 then 'water_sewer'
@@ -156,13 +162,11 @@ classified as (
                 then 'fire'
             when t.body_type in ('board', 'authority') and t.body_name ~* '\m(transit|transportation authority|airport|port authority)\M'
                 then 'transit'
-            when t.body_type in ('board', 'authority') and t.body_name ~* '\mpark (and recreation )?district\M'
+            when t.body_type in ('board', 'authority') and t.body_name ~* '\mparks? (and recreation )?district\M'
                 then 'parks'
             when t.body_type in ('board', 'authority', 'commission')
                  and t.body_name ~* '\m(industrial development|economic development (authority|corporation))\M'
                 then 'industrial_development'
-            when t.body_type in ('committee', 'board', 'commission') and t.body_name ~* '\m(advisory|task force)\M'
-                then 'advisory'
             when t.body_type = 'committee' and t.body_name ~* '\mcommittee of the whole\M' then 'committee_of_the_whole'
             when t.body_type in ('board', 'commission')
                  and t.body_name ~* '\m(ethics|civil service|police (review|oversight|commission)|civilian review|conservation|library|trustees of the library)\M'
