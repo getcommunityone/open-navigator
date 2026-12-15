@@ -437,3 +437,50 @@ def test_outcomes_reads_precomputed_mart_for_national_and_state(monkeypatch) -> 
     city_sqls = [sql for sql, _ in conn_city.calls]
     assert to._OUTCOME_COUNTS_SQL not in city_sqls
     assert to._MEETINGS_SQL in city_sqls
+
+
+class _SlowConn(_Conn):
+    """A _Conn whose every query waits on a shared barrier-like clock, counting how many run at once."""
+
+    def __init__(self, *a: Any, **k: Any):
+        super().__init__(*a, **k)
+        self.active = 0
+        self.peak = 0
+
+    async def fetch(self, sql: str, *args: Any):
+        self.active += 1
+        self.peak = max(self.peak, self.active)
+        try:
+            await asyncio.sleep(0.01)
+            return await super().fetch(sql, *args)
+        finally:
+            self.active -= 1
+
+
+def test_outcomes_steps_run_concurrently_within_the_cap(monkeypatch) -> None:
+    """#3408: the steps' independent queries overlap (no longer one after another), never more than the cap at once."""
+    conn = _SlowConn({"meetings": [{"n": 3}], "links": [{"meetings": 1, "bills": 1}]})
+    r = _get(monkeypatch, conn, "/api/topics/water-fluoridation/outcomes", {"state": "GA"})
+    assert r.status_code == 200
+    assert r.json()["steps"]["meetings"]["count"] == 3
+    assert r.json()["steps"]["linked_bills"]["count"] == 1
+    assert 1 < conn.peak <= to.OUTCOMES_CONCURRENCY
+    # Every live query still ran: the counts, the examples and the three coverage checks.
+    assert sum(1 for s, _ in conn.calls if s is to._COVER_BILLS_SQL) == 1
+    assert sum(1 for s, _ in conn.calls if s is to._PENDING_SQL) == 1
+
+
+def test_outcomes_mart_path_fetches_examples_concurrently(monkeypatch) -> None:
+    """#3408: on the mart path the example queries overlap too, and an empty step asks for no examples."""
+    rows = [
+        {"state_code": None, "step": "meetings", "label": "total", "n": 5},
+        {"state_code": None, "step": "links", "label": "meetings", "n": 2},
+        {"state_code": None, "step": "links", "label": "bills", "n": 1},
+        {"state_code": None, "step": "upcoming", "label": "upcoming", "n": 1},
+    ]
+    conn = _SlowConn({"outcome_counts": rows})
+    r = _get(monkeypatch, conn, "/api/topics/water-fluoridation/outcomes")
+    assert r.status_code == 200
+    assert r.json()["steps"]["meetings"]["count"] == 5
+    assert conn.peak > 1
+    assert not any(s is to._BILLS_EX_SQL for s, _ in conn.calls)
