@@ -8186,6 +8186,16 @@ export interface components {
              */
             speaker_role?: string | null;
             /**
+             * Speaker Stance
+             * @description #2457: that speaker's side on the record (data_center_public_comment.stance_bucket of the matched comment). Null with no attributed speaker, an unknown side, or matched comments that disagree.
+             */
+            speaker_stance?: ("for" | "against" | "question" | "neutral") | null;
+            /**
+             * Stance Evidence
+             * @description #2457: the speaker's own words that show the side, verbatim from the transcript (public_comment.stance_evidence, 25 words or fewer). Null whenever speaker_stance is null or the record has no such words; never paraphrased or generated.
+             */
+            stance_evidence?: string | null;
+            /**
              * Start Seconds
              * @description Seconds into the recording; null when untimed.
              */
