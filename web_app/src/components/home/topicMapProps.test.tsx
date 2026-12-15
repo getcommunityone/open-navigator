@@ -61,6 +61,18 @@ describe('one props builder for every home topic map (#2717)', () => {
     expect(buildTopicMapProps(base({ slug: 'license-plate-readers' })).shape.cameraLayer).toBe(true)
     expect(buildTopicMapProps(base()).shape.cameraLayer).toBe(false)
   })
+  it('homelessness-and-shelters shows shelterLayer; jobs-and-workforce shows jobLayer (#3478)', () => {
+    // The home map for these two topics must offer a Locations switch (AGENTS.md "One thing at a time").
+    expect(buildTopicMapProps(base({ slug: 'homelessness-and-shelters' })).shape.shelterLayer).toBe(true)
+    expect(buildTopicMapProps(base({ slug: 'homelessness-and-shelters' })).squares.shelterLayer).toBe(true)
+    expect(buildTopicMapProps(base({ slug: 'jobs-and-workforce' })).shape.jobLayer).toBe(true)
+    expect(buildTopicMapProps(base({ slug: 'jobs-and-workforce' })).squares.jobLayer).toBe(true)
+    // Other topics must not show either layer.
+    expect(buildTopicMapProps(base({ slug: 'data-centers' })).shape.shelterLayer).toBe(false)
+    expect(buildTopicMapProps(base({ slug: 'data-centers' })).shape.jobLayer).toBe(false)
+    expect(buildTopicMapProps(base({ slug: 'traffic-safety' })).shape.shelterLayer).toBe(false)
+    expect(buildTopicMapProps(base({ slug: 'traffic-safety' })).shape.jobLayer).toBe(false)
+  })
 })
 
 describe('the map counts and the rows sit in the left panel, national and drilled alike (#3107)', () => {

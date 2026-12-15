@@ -45,7 +45,9 @@ import { useMapCardSlot } from '../stance/MapCardSlot'
 import { splitCountyKey, withNoSideMeetings } from '../stance/countyMapKey'
 import { layerNote, ownLayer, parseLayer, resolveLayer, type PickableLayer } from '../stance/mapLayer'
 import { mergePositionPlaces, stateHasRecord } from '../stance/positionPlaces'
-import { STATE_BUBBLE_KEY, drawableSites, featCentre, noMapLocationLine, siteCredit, siteLayerKey, spreadBubbles, stateSiteBubbles, type MapSite } from '../stance/siteMarkers'
+import { JOB_CLUSTER_KEY, JOB_STATE_BUBBLE_KEY, SHELTER_CLUSTER_KEY, SHELTER_STATE_BUBBLE_KEY, STATE_BUBBLE_KEY, drawableSites, featCentre, noMapLocationLine, siteCredit, siteLayerKey, spreadBubbles, stateSiteBubbles, toJobSite, toShelterSite, type MapSite } from '../stance/siteMarkers'
+import { fetchShelterPoints } from '../../api/shelters'
+import { fetchJobResourcePoints } from '../../api/jobResources'
 import { OUTLINE_CREDIT } from '../stance/siteDetails'
 import { OUTLINE_KEY_LABEL, OUTLINE_STROKE } from '../stance/siteStreet'
 
@@ -180,6 +182,10 @@ interface Props {
   cameraLayer?: boolean
   /** #2960: the Access to health care story: the switch offers Health center locations, drawn as clustered pins. */
   healthLayer?: boolean
+  /** #3478: Homelessness and shelters shows shelter points from /api/homeless-resources/shelter-points. */
+  shelterLayer?: boolean
+  /** #3478: Jobs and workforce shows American Job Center points from /api/job-resources/points. */
+  jobLayer?: boolean
   /** #2431: the camera starts on the whole country and flies in (the squares just gave way to this map). */
   flyIn?: boolean
   /** #2431: the camera has landed (also called when it needs no flight). */
@@ -226,7 +232,7 @@ export default function HomeShapeMap(p: Props) {
   const touch = isTouchOnly()
   const qc = useQueryClient()
   const [layerParams, setLayerParams] = useSearchParams()
-  const requestedLayer = ownLayer(parseLayer(layerParams), p.cameraLayer ? 'cameras' : p.healthLayer ? 'health' : p.siteLayer ? 'sites' : null)
+  const requestedLayer = ownLayer(parseLayer(layerParams), p.shelterLayer ? 'shelters' : p.jobLayer ? 'jobs' : p.cameraLayer ? 'cameras' : p.healthLayer ? 'health' : p.siteLayer ? 'sites' : null)
   const onLayer = (l: PickableLayer) =>
     setLayerParams(
       (prev) => {
@@ -297,6 +303,24 @@ export default function HomeShapeMap(p: Props) {
   const sitePoints = useQuery({
     ...dataCenterSitePointsQuery(),
     enabled: Boolean(p.siteLayer),
+    select: (d) => drawableSites(d.items),
+  })
+  // #3478: shelter and job center points, loaded only on the matching topic's map.
+  // Use drawableSites to narrow status to SiteStatus so siteMarks satisfies SiteMarks' marks prop.
+  const shelterPoints = useQuery({
+    queryKey: ['homeless-resources', 'shelter-points', 'all'],
+    queryFn: () => fetchShelterPoints().then((d) => ({ items: (d.items ?? []).map(toShelterSite) })),
+    staleTime: 30 * 60_000,
+    retry: 1,
+    enabled: Boolean(p.shelterLayer),
+    select: (d) => drawableSites(d.items),
+  })
+  const jobPoints = useQuery({
+    queryKey: ['job-resources', 'points', 'all'],
+    queryFn: () => fetchJobResourcePoints().then((d) => ({ items: (d.points ?? []).map(toJobSite) })),
+    staleTime: 30 * 60_000,
+    retry: 1,
+    enabled: Boolean(p.jobLayer),
     select: (d) => drawableSites(d.items),
   })
   // #2792: the card's own count (same query key as the home card), to say how many sites aren't shown on the map.
@@ -434,8 +458,15 @@ export default function HomeShapeMap(p: Props) {
   const nationalSides = (stance ?? []).some((s) => stateSided(s) > 0 || (s.public_against_meetings ?? 0) > 0)
   // Every county of the drilled state is drawn (own reading or its state's colour) once the places have answered.
   const countyLevel = Boolean(mapState) && mode !== 'loading'
-  const siteList = useMemo(() => (p.siteLayer ? (sitePoints.data ?? []).filter((s) => !mapState || s.stateCode === mapState) : []), [p.siteLayer, sitePoints.data, mapState])
-  const choice = resolveLayer({ requested: requestedLayer, hasSides: mapState ? hasSides || mode === 'loading' : nationalSides, hasSites: (sitePoints.data?.length ?? 0) > 0, hasCameras: Boolean(p.cameraLayer), hasHealth: Boolean(p.healthLayer) })
+  // #3478: siteList covers data-center sites, shelter points and job center points.
+  const activeSitePoints = p.siteLayer ? (sitePoints.data ?? []) : p.shelterLayer ? (shelterPoints.data ?? []) : p.jobLayer ? (jobPoints.data ?? []) : []
+  const siteList = useMemo(
+    () => (p.siteLayer || p.shelterLayer || p.jobLayer ? activeSitePoints.filter((s) => !mapState || s.stateCode === mapState) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [p.siteLayer, p.shelterLayer, p.jobLayer, activeSitePoints, mapState],
+  )
+  const hasLocations = Boolean(p.siteLayer || p.shelterLayer || p.jobLayer)
+  const choice = resolveLayer({ requested: requestedLayer, hasSides: mapState ? hasSides || mode === 'loading' : nationalSides, hasSites: hasLocations && activeSitePoints.length > 0, hasCameras: Boolean(p.cameraLayer), hasHealth: Boolean(p.healthLayer) })
   const showSites = choice.layer === 'sites'
   // #2916: no sides anywhere: the regions (states, or a state's counties) shade by their meetings.
   const meetingsView = !showSites && (mapState ? mode === 'meetings' : !nationalSides && hasStance)
@@ -814,7 +845,14 @@ export default function HomeShapeMap(p: Props) {
   const fullKey: LegendItem[] = p.reads && mapState && mode === 'counties' ? readsDrawnKey(fullKey0, new Set(countyFeats.map((f) => countyFill(f.id))), restrict) : fullKey0
   const anySide = Boolean(p.positionReading) || (stance ?? []).some((s) => speakersOf(s) > 0)
   const focusKey: LegendItem[] = mine && !showSites ? [{ key: 'focus', label: `${p.scopeCity}’s county`, color: '#0f172a', shape: 'box' }] : []
-  const { key: baseLegend, reading: readingKey } = paint && !showSites ? { key: [...focusKey, ...paint.legend], reading: [] as LegendItem[] } : meetingsView ? { key: [...focusKey, ...meetingsViewKey()], reading: [] as LegendItem[] } : nationalPlain ? { key: siteBubbles.length ? [STATE_BUBBLE_KEY] : [], reading: [] as LegendItem[] } : showSites ? { key: siteLayerKey(siteMarks, (mapState ? bunit * 7 : 5) * (mapState ? 3 : 5.2)), reading: [] as LegendItem[] } : withNoSideMeetings(splitCountyKey([...focusKey, ...fullKey], anySide), mapState && mode === 'counties' ? (shareOn ? shareKey(subject, { plain: countyPlainDrawn((id) => isSideless(fills.get(id))) }) : meetingsNoSideKey(subject, noSideMax)) : [])
+  // #3478: for shelter/job layers, use their own bubble and cluster keys.
+  const nationalBubbleKey = p.jobLayer ? JOB_STATE_BUBBLE_KEY : p.shelterLayer ? SHELTER_STATE_BUBBLE_KEY : STATE_BUBBLE_KEY
+  const locationClusterKey: LegendItem | null = p.jobLayer ? JOB_CLUSTER_KEY : p.shelterLayer ? SHELTER_CLUSTER_KEY : null
+  const siteLayerItems = siteLayerKey(siteMarks, (mapState ? bunit * 7 : 5) * (mapState ? 3 : 5.2))
+  const showSiteKey: LegendItem[] = locationClusterKey != null && siteMarks.length > 1
+    ? ([...siteLayerItems, locationClusterKey] as LegendItem[])
+    : ([...siteLayerItems] as LegendItem[])
+  const { key: baseLegend, reading: readingKey } = paint && !showSites ? { key: [...focusKey, ...paint.legend], reading: [] as LegendItem[] } : meetingsView ? { key: [...focusKey, ...meetingsViewKey()], reading: [] as LegendItem[] } : nationalPlain ? { key: siteBubbles.length ? [nationalBubbleKey] : [], reading: [] as LegendItem[] } : showSites ? { key: showSiteKey, reading: [] as LegendItem[] } : withNoSideMeetings(splitCountyKey([...focusKey, ...fullKey], anySide), mapState && mode === 'counties' ? (shareOn ? shareKey(subject, { plain: countyPlainDrawn((id) => isSideless(fills.get(id))) }) : meetingsNoSideKey(subject, noSideMax)) : [])
   // #2563: on the street drill the key gains the building outline once one is drawn (never before: no colour without data).
   const legend: LegendItem[] = street && outlineCount > 0 ? [...baseLegend, { key: 'site-outline', label: OUTLINE_KEY_LABEL, color: OUTLINE_STROKE, shape: 'box' }] : baseLegend
 
@@ -956,6 +994,8 @@ export default function HomeShapeMap(p: Props) {
             {(p.siteLayer && (sitePoints.data?.length ?? 0) > 0) && <LayerSwitch layer={choice.layer} onLayer={onLayer} />}
             {p.cameraLayer && <LayerSwitch layer={choice.layer} onLayer={onLayer} locations="cameras" />}
             {p.healthLayer && <LayerSwitch layer={choice.layer} onLayer={onLayer} locations="health" />}
+            {p.shelterLayer && (shelterPoints.data?.length ?? 0) > 0 && <LayerSwitch layer={choice.layer} onLayer={onLayer} locations="shelters" />}
+            {p.jobLayer && (jobPoints.data?.length ?? 0) > 0 && <LayerSwitch layer={choice.layer} onLayer={onLayer} locations="jobs" />}
             {!showSites && p.compareControl}
             {!showSites && (readsSummary ?? shareInfo)}
           </>
