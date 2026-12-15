@@ -10,9 +10,11 @@ Decided 2026-12-08 on the owner's instruction to take the recommended option.
 
 ## Today
 
-`web_app/src/components/SiteHeader.tsx` shows three items: **Data Stories** (`/stories`), **Places** (`/#places`) and
-**How It Works** (`/#how-it-works`). The Data explorer is in a separate section of the profile menu, by the owner's
-decision in #672.
+`web_app/src/components/SiteHeader.tsx` shows three items named by task: **Data stories** (`/stories`),
+**Your town** (`/#places`) and **How it works** (`/#how-it-works`). The Data explorer is in a separate section of
+the profile menu, by the owner's decision in #672.
+
+Rename shipped in [#2651](https://github.com/getcommunityone/open-navigator/issues/2651) (2026-12-14).
 
 ## Decision
 
