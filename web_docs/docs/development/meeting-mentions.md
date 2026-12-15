@@ -90,6 +90,31 @@ The place page will get a "Parks and events" section (#3362). Its first piece is
 Not built yet: storing these in `bronze_meeting_mention`, the `place_subject` mart, the
 `GET /api/places/{jurisdiction_id}/subjects` route, the place page section and the widened Events topic.
 
+## Speaker capacity (#3390)
+
+What a public speaker says they are, from their own words, by code with no model call:
+`python -m llm.mentions.capacity --video-id <id>` (or `--dir`) writes `capacity.json` next to `mentions.json`
+(`packages/llm/src/llm/mentions/capacity.py`, version `capacity-v1`).
+
+- **Only self-statements in public turns.** A turn counts only when its Pass 1 role is `public` and the speaker says it
+  in the first person ("I'm a homeowner", "I own a restaurant", "on behalf of the … Alliance"). Nothing is guessed from
+  tone, topic or opinions, and what someone else says about a speaker doesn't count.
+- **Capacities:** `resident`, `neighbor` (lives next to, across from or near the site), `business_owner`,
+  `advocacy_group` (with the group's name), `applicant`, `developer`, `parent`, `veteran` (owner, 2026-12-12) and
+  `other`. `nonprofit` is set later, by the loader, when the named group matches an IRS-registered nonprofit in
+  `mdm_organization`.
+- **One row per speaker and capacity**, at the first turn that states it (`evidence_turn_id`), so a veteran who owns a
+  business has two rows.
+- **Privacy:** no verbatim words are written, only the turn id and the rule that matched. Clergy, patient, disability
+  and immigration statements become `other` with no detail, and `other` is dropped when the speaker named any other
+  capacity ("disabled veteran" gives `veteran` only). `parent` keeps nothing about the child or the school.
+- **Decision (cloud worker 8, 2026-12-15):** a named group the speaker speaks for is `advocacy_group` in the library;
+  the nonprofit upgrade needs the warehouse, so it belongs to the loader. Statements the chair makes when calling a
+  speaker are not used yet.
+- Still to build: the bronze loader (`bronze.bronze_meeting_speaker_capacity`), the `meeting_speaker_capacity` mart and
+  the `speaker_capacity` / `speaker_org_name` columns on `meeting_reading_side`.
+- Tests: `packages/llm/src/llm/mentions/tests/test_capacity.py`.
+
 ## Setup
 
 `spacy>=3.8,<3.9` and the `en-core-web-sm` wheel are the optional extra `mentions` of `packages/llm`

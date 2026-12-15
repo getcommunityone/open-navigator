@@ -1452,8 +1452,11 @@ async def _mention_extras(conn: Any, rows: list[dict[str, Any]]) -> None:
     """Add meeting_summary, meeting_url, speaker_display_name and speaker_role (#1124), and speaker_stance and
     stance_evidence (#2457), to each row in place.
 
-    Each lookup is optional: a serving copy without event_meeting or data_center_public_comment (or a column) leaves
-    the fields null, and the passages are still served."""
+    The speaker comes from the one counted public comment the passage is named from (data_center_public_comment);
+    only that path sets speaker_stance and stance_evidence. A passage with no such comment falls back to the speaker
+    who introduced themselves in it (meeting_passage_speaker): an official keeps their name, anyone else is "First L.",
+    and no side is set. Each lookup is optional: a serving copy without event_meeting, data_center_public_comment or
+    meeting_passage_speaker (or a column) leaves the fields null, and the passages are still served."""
     video_ids = sorted({r["video_id"] for r in rows if r.get("video_id")})
     mention_ids = [r["data_center_meeting_mention_id"] for r in rows]
     meetings: dict[str, dict[str, Any]] = {}

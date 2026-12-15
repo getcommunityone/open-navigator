@@ -137,3 +137,104 @@ describe('KPI drill-down (#1288)', () => {
     expect(html).toContain('Show more (25 of 30)')
   })
 })
+
+// #1292: the Overview's record counts open their lists; each list's total is its tile.
+describe('Overview count drill-downs (#1292)', () => {
+  it('names each record list in the summary from the API total', () => {
+    const agendas: DrillPage = { kind: 'agendas', total: 2, items: [], available: true }
+    expect(drillSummary({ kind: 'agendas' }, agendas, 'Testland')).toBe('2 agendas · Testland')
+    const claims: DrillPage = { kind: 'claims', total: 1, items: [], available: true }
+    expect(drillSummary({ kind: 'claims' }, claims, 'Testland')).toBe('1 jobs claim · Testland')
+    const sites: DrillPage = { kind: 'sites', total: 30, items: [], available: true }
+    expect(rowTotal(sites)).toBe(30)
+    expect(drillSummary({ kind: 'sites' }, sites, 'Testland')).toBe('30 sites · Testland')
+  })
+
+  it('keys each record list apart from the others', () => {
+    const scope = { stateCode: 'ZZ', city: null }
+    expect(drillKey({ kind: 'sites' }, scope)).not.toEqual(drillKey({ kind: 'projects' }, scope))
+    expect(drillKey({ kind: 'sites' }, scope)[1]).toBe('sites')
+  })
+
+  it('lists a jobs claim with its words, "First L." and the moment link', () => {
+    const html = sheet({ kind: 'claims' }, [
+      {
+        kind: 'claims',
+        total: 1,
+        available: true,
+        items: [
+          {
+            job_claim_id: 'c1',
+            phase: 'operations',
+            headcount_low: 40,
+            headcount_high: 60,
+            quote: 'It will bring jobs.',
+            speaker_name: 'Pat Q.',
+            event_meeting_id: 7,
+            meeting_date: '2026-01-02',
+            video_id: 'abcdefghijk',
+            start_seconds: 90,
+          },
+        ],
+      },
+    ])
+    expect(html).toContain('It will bring jobs.')
+    expect(html).toContain('Pat Q.')
+    expect(html).toContain('40–60 jobs')
+    expect(html).toContain('/meetings/video/abcdefghijk?t=90')
+    expect(html).toContain('All 1 shown.')
+  })
+
+  it('lists an agenda with its excerpt marked and a site with its source', () => {
+    const agenda = sheet({ kind: 'agendas' }, [
+      {
+        kind: 'agendas',
+        total: 1,
+        available: true,
+        items: [
+          {
+            data_center_agenda_item_id: 'a1',
+            event_meeting_document_id: 'd1',
+            jurisdiction_name: 'Testville',
+            state_code: 'ZZ',
+            doc_date: null,
+            mentions_zoning_or_utility: true,
+            evidence: 'Rezoning for a <mark>data center</mark>',
+            is_upcoming: false,
+            matches_local_concern: false,
+          },
+        ],
+      },
+    ])
+    expect(agenda).toMatch(/<mark[^>]*>data center<\/mark>/)
+    expect(agenda).toContain('date not on the agenda')
+    const site = sheet({ kind: 'sites' }, [
+      {
+        kind: 'sites',
+        total: 1,
+        available: true,
+        items: [
+          {
+            data_center_site_id: 's1',
+            site_name: 'Test Campus',
+            status: 'planned',
+            is_listed: true,
+            source_name: 'Epoch AI',
+            source_url: 'https://example.org/s1',
+            license: 'CC-BY',
+            attribution: 'Epoch AI',
+            source: 'epoch',
+          },
+        ],
+      },
+    ])
+    expect(site).toContain('Test Campus')
+    expect(site).toContain('planned')
+    expect(site).toContain('href="https://example.org/s1"')
+  })
+
+  it('says a list whose table is missing is not loaded, never 0', () => {
+    const html = sheet({ kind: 'projects' }, [{ kind: 'projects', total: null, items: [], available: false }])
+    expect(html).toContain('aren&#x27;t loaded in this database yet')
+  })
+})
