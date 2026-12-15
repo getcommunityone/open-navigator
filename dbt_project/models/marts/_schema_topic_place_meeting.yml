@@ -6,17 +6,20 @@ version: 2
 models:
   - name: topic_place_meeting
     description: >
-      One row per (topic, government): the distinct topic_transcript_link meetings whose recording is attached to that
-      government (event_youtube_with_jurisdiction), when the government is in jurisdictions, in the link's state, and is
-      a county with a geoid or has coordinates. Meetings that can't be placed are left out; the API reports them as
+      One row per (topic, government): the distinct meetings (meeting_key) on the topic, read from int_topic_meeting_key
+      as topic_meeting_year reads them (#3716), whose recording is attached to that government
+      (event_youtube_with_jurisdiction), when the government is in jurisdictions, in the meeting's state, and is a
+      county with a geoid or has coordinates. Meetings that can't be placed are left out; the API reports them as
       unplaced (state total minus the sum here). The lean counts are the AI reading (topic_meeting_lean) of those
       meetings, with the same thresholds as /api/topics/{id}/state-map.
     config:
-      # Incremental append (#1776): a build adds the topics that have no rows yet and keeps the rows already here.
-      # The table is on the protected list of the November 30 bronze rebuild: rebuilding it from scratch would shrink
-      # the topics already placed, so check that list before any rebuild from scratch.
+      # Incremental delete+insert by topic (#3716, was append-only since #1776): a build replaces every topic the
+      # source has now, so topics already placed are refreshed, and keeps the rows of topics the source no longer has.
+      # The table is on the protected list of the November 30 bronze rebuild: rebuilding it from scratch would drop
+      # those topics, so check that list before any rebuild from scratch.
       materialized: incremental
-      incremental_strategy: append
+      incremental_strategy: delete+insert
+      unique_key: topic_id
       on_schema_change: fail
       contract:
         enforced: true
@@ -55,7 +58,7 @@ models:
         constraints:
           - type: not_null
       - name: state_code
-        description: "2-letter state code (the government's, equal to the topic link's)."
+        description: "2-letter state code (the government's, equal to the meeting's)."
         data_type: text
       - name: state
         description: "Full state name."
@@ -76,7 +79,7 @@ models:
         description: "The government's point (jurisdictions.longitude)."
         data_type: double precision
       - name: meetings
-        description: "Distinct meetings (videos) on the topic attached to this government."
+        description: "Distinct meetings (meeting_source_map.meeting_key) on the topic attached to this government."
         data_type: integer
       - name: lean_meetings
         description: "Of those, meetings the AI read for this topic (topic_meeting_lean)."

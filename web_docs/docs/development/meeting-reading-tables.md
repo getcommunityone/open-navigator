@@ -311,6 +311,26 @@ dropped from `topic_place_reading`, so it can't make a row whose `meetings_read`
 asked: before #3167, 12 votes under Local taxation (no questions) made 4 `all` rows in Alabama. A dbt `relationships`
 test asserts every `topic_id` is in `topic_question.topic_id`. The votes stay in `meeting_reading_vote`.
 
+### `topic_place_meeting` and `topic_meeting_year` count the same meetings (#3716)
+
+`meetings_discussed` and `meets_floor` start from `topic_place_meeting.meetings`, and the card shows
+`topic_meeting_year` (#3176). Until #3716 the two counted different meetings: `topic_place_meeting` read
+`topic_transcript_link`, counted `video_id`, had no date filter and was append-only, so a topic already placed never
+picked up new meetings. In Alabama: data centers 93 against 107, rentals 216 against 380, health care 306 against 176.
+
+Both now read one source, the ephemeral model `int_topic_meeting_key`: `data_center_meeting_mention` for data centers
+(without the meetings Jev marked `excluded_no_item`), `int_transcript_keyword_topic` with the canonical transcript for
+every other topic; one row per `meeting_source_map.meeting_key`, main copy first; dated and not in the future; no
+student events. `topic_place_meeting` places each meeting by its existing rule (the main copy's YouTube government,
+else the kept copy's, in the meeting's state, drawable) and counts distinct `meeting_key`s. It is incremental
+`delete+insert` by `topic_id`: every build replaces each topic the source has now and keeps the rows of a topic the
+source no longer has, so the protected table is never rebuilt from scratch.
+
+So the two agree apart from unplaced meetings: for each state and topic, `sum(topic_place_meeting.meetings)` is at most
+the `topic_meeting_year` total. The test `assert_topic_place_meeting_within_topic_meeting_year` checks it for the Tier 1
+topics (`topic_question`). `pass2_only` in `topic_place_reading` still asks `topic_transcript_link` whether the keyword
+linker found a meeting; for curated topics that is the same set `int_transcript_keyword_topic` holds.
+
 ## Which topic a question belongs to (#3077)
 
 `topic_question` lists the sub-questions Pass 2 asks for the 8 Tier 1 topics, in order: Traffic safety 5,
