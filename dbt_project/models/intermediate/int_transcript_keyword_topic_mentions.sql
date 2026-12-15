@@ -25,7 +25,8 @@ int_transcript_keyword_topic.n_phrase_hits counts DISTINCT phrases, so a meeting
 one that spent an hour on it; this counts every mention.
 
 GRAIN: one row per (video_id, topic_id) for every CURATED topic link in int_transcript_keyword_topic (the same meetings
-the topic maps count). n_mentions >= 1 on every row; a meeting with no link has no row (0 mentions).
+the topic maps count). n_mentions is 0 only when no phrase is found at its positions (the tsvector cap below); a
+meeting with no link has no row.
 
 HOW A MENTION IS COUNTED (from the same transcript and lexemes the link was made from: the video's chosen, longest,
 transcript in event_documents, and its content_tsv):
@@ -106,46 +107,59 @@ pair_lex as (
     join topic_lexeme tl on tl.topic_id = l.topic_id and tl.lexeme = x.lexeme
 ),
 
--- one row per phrase match: where it starts and ends in the transcript
-match as (
-    select distinct
-        f.video_id,
-        f.topic_id,
-        s.p::integer                                           as start_pos,
-        (s.p + ph.offs[array_length(ph.offs, 1)])::integer     as end_pos
-    from pair_lex f
-    join phrase ph on ph.topic_id = f.topic_id and ph.lexemes[1] = f.lexeme
-    cross join lateral unnest(f.positions) as s(p)
-    where not exists (
-        select 1
-        from generate_subscripts(ph.lexemes, 1) as i
-        where i > 1
-          and not exists (
-              select 1 from pair_lex o
-              where o.video_id = f.video_id and o.topic_id = f.topic_id and o.lexeme = ph.lexemes[i]
-                and (s.p + ph.offs[i]) = any (o.positions)
-          )
-    )
+-- each phrase lexeme with its index and offset (one row per lexeme of each phrase)
+phrase_lex as (
+    select
+        ph.topic_id,
+        ph.keyword,
+        i                                       as idx,
+        ph.lexemes[i]                           as lexeme,
+        ph.offs[i]                              as off,
+        array_length(ph.lexemes, 1)             as n_lex,
+        ph.offs[array_length(ph.offs, 1)]       as span
+    from phrase ph
+    cross join lateral generate_subscripts(ph.lexemes, 1) as i
 ),
 
--- a mention nested inside a longer one of the same topic is the same mention
+-- every occurrence of a phrase lexeme, as the phrase start position it implies
+hit as (
+    select f.video_id, f.topic_id, pl.keyword, (pos - pl.off)::integer as start_pos, pl.idx, pl.n_lex, pl.span
+    from pair_lex f
+    join phrase_lex pl on pl.topic_id = f.topic_id and pl.lexeme = f.lexeme
+    cross join lateral unnest(f.positions) as pos
+),
+
+-- a match: a start position where every lexeme of the phrase sits at its offset (no correlated probe: one group-by)
+match as (
+    select distinct video_id, topic_id, start_pos, (start_pos + max(span))::integer as end_pos
+    from hit
+    group by video_id, topic_id, keyword, start_pos
+    having count(distinct idx) = max(n_lex)
+),
+
+-- a mention nested inside a longer one of the same topic is the same mention: in start order (longest first on a tie),
+-- a span is nested when an earlier span already reaches its end
 counted as (
-    select m.video_id, m.topic_id, count(*) as n_mentions
-    from match m
-    where not exists (
-        select 1 from match o
-        where o.video_id = m.video_id and o.topic_id = m.topic_id
-          and o.start_pos <= m.start_pos and o.end_pos >= m.end_pos
-          and (o.start_pos, o.end_pos) <> (m.start_pos, m.end_pos)
-    )
-    group by m.video_id, m.topic_id
+    select video_id, topic_id, count(*) as n_mentions
+    from (
+        select m.*,
+               max(end_pos) over (
+                   partition by video_id, topic_id order by start_pos, end_pos desc
+                   rows between unbounded preceding and 1 preceding
+               ) as reach
+        from match m
+    ) z
+    where reach is null or reach < end_pos
+    group by video_id, topic_id
 )
 
+-- every link read this run gets a row, 0 when no mention is found (a re-scanned link that no longer matches is
+-- overwritten, never left with its old count)
 select
-    c.video_id::text                    as video_id,
-    c.topic_id::text                    as topic_id,
-    c.n_mentions::integer               as n_mentions,
+    l.video_id::text                    as video_id,
+    l.topic_id::text                    as topic_id,
+    coalesce(c.n_mentions, 0)::integer  as n_mentions,
     l._scanned_at::timestamptz          as link_scanned_at,
     '{{ run_started_at }}'::timestamptz as _counted_at
-from counted c
-join link l on l.video_id = c.video_id and l.topic_id = c.topic_id
+from link l
+left join counted c on c.video_id = l.video_id and c.topic_id = l.topic_id

@@ -21,12 +21,12 @@ models:
         description: "The curated topic (civicsearch_topic.topic_id as text, as in int_transcript_keyword_topic)."
         tests: [not_null]
       - name: n_mentions
-        description: "Mentions of the topic's phrases in the meeting's chosen transcript; at least 1."
+        description: "Mentions of the topic's phrases in the meeting's chosen transcript; 0 only when none is found at its positions (the tsvector cap)."
         tests:
           - not_null
           - dbt_utils.accepted_range:
               arguments:
-                min_value: 1
+                min_value: 0
       - name: link_scanned_at
         description: "The link's _scanned_at when it was counted; the incremental high-water mark."
       - name: _counted_at

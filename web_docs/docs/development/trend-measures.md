@@ -134,6 +134,10 @@ transcript's `content_tsv`.
   Overlapping mentions that aren't nested each count.
 - **A floor, never inflated.** Postgres keeps at most 256 positions for each lexeme in a tsvector, and none past
   position 16,383. In a very long transcript, a very frequent phrase is under-counted.
+- **Every counted link gets a row.** It is 0 when no phrase is found at its positions, so a re-scanned link never keeps
+  an old count.
+- **Speed.** Matching is one group-by over the phrase lexemes' positions, with no per-position lookups. A synthetic test
+  of 1,000 dense transcripts × 5 topics ran in 32 seconds on a local Postgres 16.
 - **Tests.** A dbt unit test holds these answers: case, nesting, duplicates, a stop-word gap, the longest transcript
   only, and no rows for non-curated topics. The same SQL was checked on a local Postgres 16 with that fixture.
 
