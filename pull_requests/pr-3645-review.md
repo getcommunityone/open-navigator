@@ -46,6 +46,9 @@ The reviewer found nothing Critical. Two Important findings and five Minor ones 
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 - **Secrets:** clean.
+  - The automated rubric bot (#648) flagged the credentialed-URL pattern on 861b29000. The match was a fake URL with
+    a user and password in `packages/core-lib/tests/test_weekly_email.py` (`u:p@db.example.test`), used only to test
+    URL parsing. The test now uses URLs without credentials, and the changed lines no longer match the pattern.
   - The workflow reads credentials only from `${{ secrets.* }}`.
   - `.env.example` leaves the values empty.
   - The PR adds no tokens and no credentialed URLs.
