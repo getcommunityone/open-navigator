@@ -57,7 +57,8 @@ $ensure_table_statistics$
 {%- if execute -%}
     {%- set found = run_query(
         "select c.oid::bigint, c.oid::regclass::text from pg_class c join pg_namespace n on n.oid = c.relnamespace "
-        ~ "where c.relkind = 'r' and c.reltuples = -1 and pg_relation_size(c.oid) > 0 and n.nspname in ('"
+        ~ "where c.relkind = 'r' and pg_relation_size(c.oid) > 0 and (c.reltuples = -1 or (c.reltuples > 0 and not exists "
+        ~ "(select 1 from pg_statistic s where s.starelid = c.oid))) and n.nspname in ('"
         ~ schemas | join("', '") ~ "') and c.relname <> 'event_documents' order by 2"
     ) -%}
     {%- for row in found.rows -%}
@@ -65,9 +66,10 @@ $ensure_table_statistics$
             "do $analyze_missing$ declare v_oid oid := " ~ row[0] ~ "; v_cols text; begin "
             ~ _analyze_statement('v_oid') ~ " end $analyze_missing$"
         ) -%}
+        {#- Commit each table: an ANALYZE that is cut off keeps the new reltuples but loses the column statistics. -#}
+        {%- do run_query('commit') -%}
         {%- do log('analyzed ' ~ row[1], info=True) -%}
     {%- endfor -%}
-    {%- do run_query('commit') -%}
     {%- do log('analyze_missing_statistics: ' ~ (found.rows | length) ~ ' tables had no statistics', info=True) -%}
 {%- endif -%}
 {% endmacro %}
