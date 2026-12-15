@@ -113,15 +113,23 @@ def stored_channel_rows(
           AND NOT (y.channel_id = ANY(%s::text[])){state_clause}"""
     if names:
         geoids = [_geoid_of(n) for n in names]
-        matched = f"""
-            SELECT w.jid, y.channel_id, y.channel_url, y.jurisdiction_name, y.state_code, y.state, y.jurisdiction_type FROM {STORED} y JOIN want w ON BTRIM(y.jurisdiction_id) = w.jid
-            WHERE {channel_ok}
+        # Reduce the video table to its distinct place and channel rows first. Joined straight to the list, the
+        # planner expects one row, picks a nested loop and compares every video with every place (#3825).
+        matched = """
+            SELECT w.jid, s.channel_id, s.channel_url, s.jurisdiction_name, s.state_code, s.state, s.jurisdiction_type
+            FROM stored s JOIN want w ON s.stored_id = w.jid
             UNION
-            SELECT w.jid, y.channel_id, y.channel_url, y.jurisdiction_name, y.state_code, y.state, y.jurisdiction_type FROM {STORED} y JOIN want w ON w.geoid IS NOT NULL AND {key} = w.geoid
-            WHERE {channel_ok}
+            SELECT w.jid, s.channel_id, s.channel_url, s.jurisdiction_name, s.state_code, s.state, s.jurisdiction_type
+            FROM stored s JOIN want w ON s.place_key = w.geoid
         """
-        params += [names, geoids] + leg_params + leg_params
-        head = "want(jid, geoid) AS (SELECT * FROM unnest(%s::text[], %s::text[])),"
+        params += [names, geoids] + leg_params
+        head = f"""want(jid, geoid) AS (SELECT * FROM unnest(%s::text[], %s::text[])),
+        stored AS MATERIALIZED (
+            SELECT DISTINCT BTRIM(y.jurisdiction_id) AS stored_id, {key} AS place_key, y.channel_id, y.channel_url,
+                y.jurisdiction_name, y.state_code, y.state, y.jurisdiction_type
+            FROM {STORED} y
+            WHERE {channel_ok}
+        ),"""
     else:
         known = (
             "BTRIM(y.jurisdiction_id) IN (SELECT jurisdiction_id FROM intermediate.int_jurisdictions)"
