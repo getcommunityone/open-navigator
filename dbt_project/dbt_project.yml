@@ -150,6 +150,13 @@ seeds:
         body_name: text
         body_type: text
         name_from_title: boolean
+    body_type_group:
+      # #3092: each governing_body.body_type -> the owner's kind of local body (body_group) and a default body_subtype.
+      +column_types:
+        body_type: text
+        body_group: text
+        body_subtype: text
+      +post-hook: "{{ gold_pk_post_hook('body_type') }}"
     body_role_rule:
       # #1443: title -> member role rules, tried by priority (Python twin: ingestion.governance.roles).
       +column_types:

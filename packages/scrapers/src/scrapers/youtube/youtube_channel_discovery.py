@@ -199,7 +199,9 @@ class YouTubeChannelDiscovery:
         city_name: Optional[str],
         state_code: str,
         county_name: Optional[str] = None,
-        homepage_url: Optional[str] = None
+        homepage_url: Optional[str] = None,
+        *,
+        skip_website_scrape: bool = False,
     ) -> List[Dict]:
         """
         Discover ALL YouTube channels for a jurisdiction.
@@ -209,6 +211,8 @@ class YouTubeChannelDiscovery:
             state_code: State code (e.g., "AL")
             county_name: County name (e.g., "Tuscaloosa County")
             homepage_url: Government website to scrape
+            skip_website_scrape: Skip the town-site fetch when that check is already recorded (#3693).
+                The YouTube search still runs, and ``homepage_url`` is still used for it.
             
         Returns:
             List of channel dictionaries with statistics:
@@ -361,8 +365,8 @@ class YouTubeChannelDiscovery:
             # Rate limiting
             await asyncio.sleep(0.3)
         
-        # Strategy 2: Scrape homepage if provided
-        if homepage_url:
+        # Strategy 2: Scrape homepage if provided. A restart skips a site already checked (#3693).
+        if homepage_url and not skip_website_scrape:
             logger.info(f"Scraping {homepage_url} for YouTube links...")
             scraped_channels = await self._scrape_website_for_channels(homepage_url)
             

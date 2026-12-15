@@ -6,11 +6,10 @@ import csv
 from pathlib import Path
 
 import pytest
-from test_tools import BASE_ROUTES, ctx_for
-
 from navigator_mcp import help as h
 from navigator_mcp import tools
 from navigator_mcp.api import APIError
+from test_tools import BASE_ROUTES, ctx_for
 
 SCOPE = {"state": "AL", "city": "Tuscaloosa"}
 STATUS = {"topic_id": 100005, "name": "Traffic safety", "query_id": "traffic-safety", "status": "active"}
@@ -124,3 +123,77 @@ def test_active_topics_match_the_activation_seed():
     with seed.open() as f:
         active = {r["query_id"] for r in csv.DictReader(f) if r["active"].strip().lower() == "true"}
     assert set(h.ACTIVE_TOPICS) == active
+
+
+# --- data center sites (#2523) ---------------------------------------------------------------------------------------
+
+DC_STATUS = {"topic_id": 100001, "name": "Data centers", "query_id": "data-centers", "status": "active"}
+SITE_POINTS = {"state_code": "AL", "available": True, "total": 3, "items": [
+    {"id": "s2", "name": "Bravo Campus", "status": "planned", "latitude": 33.30, "longitude": -87.60,
+     "operator": "Bravo LLC", "state_code": "AL", "city": "Tuscaloosa", "county": "Tuscaloosa", "address": None,
+     "source_name": "US Data Center Registry", "license": "CC BY 4.0", "source_url": "https://example.org/s2"},
+    {"id": "s1", "name": "Alpha DC", "status": "operating", "latitude": 33.21, "longitude": -87.57,
+     "operator": "Alpha Inc", "state_code": "AL", "city": "tuscaloosa", "county": "Tuscaloosa",
+     "address": "1 Main St", "source_name": "Epoch AI", "license": "CC BY 4.0", "source_url": "https://example.org/s1"},
+    {"id": "s3", "name": "Huntsville Site", "status": "under_construction", "latitude": 34.73, "longitude": -86.59,
+     "operator": None, "state_code": "AL", "city": "Huntsville", "county": "Madison", "address": None,
+     "source_name": "US Data Center Registry", "license": "CC BY 4.0", "source_url": None},
+]}
+
+
+def _dc_routes(points=SITE_POINTS):
+    return BASE_ROUTES + [
+        ("/api/topics/data-centers/status", {}, DC_STATUS),
+        ("/api/topics/100001/meetings", {}, {"total": 0, "items": []}),
+        ("/api/topics/100001/decisions", {}, {"on_topic_total": 0, "on_topic": []}),
+        ("/api/topics/data-centers/upcoming", {}, {"available": True, "total": 0, "items": []}),
+        ("/api/topics/data-centers/local-groups", {}, GROUPS_NONE),
+        ("/api/officials/contacts", {}, OFFICIALS),
+        ("/api/data-centers/site-points", {"state": "AL"}, points),
+    ]
+
+
+def test_data_center_sites_in_the_place_with_credit_and_directions():
+    ctx, _ = ctx_for(_dc_routes())
+    out = h.local_issue(ctx, "tuscaloosa_0177256", "data-centers")
+    sites = out["sites"]
+    assert sites["available"] is True and sites["total"] == 2 and sites["order"] == "by_name"
+    assert [s["name"] for s in sites["items"]] == ["Alpha DC", "Bravo Campus"]  # Huntsville is not in Tuscaloosa
+    a = sites["items"][0]
+    for key in ("name", "operator", "status", "directions_url", "source", "license"):
+        assert key in a
+    assert a["source"] == "Epoch AI" and a["license"] == "CC BY 4.0" and a["credit"] == "Epoch AI, CC BY 4.0"
+    assert a["directions_url"].startswith("https://www.google.com/maps/dir/") and "33.210000" in a["directions_url"]
+    assert a["distance_miles"] is None
+    assert any("credit it" in n for n in out["notes"])
+
+
+def test_data_center_sites_nearest_first_from_coordinates_not_returned():
+    ctx, api = ctx_for(_dc_routes())
+    out = h.local_issue(ctx, "tuscaloosa_0177256", "data-centers", latitude=33.31, longitude=-87.60)
+    sites = out["sites"]
+    assert sites["order"] == "nearest_first" and sites["total"] == 2  # Huntsville is beyond 50 miles
+    assert [s["name"] for s in sites["items"]] == ["Bravo Campus", "Alpha DC"]
+    assert sites["items"][0]["distance_miles"] < sites["items"][1]["distance_miles"]
+    # The person's point is used here only: never sent to the API, never echoed back.
+    assert all("lat" not in p and "latitude" not in p for _, p in api.calls)
+    assert "33.31" not in str(out)
+
+
+def test_data_center_sites_none_in_place_says_so():
+    ctx, _ = ctx_for(_dc_routes({**SITE_POINTS, "items": SITE_POINTS["items"][2:]}))
+    sites = h.local_issue(ctx, "tuscaloosa_0177256", "data-centers")["sites"]
+    assert sites["available"] is True and sites["items"] == []
+    assert "No mapped data center sites in Tuscaloosa" in sites["note"]
+
+
+def test_data_center_sites_unpublished_or_failing_is_unavailable():
+    ctx, _ = ctx_for(_dc_routes({"available": False, "items": []}))
+    assert h.local_issue(ctx, "tuscaloosa_0177256", "data-centers")["sites"]["available"] is False
+
+
+def test_sites_only_for_data_centers_and_coordinates_come_in_pairs():
+    ctx, _ = ctx_for(_routes())
+    assert "sites" not in h.local_issue(ctx, "tuscaloosa_0177256", "traffic-safety")
+    with pytest.raises(tools.ToolError, match="both latitude and longitude"):
+        h.local_issue(ctx, "tuscaloosa_0177256", "data-centers", latitude=33.0)

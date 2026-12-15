@@ -189,6 +189,7 @@ recording exactly what entered the window, and by testing against known answers.
 |---|---|
 | Prompts in git, `prompts/` | The analysis prompt is versioned with the code that uses it |
 | Output schema | Part 1 requests JSON output. `packages/llm/tests/test_part1_field_sizes.py` checks the fields |
+| Amount format, `python -m llm.gemini.part1_amount_check <dir>` | Part 1 (v3) asks for `financial_items[].amount` as a plain dollar number (`258559.25`: point decimal, no thousands separators) or null ([#2166](https://github.com/getcommunityone/open-navigator/issues/2166)). The check counts saved analyses whose amounts are not in that format, with no model call; dbt's `parse_money_amount` still tolerates older outputs ([#2091](https://github.com/getcommunityone/open-navigator/issues/2091)) |
 | Usage log, `packages/llm/src/llm/usage/` | One row per model call: model, tokens, latency, attempts, success, run ID. `python -m llm.usage.report` prices them. See [LLM usage tracking](./llm-usage-tracking.md) |
 | Model comparison, `packages/llm/src/llm/gemini/compare_models.py` | Runs the same transcripts through several models side by side. See [AI model evaluation](./ai-model-evaluation.md) |
 | MLflow, `packages/agents/agents/mlflow_base.py` | The agents package records MLflow traces (a span per agent run and request) and logs models. Transcript analysis isn't traced yet ([#451](https://github.com/getcommunityone/open-navigator/issues/451)); see [tracing model runs](./ai-overview.md#tracing-model-runs) |

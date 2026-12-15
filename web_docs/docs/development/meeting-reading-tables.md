@@ -407,6 +407,13 @@ writes the row as `analyze_over_tier` and goes on to the next meeting; the summa
 meeting stays set aside until Pass 2 can split a long transcript. Before #3443 one such meeting stopped the whole batch
 (Huntsville 2026-04-23 and Birmingham 2026-06-09 in the Alabama lookup run, 2026-12-13).
 
+**A meeting certain to be over the tier is set aside before it is transcribed (#3409).** `run_batch` estimates the
+Pass 2 prompt from the meeting's minutes at the lowest rate seen (`PASS2_TOKENS_PER_SECOND_LOW`, 6 tokens a second:
+Athens, 45k tokens for 124 minutes). When even that is over 100,000 tokens (a meeting over about 277 minutes), the row
+is written as `analyze_over_tier` with `over_tier_estimated: true` and `cost_usd` 0, and no transcription is paid for.
+A shorter meeting that may still be over the tier (Huntsville: 103,882 tokens for 213 minutes, 8.1 a second) is
+transcribed, and the counted prompt decides, as above: the estimate never skips a meeting that might fit.
+
 **Cost is logged by tier.** A call on a key tagged `free` is billed $0 though it has a list price; a call on a paid or
 untagged key, and every Claude call, is billed at list price.
 
