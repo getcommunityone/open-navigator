@@ -384,6 +384,13 @@ class PoliteFetcher:
             return True
         return parser.can_fetch(USER_AGENT, url)
 
+    def sitemaps(self, url: str) -> list[str]:
+        """The ``Sitemap:`` URLs of ``url``'s host robots.txt (#1683); empty when none, or when robots.txt keeps us out."""
+        if not self.allowed(url):
+            return []
+        parser = self._robots.get(urlsplit(url).hostname or "")
+        return list((parser.site_maps() if parser is not None else None) or [])
+
     def get_api(
         self, url: str, *, params: Optional[dict[str, str]] = None, headers: Optional[dict[str, str]] = None
     ) -> httpx.Response:
