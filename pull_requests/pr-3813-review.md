@@ -27,12 +27,13 @@ every card case. No blocking findings; approve with nits.
 ## CI Status
 | Check | Status |
 |---|---|
-| Frontend Build, Documentation Build, Backend Tests, API Types | queued at review time; merge waits for green |
+| Frontend Build, Documentation Build, API Types, PR conventions | success on efafcfe |
+| Backend Tests | failure on efafcfe (privacy redaction, fixed above); re-run on the fix commit before merge |
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 - Secrets: clean.
 - Fabricated data: clean. Side and words come only from the record; no fallback text. Missing → no line.
-- Personal data / privacy: clean. Names still pass through `first_l()`; the evidence is the speaker's own public words,
+- Personal data / privacy: one finding, fixed (see Should fix): `stance_evidence` now goes through the redaction. Names still pass through `first_l()`; the evidence is the speaker's own public words,
   already inside the served excerpt. No minors' data added.
 - Destructive data changes: none (no dbt or warehouse changes).
 
@@ -45,7 +46,11 @@ every card case. No blocking findings; approve with nits.
 ### 🔴 Blocking (Critical)
 None.
 ### 🟡 Should fix (Important, non-blocking)
-None.
+- Fixed in this PR. `api/privacy_redaction.py` `TEXT_FIELDS` didn't list `stance_evidence`, so a private resident's
+  full name or house number inside a speaker's words would have been served unredacted (#1468). CI's
+  `tests/test_privacy_redaction_api.py::test_the_endpoint_model_loses_a_seeded_private_name[data_centers-list_data_center_meeting_mentions]`
+  caught it on efafcfe. The field is now redacted wherever it is served; the test passes locally (109 passed with the
+  mention tests).
 ### 🔵 Nits / suggestions (Minor)
 - `web_app/src/components/stance/QuoteCard.tsx` (`media-meta-quote` branch): that layout never draws the side chip, so
   the reason line would show there without a chip. No caller passes `stanceEvidence` with that layout today, and the
