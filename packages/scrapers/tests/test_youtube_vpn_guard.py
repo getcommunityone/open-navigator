@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import sys
 
 import httpx
 import pytest
@@ -469,16 +470,33 @@ def test_exit_if_vpn_off_sync_and_async():
     assert exc.value.code == 5
 
 
+@pytest.fixture
+def stdout_log_sink():
+    """A stdout log sink, as ``core_lib.logging.setup_logging`` leaves behind (#3573)."""
+    sink = logger.add(
+        lambda message: sys.stdout.write(f"{message.record['message']}\n"),
+        level="INFO",
+    )
+    yield sink
+    logger.remove(sink)
+
+
+@pytest.mark.usefixtures("stdout_log_sink")
 def test_cli_prints_masked_status_and_exits_5(monkeypatch, capsys):
     _Net(routes=ROUTES_VPN_DOWN, public=HOME_IP, home=HOME_IP).install(monkeypatch)
     assert vg.main([]) == 5
-    out = json.loads(capsys.readouterr().out)
+    captured = capsys.readouterr()
+    out = json.loads(captured.out)
     assert out["vpn_up"] is False and out["public_ip"] == "136.239.x.x"
+    assert "YouTube is only reached through the VPN" in captured.err
 
 
-def test_cli_exits_0_when_up(monkeypatch):
+@pytest.mark.usefixtures("stdout_log_sink")
+def test_cli_exits_0_when_up(monkeypatch, capsys):
     _Net().install(monkeypatch)
     assert vg.main([]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["vpn_up"] is True and out["tunnel_interface"] == "eth2"
 
 
 # --- scrape_http: YouTube never takes the home retry -------------------------------
