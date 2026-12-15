@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any, Iterable, Optional, Sequence, Tuple
 from urllib.parse import urlparse
 
+from core_lib.http import USER_AGENT
 from youtube_transcript_api import YouTubeTranscriptApi
 from youtube_transcript_api._errors import (
     IpBlocked,
@@ -218,11 +219,7 @@ def verify_webshare_proxy_connectivity(
             proxies=proxies,
             timeout=timeout_sec,
             headers={
-                "User-Agent": (
-                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                    "AppleWebKit/537.36 (KHTML, like Gecko) "
-                    "Chrome/120.0.0.0 Safari/537.36"
-                ),
+                "User-Agent": USER_AGENT,
             },
         )
         if r.status_code >= 500:
@@ -346,11 +343,7 @@ def _requests_session_with_cookies(cookies_file: Optional[str]) -> Optional[Any]
         session.headers.update(
             {
                 "Accept-Language": "en-US,en;q=0.9",
-                "User-Agent": (
-                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                    "AppleWebKit/537.36 (KHTML, like Gecko) "
-                    "Chrome/120.0.0.0 Safari/537.36"
-                ),
+                "User-Agent": USER_AGENT,
             }
         )
         return session
@@ -378,14 +371,12 @@ def build_youtube_transcript_api(
     require_vpn()
     proxy_config = build_proxy_config(proxy_url)
     http_client = _requests_session_with_cookies(cookies_path)
-    if proxy_config is not None:
-        return YouTubeTranscriptApi(
-            proxy_config=proxy_config,
-            http_client=http_client,
-        )
-    if http_client is not None:
-        return YouTubeTranscriptApi(http_client=http_client)
-    return YouTubeTranscriptApi()
+    if http_client is None:
+        import requests
+
+        http_client = requests.Session()
+        http_client.headers["User-Agent"] = USER_AGENT
+    return YouTubeTranscriptApi(proxy_config=proxy_config, http_client=http_client)
 
 
 def _fetched_meta(fetched: Any, *, fallback_language: str = "en") -> tuple[str, bool]:

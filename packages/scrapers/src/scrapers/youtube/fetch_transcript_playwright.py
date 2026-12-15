@@ -35,6 +35,7 @@ from urllib.parse import parse_qs, urlparse
 
 from loguru import logger
 
+from core_lib.http import USER_AGENT
 from core_lib.paths import repo_root
 from scrapers.youtube.vpn_guard import exit_if_vpn_off, require_vpn
 _REPO_ROOT = repo_root(__file__)
@@ -53,11 +54,6 @@ _TRANSCRIPT_URL_MARKERS = (
 _INNERTUBE_URL_MARKERS = (
     "youtubei/v1/player",
     "youtubei/v1/next",
-)
-
-_USER_AGENT = (
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-    "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
 )
 
 
@@ -204,7 +200,7 @@ def fetch_transcript_via_playwright(
     with sync_playwright() as p:
         browser = p.chromium.launch(**launch_opts)
         context = browser.new_context(
-            user_agent=_USER_AGENT,
+            user_agent=USER_AGENT,
             locale="en-US",
             viewport={"width": 1280, "height": 900},
         )
@@ -259,7 +255,7 @@ def fetch_transcript_via_playwright(
                 continue
             require_vpn()  # timedtext is a youtube.com URL (#488)
             try:
-                r = requests.get(base, timeout=20, headers={"User-Agent": _USER_AGENT})
+                r = requests.get(base, timeout=20, headers={"User-Agent": USER_AGENT})
                 r.raise_for_status()
                 timedtext_fetched.append(
                     {

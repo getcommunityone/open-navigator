@@ -99,7 +99,7 @@ if modal is not None:
         modal.Image.debian_slim(python_version="3.11")
         .apt_install("ffmpeg")
         .pip_install(*IMAGE_PACKAGES)
-        .add_local_python_source("llm")
+        .add_local_python_source("llm", "core_lib")
     )
     app = modal.App(APP_NAME)
     _volume = modal.Volume.from_name(VOLUME_NAME, create_if_missing=True)

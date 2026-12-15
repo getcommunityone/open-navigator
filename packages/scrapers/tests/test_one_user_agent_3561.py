@@ -15,18 +15,6 @@ from core_lib.http import USER_AGENT
 PACKAGES = Path(__file__).resolve().parents[2]
 SOURCES = [PACKAGES / "scrapers" / "src", PACKAGES / "ingestion" / "src", PACKAGES / "core-lib" / "src"]
 
-# Named exceptions (web_docs/docs/data-sources/jurisdiction-website-matching.md, "One User-Agent").
-# YouTube caption, audio and yt-dlp fetchers still send a browser string; each needs a check that YouTube answers an
-# honest identity before it changes, and they stay on #3375.
-YOUTUBE_BROWSER_STRING_FILES = {
-    "scrapers/youtube/backfill_bronze_youtube_publish_dates.py",
-    "scrapers/youtube/channel_about_links.py",
-    "scrapers/youtube/download_audio_to_drive.py",
-    "scrapers/youtube/fetch_transcript_playwright.py",
-    "scrapers/youtube/load_youtube_events_to_postgres.py",
-    "scrapers/youtube/transcript_api_client.py",
-}
-
 # A User-Agent literal: a "User-Agent" header or user_agent value given as a string.
 _UA_LITERAL = re.compile(
     r"""(?:["']User-Agent["']\s*:\s*|user_agent\s*[=:]\s*|["']user_agent["']\s*:\s*)\(?\s*["']([^"']+)["']""",
@@ -50,8 +38,6 @@ def test_shared_constant_is_short_honest_and_reachable():
 def test_no_fetcher_hard_codes_a_browser_or_unnamed_user_agent():
     offenders = []
     for path, rel in _py_files():
-        if rel in YOUTUBE_BROWSER_STRING_FILES:
-            continue
         text = path.read_text(encoding="utf-8")
         for n, line in enumerate(text.splitlines(), 1):
             if "Mozilla/" in line and "MozillaCookieJar" not in line:
