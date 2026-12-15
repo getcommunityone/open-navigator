@@ -256,6 +256,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/cache-version": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set Cache Version
+         * @description Update the response cache version and drop all response + inner caches (#3551).
+         */
+        post: operations["set_cache_version_api_admin_cache_version_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/facebook-meetings": {
         parameters: {
             query?: never;
@@ -6657,6 +6677,21 @@ export interface components {
             /** Items */
             items: components["schemas"]["BrowseTopItem"][];
         };
+        /** CacheVersionRequest */
+        CacheVersionRequest: {
+            /**
+             * Version
+             * @description New served data version identifier.
+             */
+            version: string;
+        };
+        /** CacheVersionResponse */
+        CacheVersionResponse: {
+            /** Dropped */
+            dropped: number;
+            /** Version */
+            version: string;
+        };
         /** CameraClusters */
         CameraClusters: {
             /**
@@ -11862,11 +11897,20 @@ export interface components {
          *
          *     ``video_id`` is the meeting's main copy (#3218): for an Open Publica id merged onto a YouTube meeting, that YouTube
          *     id. ``event_meeting_id`` is null when the main copy has no analysed meeting page; the link then goes to
-         *     ``/meetings/video/<video_id>``.
+         *     ``/meetings/video/<video_id>``. With no meeting page, the recording's light AI headline (``headline_*``, #1846,
+         *     #2602) comes back when ``meeting_headline`` holds one, so the video page can show it below the player, labelled.
          */
         MeetingByVideo: {
             /** Event Meeting Id */
             event_meeting_id?: number | null;
+            /** Headline Decisions */
+            headline_decisions?: components["schemas"]["HeadlineDecision"][] | null;
+            /** Headline Source */
+            headline_source?: "ai_headline" | null;
+            /** Headline Summary */
+            headline_summary?: string | null;
+            /** Headline Title */
+            headline_title?: string | null;
             /** Video Id */
             video_id: string;
         };
@@ -19560,6 +19604,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminApplicationLink"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_cache_version_api_admin_cache_version_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Cache-Admin"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CacheVersionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CacheVersionResponse"];
                 };
             };
             /** @description Validation Error */
