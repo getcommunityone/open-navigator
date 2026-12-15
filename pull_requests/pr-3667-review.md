@@ -43,7 +43,8 @@ because the mart leaves `jurisdiction_name` NULL on those rows and the test fixt
 
 ## CI Status
 
-The review ran locally. CI is checked on the final head in the PR.
+The review ran locally. CI is checked on the final head in the PR. The repository's automated rubric review (#648,
+github-actions) ran on d87a9da8d: no secrets found, no findings, verdict `approve`. Its file was merged into this one.
 
 ## Scans
 
