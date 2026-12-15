@@ -4,8 +4,9 @@ What happened next on a curated topic (#1314): the chain from the meetings where
 ``GET /api/topics/{topic}/outcomes?state=&city=``
     One count per step, each with up to three linked examples (source id, link, date, place):
 
-    ``meetings``      meetings whose transcript discussed the topic (``public.topic_transcript_link``; data centers:
-                      ``public.data_center_meeting_mention``, the count the Data Center Story shows).
+    ``meetings``      meetings whose transcript discussed the topic (``public.topic_meeting_year``, falling back to
+                      ``public.topic_transcript_link``; data centers: ``public.data_center_meeting_mention``, the count
+                      the Data Center Story shows).
     ``public``        of those read by the AI (Jev), meetings where the public spoke, by lean (opposed / mixed /
                       supportive): ``topic_meeting_lean.public_lean``, or ``data_center_meeting_lean`` for data centers.
                       Meetings, never speakers. Keyword false hits (``excluded_no_item``) are left out.
@@ -151,7 +152,15 @@ def _place_filter(alias: str) -> str:
     )
 
 
+# #3529: count curated-topic meetings from the pre-aggregated topic_meeting_year mart (the same source /caption-facts,
+# /states, /places and /yoy read, #2004/#2960) instead of scanning topic_transcript_link with count(DISTINCT video_id).
+# Falls back to _MEETINGS_TRANSCRIPT_SQL only when a serving copy does not have topic_meeting_year yet.
 _MEETINGS_SQL = f"""
+    SELECT coalesce(sum(k.meetings), 0)::int AS n
+    FROM topic_meeting_year k JOIN civicsearch_topic t ON t.topic_id = k.topic_id
+    WHERE {_TOPIC_FILTER} AND {_place_filter('k')}
+"""
+_MEETINGS_TRANSCRIPT_SQL = f"""
     SELECT count(DISTINCT k.video_id)::int AS n
     FROM topic_transcript_link k JOIN civicsearch_topic t ON t.topic_id = k.topic_id
     WHERE {_TOPIC_FILTER} AND {_place_filter('k')} AND {not_student_event('k')}
@@ -456,6 +465,8 @@ async def _topic_outcomes_uncached(topic: str, state: str | None, city: str | No
             pool = await get_db_pool()
             async with pool.acquire() as conn:
                 m_rows = await _try(conn, _MEETINGS_DC_SQL if dc else _MEETINGS_SQL, *args)
+                if not dc and m_rows is None:
+                    m_rows = await _try(conn, _MEETINGS_TRANSCRIPT_SQL, *args)
                 m_ex = await _try(conn, _MEETINGS_DC_EX_SQL if dc else _MEETINGS_EX_SQL, *args) or []
                 lean_rows = await _try(conn, public_counts_sql(dc), *args)
                 lean_ex = await _try(conn, _examples_sql(dc, "stance", tuple(STANCE), public=True), *args)
