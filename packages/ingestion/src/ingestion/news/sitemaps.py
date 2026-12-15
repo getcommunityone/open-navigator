@@ -27,6 +27,7 @@ from __future__ import annotations
 import argparse
 import csv
 import gzip
+import io
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field
@@ -48,6 +49,7 @@ MAX_SITEMAPS = 5         # Sitemap: lines read per outlet (news ones first)
 MAX_INDEX_CHILDREN = 5   # children of a sitemap index read (news ones first); an index inside an index is not followed
 RAW_KEYS = ("sitemap_url", "news_keywords", "topic_query_ids")
 STOP_STATUSES = (403, 429)
+MAX_SITEMAP_BYTES = 50 * 1024 * 1024  # the sitemap protocol's limit, uncompressed; a bigger one is not parsed
 
 
 @dataclass(frozen=True)
@@ -216,9 +218,10 @@ def _body(resp: httpx.Response, url: str) -> bytes:
     data = resp.content
     if url.lower().endswith(".gz") or data[:2] == b"\x1f\x8b":
         try:
-            return gzip.decompress(data)
+            with gzip.GzipFile(fileobj=io.BytesIO(data)) as gz:
+                data = gz.read(MAX_SITEMAP_BYTES + 1)  # never inflate past the protocol limit
         except OSError:
-            return data
+            pass
     return data
 
 
@@ -241,7 +244,11 @@ def fetch_sitemap(fetcher: Any, url: str, stopped: set[str]) -> Parsed | None:
     if resp.status_code != 200:
         logger.info("{}: HTTP {}", url, resp.status_code)
         return None
-    return parse_sitemap(_body(resp, url), url)
+    body = _body(resp, url)
+    if len(body) > MAX_SITEMAP_BYTES:
+        logger.warning("{}: over {:,} bytes; not parsed", url, MAX_SITEMAP_BYTES)
+        return None
+    return parse_sitemap(body, url)
 
 
 def read_outlet(fetcher: Any, outlet: Outlet, patterns: dict[str, re.Pattern[str]],

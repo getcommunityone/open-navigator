@@ -154,3 +154,13 @@ def test_a_sitemap_row_is_not_read_by_the_rss_loader():
     feed = news_feeds.LocalNewsFeed("x", "X", "AL", "https://x.example/news-sitemap.xml", robots_allowed=True,
                                     feed_kind="news_sitemap")
     assert not feed.usable
+
+
+def test_a_gzipped_sitemap_is_read_and_an_oversized_one_is_not(patterns, monkeypatch):
+    import gzip
+
+    url = "https://news.example.com/sitemap-news.xml.gz"
+    f = FakeFetcher([url], {url: _Resp(200, gzip.compress(NEWS))})
+    assert len(sm.read_outlet(f, OUTLET, patterns).entries) == 2
+    monkeypatch.setattr(sm, "MAX_SITEMAP_BYTES", 100)
+    assert sm.read_outlet(FakeFetcher([url], {url: _Resp(200, gzip.compress(NEWS))}), OUTLET, patterns).entries == []
