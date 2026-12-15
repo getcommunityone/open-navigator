@@ -34,6 +34,7 @@ def _plan(name: str) -> dict:
         (["delete"], "destroy"),
         (["read"], "read"),
         (["no-op"], "no_op"),
+        (["forget"], "forget"),
     ],
 )
 def test_classify(actions, expected):
@@ -42,7 +43,7 @@ def test_classify(actions, expected):
 
 def test_classify_rejects_unknown_actions():
     with pytest.raises(ValueError):
-        classify(["forget"])
+        classify(["teleport"])
 
 
 def test_mixed_plan_counts_and_order():
@@ -52,6 +53,8 @@ def test_mixed_plan_counts_and_order():
         "update": 1,
         "replace": 2,
         "destroy": 1,
+        "import": 0,
+        "forget": 0,
         "read": 1,
         "no_op": 1,
     }
@@ -159,3 +162,44 @@ def test_cli_writes_markdown_and_json(tmp_path):
         "forced_by",
     }
     assert md.read_text().startswith(COMMENT_MARKER)
+
+
+def test_import_forget_and_deposed_are_shown():
+    plan = {
+        "resource_changes": [
+            {
+                "address": "azurerm_databricks_workspace.this[0]",
+                "mode": "managed",
+                "type": "azurerm_databricks_workspace",
+                "change": {
+                    "actions": ["no-op"],
+                    "importing": {"id": "/subscriptions/x"},
+                },
+            },
+            {
+                "address": "azurerm_key_vault.old",
+                "mode": "managed",
+                "type": "azurerm_key_vault",
+                "change": {"actions": ["forget"]},
+            },
+            {
+                "address": "azurerm_role_assignment.me_blob",
+                "mode": "managed",
+                "type": "azurerm_role_assignment",
+                "deposed": "00000001",
+                "change": {"actions": ["delete"]},
+            },
+        ]
+    }
+    s = summarize(plan)
+    assert (
+        count_line(s)
+        == "0 create, 0 update in place, 0 replace, 1 destroy, 1 import, 1 forget"
+    )
+    assert [c.action for c in s.changes] == ["destroy", "forget", "import"]
+    assert s.changes[0].address == "azurerm_role_assignment.me_blob (deposed)"
+    assert not s.changes[1].danger and not s.changes[2].danger
+    md = render_markdown(s)
+    assert "No changes" not in md
+    assert "import into state (nothing changes in Azure)" in md
+    assert "forget = leave Terraform's state (nothing in Azure is deleted)" in md

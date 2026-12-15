@@ -31,10 +31,10 @@ then skips the plan and apply ([#3698](https://github.com/getcommunityone/open-n
 
 ## Where to read a plan
 
-Every plan run shows the same summary in three places:
+Every plan run shows the same summary on its run page and in its artifact. A pull request also gets it as a comment:
 
 1. **The run page.** Actions → *Azure Subscriptions (Terraform)* → the run. The summary is at the top.
-2. **The pull request.** One comment that starts "Terraform plan:". Each push updates that comment instead of adding a
+2. **The pull request** (pull requests only, not a push to `main`). One comment that starts "Terraform plan:". Each push updates that comment instead of adding a
    new one.
 3. **The "Cloud changes" admin page** in agile-navigator. It lists recent plan runs from the run's artifact
    `terraform-plan`, links each to its run page, and approves nothing itself.
@@ -50,7 +50,7 @@ Then there's one row per resource the plan touches:
 | Column | Meaning |
 |---|---|
 | 🔴 | This change deletes something. Read these rows before anything else. |
-| Action | *create*, *update in place*, **replace = delete then create**, or **destroy**. |
+| Action | *create*, *update in place*, **replace = delete then create**, **destroy**, *import into state* (an `import` block: nothing changes in Azure) or *forget* (a `removed` block: Terraform stops managing it and nothing in Azure is deleted). |
 | Address | The resource in the Terraform code, for example `azurerm_storage_account.data`. |
 | Type | The Azure resource type. |
 | What it loses | For a replace or destroy, what goes with it: the data, a verified domain, DNS values, secrets, access. A replace also says which setting forces it. |
@@ -95,7 +95,7 @@ The summary comes from `python -m hosting.azure.terraform_plan_summary` (`packag
 your own:
 
 ```bash
-cd infra/azure && terraform plan -out=tfplan && terraform show -json tfplan > /tmp/plan.json
+(cd infra/azure && terraform plan -out=tfplan && terraform show -json tfplan > /tmp/plan.json)
 PYTHONPATH=packages/hosting/src python -m hosting.azure.terraform_plan_summary /tmp/plan.json
 ```
 

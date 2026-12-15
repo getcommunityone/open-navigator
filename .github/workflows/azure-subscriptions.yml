@@ -24,12 +24,14 @@ on:
     paths:
       - "infra/azure/**"
       - ".github/workflows/azure-subscriptions.yml"
+      - "packages/hosting/src/hosting/azure/__init__.py"
       - "packages/hosting/src/hosting/azure/terraform_plan_summary.py"
   push:
     branches: [main]
     paths:
       - "infra/azure/**"
       - ".github/workflows/azure-subscriptions.yml"
+      - "packages/hosting/src/hosting/azure/__init__.py"
       - "packages/hosting/src/hosting/azure/terraform_plan_summary.py"
   workflow_dispatch:
     inputs:

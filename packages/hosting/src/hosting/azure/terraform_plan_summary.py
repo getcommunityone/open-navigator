@@ -37,6 +37,8 @@ ACTION_LABELS: dict[str, str] = {
     "destroy": "destroy",
     "create": "create",
     "update": "update in place",
+    "import": "import into state (nothing changes in Azure)",
+    "forget": "forget = leave Terraform's state (nothing in Azure is deleted)",
 }
 COUNT_LABELS: dict[str, str] = {
     "create": "create",
@@ -45,7 +47,10 @@ COUNT_LABELS: dict[str, str] = {
     "destroy": "destroy",
 }
 DANGEROUS = ("replace", "destroy")
-ORDER = {"replace": 0, "destroy": 1, "create": 2, "update": 3}
+# Imports and forgets change what Terraform manages though nothing in Azure changes. They are counted after the four
+# the owner asked for, and only when there are any.
+EXTRA_COUNT_LABELS: dict[str, str] = {"import": "import", "forget": "forget"}
+ORDER = {"replace": 0, "destroy": 1, "forget": 2, "import": 3, "create": 4, "update": 5}
 
 # What deleting a resource of this type loses, in plain words. A replace deletes first, so it loses the same.
 # Unknown types fall back to DEFAULT_LOSS: say "check", never guess that nothing is lost.
@@ -92,7 +97,7 @@ class Change:
 
     address: str
     type: str
-    action: str  # create | update | replace | destroy
+    action: str  # create | update | replace | destroy | import | forget
     danger: bool
     loses: str | None
     forced_by: list[str]
@@ -116,7 +121,7 @@ class PlanSummary:
 
 
 def classify(actions: list[str]) -> str:
-    """Terraform's action list → one of create, update, replace, destroy, read, no_op."""
+    """Terraform's action list → one of create, update, replace, destroy, forget, read, no_op."""
     acts = list(actions or [])
     if "delete" in acts and "create" in acts:
         return "replace"  # ["delete", "create"] or ["create", "delete"] (create_before_destroy)
@@ -126,6 +131,8 @@ def classify(actions: list[str]) -> str:
         return "update"
     if acts == ["delete"]:
         return "destroy"
+    if acts == ["forget"]:
+        return "forget"  # a `removed` block with destroy = false (Terraform 1.7+)
     if acts == ["read"]:
         return "read"
     if acts in ([], ["no-op"]):
@@ -160,6 +167,8 @@ def summarize(
         "update": 0,
         "replace": 0,
         "destroy": 0,
+        "import": 0,
+        "forget": 0,
         "read": 0,
         "no_op": 0,
     }
@@ -169,14 +178,21 @@ def summarize(
         action = classify(change.get("actions") or [])
         if rc.get("mode") == "data":
             action = "read" if action != "no_op" else "no_op"
+        elif action == "no_op" and change.get("importing"):
+            action = "import"  # an `import` block with nothing else to change still writes state
         counts[action] += 1
         if action in ("read", "no_op"):
             continue
         danger = action in DANGEROUS
         rtype = rc.get("type") or ""
+        address = rc.get("address") or ""
+        if rc.get("deposed"):
+            address += (
+                " (deposed)"  # a leftover object from an earlier create-before-destroy
+            )
         changes.append(
             Change(
-                address=rc.get("address") or "",
+                address=address,
                 type=rtype,
                 action=action,
                 danger=danger,
@@ -194,10 +210,14 @@ def summarize(
 
 
 def count_line(summary: PlanSummary) -> str:
-    """'2 create, 1 update in place, 1 replace, 0 destroy'."""
-    return ", ".join(
-        f"{summary.counts[k]} {label}" for k, label in COUNT_LABELS.items()
-    )
+    """'2 create, 1 update in place, 1 replace, 0 destroy' (then import / forget when there are any)."""
+    parts = [f"{summary.counts[k]} {label}" for k, label in COUNT_LABELS.items()]
+    parts += [
+        f"{summary.counts[k]} {label}"
+        for k, label in EXTRA_COUNT_LABELS.items()
+        if summary.counts[k]
+    ]
+    return ", ".join(parts)
 
 
 def _cell(text: str) -> str:
