@@ -6,7 +6,7 @@ author: jcbowyer
 reviewed_at: 2026-12-15
 reviewer: github-actions
 head_sha: aa23e7904d78921dce02fda51dc640ca744b6a8e
-verdict: approve
+verdict: approve-with-nits
 ---
 
 # PR Review: perf(dbt): statistics on every built table and a 60-minute query limit
@@ -59,4 +59,19 @@ None from automated heuristics.
 
 ## Verdict
 
-**approve**
+**approve-with-nits**
+
+## Coordinator review
+
+Reviewed by the authoring session on 2026-12-15 against `.claude/review-rubric.md`; not an independent read.
+
+- **Output unchanged:** old and new SQL for `topic_meeting_year` (450,245 rows) and `recorded_meeting_year` (14,448 rows) compared with `EXCEPT ALL` both ways: 0 differences.
+- **Hook proven in this project:** `dbt run --select student_event_video` rebuilt the table that caused #3697, and its column statistics were there afterwards (0 before).
+- **Found while checking, fixed here:** an ANALYZE that is cut off keeps `reltuples` but loses the column statistics. The first version of the run-operation and the test looked only at `reltuples` and missed 10 tables. Both now check `pg_statistic`, and the run-operation commits after each table.
+- **Locks:** the statistics hook runs after commit, so it doesn't extend the table swap's exclusive lock.
+- **Other targets:** the hooks also run on `neon` and on the weekly edition's target. Not tested there. From the Postgres documentation, ANALYZE on a table the role doesn't own warns and skips.
+- **Limit is per statement:** tests and run-end hooks have none. Documented.
+
+🔵 Nit: the time limit for three slow models (2 to 4 hours) comes from past run times, before the #3642 fixes; lower them once new times are known.
+
+Verdict stays **approve-with-nits**.
