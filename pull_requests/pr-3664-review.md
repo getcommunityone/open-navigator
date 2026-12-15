@@ -5,7 +5,7 @@ title: "fix(llm): handle rarer opening name shapes, heard-name normalisation, an
 author: jcbowyer
 reviewed_at: 2026-12-15
 reviewer: github-actions
-head_sha: 40012f2657188cc3835d89bc7878388621b98cf0
+head_sha: fc6385eebb09ef57b0a5b3241bb9fc65398848c9
 verdict: approve
 ---
 
@@ -20,10 +20,11 @@ Automated review (#648) for PR #3664 on `fix/3082-review-name-cut-shapes`. Heuri
 
 - `packages/llm/src/llm/gemini/pass2_review.py`
 - `packages/llm/src/llm/gemini/tests/test_pass2_review.py`
+- `pull_requests/pr-3664-review.md`
 
 ## CI Status
 
-See the PR checks on `40012f265718`.
+See the PR checks on `fc6385eebb09`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
