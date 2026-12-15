@@ -391,6 +391,18 @@ python -m llm.gemini.audio_extract batch --meetings m.json --out progress.json -
   characters, 6 items against 12), so a read from it can name fewer items. Members addressed only by "Mr." and a
   surname, or by a bare title, are left to Haiku. The known-answer test (#3410, PR #3411) is the reference for how close the
   role mix lands to a Gemini read.
+- **Thin text falls back to Gemini (#3413, first part, 15 Dec 2026).** Before a turn file is written, the batch
+  measures the OpenPublica text's words per minute: every segment's words over the span from the first segment's start
+  to the last one's end (`llm.openpublica.turns.words_per_minute`). Below the floor (`MIN_WORDS_PER_MINUTE`), the
+  meeting is not read from OpenPublica and no Haiku role call is made:
+  - with `--allow-gemini` it is transcribed with Gemini, and its progress row says `transcript_source: gemini`,
+    `fallback_reason: openpublica_text_thin`, `words_per_minute` and `min_words_per_minute`;
+  - without it the row is `skipped_openpublica_text_thin`, with the same fields.
+  - `--min-openpublica-wpm` sets the floor for one run (0 turns the check off).
+  - **The floor is provisional: 60 words a minute.** The issue sets it at about 85% of the rate measured on meetings
+    read by both sources. That measurement needs the batch cache and the warehouse and isn't done yet. Until it is, the
+    floor is set low on purpose, so it catches only clearly broken text and never sends a full transcript to Gemini.
+    When the both-source figures are measured, record them here and set the floor to 85% of the expected rate.
 
 ## How Pass 1 checks for dropouts (#3257)
 
