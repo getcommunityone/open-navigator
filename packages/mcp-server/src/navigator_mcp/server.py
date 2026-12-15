@@ -231,9 +231,14 @@ def build_server(api: NavigatorAPI | None = None) -> MCPServer:
         place: Annotated[str, Field(description="jurisdiction_id, Census GEOID or Open Publica id of the city or county")],
         topic: Annotated[str, Field(description="One of: " + ", ".join(help_tools.ACTIVE_TOPICS))],
         limit: Annotated[int, Field(ge=1, le=10)] = 5,
+        latitude: Annotated[float | None, Field(ge=-90, le=90, description="Optional, data-centers only: list sites nearest-first; used for this call only, never stored")] = None,
+        longitude: Annotated[float | None, Field(ge=-180, le=180, description="Optional; with latitude")] = None,
     ) -> dict[str, Any]:
-        """What a local government said, decided and scheduled on one topic, local groups, and who decides."""
-        return help_tools.local_issue(ctx, place, topic, limit)
+        """What a local government said, decided and scheduled on one topic, local groups, and who decides.
+
+        For data-centers it also lists the data center sites in or near the place, with directions and each source's credit.
+        """
+        return help_tools.local_issue(ctx, place, topic, limit, latitude, longitude)
 
     @tool
     def get_service(
